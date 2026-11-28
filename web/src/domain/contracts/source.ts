@@ -6,7 +6,14 @@ import type { TrialAggregate, TrialSample } from './trials';
 export interface SourceOccurrence {
   index: number;
   loc: SourceLocation;
-  kind: 'action' | 'target_gauge' | 'wait' | 'wait_until' | 'wait_for_energy';
+  kind:
+    | 'action'
+    | 'set_menacing_gaze'
+    | 'set_cycle_energy'
+    | 'target_gauge'
+    | 'wait'
+    | 'wait_until'
+    | 'wait_for_energy';
   started_us: number;
   completed_us: number | null;
   command_indices: number[];

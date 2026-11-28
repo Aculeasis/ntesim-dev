@@ -718,6 +718,8 @@ impl PreparedExecution {
                     self.state.active_actor_index
                 }
                 crate::simulation::GameActionCommand::InvokeAbility { actor_index, .. }
+                | crate::simulation::GameActionCommand::SetMenacingGaze { actor_index, .. }
+                | crate::simulation::GameActionCommand::SetCycleEnergy { actor_index, .. }
                 | crate::simulation::GameActionCommand::PlayerInput { actor_index, .. } => {
                     actor_index
                 }

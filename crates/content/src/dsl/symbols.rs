@@ -189,6 +189,8 @@ impl Symbols<'_> {
             return;
         }
         match &statement.kind {
+            StatementKind::SetMenacingGaze { stacks: value }
+            | StatementKind::SetCycleEnergy { energy: value, .. } => self.expression(value, 0),
             StatementKind::TargetGauge {
                 gauge: Some(value), ..
             } => self.expression(value, 0),

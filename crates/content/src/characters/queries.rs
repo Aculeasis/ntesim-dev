@@ -272,7 +272,7 @@ impl RuntimeState {
                     1,
                 )?)
             }
-            Self::Shinku(state) if name == "watch" => wide_fraction(
+            Self::Shinku(state) if name == "menacing_gaze" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.watch_stacks), 1)?,
             ),
             _ => Err(format!(

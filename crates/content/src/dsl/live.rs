@@ -11,6 +11,11 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, PartialEq)]
 pub enum Input<'a> {
+    SetMenacingGaze(Value),
+    SetCycleEnergy {
+        actor: &'a str,
+        energy: Value,
+    },
     TargetGauge {
         target: &'a Expression,
         gauge: Option<Value>,
@@ -278,6 +283,15 @@ impl<'a> Rotation<'a> {
         let loc = &statement.loc;
         self.evaluator.tick(loc)?;
         match &statement.kind {
+            StatementKind::SetMenacingGaze { stacks } => {
+                return Ok(Some(Input::SetMenacingGaze(self.eval(stacks, host)?)));
+            }
+            StatementKind::SetCycleEnergy { actor, energy } => {
+                return Ok(Some(Input::SetCycleEnergy {
+                    actor,
+                    energy: self.eval(energy, host)?,
+                }));
+            }
             StatementKind::TargetGauge { target, gauge } => {
                 return Ok(Some(Input::TargetGauge {
                     target,

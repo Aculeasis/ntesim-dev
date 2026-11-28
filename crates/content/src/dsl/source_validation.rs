@@ -146,15 +146,29 @@ fn branch_inputs(
 }
 
 pub(super) fn validate(
-    statements: &[Statement],
-    constants: &Bindings,
-    targets: &[crate::simulation::GameTargetConfig],
+    config: &super::configuration::CompiledConfiguration,
 ) -> Result<(), Diagnostic> {
+    let constants = &config.constants;
+    let targets = &config.targets;
     let mut evaluator = Evaluator::default();
-    let mut blocks = vec![(statements, BTreeSet::new())];
+    let mut blocks = vec![(config.rotation.as_slice(), BTreeSet::new())];
     while let Some((block, mut shadowed)) = blocks.pop() {
         for statement in block {
             match &statement.kind {
+                StatementKind::SetMenacingGaze { stacks } => {
+                    if !config.actors.iter().any(|actor| {
+                        actor.actor.character_id == crate::characters::shinku::CHARACTER_ID
+                    }) {
+                        return Err(super::configuration::failure(
+                            "set_menacing_gaze requires Shinku in the party.".into(),
+                            &statement.loc,
+                        ));
+                    }
+                    scalar(stacks, false, constants, &shadowed, &mut evaluator)?;
+                }
+                StatementKind::SetCycleEnergy { energy, .. } => {
+                    scalar(energy, false, constants, &shadowed, &mut evaluator)?;
+                }
                 StatementKind::TargetGauge { target, gauge } => {
                     let index = super::action_parameters::target(target, targets.len())
                         .map_err(|message| super::configuration::failure(message, &target.loc))?;

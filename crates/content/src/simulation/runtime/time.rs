@@ -44,7 +44,9 @@ impl PreparedExecution {
     pub(super) fn record_active_input(&mut self, request: &GameScenarioRequest, index: usize) {
         if !matches!(
             request.actions[index],
-            GameActionCommand::TargetGauge { .. }
+            GameActionCommand::SetMenacingGaze { .. }
+                | GameActionCommand::SetCycleEnergy { .. }
+                | GameActionCommand::TargetGauge { .. }
         ) {
             self.active_input = Some(index);
         }

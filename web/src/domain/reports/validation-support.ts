@@ -86,6 +86,8 @@ export function validateHitCommand(
     origin ||
     command.kind === 'wait' ||
     command.kind === 'switch_actor' ||
+    command.kind === 'set_menacing_gaze' ||
+    command.kind === 'set_cycle_energy' ||
     (!hit.break_contribution && command.actor_index !== hit.actor_index) ||
     (!hit.break_contribution &&
       command.kind === 'invoke_ability' &&

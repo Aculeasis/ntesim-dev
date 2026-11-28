@@ -259,6 +259,12 @@ impl<'a> RotationCompiler<'a> {
                 .tick(&statement.loc)
                 .map_err(Diagnostic::from)?;
             match &statement.kind {
+                StatementKind::SetMenacingGaze { .. } | StatementKind::SetCycleEnergy { .. } => {
+                    return Err(failure(
+                        "Resource setters require native live source execution.".into(),
+                        &statement.loc,
+                    ));
+                }
                 StatementKind::TargetGauge { .. } => {
                     return Err(failure(
                         "Manual target inputs require native live source execution.".into(),

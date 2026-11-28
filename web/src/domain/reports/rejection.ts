@@ -24,7 +24,7 @@ export function validateRejectedAction(request: ScenarioRequest, report: Scenari
       (value) => Number.isSafeInteger(value) && value >= 0,
     ) ||
     rejected.time_us !== expectedActionTime(request, report, rejected.command_index) ||
-    (command.kind === 'invoke_ability' || command.kind === 'player_input'
+    ('actor_index' in command
       ? command.actor_index !== rejected.actor_index
       : rejected.actor_index !== active) ||
     report.action_metadata_ledger?.some((entry) =>
@@ -104,7 +104,9 @@ export function rejectedActionMessage(request: ScenarioRequest, report: Scenario
       ? english.skill(command.ability_id)
       : command.kind === 'player_input'
         ? command.input
-        : 'Swap';
+        : command.kind === 'set_menacing_gaze' || command.kind === 'set_cycle_energy'
+          ? command.kind
+          : 'Swap';
   const reason = rejected.reason;
   let detail: string;
   switch (reason.kind) {

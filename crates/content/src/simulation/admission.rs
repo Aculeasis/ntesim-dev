@@ -19,31 +19,54 @@ pub(super) fn admit(
     ctx: &mut super::context::EventContext<'_>,
     command_index: usize,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
-    if let GameActionCommand::TargetGauge {
-        target_index,
-        gauge,
-        ..
-    } = ctx.request.actions[command_index]
-    {
-        return super::break_state::admit_authored(ctx, command_index, target_index, gauge);
-    }
-    if let GameActionCommand::PlayerInput {
-        actor_index,
-        input,
-        critical_success,
-        ..
-    } = ctx.request.actions[command_index]
-    {
-        return super::inputs::admit(ctx, command_index, actor_index, input, critical_success);
-    }
-    let request = ctx.request;
-    admit_ability(
-        ctx,
-        command_index,
-        &request.actions[command_index],
-        None,
-        AdmissionOrigin::Authored,
-    )
+    let command = &ctx.request.actions[command_index];
+    let resource_result = match *command {
+        GameActionCommand::SetMenacingGaze {
+            actor_index,
+            stacks,
+            ..
+        } => {
+            let on_field = ctx.state.active_actor_index == actor_index;
+            crate::characters::shinku::passive::set_menacing_gaze(
+                &ctx.request.actors[actor_index],
+                &mut ctx.state.actors[actor_index],
+                on_field,
+                stacks,
+            )
+        }
+        GameActionCommand::SetCycleEnergy {
+            actor_index,
+            energy,
+            ..
+        } => {
+            let actor = &mut ctx.state.actors[actor_index];
+            actor.cycle_ledger.set_energy(&mut actor.cycle, energy)
+        }
+        GameActionCommand::TargetGauge {
+            target_index,
+            gauge,
+            ..
+        } => {
+            return super::break_state::admit_authored(ctx, command_index, target_index, gauge);
+        }
+        GameActionCommand::PlayerInput {
+            actor_index,
+            input,
+            critical_success,
+            ..
+        } => {
+            return super::inputs::admit(ctx, command_index, actor_index, input, critical_success);
+        }
+        _ => return admit_ability(ctx, command_index, command, None, AdmissionOrigin::Authored),
+    };
+    Ok(resource_result
+        .err()
+        .map(|message| super::rejection::AdmissionFailure {
+            reason: super::GameAdmissionReason::Other {
+                message: message.clone(),
+            },
+            message,
+        }))
 }
 
 fn unpack_command(command: &GameActionCommand) -> AdmittedInvocation {

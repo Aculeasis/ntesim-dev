@@ -82,5 +82,5 @@ pub fn prepare_response(
 pub(crate) fn validate_rotation(
     config: &super::configuration::CompiledConfiguration,
 ) -> Result<(), Diagnostic> {
-    super::source_validation::validate(&config.rotation, &config.constants, &config.targets)
+    super::source_validation::validate(config)
 }

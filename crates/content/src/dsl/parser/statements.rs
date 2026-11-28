@@ -11,6 +11,27 @@ impl Parser {
             TokenKind::Ident(name) => {
                 let name = name.clone();
                 match name.as_str() {
+                    "set_menacing_gaze" | "set_cycle_energy"
+                        if self
+                            .tokens
+                            .get(self.pos + 1)
+                            .is_some_and(|token| token.kind == TokenKind::LParen) =>
+                    {
+                        self.advance();
+                        self.expect(&TokenKind::LParen)?;
+                        let kind = if name == "set_cycle_energy" {
+                            let actor = self.expect_ident()?;
+                            self.expect(&TokenKind::Comma)?;
+                            let energy = self.parse_expression()?;
+                            StatementKind::SetCycleEnergy { actor, energy }
+                        } else {
+                            let stacks = self.parse_expression()?;
+                            StatementKind::SetMenacingGaze { stacks }
+                        };
+                        self.expect(&TokenKind::RParen)?;
+                        self.expect(&TokenKind::Semicolon)?;
+                        Ok(Statement { kind, loc })
+                    }
                     "target" => {
                         self.advance();
                         self.parse_target_gauge(loc)

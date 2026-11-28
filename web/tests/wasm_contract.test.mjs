@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
 import { ScriptError } from '../src/infrastructure/wasm/script.ts';
 import { parseLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
+import { validateRejectedAction } from '../src/domain/reports/rejection.ts';
 import { nativeSourceFixtures } from './native_source_fixtures.mjs';
 
 const { NtesimWasm: Universal } = createRequire(import.meta.url)('../../crates/wasm/js/ntesim.js');
@@ -57,6 +58,24 @@ for (const fixture of nativeSourceFixtures) {
   assert.deepEqual(executed, universal.invoke('run_script', { source: liveSource }).data);
   assert.deepEqual(executed.execution.report, typed.simulateGame(executed.execution.request));
 }
+const resourceSource = `options duration=1;
+  shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+  mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+  target hp=100000000 def=0 resist=0; active shinku;
+  set_cycle_energy(mint, 100); set_menacing_gaze(8);`;
+const resourceExecution = universal.invoke('run_script', { source: resourceSource }).data.execution;
+assert.equal(resourceExecution.report.execution_completed, true);
+assert.deepEqual(
+  resourceExecution.occurrences.map(({ kind }) => kind),
+  ['set_cycle_energy', 'set_menacing_gaze'],
+);
+assert.deepEqual(resourceExecution.report, typed.simulateGame(resourceExecution.request));
+const rejectedResource = universal.invoke('run_script', {
+  source: resourceSource.replace('active shinku;', 'active mint;'),
+}).data.execution;
+assert.equal(rejectedResource.report.rejected_action.actor_index, 0);
+assert.match(rejectedResource.diagnostic.message, /requires A3/);
+validateRejectedAction(rejectedResource.request, rejectedResource.report);
 const inspection = typed.inspectScript(source);
 assert.deepEqual(inspection.party, native.party);
 assert.deepEqual(inspection.diagnostics, []);

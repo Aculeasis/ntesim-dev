@@ -6,9 +6,9 @@ import type { Target } from './target';
 export type { Target } from './target';
 
 import type { Ratio } from './ratio';
+import type { Action } from './scenario-action';
 export type { Ratio, ExactFraction } from './ratio';
-export type NativeScalingStat =
-  'atk' | 'def' | 'hp' | { mixed: { atk: Ratio; def: Ratio; hp: Ratio } };
+export type { Action, InvokeAction, NativeScalingStat } from './scenario-action';
 export interface StaticStats {
   base_atk: number;
   atk: Ratio;
@@ -266,32 +266,6 @@ export interface Actor {
   static_stats: StaticStats;
   gear_procs: GearProc[];
 }
-export interface InvokeAction {
-  kind: 'invoke_ability';
-  timestamp_us: number;
-  actor_index: number;
-  ability_id: string;
-  array_index: number;
-  damage_effect_id: string;
-  atk_rate: Ratio;
-  scaling_stat?: NativeScalingStat;
-  energy_cost: number;
-  recovery_us: number;
-  cooldown_us: number;
-  hit_delay_us: number;
-}
-export type Action =
-  | InvokeAction
-  | {
-      kind: 'player_input';
-      timestamp_us: number;
-      actor_index: number;
-      input: 'special' | 'dash' | 'arc';
-      /** Older serialized requests omit this flag; the runner treats omission as false. */
-      critical_success?: boolean;
-    }
-  | { kind: 'switch_actor'; timestamp_us: number; target_actor_index: number; cooldown_us: number }
-  | { kind: 'wait'; timestamp_us: number; duration_us: number };
 export interface ScenarioRequest {
   clock_contract: 'relative-combat-v1';
   timer_policy: 'paused-world-v1';

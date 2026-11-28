@@ -74,8 +74,8 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_off_field_and_charge_reaction
         shinku skill;
         if .shinku.energy!=23 {let assertion_failure=1/0;}
         wait(2.5);
-        while .shinku.resources.watch < 1 { wait(0.1); }
-        if .shinku.resources.watch!=1 {let assertion_failure=1/0;}
+        while .shinku.resources.menacing_gaze < 1 { wait(0.1); }
+        if .shinku.resources.menacing_gaze!=1 {let assertion_failure=1/0;}
         shinku attack;
         // Normal(18) + Skill(5) + Watch(3.75) + Melee1_1(0.76 * 45/44) = 27 + 29/55.
         if .shinku.energy!=27 {let assertion_failure=1/0;}",
@@ -410,9 +410,9 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         target hp=100000000 def=0 resist=0;
         active shinku;
         wait(4.5);
-        if !.shinku.menacing_gaze.active || .shinku.resources.watch!=2 {let assertion_failure=1/0;}
+        if !.shinku.menacing_gaze.active || .shinku.resources.menacing_gaze!=2 {let assertion_failure=1/0;}
         mint swap;
-        if .shinku.menacing_gaze.active || .shinku.resources.watch!=0 {let assertion_failure=1/0;}",
+        if .shinku.menacing_gaze.active || .shinku.resources.menacing_gaze!=0 {let assertion_failure=1/0;}",
     );
     assert!(
         swap_check.report.success && swap_check.report.execution_completed,

@@ -9,6 +9,8 @@ use crate::simulation::ExactFraction;
 use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
 use std::collections::BTreeMap;
 
+pub(crate) const CHARACTER_ID: &str = "character:1076";
+
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Shinku_QTE",

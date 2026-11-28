@@ -43,6 +43,24 @@ fn watch_stack_cap(config: &crate::simulation::GameActorConfig) -> u32 {
     }
 }
 
+pub(crate) fn set_menacing_gaze(
+    config: &crate::simulation::GameActorConfig,
+    actor: &mut crate::simulation::state::ActorRuntime,
+    on_field: bool,
+    stacks: u64,
+) -> Result<(), String> {
+    if !on_field && !config.awakening.has_effect(3) {
+        return Err("set_menacing_gaze requires A3 while Shinku is off-field.".into());
+    }
+    let cap = watch_stack_cap(config);
+    let stacks = u32::try_from(stacks)
+        .ok()
+        .filter(|stacks| *stacks <= cap)
+        .ok_or_else(|| format!("set_menacing_gaze requires stacks from 0 through {cap}."))?;
+    actor.character.shinku_mut()?.watch_stacks = stacks;
+    Ok(())
+}
+
 fn schedule_watch_start(
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
@@ -158,7 +176,7 @@ pub(crate) fn on_attack_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.config.character_id != "character:1076" {
+    if ctx.config.character_id != super::CHARACTER_ID {
         return Ok(());
     }
     let cap = watch_stack_cap(ctx.config);

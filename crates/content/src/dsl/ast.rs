@@ -159,6 +159,13 @@ pub struct ForStatement {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum StatementKind {
+    SetMenacingGaze {
+        stacks: Expression,
+    },
+    SetCycleEnergy {
+        actor: String,
+        energy: Expression,
+    },
     TargetGauge {
         target: Expression,
         gauge: Option<Expression>,

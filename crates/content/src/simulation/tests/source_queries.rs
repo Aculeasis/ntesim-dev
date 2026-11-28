@@ -13,6 +13,81 @@ fn run(source: &str) -> SourceScenarioReport {
 }
 
 #[test]
+fn source_set_cycle_energy_overwrites_start_cycle_and_funds_a_real_switch() {
+    let result = run("options duration=8 crit=fixed;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0;
+        zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=40;
+        target hp=100000000 def=0 resist=0; active mint;
+        if .zero.resources.cycle!=40 || .mint.resources.cycle!=0 {let fail=1/0;}
+        set_cycle_energy(zero, 0);
+        if .zero.resources.cycle!=0 {let fail=1/0;}
+        let full=100;
+        set_cycle_energy(zero, full);
+        if .zero.resources.cycle!=100 || .zero.onfield {let fail=1/0;}
+        zero swap;
+        wait(2);
+        mint swap;
+        if .zero.resources.cycle!=0 {let fail=1/0;}
+        mint skill;
+        set_cycle_energy(mint, 7);
+        if .mint.resources.cycle!=7 {let fail=1/0;}");
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[0].completed_us, Some(0));
+    let cycle = result.report.final_actor_states[1].cycle.as_ref().unwrap();
+    assert_eq!(
+        (cycle.initial, cycle.granted, cycle.spent, cycle.current),
+        (40, 100, 140, 0)
+    );
+    assert!(cycle.conserved);
+    let mint_cycle = result.report.final_actor_states[0].cycle.as_ref().unwrap();
+    assert_eq!(mint_cycle.current, 7);
+    assert!(mint_cycle.conserved && mint_cycle.carry.is_zero());
+    assert!(result.report.trace.iter().any(|event| {
+        event.event_kind == "packet_cycle_grant"
+            && event.from_actor == Some(0)
+            && event
+                .data
+                .as_ref()
+                .and_then(|data| data.exact_carry)
+                .is_some_and(|carry| !carry.is_zero())
+    }));
+    assert!(
+        result
+            .report
+            .trace
+            .iter()
+            .any(|event| event.event_kind == "reaction_blossom_created")
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_set_cycle_energy_rejects_invalid_values_and_missing_characters() {
+    for (input, diagnostic) in [
+        ("set_cycle_energy(son_of_the_sky, 0);", "in the party"),
+        ("set_cycle_energy(zero, -1);", "nonnegative"),
+        ("set_cycle_energy(zero, 1/2);", "integer"),
+    ] {
+        let source = format!("{PREFIX} {input}");
+        let errors = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
+            .err()
+            .unwrap();
+        assert!(errors[0].message.contains(diagnostic), "{errors:?}");
+    }
+    let result = run(&format!("{PREFIX} set_cycle_energy(zero, 101);"));
+    assert!(!result.report.success);
+    assert!(
+        result
+            .diagnostic
+            .as_ref()
+            .unwrap()
+            .message
+            .contains("0 through 100")
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_zero_skill_funds_two_real_blossoms_with_authored_intensity() {
     for initial in [0, 100] {
         let source = format!(

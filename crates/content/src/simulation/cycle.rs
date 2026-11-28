@@ -74,6 +74,33 @@ impl Ledger {
         Ok(())
     }
 
+    pub(crate) fn set_energy(
+        &mut self,
+        pool: &mut ntesim_core::kernel::state::Pool,
+        amount: u64,
+    ) -> Result<(), String> {
+        let capacity = pool.capacity();
+        let replacement = ntesim_core::kernel::state::Pool::new(amount, capacity)
+            .map_err(|_| format!("set_cycle_energy requires energy from 0 through {capacity}."))?;
+        let current = pool.current();
+        if amount > current {
+            self.granted = self
+                .granted
+                .checked_add(amount - current)
+                .ok_or("Cycle grant accounting overflow")?;
+        } else {
+            self.spend(current - amount)?;
+        }
+        *pool = replacement;
+        // The assignment replaces the full gauge, including unsettled fractions.
+        self.carry = ExactFraction {
+            numerator: 0,
+            denominator: 1,
+        };
+        self.active = true;
+        Ok(())
+    }
+
     pub(crate) fn summary(
         &self,
         pool: &ntesim_core::kernel::state::Pool,

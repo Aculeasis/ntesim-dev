@@ -21,6 +21,8 @@ pub(super) fn initial_queue(
         seq += 1;
         match cmd {
             GameActionCommand::InvokeAbility { timestamp_us, .. }
+            | GameActionCommand::SetMenacingGaze { timestamp_us, .. }
+            | GameActionCommand::SetCycleEnergy { timestamp_us, .. }
             | GameActionCommand::TargetGauge { timestamp_us, .. }
             | GameActionCommand::PlayerInput { timestamp_us, .. } => {
                 let event = ScheduledGameEvent {

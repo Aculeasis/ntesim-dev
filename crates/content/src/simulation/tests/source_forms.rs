@@ -8,6 +8,85 @@ fn run(source: &str) -> SourceScenarioReport {
 }
 
 #[test]
+fn source_set_menacing_gaze_preserves_passive_timing_and_feeds_the_next_hit() {
+    let result = run("options duration=6 crit=fixed;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist=0; active shinku;
+        set_menacing_gaze(7);
+        if .shinku.menacing_gaze.active || .shinku.resources.menacing_gaze!=7 {let fail=1/0;}
+        wait_until(3);
+        if !.shinku.menacing_gaze.active || .shinku.resources.menacing_gaze!=8 {let fail=1/0;}
+        set_menacing_gaze(0);
+        if !.shinku.menacing_gaze.active || .shinku.resources.menacing_gaze!=0 {let fail=1/0;}
+        set_menacing_gaze(8);
+        shinku attack;
+        if .shinku.resources.menacing_gaze!=0 {let fail=1/0;}");
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[0].completed_us, Some(0));
+    let hit = result
+        .report
+        .hit_receipts
+        .iter()
+        .find(|hit| hit.damage_effect_id == "GE_Player_Shinku_Watch_Damage")
+        .unwrap();
+    assert_eq!(
+        super::ExactFraction::from_ratio(hit.scaling_rate).unwrap(),
+        super::ExactFraction::new(8, 1).unwrap()
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_set_menacing_gaze_checks_presence_field_and_selected_awakenings() {
+    let script = "options duration=6 crit=fixed;
+        Shinku char lvl=80/80 awakening=[3,4] talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist=0; active mint;
+        set_menacing_gaze(16);
+        if .Shinku.onfield || .Shinku.resources.menacing_gaze!=16 {let fail=1/0;}
+        Shinku swap; Shinku attack;";
+    let result = run(script);
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    assert!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .any(|hit| { hit.damage_effect_id == "GE_Player_Shinku_WatchEx_Damage" })
+    );
+    super::assert_native_replay(&result);
+
+    for (nodes, stacks, diagnostic) in [
+        ("[4]", 0, "requires A3"),
+        ("[3]", 9, "0 through 8"),
+        ("[3,4]", 17, "0 through 16"),
+    ] {
+        let result = run(&script.replace("[3,4]", nodes).replace(
+            "set_menacing_gaze(16)",
+            &format!("set_menacing_gaze({stacks})"),
+        ));
+        assert!(!result.report.success);
+        assert!(
+            result
+                .diagnostic
+                .as_ref()
+                .unwrap()
+                .message
+                .contains(diagnostic)
+        );
+        assert_eq!(result.occurrences[0].completed_us, None);
+        super::assert_native_replay(&result);
+    }
+
+    let missing = "options duration=6; mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist=0; active mint; set_menacing_gaze(0);";
+    let errors = PreparedSourceScenario::new(missing, Default::default(), &Default::default())
+        .err()
+        .unwrap();
+    assert!(errors[0].message.contains("requires Shinku in the party"));
+}
+
+#[test]
 fn source_zankou_live_permissions_and_readiness_drive_two_complete_legal_rotations() {
     let source="options duration=120 crit=random;
         zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;

@@ -688,6 +688,8 @@ impl Trial<'_> {
                 index: occurrence.index,
                 loc: occurrence.loc.clone(),
                 kind: match occurrence.input {
+                    Input::SetMenacingGaze(_) => SourceOccurrenceKind::SetMenacingGaze,
+                    Input::SetCycleEnergy { .. } => SourceOccurrenceKind::SetCycleEnergy,
                     Input::TargetGauge { .. } => SourceOccurrenceKind::TargetGauge,
                     Input::Action { .. } => SourceOccurrenceKind::Action,
                     Input::Wait(_) => SourceOccurrenceKind::Wait,
@@ -729,6 +731,35 @@ impl Trial<'_> {
 
     fn input(&mut self, occurrence: &Occurrence<'_>) -> Result<(), String> {
         match &occurrence.input {
+            Input::SetMenacingGaze(stacks) => {
+                let actor_index = self
+                    .request
+                    .actors
+                    .iter()
+                    .position(|actor| actor.character_id == crate::characters::shinku::CHARACTER_ID)
+                    .ok_or("set_menacing_gaze requires Shinku in the party.")?;
+                let command = GameActionCommand::SetMenacingGaze {
+                    timestamp_us: self.execution.state.current_time_us,
+                    actor_index,
+                    stacks: stacks.number()?.to_safe_integer()?,
+                };
+                self.immediate_command(command, occurrence.loc)
+            }
+            Input::SetCycleEnergy { actor, energy } => {
+                let actor_index = self
+                    .program
+                    .config
+                    .actors
+                    .iter()
+                    .position(|config| config.name == *actor)
+                    .ok_or_else(|| format!("set_cycle_energy requires '{actor}' in the party."))?;
+                let command = GameActionCommand::SetCycleEnergy {
+                    timestamp_us: self.execution.state.current_time_us,
+                    actor_index,
+                    energy: energy.number()?.to_safe_integer()?,
+                };
+                self.immediate_command(command, occurrence.loc)
+            }
             Input::TargetGauge { target, gauge } => {
                 self.target_gauge(target, gauge.as_ref(), occurrence.loc)
             }
@@ -770,6 +801,38 @@ impl Trial<'_> {
                 result
             }
         }
+    }
+
+    fn immediate_command(
+        &mut self,
+        command: GameActionCommand,
+        loc: &SourceLocation,
+    ) -> Result<(), String> {
+        use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+
+        self.command_budget()?;
+        let now = command.timestamp_us();
+        let index = self.request.actions.len();
+        self.execution.seq = self
+            .execution
+            .seq
+            .checked_add(1)
+            .ok_or("event sequence overflow")?;
+        if self.execution.state.record_detail {
+            self.replay_actions.push(command.clone());
+            self.locations.push(loc.clone());
+        }
+        self.request.actions.push(command);
+        self.packets.push(None);
+        self.execution.queue.push(ScheduledGameEvent {
+            time_us: now,
+            priority: crate::execution::CausalPriority::Observation,
+            seq: self.execution.seq,
+            data: GameEventData::ActionAdmission {
+                command_index: index,
+            },
+        });
+        self.advance(now)
     }
 
     fn append_wait(&mut self, duration_us: u64, loc: &SourceLocation) -> Result<(), String> {

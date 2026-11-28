@@ -249,6 +249,16 @@ pub struct GameTargetBreakProfileConfig {
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GameActionCommand {
+    SetMenacingGaze {
+        timestamp_us: u64,
+        actor_index: usize,
+        stacks: u64,
+    },
+    SetCycleEnergy {
+        timestamp_us: u64,
+        actor_index: usize,
+        energy: u64,
+    },
     TargetGauge {
         timestamp_us: u64,
         target_index: usize,
@@ -356,7 +366,9 @@ pub enum ResearchFixedCritRate {
 impl GameActionCommand {
     pub fn timestamp_us(&self) -> u64 {
         match self {
-            Self::TargetGauge { timestamp_us, .. } => *timestamp_us,
+            Self::SetMenacingGaze { timestamp_us, .. }
+            | Self::SetCycleEnergy { timestamp_us, .. }
+            | Self::TargetGauge { timestamp_us, .. } => *timestamp_us,
             Self::PlayerInput { timestamp_us, .. } => *timestamp_us,
             Self::InvokeAbility { timestamp_us, .. } => *timestamp_us,
             Self::SwitchActor { timestamp_us, .. } => *timestamp_us,
@@ -366,7 +378,9 @@ impl GameActionCommand {
 
     pub fn set_timestamp_us(&mut self, time_us: u64) {
         match self {
-            Self::TargetGauge { timestamp_us, .. }
+            Self::SetMenacingGaze { timestamp_us, .. }
+            | Self::SetCycleEnergy { timestamp_us, .. }
+            | Self::TargetGauge { timestamp_us, .. }
             | Self::PlayerInput { timestamp_us, .. }
             | Self::InvokeAbility { timestamp_us, .. }
             | Self::SwitchActor { timestamp_us, .. }

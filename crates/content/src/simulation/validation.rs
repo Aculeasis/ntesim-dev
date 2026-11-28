@@ -331,6 +331,22 @@ fn validate_action_contents(
     timestamp_us: u64,
 ) -> Result<Option<super::metadata::ActionPacketMetadata>, String> {
     match action {
+        GameActionCommand::SetMenacingGaze { actor_index, .. } => {
+            if !request
+                .actors
+                .get(*actor_index)
+                .is_some_and(|actor| actor.character_id == crate::characters::shinku::CHARACTER_ID)
+            {
+                return Err("set_menacing_gaze requires Shinku in the party.".into());
+            }
+            Ok(None)
+        }
+        GameActionCommand::SetCycleEnergy { actor_index, .. } => {
+            if *actor_index >= request.actors.len() {
+                return Err("set_cycle_energy actor index is out of bounds.".into());
+            }
+            Ok(None)
+        }
         GameActionCommand::TargetGauge {
             target_index,
             gauge,

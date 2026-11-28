@@ -197,8 +197,11 @@ impl ActorDraft {
                     )
                 }),
                 "start_cycle" => integer(&value).and_then(|v| {
-                    if v > 100 {
-                        return Err("start_cycle exceeds the nominal 100 Cycle capacity.".into());
+                    let capacity = crate::simulation::reactions::CYCLE_CAPACITY;
+                    if v > capacity {
+                        return Err(format!(
+                            "start_cycle exceeds the nominal {capacity} Cycle capacity."
+                        ));
                     }
                     draft.start_cycle = Some(v);
                     Ok(())
