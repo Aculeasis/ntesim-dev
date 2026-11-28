@@ -160,9 +160,6 @@
   .editor-toolbar select {
     font-size: 11px;
   }
-  .editor-shell {
-    height: 450px;
-  }
   .editor-shell #line-numbers {
     min-width: 31px;
     padding: 12px 5px;

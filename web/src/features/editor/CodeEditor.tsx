@@ -28,9 +28,9 @@ export const CodeEditor = forwardRef<
 >(({ source, onChange, editor }, handle) => {
   const input = useRef<HTMLTextAreaElement>(null),
     paint = useRef<HTMLPreElement>(null),
-    numbers = useRef<HTMLPreElement>(null),
     [cursor, setCursor] = useState({ line: 1, column: 1 });
-  const tokens = useMemo(() => highlightTokens(source), [source]);
+  const text = useMemo(() => source.replace(/\r\n?/g, '\n'), [source]);
+  const tokens = useMemo(() => highlightTokens(text), [text]);
   const updateCursor = () => {
     const before = input.current!.value.slice(0, input.current!.selectionStart).split('\n');
     setCursor({ line: before.length, column: before.at(-1)!.length + 1 });
@@ -46,11 +46,28 @@ export const CodeEditor = forwardRef<
     insert,
     reveal: (location) => {
       const area = input.current!;
-      area.focus();
-      area.setSelectionRange(...textareaRange(source, location));
-      const lineHeight = parseFloat(getComputedStyle(area).lineHeight);
-      area.scrollTop = Math.max(0, (location.line - 3) * lineHeight);
+      const [start, end] = textareaRange(source, location);
+      area.focus({ preventScroll: true });
+      area.setSelectionRange(start, end);
       updateCursor();
+
+      // Use the highlighted text to locate the selection, including wrapped lines.
+      const walker = document.createTreeWalker(paint.current!, NodeFilter.SHOW_TEXT);
+      let offset = start;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const length = node.textContent!.length;
+        if (offset < length) {
+          const range = document.createRange();
+          range.setStart(node, offset);
+          range.collapse(true);
+          const { top, bottom } = range.getBoundingClientRect();
+          if (top < 0 || bottom > window.innerHeight) {
+            window.scrollBy({ top: top - window.innerHeight / 3 });
+          }
+          break;
+        }
+        offset -= length;
+      }
     },
   }));
   return (
@@ -60,8 +77,8 @@ export const CodeEditor = forwardRef<
         data-theme={editor.theme}
         style={{ '--editor-font': editor.font + 'px' } as CSSProperties}
       >
-        <pre ref={numbers} id="line-numbers" aria-hidden="true" hidden={editor.wrap}>
-          {source
+        <pre id="line-numbers" aria-hidden="true" hidden={editor.wrap}>
+          {text
             .split('\n')
             .map((_, i) => i + 1)
             .join('\n') + '\n'}
@@ -96,10 +113,7 @@ export const CodeEditor = forwardRef<
               }
             }}
             onScroll={() => {
-              const area = input.current!;
-              paint.current!.scrollTop = area.scrollTop;
-              paint.current!.scrollLeft = area.scrollLeft;
-              numbers.current!.scrollTop = area.scrollTop;
+              paint.current!.scrollLeft = input.current!.scrollLeft;
             }}
           />
         </div>
