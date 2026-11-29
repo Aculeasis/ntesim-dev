@@ -99,7 +99,13 @@ impl HitModifiers {
 pub(crate) struct BreakModifiers {
     pub damage_bonus: ExactFraction,
     pub defense_ignore: ExactFraction,
-    pub extra_contributions: u32,
+    pub repeat: Option<BreakRepeat>,
+}
+
+pub(crate) struct BreakRepeat {
+    pub count: u32,
+    pub extra_bonus: ExactFraction,
+    pub consumed_status: Option<(String, &'static str)>,
 }
 
 impl BreakModifiers {
@@ -107,7 +113,7 @@ impl BreakModifiers {
         Ok(Self {
             damage_bonus: ExactFraction::new(0, 1)?,
             defense_ignore: ExactFraction::new(0, 1)?,
-            extra_contributions: 0,
+            repeat: None,
         })
     }
 }

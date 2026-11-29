@@ -41,8 +41,14 @@ fn daffodil_r6_a4_a5_capture_coexists_with_a6_and_other_elemental_contributors()
             .collect::<Vec<_>>(),
         vec![0, 1, 2, 0, 0]
     );
+    // The ordinary contribution uses Light Prism, A6 and R6.
+    assert_eq!(packets[0].damage, ExactFraction::new(821_484, 37).unwrap());
+    assert_eq!(
+        packets[0].contribution.bonus,
+        ExactFraction::new(1, 5).unwrap()
+    );
     // 3603 * (1 + .20 + 2*.15) * 10 * (20/37) * .95 = 1026855/37.
-    for packet in packets.iter().filter(|packet| packet.actor_index == 0) {
+    for packet in &packets[3..] {
         assert_eq!(packet.damage, ExactFraction::new(1_026_855, 37).unwrap());
         assert_eq!(packet.contribution.bonus, ExactFraction::new(1, 2).unwrap());
         assert_eq!(

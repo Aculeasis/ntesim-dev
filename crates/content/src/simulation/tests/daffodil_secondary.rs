@@ -161,6 +161,22 @@ fn daffodil_actual_qualified_supports_capture_echoes_and_a1_replaces_each_stack_
         assert_eq!(own.len(), 4);
         assert_eq!(own[0]["time_us"], 745_033);
         assert_eq!(own[2]["time_us"], 2_745_033);
+        let support_energy: Vec<_> = report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event["event_kind"] == "daffodil_support_energy")
+            .collect();
+        assert_eq!(support_energy.len(), 2);
+        for event in support_energy {
+            let fanout = &event["energy_fanout"];
+            assert_eq!(fanout["base"], json!("28/5"));
+            let recipients = fanout["recipients"].as_array().unwrap();
+            assert_eq!(recipients.len(), 3);
+            assert_eq!(recipients[0]["distribution"], json!("1/1"));
+            assert_eq!(recipients[1]["distribution"], json!("3/5"));
+            assert_eq!(recipients[2]["distribution"], json!("3/5"));
+        }
         let echoes: Vec<_> = report["hit_receipts"]
             .as_array()
             .unwrap()

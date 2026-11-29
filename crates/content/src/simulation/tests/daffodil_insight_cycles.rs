@@ -64,9 +64,11 @@ fn daffodil_insight_two_funded_bursts_preserve_marks_energy_and_break_generation
             })
             .collect();
         assert_eq!(contributions.len(), cycle + 2);
-        // cap1: 3603/6 * (1+.20+.15*n), n1 then n2.
+        // cap1: 3603/6 * (1+.20) for the ordinary hit, then .15*n extra
+        // bonus on each Insight hit (one mark on cycle 0, two on cycle 1).
+        assert_eq!(contributions[0]["damage"], json!("3603/5"));
         let (numerator, denominator) = if cycle == 0 { (32427, 40) } else { (3603, 4) };
-        for hit in contributions {
+        for hit in &contributions[1..] {
             assert_eq!(
                 hit["damage"],
                 json!(format!("{}/{}", numerator, denominator))

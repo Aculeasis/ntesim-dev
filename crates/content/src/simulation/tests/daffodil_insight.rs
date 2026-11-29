@@ -39,13 +39,15 @@ fn snapshot(
 }
 
 #[test]
-fn daffodil_insight_a4_a5_capture_exact_target_bonus_and_own_repeats_only() {
+fn daffodil_insight_adds_base_hit_and_a4_a5_change_only_insight_hits() {
     // Lv80 base3603, original cap30, DEF1/2, RES0. No ordinary ATK/crit zones.
-    for (effects, marks, expected, repeats) in [
-        (vec![4, 5], 0, (21618, 1), 1),
-        (vec![4, 5], 1, (97281, 4), 2),
-        (vec![3, 4, 5], 2, (54045, 2), 3),
-        (vec![3, 5], 2, (21618, 1), 3),
+    for (effects, marks, extra_damage, extra_hits) in [
+        (vec![], 0, (21618, 1), 0),
+        (vec![], 1, (21618, 1), 1),
+        (vec![4], 1, (97281, 4), 1),
+        (vec![4, 5], 1, (97281, 4), 1),
+        (vec![3, 4, 5], 2, (54045, 2), 2),
+        (vec![3, 5], 2, (21618, 1), 2),
         (vec![3, 4], 2, (54045, 2), 1),
     ] {
         let mut req = setup(&effects);
@@ -64,22 +66,20 @@ fn daffodil_insight_a4_a5_capture_exact_target_bonus_and_own_repeats_only() {
             packets.iter().map(|p| p.actor_index).collect::<Vec<_>>(),
             std::iter::once(0)
                 .chain(std::iter::once(1))
-                .chain(std::iter::repeat_n(0, repeats - 1))
+                .chain(std::iter::repeat_n(0, extra_hits))
                 .collect::<Vec<_>>()
         );
-        let own: Vec<_> = packets.iter().filter(|p| p.actor_index == 0).collect();
-        assert_eq!(own.len(), repeats);
+        assert_eq!(packets[0].damage, ExactFraction::new(21618, 1).unwrap());
         assert!(
-            own.iter()
-                .all(|p| p.damage == ExactFraction::new(expected.0, expected.1).unwrap())
+            packets[2..].iter().all(|p| {
+                p.damage == ExactFraction::new(extra_damage.0, extra_damage.1).unwrap()
+            })
         );
         assert_eq!(packets[1].damage, ExactFraction::new(18015, 1).unwrap());
         assert_eq!(
-            own.iter()
-                .try_fold(ExactFraction::new(0, 1).unwrap(), |sum, p| sum
-                    .add(p.damage))
-                .unwrap(),
-            ExactFraction::new(expected.0 * repeats as u128, expected.1).unwrap()
+            snapshot(&req, &mut state, 0).len(),
+            2 + if effects.contains(&3) { extra_hits } else { 0 },
+            "only A3 lets the same mark proc on another Break"
         );
     }
 }
@@ -112,7 +112,7 @@ fn daffodil_insight_is_per_source_target_and_expiry_not_self_eyes() {
         .filter(|p| p.actor_index == 0)
         .collect();
     assert_eq!(captured.len(), 3);
-    assert_eq!(captured[0].damage, ExactFraction::new(54045, 2).unwrap());
+    assert_eq!(captured[0].damage, ExactFraction::new(21618, 1).unwrap());
     // Expiry is half-open; captured contributions keep their original values.
     state.advance_unpaused_test_clock(9_999_000_000);
     assert_eq!(

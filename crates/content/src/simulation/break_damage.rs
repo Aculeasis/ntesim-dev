@@ -50,6 +50,7 @@ pub(crate) fn schedule(
     let mut assumptions = BTreeMap::new();
     let mut packets = Vec::new();
     let mut repeats = Vec::new();
+    let mut consumed_statuses = Vec::new();
     for (actor_index, config) in request.actors.iter().enumerate() {
         if state.actors[actor_index].hp == 0 {
             continue;
@@ -98,36 +99,34 @@ pub(crate) fn schedule(
             .get(name)
             .copied()
             .unwrap_or(target.resistance);
-        let damage = ntesim_core::combat::exact_break_damage(
-            &ntesim_core::combat::ExactBreakDamageRequest {
-                base_break,
-                intensity,
-                original_cap: capacity,
-                attacker_level: config.character_level,
-                enemy_defense: crate::runtime_api::target_defense(
-                    &state.buffs,
-                    target,
-                    target_index,
-                    state.mode_clock.relative_us(),
-                )?,
-                resistance: F::from_ratio(resistance)?,
-                bonus,
-                shred: F::new(0, 1)?,
-                ignore,
-                resistance_reduction: super::state::target_resistance_reduction(
-                    &state.buffs,
-                    target_index,
-                    &resistance_key,
-                )?
-                .add(F::from_ratio(resistance_penetration)?)?,
-                special: F::new(1, 1)?,
-            },
-        )?;
+        let mut damage_request = ntesim_core::combat::ExactBreakDamageRequest {
+            base_break,
+            intensity,
+            original_cap: capacity,
+            attacker_level: config.character_level,
+            enemy_defense: crate::runtime_api::target_defense(
+                &state.buffs,
+                target,
+                target_index,
+                state.mode_clock.relative_us(),
+            )?,
+            resistance: F::from_ratio(resistance)?,
+            bonus,
+            shred: F::new(0, 1)?,
+            ignore,
+            resistance_reduction: super::state::target_resistance_reduction(
+                &state.buffs,
+                target_index,
+                &resistance_key,
+            )?
+            .add(F::from_ratio(resistance_penetration)?)?,
+            special: F::new(1, 1)?,
+        };
         let packet = BreakPacket {
             command_index,
             actor_index,
             target_index,
-            damage,
+            damage: ntesim_core::combat::exact_break_damage(&damage_request)?,
             contribution: GameBreakContribution {
                 generation,
                 character_level: config.character_level,
@@ -139,17 +138,27 @@ pub(crate) fn schedule(
             },
             metadata: metadata::packet(name)?,
         };
-        for _ in 0..kit.extra_contributions {
-            repeats.push(packet.clone());
+        if let Some(repeat) = kit.repeat {
+            let mut extra = packet.clone();
+            damage_request.bonus = bonus.add(repeat.extra_bonus)?;
+            extra.contribution.bonus = damage_request.bonus;
+            extra.damage = ntesim_core::combat::exact_break_damage(&damage_request)?;
+            repeats.extend(std::iter::repeat_n(extra, repeat.count as usize));
+            if let Some((id, source)) = repeat.consumed_status {
+                consumed_statuses.push((actor_index, id, source));
+            }
         }
         packets.push(packet);
     }
     packets.extend(repeats);
-    state.execution_model_assumptions.extend(assumptions);
     let count = u64::try_from(packets.len()).map_err(|_| "Break packet count overflow")?;
     sequence
         .checked_add(count)
         .ok_or("Break event sequence overflow")?;
+    state.execution_model_assumptions.extend(assumptions);
+    for (owner, id, source) in consumed_statuses {
+        state.buffs.remove_owned_buff(&id, source, owner);
+    }
     for packet in packets {
         *sequence += 1;
         queue.push(ScheduledGameEvent {

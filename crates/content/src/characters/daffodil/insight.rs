@@ -7,7 +7,11 @@ use ntesim_core::buffs::dispatch::{DecayPolicy, RefreshPolicy};
 pub(crate) const HYPOTHESIS: crate::HypothesisId =
     crate::HypothesisId::DaffodilInsightBreakCaptureV1;
 const STATUS: &str = "ntesim.daffodil.insight";
-const SOURCE: &str = "character:1054.burst";
+pub(super) const SOURCE: &str = "character:1054.burst";
+
+pub(super) fn status_id(target_index: usize) -> String {
+    format!("{STATUS}.target:{target_index}")
+}
 
 fn tag(source_actor: usize) -> String {
     format!("{STATUS}.source:{source_actor}")
@@ -48,7 +52,7 @@ pub(crate) fn apply_target(
             source_actor,
             source: SOURCE.into(),
             target_index,
-            id: format!("{STATUS}.target:{target_index}"),
+            id: status_id(target_index),
             now_us,
             duration_us: if awakened {
                 PARAMETERS.a3_target_insight_duration_us
@@ -69,7 +73,7 @@ pub(crate) fn clear_target(
     target_index: usize,
     team_size: usize,
 ) {
-    let id = format!("{STATUS}.target:{target_index}");
+    let id = status_id(target_index);
     for source_actor in 0..team_size {
         buffs.remove_owned_buff(&id, SOURCE, source_actor);
     }

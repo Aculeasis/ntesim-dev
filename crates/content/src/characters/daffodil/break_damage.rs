@@ -1,31 +1,43 @@
 use super::parameters::PARAMETERS;
-use crate::runtime_api::{BreakContext, BreakModifiers};
+use crate::runtime_api::{BreakContext, BreakModifiers, BreakRepeat};
 use crate::simulation::ExactFraction as F;
 
 pub(crate) fn modifiers(ctx: &BreakContext<'_>) -> Result<BreakModifiers, String> {
     let config = ctx.config;
     let stacks = super::insight::stacks(ctx)?;
+    let repeat = if stacks > 0 {
+        // Insight adds one hit by default. A5 counts that same hit per stack.
+        Some(BreakRepeat {
+            count: if config.awakening.has_effect(5) {
+                stacks
+            } else {
+                1
+            },
+            extra_bonus: if config.awakening.has_effect(4) {
+                PARAMETERS
+                    .a4_break_damage_per_insight
+                    .mul(F::new(u128::from(stacks), 1)?)?
+            } else {
+                F::default()
+            },
+            consumed_status: (!config.awakening.has_effect(3)).then(|| {
+                (
+                    super::insight::status_id(ctx.target_index),
+                    super::insight::SOURCE,
+                )
+            }),
+        })
+    } else {
+        None
+    };
     Ok(BreakModifiers {
-        damage_bonus: PARAMETERS.break_damage_bonus.add(
-            PARAMETERS.a4_break_damage_per_insight.mul(F::new(
-                if config.awakening.has_effect(4) {
-                    u128::from(stacks)
-                } else {
-                    0
-                },
-                1,
-            )?)?,
-        )?,
+        damage_bonus: PARAMETERS.break_damage_bonus,
         defense_ignore: if config.awakening.has_effect(6) {
             PARAMETERS.defense_ignore
         } else {
             F::new(0, 1)?
         },
-        extra_contributions: if config.awakening.has_effect(5) {
-            stacks
-        } else {
-            0
-        },
+        repeat,
     })
 }
 
@@ -48,6 +60,6 @@ mod tests {
         .unwrap();
         assert_eq!(modifiers.defense_ignore, F::new(3, 20).unwrap());
         assert_eq!(modifiers.damage_bonus, F::new(1, 5).unwrap());
-        assert_eq!(modifiers.extra_contributions, 0);
+        assert!(modifiers.repeat.is_none());
     }
 }
