@@ -27,46 +27,62 @@ iroi add cartridge=speedyhedgehog count=4;
 iroi add stats hp=5600 atk=420 atk%=1.1250 cr=0.28 dmg%=0.1;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction=0.1;
-active elyms;
-# Elyms opens with S1, whose AddE unlocks S2. On later entries, Akane can trigger
-# Elyms's QTE via Esper Cycle. S1 fills Cycle for the handoff to Iroi.
+
+active shinku;
+# Beyond the Rails opening stacks.
+set_menacing_gaze(8);
+shinku skill;
+while .shinku.resources.menacing_gaze < 6 {
+  wait(100ms);
+}
+shinku skill;
+# Finish the small Cycle deficit with Normal attacks.
+while .shinku.resources.cycle < 100 {
+  shinku attack;
+}
+akane swap;
+akane skill;
+elyms swap;
 while 1 {
-  if .elyms.skill.ready && .elyms.power_e1.active { elyms skill; }
-  if !.elyms.power_e2.active && .elyms.skill.ready { elyms skill; }
-  if .elyms.connection == 0 {
-    if !.elyms.power_e1.active { elyms attack:5; }
-    elyms skill;
-  }
-  if !.elyms.power_e2.active {
-    elyms attack:3;
-  }
-  elyms skill;
-  if .elyms.resources.cycle < 100 && .elyms.skill.ready { elyms skill; }
+  # Medium Connection leaves enough time for Akane's second Ultimate.
+  if .elyms.skill.ready { elyms skill; }
+  if .elyms.connection == 0 && .elyms.skill.ready { elyms skill; }
   if .elyms.burst.ready { elyms burst; }
 
   iroi swap;
   if .iroi.burst.ready { iroi burst; }
   if .iroi.skill.ready { iroi skill; }
 
+  # Start Cadenza just before Shinku returns.
+  akane swap;
+  if !.akane.cadenza.active && .akane.burst.ready { akane burst; }
   shinku swap;
   while !.shinku.burst.ready {
-    if .shinku.skill.ready { shinku skill; }
-    shinku attack;
+    if .shinku.energy < 60 && .shinku.skill.ready { shinku skill; }
+    if .shinku.energy < 60 && !.shinku.burst.ready {
+      shinku attack;
+    } else if .shinku.burst.cd > 0 {
+      wait(.shinku.burst.cd);
+    }
   }
   shinku burst;
   while .shinku.surging_crimson.active {
-    if .shinku.burst.ready && (.shinku.resources.crimson_judgment == 3 || .shinku.mods.surging_crimson <= 2.0) {
-      shinku burst;
-    } else if .shinku.skill.ready {
+    if .shinku.skill.ready {
       shinku skill;
+    } else if .shinku.burst.ready && (.shinku.resources.crimson_judgment > 0 || .shinku.mods.surging_crimson <= 1.65) {
+      shinku burst;
+    } else if .shinku.resources.fading_reason == 12 {
+      wait(20ms);
     } else {
       shinku attack;
     }
   }
 
   akane swap;
+  if .akane.cadenza.active && .akane.burst.ready {
+    akane burst;
+  }
   if .akane.skill.ready { akane skill; }
-  if .akane.burst.ready { akane burst; }
   while !.elyms.support.ready && !.elyms.burst.ready {
     akane attack;
   }
