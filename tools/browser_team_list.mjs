@@ -108,6 +108,47 @@ export async function teamListAcceptance(page, root, output) {
       .count(),
     0,
   );
+  const copy = rows.first().locator(".team-row-copy");
+  const expectedLink = new URL(
+    `#t/${await rows.first().getAttribute("data-team-id")}`,
+    page.url(),
+  ).href;
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (value) => (window.__copiedTeamLink = value) },
+    });
+  });
+  try {
+    await copy.press("Enter");
+    await page.getByText("Link copied", { exact: true }).waitFor();
+    assert.equal(
+      await page.evaluate(() => window.__copiedTeamLink),
+      expectedLink,
+    );
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () =>
+        Promise.reject(new Error("Clipboard denied"));
+    });
+    await copy.click();
+    assert.equal(
+      await page.getByLabel("Share link", { exact: true }).inputValue(),
+      expectedLink,
+    );
+    assert.equal(await page.locator("#team-list-dialog[open]").count(), 1);
+    assert.equal(await page.locator("#script-input").inputValue(), original);
+    await page.getByRole("button", { name: "Dismiss notification" }).click();
+    await page
+      .getByLabel("Share link", { exact: true })
+      .waitFor({ state: "hidden" });
+  } finally {
+    await page.evaluate(() => {
+      delete navigator.clipboard;
+      delete window.__copiedTeamLink;
+    });
+  }
+  await page.locator(".team-list-close").click();
+  await open();
   const headerTop = await page
     .locator(".team-list-header")
     .evaluate((node) => node.getBoundingClientRect().top);
@@ -291,6 +332,15 @@ export async function teamListBusyAcceptance(page, exported) {
     /current execution/,
   );
   await page.keyboard.press("Escape");
+  const beforeLink = await page.locator("#script-input").inputValue();
+  await page.evaluate(() => {
+    location.hash = "t/nanally-blossom";
+  });
+  await page
+    .getByText(/Finish or stop the current execution, then open the share link/)
+    .waitFor();
+  assert.equal(await page.locator("#script-input").inputValue(), beforeLink);
+  assert.equal(await page.locator("#stop-btn").count(), 1);
   await page.locator("#stop-btn").click();
   await page.waitForFunction(() =>
     document
@@ -298,6 +348,14 @@ export async function teamListBusyAcceptance(page, exported) {
       ?.textContent.startsWith("Simulation stopped"),
   );
   const previous = await exported(page);
+  await page.evaluate(() => {
+    location.hash = "t/s5";
+  });
+  await page
+    .getByRole("button", { name: "Save as local draft", exact: true })
+    .waitFor();
+  await page.locator("#tab-results").click();
+  assert.equal((await exported(page)).source, previous.source);
   await page.locator("#team-list-btn").click();
   await page
     .locator('[data-team-id="nanally-blossom"] .team-row-select')

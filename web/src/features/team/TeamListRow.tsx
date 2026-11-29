@@ -6,10 +6,12 @@ export function TeamListRow({
   entry,
   busy,
   onSelect,
+  onCopy,
 }: {
   entry: TeamEntry;
   busy: boolean;
   onSelect: () => void;
+  onCopy: () => void;
 }) {
   return (
     <article
@@ -28,12 +30,34 @@ export function TeamListRow({
           <CompactCharacter key={i} actor={entry.actors[i]} />
         ))}
       </div>
-      <div className="team-row-dps">
-        <strong>{entry.dps.status === 'ready' ? format(entry.dps.mean) : 'Unavailable'}</strong>
-        <small>{entry.dps.status === 'ready' ? 'DPS' : 'DPS unavailable'}</small>
-        {entry.dps.status === 'unavailable' && (
-          <small className="team-dps-reason">{entry.dps.reason}</small>
-        )}
+      <div className="team-row-side">
+        <div className="team-row-dps">
+          <strong>{entry.dps.status === 'ready' ? format(entry.dps.mean) : 'Unavailable'}</strong>
+          <small>{entry.dps.status === 'ready' ? 'DPS' : 'DPS unavailable'}</small>
+          {entry.dps.status === 'unavailable' && (
+            <small className="team-dps-reason">{entry.dps.reason}</small>
+          )}
+        </div>
+        <button
+          type="button"
+          className="team-row-copy"
+          aria-label={`Copy team link for ${entry.label}`}
+          title="Copy team link"
+          onClick={(event) => {
+            event.stopPropagation();
+            onCopy();
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M10 13.5l4-4m-6 5.9-1.3 1.3a3 3 0 0 1-4.2-4.2l4-4a3 3 0 0 1 4.2 0m2.6 7a3 3 0 0 0 4.2 0l4-4a3 3 0 0 0-4.2-4.2L16 8.6"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              transform="rotate(-12 12 12)"
+            />
+          </svg>
+        </button>
       </div>
     </article>
   );

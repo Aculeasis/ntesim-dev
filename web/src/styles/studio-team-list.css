@@ -135,6 +135,23 @@
   gap: 8px;
   pointer-events: none;
 }
+.team-row-side {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  min-width: 0;
+}
+.team-row-copy {
+  position: relative;
+  z-index: 1;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--accent);
+}
 .team-row-dps {
   align-self: center;
   text-align: right;
@@ -217,6 +234,11 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 8px;
+  }
+  .team-row-side {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: end;
   }
   .roster-picker {
     top: calc(100% + 8px);

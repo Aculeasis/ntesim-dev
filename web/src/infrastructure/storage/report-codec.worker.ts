@@ -1,4 +1,5 @@
 import { decodeContainer, encodeContainer } from './report-container';
+import { decodeScriptPayload, encodeScriptPayload } from './script-payload';
 import type { CodecRequest, CodecResponse } from './report-codec';
 
 const loadCodec = async () => {
@@ -11,17 +12,19 @@ const loadCodec = async () => {
 };
 self.onmessage = async ({ data }: MessageEvent<CodecRequest>) => {
   try {
-    const output = await (data.operation === 'encode' ? encodeContainer : decodeContainer)(
-      new Uint8Array(data.buffer),
-      loadCodec,
-    );
+    const bytes = new Uint8Array(data.buffer);
+    const transform =
+      data.format === 'script'
+        ? { encode: encodeScriptPayload, decode: decodeScriptPayload }
+        : { encode: encodeContainer, decode: decodeContainer };
+    const output = await transform[data.operation](bytes, loadCodec);
     self.postMessage({ id: data.id, buffer: output.buffer } satisfies CodecResponse, {
       transfer: [output.buffer],
     });
   } catch (error) {
     self.postMessage({
       id: data.id,
-      error: error instanceof Error ? error.message : 'Report codec failed.',
+      error: error instanceof Error ? error.message : 'Compression operation failed.',
     } satisfies CodecResponse);
   }
 };

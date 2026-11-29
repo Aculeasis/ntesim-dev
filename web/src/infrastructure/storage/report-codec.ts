@@ -1,5 +1,6 @@
 export interface CodecRequest {
   id: number;
+  format: 'report' | 'script';
   operation: 'encode' | 'decode';
   buffer: ArrayBuffer;
 }
@@ -18,11 +19,21 @@ export function reportCodec(
   bytes: Uint8Array<ArrayBuffer>,
   signal?: AbortSignal,
 ) {
+  return runCodec('report', operation, bytes, signal);
+}
+
+export function runCodec(
+  format: CodecRequest['format'],
+  operation: CodecRequest['operation'],
+  bytes: Uint8Array<ArrayBuffer>,
+  signal?: AbortSignal,
+) {
+  const label = format === 'report' ? 'Report' : 'Script link';
   const task = queue.then(
     () =>
       new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
         if (signal?.aborted) {
-          reject(new Error('Report operation cancelled.'));
+          reject(new Error(`${label} operation cancelled.`));
           return;
         }
         const worker = new Worker(new URL('./report-codec.worker.ts', import.meta.url), {
@@ -33,24 +44,25 @@ export function reportCodec(
           worker.terminate();
           clearTimeout(timer);
           signal?.removeEventListener('abort', abort);
-          if (error || !buffer) reject(new Error(error || 'Report codec returned no data.'));
+          if (error || !buffer) reject(new Error(error || `${label} codec returned no data.`));
           else resolve(new Uint8Array(buffer));
         };
-        const abort = () => finish('Report operation cancelled.');
-        const timer = setTimeout(() => finish('Report codec timed out.'), 120_000);
+        const abort = () => finish(`${label} operation cancelled.`);
+        const timer = setTimeout(() => finish(`${label} codec timed out.`), 120_000);
         signal?.addEventListener('abort', abort, { once: true });
         worker.onmessage = ({ data }: MessageEvent<CodecResponse>) => {
           if (data.id === id) finish(data.error, data.buffer);
         };
         worker.onerror = (event) => {
           event.preventDefault();
-          finish('Report codec failed: ' + event.message);
+          finish(`${label} codec failed: ${event.message}`);
         };
-        worker.onmessageerror = () => finish('Report codec returned invalid data.');
+        worker.onmessageerror = () => finish(`${label} codec returned invalid data.`);
         try {
-          worker.postMessage({ id, operation, buffer: bytes.buffer } satisfies CodecRequest, [
-            bytes.buffer,
-          ]);
+          worker.postMessage(
+            { id, format, operation, buffer: bytes.buffer } satisfies CodecRequest,
+            [bytes.buffer],
+          );
         } catch (error) {
           finish(String(error));
         }

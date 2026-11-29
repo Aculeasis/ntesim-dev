@@ -16,6 +16,9 @@ import { ReportExport } from '../features/import-export/ReportExport';
 import { UpdateNotice } from './UpdateNotice';
 import { emptyTeamFilters } from '../domain/team-list';
 import { BuildIdentity } from './BuildIdentity';
+import { ShareLinkNotice, useShareCopy } from '../features/import-export/ShareLinkNotice';
+import { makeScriptLink } from '../features/import-export/script-share';
+import { useSharedScenario } from './useSharedScenario';
 export function App() {
   const config = useConfig(),
     run = useSimulation(),
@@ -25,11 +28,20 @@ export function App() {
     [toolsPlacement, setToolsPlacement] = useState<'bottom' | 'top'>('bottom'),
     [sampling, setSampling] = useState(false);
   const [teamFilters, setTeamFilters] = useState(emptyTeamFilters);
+  const share = useShareCopy();
   const available = !!run.result,
     busy = run.status === 'running' || sampling;
   const show = (view: View) => {
     setView(view);
     window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  const sharedScenario = useSharedScenario(config, busy, () => {
+    show('config');
+    setDialog(null);
+  });
+  const saveSharedDraft = () => {
+    sharedScenario.clear();
+    config.saveSharedDraft();
   };
   const start = useCallback(() => {
     if (!config.compiled || busy) return;
@@ -124,12 +136,14 @@ export function App() {
                 <ToolsDropdown
                   onPlacementChange={setToolsPlacement}
                   onImportScript={(source) => {
-                    config.setSource(source);
+                    sharedScenario.clear();
+                    config.setLocalSource(source);
                     setView('config');
                     setDialog(null);
                   }}
                   onImportReport={(bundle) => {
-                    config.setSource(bundle.source);
+                    sharedScenario.clear();
+                    config.setLocalSource(bundle.source);
                     run.loadReport(
                       bundle.source,
                       bundle.result,
@@ -142,6 +156,10 @@ export function App() {
                   onExport={() => {
                     const characterIds = config.party?.actors.map((a) => a.character_id) ?? [];
                     downloadFile(generateConfigFilename(characterIds), config.source, 'text/plain');
+                    setDialog(null);
+                  }}
+                  onCopyScript={() => {
+                    void share.copy(makeScriptLink(window.location.href, config.source));
                     setDialog(null);
                   }}
                   onParameters={() => setDialog({ kind: 'parameters' })}
@@ -169,6 +187,12 @@ export function App() {
             )}
           </div>
         </div>
+        <ShareLinkNotice feedback={share.feedback} onDismiss={share.dismiss} />
+        {sharedScenario.error && (
+          <p className="share-link-error" role="alert">
+            {sharedScenario.error}
+          </p>
+        )}
         <RunProgress run={run} />
         {run.failedTrial && (
           <FailureReport
@@ -190,6 +214,7 @@ export function App() {
             config={config}
             editorRef={editor}
             onSearch={(category) => setDialog({ kind: 'search', category })}
+            onSaveSharedDraft={saveSharedDraft}
           />
         </section>
         <section
@@ -232,6 +257,7 @@ export function App() {
         busy={busy}
         onTeamSelect={(id) => {
           if (!busy) {
+            sharedScenario.clear();
             config.setPreset(id);
             show('config');
             setDialog(null);

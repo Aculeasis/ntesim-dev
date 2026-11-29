@@ -155,3 +155,85 @@ dialog pre {
   justify-content: center;
   color: #c6b3d6;
 }
+.share-link-notice {
+  position: fixed;
+  z-index: 60;
+  inset-block-start: max(16px, calc(env(safe-area-inset-top) + 8px));
+  inset-inline: 12px;
+  width: max-content;
+  max-width: min(400px, calc(100% - 24px));
+  margin-inline: auto;
+  pointer-events: none;
+}
+.share-link-notice[data-tone] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #0008;
+  animation: share-link-notice-enter 150ms ease-out;
+}
+.share-link-notice[data-tone='error'] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  pointer-events: auto;
+}
+.share-link-notice-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--surface-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.share-link-notice[data-tone='success'] .share-link-notice-icon {
+  color: #a3e6bd;
+  background: #244436;
+}
+.share-link-notice[data-tone='error'] .share-link-notice-icon {
+  color: #ffd59e;
+  background: #513c2b;
+}
+.share-link-notice > p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.share-link-notice > button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+.share-link-notice > input {
+  grid-column: 1 / -1;
+  width: 100%;
+  font-size: 13px;
+}
+@keyframes share-link-notice-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-link-notice[data-tone] {
+    animation: none;
+  }
+}
+.share-link-error {
+  margin-block: 4px 8px;
+  color: var(--accent);
+}

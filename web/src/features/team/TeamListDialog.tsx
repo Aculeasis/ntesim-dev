@@ -3,6 +3,8 @@ import { Dialog } from '../../components/ui/Dialog';
 import { TEAM_CATALOG, filterTeams, type TeamFilters } from '../../domain/team-list';
 import { TeamListRow } from './TeamListRow';
 import { RosterPicker } from './RosterPicker';
+import { ShareLinkNotice, useShareCopy } from '../import-export/ShareLinkNotice';
+import { shareUrl } from '../import-export/share-url';
 
 export function TeamListDialog({
   filters,
@@ -19,6 +21,7 @@ export function TeamListDialog({
 }) {
   const [picker, setPicker] = useState<'include' | 'exclude' | null>(null);
   const controls = useRef<HTMLDivElement>(null);
+  const share = useShareCopy();
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (!controls.current?.contains(event.target as Node)) setPicker(null);
@@ -93,6 +96,7 @@ export function TeamListDialog({
               onSelect={() => {
                 if (!busy) onSelect(entry.id);
               }}
+              onCopy={() => void share.copy(shareUrl(window.location.href, 't', entry.id))}
             />
           ))}
           {!entries.length && (
@@ -102,6 +106,7 @@ export function TeamListDialog({
           )}
         </div>
       </div>
+      <ShareLinkNotice feedback={share.feedback} onDismiss={share.dismiss} />
     </Dialog>
   );
 }

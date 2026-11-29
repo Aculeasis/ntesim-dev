@@ -20,31 +20,20 @@ export interface ImportedReportBundle {
   cancelled?: boolean;
 }
 
-export async function importFile(
-  file: Pick<File, 'size' | 'name' | 'text'>,
-  engine?: NtesimWasm,
-): Promise<string> {
+export async function importFile(file: Pick<File, 'size' | 'name' | 'text'>): Promise<string> {
   if (file.size > SCRIPT_FILE_LIMIT) throw new Error('Import exceeds 50 MB.');
   const text = await file.text();
-  const wasm = engine ?? (await loadEngine());
-  let source = text;
-  if (file.name.toLowerCase().endsWith('.json')) {
-    const value = object(parseLosslessJson(text));
-    if (typeof value.source === 'string') source = value.source;
-    else if (
-      value.schema_version === 1 &&
-      value.execution &&
-      typeof value.execution === 'object' &&
-      typeof object(value.execution).source === 'string'
-    )
-      source = object(value.execution).source as string;
-    else {
-      throw new Error(
-        'An engine request cannot recover the authored rotation or additive build inputs. Import a .nte script or a JSON export containing source.',
-      );
-    }
+  if (!file.name.toLowerCase().endsWith('.json')) return text;
+
+  const value = object(parseLosslessJson(text));
+  if (typeof value.source === 'string') return value.source;
+  if (value.schema_version === 1 && value.execution && typeof value.execution === 'object') {
+    const { source } = object(value.execution);
+    if (typeof source === 'string') return source;
   }
-  return normalizeSource(source, wasm);
+  throw new Error(
+    'An engine request cannot recover the authored rotation or additive build inputs. Import a .nte script or a JSON export containing source.',
+  );
 }
 
 export async function importReportFile(

@@ -45,7 +45,10 @@ assert.deepEqual(
   ['a', 'b', 'c', 'z', 'unavailable'],
 );
 const partial = { ...base, actors: [entries.find((e) => e.id === 's5')!.actors[0]] };
-const row = renderToStaticMarkup(<TeamListRow entry={partial} busy={false} onSelect={() => {}} />);
+const noop = () => {};
+const row = renderToStaticMarkup(
+  <TeamListRow entry={partial} busy={false} onSelect={noop} onCopy={noop} />,
+);
 assert.equal((row.match(/class="compact-character/g) ?? []).length, 4);
 assert.equal((row.match(/empty-slot/g) ?? []).length, 3);
 assert.match(row, /Mint/);
@@ -55,14 +58,15 @@ assert.match(row, /T5/);
 assert.doesNotMatch(row, /weapon-card|card-toggle|card-details/);
 assert.doesNotMatch(row, /<details|<summary|Calculation details/);
 assert.match(row, /compact-equipment" tabindex="0"/);
+assert.match(row, /<button[^>]*class="team-row-copy"[^>]*aria-label="Copy team link for /);
 const s5 = renderToStaticMarkup(
-  <TeamListRow entry={entries.find((e) => e.id === 's5')!} busy onSelect={() => {}} />,
+  <TeamListRow entry={entries.find((e) => e.id === 's5')!} busy onSelect={noop} onCopy={noop} />,
 );
 assert.match(s5, /disabled=""/);
 assert.match(s5, /A6/);
 assert.doesNotMatch(s5, /empty-slot/);
 const missing = renderToStaticMarkup(
-  <TeamListRow entry={unavailable} busy={false} onSelect={() => {}} />,
+  <TeamListRow entry={unavailable} busy={false} onSelect={noop} onCopy={noop} />,
 );
 assert.match(missing, /Unavailable/);
 assert.match(missing, /&lt;bad&gt;/);

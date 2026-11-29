@@ -1,6 +1,5 @@
 //! Sakiri Passive 1 (Breakthrough >= 2, `GA_Sagiri_Passive_1` -> `Buff_Reaction_ZhouAn8_1003`)
 //! and Passive 2 (Breakthrough >= 4, `GA_Sagiri_Passive_2` -> `Buff_Sagiri003_Passive1`).
-use crate::characters::packet_semantics::DOT_DAMAGE_TAG;
 use crate::simulation::state::GameSimulatorState;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 
@@ -74,17 +73,4 @@ pub(crate) fn scorch_dot_final_bonus(
     }
     let capped = handles.min(SCORCH_DOT_MAX_HANDLES) as u128;
     Ok(Some(ExactFraction::new(capped, 4)?))
-}
-
-pub(crate) fn packet_dot_final_bonus(
-    request: &GameScenarioRequest,
-    state: &GameSimulatorState,
-    target_index: usize,
-    semantic_tags: &std::collections::BTreeSet<String>,
-    now_us: u64,
-) -> Result<Option<ExactFraction>, String> {
-    if !semantic_tags.contains(DOT_DAMAGE_TAG) {
-        return Ok(None);
-    }
-    scorch_dot_final_bonus(request, state, target_index, now_us)
 }

@@ -12,11 +12,7 @@ import { ResultsPage } from '../src/features/results/ResultsPage.tsx';
 import { ReportExport } from '../src/features/import-export/ReportExport.tsx';
 import { elementColors, palette } from '../src/components/ui/format.ts';
 import { sourceLabel } from '../src/domain/reports/source-label.ts';
-import {
-  importFile,
-  importReportFile,
-  serializeReportBundle,
-} from '../src/infrastructure/storage/files.ts';
+import { importReportFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 import { checkPortableReportImports } from './report-import-cases.mjs';
 import { checkCompactSourceDamage } from './compact-source-cases.mjs';
 const base = getPresetSource('s1').replace('mint attack;', 'mint attack:5;');
@@ -242,12 +238,6 @@ assert.match(
   /<button[^>]*aria-label="Damage per second time basis"[^>]*>absolute<\/button>/,
 );
 assert.doesNotMatch(summaryAbsolute, /tooltip|caption|<select|<option/i);
-
-const importedScript = await importFile(
-  { name: 'test.nte', size: 50, text: async () => base },
-  engine,
-);
-assert.ok(importedScript.includes('options'));
 
 const reportState = {
   source: healingSource,

@@ -1,4 +1,18 @@
 use crate::runtime_api::{HitModifiers, RecipientContext};
+use crate::simulation::{ExactFraction, GameScenarioRequest, state::GameSimulatorState};
+
+pub(crate) fn dot_final_bonus(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+    target_index: usize,
+) -> Result<Option<ExactFraction>, String> {
+    super::sakiri::passive::scorch_dot_final_bonus(
+        request,
+        state,
+        target_index,
+        state.current_time_us,
+    )
+}
 
 pub(crate) fn observe_admission(
     request: &crate::simulation::GameScenarioRequest,

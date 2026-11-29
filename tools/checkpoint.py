@@ -255,6 +255,9 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
                               "--archived", "--strict", "--no-interactive", "--concurrency", "4"]))
     if tooling or data:
         commands.append(check("python-tests", ["python", "tools/python_tests.py"]))
+    elif rust_source:
+        commands.append(check("rust-architecture", ["python", "tools/python_tests.py",
+                                                    "--pattern", "test_architecture.py"]))
     if rust or model_inputs:
         if rust_source:
             commands.append(check("rust-format", ["python", "tools/cargo.py", "fmt", "--all", "--", "--check"]))
@@ -313,6 +316,9 @@ def full_check_plan(root, changed):
 def covers_check(completed, required):
     if completed == {**required, "exit_code": 0}:
         return True
+    if required["name"] == "rust-architecture":
+        return completed == {**check("python-tests", ["python", "tools/python_tests.py"]),
+                             "exit_code": 0}
     if required["name"] == "wasm-smoke" and completed.get("name") == "web-tests":
         return (completed.get("exit_code") == 0
                 and completed.get("command") == ["node", "tools/web.mjs", "test"]

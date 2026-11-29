@@ -641,10 +641,19 @@ class CheckSelectionTests(unittest.TestCase):
         path = "crates/content/src/characters/mint/kit.rs"
         scoped = checkpoint.check_plan(ROOT, [path])
         self.assertNotIn("python-tests", {item["name"] for item in scoped})
+        architecture = next(item for item in scoped if item["name"] == "rust-architecture")
+        self.assertEqual(architecture["command"], ["python", "tools/python_tests.py",
+                                                    "--pattern", "test_architecture.py"])
+        self.assertNotIn("rust-architecture", self.names("web/src/App.tsx"))
+        combined = self.names(path, "tools/checkpoint.py")
+        self.assertIn("python-tests", combined)
+        self.assertNotIn("rust-architecture", combined)
         full = checkpoint.full_check_plan(ROOT, [path])
         completed = [{**item, "exit_code": 0} for item in full]
         self.assertIn("python-tests", {item["name"] for item in full})
         self.assertTrue(all(any(checkpoint.covers_check(value, item) for value in completed) for item in scoped))
+        failed_python = next(item for item in full if item["name"] == "python-tests") | {"exit_code": 1}
+        self.assertFalse(checkpoint.covers_check(failed_python, architecture))
         rust = next(item for item in scoped if item["name"] == "rust-tests")
         incomplete = {**rust, "command": rust["command"][:-2], "exit_code": 0}
         self.assertFalse(checkpoint.covers_check(incomplete, rust))

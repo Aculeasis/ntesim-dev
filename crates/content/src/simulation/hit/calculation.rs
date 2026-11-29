@@ -369,14 +369,14 @@ pub(super) fn evaluate(
         });
     }
     modifiers = crate::gear::damage_bonus(&damage_ctx, &metadata.packet, modifiers)?;
-    if let Some(scorch_dot_bonus) = crate::characters::sakiri::passive::packet_dot_final_bonus(
-        request,
-        state,
-        target_index,
-        &metadata.packet.semantic_tags,
-        state.current_time_us,
-    )? {
-        modifiers = modifiers.add_final(scorch_dot_bonus)?;
+    if metadata
+        .packet
+        .semantic_tags
+        .contains(crate::characters::packet_semantics::DOT_DAMAGE_TAG)
+        && let Some(dot_bonus) =
+            crate::characters::team::dot_final_bonus(request, state, target_index)?
+    {
+        modifiers = modifiers.add_final(dot_bonus)?;
     }
     modifiers = modifiers.add_damage(buff_stat("damage_bonus")?)?;
     if let Some(key) = dmg_elem_key {

@@ -15,6 +15,7 @@ import {
   teamListBusyAcceptance,
   pickerHeaderAcceptance,
 } from "./browser_team_list.mjs";
+import { shareLinksAcceptance } from "./browser_share_links.mjs";
 import {
   serve,
   instrument,
@@ -458,6 +459,7 @@ try {
       "browser_acceptance.mjs",
       "browser_support.mjs",
       "browser_team_list.mjs",
+      "browser_share_links.mjs",
       "browser_resume.mjs",
       "browser_report_exports.mjs",
       "verify_browser_trials.mjs",
@@ -762,6 +764,10 @@ try {
     await teamListAcceptance(page, root, output);
     receipt.checks.push(
       "Team list: all presets, native ranking, filters, keyboard, no simulation work and 390px layout",
+    );
+    await shareLinksAcceptance(browser, server.url, root);
+    receipt.checks.push(
+      "Share links: clipboard, 390px control, subpath open and reload, draft protection, stale and invalid navigation",
     );
     await page.reload();
     await page.waitForFunction(

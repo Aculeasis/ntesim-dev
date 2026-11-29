@@ -10,10 +10,12 @@ export function EditorPage({
   config: c,
   editorRef,
   onSearch,
+  onSaveSharedDraft,
 }: {
   config: ConfigState;
   editorRef: RefObject<EditorHandle | null>;
   onSearch: (category: string) => void;
+  onSaveSharedDraft: () => void;
 }) {
   const [optionError, setOptionError] = useState(''),
     editor = c.editor;
@@ -57,8 +59,11 @@ export function EditorPage({
       </div>
       <div className="editor-toolbar">
         <span id="save-status">
-          {c.storageWarning || (c.saved ? 'Saved locally' : 'Storage unavailable')}
+          {c.temporary
+            ? 'Temporary shared script'
+            : c.storageWarning || (c.saved ? 'Saved locally' : 'Storage unavailable')}
         </span>
+        {c.temporary && <button onClick={onSaveSharedDraft}>Save as local draft</button>}
         <Select
           id="font-size"
           label="Font Size"

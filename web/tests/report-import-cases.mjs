@@ -249,7 +249,7 @@ export async function checkPortableReportImports(reportState, importedReport, en
   assert.equal(readOversize, false);
   const oversizedFile = new File([boundary, new Uint8Array(1)], 'oversize.json');
   await assert.rejects(importReportFile(oversizedFile, engine), /file limit/);
-  await assert.rejects(importFile(boundaryFile, engine), /50 MB/);
+  await assert.rejects(importFile(boundaryFile), /50 MB/);
   const compressedBoundary = await encodeContainer(boundary, loadCodec);
   assert.equal(
     (await importReportFile(new File([compressedBoundary], 'boundary.nter'), engine, decode))

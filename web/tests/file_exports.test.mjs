@@ -19,7 +19,7 @@ import {
   checkReportFileSize,
   checkReportJsonSize,
 } from '../src/infrastructure/storage/report-limits.ts';
-import { serializeReportBundle } from '../src/infrastructure/storage/files.ts';
+import { importFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 import { captureDimensions } from '../src/features/import-export/report-capture.ts';
 import {
   generateTimestamp,
@@ -61,6 +61,21 @@ assert.ok(pretty.includes('\n') && !compact.includes('\n'));
 assert.ok(new TextEncoder().encode(compact).length > compact.length);
 assert.match(compact, /123456789012345678901\/7/);
 assert.equal(JSON.parse(compact).source, state.source);
+
+const draft = '# unfinished Ψ\r\nset_blalala(1);\r\n';
+for (const [name, contents] of [
+  ['draft.nte', draft],
+  ['draft.txt', draft],
+  ['script-export.json', JSON.stringify({ source: draft })],
+  ['execution-export.json', JSON.stringify({ schema_version: 1, execution: { source: draft } })],
+]) {
+  assert.equal(await importFile(new File([contents], name)), draft);
+}
+await assert.rejects(importFile(new File(['{'], 'malformed.json')));
+await assert.rejects(
+  importFile(new File(['{}'], 'no-source.json')),
+  /JSON export containing source/,
+);
 
 await init();
 let loads = 0,

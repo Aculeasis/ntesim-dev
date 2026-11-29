@@ -10,6 +10,7 @@ export function ToolsDialog({
   onImport,
   onImportReport,
   onExport,
+  onCopyScript,
   onParameters,
   onLanguage,
   onClose,
@@ -19,6 +20,7 @@ export function ToolsDialog({
   onImport?: (source: string) => void;
   onImportReport?: (report: ImportedReportBundle) => void;
   onExport: () => void;
+  onCopyScript: () => void;
   onParameters: () => void;
   onLanguage: () => void;
   onClose: () => void;
@@ -115,6 +117,9 @@ export function ToolsDialog({
       </button>
       <button id="export-script" role="menuitem" onClick={onExport}>
         Export script
+      </button>
+      <button id="copy-script-link" role="menuitem" onClick={onCopyScript}>
+        Copy script link
       </button>
       <button id="expand-config" role="menuitem" onClick={onParameters}>
         Inspect compiled model

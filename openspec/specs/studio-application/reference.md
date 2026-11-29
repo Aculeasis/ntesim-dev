@@ -51,7 +51,7 @@ Playback validates `buff_catalog`, `buff_diff`, sparse `ActorStateDelta` folding
 
 ## Persistence, files and quality
 
-Only ntesim_config_v3 stores drafts/presets; no historical key migration. Invalid drafts remain editable; storage failure does not prevent execution. Import script accepts text scripts and JSON containing source, up to 50,000,000 bytes. Import report accepts JSON, `.nter` and PNG carrying a report, up to 100,000,000 bytes for the entire file and independently for decoded UTF-8 JSON. MB means 1,000,000 bytes; exactly each limit is allowed. Reports validate structure and source compilation before atomically replacing the draft and results, without starting a simulation. Exports preserve executed source/request, aggregate/samples, single raw report (`report`), and failure/cancellation context without duplicating a `selected_sample` copy.
+Only ntesim_config_v3 stores drafts/presets; no historical key migration. Invalid drafts remain editable; storage failure does not prevent execution. Import script accepts text scripts and JSON containing source, up to 50,000,000 bytes. It loads the source as a local draft and surfaces syntax and semantic errors through editor diagnostics. Import report accepts JSON, `.nter` and PNG carrying a report, up to 100,000,000 bytes for the entire file and independently for decoded UTF-8 JSON. MB means 1,000,000 bytes; exactly each limit is allowed. Reports validate structure and source compilation before atomically replacing the draft and results, without starting a simulation. Exports preserve executed source/request, aggregate/samples, single raw report (`report`), and failure/cancellation context without duplicating a `selected_sample` copy.
 
 Export report opens an adaptive keyboard-operable menu: JSON, Compressed report and PNG with report. Selecting a format downloads a timestamped `YYYY-MM-DD_HH-mm-ss-report.json`, `.nter` or `.png`. JSON remains pretty printed; compressed forms encode the same bundle as compact UTF-8 JSON, preserving exact strings and wide integer digits through the lossless importer. Later draft edits do not change execution identity. PNG requires stable delivered results; active simulation/sample work explains its disabled entry. Preparation errors remain visible and do not download incomplete files.
 
@@ -109,6 +109,27 @@ with the shared Rust engine using each unchanged script's authored conditions;
 build checks reject stale source, engine or generator identity. The
 [generation workflow](../../../docs/DEVELOPMENT.md#studio-team-list-generation)
 owns regeneration and local cache details.
+
+### Share links
+
+Studio builds links from the current origin and page path and handles the
+fragment locally. `#t/<id>` loads the current selectable catalog entry for
+the stable ID in `presets/studio/index.json`. `#s/<payload>` carries a snapshot
+of the exact editor source. The unpadded Base64URL payload contains a one-byte
+format version (`1`), the 32-byte SHA-256 digest of the decoded source, and one
+ordinary Zstandard frame with a known decoded size. The digest checks content
+integrity. Source uses UTF-8 and retains whitespace, line endings and any
+leading BOM.
+
+The full script URL is limited to 8,192 characters. Decoded source and the
+Zstandard window are each bounded at 262,144 bytes, including checks before
+codec allocation. Script sharing uses the codec Worker that handles compressed
+reports. Scripts above the sharing limits can use `Export script`.
+
+Either link opens the source as a temporary editor draft. `Save as local draft`
+adopts it and clears the share fragment. Opening the Studio entry without a
+share fragment restores the local draft. Running the loaded source requires a
+separate `Run` action.
 
 Incomplete/hypothetical status survives every chart/view/export. Native errors cannot become successful trials. Failed source trials retain their actual requests, diagnostics, state and exact report exports even when no seed completes. Exact sample CSV/JSON and shared-seed comparisons use the native CLI owners; actor/source/target DPS statistics use each seed's actual relative elapsed time. Final [browser calibration](../../../docs/BROWSER_CALIBRATION.md) and bounded [lifecycle/performance acceptance](../../../docs/BROWSER_PERFORMANCE.md) are accepted; distribution remains in the [OpenSpec changes](../../README.md).
 
