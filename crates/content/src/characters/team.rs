@@ -44,7 +44,13 @@ pub(crate) fn modifiers(
     ctx: &RecipientContext<'_>,
     value: HitModifiers,
 ) -> Result<HitModifiers, String> {
-    if ctx.source_actor.hp == 0 {
+    // Blackbird's R6 carrier remains active while its source is in the party.
+    if ctx.source_actor.hp == 0
+        && !matches!(
+            ctx.source_actor.character,
+            crate::characters::RuntimeState::Blackbird(_)
+        )
+    {
         return Ok(value);
     }
     crate::registry::recipient_modifiers(ctx, value)

@@ -224,7 +224,6 @@ pub(crate) fn end(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), Str
     state.evolve_melee_stage = 0;
     state.evolve_melee_started_us = None;
     state.skill_permission_until_us = None;
-    state.finisher_extra_commands.clear();
     state.riposte_ready = false;
     ctx.state
         .buffs
@@ -247,7 +246,6 @@ pub(crate) fn end_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     state.evolve_melee_stage = 0;
     state.evolve_melee_started_us = None;
     state.skill_permission_until_us = None;
-    state.finisher_extra_commands.clear();
     state.riposte_ready = false;
     ctx.buffs
         .remove_owned_buff(DEF_BUFF, &ctx.config.character_id, owner);

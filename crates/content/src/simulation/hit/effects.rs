@@ -347,11 +347,8 @@ pub(super) fn after_damage(
                 sequence: seq,
                 trace,
             },
-            actor_index,
             command_index,
-            metadata.binding.energy_group_id.as_deref(),
-            target_index,
-            &delivery.damage_effect_id,
+            &ctx.hits[outcome.hit_index],
         )?;
     }
     let assumption_ids = ctx

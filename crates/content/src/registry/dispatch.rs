@@ -1689,15 +1689,11 @@ pub(crate) fn on_vitals_changed(
 
 pub(crate) fn on_connected_packet(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    owner: usize,
     key: usize,
-    group: Option<&str>,
-    target_index: usize,
-    effect: &str,
+    hit: &crate::simulation::GameHitReceipt,
 ) -> Result<(), String> {
-    lookup_kit(&ctx.request.actors[owner].character_id).map_or(Ok(()), |kit| {
-        kit.on_connected_packet(ctx, owner, key, group, target_index, effect)
-    })
+    lookup_kit(&ctx.request.actors[hit.actor_index].character_id)
+        .map_or(Ok(()), |kit| kit.on_connected_packet(ctx, key, hit))
 }
 
 pub(crate) fn source_atk_percent(

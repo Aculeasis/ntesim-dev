@@ -521,13 +521,16 @@ impl CharacterKit for BaicangKit {
     fn on_connected_packet(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
         key: usize,
-        _group: Option<&str>,
-        _target_index: usize,
-        effect: &str,
+        hit: &crate::simulation::GameHitReceipt,
     ) -> Result<(), String> {
-        crate::characters::baicang::fadia_assist::connected(ctx, owner, key, _group, effect)
+        crate::characters::baicang::fadia_assist::connected(
+            ctx,
+            hit.actor_index,
+            key,
+            hit.energy_group_id.as_deref(),
+            &hit.damage_effect_id,
+        )
     }
     fn direct_packet_energy(
         &self,
@@ -779,20 +782,10 @@ impl CharacterKit for BlackbirdKit {
     fn on_connected_packet(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
         key: usize,
-        group: Option<&str>,
-        target_index: usize,
-        effect: &str,
+        hit: &crate::simulation::GameHitReceipt,
     ) -> Result<(), String> {
-        crate::characters::blackbird::malice::connected(
-            ctx,
-            owner,
-            key,
-            group,
-            target_index,
-            effect,
-        )
+        crate::characters::blackbird::malice::connected(ctx, key, hit)
     }
     fn on_party_entry(
         &self,
@@ -2821,11 +2814,8 @@ impl CharacterKit for JiuyuanKit {
     fn on_connected_packet(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
         _key: usize,
-        _group: Option<&str>,
-        target_index: usize,
-        effect: &str,
+        hit: &crate::simulation::GameHitReceipt,
     ) -> Result<(), String> {
         if !ctx
             .request
@@ -2834,12 +2824,20 @@ impl CharacterKit for JiuyuanKit {
         {
             return Ok(());
         }
-        match effect {
+        match hit.damage_effect_id.as_str() {
             "GE_Player_Kuhara_UltraSkill4_Damage" => {
-                crate::characters::jiuyuan::pact::on_ultra4_hit(ctx, owner, target_index)?;
+                crate::characters::jiuyuan::pact::on_ultra4_hit(
+                    ctx,
+                    hit.actor_index,
+                    hit.target_index,
+                )?;
             }
             "GE_Player_Kuhara_BranchPower_Damage" => {
-                crate::characters::jiuyuan::pact::on_branch_power_hit(ctx, owner, target_index)?;
+                crate::characters::jiuyuan::pact::on_branch_power_hit(
+                    ctx,
+                    hit.actor_index,
+                    hit.target_index,
+                )?;
             }
             _ => {}
         }

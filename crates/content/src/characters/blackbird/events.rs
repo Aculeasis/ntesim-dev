@@ -173,7 +173,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 .malice
                 .as_mut()
                 .ok_or("Blackbird QTE marker has no exact Malice pool")?;
-            pool.grant(crate::simulation::ExactFraction::new(20, 1)?)?;
+            let (applied, overflow) = pool.grant(crate::simulation::ExactFraction::new(20, 1)?)?;
             state.qte_malice_commands.insert(command_index);
             ctx.trace.push(crate::simulation::GameEventReceipt {
                 time_us: ctx.state.current_time_us,
@@ -187,7 +187,8 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 energy_fanout: None,
                 data: Some(crate::simulation::GameEventPayload {
                     command_index: Some(command_index),
-                    exact_amount: Some(crate::simulation::ExactFraction::new(20, 1)?),
+                    exact_amount: Some(applied),
+                    exact_overflow: Some(overflow),
                     ..Default::default()
                 }),
             });

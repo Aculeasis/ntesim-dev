@@ -24,6 +24,21 @@ fn groups(report: &Value) -> BTreeMap<String, Vec<&Value>> {
 fn blackbird_normal_chain_has_seventeen_primary_groups_and_one_resource_grant_per_group() {
     for first_dead in [false, true] {
         let mut req = two_targets();
+        req.actors[0].static_stats.break_efficiency_multiplier = Ratio::one();
+        for target in &mut req.targets {
+            target.break_profile = Some(GameTargetBreakProfileConfig {
+                capacity: Ratio {
+                    numerator: 10,
+                    denominator: 1,
+                },
+                current_gauge: Ratio {
+                    numerator: 10,
+                    denominator: 1,
+                },
+                broken_duration_us: 1_000_000,
+                discord_fraction: None,
+            });
+        }
         if first_dead {
             req.targets[0].hp_current = 0;
         }
@@ -59,6 +74,13 @@ fn blackbird_normal_chain_has_seventeen_primary_groups_and_one_resource_grant_pe
             report["final_actor_states"][0]["charge_remainder"],
             json!("141/250")
         );
+        // Each living dummy loses the full 3.298 Break from the chain.
+        for target_index in usize::from(first_dead)..2 {
+            assert_eq!(
+                report["final_target_states"][target_index]["break_state"]["gauge"],
+                json!("3351/500")
+            );
+        }
     }
 }
 

@@ -8,7 +8,7 @@ pub(crate) struct State {
     pub(crate) evolve_melee_stage: usize,
     pub(crate) evolve_melee_started_us: Option<u64>,
     pub(crate) skill_permission_until_us: Option<u64>,
-    pub(crate) finisher_extra_commands: std::collections::BTreeSet<usize>,
+    pub(crate) finisher_extra_group: Option<String>,
     pub(crate) nova: std::collections::BTreeMap<(usize, u64), super::nova::Accumulator>,
     pub(crate) malice: Option<ntesim_core::kernel::state::ExactPool>,
     pub(crate) malice_packets: std::collections::BTreeSet<String>,
@@ -263,9 +263,13 @@ fn cast_children(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
             ctx.record_hypothesis(GROUPS_HYPOTHESIS_ID)?;
         }
-        ctx.scope_primary_aoe(
-            super::primary_packet(ctx.ability_id).ok_or("Blackbird primary missing")?,
-        )?;
+        let packet = super::primary_packet(ctx.ability_id).ok_or("Blackbird primary missing")?;
+        let primary_group = ctx.scope_primary_aoe_group(packet)?;
+        if ctx.ability_id == "GA_BlackBird_Evolve_UltraSkill" {
+            // UltraSkill.1 owns the extra. The six UltraSkill.2 hits reuse its main effect ID.
+            ctx.actor.character.blackbird_mut()?.finisher_extra_group =
+                ctx.config.awakening.has_effect(1).then_some(primary_group);
+        }
         for child in children {
             ctx.schedule_native_aoe_packet(child, ctx.hit_time_us)?;
         }

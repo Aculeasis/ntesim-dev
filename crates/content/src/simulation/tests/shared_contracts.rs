@@ -583,8 +583,7 @@ fn recipient_declarations_cover_alive_expiry_target_count_and_element_boundaries
         let expired = eval(&state.actors[0], 10, 2);
         assert_eq!(expired.damage_bonus.to_f64(), 0.0, "{owner}");
         state.actors[0].hp = 0;
-        // Owner-declared passive recipient effects are suppressed for a dead
-        // source; manager-owned timed snapshots have their own lifecycle below.
+        // The composition-based Blackbird R6 remains active after defeat.
         let dead = crate::characters::team::modifiers(
             &RecipientContext {
                 source_index: 0,
@@ -602,12 +601,13 @@ fn recipient_declarations_cover_alive_expiry_target_count_and_element_boundaries
         .unwrap();
         assert_eq!(dead.damage_bonus.to_f64(), 0.0);
         assert_eq!(dead.atk_percent.to_f64(), 0.0);
-        assert_eq!(dead.crit_damage_bonus.to_f64(), 0.0);
+        let expected_crit = if owner == "character:1042" { 0.3 } else { 0.0 };
+        assert_eq!(dead.crit_damage_bonus.to_f64(), expected_crit, "{owner}");
     }
 }
 
 #[test]
-fn recipient_lifecycle_distinguishes_dead_source_passives_from_timed_snapshots() {
+fn recipient_lifecycle_keeps_blackbird_resonance_separate_from_timed_snapshots() {
     use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
     let mut req = research_request();
     req.actors[0].character_id = "character:1042".into();
@@ -650,7 +650,10 @@ fn recipient_lifecycle_distinguishes_dead_source_passives_from_timed_snapshots()
         HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap(),
     )
     .unwrap();
-    assert_eq!(passive.crit_damage_bonus, ExactFraction::new(0, 1).unwrap());
+    assert_eq!(
+        passive.crit_damage_bonus,
+        ExactFraction::new(3, 10).unwrap()
+    );
 
     // Tested modeling hypothesis: generic timed applications retain their
     // captured value until expiry unless an owner declares source-death removal.

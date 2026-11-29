@@ -138,15 +138,16 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 
 pub(crate) fn connected(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    owner: usize,
     key: usize,
-    group: Option<&str>,
-    target_index: usize,
-    effect: &str,
+    hit: &crate::simulation::GameHitReceipt,
 ) -> Result<(), String> {
-    if !super::skill::evolve_accepted(ctx.request) {
+    if hit.applied_hp_loss == 0 || !super::skill::evolve_accepted(ctx.request) {
         return Ok(());
     }
+    let owner = hit.actor_index;
+    let group = hit.energy_group_id.as_deref();
+    let target_index = hit.target_index;
+    let effect = hit.damage_effect_id.as_str();
     if let Some(group) = group {
         let pending = ctx.state.actors[owner]
             .character
@@ -165,16 +166,11 @@ pub(crate) fn connected(
         }
     }
     let threshold = if effect == "GE_Player_BlackBird_Evolve_UltraSkill_Damage" {
-        if ctx.request.actors[owner].awakening.has_effect(1) {
-            let state = ctx.state.actors[owner].character.blackbird_mut()?;
-            if state.finisher_extra_commands.insert(key) {
-                Some(ExactFraction::new(60, 1)?)
-            } else {
-                None
-            }
-        } else {
-            None
-        }
+        let state = ctx.state.actors[owner].character.blackbird()?;
+        group
+            .filter(|group| Some(*group) == state.finisher_extra_group.as_deref())
+            .map(|_| ExactFraction::new(60, 1))
+            .transpose()?
     } else {
         super::parameters::malice_threshold(effect)
     };

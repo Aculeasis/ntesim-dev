@@ -129,11 +129,8 @@ pub(crate) trait CharacterKit: Sync {
     fn on_connected_packet(
         &self,
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        _owner: usize,
         _key: usize,
-        _group: Option<&str>,
-        _target_index: usize,
-        _effect: &str,
+        _hit: &crate::simulation::GameHitReceipt,
     ) -> Result<(), String> {
         Ok(())
     }

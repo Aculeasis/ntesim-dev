@@ -371,6 +371,37 @@ fn blackbird_evolve_ultraskill_finisher_cost_form_removal_and_a1_spend() {
 }
 
 #[test]
+fn blackbird_a1_finisher_does_not_move_the_extra_to_a_later_hit() {
+    let mut req = request(1);
+    req.actors[0].talent_levels = None;
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(vec![1]).unwrap();
+    let mut finisher = evolve_ultraskill(6_000_000);
+    if let GameActionCommand::InvokeAbility { atk_rate, .. } = &mut finisher {
+        // Give the admitted first packet sub-HP damage. The six native child
+        // packets still hit through the primary-only montage route.
+        *atk_rate = Ratio {
+            numerator: 1,
+            denominator: 10_000,
+        };
+    }
+    req.actions = vec![burst(0), finisher];
+    let report = run(&req);
+    assert_eq!(report["execution_completed"], true);
+    let hits: Vec<_> = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["command_index"] == 1)
+        .collect();
+    assert_eq!(hits.len(), 7);
+    assert_eq!(hits[0]["applied_hp_loss"], 0);
+    assert!(hits[1..].iter().all(|hit| hit["applied_hp_loss"] != 0));
+    let malice = &report["final_actor_states"][0]["fractional_resources"]["blackbird.malice"];
+    assert_eq!(malice["current"], json!("20/1"));
+    assert_eq!(malice["spent"], json!("0/1"));
+}
+
+#[test]
 fn blackbird_malice_curves_use_effective_normal_talent_and_individual_a3() {
     for (effects, numerator, denominator) in [
         (vec![3], 194_920_225_673u64, 500_000_000_000u64),

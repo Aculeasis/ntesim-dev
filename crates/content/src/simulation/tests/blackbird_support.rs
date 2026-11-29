@@ -121,6 +121,23 @@ fn blackbird_support_malice_marker_survives_miss_and_obeys_b4_selection() {
         report["final_actor_states"][1]["fractional_resources"]["blackbird.malice"]["current"],
         json!("40/1")
     );
+    req.actors[1].initial_resources.malice = Some(Ratio {
+        numerator: 25,
+        denominator: 1,
+    });
+    let capped = run(&req);
+    let marker = capped["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["event_kind"] == "blackbird_qte_malice")
+        .unwrap();
+    assert_eq!(marker["data"]["exact_amount"], json!("15/1"));
+    assert_eq!(marker["data"]["exact_overflow"], json!("5/1"));
+    let pool = &capped["final_actor_states"][1]["fractional_resources"]["blackbird.malice"];
+    assert_eq!(pool["current"], json!("60/1"));
+    assert_eq!(pool["overflow"], json!("5/1"));
+    req.actors[1].initial_resources.malice = None;
     req.actors[1].character_level = 20;
     req.actors[1].purchased_qte_level = Some(1);
     req.actors[1].character_max_level = Some(20);

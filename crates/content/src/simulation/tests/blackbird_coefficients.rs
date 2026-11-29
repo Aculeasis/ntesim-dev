@@ -3,6 +3,41 @@ use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::state::GameSimulatorState;
 
 #[test]
+fn blackbird_resonance_6_keeps_team_crit_damage_after_source_defeat() {
+    let mut request = super::blackbird_bird::request(&[1_100_000, 3_000_000]);
+    request.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
+    request.actors[1].static_stats.crit_damage_bonus = Ratio::zero();
+    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
+    request
+        .model_assumptions
+        .insert(model.as_str().into(), model.description().into());
+    request
+        .incoming_damage_events
+        .push(crate::simulation::GameActorDamageEvent {
+            timestamp_us: 2_000_000,
+            actor_index: 0,
+            delivered_damage: 1_000_000,
+        });
+    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], true);
+    assert_eq!(report["final_actor_states"][0]["hp"], 0);
+    for command_index in [2, 3] {
+        let hit = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|hit| hit["command_index"] == command_index)
+            .unwrap();
+        let non_crit: ExactFraction =
+            serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
+        assert_eq!(
+            hit["crit_damage"],
+            serde_json::json!(non_crit.mul(ExactFraction::new(13, 10).unwrap()).unwrap())
+        );
+    }
+}
+
+#[test]
 fn blackbird_relative_upgrades_select_primary_packets_and_exclude_extra_siblings() {
     let mut request = super::blackbird_actions::request();
     request.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(3);
