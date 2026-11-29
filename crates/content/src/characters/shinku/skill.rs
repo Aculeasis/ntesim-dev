@@ -200,7 +200,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .checked_add(PARAMETERS.skill_rage_cooldown_us)
                 .ok_or("Shinku Scarlet Descent cooldown overflow")?;
             shinku.scarlet_descent_casts += 1;
-            shinku.crimson_judgment_stacks = (shinku.crimson_judgment_stacks + 1).min(3);
+            // The first three casts each unlock one Judgment for this stance.
+            if shinku.scarlet_descent_casts <= 3 {
+                shinku.crimson_judgment_stacks += 1;
+            }
 
             if ctx.config.awakening.has_effect(5) {
                 ctx.record_hypothesis(passive::MODEL)?;

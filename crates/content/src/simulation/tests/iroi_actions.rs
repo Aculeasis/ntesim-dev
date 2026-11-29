@@ -1004,6 +1004,47 @@ fn iroi_dream_state_ivory_vs_horn_selection_and_pulses() {
 }
 
 #[test]
+fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
+    use crate::simulation::PreparedSourceScenario;
+
+    let script = "options duration=15 crit=fixed;
+        hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist=0; active hathor;
+        shinku swap; iroi swap; wait_until(14);";
+    let result = PreparedSourceScenario::new(script, Default::default(), &Default::default())
+        .unwrap()
+        .run(42)
+        .unwrap();
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    assert_eq!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.damage_effect_id == "ntesim.reaction.blossom")
+            .count(),
+        25
+    );
+    let charge_times = result
+        .report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "reaction_charge_energy")
+        .map(|event| event.time_us)
+        .collect::<Vec<_>>();
+    assert!(charge_times.len() > 5, "{charge_times:?}");
+    assert!(
+        charge_times
+            .windows(2)
+            .all(|pair| pair[1] - pair[0] >= 800_000),
+        "{charge_times:?}"
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
     let mut req = crate::simulation::tests::research_request();
     req.stochastic_crit = None;

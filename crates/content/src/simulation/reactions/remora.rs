@@ -6,6 +6,8 @@ use ntesim_core::buffs::dispatch::{
 use std::collections::BTreeSet;
 
 pub(super) const DURATION_US: u64 = 5_000_000;
+// DT_ReactionEffectFigure.Reaction_GuangLingXiang_ChargeCD
+const CHARGE_COOLDOWN_US: u64 = 800_000;
 const STATUS_ID: &str = "ntesim.reaction.remora";
 pub(crate) const STATUS_TAG: &str = "ntesim.status.remora";
 const CRIT_STAT: &str = "reaction_remora_crit_rate";
@@ -303,11 +305,28 @@ pub(super) fn charge(
     if ctx.state.actors[recipient].hp == 0 {
         return Ok(());
     }
+    let world_now = ctx.state.mode_clock.relative_us();
+    if ctx
+        .state
+        .reactions
+        .charge_ready_world_us
+        .get(&recipient)
+        .is_some_and(|&ready| world_now < ready)
+    {
+        return Ok(());
+    }
     let mut assumptions = Default::default();
     let bonus = crate::registry::charge_reaction_bonus(ctx.request, ctx.state, &mut assumptions)?;
     let raw = crate::registry::charge_reaction_override(ctx.request, ctx.state, &mut assumptions)?
         .unwrap_or(10 + bonus);
     let is_shinku = ctx.request.actors[recipient].character_id == "character:1076";
+    let ready = world_now
+        .checked_add(CHARGE_COOLDOWN_US)
+        .ok_or("Charge cooldown deadline overflow")?;
+    ctx.state
+        .reactions
+        .charge_ready_world_us
+        .insert(recipient, ready);
     ctx.state
         .reactions
         .record_reaction(super::ReactionKind::Charge);

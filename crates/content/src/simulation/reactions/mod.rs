@@ -158,6 +158,7 @@ pub(crate) struct NovaGeneration {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ReactionRuntime {
     remora: BTreeMap<usize, remora::Generation>,
+    charge_ready_world_us: BTreeMap<usize, u64>,
     seed: u64,
     rng: Option<crate::rng::Rng>,
     next_id: u64,

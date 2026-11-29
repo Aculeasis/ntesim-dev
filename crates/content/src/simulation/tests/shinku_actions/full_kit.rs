@@ -192,6 +192,35 @@ fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
 }
 
 #[test]
+fn shinku_fourth_descent_cannot_refill_a_spent_judgment() {
+    let result = dsl_run(
+        "options duration=22 crit=fixed;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
+        target hp=100000000 def=0 resist=0; active shinku;
+        set_menacing_gaze(8);
+        shinku burst;
+        let stance_start=.time;
+        shinku skill;
+        set_menacing_gaze(4);
+        shinku attack;
+        wait(stance_start+3.1-.time);
+        shinku skill;
+        set_menacing_gaze(4);
+        shinku attack;
+        wait(stance_start+6.2-.time);
+        shinku skill;
+        set_menacing_gaze(4);
+        shinku attack;
+        wait(stance_start+9.05-.time);
+        shinku burst;
+        if .shinku.resources.crimson_judgment!=2 {let fail=1/0;}
+        shinku skill;
+        if .shinku.resources.crimson_judgment!=2 {let fail=1/0;}",
+    );
+    assert!(result.report.success, "{:?}", result.diagnostic);
+}
+
+#[test]
 fn shinku_tidal_assault_scarlet_descent_cd_and_verdict_end_of_stance() {
     let result = dsl_run(
         "options duration=25 crit=fixed;

@@ -88,10 +88,16 @@ fn worldrain_native_refinement_ci_refresh_changes_real_blossom_ownership_and_dam
             };
             let hits = reactions(&report);
             let bare = reactions(&plain);
-            assert_eq!(hits.len(), 15);
-            assert_eq!(bare.len(), 15);
+            // Mirror Image adds 20 copied pistils to each five-shot parent.
+            assert_eq!(hits.len(), 75);
+            assert_eq!(bare.len(), 75);
+            let last_switch = req
+                .actions
+                .iter()
+                .rposition(|action| matches!(action, GameActionCommand::SwitchActor { .. }))
+                .unwrap();
             for (index, (hit, base)) in hits.iter().zip(&bare).enumerate() {
-                let boosted = index < 10 || !expired;
+                let boosted = hit["command_index"] != last_switch || !expired;
                 let factor = if boosted {
                     ExactFraction::new(u128::from(627 + 9 * tier), 600).unwrap()
                 } else {

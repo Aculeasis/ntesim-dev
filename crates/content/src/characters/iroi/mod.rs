@@ -30,6 +30,7 @@ pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String>
     [
         clock::MODEL,
         branch::HYPOTHESIS_ID,
+        bud_copy::HYPOTHESIS_ID,
         dream::HYPOTHESIS_ID,
         riposte::HYPOTHESIS_ID,
         plunge::HYPOTHESIS_ID,
