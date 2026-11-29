@@ -110,11 +110,11 @@ pub(in crate::simulation) use remora::end as end_remora;
 pub(in crate::simulation) use remora::remove as remove_remora;
 pub(super) use replacement::{on_dot_delivery, validate_dot_replacement};
 pub(super) use scorch::{
-    SCORCH_DURATION_US, apply_scorch, apply_scorch_with_application, refresh_scorch_from_word,
-    settle_scorch_tick,
+    SCORCH_DURATION_US, apply_scorch, refresh_scorch_from_word, settle_scorch_tick,
 };
 pub(crate) use scorch::{
-    SCORCH_STATUS_ID, ScorchGeneration, ScorchTickEvent, spread_scorch_to_target,
+    SCORCH_STATUS_ID, ScorchGeneration, ScorchTickEvent, apply_zankou_resonance_scorch,
+    spread_scorch_to_target,
 };
 pub(crate) use stain::STATUS_TAG as STAIN_STATUS_TAG;
 pub(crate) use stain::damage_multiplier as stain_multiplier;
@@ -654,10 +654,10 @@ pub(super) fn admit_on_switch(
     let owner_config = &request.actors[owner_index];
     let mut snapshot = ReactionSnapshot {
         command_index,
-        switch_origin: GameSwitchOrigin::EsperCycle {
+        switch_origin: Some(GameSwitchOrigin::EsperCycle {
             outgoing_actor_index: old_actor,
             incoming_actor_index: new_actor,
-        },
+        }),
         owner_index,
         level: owner_config.character_level,
         cycle_intensity: if owner_index == old_actor {
@@ -810,10 +810,10 @@ pub(in crate::simulation) fn execute_sheep_switch_reaction(
     let old_ci = cycle_intensity(ctx, old_actor)?;
     let snapshot = ReactionSnapshot {
         command_index,
-        switch_origin: GameSwitchOrigin::EsperCycle {
+        switch_origin: Some(GameSwitchOrigin::EsperCycle {
             outgoing_actor_index: old_actor,
             incoming_actor_index: target_actor,
-        },
+        }),
         owner_index: old_actor,
         level: request.actors[old_actor].character_level,
         cycle_intensity: old_ci,

@@ -3784,6 +3784,26 @@ impl CharacterKit for SkiaKit {
 
 pub(super) struct ZankouKit;
 impl CharacterKit for ZankouKit {
+    fn observe_cycle_hit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+        hit_index: usize,
+        hits: &[crate::simulation::GameHitReceipt],
+    ) -> Result<(), String> {
+        if hits[hit_index].actor_index == owner
+            && ctx.request.actors[owner].awakening.has_resonance_6()
+        {
+            crate::characters::zankou::combat_passives::schedule_resonance_atk(
+                &mut ctx.state.actors[owner],
+                owner,
+                ctx.state.current_time_us,
+                ctx.queue,
+                ctx.sequence,
+            )?;
+        }
+        Ok(())
+    }
     fn validate_packet_admission(
         &self,
         _config: &GameActorConfig,

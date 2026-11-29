@@ -527,6 +527,25 @@ fn source_zankou_scorch_kill_exposes_the_native_r6_interval_and_kindling() {
 }
 
 #[test]
+fn source_zankou_missed_free_inferno_discards_uncaptured_kindling_at_expiry() {
+    let result = run("options duration=25 crit=fixed;
+        zankou char lvl=80/80 awakening=[2] talent=1,1,1 qte=1 start_energy=120 start_kindling=1;
+        target hp=100000000 def=0 resist=0; active zankou;
+        zankou skill; wait(4); zankou skill; zankou burst;
+        if !.zankou.free_inferno.active || .zankou.resources.kindling!=1 {let assertion_failure=1/0;}
+        wait(.zankou.mods.free_inferno-0.000001);
+        if .zankou.resources.kindling!=1 {let assertion_failure=1/0;}
+        wait(0.000001);
+        if .zankou.free_inferno.active || .zankou.resources.kindling {let assertion_failure=1/0;}");
+    assert!(
+        result.report.execution_completed,
+        "{:?}; {:?}",
+        result.diagnostic, result.report.halt_diagnostic
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_zankou_r6_refreshes_on_a_second_scorched_target_defeat_without_extra_kindling() {
     let result=run("options duration=70 crit=fixed;
         zankou char lvl=80/80 awakening=6 talent=1,1,1 qte=1;

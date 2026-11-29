@@ -516,14 +516,15 @@ fn spread_scorch_preserves_ownership_replacement_cause_across_recipients() {
 }
 
 #[test]
-fn zankou_r6_scorch_kill_grants_only_the_native_timed_enhancement() {
+fn zankou_r6_scorch_kill_uses_the_damage_owner_and_applies_on_her_dot() {
     let source = "options duration=70 crit=fixed;
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        adler add stats atk=100000;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zankou char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
-        target hp=10000 def=0 resist=0;
+        target hp=20000 def=0 resist=0;
         target hp=100000000 def=0 resist=0;
-        active adler; adler skill; lacrimosa swap; wait(1); zankou swap; zankou skill;";
+        active adler; lacrimosa swap; wait(1.5); adler attack:3;";
     let req = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -540,16 +541,63 @@ fn zankou_r6_scorch_kill_grants_only_the_native_timed_enhancement() {
         report["halt_diagnostic"]
     );
 
-    let trace = report["trace"].as_array().unwrap();
-    let r6_events: Vec<_> = trace
-        .iter()
-        .filter(|e| e["event_kind"] == "zankou_r6_scorch_kill_enhancement")
-        .collect();
-    assert!(
-        !r6_events.is_empty(),
-        "expected zankou_r6_scorch_kill_enhancement event in trace"
-    );
     assert_eq!(report["final_target_states"][0]["hp_current"], 0);
+    assert!(
+        report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|event| event["event_kind"] != "zankou_r6_scorch_kill_enhancement")
+    );
+
+    let source = "options duration=40 crit=fixed;
+        zankou char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+        zankou add stats atk=100000;
+        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        target hp=20000 def=0 resist=0;
+        target hp=100000000 def=0 resist=0;
+        active zankou; lacrimosa swap; wait(1.5); zankou swap;
+        wait(1.5); zankou attack:2; zankou skill; zankou attack:2; wait(2);";
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.execution_completed,
+        "{:?}",
+        result.report.halt_diagnostic
+    );
+    super::assert_native_replay(&result);
+    let grant = result
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "zankou_r6_scorch_kill_enhancement")
+        .unwrap();
+    assert_eq!(grant.from_actor, Some(0));
+    assert_eq!(grant.data.as_ref().unwrap().duration_us, Some(60_000_000));
+    let mut scorch =
+        result.report.hit_receipts.iter().filter(|hit| {
+            hit.target_index == 1 && hit.damage_effect_id == "ntesim.reaction.scorch"
+        });
+    let new_scorch = scorch.next().unwrap();
+    assert_eq!(new_scorch.actor_index, 0);
+    assert!(new_scorch.switch_origin.is_none());
+    assert!(new_scorch.time_us > grant.time_us);
+    assert_eq!(
+        new_scorch.non_crit_damage,
+        ExactFraction::new(3150, 1).unwrap()
+    );
+    let refreshed = scorch.next().unwrap();
+    assert_eq!(refreshed.time_us - new_scorch.time_us, 990_000);
+    assert_eq!(
+        refreshed.non_crit_damage,
+        ExactFraction::new(9450, 1).unwrap()
+    );
 }
 
 #[test]

@@ -1,6 +1,7 @@
+use super::scorch::{Application, apply_scorch_with_application};
 use super::{
-    EventContext, ExactFraction, GameSwitchOrigin, ReactionSnapshot, SCORCH_DURATION_US,
-    apply_scorch_with_application, buff_stat, cycle_intensity, trace,
+    EventContext, ExactFraction, GameSwitchOrigin, ReactionSnapshot, SCORCH_DURATION_US, buff_stat,
+    cycle_intensity, trace,
 };
 use crate::simulation::GameEventPayload;
 use crate::simulation::metadata::PacketMetadata;
@@ -81,41 +82,40 @@ pub(in crate::simulation) fn on_dot_delivery(
         return Ok(());
     };
     let current = &ctx.state.reactions.scorch[&target_index];
-    let (outgoing_actor_index, incoming_actor_index) = match current.snapshot.switch_origin {
-        GameSwitchOrigin::EsperCycle {
-            outgoing_actor_index,
-            incoming_actor_index,
-        }
-        | GameSwitchOrigin::EsperCycleReplacement {
-            outgoing_actor_index,
-            incoming_actor_index,
-            ..
-        } => (outgoing_actor_index, incoming_actor_index),
-        _ => return Err("Scorch replacement lacks its originating Cycle switch".into()),
-    };
-    let config = &ctx.request.actors[owner_index];
-    let snapshot = ReactionSnapshot {
-        command_index: current.snapshot.command_index,
-        switch_origin: GameSwitchOrigin::EsperCycleReplacement {
+    let switch_origin = match current.snapshot.switch_origin {
+        Some(
+            GameSwitchOrigin::EsperCycle {
+                outgoing_actor_index,
+                incoming_actor_index,
+            }
+            | GameSwitchOrigin::EsperCycleReplacement {
+                outgoing_actor_index,
+                incoming_actor_index,
+                ..
+            },
+        ) => Some(GameSwitchOrigin::EsperCycleReplacement {
             outgoing_actor_index,
             incoming_actor_index,
             owner_actor_index: owner_index,
             trigger_hit_index,
-        },
-        owner_index,
-        level: config.character_level,
-        cycle_intensity: cycle_intensity(ctx, owner_index)?,
-        element_key: crate::registry::get_character_descriptor_by_id(&config.character_id)?.element,
-        crit_damage: ExactFraction::from_ratio(config.static_stats.crit_damage_bonus)?
-            .add(buff_stat(ctx, owner_index, "crit_damage_bonus")?)?
-            .add(buff_stat(ctx, owner_index, "crit_damage_bonus_dot")?)?,
+        }),
+        None => None,
+        Some(GameSwitchOrigin::Support { .. }) => {
+            return Err("Scorch replacement cannot originate from a Support Skill".into());
+        }
     };
+    let snapshot = capture_scorch(
+        ctx,
+        owner_index,
+        current.snapshot.command_index,
+        switch_origin,
+    )?;
     apply_scorch_with_application(
         ctx,
         ctx.state.current_time_us,
         target_index,
         snapshot,
-        false,
+        Application::Refresh,
     )?;
     trace(
         ctx,
@@ -128,4 +128,24 @@ pub(in crate::simulation) fn on_dot_delivery(
         }),
     );
     Ok(())
+}
+
+pub(super) fn capture_scorch(
+    ctx: &EventContext<'_>,
+    owner_index: usize,
+    command_index: usize,
+    switch_origin: Option<GameSwitchOrigin>,
+) -> Result<ReactionSnapshot, String> {
+    let config = &ctx.request.actors[owner_index];
+    Ok(ReactionSnapshot {
+        command_index,
+        switch_origin,
+        owner_index,
+        level: config.character_level,
+        cycle_intensity: cycle_intensity(ctx, owner_index)?,
+        element_key: crate::registry::get_character_descriptor_by_id(&config.character_id)?.element,
+        crit_damage: ExactFraction::from_ratio(config.static_stats.crit_damage_bonus)?
+            .add(buff_stat(ctx, owner_index, "crit_damage_bonus")?)?
+            .add(buff_stat(ctx, owner_index, "crit_damage_bonus_dot")?)?,
+    })
 }

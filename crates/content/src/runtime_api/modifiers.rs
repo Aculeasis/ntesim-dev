@@ -122,7 +122,6 @@ impl BreakModifiers {
 pub(crate) struct ScorchEnhancement {
     pub(crate) owner_actor_index: usize,
     pub(crate) stack_cap: u32,
-    pub(crate) set_max_stacks: bool,
 }
 
 pub(crate) struct StainEnhancement {

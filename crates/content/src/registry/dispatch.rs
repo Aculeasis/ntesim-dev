@@ -651,11 +651,10 @@ pub(crate) fn combat_transition(
             &mut ctx.state.execution_model_assumptions,
             crate::characters::zankou::combat_passives::MODEL,
         )?;
-        ctx.state.actors[actor]
-            .character
-            .zankou_mut()?
-            .a5_targets
-            .clear();
+        let zankou = ctx.state.actors[actor].character.zankou_mut()?;
+        zankou.a5_targets.clear();
+        zankou.kindling_stacks = 0;
+        zankou.kindling_active_for_ultra = false;
         return Ok(crate::simulation::GameActorCombatTransitionReceipt {
             event_index: event,
             actor_index: actor,
@@ -1933,7 +1932,7 @@ pub(crate) fn on_party_target_defeated(
     crate::characters::hathor::gaze::target_defeated(ctx, target)?;
     crate::characters::hathor::power::on_target_defeated(ctx, owner, target)?;
     crate::characters::chaos::warrant::on_party_defeat(ctx, owner, target)?;
-    crate::characters::zankou::skill::on_scorch_target_defeated(ctx, target)
+    crate::characters::zankou::skill::on_scorch_target_defeated(ctx, owner, target)
 }
 
 /// Initialize content-owned world timers after the shared event queue exists.

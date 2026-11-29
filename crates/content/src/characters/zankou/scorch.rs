@@ -10,25 +10,18 @@ pub(crate) fn policy(
     state: &GameSimulatorState,
     assumptions: &mut BTreeMap<String, String>,
 ) -> Result<Option<ScorchEnhancement>, String> {
-    let owner = request.actors.iter().enumerate().find(|(index, actor)| {
-        actor.character_id == "character:1036" && state.actors[*index].hp > 0
-    });
-    let Some((owner_actor_index, config)) = owner else {
+    let owner = request
+        .actors
+        .iter()
+        .zip(&state.actors)
+        .position(|(config, actor)| config.character_id == "character:1036" && actor.hp > 0);
+    let Some(owner_actor_index) = owner else {
         return Ok(None);
     };
     crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
-    let set_max_stacks = if config.awakening.has_resonance_6() {
-        state.actors[owner_actor_index]
-            .character
-            .zankou()
-            .is_ok_and(|zankou| zankou.r6_enhancement_until_us > state.current_time_us)
-    } else {
-        false
-    };
     Ok(Some(ScorchEnhancement {
         owner_actor_index,
         stack_cap: 3,
-        set_max_stacks,
     }))
 }
 

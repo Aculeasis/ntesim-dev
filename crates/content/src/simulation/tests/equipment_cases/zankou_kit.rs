@@ -91,7 +91,7 @@ fn zankou_unbound_skill_variant_fails_visibly() {
 fn zankou_resonance_6_refreshes_only_after_connected_hits_and_expires_at_twenty_seconds() {
     let run = |nodes: &str| {
         let source = format!(
-            "options duration=45 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist=0;active zankou;zankou attack;zankou attack;wait(20);zankou attack;"
+            "options duration=45 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist=0;target hp=100000000 def=0 resist=0;active zankou;zankou attack;zankou attack;wait(20);zankou attack;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,
@@ -111,8 +111,8 @@ fn zankou_resonance_6_refreshes_only_after_connected_hits_and_expires_at_twenty_
     };
     let baseline = run("[1,2,3,4,5]");
     let enhanced = run("[1,2,3,4,5,6]");
-    assert_eq!(baseline.report.hit_receipts.len(), 5);
-    assert_eq!(enhanced.report.hit_receipts.len(), 5);
+    assert_eq!(baseline.report.hit_receipts.len(), 10);
+    assert_eq!(enhanced.report.hit_receipts.len(), 10);
     for (i, (a, b)) in baseline
         .report
         .hit_receipts
@@ -120,7 +120,8 @@ fn zankou_resonance_6_refreshes_only_after_connected_hits_and_expires_at_twenty_
         .zip(&enhanced.report.hit_receipts)
         .enumerate()
     {
-        let factor = ExactFraction::new(if i == 0 || i == 3 { 5 } else { 7 }, 5).unwrap();
+        let packet = i / 2;
+        let factor = ExactFraction::new(if packet == 0 || packet == 3 { 5 } else { 7 }, 5).unwrap();
         assert_eq!(b.non_crit_damage, a.non_crit_damage.mul(factor).unwrap());
     }
     let value = serde_json::to_value(&enhanced.report).unwrap();

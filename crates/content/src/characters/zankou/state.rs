@@ -35,6 +35,7 @@ pub(crate) struct State {
     pub(crate) kindling_stacks: u32,
     pub(crate) kindling_active_for_ultra: bool,
     pub(crate) r6_enhancement_until_us: u64,
+    pub(crate) r6_atk_pending: bool,
     pub(crate) vile_ash_trains: BTreeMap<usize, VileAshTrain>,
     pub(crate) heartwrench_trains: BTreeMap<usize, VileAshTrain>,
 }

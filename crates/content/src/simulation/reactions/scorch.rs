@@ -4,6 +4,13 @@ pub(in crate::simulation) const SCORCH_TICK_INTERVAL_US: u64 = 990_000;
 pub(in crate::simulation) const SCORCH_DURATION_US: u64 = 15_000_000;
 pub(crate) const SCORCH_STATUS_ID: &str = "ntesim.reaction.scorch";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Application {
+    New,
+    Refresh,
+    ResonanceRefresh,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ScorchTickEvent {
     pub target_index: usize,
@@ -31,15 +38,15 @@ pub(in crate::simulation) fn apply_scorch(
     target_index: usize,
     snapshot: ReactionSnapshot,
 ) -> Result<(), String> {
-    apply_scorch_with_application(ctx, now_us, target_index, snapshot, true)
+    apply_scorch_with_application(ctx, now_us, target_index, snapshot, Application::New)
 }
 
-pub(in crate::simulation) fn apply_scorch_with_application(
+pub(super) fn apply_scorch_with_application(
     ctx: &mut EventContext<'_>,
     now_us: u64,
     target_index: usize,
     snapshot: ReactionSnapshot,
-    new_discord_application: bool,
+    application: Application,
 ) -> Result<(), String> {
     // An in-window reapplication replaces the offensive snapshot, refreshes
     // expiry and keeps the existing tick phase without an immediate tick; an
@@ -53,18 +60,7 @@ pub(in crate::simulation) fn apply_scorch_with_application(
         .cloned();
     let existing_discord_generation = refresh.as_ref().map(|existing| existing.discord_generation);
     let enhancement = match &refresh {
-        Some(existing) => {
-            let mut enhancement = existing.enhancement.clone();
-            if let Some(enh) = &mut enhancement {
-                let mut assumptions = BTreeMap::new();
-                if let Ok(Some(current_policy)) =
-                    crate::registry::scorch_enhancement(ctx.request, ctx.state, &mut assumptions)
-                {
-                    enh.set_max_stacks = current_policy.set_max_stacks;
-                }
-            }
-            enhancement
-        }
+        Some(existing) => existing.enhancement.clone(),
         None => {
             let mut assumptions = BTreeMap::new();
             let policy =
@@ -74,10 +70,8 @@ pub(in crate::simulation) fn apply_scorch_with_application(
         }
     };
     let stack_cap = enhancement.as_ref().map_or(1, |policy| policy.stack_cap);
-    let set_max = enhancement
-        .as_ref()
-        .is_some_and(|policy| policy.set_max_stacks);
-    let stacks = if set_max {
+    let resonance_refresh = application == Application::ResonanceRefresh;
+    let stacks = if resonance_refresh {
         stack_cap
     } else {
         refresh.as_ref().map_or(1, |existing| {
@@ -110,7 +104,7 @@ pub(in crate::simulation) fn apply_scorch_with_application(
         }
     };
     let discord_generation = match existing_discord_generation {
-        Some(generation) if !new_discord_application => generation,
+        Some(generation) if application != Application::New => generation,
         _ => {
             let generation = ctx.state.reactions.next_id;
             ctx.state.reactions.next_id += 1;
@@ -144,7 +138,7 @@ pub(in crate::simulation) fn apply_scorch_with_application(
             enhancement,
         },
     );
-    let target_stacks_needed = if set_max { stack_cap } else { 1 };
+    let target_stacks_needed = if resonance_refresh { stack_cap } else { 1 };
     for _ in 0..target_stacks_needed {
         apply_status_with_cap(
             ctx,
@@ -153,6 +147,7 @@ pub(in crate::simulation) fn apply_scorch_with_application(
             SCORCH_STATUS_ID,
             BTreeSet::from([
                 crate::characters::packet_semantics::SCORCH_STATUS_TAG.to_owned(),
+                crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned(),
                 "Ability.Player.Buff.Reaction.ZhouAn".to_owned(),
             ]),
             SCORCH_DURATION_US,
@@ -174,7 +169,7 @@ pub(in crate::simulation) fn apply_scorch_with_application(
         }),
     );
     use crate::characters::adler::temperance;
-    if let Some(adler) = temperance::owner(ctx.request, &ctx.state.actors)? {
+    if !resonance_refresh && let Some(adler) = temperance::owner(ctx.request, &ctx.state.actors)? {
         crate::runtime_api::record_hypothesis_id(
             ctx.request,
             &mut ctx.state.execution_model_assumptions,
@@ -236,7 +231,7 @@ pub(in crate::simulation) fn refresh_scorch_from_word(
         return Ok(());
     }
     let snapshot = current.snapshot.clone();
-    apply_scorch_with_application(ctx, now_us, target_index, snapshot, false)?;
+    apply_scorch_with_application(ctx, now_us, target_index, snapshot, Application::Refresh)?;
     ctx.state
         .reactions
         .record_reaction(super::ReactionKind::Scorch);
@@ -258,11 +253,55 @@ pub(crate) fn spread_scorch_to_target(
     target_index: usize,
     snapshot: ReactionSnapshot,
 ) -> Result<(), String> {
-    let now_us = ctx.state.current_time_us;
+    with_event_context(ctx, |ctx| {
+        apply_scorch(ctx, ctx.state.current_time_us, target_index, snapshot)
+    })
+}
+
+pub(crate) fn apply_zankou_resonance_scorch(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    target_index: usize,
+    owner_index: usize,
+    command_index: usize,
+) -> Result<(), String> {
+    with_event_context(ctx, |ctx| {
+        let now_us = ctx.state.current_time_us;
+        let existing = ctx
+            .state
+            .reactions
+            .scorch
+            .get(&target_index)
+            .filter(|scorch| scorch.expires_at_us > now_us);
+        if let Some(scorch) = existing {
+            // The native refresh does not provide a new instigator or causer.
+            let snapshot = scorch.snapshot.clone();
+            return apply_scorch_with_application(
+                ctx,
+                now_us,
+                target_index,
+                snapshot,
+                Application::ResonanceRefresh,
+            );
+        }
+        validate_discord_pair_admission(
+            ctx.request,
+            ctx.state,
+            ntesim_data::reaction_values::ReactionResult::Scorch,
+            target_index,
+        )?;
+        let snapshot = super::replacement::capture_scorch(ctx, owner_index, command_index, None)?;
+        apply_scorch(ctx, now_us, target_index, snapshot)
+    })
+}
+
+fn with_event_context(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    apply: impl FnOnce(&mut EventContext<'_>) -> Result<(), String>,
+) -> Result<(), String> {
     let mut hits = Vec::new();
     let mut ledger = Vec::new();
     let mut rng = None;
-    let mut event_ctx = crate::simulation::context::EventContext {
+    apply(&mut EventContext {
         request: ctx.request,
         prepared_packets: &[],
         state: ctx.state,
@@ -272,8 +311,7 @@ pub(crate) fn spread_scorch_to_target(
         rng: &mut rng,
         hits: &mut hits,
         action_metadata_ledger: &mut ledger,
-    };
-    apply_scorch(&mut event_ctx, now_us, target_index, snapshot)
+    })
 }
 
 pub(in crate::simulation) fn settle_scorch_tick(

@@ -1,4 +1,5 @@
 //! Current A3/A5 owner effects; explicit fixtures never create enemy behavior.
+use super::parameters::PARAMETERS;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::{ExactFraction as F, GameEventPayload, GameEventReceipt};
@@ -7,6 +8,31 @@ pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ZankouCombatP
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     Heal { owner: usize },
+    ResonanceAtk { owner: usize },
+}
+pub(crate) fn schedule_resonance_atk(
+    actor: &mut crate::simulation::state::ActorRuntime,
+    owner: usize,
+    time_us: u64,
+    queue: &mut crate::simulation::timer_queue::EventQueue,
+    sequence: &mut u64,
+) -> Result<(), String> {
+    let state = actor.character.zankou_mut()?;
+    if actor.hp == 0 || state.r6_atk_pending {
+        return Ok(());
+    }
+    crate::runtime_api::increment_sequence(sequence)?;
+    state.r6_atk_pending = true;
+    queue.push(ScheduledGameEvent {
+        time_us,
+        // Model the native next-tick batch after all damage at this timestamp.
+        priority: ntesim_core::execution::CausalPriority::ProcCallback,
+        seq: *sequence,
+        data: GameEventData::Content(crate::callbacks::ContentEvent::ZankouCombat(
+            Event::ResonanceAtk { owner },
+        )),
+    });
+    Ok(())
 }
 fn push(
     queue: &mut crate::simulation::timer_queue::EventQueue,
@@ -104,7 +130,29 @@ pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
-    let Event::Heal { owner } = event;
+    let owner = match event {
+        Event::Heal { owner } => owner,
+        Event::ResonanceAtk { owner } => {
+            let actor = &mut ctx.state.actors[owner];
+            actor.character.zankou_mut()?.r6_atk_pending = false;
+            if actor.hp > 0 {
+                crate::simulation::state::apply_timed_buff(
+                    &mut ctx.state.buffs,
+                    crate::simulation::state::TimedBuffDeclaration::reset(
+                        "zankou_resonance_6_atk",
+                        "character:1036",
+                        BuffRecipient::SelfActor,
+                        PARAMETERS.resonance_duration_us,
+                        BuffStackingScope::PerSource,
+                        [("atk_percent".into(), PARAMETERS.resonance_atk_percent)].into(),
+                    ),
+                    owner,
+                    ctx.state.mode_clock.relative_us(),
+                )?;
+            }
+            return Ok(());
+        }
+    };
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     if actor.character.zankou_mut()?.healing_next_us != Some(now) {

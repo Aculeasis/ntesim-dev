@@ -292,6 +292,7 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 && state.free_inferno_until_us > 0
                 && now >= state.free_inferno_until_us
             {
+                state.kindling_stacks = 0;
                 clear(actor)?;
             }
         }

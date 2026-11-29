@@ -93,6 +93,57 @@ fn selected_a6_changes_only_the_actual_enhanced_soulcross_final_contact() {
     assert_eq!(finals, 2);
 }
 
+#[test]
+fn selected_a6_counts_live_scorch_stacks_per_target() {
+    let run = |nodes: &str| {
+        let source = format!(
+            "options duration=40 crit=fixed;
+            zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;
+            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+            active zankou; lacrimosa swap; wait(1.5);
+            zankou attack:4; zankou skill; wait(4); zankou skill;"
+        );
+        let result = crate::simulation::PreparedSourceScenario::new(
+            &source,
+            Default::default(),
+            &Default::default(),
+        )
+        .unwrap()
+        .run(42)
+        .unwrap();
+        assert!(
+            result.report.execution_completed,
+            "{:?}",
+            result.report.halt_diagnostic
+        );
+        super::assert_native_replay(&result);
+        result
+    };
+    let baseline = run("[]");
+    let enhanced = run("[6]");
+    for (target, factor) in [(0, 221), (1, 185)] {
+        let final_damage = |report: &crate::simulation::GameScenarioReport| {
+            report
+                .hit_receipts
+                .iter()
+                .find(|hit| {
+                    hit.target_index == target
+                        && hit.damage_effect_id == "GE_Player_Zankou_Skill3_2_Damage"
+                })
+                .unwrap()
+                .non_crit_damage
+        };
+        // Hunt adds .25, Heartwrench adds 5*.12, and t0 alone has 3 Scorch stacks.
+        assert_eq!(
+            final_damage(&enhanced.report),
+            final_damage(&baseline.report)
+                .mul(ExactFraction::new(factor, 125).unwrap())
+                .unwrap()
+        );
+    }
+}
+
 fn packets<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
     all_packets(report, effect)
         .into_iter()
@@ -563,6 +614,46 @@ fn derived_bloodfeast_and_free_inferno_preserve_canonical_identity_and_real_paid
             .count(),
         1
     );
+}
+
+#[test]
+fn resonance_three_adds_a_talent_level_and_the_flat_ultimate_coefficient() {
+    let run = |nodes: &str| {
+        let source = format!(
+            "options duration=10 crit=fixed;
+            zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_energy=120;
+            target hp=100000000 def=0 resist=0;
+            active zankou; zankou burst;"
+        );
+        let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert!(
+            result.report.execution_completed,
+            "{:?}",
+            result.report.halt_diagnostic
+        );
+        super::assert_native_replay(&result);
+        result.report.hit_receipts
+    };
+    let baseline = run("[1,3]");
+    let resonance = run("[1,3,5]");
+    assert_eq!(baseline.len(), 2);
+    assert_eq!(resonance.len(), 2);
+    // Level 2 native ratios are 1.351 and 3.185. Resonance adds .20 to each.
+    for ((base, boost), (before, after)) in baseline
+        .iter()
+        .zip(&resonance)
+        .zip([(1_251, 1_551), (2_949, 3_385)])
+    {
+        assert_eq!(
+            boost.non_crit_damage,
+            base.non_crit_damage
+                .mul(ExactFraction::new(after, before).unwrap())
+                .unwrap()
+        );
+    }
 }
 
 #[test]

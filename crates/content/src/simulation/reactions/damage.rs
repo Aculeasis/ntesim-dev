@@ -3,7 +3,7 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReactionSnapshot {
     pub command_index: usize,
-    pub switch_origin: GameSwitchOrigin,
+    pub switch_origin: Option<GameSwitchOrigin>,
     pub owner_index: usize,
     pub level: u32,
     pub cycle_intensity: ExactFraction,
@@ -213,7 +213,7 @@ pub(in crate::simulation) fn settle_damage(
         damage_base_override: None,
         autonomous_event_index,
         control_applications: Vec::new(),
-        switch_origin: Some(snapshot.switch_origin.clone()),
+        switch_origin: snapshot.switch_origin.clone(),
         break_contribution: None,
         execution_model_assumption_ids,
         command_index: report_command_index,

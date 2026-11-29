@@ -1123,10 +1123,10 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
     let mut trace = Vec::new();
     let snapshot = crate::simulation::reactions::ReactionSnapshot {
         command_index: 0,
-        switch_origin: crate::simulation::GameSwitchOrigin::EsperCycle {
+        switch_origin: Some(crate::simulation::GameSwitchOrigin::EsperCycle {
             outgoing_actor_index: 0,
             incoming_actor_index: 1,
-        },
+        }),
         owner_index: 1,
         level: 80,
         cycle_intensity: ExactFraction::new(600, 1).unwrap(),

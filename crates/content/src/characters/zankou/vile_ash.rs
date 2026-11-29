@@ -227,13 +227,18 @@ pub(crate) fn apply(
     let first_tick_us = apply_us
         .checked_add(VILE_ASH_TICK_PERIOD_US)
         .ok_or("Vile Ash first tick overflow")?;
-    let state = ctx.state.actors[actor_index].character.zankou_mut()?;
+    let resonate = ctx.state.actors[actor_index]
+        .character
+        .zankou()?
+        .r6_enhancement_until_us
+        > apply_us;
     for target_index in 0..ctx.state.targets.len() {
         if target.is_some_and(|target| target != target_index)
             || ctx.state.targets[target_index].hp_current == 0
         {
             continue;
         }
+        let state = ctx.state.actors[actor_index].character.zankou_mut()?;
         let train = kind
             .trains(state)
             .entry(target_index)
@@ -279,6 +284,14 @@ pub(crate) fn apply(
             apply_us,
             ctx.state.mode_clock.relative_us(),
         )?;
+        if resonate {
+            crate::simulation::reactions::apply_zankou_resonance_scorch(
+                ctx,
+                target_index,
+                actor_index,
+                command_index,
+            )?;
+        }
     }
     Ok(())
 }

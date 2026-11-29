@@ -125,21 +125,12 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         super::vile_ash::continue_dot_train(ctx)?;
     }
     if ctx.config.awakening.has_resonance_6() {
-        crate::simulation::state::apply_timed_buff(
-            ctx.buffs,
-            crate::simulation::state::TimedBuffDeclaration::reset(
-                "zankou_resonance_6_atk",
-                "character:1036",
-                ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
-                PARAMETERS.resonance_duration_us,
-                ntesim_core::buffs::dispatch::BuffStackingScope::PerSource,
-                std::collections::BTreeMap::from([(
-                    "atk_percent".into(),
-                    PARAMETERS.resonance_atk_percent,
-                )]),
-            ),
+        super::combat_passives::schedule_resonance_atk(
+            ctx.actor,
             ctx.actor_index,
-            ctx.world_time_us,
+            ctx.time_us,
+            ctx.queue,
+            ctx.sequence,
         )?;
     }
     Ok(())
@@ -147,9 +138,16 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
 
 pub(crate) fn on_scorch_target_defeated(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    owner: usize,
     target: usize,
 ) -> Result<(), String> {
     super::vile_ash::target_defeated(ctx, target)?;
+    if ctx.request.actors[owner].character_id != "character:1036"
+        || !ctx.request.actors[owner].awakening.has_resonance_6()
+        || ctx.state.actors[owner].hp == 0
+    {
+        return Ok(());
+    }
     let now_us = ctx.state.current_time_us;
     let had_scorch = ctx
         .state
@@ -165,45 +163,33 @@ pub(crate) fn on_scorch_target_defeated(
                 crate::characters::packet_semantics::SCORCH_STATUS_TAG,
                 now_us,
             )
-            .unwrap_or(0)
+            .map_err(|error| format!("Zankou R6 Scorch status query: {error:?}"))?
             > 0;
     if !had_scorch {
         return Ok(());
     }
-    for (actor_idx, actor_config) in ctx.request.actors.iter().enumerate() {
-        if actor_config.character_id != "character:1036" {
-            continue;
-        }
-        if ctx.state.actors[actor_idx].hp == 0 {
-            continue;
-        }
-        if actor_config.awakening.has_resonance_6() {
-            let kindling_stacks = {
-                let zankou = ctx.state.actors[actor_idx].character.zankou_mut()?;
-                zankou.r6_enhancement_until_us = now_us
-                    .checked_add(60_000_000)
-                    .ok_or("Zankou R6 enhancement overflow")?;
-                zankou.kindling_stacks
-            };
-
-            ctx.trace.push(crate::simulation::GameEventReceipt {
-                time_us: now_us,
-                phase: "TargetDefeated".into(),
-                event_kind: "zankou_r6_scorch_kill_enhancement".into(),
-                active_actor: ctx.state.active_actor_index,
-                hit_index: None,
-                from_actor: Some(actor_idx),
-                to_actor: Some(actor_idx),
-                energy_change: None,
-                energy_fanout: None,
-                data: Some(crate::simulation::GameEventPayload {
-                    duration_us: Some(60_000_000),
-                    stacks: Some(kindling_stacks),
-                    ..Default::default()
-                }),
-            });
-        }
-    }
+    ctx.state.actors[owner]
+        .character
+        .zankou_mut()?
+        .r6_enhancement_until_us = now_us
+        .checked_add(60_000_000)
+        .ok_or("Zankou R6 enhancement overflow")?;
+    ctx.trace.push(crate::simulation::GameEventReceipt {
+        time_us: now_us,
+        phase: "TargetDefeated".into(),
+        event_kind: "zankou_r6_scorch_kill_enhancement".into(),
+        active_actor: ctx.state.active_actor_index,
+        hit_index: None,
+        from_actor: Some(owner),
+        to_actor: Some(owner),
+        energy_change: None,
+        energy_fanout: None,
+        data: Some(crate::simulation::GameEventPayload {
+            target_index: Some(target),
+            duration_us: Some(60_000_000),
+            ..Default::default()
+        }),
+    });
     Ok(())
 }
 
