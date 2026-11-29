@@ -384,6 +384,7 @@ pub(crate) fn ordinary_hit_grants(
     actor_index: usize,
     target_index: usize,
     applied_hp_loss: u64,
+    resource_multiplier: u32,
     metadata: &ActionPacketMetadata,
     hit_assumptions: &mut std::collections::BTreeMap<String, String>,
     trace: &mut Vec<GameEventReceipt>,
@@ -447,9 +448,12 @@ pub(crate) fn ordinary_hit_grants(
             )
         })?;
     let native_charge = ntesim_data::native::parse_native_scalar(charge_value)?;
-    let base = ExactFraction::new(native_charge.numerator(), native_charge.denominator())?;
+    let mut base = ExactFraction::new(native_charge.numerator(), native_charge.denominator())?;
     if base.is_zero() {
         return Ok(false);
+    }
+    if resource_multiplier != 1 {
+        base = base.mul(ExactFraction::new(resource_multiplier.into(), 1)?)?;
     }
 
     let source_element = actor_element(&actor_configs[actor_index].character_id)?;

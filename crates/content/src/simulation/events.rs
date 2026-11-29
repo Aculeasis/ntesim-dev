@@ -38,6 +38,8 @@ pub(crate) struct HitPacket {
     pub(crate) damage_effect_id: String,
     pub(crate) atk_rate: Ratio,
     pub(crate) scaling_stat: super::NativeScalingStat,
+    // A single damage packet can represent several resource grants, as with Menacing Gaze.
+    pub(crate) resource_multiplier: u32,
     pub(crate) metadata: Box<super::metadata::ActionPacketMetadata>,
 }
 

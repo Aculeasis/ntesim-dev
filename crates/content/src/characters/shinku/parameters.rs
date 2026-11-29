@@ -13,6 +13,7 @@ pub(crate) struct Parameters {
     pub(crate) skill_cooldown_us: u64,
     pub(crate) skill_rage_recovery_us: u64,
     pub(crate) skill_rage_cooldown_us: u64,
+    pub(crate) burst_cooldown_us: u64,
     pub(crate) burst_default_cinematic_us: u64,
     pub(crate) burst_default_recovery_us: u64,
     pub(crate) burst_boss_cinematic_us: u64,
@@ -36,7 +37,6 @@ pub(crate) struct Parameters {
     pub(crate) watch_tick_us: u64,
     pub(crate) watch_max_stacks: u32,
     pub(crate) watch_a4_max_stacks: u32,
-    pub(crate) watch_resource_gain: ExactFraction,
     pub(crate) a5_def_percent: ExactFraction,
     pub(crate) a5_heal_atk_multiplier: u64,
 }
@@ -74,6 +74,7 @@ pub(crate) const PARAMETERS: Parameters = Parameters {
     skill_cooldown_us: 3_000_000,
     skill_rage_recovery_us: 816_811,
     skill_rage_cooldown_us: 3_000_000,
+    burst_cooldown_us: 20_000_000,
     burst_default_cinematic_us: 7_250_242,
     burst_default_recovery_us: 7_253_918,
     burst_boss_cinematic_us: 6_050_305,
@@ -106,10 +107,6 @@ pub(crate) const PARAMETERS: Parameters = Parameters {
     watch_tick_us: 1_000_000,
     watch_max_stacks: 8,
     watch_a4_max_stacks: 16,
-    watch_resource_gain: ExactFraction {
-        numerator: 15,
-        denominator: 4,
-    },
     a5_def_percent: ExactFraction {
         numerator: 1,
         denominator: 2,

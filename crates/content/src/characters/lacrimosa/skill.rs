@@ -414,6 +414,7 @@ fn schedule_an_hun_zhou_two(
             denominator: 1,
         },
         scaling_stat: crate::simulation::NativeScalingStat::Atk,
+        resource_multiplier: 1,
         metadata,
     };
     let data = match parent_hit_index {

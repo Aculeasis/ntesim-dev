@@ -302,6 +302,7 @@ fn watch_action_metadata(provenance_id: crate::HypothesisId) -> ActionMetadata {
 
 pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if ctx.applied_hp_loss == 0
+        || ctx.actor_index != ctx.active_actor_index
         || matches!(
             ctx.damage_effect_id,
             "GE_Player_Shinku_Watch_Damage"
@@ -353,7 +354,10 @@ pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<()
                 id: MODEL.as_str().into(),
                 description: MODEL.description().into(),
             });
-            metadata.binding.energy_group_id = None;
+            metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
+                ctx.actor_index,
+                ctx.actor,
+            )?);
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us: ctx.time_us,
@@ -369,6 +373,7 @@ pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<()
                         damage_effect_id: packet_id.into(),
                         atk_rate: rate,
                         scaling_stat,
+                        resource_multiplier: stacks,
                         metadata: Box::new(metadata),
                     }),
                 },

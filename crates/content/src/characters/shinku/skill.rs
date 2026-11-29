@@ -20,6 +20,13 @@ pub(crate) const PRE_DAWN_REFRESH_HYPOTHESIS_ID: HypothesisId =
 pub(crate) const DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::ShinkuDefiantSpiritAndRageV1;
 
+pub(crate) fn is_burst_followup(effect_id: &str) -> bool {
+    matches!(
+        effect_id,
+        "GE_Player_Shinku_UltraSkillPre_Rage_Damage" | "GE_Player_Shinku_UltraSkill_Rage_Damage"
+    )
+}
+
 fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx
         .packet_metadata
@@ -406,11 +413,17 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 )?;
             }
             let fading_max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
+            let paid_burst_until_us = ctx
+                .actor
+                .ability_cooldowns
+                .get(ability_id)
+                .copied()
+                .ok_or("Shinku Burst admission did not commit a cooldown")?;
             let shinku = ctx.actor.character.shinku_mut()?;
             if let Some(pool) = &mut shinku.fading_reason {
                 pool.spend_up_to(fading_max)?;
             }
-            shinku.paid_burst_until_us = ctx.time_us + 20_000_000;
+            shinku.paid_burst_until_us = paid_burst_until_us;
             shinku.surging_crimson_until_us = ctx
                 .time_us
                 .checked_add(PARAMETERS.rage_duration_us)
@@ -419,18 +432,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             shinku.scarlet_descent_casts = 0;
             shinku.crimson_judgment_stacks = 0;
             shinku.crimson_judgment_combo = false;
-            if ctx
-                .actor
-                .ability_cooldowns
-                .get("GA_Shinku_UltraSkill")
-                .copied()
-                .unwrap_or(0)
-                > ctx.time_us
-            {
-                ctx.actor
-                    .ability_cooldowns
-                    .insert("GA_Shinku_UltraSkill".into(), ctx.time_us + 9_000_000);
-            }
             ctx.actor.ability_cooldowns.remove("GA_Shinku_Skill");
             if ctx.config.awakening.has_effect(5) {
                 ctx.record_hypothesis(passive::MODEL)?;
@@ -452,23 +453,14 @@ pub(crate) fn end_verdict_rage(ctx: &mut CallbackContext<'_>, owner: usize) -> R
         return Ok(());
     }
     passive::remove_a5_def_buff(&mut ctx.state.buffs, owner);
-    let now = ctx.state.current_time_us;
-    let paid_burst_until = {
-        let shinku = ctx.state.actors[owner].character.shinku_mut()?;
-        shinku.surging_crimson_until_us = 0;
-        shinku.skill_rage_ready_us = 0;
-        shinku.crimson_judgment_stacks = 0;
-        shinku.scarlet_descent_casts = 0;
-        if let Some(pool) = &mut shinku.fading_reason {
-            let max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
-            pool.spend_up_to(max)?;
-        }
-        shinku.paid_burst_until_us
-    };
-    if paid_burst_until > now {
-        ctx.state.actors[owner]
-            .ability_cooldowns
-            .insert("GA_Shinku_UltraSkill".into(), paid_burst_until);
+    let shinku = ctx.state.actors[owner].character.shinku_mut()?;
+    shinku.surging_crimson_until_us = 0;
+    shinku.skill_rage_ready_us = 0;
+    shinku.crimson_judgment_stacks = 0;
+    shinku.scarlet_descent_casts = 0;
+    if let Some(pool) = &mut shinku.fading_reason {
+        let max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
+        pool.spend_up_to(max)?;
     }
     Ok(())
 }
@@ -504,53 +496,59 @@ pub(crate) fn apply_a5_heal(ctx: &mut CallbackContext<'_>, owner: usize) -> Resu
 fn hit_resource_gain(
     effect_id: &str,
     in_rage: bool,
-    tables: &std::collections::BTreeMap<String, serde_json::Value>,
+    resource_multiplier: u32,
     content_id: &str,
-) -> Result<Option<(bool, ExactFraction)>, String> {
-    if effect_id == "GE_Player_Shinku_Watch_Damage" {
-        return Ok(Some((in_rage, PARAMETERS.watch_resource_gain)));
-    }
-    if effect_id == "GE_Player_Shinku_QTE_Damage" {
-        if in_rage {
-            return Ok(None);
+) -> Result<Option<ExactFraction>, String> {
+    let scale = match effect_id {
+        // Watch captures the consumed stacks. Lone Stride uses the unscaled
+        // ChargeAdd of its own AoE, separately from the team reaction grant.
+        "GE_Player_Shinku_Watch_Damage" | "GE_Player_Shinku_ReactionAOE_Damage" => {
+            ExactFraction::new(resource_multiplier.into(), 1)?
         }
-        return Ok(Some((false, ExactFraction::new(53, 10)?)));
-    }
-    let is_rage_melee = matches!(
-        effect_id,
+        "GE_Player_Shinku_QTE_Damage" if !in_rage => ExactFraction::new(1, 1)?,
         "GE_Player_Shinku_Melee1_Rage_Damage"
-            | "GE_Player_Shinku_Melee1_1_Rage_Damage"
-            | "GE_Player_Shinku_Melee2_Rage_Damage"
-            | "GE_Player_Shinku_Melee3_Rage_Damage"
-            | "GE_Player_Shinku_Melee3_1_Rage_Damage"
-            | "GE_Player_Shinku_Melee4_Rage_Damage"
-            | "GE_Player_Shinku_Melee4_1_Rage_Damage"
-            | "GE_Player_Shinku_Melee5_Rage_Damage"
-    );
-    let is_ordinary_melee = matches!(
-        effect_id,
+        | "GE_Player_Shinku_Melee1_1_Rage_Damage"
+        | "GE_Player_Shinku_Melee2_Rage_Damage"
+        | "GE_Player_Shinku_Melee3_Rage_Damage"
+        | "GE_Player_Shinku_Melee3_1_Rage_Damage"
+        | "GE_Player_Shinku_Melee4_Rage_Damage"
+        | "GE_Player_Shinku_Melee4_1_Rage_Damage"
+        | "GE_Player_Shinku_Melee5_Rage_Damage"
+            if in_rage =>
+        {
+            // 13 Fading Reason per full Tidal Assault from 12.998 total ChargeAdd.
+            ExactFraction::new(6500, 6499)?
+        }
         "GE_Player_Shinku_Melee1_1_Damage"
-            | "GE_Player_Shinku_Melee1_2_Damage"
-            | "GE_Player_Shinku_Melee1_2_1_Damage"
-            | "GE_Player_Shinku_Melee1_3_Damage"
-            | "GE_Player_Shinku_Melee1_3_1_Damage"
-            | "GE_Player_Shinku_Melee1_3_2_Damage"
-            | "GE_Player_Shinku_Melee1_3_3_Damage"
-            | "GE_Player_Shinku_Melee1_4_Damage"
-            | "GE_Player_Shinku_Melee1_4_1_Damage"
-            | "GE_Player_Shinku_Melee1_5_Damage"
-    );
-    let is_ordinary_skill = matches!(
-        effect_id,
+        | "GE_Player_Shinku_Melee1_2_Damage"
+        | "GE_Player_Shinku_Melee1_2_1_Damage"
+        | "GE_Player_Shinku_Melee1_3_Damage"
+        | "GE_Player_Shinku_Melee1_3_1_Damage"
+        | "GE_Player_Shinku_Melee1_3_2_Damage"
+        | "GE_Player_Shinku_Melee1_3_3_Damage"
+        | "GE_Player_Shinku_Melee1_4_Damage"
+        | "GE_Player_Shinku_Melee1_4_1_Damage"
+        | "GE_Player_Shinku_Melee1_5_Damage"
+            if !in_rage =>
+        {
+            // 18 Defiant Spirit per full ordinary chain from 17.6 total ChargeAdd.
+            ExactFraction::new(45, 44)?
+        }
         "GE_Player_Shinku_Skill1_1_Damage"
-            | "GE_Player_Shinku_Skill1_2_Damage"
-            | "GE_Player_Shinku_Skill1_3_Damage"
-    );
-    if (!in_rage && !(is_ordinary_melee || is_ordinary_skill)) || (in_rage && !is_rage_melee) {
-        return Ok(None);
-    }
-    let row =
-        ntesim_data::native_action_metadata::resolve_damage_effect(content_id, tables, effect_id)?;
+        | "GE_Player_Shinku_Skill1_2_Damage"
+        | "GE_Player_Shinku_Skill1_3_Damage"
+            if !in_rage =>
+        {
+            // 5 Defiant Spirit per Skill from 5.2 total ChargeAdd.
+            ExactFraction::new(25, 26)?
+        }
+        _ => return Ok(None),
+    };
+    let row = ntesim_data::native_action_metadata::resolve_damage_effect(
+        content_id,
+        ntesim_data::skill_levels::frozen::tables(),
+        effect_id,
+    )?;
     let charge_value = row
         .raw_row
         .as_ref()
@@ -558,36 +556,18 @@ fn hit_resource_gain(
         .ok_or_else(|| format!("Shinku hit {effect_id} missing ChargeAdd"))?;
     let scalar = ntesim_data::native::parse_native_scalar(charge_value)?;
     let native_charge = ExactFraction::new(scalar.numerator(), scalar.denominator())?;
-    let scale = if is_ordinary_melee {
-        // 18 / 17.6 = 45 / 44
-        ExactFraction::new(45, 44)?
-    } else if is_ordinary_skill {
-        // 5 / 5.2 = 25 / 26
-        ExactFraction::new(25, 26)?
-    } else {
-        // 13 / 12.998 = 6500 / 6499
-        ExactFraction::new(6500, 6499)?
-    };
-    Ok(Some((in_rage, native_charge.mul(scale)?)))
+    Ok(Some(native_charge.mul(scale)?))
 }
 
 fn grant_gauges_on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if ctx.applied_hp_loss == 0 {
         return Ok(());
     }
-    let in_rage = {
-        let state = ctx.actor.character.shinku_mut()?;
-        if let Some(group) = ctx.packet_group_id
-            && !state.granted_resource_groups.insert(group.to_owned())
-        {
-            return Ok(());
-        }
-        state.surging_crimson_until_us >= ctx.time_us
-    };
-    let Some((to_fading, amount)) = hit_resource_gain(
+    let in_rage = ctx.actor.character.shinku()?.surging_crimson_until_us > ctx.time_us;
+    let Some(amount) = hit_resource_gain(
         ctx.damage_effect_id,
         in_rage,
-        ntesim_data::skill_levels::frozen::tables(),
+        ctx.resource_multiplier,
         &ctx.request.content_id,
     )?
     else {
@@ -596,12 +576,22 @@ fn grant_gauges_on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if amount.is_zero() {
         return Ok(());
     }
+    if let Some(group) = ctx.packet_group_id
+        && !ctx
+            .actor
+            .character
+            .shinku_mut()?
+            .granted_resource_groups
+            .insert(group.to_owned())
+    {
+        return Ok(());
+    }
     crate::runtime_api::record_hypothesis_id(
         ctx.request,
         ctx.execution_assumptions,
         DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID,
     )?;
-    if to_fading {
+    if in_rage {
         let state = ctx.actor.character.shinku_mut()?;
         let pool = state
             .fading_reason

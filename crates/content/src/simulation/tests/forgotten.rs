@@ -159,6 +159,7 @@ fn forgotten_def_oracle_composes_static_live_flat_and_weapon_base_percent() {
         crate::simulation::hit::settle(
             &mut ctx,
             crate::simulation::hit::HitIdentity {
+                resource_multiplier: 1,
                 parent_hit_index: None,
                 command_index: 0,
                 actor_index: 0,
@@ -339,6 +340,7 @@ fn forgotten_samples_the_off_field_wearers_live_hp_at_hit_delivery() {
                 crate::simulation::hit::settle(
                     &mut ctx,
                     crate::simulation::hit::HitIdentity {
+                        resource_multiplier: 1,
                         parent_hit_index: None,
                         command_index,
                         actor_index,

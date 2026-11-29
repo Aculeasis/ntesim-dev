@@ -1522,10 +1522,10 @@ fn shinku_cycle_accrual_and_zero_cycle_packets_match_client_heterochrome() {
 
     // Burst (0, 7.25s pause -> expires 20.250242s) -> 5-stage Tidal Assault at 7.5..9.5s (21.598)
     // -> Scarlet Descent at 12.6s (8.900 + Watch #1 6.250 from 3.1s gap)
-    // -> Crimson Judgment x4 at 17.0s (13.332 + Watch #2 6.250 from 4.4s gap; inside final 4s)
+    // -> Crimson Judgment x4 at 17.0s (13.332 + Watch #2 12.500 from 4.4s gap; inside final 4s)
     // -> Dragonflame Verdict at 18.0s (0, 5.3s pause -> ends Surging Crimson)
     // -> Ordinary Skill at 23.5s (8.700) -> QTE at 24.5s (0).
-    // Total Cycle raw = 21.598 + 8.700 + 8.900 + 13.332 + 2*6.250 = 65.030 -> 65 whole, 3/100 carry.
+    // Total Cycle raw = 21.598 + 8.700 + 8.900 + 13.332 + 3*6.250 = 71.280.
     req.relative_duration_us = 25_000_000;
     let mut actions = vec![make_action(
         0,
@@ -1593,7 +1593,7 @@ fn shinku_cycle_accrual_and_zero_cycle_packets_match_client_heterochrome() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 65);
+    assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 71);
 
     let cycle_events: Vec<&serde_json::Value> = report["trace"]
         .as_array()
@@ -1621,7 +1621,7 @@ fn shinku_cycle_accrual_and_zero_cycle_packets_match_client_heterochrome() {
         );
     }
     let last_event = cycle_events.last().unwrap();
-    assert_eq!(last_event["data"]["exact_carry"], "3/100");
+    assert_eq!(last_event["data"]["exact_carry"], "7/25");
 }
 
 mod full_kit;

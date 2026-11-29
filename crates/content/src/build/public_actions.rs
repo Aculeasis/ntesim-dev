@@ -340,6 +340,8 @@ pub(super) fn project(
                 "burst" => {
                     recovery_us =
                         crate::characters::shinku::parameters::PARAMETERS.burst_default_recovery_us;
+                    cooldown_us =
+                        crate::characters::shinku::parameters::PARAMETERS.burst_cooldown_us;
                 }
                 _ => {}
             }

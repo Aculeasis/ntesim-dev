@@ -229,6 +229,7 @@ fn shadow_packet(
         damage_effect_id: "GE_Player_Skia_SkillShadowAtk_Damage".into(),
         atk_rate,
         scaling_stat,
+        resource_multiplier: 1,
         metadata: Box::new(metadata),
     })
 }

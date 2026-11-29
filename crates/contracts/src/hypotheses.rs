@@ -2811,7 +2811,7 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "shinku.defiant_spirit_and_rage_v1",
-        description: "Shinku Defiant Spirit (ShinkuQEnergy) uses her 60-capacity Ultimate Energy bar (default train start 60), earned unscaled by Charge Efficiency only on Shinku's own connected hits (18 for the Normal chain scaled by ChargeAdd/17.6, 5 for Skill scaled by ChargeAdd/5.2, 5.3 for QTE, 3.75 for Watch; unaffected by Charge reaction or off-field ally hits) and recorded in Energy Per Source. Surging Crimson lasts 13s, clears on field exit, shifts Normal to five-stage Tidal Assault (2,1,6,2,1 hits) granting Fading Reason (13*ChargeAdd/12.998, cap 12), gates Scarlet Descent (3.0s CD, consumes 12 Fading Reason, up to 5 casts, +1 Crimson Judgment stack max 3), and clears Surging Crimson after Dragonflame Verdict's hits settle.",
+        description: "Shinku Defiant Spirit (ShinkuQEnergy) uses her 60-capacity Ultimate Energy bar (default train start 60), earned unscaled by Charge Efficiency on Shinku's connected hits (18 for the Normal chain, 5 for Skill, 5.3 for QTE, 3.75 per consumed Menacing Gaze stack, and a modeled 10 for the Lone Stride AoE during Charge). Menacing Gaze also grants 6.25 Cycle per stack. Menacing Gaze and Lone Stride instead refill Fading Reason during Surging Crimson. Surging Crimson lasts 13s, clears on field exit, shifts Normal to five-stage Tidal Assault (2,1,6,2,1 hits) granting Fading Reason (13*ChargeAdd/12.998, cap 12), gates Scarlet Descent (3.0s CD, consumes 12 Fading Reason, up to 5 casts, +1 Crimson Judgment stack max 3), and clears Surging Crimson after Dragonflame Verdict's hits settle.",
     },
     Hypothesis {
         id: "shinku.passives_and_awakenings_v1",

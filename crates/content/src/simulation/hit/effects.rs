@@ -198,6 +198,7 @@ pub(super) fn after_damage(
             actor_index,
             target_index,
             applied_hp_loss,
+            delivery.identity.resource_multiplier,
             metadata,
             &mut execution_assumptions,
             trace,
@@ -224,6 +225,7 @@ pub(super) fn after_damage(
         crate::registry::on_hit(&mut crate::runtime_api::ActorHitContext {
             hit_index: outcome.hit_index,
             packet_group_id: metadata.binding.energy_group_id.as_deref(),
+            resource_multiplier: delivery.identity.resource_multiplier,
             authored_command_index,
             autonomous_event_index,
             target_alive: !target_defeated,

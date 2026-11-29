@@ -22,6 +22,7 @@ pub(super) struct HitIdentity {
     pub command_index: usize,
     pub actor_index: usize,
     pub target_index: usize,
+    pub resource_multiplier: u32,
 }
 
 struct HitDelivery {
@@ -83,6 +84,7 @@ pub(super) fn settle(
         identity.actor_index,
         identity.target_index,
         outcome.applied_hp_loss,
+        identity.resource_multiplier,
         &delivery.metadata,
     )?;
     effects::after_damage(ctx, &delivery, &outcome, &calculated)?;

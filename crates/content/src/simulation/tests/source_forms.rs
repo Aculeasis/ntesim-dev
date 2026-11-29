@@ -298,6 +298,7 @@ fn source_shinku_crimson_refreshes_and_expires_across_two_continuing_cycles() {
         if .shinku.mods.surging_crimson!=0.000001 {let assertion_failure=1/0;}
         wait(0.000001);
         if .shinku.surging_crimson.active || .shinku.mods.surging_crimson {let assertion_failure=1/0;}
+        if .shinku.burst.cd!=7 {let assertion_failure=1/0;}
         repeat 4 {shinku attack:5;}
         if .shinku.energy!=60 {let assertion_failure=1/0;}
         shinku burst;

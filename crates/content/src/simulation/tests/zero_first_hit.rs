@@ -212,6 +212,7 @@ fn same_activation_deduplicates_each_target_and_child_cannot_retrigger() {
         crate::simulation::hit::settle(
             &mut ctx,
             crate::simulation::hit::HitIdentity {
+                resource_multiplier: 1,
                 parent_hit_index: None,
                 command_index: 0,
                 actor_index: 0,
@@ -241,6 +242,7 @@ fn same_activation_deduplicates_each_target_and_child_cannot_retrigger() {
             crate::simulation::hit::settle(
                 &mut ctx,
                 crate::simulation::hit::HitIdentity {
+                    resource_multiplier: 1,
                     parent_hit_index: None,
                     command_index,
                     actor_index,

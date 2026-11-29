@@ -208,6 +208,7 @@ fn one_packet_receipt(
         crate::characters::chaos::resources::on_hit(&mut crate::runtime_api::ActorHitContext {
             hit_index: 0,
             packet_group_id: Some("test:ordinary:1"),
+            resource_multiplier: 1,
             authored_command_index: Some(0),
             autonomous_event_index: None,
             target_alive: true,

@@ -504,6 +504,7 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
     crate::simulation::hit::settle(
         &mut ctx,
         crate::simulation::hit::HitIdentity {
+            resource_multiplier: 1,
             parent_hit_index: None,
             command_index: 0,
             actor_index: 0,
@@ -524,6 +525,7 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
     let error = crate::simulation::hit::settle(
         &mut ctx,
         crate::simulation::hit::HitIdentity {
+            resource_multiplier: 1,
             parent_hit_index: None,
             command_index: 1,
             actor_index: 0,
@@ -754,6 +756,7 @@ fn adler_def_scaling_reads_live_base_percent_and_flat_buffs_until_expiry() {
         crate::simulation::hit::settle(
             &mut ctx,
             crate::simulation::hit::HitIdentity {
+                resource_multiplier: 1,
                 parent_hit_index: None,
                 command_index: 0,
                 actor_index: 0,

@@ -535,11 +535,11 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
     }
     charge.extend(SKILL_CHARGE);
     charge.extend(SKILL_CHARGE);
-    charge.push(3750);
+    charge.push(11_250);
     for (idx, val) in TIDAL_CHARGE.into_iter().enumerate() {
         charge.push(val);
         if idx == 1 {
-            charge.push(3750);
+            charge.push(11_250);
         }
     }
     assert_eq!(charge.len(), 80);
@@ -579,15 +579,15 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
     assert_hit_oracle(&report, &expected_hits, (41_919, 1));
     // Crimson Fury spends 60 Defiant Spirit directly from Shinku's 60-capacity Ultimate Energy bar.
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 121);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 61);
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 129);
+    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 69);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 60);
     assert_eq!(
         report["final_actor_states"][0]["charge_remainder"],
-        fraction(3, 4)
+        fraction(1, 4)
     );
     for recipient in 1..3 {
-        assert_eq!(report["final_actor_states"][recipient]["energy"], 81);
+        assert_eq!(report["final_actor_states"][recipient]["energy"], 90);
         assert_eq!(
             report["final_actor_states"][recipient]["charge_remainder"],
             fraction(2247, 2500)

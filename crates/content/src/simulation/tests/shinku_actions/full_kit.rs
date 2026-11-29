@@ -55,7 +55,7 @@ fn dsl_run(script: &str) -> crate::simulation::SourceScenarioReport {
 }
 
 #[test]
-fn shinku_defiant_spirit_ignores_charge_efficiency_off_field_and_charge_reaction() {
+fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
     // Off-field ally attacks grant 0 Defiant Spirit; Shinku's own hits (Normal = 18,
     // Skill = 5, Watch = 3.75, QTE = 5.3) are unscaled by ce=1 (CE = 2.0).
     let result = dsl_run(
@@ -130,6 +130,65 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_off_field_and_charge_reaction
         diag.message.contains("energy") || diag.message.contains("60"),
         "unexpected rejection: {diag:?}"
     );
+}
+
+#[test]
+fn shinku_two_gaze_skills_add_each_consumed_stack_to_both_gauges() {
+    let result = dsl_run(
+        "options duration=10 crit=fixed;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0 start_cycle=0;
+        target hp=100000000 def=0 resist=0; active shinku;
+        set_menacing_gaze(8);
+        shinku skill;
+        if .shinku.energy!=35 || .shinku.resources.cycle!=58 {let fail=1/0;}
+        wait_until(3);
+        set_menacing_gaze(5);
+        shinku skill;
+        if .shinku.energy!=58 || .shinku.resources.cycle!=98 {let fail=1/0;}
+        shinku attack:2;
+        if !.shinku.burst.ready || .shinku.resources.cycle!=100 {let fail=1/0;}",
+    );
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    super::super::assert_native_replay(&result);
+}
+
+#[test]
+fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
+    let result = dsl_run(
+        "options duration=38 crit=fixed;
+        hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60 start_cycle=100;
+        nanally char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=0;
+        target hp=100000000 def=0 resist=0; active hathor;
+        shinku swap;
+        nanally swap;
+        shinku swap;
+        set_menacing_gaze(8);
+        shinku burst;
+        if .shinku.resources.fading_reason!=12 {let fail=1/0;}
+        repeat 5 {
+            while !.shinku.skill.ready && .shinku.surging_crimson.active {
+                if .shinku.resources.fading_reason==12 { wait(0.01); } else { shinku attack; }
+            }
+            if !.shinku.surging_crimson.active {let fail=1/0;}
+            shinku skill;
+        }",
+    );
+    let descent_times = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.damage_effect_id == "GE_Player_Shinku_Skill1_Rage_Damage")
+        .map(|hit| hit.time_us)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        descent_times.len(),
+        5,
+        "{:?}; hit times: {descent_times:?}",
+        result.diagnostic
+    );
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    super::super::assert_native_replay(&result);
 }
 
 #[test]
@@ -241,8 +300,8 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
     // Skia & Mint each got 3 (Shinku QTE 0.6*5) + 10 (BackChargeMul) + 6 (ReactionAOE 0.6*10) = 19 energy!
     assert_eq!(report["final_actor_states"][0]["energy"], 19);
     assert_eq!(report["final_actor_states"][1]["energy"], 19);
-    // Shinku's Defiant Spirit received 0 from Charge and 0 from ReactionAOE (only 5.3 from initial QTE).
-    assert_eq!(report["final_actor_states"][2]["energy"], 5);
+    // Shinku receives 5.3 from QTE and 10 from her own ReactionAOE, once across both dummies.
+    assert_eq!(report["final_actor_states"][2]["energy"], 15);
     assert_eq!(report["final_actor_states"][2]["charge_remainder"], "3/10");
 
     // Breakthrough < 2 (level 1/20): neither BackChargeMul nor ReactionAOE/ATK buff triggers.
@@ -260,6 +319,7 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
     assert_eq!(low_aoe, 0);
     assert_eq!(low_report["final_actor_states"][0]["energy"], 3);
     assert_eq!(low_report["final_actor_states"][1]["energy"], 3);
+    assert_eq!(low_report["final_actor_states"][2]["energy"], 5);
 }
 
 #[test]
@@ -355,11 +415,11 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         .expect("Watch hit present");
     // 4 stacks * 1.0 Lv1 ATK * 1000 * 1/2 DEF = 2000/1.
     assert_eq!(watch["non_crit_damage"], json!("2000/1"));
-    assert_eq!(a0_report["final_actor_states"][0]["cycle"]["current"], 7); // 1.266 + 6.250 = 7.516
-    assert_eq!(a0_report["final_actor_states"][0]["energy"], 4);
+    assert_eq!(a0_report["final_actor_states"][0]["cycle"]["current"], 26); // 1.266 + 4 * 6.250
+    assert_eq!(a0_report["final_actor_states"][0]["energy"], 15);
     assert_eq!(
         a0_report["final_actor_states"][0]["charge_remainder"],
-        "29/55" // 0.76 * 45/44 + 3.75 = 171/220 + 15/4 = 996/220 = 249/55 = 4 + 29/55
+        "171/220" // 0.76 * 45/44 + 4 * 3.75 = 15 + 171/220
     );
 
     // 2. A3 retains stacks & ticks off-field; A4 raises cap to 16 and triggers WatchEx at 16 stacks.
@@ -401,6 +461,15 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
     assert_eq!(watch_16["scaling_rate"], json!("432/25")); // 1.08 * 16 = 17.28
     assert_eq!(watch_ex["scaling_rate"], json!("432/125")); // 0.216 * 16 = 3.456
     assert_eq!(watch_ex["non_crit_damage"], json!("86400/47")); // 1000 * (432/125) * (25/47)
+    assert_eq!(a4_report["final_actor_states"][0]["cycle"]["current"], 100);
+    let watch_cycle: Vec<_> = a4_report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["event_kind"] == "packet_cycle_grant")
+        .map(|e| &e["data"]["exact_raw"])
+        .collect();
+    assert_eq!(watch_cycle, [&json!("633/500"), &json!("100/1")]);
 
     // 3. DSL A0 switch clears Menacing Gaze whereas A3 preserves it.
     let swap_check = dsl_run(

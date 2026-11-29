@@ -125,6 +125,7 @@ pub(super) fn on_packet(
     actor_index: usize,
     target_index: usize,
     hp_loss: u64,
+    resource_multiplier: u32,
     metadata: &super::metadata::ActionPacketMetadata,
 ) -> Result<(), String> {
     if hp_loss == 0
@@ -167,9 +168,14 @@ pub(super) fn on_packet(
     )?;
     let actor = &mut ctx.state.actors[actor_index];
     let ledger = &mut actor.cycle_ledger;
-    let gross = grant
-        .raw
-        .mul(ExactFraction::from_ratio(config.cycle_gain_efficiency)?)?;
+    let raw = if resource_multiplier == 1 {
+        grant.raw
+    } else {
+        grant
+            .raw
+            .mul(ExactFraction::new(resource_multiplier.into(), 1)?)?
+    };
+    let gross = raw.mul(ExactFraction::from_ratio(config.cycle_gain_efficiency)?)?;
     let accrued = gross.add(ledger.carry)?;
     let whole = u64::try_from(accrued.numerator / accrued.denominator)
         .map_err(|_| "Cycle grant exceeds u64")?;
@@ -203,7 +209,7 @@ pub(super) fn on_packet(
         energy_fanout: None,
         data: Some(GameEventPayload {
             damage_effect_id: Some(metadata.packet.damage_effect_id.clone()),
-            exact_raw: Some(grant.raw),
+            exact_raw: Some(raw),
             exact_scaled: Some(gross),
             gross: Some(whole),
             pool: Some(actor.cycle.current()),

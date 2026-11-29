@@ -1003,6 +1003,7 @@ pub struct ActorHitContext<'a> {
     pub(crate) world_time_us: u64,
     pub(crate) hit_index: usize,
     pub(crate) packet_group_id: Option<&'a str>,
+    pub(crate) resource_multiplier: u32,
     pub(crate) authored_command_index: Option<usize>,
     pub(crate) autonomous_event_index: Option<usize>,
     pub(crate) target_alive: bool,

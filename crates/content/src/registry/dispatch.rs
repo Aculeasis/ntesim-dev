@@ -173,6 +173,18 @@ pub(crate) fn cooldown_override(
         crate::characters::akane::skill::cooldown_override(actor, ability_id, damage_effect_id)
     } else if config.character_id == "character:1090" {
         crate::characters::elyms::skill::cooldown_override(actor, ability_id, damage_effect_id)
+    } else if config.character_id == crate::characters::shinku::CHARACTER_ID
+        && ability_id == "GA_Shinku_UltraSkill"
+    {
+        if crate::characters::shinku::skill::is_burst_followup(damage_effect_id) {
+            Some(0)
+        } else {
+            actor
+                .character
+                .shinku()
+                .ok()
+                .map(|state| state.paid_burst_until_us)
+        }
     } else {
         None
     }
@@ -187,6 +199,8 @@ pub(crate) fn preserves_cooldown(
         && crate::characters::akane::skill::preserves_cooldown(ability_id, damage_effect_id))
         || (config.character_id == "character:1090"
             && crate::characters::elyms::skill::preserves_cooldown(ability_id, damage_effect_id))
+        || (config.character_id == crate::characters::shinku::CHARACTER_ID
+            && crate::characters::shinku::skill::is_burst_followup(damage_effect_id))
 }
 
 pub(crate) fn utility_invocation(

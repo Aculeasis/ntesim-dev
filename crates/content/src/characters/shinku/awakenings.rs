@@ -57,7 +57,7 @@ pub(crate) fn damage_bonus(
 
     let (is_surging_crimson, passive2_unlocked) = match &ctx.actor.character {
         crate::characters::RuntimeState::Shinku(state) => (
-            state.surging_crimson_until_us >= ctx.time_us,
+            state.surging_crimson_until_us > ctx.time_us,
             state.breakthrough >= PARAMETERS.passive2_min_breakthrough,
         ),
         _ => (false, false),

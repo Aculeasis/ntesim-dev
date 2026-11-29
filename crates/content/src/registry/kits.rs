@@ -3573,7 +3573,7 @@ impl CharacterKit for ShinkuKit {
                         };
                     } else {
                         *damage_effect_id = "GE_Player_Shinku_UltraSkill_Rage_Damage".into();
-                        *cooldown_us = state.paid_burst_until_us.saturating_sub(*timestamp_us);
+                        *cooldown_us = 0;
                         *energy_cost = 0;
                         *recovery_us =
                             crate::characters::shinku::parameters::PARAMETERS.verdict_recovery_us;
@@ -3596,8 +3596,7 @@ impl CharacterKit for ShinkuKit {
         if let Some(crate::simulation::GameActionCommand::InvokeAbility {
             damage_effect_id, ..
         }) = request.actions.get(command)
-            && (damage_effect_id == "GE_Player_Shinku_UltraSkillPre_Rage_Damage"
-                || damage_effect_id == "GE_Player_Shinku_UltraSkill_Rage_Damage")
+            && crate::characters::shinku::skill::is_burst_followup(damage_effect_id)
         {
             return None;
         }
