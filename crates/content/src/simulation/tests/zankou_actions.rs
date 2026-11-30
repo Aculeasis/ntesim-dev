@@ -90,7 +90,6 @@ fn zankou_kindling_uses_packet_identity_and_magic_ultra_requires_a4() {
                     actor_index: 0,
                     active_actor_index: 0,
                     target_count: 1,
-                    non_boss_target_count: 1,
                     target_index: 0,
                     buffs: &state.buffs,
                     buff_stats: Default::default(),

@@ -722,7 +722,6 @@ pub struct DamageContext<'a> {
     pub(crate) actor_index: usize,
     pub(crate) active_actor_index: usize,
     pub(crate) target_count: usize,
-    pub(crate) non_boss_target_count: usize,
     pub(crate) target_index: usize,
     pub(crate) buffs: &'a ntesim_core::buffs::dispatch::BuffManager,
     pub(crate) buff_stats: BuffStats<'a>,

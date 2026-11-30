@@ -298,7 +298,6 @@ fn zone_modifiers(
         actor_index: 0,
         active_actor_index: 0,
         target_count: 2,
-        non_boss_target_count: 2,
         target_index,
         buffs: &state.buffs,
         buff_stats: (&buff_stats).into(),

@@ -1390,7 +1390,6 @@ fn iroi_a4_modifies_only_regression_lamb_ai_skill_ratios_not_tap_skill_or_qte() 
             actor_index: 0,
             active_actor_index: 0,
             target_count: 1,
-            non_boss_target_count: 1,
             target_index: 0,
             buffs: &state.buffs,
             buff_stats: (&buff_stats).into(),

@@ -100,7 +100,6 @@ fn blackbird_relative_upgrades_select_primary_packets_and_exclude_extra_siblings
                 actor_index: 0,
                 active_actor_index: 0,
                 target_count: 1,
-                non_boss_target_count: 1,
                 target_index: 0,
                 buffs: &state.buffs,
                 buff_stats: Default::default(),

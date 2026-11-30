@@ -46,19 +46,9 @@ pub(crate) fn damage_bonus(
         dmg_bonus = dmg_bonus.add_atk_percent(PARAMETERS.emergency_atk_percent)?;
     }
 
-    // per 1025AwakenEffect.json / DT_HathorEffectFigure.json Buff_Hathor025_Level3_DmgUp = 0.15
-    if actor_config.awakening.has_effect(3) {
-        let count = if matches!(&ctx.actor.character,crate::characters::RuntimeState::Hathor(s) if s.burst.is_some())
-        {
-            ctx.non_boss_target_count
-        } else {
-            1
-        };
-        dmg_bonus = dmg_bonus.add_damage(
-            PARAMETERS
-                .a3_damage_bonus
-                .mul(ExactFraction::new(count as u128, 1)?)?,
-        )?;
+    // Lost Wings checks the damaged target with Con_TargetNotBoss.
+    if actor_config.awakening.has_effect(3) && !ctx.target.is_boss {
+        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.a3_damage_bonus)?;
     }
 
     // per 1025AwakenEffect.json / DT_HathorEffectFigure.json Buff_Hathor_DmgUpLevel5 = 0.01

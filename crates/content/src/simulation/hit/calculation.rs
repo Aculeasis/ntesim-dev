@@ -200,16 +200,6 @@ fn resistance_layers(
     }
 }
 
-fn living_target_counts(state: &crate::simulation::state::GameSimulatorState) -> (usize, usize) {
-    state
-        .targets
-        .iter()
-        .filter(|t| t.hp_current > 0)
-        .fold((0, 0), |(all, non_boss), t| {
-            (all + 1, non_boss + usize::from(!t.is_boss))
-        })
-}
-
 fn element_damage_keys(element: Option<&str>) -> (Option<&'static str>, Option<&'static str>) {
     match element {
         Some("COSMOS") => (
@@ -259,7 +249,7 @@ pub(super) fn evaluate(
     let metadata = &delivery.metadata;
     let actor_config = &request.actors[actor_index];
     let actor = &state.actors[actor_index];
-    let (target_count, non_boss_target_count) = living_target_counts(state);
+    let target_count = state.targets.iter().filter(|t| t.hp_current > 0).count();
     let owned_status_counts = crate::simulation::state::owned_status_counts(
         speculative_buffs,
         &state.targets,
@@ -348,7 +338,6 @@ pub(super) fn evaluate(
         actor_index,
         active_actor_index: state.active_actor_index,
         target_count,
-        non_boss_target_count,
         target_index,
         buffs: speculative_buffs,
         buff_stats: crate::runtime_api::BuffStats::new(&buff_stats),

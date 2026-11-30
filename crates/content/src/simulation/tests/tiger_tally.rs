@@ -684,7 +684,6 @@ fn damage_modifiers_for_packet(
         actor_index: 0,
         active_actor_index: 0,
         target_count: 1,
-        non_boss_target_count: 1,
         target_index,
         buffs: &state.buffs,
         buff_stats: (&buff_stats).into(),

@@ -36,6 +36,21 @@ fn run(req: &GameScenarioRequest) -> Value {
 fn hathor_clock_two_continuing_chains_keep_independent_counts_damage_and_packet_resources() {
     for targets in [1, 3] {
         let mut req = request(targets);
+        let break_model = crate::HypothesisId::CombatUnbalValueAsTargetGaugeV1;
+        req.model_assumptions
+            .insert(break_model.into(), break_model.description().into());
+        for target in &mut req.targets {
+            let full = Ratio {
+                numerator: 100,
+                denominator: 1,
+            };
+            target.break_profile = Some(GameTargetBreakProfileConfig {
+                capacity: full,
+                current_gauge: full,
+                broken_duration_us: 5_000_000,
+                discord_fraction: None,
+            });
+        }
         let mut now = 0;
         for _ in 0..2 {
             for recovery in CONNECTED {
@@ -55,6 +70,10 @@ fn hathor_clock_two_continuing_chains_keep_independent_counts_damage_and_packet_
         assert_eq!(actor["charge_remainder"], json!("301/500"));
         assert_eq!(actor["cycle"]["current"], 74);
         assert_eq!(actor["cycle"]["carry"], json!("99/500"));
+        for target in r["final_target_states"].as_array().unwrap() {
+            // Each dummy takes 2 × 4.498 Break across the two chains.
+            assert_eq!(target["break_state"]["gauge"], json!("22751/250"));
+        }
         let first: Vec<_> = r["hit_receipts"]
             .as_array()
             .unwrap()

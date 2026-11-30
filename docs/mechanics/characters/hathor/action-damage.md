@@ -4,7 +4,7 @@ Unchecked means not yet accepted under this checklist, not absence of existing d
 
 Native identity: `character:1025`.
 
-**Responsibility:** Hathor outgoing action packets, modeled action sequencing, and owner-specific damage effects. Frozen cutoff: Global the Global source snapshot of 2026-10-04.
+**Responsibility:** Hathor outgoing action packets, modeled action sequencing, and owner-specific damage effects. The original data comes from the Global snapshot of 2026-10-04. The [installed-client audit](#installed-client-audit) records the later cross-check.
 
 **Model state:** complete selected8/8 source/inference handoff below. Historical executable slices are narrower; collected implementation readiness is distinct from current runtime coverage and native-fidelity certainty.
 
@@ -86,7 +86,7 @@ Energy retains100+103/250 with382 overflow, Cycle100+122/125 with652 overflow.
 Native aggregation/seeded replay and JSON/binary adapter parity preserve these
 continuing ledgers. Gaze, held/A1, Burst/Emergency/Cyclone, combat transitions
 and secondary actions compose in their own prerequisites below; the
-Burst/Emergency model binds A3's live non-Boss target count.
+Burst/Emergency model binds A3 against each hit recipient.
 
 **Executable ordinary Gaze prerequisite:** `hathor.gaze_v1` composes the Tap/Power
 model with intrinsic ordinary Gaze and selected A2. Each living dummy independently
@@ -180,15 +180,14 @@ Power-generation requirements reject before entering the pool during Emergency,
 recording requested/accepted0 as `hathor_power_rejected`, with no energy/A5 award
 or deferred delivery. The actual Gaze generation is still consumed and ordinary
 proximity continues. Pool `granted`/overflow describe admitted grant requests and
-cap clipping; rejected state-ineligible attempts remain distinct in trace. A3 now
-uses each damage delivery's living non-Boss dummy count, including explicit zero;
-Boss targets do not contribute to that count. A6 adds.30 CRIT damage and R6 adds
+cap clipping; rejected state-ineligible attempts remain distinct in trace. A3
+adds .15 damage bonus when the particular recipient is non-Boss. A6 adds .30 CRIT damage and R6 adds
 .10 DEF ignore only while the state is live. Private owner admission receives
 actual combat time, including at an equal-time expiry.
 
 Independent Rust checks cover n0/n2/n3 state snapshots, staticATK3000/base1000
 producing3300, live-source agreement, exact recovery/CD/expiry, hybrid interruption,
-mark consumption/rejected gains/A5, field exit/death, changing non-Boss counts and
+mark consumption/rejected gains/A5, field exit/death, mixed Boss/non-Boss hits and
 rank6 live zones. Legal A0 native two100s periods retain five Normal chains,
 Tap0/20, held40, explicit start45.5 and Burst50 per period. They emit202 contacts;
 exact compiled ATK2974.5 becomes4153.5 from Power6/base1310. Raging Flames Q
@@ -473,7 +472,7 @@ the same receipts and continuing resources.
 
 **Mixed source/checked inference, October19:** this selected campaign model supersedes the historical partial executable slice. Source inputs: `DT_SkillDamageData`, `DT_HathorEffectFigure`, original `GA_Hathor_*`/montages/notify collision and jump objects, actor timer/condition/cue graphs below, permanent owner table (optional `hathor.json`). Public [current description](https://neverness.app/characters/hathor) and [independent kit table](https://www.icy-veins.com/neverness-to-everness/hathor-profile-skills) corroborate held finisher/Cyclone multiplicities. Earlier native/public investigations exhaust the producer/body approaches; missing settlement details receive concrete inferred rules below. The saved [video lead](https://www.youtube.com/watch?v=W2H_SpIG3wE) could not be fetched in this pass; no timing measurement or visual observation is claimed from it.
 
-All selected packets deal **Lakshana**, scale from Hathor's **live ATK**, use normal crit/DEF/RES and their source category. Preserve full13-entry arrays, samples **levels1 /8 /9** below, effective talent minus one. Normal owns ordinary/Branch/plunge/riposte, Skill owns unheld/held/Cyclone (grant level1 is an ability-grant parameter, not forced talent1), Burst owns Q, purchased QTE unchanged by R3. Resources are raw energy/Cycle/Break **per positive connected packet**, never per dummy.
+All selected packets deal **Lakshana**, scale from Hathor's **live ATK**, use normal crit/DEF/RES and their source category. Preserve full13-entry arrays, samples **levels1 /8 /9** below, effective talent minus one. Normal owns ordinary/Branch/plunge/riposte, Skill owns unheld/held/Cyclone (grant level1 is an ability-grant parameter, not forced talent1), Burst owns Q, purchased QTE unchanged by R3. The table lists raw energy, Cycle and Break values for one packet.
 
 | Suffix after `GE_Player_Hathor_` | Count in complete action/category | Coefficient1 /8 /9 | Energy / Cycle / Break |
 | --- | --- | --- | --- |
@@ -507,7 +506,7 @@ All selected packets deal **Lakshana**, scale from Hathor's **live ATK**, use no
 | UltraSkill1_Damage |2 collision-window ticks /Q |.962 /1.649 /1.781 |0 /0 /.206 each |
 | UltraSkill2_Damage |1 landing /Q |5.076 /8.699 /9.395 |0 /0 /1.088 |
 
-Level-eight derived totals: ordinary Normal13 packets **7.628ATK /22.301energy /37.099Cycle /4.498Break**; unheld Skill3 packets **5.142 /8.499 /14.199 /1.701**; held End10 packets **7.529 /10.735 /17.899 /2.136**, plus each actually emitted Power tick; Cyclone stages7/3/2 packets **5.145 /6.855 /9.427ATK**, full12 packets **21.427 /24.398 /40.703 /4.898**. Burst3 packets **11.997ATK /0 /0 /1.500**; QTE2 packets3.428ATK/8.2energy/2.5Break; riposte2 packets3.393ATK/5energy/8.3Cycle/2.5Break. Source riposte's second1.300 at1 differs from a saved public1.500; choose actual row, not an unbound third/doubled actor hit. `Melee.4_3`, Branch1/2/4 are control effects, not more damage rows.
+Level-eight derived totals: ordinary Normal13 packets **7.628ATK /22.301energy /37.099Cycle /4.498Break**; unheld Skill3 packets **5.142 /8.499 /14.199 /1.701**; held End10 packets **7.529 /10.735 /17.899 /2.136**, plus each actually emitted Power tick; Cyclone stages7/3/2 packets **5.145 /6.855 /9.427ATK**, full12 packets **21.427 /24.398 /40.703 /4.898**. Burst3 packets **11.997ATK /0 /0 /1.500**; QTE2 packets3.428ATK/8.2energy/2.5Break; riposte2 packets3.393ATK/5energy/8.3Cycle/2.5Break. Break is per surviving connected recipient with an explicit gauge. Energy and Cycle accrue once per connected causal packet in the clocked model. Source riposte's second1.300 at1 differs from a saved public1.500; choose actual row, not an unbound third/doubled actor hit. `Melee.4_3`, Branch1/2/4 are control effects, not more damage rows.
 
 **Held model:** actor manually requests one Power damage every**.25s** after its spawn, with first tick+.25, no immediate damage. Native separate actor-table.5s sentinel route has an empty damage payload and does not add a second timer. Entry held threshold.22, Power Skill.6 actor spawn at+.46666664 =>birth **input+.68666664**. For maximal **5s total input hold**, actor ticks at **input+.93666664+.25*k**, k0..16 (17 ticks), then release cancels future actor ticks and enters its10-packet End. Full selected hold therefore27 packets **23.730ATK /33.838energy /56.438Cycle /6.726Break**. The source4.5s displayed charge is rounded actor-working time after entry; do not expand it into another20 ticks without accounting for startup. Early release uses only ticks already issued, then its appropriate End route; interrupted action cancels unissued End requests rather than dumping the full coefficient.
 
@@ -605,7 +604,7 @@ Held actor growth changes only recipient range at ages**1.5 /3**, inclusive; dec
 | Intrinsic Gaze proximity | Team membership enables the5s proximity/5s ordinary Gaze rule in effects; it is not a city passive or disabled because the saved abbreviated kit omitted it. |
 | A1 | First actual held Skill.6 in battle requests6 Power and sets battle marker; no new grant each held cast, no reset on field switch/reporting period. |
 | A2 | Only normal expiry of Gaze/GazeEx grants1/3; no consumption/dispel/death duplicate. |
-| A3 | Own general damage bonus+.15 per live **non-Boss** target, additive ordinary damage zone; require declared target classification, no fixed boss assumption for every dummy. Applies to owned direct/proc damage if ordinary bonus eligible, not automatic extra HP damage. |
+| A3 | Own general damage bonus +.15 against the **non-Boss** recipient of the current hit, in the additive damage zone. The target's declared Boss flag controls eligibility. |
 | A4 | During Emergency each **successful Cyclone stage** snapshots previous counter k for that stage's eligible E packets: CR+.25*k, clamped with totalCR. After stage1/2 positive packet train, source Skill.1 marker increments once for the next stage/input; stage3 increments once at successful completion if state still live. Native carrier cap10, no invented cap4. An interrupted stage which never reached success marker does not increment; no positive damage =>not successful. Counter persists across chained stages/separate Cyclone inputs only within current Emergency, then clears. |
 | A5 | On actual accepted positive Power delta d while marker exists, lifetime earned count+=d, cap15; general damage+.01*count. Spending Power does not reduce earned count. Overflow/rejected/Emergency requests grant0; not currentPower*.01. Preserve through field exit/death/revival during combat, clear at combat exit. No initial synchronization from a preloaded pool. |
 | A6 | SelfCD+.30 while Emergency live, removed at state end even if ATK-only retention remains. |
@@ -746,20 +745,21 @@ selects the Branch, AirAttack, Tap/Power, Gaze, Burst, Cyclone, combat lifecycle
 and secondary models simultaneously; the held-actor, Support, lifecycle and B2
 fixtures add their own compositions. Each checked receipt preserves its source
 coefficient/category and live ATK/CR/CE/DEF/RES zones, and every fixture
-reconciles the damage ledger, continuing resources and seeded replay. Remaining
-source hold/jump/parry/combat-event lowering stays native workflow and shared owner
-interactions stay Q3/C-Interactions; these checks certify the selected
-simulator model, not measured native animation or observed game damage.
+reconciles the damage ledger, continuing resources and seeded replay. These
+checks cover the selected simulator model. Measurements of live animation and
+game damage remain open.
 
 ## Source facts and executable model
 Frozen table rows and published descriptions establish native IDs, coefficient strings, categories, and stated awakening effects. The rules below separate those inputs from the current executable model; reset and delivery timing marked as a hypothesis are tested implementation policies, not native gameplay evidence. Verification receipts establish only their named scenarios.
 
-## Ordinary Normal chain (current model)
+## Ordinary Normal chain (original bounded model)
 Five admitted ordinary Normal inputs advance stages Melee1 through Melee5 with multiplicities 1,5,2,3,2 (thirteen hits). The chain loops, retaining native effective talent projection including resonance_3. Stamina and positional movement are not inferred from ordinary input execution.
 
-Execution policy: A different admitted ability or field exit resets the chain; a same-actor switch does not. A gap greater than 2 seconds between input starts resets the chain; the exact boundary continues. This is a tested continuity convention pending animation/cancel evidence. Each stage delivers ordered coincident packets at the research primary impact timestamp; travel, AoE and animation intervals remain unresolved. Native animation/cancel evidence is not established by this model. Evidence: [`hathor-normal-chain.json`](../../../../reviews/q10-game-action-binding/hathor-normal-chain.json).
+The original bounded model used a two-second input gap and coincident packets at the caller's impact timestamp. The [current Normal clock](#executable-normal-clock-prerequisite) uses separate contacts and projected recovery, with stage progression on a queued input. The historical receipt records the caller-timed path. [`hathor-normal-chain.json`](../../../../reviews/q10-game-action-binding/hathor-normal-chain.json)
 
-## Action packets and owner effects
+## Original bounded action packets and owner effects
+
+These notes describe the caller-timed path. See [full-kit acceptance](#executable-full-kit-acceptance) for the standard script path and its held Skill, Cyclone, awakening, and recipient rules.
 
 - GA_Hathor_Melee public primary packet is GE_Player_Hathor_Melee1_Damage. Native coefficients at Normal levels 1/8/9 are 0.243/0.416/0.450; category A/LAKSHANA metadata stays source-bound.
 - The frozen GE_Player_Hathor_Branch_Damage row has Normal-coordinate rates 2.400/4.113/4.442 at levels 1/8/9, category A, and ChargeAdd 12.0. The frozen GE_Player_Hathor_AirAttack_Damage row has rates 1.250/2.142/2.314, category X, and ChargeAdd 6.3. An explicit GA_Hathor_Melee packet input accepts either exact ID as one packet at the caller-selected impact time and Normal coordinate and leaves the ordinary chain unchanged. These inputs do not use the ordinary Normal/Skill energy rule; positive target-zero HP loss can grant their exact ChargeAdd once under the separate `hathor.branch_airattack_direct_packet_energy_v1` hypothesis. Its source/ally distribution, efficiency, carry, capacity, overflow and delivery-time ownership reuse the tested shared policy; native eligibility remains unresolved. With an explicit target break_profile, the separate shared UnbalValue-to-gauge hypothesis may subtract the packet's native UnbalValue; this does not establish Hathor-specific Break rules. The Branch tips row binds its damage GE but has Name=None; AirAttack is named in its tips row. These mappings do not establish native dispatch.
@@ -826,7 +826,50 @@ Following client asset extraction and bounded modeling:
 ## Implementation boundary
 
 - The executable owner binds the [ordinary clock](#executable-normal-clock-prerequisite), Tap/Power, Gaze, held Skill/A1, Burst/Emergency/A3/A5/A6/R6, Cyclone/DEF/A4/ATK cleanup, combat exit/reentry, paid Dodge/Riposte/Support, authored plunge, held Branch/fallback and B2 Remora. The direct Branch/AirAttack packet API remains a narrower caller-timed input and does not by itself establish natural dispatch; the natural routes are bound by `hathor.branch_v1`/`hathor.airattack_v1` as disclosed causal models.
-- Source hold/jump/parry/combat-event lowering and measured native animation/timing remain native workflow; shared owner interactions remain Q3/C-Interactions. The [configured completion/Power sources](#configured-gaze-completion-and-power-sources) locate A1/A2 requests and a six-stack carrier limit; the current model does not enforce that as a verified general native cap.
+- The script path binds held actions, plunge, paid parry and authored dummy events. The simulator enforces the six-stack Power limit. Measured native timing and settlement remain open.
+
+## Installed client audit
+
+The 2026-11-30 extraction matched all 29 consumed Hathor `DT_SkillDamageData`
+rows against the Rust talent arrays, ability bindings, elements, source
+categories, `ChargeAdd`, `HeterochromeAdd`, `UnbalValue` and fixed crit values.
+The installed cooldown and cost tables confirm Skill 16 s, Burst 15 s and 100
+Ultimate Energy. `DT_SkillTeamChargeRelationData` gives the same 0.6 team
+coefficient for every Lakshana recipient element, including Lakshana itself.
+The shared Energy and Cycle models count a connected causal packet once.
+The Break oracle checks each recipient's gauge independently in a multi-target
+Normal chain.
+
+`1025AwakenEffect` and `Hathor_SkillDes` confirm that Lost Wings applies to
+the recipient of a hit. `Con_TargetNotBoss` negates the Boss check on
+`TargetActor` and `DT_HathorEffectFigure` supplies the .15 magnitude. This
+replaces the simulator's earlier bonus based on the number of living non-Boss
+dummies. The same check now applies to caller-timed and clocked packets.
+
+`DT_CharacterAbilityConfig` confirms Delay Warning at breakthrough 2,
+Efficiency Boost at breakthrough 4, and Excellent Rating Lock as an intrinsic
+trait. `DT_HathorEffectFigure` retains 5 Ultimate Energy per Power stack,
+5-second Gaze and GazeEx, +15% base ATK per Power at Emergency entry,
++100% base DEF for Cyclone, +25 percentage points of CR for A4, +1% damage
+per earned Power for A5, +30% CRIT DMG for A6 and 10% DEF ignore for R6.
+The duration graph retains the 8-second nonhybrid branch and the 5-second
+hybrid curve. Real action windows still depend on the selected clock model.
+
+The installed montages retain the held Skill actor-spawn notify, the ten
+PowerEnd damage notifies, the 7/3/2 Cyclone damage notifies and the first two
+Cyclone stages' A4 request notifies. The Burst collision window retains its
+0.4-second period, followed by the separate landing notify. These markers
+support the packet bindings. The collision scheduler's first-tick convention,
+the live cancel windows and A4's eligibility on a miss or zero-HP-loss contact
+still need native observation. The simulator requires positive HP loss for A4
+and then waits for the stage's success marker.
+
+The installed client still ships the 1.5 ATK `GuangXiangFive_Damage` row.
+Gaze and GazeEx each request `Buff_HathorAnger_Gaze_GuangXiang` on application.
+Its gate checks for ordinary Remora on the target and Delay Warning on the
+instigator. The reached carrier grants a tag. The audited chain establishes
+neither a damage invocation nor a separate resource grant, so the simulator
+does not schedule an extra packet from that row.
 
 ## Full-kit source investigation (October 17–18, 2026)
 

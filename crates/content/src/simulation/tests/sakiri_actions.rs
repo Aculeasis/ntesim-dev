@@ -85,7 +85,6 @@ fn sakiri_typed_defeat_and_debuff_parameters_preserve_caps_and_expiry() {
             actor_index: 0,
             active_actor_index: 0,
             target_count: 1,
-            non_boss_target_count: 1,
             target_index: 0,
             buffs: &state.buffs,
             buff_stats: Default::default(),

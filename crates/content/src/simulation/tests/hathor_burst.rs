@@ -276,38 +276,33 @@ fn hathor_burst_hybrid_suspends_only_its_timer_and_interruption_resumes_five_sec
     }
 }
 #[test]
-fn hathor_burst_a3_counts_living_non_boss_dummies_and_r6_uses_live_defense_ignore() {
-    let mut req = request(3);
-    req.actors[0].awakening = serde_json::from_value(json!([3])).unwrap();
-    req.targets[0].is_boss = true;
-    req.targets[2].hp_max = 1;
-    req.targets[2].hp_current = 1;
-    req.actions = vec![
-        super::hathor_clock::normal(0),
-        super::hathor_clock::normal(2_000_000),
-    ];
-    let r = run(&req);
-    let hits = r["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits.len(), 5);
-    for hit in &hits[..3] {
-        assert_eq!(hit["non_crit_damage"], json!("1352/5"));
+fn hathor_a3_checks_each_hit_recipient_in_both_action_paths() {
+    for clocked in [false, true] {
+        let mut req = if clocked {
+            request(3)
+        } else {
+            super::hathor_actions::request()
+        };
+        req.actors[0].talent_levels = Some([8; 3]);
+        req.actors[0].awakening = serde_json::from_value(json!([3])).unwrap();
+        req.targets[0].is_boss = true;
+        req.actions = vec![super::hathor_clock::normal(0)];
+        let r = run(&req);
+        let hits = r["hit_receipts"].as_array().unwrap();
+        assert_eq!(hits.len(), if clocked { 3 } else { 1 });
+        for hit in hits {
+            let expected = if hit["target_index"] == 0 {
+                "208/1"
+            } else {
+                "1196/5"
+            };
+            assert_eq!(hit["non_crit_damage"], json!(expected));
+        }
     }
-    for hit in &hits[3..] {
-        assert_eq!(hit["non_crit_damage"], json!("1196/5"));
-    }
-    for target in &mut req.targets {
-        target.is_boss = true;
-        target.hp_max = 1_000_000;
-        target.hp_current = 1_000_000;
-    }
-    let all_boss = run(&req);
-    assert!(
-        all_boss["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|h| h["non_crit_damage"] == json!("208/1"))
-    );
+}
+
+#[test]
+fn hathor_burst_r6_uses_live_defense_ignore() {
     let mut req = request(1);
     req.actors[0].awakening = serde_json::from_value(json!(6)).unwrap();
     req.actions = vec![skill(0), burst(2_000_000)];
