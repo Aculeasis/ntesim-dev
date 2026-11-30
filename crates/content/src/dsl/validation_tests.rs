@@ -61,9 +61,9 @@ fn declarations_require_preceding_owners_but_stats_rows_still_sum() {
 
 #[test]
 fn action_owner_validation_descends_into_all_control_flow_branches() {
-    let source = "mint char; active mint; if 1 { missing attack; } else { repeat 2 { absent skill; } } while 0 { other burst; } for let i=0; i<1; i=i+1 { unknown dash; }";
+    let source = "mint char; active mint; if 1 { missing attack; } else { repeat 2 { absent skill; } } while 0 { other burst; } for let i=0; i<1; i=i+1 { unknown dash; } for i in 0..0 { invalid swap; }";
     let diagnostics = validate_frontend(source);
-    assert_eq!(diagnostics.len(), 4, "{diagnostics:?}");
+    assert_eq!(diagnostics.len(), 5, "{diagnostics:?}");
     assert!(
         diagnostics
             .iter()
@@ -123,6 +123,9 @@ fn lexical_scopes_reject_forward_references_and_constant_assignment() {
             "Unknown variable 'i'",
         ),
         ("for let i=0; i<2; j=i+1 {}", "Unknown variable 'j'"),
+        ("for i in 0..2 {} wait(i);", "Unknown variable 'i'"),
+        ("for i in 0..i {}", "Unknown variable 'i'"),
+        ("for i in 0..2 { i=5; }", "Cannot assign constant 'i'"),
         ("let trials=1;", "Duplicate or reserved variable 'trials'"),
         ("break;", "Loop control requires"),
         ("continue;", "Loop control requires"),
@@ -137,7 +140,8 @@ fn lexical_scopes_reject_forward_references_and_constant_assignment() {
     }
     assert!(
         validate_frontend(
-            "const n=2; if 1 { let n=3; n=4; } repeat n { continue; } while 1 { break; }"
+            "const n=2; if 1 { let n=3; n=4; } repeat n { continue; } while 1 { break; }
+             for char in 0..n { wait(char); } for let in=0; in<n; in=in+1 { wait(in); }"
         )
         .is_empty()
     );

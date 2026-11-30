@@ -174,6 +174,17 @@ impl ExactNumber {
             .ok_or_else(|| "Expected a nonnegative safe integer.".into())
     }
 
+    pub(super) fn to_signed_safe_integer(&self) -> Result<i64, String> {
+        if !self.0.denom().is_one() {
+            return Err("Expected an integer.".into());
+        }
+        self.0
+            .numer()
+            .to_i64()
+            .filter(|n| n.unsigned_abs() <= MAX_SAFE_INTEGER)
+            .ok_or_else(|| "Expected a safe integer.".into())
+    }
+
     pub fn to_safe_ratio(&self) -> Result<(u64, u64), String> {
         let numerator = self.0.numer().to_u64().filter(|n| *n <= MAX_SAFE_INTEGER);
         let denominator = self.0.denom().to_u64().filter(|n| *n <= MAX_SAFE_INTEGER);

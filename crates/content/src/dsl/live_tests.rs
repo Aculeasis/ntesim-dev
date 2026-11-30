@@ -98,6 +98,32 @@ fn repeat_count_is_captured_once_and_body_scope_is_new_each_iteration() {
 }
 
 #[test]
+fn range_bounds_are_sampled_once_across_resumes_and_loop_control() {
+    let script = script(
+        "let i=9; for i in .time..=.actor.energy {
+            if i==1 {continue;}
+            if i==3 {break;}
+            let i=i+10;
+            wait(i);
+        }
+        for i in 2..2 {wait(99);}
+        for i in 2..=1 {wait(99);}
+        wait(i);",
+    );
+    let mut rotation = Rotation::new(&script.statements, &Bindings::default(), 200, 10);
+    let mut host = Host::new();
+    host.energy = 4;
+    assert!(matches!(
+        rotation.next(&host).unwrap().unwrap().input,
+        Input::Wait(ref value) if integer(value) == 10
+    ));
+    host.time = 10_000_000;
+    host.energy = 0;
+    assert_eq!(waits(&mut rotation, &host), [12, 9]);
+    assert_eq!(host.reads.get(), 2);
+}
+
+#[test]
 fn live_while_and_energy_wait_compose_without_replaying_prior_work() {
     let script = script(
         "let n=0; while .time<3 { wait_for_energy(10+n); if .actor.energy>n {wait(1);} n=n+1;} wait(n);",
@@ -174,6 +200,7 @@ fn empty_loops_and_zero_time_yields_are_bounded_at_the_authored_range() {
         "repeat 9007199254740991 {}",
         "while 1 {continue;}",
         "for let i=0; 1; i=i+1 {}",
+        "for i in -9007199254740991..=9007199254740991 {}",
     ] {
         let script = script(source);
         let mut rotation = Rotation::new(&script.statements, &Bindings::default(), 40, 100);

@@ -3,7 +3,7 @@ export interface HighlightToken {
   type?: string;
 }
 const words = new Set(
-  'options char add stats weapon cartridge target active incoming dummy interrupt combat hurt every set let const if else while for repeat break continue true false attack skill burst swap special dash arc jump plunge'.split(
+  'options char add stats weapon cartridge target active incoming dummy interrupt combat hurt every set let const if else while for in repeat break continue true false attack skill burst swap special dash arc jump plunge'.split(
     ' ',
   ),
 );

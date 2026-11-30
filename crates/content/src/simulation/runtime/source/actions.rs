@@ -109,6 +109,7 @@ pub(super) fn declare_assumptions<'a>(
                     blocks.push(body)
                 }
                 StatementKind::For(loop_) => blocks.push(&loop_.body),
+                StatementKind::RangeFor(loop_) => blocks.push(&loop_.body),
                 _ => {}
             }
         }

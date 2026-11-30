@@ -283,14 +283,39 @@ impl Parser {
     }
 
     fn parse_for(&mut self, loc: SourceLocation) -> Result<Statement, ParserError> {
-        let let_kw = self.expect_ident()?;
-        if let_kw != "let" {
-            return Err(ParserError {
-                message: format!("expected 'let' in for loop, got '{let_kw}'"),
-                loc: self.current_loc(),
-            });
+        let name = self.expect_ident()?;
+        if name == "let" {
+            let var_name = self.expect_ident()?;
+            if var_name != "in" || self.check(&TokenKind::Eq) {
+                return self.parse_classic_for(var_name, loc);
+            }
+        } else {
+            self.expect(&TokenKind::Ident("in".into()))?;
         }
-        let var_name = self.expect_ident()?;
+        let start = self.parse_expression()?;
+        let inclusive = self.match_token(&TokenKind::DotDotEq);
+        if !inclusive {
+            self.expect(&TokenKind::DotDot)?;
+        }
+        let end = self.parse_expression()?;
+        let body = self.parse_block()?;
+        Ok(Statement {
+            kind: StatementKind::RangeFor(Box::new(RangeForStatement {
+                var_name: name,
+                start,
+                end,
+                inclusive,
+                body,
+            })),
+            loc,
+        })
+    }
+
+    fn parse_classic_for(
+        &mut self,
+        var_name: String,
+        loc: SourceLocation,
+    ) -> Result<Statement, ParserError> {
         self.expect(&TokenKind::Eq)?;
         let init = self.parse_expression()?;
         self.expect(&TokenKind::Semicolon)?;

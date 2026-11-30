@@ -33,6 +33,16 @@ assert.doesNotMatch(cartridgeGallery, /<small>set:Suit/);
 assert.match(cartridgeGallery, /Select a snippet to copy it to the clipboard\./);
 assert.equal(buildSearchItems('stats', 'Fixed crit policy').length, 0);
 
+const actionsGallery = renderToStaticMarkup(
+  createElement(SearchDialog, { category: 'actions', onClose: () => {} }),
+);
+assert.match(actionsGallery, /<strong>for range<\/strong>/);
+const [range] = buildSearchItems('actions', 'for range');
+assert.match(range.code, /^for i in 0\.\.6 \{/);
+assert.ok(
+  highlightTokens(range.code).some(({ text, type }) => text === 'in' && type === 'keyword'),
+);
+
 const [breakable] = buildSearchItems('targets', 'Breakable dummy');
 const [forceBreak] = buildSearchItems('targets', 'Force Break on t0');
 const source = `options duration=3 iteration=1;
@@ -50,3 +60,14 @@ assert.ok(compiled);
 const { report } = engine.runSourceSample({ compiled, seed: 42 });
 assert.equal(report.execution_completed, true);
 assert.ok(report.trace.some((event) => event.event_kind === 'target_broken'));
+
+const rangeSource = source.replace('duration=3', 'duration=30').replace('mint attack;', range.code);
+const rangeResult = engine.compileSource(rangeSource);
+assert.deepEqual(rangeResult.diagnostics, []);
+assert.ok(rangeResult.compiled);
+const rangeRun = engine.runSourceSample({ compiled: rangeResult.compiled, seed: 42 });
+assert.equal(rangeRun.report.execution_completed, true);
+assert.equal(
+  rangeRun.report.trace.filter((event) => event.event_kind === 'invoke_ability').length,
+  6,
+);

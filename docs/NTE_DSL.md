@@ -684,6 +684,12 @@ let/const require a numeric initializer and use lexical scope. Assignment update
 
 if/else evaluates conditions in order. while tests before each iteration. for initializes once, tests before each iteration and assigns after it. repeat evaluates a nonnegative integer count once. break exits the innermost loop; continue proceeds to its next iteration, including the for update. Native source loops preserve combat state and lexical bindings across actions/waits. Cumulative work and input budgets diagnose empty loops and zero-time yields. Branches and explicit energy waits compose in the same live program. Explicit scheduled export expands static control flow; Studio Run preserves live per-seed branches and loops. Priority lists, scripted enemy behavior and user functions remain outside the language.
 
+`for i in 0..6` iterates from 0 through 5. Use `for i in 1..=6` to include the
+upper bound. The loop evaluates both bounds once, before introducing the
+read-only counter inside the loop. Bounds must be signed safe integers and the
+counter advances by one. An upper bound below the lower bound gives zero
+iterations. Equal bounds give one iteration with `..=` and zero with `..`.
+
 ## Grammar
 
 EBNF: brackets mean optional, braces mean repetition, quoted tokens are literal.
@@ -732,7 +738,8 @@ block        = "{" { statement } "}" ;
 conditional  = "if" expression block { "else if" expression block } [ "else" block ] ;
 while_loop   = "while" expression block ;
 for_loop     = "for let" identifier "=" expression ";" expression ";"
-               identifier "=" expression block ;
+               identifier "=" expression block
+             | "for" identifier "in" expression ( ".." | "..=" ) expression block ;
 repeat_loop  = "repeat" expression block ;
 expression   = logical_or ;
 logical_or   = logical_and { "||" logical_and } ;

@@ -5,6 +5,7 @@
 
 use super::{
     evaluate::{Bindings, EvaluationError, Evaluator, ExpressionContext, Value},
+    number::ExactNumber,
     *,
 };
 use std::collections::BTreeMap;
@@ -62,6 +63,7 @@ enum Loop<'a> {
     While(&'a Expression, &'a [Statement]),
     Repeat(u64, &'a [Statement]),
     For(&'a ForStatement, bool),
+    RangeFor(&'a RangeForStatement, std::ops::Range<i64>),
 }
 
 enum Frame<'a> {
@@ -241,10 +243,13 @@ impl<'a> Rotation<'a> {
         let (next, body) = match kind {
             Loop::While(condition, body) => (
                 self.condition(condition, host)?
-                    .then_some(Loop::While(condition, body)),
+                    .then_some((Loop::While(condition, body), None)),
                 body,
             ),
-            Loop::Repeat(count, body) => ((count > 0).then(|| Loop::Repeat(count - 1, body)), body),
+            Loop::Repeat(count, body) => (
+                (count > 0).then(|| (Loop::Repeat(count - 1, body), None)),
+                body,
+            ),
             Loop::For(loop_, first) => {
                 if !first {
                     let value = self.eval(&loop_.update_expr, host)?;
@@ -252,17 +257,31 @@ impl<'a> Rotation<'a> {
                 }
                 (
                     self.condition(&loop_.condition, host)?
-                        .then_some(Loop::For(loop_, false)),
+                        .then_some((Loop::For(loop_, false), None)),
                     loop_.body.as_slice(),
                 )
             }
+            Loop::RangeFor(loop_, mut values) => (
+                values.next().map(|value| {
+                    (
+                        Loop::RangeFor(loop_, values),
+                        Some((loop_.var_name.as_str(), value)),
+                    )
+                }),
+                loop_.body.as_slice(),
+            ),
         };
-        if let Some(kind) = next {
+        if let Some((kind, binding)) = next {
             self.frames.push(Frame::Loop {
                 kind,
                 loc,
                 exit_depth,
             });
+            if let Some((name, value)) = binding {
+                self.scopes.push(BTreeMap::new());
+                self.frames.push(Frame::LeaveScope);
+                self.declare(name, Value::Number(ExactNumber::from(value)), true, loc)?;
+            }
             self.block(body);
         } else {
             self.scopes.truncate(exit_depth);
@@ -352,6 +371,21 @@ impl<'a> Rotation<'a> {
                     kind: Loop::For(loop_, true),
                     loc,
                     exit_depth,
+                });
+            }
+            StatementKind::RangeFor(loop_) => {
+                let mut bound = |expr: &Expression| {
+                    self.eval(expr, host)?
+                        .number()
+                        .and_then(ExactNumber::to_signed_safe_integer)
+                        .map_err(|message| Self::error(message, &expr.loc))
+                };
+                let start = bound(&loop_.start)?;
+                let end = bound(&loop_.end)? + i64::from(loop_.inclusive);
+                self.frames.push(Frame::Loop {
+                    kind: Loop::RangeFor(loop_, start..end),
+                    loc,
+                    exit_depth: self.scopes.len(),
                 });
             }
             StatementKind::Break => self.control(false, loc)?,

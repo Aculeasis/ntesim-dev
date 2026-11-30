@@ -66,6 +66,11 @@ impl Parser {
                     ..
                 }) = self.tokens.get(self.pos + 1)
                 {
+                    if name == "for"
+                        && matches!(self.tokens.get(self.pos + 2).map(|token| &token.kind), Some(TokenKind::Ident(word)) if word == "in")
+                    {
+                        return false;
+                    }
                     return name == "target" || next == "char" || next == "add";
                 }
                 false

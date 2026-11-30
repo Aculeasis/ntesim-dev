@@ -231,6 +231,14 @@ impl Symbols<'_> {
                 self.block(&loop_.body, loops + 1, depth);
                 self.scopes.pop();
             }
+            StatementKind::RangeFor(loop_) => {
+                self.expression(&loop_.start, 0);
+                self.expression(&loop_.end, 0);
+                self.scopes.push(BTreeMap::new());
+                self.declare(&loop_.var_name, true, &statement.loc);
+                self.block(&loop_.body, loops + 1, depth);
+                self.scopes.pop();
+            }
             StatementKind::Break | StatementKind::Continue if loops == 0 => {
                 self.diagnostics.push(binding(
                     "Loop control requires an enclosing loop.".into(),

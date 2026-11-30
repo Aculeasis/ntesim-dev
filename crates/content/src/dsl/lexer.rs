@@ -33,6 +33,8 @@ pub enum TokenKind {
     Colon,
     Comma,
     Dot,
+    DotDot,
+    DotDotEq,
     LParen,
     RParen,
     LBrace,
@@ -68,6 +70,8 @@ impl fmt::Display for TokenKind {
             Self::Colon => write!(f, "':'"),
             Self::Comma => write!(f, "','"),
             Self::Dot => write!(f, "'.'"),
+            Self::DotDot => write!(f, "'..'"),
+            Self::DotDotEq => write!(f, "'..='"),
             Self::LParen => write!(f, "'('"),
             Self::RParen => write!(f, "')'"),
             Self::LBrace => write!(f, "'{{'"),
@@ -256,10 +260,9 @@ impl<'a> Lexer<'a> {
         };
 
         let decimal = num_str.to_string();
-        if self
-            .peek()
-            .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
-        {
+        if self.peek().is_some_and(|c| {
+            c.is_ascii_alphanumeric() || c == '_' || c == '.' && self.peek_next() != Some('.')
+        }) {
             return Err(LexerError {
                 message: format!("invalid numeric literal starting with '{raw}'"),
                 loc,
@@ -436,6 +439,15 @@ impl<'a> Lexer<'a> {
             ';' => TokenKind::Semicolon,
             ':' => TokenKind::Colon,
             ',' => TokenKind::Comma,
+            '.' if self.peek() == Some('.') => {
+                self.advance();
+                if self.peek() == Some('=') {
+                    self.advance();
+                    TokenKind::DotDotEq
+                } else {
+                    TokenKind::DotDot
+                }
+            }
             '.' => TokenKind::Dot,
             '(' => TokenKind::LParen,
             ')' => TokenKind::RParen,

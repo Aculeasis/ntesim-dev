@@ -19,6 +19,7 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
     ['wait', 'wait(0.5);'],
     ['Set Cycle energy', 'set mint.res.cycle = 100;'],
     ['repeat', 'repeat 2 {\n  mint attack:5;\n  wait(0.5);\n}'],
+    ['for range', 'for i in 0..6 {\n  mint attack;\n  wait(0.5 + i * 0.1);\n}'],
     ['condition', 'if .time < 10 {\n  mint attack;\n}'],
     ['conditional loop', 'while .time < 15 {\n  mint attack;\n  wait(0.5);\n}'],
   ],

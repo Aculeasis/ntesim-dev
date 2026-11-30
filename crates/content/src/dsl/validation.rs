@@ -201,6 +201,9 @@ fn validate_action_owners(
             StatementKind::For(loop_) => {
                 validate_action_owners(&loop_.body, actors, diagnostics, depth + 1)
             }
+            StatementKind::RangeFor(loop_) => {
+                validate_action_owners(&loop_.body, actors, diagnostics, depth + 1)
+            }
             _ => {}
         }
     }

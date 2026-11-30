@@ -158,6 +158,15 @@ pub struct ForStatement {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct RangeForStatement {
+    pub var_name: String,
+    pub start: Expression,
+    pub end: Expression,
+    pub inclusive: bool,
+    pub body: Vec<Statement>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum SetDestination {
     MenacingGaze,
     CycleEnergy(String),
@@ -197,6 +206,7 @@ pub enum StatementKind {
         body: Vec<Statement>,
     },
     For(Box<ForStatement>),
+    RangeFor(Box<RangeForStatement>),
     Expression(Expression),
     Break,
     Continue,

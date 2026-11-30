@@ -182,6 +182,27 @@ fn rust_source_compilation_expands_exact_control_flow_and_keeps_source_locations
 }
 
 #[test]
+fn scheduled_range_expands_captured_signed_bounds_and_skips_continue() {
+    let compiled = compile(
+        "let end=2; for i in -1..=end {end=0; if i==0 {continue;} wait(i+2);}
+         for i in 2..4 {wait(i);}",
+    );
+    let waits: Vec<_> = compiled
+        .request
+        .actions
+        .iter()
+        .map(|action| match action {
+            GameActionCommand::Wait { duration_us, .. } => *duration_us,
+            _ => panic!("expected wait"),
+        })
+        .collect();
+    assert_eq!(
+        waits,
+        [1_000_000, 3_000_000, 4_000_000, 2_000_000, 3_000_000]
+    );
+}
+
+#[test]
 fn nonprogress_loops_and_invalid_assignments_report_source_diagnostics() {
     for rotation in [
         "while 1 {}",

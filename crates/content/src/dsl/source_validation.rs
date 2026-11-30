@@ -1,6 +1,7 @@
 //! Validate closed scalar inputs without interpreting control flow or combat.
 use super::{
     evaluate::{Bindings, Evaluator},
+    number::ExactNumber,
     validation::Diagnostic,
     *,
 };
@@ -23,9 +24,9 @@ fn closed(expression: &Expression, constants: &Bindings, shadowed: &BTreeSet<Str
     }
 }
 
-fn scalar(
+fn scalar<T>(
     expression: &Expression,
-    time: bool,
+    convert: fn(&ExactNumber) -> Result<T, String>,
     constants: &Bindings,
     shadowed: &BTreeSet<String>,
     evaluator: &mut Evaluator,
@@ -34,14 +35,10 @@ fn scalar(
         let value = evaluator
             .evaluate(expression, constants)
             .map_err(Diagnostic::from)?;
-        let result = value.number().and_then(|number| {
-            if time {
-                number.to_microseconds()
-            } else {
-                number.to_safe_integer()
-            }
-        });
-        result.map_err(|message| super::configuration::failure(message, &expression.loc))?;
+        value
+            .number()
+            .and_then(convert)
+            .map_err(|message| super::configuration::failure(message, &expression.loc))?;
     }
     Ok(())
 }
@@ -167,13 +164,25 @@ pub(super) fn validate(
                             &statement.loc,
                         ));
                     }
-                    scalar(value, false, constants, &shadowed, &mut evaluator)?;
+                    scalar(
+                        value,
+                        ExactNumber::to_safe_integer,
+                        constants,
+                        &shadowed,
+                        &mut evaluator,
+                    )?;
                 }
                 StatementKind::Set {
                     destination: SetDestination::CycleEnergy(_),
                     value,
                 } => {
-                    scalar(value, false, constants, &shadowed, &mut evaluator)?;
+                    scalar(
+                        value,
+                        ExactNumber::to_safe_integer,
+                        constants,
+                        &shadowed,
+                        &mut evaluator,
+                    )?;
                 }
                 StatementKind::Set {
                     destination: SetDestination::TargetGauge(target),
@@ -222,7 +231,11 @@ pub(super) fn validate(
                         }
                         scalar(
                             &args[0],
-                            callee != "wait_for_energy",
+                            if callee == "wait_for_energy" {
+                                ExactNumber::to_safe_integer
+                            } else {
+                                ExactNumber::to_microseconds
+                            },
                             constants,
                             &shadowed,
                             &mut evaluator,
@@ -233,11 +246,31 @@ pub(super) fn validate(
                     shadowed.insert(name.clone());
                 }
                 StatementKind::Repeat { count, body } => {
-                    scalar(count, false, constants, &shadowed, &mut evaluator)?;
+                    scalar(
+                        count,
+                        ExactNumber::to_safe_integer,
+                        constants,
+                        &shadowed,
+                        &mut evaluator,
+                    )?;
                     blocks.push((body, shadowed.clone()));
                 }
                 StatementKind::While { body, .. } => blocks.push((body, shadowed.clone())),
                 StatementKind::For(loop_) => {
+                    let mut local = shadowed.clone();
+                    local.insert(loop_.var_name.clone());
+                    blocks.push((&loop_.body, local));
+                }
+                StatementKind::RangeFor(loop_) => {
+                    for bound in [&loop_.start, &loop_.end] {
+                        scalar(
+                            bound,
+                            ExactNumber::to_signed_safe_integer,
+                            constants,
+                            &shadowed,
+                            &mut evaluator,
+                        )?;
+                    }
                     let mut local = shadowed.clone();
                     local.insert(loop_.var_name.clone());
                     blocks.push((&loop_.body, local));

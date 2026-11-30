@@ -38,6 +38,8 @@ fn closed_invalid_waits_and_counts_keep_valid_party_and_exact_expression_ranges(
         "wait();",
         "wait_for_energy(1/2);",
         "repeat (1-0.0000000000000000001) {}",
+        "for i in 0..(3/2) {}",
+        "for i in -9007199254740992..0 {}",
     ] {
         let response = compile_response(&SourceRequest {
             source: format!("# 🦀\r\n{PREFIX}\r\n{rotation}"),
@@ -99,8 +101,9 @@ fn native_scalar_preflight_respects_lexical_shadowing_and_for_scope() {
         "options duration=20; const n=-1;",
         1,
     );
-    let source =
-        format!("{prefix}repeat 1 {{let n=1; wait(n);}} for let n=0; n<1; n=n+1 {{wait(n);}}");
+    let source = format!(
+        "{prefix}repeat 1 {{let n=1; wait(n);}} for let n=0; n<1; n=n+1 {{wait(n);}} for n in 0..1 {{wait(n);}}"
+    );
     let response = compile_response(&SourceRequest {
         source,
         limits: Default::default(),

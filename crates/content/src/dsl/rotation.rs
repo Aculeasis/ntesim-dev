@@ -341,6 +341,33 @@ impl<'a> RotationCompiler<'a> {
                     }
                     self.scopes.pop();
                 }
+                StatementKind::RangeFor(loop_) => {
+                    let mut bound = |expr: &Expression| {
+                        self.eval(expr)?
+                            .number()
+                            .and_then(ExactNumber::to_signed_safe_integer)
+                            .map_err(|message| failure(message, &expr.loc))
+                    };
+                    let start = bound(&loop_.start)?;
+                    let end = bound(&loop_.end)? + i64::from(loop_.inclusive);
+                    for value in start..end {
+                        self.evaluator
+                            .tick(&statement.loc)
+                            .map_err(Diagnostic::from)?;
+                        self.scopes.push(BTreeMap::new());
+                        self.declare(
+                            &loop_.var_name,
+                            Value::Number(ExactNumber::from(value)),
+                            true,
+                            &statement.loc,
+                        )?;
+                        let control = self.block(&loop_.body, depth);
+                        self.scopes.pop();
+                        if control? == Control::Break {
+                            break;
+                        }
+                    }
+                }
                 StatementKind::Break => return Ok(Control::Break),
                 StatementKind::Continue => return Ok(Control::Continue),
             }
