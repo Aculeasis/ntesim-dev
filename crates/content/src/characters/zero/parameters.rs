@@ -1,6 +1,8 @@
 use crate::simulation::ExactFraction;
 
 pub(super) struct Parameters {
+    pub(super) charge_heal_base_atk: ExactFraction,
+    pub(super) burst_passive_damage: ExactFraction,
     pub(super) execution_defense_ignore: ExactFraction,
     pub(super) skill_energy: u64,
     pub(super) burst_crit_rate: ExactFraction,
@@ -16,6 +18,15 @@ pub(super) struct Parameters {
 // Constant rows, consumed by the existing A1-A5 owner callbacks. The A5 20s
 // duration remains the accepted runtime model, not an inferred R3 curve binding.
 pub(super) const PARAMETERS: Parameters = Parameters {
+    // Reaction_GuangLingXiang1_Recover_1051 and Female051_Pas2.
+    charge_heal_base_atk: ExactFraction {
+        numerator: 1,
+        denominator: 2,
+    },
+    burst_passive_damage: ExactFraction {
+        numerator: 1,
+        denominator: 4,
+    },
     execution_defense_ignore: ExactFraction {
         numerator: 3,
         denominator: 4,

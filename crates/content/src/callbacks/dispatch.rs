@@ -211,6 +211,9 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
             actor_index,
             duration_us,
         } => crate::characters::zero::callback::apply_a5_buff(ctx, actor_index, duration_us),
+        ContentEvent::ZeroCosmosCycleAtkGrant { actor_index } => {
+            crate::characters::zero::callback::apply_cosmos_cycle_atk(ctx, actor_index)
+        }
         ContentEvent::NanallyA1EnergyGrant { actor_index } => {
             crate::characters::nanally::callback::apply_a1_energy(ctx, actor_index)
         }

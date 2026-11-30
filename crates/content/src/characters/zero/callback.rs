@@ -3,19 +3,11 @@ use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 
-pub(crate) fn on_paid_cosmos_cycle(
+pub(crate) fn apply_cosmos_cycle_atk(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
 ) -> Result<(), String> {
     let config = &ctx.request.actors[owner];
-    if config.character_id != "character:1046" || !config.awakening.has_resonance_6() {
-        return Ok(());
-    }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        crate::HypothesisId::ZeroCosmosCycleAtkV1,
-    )?;
     let parameters = &super::parameters::PARAMETERS;
     let now = ctx.state.mode_clock.relative_us();
     for (recipient, actor) in ctx.state.actors.iter().enumerate() {
@@ -40,7 +32,7 @@ pub(crate) fn on_paid_cosmos_cycle(
     }
     ctx.trace.push(GameEventReceipt {
         time_us: ctx.state.current_time_us,
-        phase: "ReactionOrBreak".into(),
+        phase: "ProcCallback".into(),
         event_kind: "zero_cosmos_cycle_atk".into(),
         active_actor: ctx.state.active_actor_index,
         hit_index: None,
@@ -154,9 +146,11 @@ pub(crate) fn on_charge_grant(
     let Some((zero_index, config)) = zero_actor else {
         return Ok(());
     };
-
-    let base_atk = config.static_stats.base_atk;
-    let base_heal = ExactFraction::new(base_atk.into(), 2)?;
+    if super::breakthrough(config)? < 2 {
+        return Ok(());
+    }
+    let base_heal = ExactFraction::new(config.static_stats.base_atk.into(), 1)?
+        .mul(super::parameters::PARAMETERS.charge_heal_base_atk)?;
     let settlement = ctx.settle_healing(zero_index, recipient, base_heal)?;
 
     ctx.trace.push(GameEventReceipt {

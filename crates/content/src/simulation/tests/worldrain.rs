@@ -200,8 +200,6 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             },
             130,
             1,
-            17251,
-            20,
             4082,
             5,
             4368,
@@ -214,8 +212,6 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             },
             133,
             1,
-            176491,
-            200,
             20881,
             25,
             22344,
@@ -228,8 +224,6 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             },
             136,
             1,
-            22559,
-            25,
             21352,
             25,
             22848,
@@ -242,8 +236,6 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             },
             139,
             1,
-            184453,
-            200,
             21823,
             25,
             23352,
@@ -256,28 +248,14 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             },
             142,
             1,
-            94217,
-            100,
             22294,
             25,
             23856,
             25,
         ),
     ];
-    for (
-        i,
-        (
-            r,
-            skill_num,
-            skill_den,
-            burst_num,
-            burst_den,
-            skill3_num,
-            skill3_den,
-            skill4_num,
-            skill4_den,
-        ),
-    ) in tiers.into_iter().enumerate()
+    for (i, (r, skill_num, skill_den, skill3_num, skill3_den, skill4_num, skill4_den)) in
+        tiers.into_iter().enumerate()
     {
         let mut req = sample_s1_request();
         req.actors[0].character_id = "character:1046".into();
@@ -366,10 +344,6 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             damage_by_effect["GE_Player_Female046_Skill4_Damage"],
             &json!(format!("{}/{}", skill4_num, skill4_den))
         );
-        assert_eq!(
-            damage_by_effect["GE_Player_Female046_UltraSkill1_Damage"],
-            &json!(format!("{}/{}", burst_num, burst_den))
-        );
         assert_burst_damage(receipts, r);
     }
 }
@@ -384,7 +358,8 @@ fn assert_burst_damage(receipts: &[serde_json::Value], bonus: Ratio) {
         let expected = ExactFraction::new(coefficient, 2)
             .unwrap()
             .mul(
-                ExactFraction::new(1, 1)
+                // Anomaly Perception and World Rain share the additive zone.
+                ExactFraction::new(5, 4)
                     .unwrap()
                     .add(ExactFraction::from_ratio(bonus).unwrap())
                     .unwrap(),

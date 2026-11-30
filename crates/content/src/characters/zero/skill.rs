@@ -1,4 +1,4 @@
-//! Preserved partial cast behavior; no additional game applicability is inferred.
+//! Armed action packets and awakening triggers.
 use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
@@ -27,6 +27,11 @@ fn extra_effect(awakening: &ntesim_data::AwakeningSelection) -> &'static str {
     } else {
         "GE_Player_Female046_Skill_Kill_Damage_lv1"
     }
+}
+
+fn extra_hit_eligible(config: &crate::simulation::GameActorConfig, target_level: u32) -> bool {
+    target_level < config.character_level
+        || (target_level == config.character_level && config.awakening.has_effect(1))
 }
 
 fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -80,11 +85,6 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
         4 => {
             ctx.replace_native_primary_packet("GE_Player_Female046_Melee8_Damage")?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Female046_Melee8_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
         }
         _ => unreachable!(),
     }
@@ -99,8 +99,29 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if actor_config.character_id != "character:1046" {
         return Ok(());
     }
+    if super::secondary::on_cast(ctx)? {
+        return Ok(());
+    }
     if ability_id == "GA_Female046_QTE" {
         super::support::on_cast(ctx)?;
+        if actor_config.awakening.has_resonance_6()
+            && matches!(
+                ctx.request.actions.get(ctx.command_index),
+                Some(crate::simulation::GameActionCommand::SwitchActor { target_actor_index, .. })
+                    if *target_actor_index == actor_idx
+            )
+        {
+            ctx.record_hypothesis(HypothesisId::ZeroCosmosCycleAtkV1)?;
+            crate::runtime_api::increment_sequence(ctx.sequence)?;
+            ctx.queue.push(ScheduledGameEvent {
+                time_us: ctx.time_us,
+                priority: CausalPriority::ProcCallback,
+                seq: *ctx.sequence,
+                data: GameEventData::Content(ContentEvent::ZeroCosmosCycleAtkGrant {
+                    actor_index: actor_idx,
+                }),
+            });
+        }
     }
     if ability_id == "GA_Female046_Melee" {
         handle_melee(ctx)?;
@@ -108,11 +129,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.zero_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
-    }
-
-    if ability_id == "GA_Female046_Skill" && actor_config.awakening.has_effect(1) {
-        ctx.record_hypothesis(A1_HYPOTHESIS_ID)?;
-        ctx.child_packet_metadata(extra_effect(&actor_config.awakening))?;
     }
 
     if ability_id == "GA_Female046_Skill" {
@@ -126,6 +142,19 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             );
         }
         ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
+        if actor_config.awakening.has_effect(1)
+            || ctx
+                .request
+                .targets
+                .iter()
+                .zip(ctx.targets)
+                .any(|(config, runtime)| {
+                    runtime.hp_current > 0 && extra_hit_eligible(actor_config, config.level)
+                })
+        {
+            ctx.record_hypothesis(A1_HYPOTHESIS_ID)?;
+            ctx.child_packet_metadata(extra_effect(&actor_config.awakening))?;
+        }
         // The selected Skill model fills this owner's Cycle once per admitted
         // cast, independently of recipient count and conventional energy.
         // Replay invokes the same semantic cast and retains the same ledger.
@@ -133,10 +162,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         for packet in [
             "GE_Player_Female046_Skill2_Damage",
             "GE_Player_Female046_Skill3_Damage",
-            "GE_Player_Female046_Skill4_Damage",
         ] {
             ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
         }
+        ctx.schedule_native_aoe_packet("GE_Player_Female046_Skill4_Damage", ctx.hit_time_us)?;
     }
     if ability_id == "GA_Female046_UltraSkill" {
         if ctx
@@ -218,21 +247,27 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-/// Delivery owns first-hit eligibility; cast admission alone cannot trigger A1.
+/// The first eligible connected hit consumes this cast's extra hit.
 pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
-    if !ctx.config.awakening.has_effect(1)
-        || ctx.ability_id != "GA_Female046_Skill"
+    super::secondary::on_hit(ctx)?;
+    if ctx.ability_id != "GA_Female046_Skill"
         || matches!(
             ctx.damage_effect_id,
             "GE_Player_Female046_Skill_Kill_Damage_lv1"
                 | "GE_Player_Female046_Skill_Kill_Damage_lv2"
         )
-        || ctx.target_level > ctx.config.character_level
+        || !extra_hit_eligible(ctx.config, ctx.target_level)
     {
         return Ok(());
     }
-    let key = (ctx.command_index, ctx.target_index);
-    if ctx.actor.character.zero_mut()?.a1_first_hits.contains(&key) {
+    let key = ctx.command_index;
+    if ctx
+        .actor
+        .character
+        .zero_mut()?
+        .skill_extra_hits
+        .contains(&key)
+    {
         return Ok(());
     }
     let damage_effect_id = extra_effect(&ctx.config.awakening);
@@ -245,7 +280,7 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         &ctx.request.model_assumptions,
     )?;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.actor.character.zero_mut()?.a1_first_hits.insert(key);
+    ctx.actor.character.zero_mut()?.skill_extra_hits.insert(key);
     ctx.queue.push(ScheduledGameEvent {
         time_us: ctx.time_us,
         priority: CausalPriority::HitDelivery,

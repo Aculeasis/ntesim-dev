@@ -222,15 +222,12 @@ fn zero_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
 
     // Test Ultimate/Burst (GA_Female046_UltraSkill / GE_Player_Female046_UltraSkill1_Damage)
     // Coeffs: Lv1 = 1.327, Lv8 = 2.274, Lv9 (A3 resonance) = 2.456
-    // At 1000 ATK, 0 RES, 0.5 DEF:
-    // Lv1: 1000 * 1.327 * 0.5 = 1327 / 2
-    // Lv8: 1000 * 2.274 * 0.5 = 1137 / 1
-    // Lv9: 1000 * 2.456 * 0.5 = 1228 / 1
+    // At 1000 ATK, 0 RES, 0.5 DEF and the 1.25 Anomaly Perception multiplier:
     for (level, awakening, expected_num, expected_den) in [
-        (1, 0, 1327, 2),
-        (8, 0, 1137, 1),
-        (8, 1, 1137, 1),
-        (8, 3, 1228, 1),
+        (1, 0, 6635, 8),
+        (8, 0, 5685, 4),
+        (8, 1, 5685, 4),
+        (8, 3, 1535, 1),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, 1, level]);
@@ -460,11 +457,10 @@ fn zero_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Female046_Melee6_Damage", 77, 1),
                 ("GE_Player_Female046_Melee7_Damage", 997, 2),
                 ("GE_Player_Female046_Melee8_Damage", 683, 2),
-                ("GE_Player_Female046_Melee8_Damage", 683, 2),
                 ("GE_Player_Female046_Melee1_Damage", 115, 1),
             ],
-            2144,
-            1,
+            3605,
+            2,
         ),
         (
             8,
@@ -479,11 +475,10 @@ fn zero_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Female046_Melee6_Damage", 132, 1),
                 ("GE_Player_Female046_Melee7_Damage", 1709, 2),
                 ("GE_Player_Female046_Melee8_Damage", 1171, 2),
-                ("GE_Player_Female046_Melee8_Damage", 1171, 2),
                 ("GE_Player_Female046_Melee1_Damage", 197, 1),
             ],
-            7351,
-            2,
+            3090,
+            1,
         ),
         (
             8,
@@ -498,10 +493,9 @@ fn zero_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Female046_Melee6_Damage", 285, 2),
                 ("GE_Player_Female046_Melee7_Damage", 1845, 2),
                 ("GE_Player_Female046_Melee8_Damage", 632, 1),
-                ("GE_Player_Female046_Melee8_Damage", 632, 1),
                 ("GE_Player_Female046_Melee1_Damage", 213, 1),
             ],
-            7937,
+            6673,
             2,
         ),
     ] {
@@ -526,9 +520,9 @@ fn zero_normal_chain_damage_multiplicity_loop_and_resonance() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 11);
+        assert_eq!(report["hits_settled"], 10);
         let receipts = report["hit_receipts"].as_array().unwrap();
-        assert_eq!(receipts.len(), 11);
+        assert_eq!(receipts.len(), 10);
         for (i, (expected_packet, exp_num, exp_den)) in expected_hits.iter().enumerate() {
             assert_eq!(receipts[i]["damage_effect_id"], *expected_packet, "hit {i}");
             assert_eq!(
@@ -929,7 +923,7 @@ fn zero_awakenings_use_selected_effects_and_keep_resonance_distinct() {
     let a3_report = run_game_scenario(&a3_without_resonance, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         a3_report["hit_receipts"][0]["non_crit_damage"],
-        json!("1137/1")
+        json!("5685/4")
     );
     assert_eq!(a3_report["hit_receipts"][0]["crit_rate"], json!("1/2"));
 
@@ -937,7 +931,7 @@ fn zero_awakenings_use_selected_effects_and_keep_resonance_distinct() {
     let r3_report = run_game_scenario(&resonance3_without_a3, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         r3_report["hit_receipts"][0]["non_crit_damage"],
-        json!("1535/1")
+        json!("1842/1")
     );
     assert_eq!(r3_report["hit_receipts"][0]["crit_rate"], json!("0/1"));
 
@@ -1075,8 +1069,9 @@ fn zero_burst_delivery_and_recipient_limits_under_dummy_model() {
         .iter()
         .filter(|hit| hit["ability_id"] == "GA_Female046_Skill")
         .collect();
-    assert_eq!(skill_hits.len(), 4);
-    assert!(skill_hits.iter().all(|hit| hit["target_index"] == 0));
+    assert_eq!(skill_hits.len(), 5);
+    assert!(skill_hits[..4].iter().all(|hit| hit["target_index"] == 0));
+    assert_eq!(skill_hits[4]["target_index"], 2);
 
     let burst_hits: Vec<_> = receipts
         .iter()
@@ -1126,6 +1121,16 @@ fn zero_continuing_cycle_actions() -> Vec<GameActionCommand> {
     ));
     push_chain(&mut actions, 7_000_000);
     push_chain(&mut actions, 11_000_000);
+    for i in 0..4 {
+        actions.push(make_action(
+            14_400_000 + i * 600_000,
+            0,
+            "GA_Female046_Melee",
+            "GE_Player_Female046_Melee1_Damage",
+            0,
+            0,
+        ));
+    }
     actions.push(make_action(
         17_000_000,
         0,
@@ -1321,4 +1326,95 @@ fn zero_two_continuing_cycles_preserve_resources_passives_and_burst_delivery() {
         .filter(|h| h["ability_id"] == "GA_Female046_UltraSkill")
         .count();
     assert_eq!(burst_hits, 21);
+}
+
+#[test]
+fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
+    let source = "options duration=4 crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        target hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
+        target hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
+        active zero; zero dash[back=true,critical=true]; zero attack;
+        zero jump; zero plunge[airtime=500ms,height_bonus%=1/2]; zero attack;";
+    let prepared = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
+    let result = prepared.run(42).unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    super::assert_native_replay(&result);
+    let report = serde_json::to_value(&result.report).unwrap();
+    let hits = report["hit_receipts"].as_array().unwrap();
+    let expected = [
+        (
+            "GE_Player_Female046_PerfectEvadeAttack_Damage",
+            0,
+            717_569,
+            "3/2",
+        ),
+        (
+            "GE_Player_Female046_PerfectEvadeAttack_Damage",
+            1,
+            717_569,
+            "3/2",
+        ),
+        (
+            "GE_Player_Female046_AirAttack_Damage",
+            0,
+            2_389_422,
+            "39/40",
+        ),
+        (
+            "GE_Player_Female046_AirAttack_Damage",
+            1,
+            2_389_422,
+            "39/40",
+        ),
+        ("GE_Player_Female046_Melee1_Damage", 0, 2_599_139, "23/100"),
+    ];
+    assert_eq!(hits.len(), expected.len());
+    for (hit, (effect, target, time, rate)) in hits.iter().zip(expected) {
+        assert_eq!(hit["damage_effect_id"], effect);
+        assert_eq!(hit["target_index"], target);
+        assert_eq!(hit["time_us"], time);
+        assert_eq!(hit["scaling_rate"], rate);
+    }
+    assert_eq!(report["combat_stamina"]["total_spent"], "15/1");
+    // One 3.8/6.3 Riposte grant, one 3.3/5.4 plunge grant, and one 1.151/1.914 Normal grant.
+    let actor = &report["final_actor_states"][0];
+    assert_eq!(actor["energy"], 8);
+    assert_eq!(actor["charge_remainder"], "251/1000");
+    assert_eq!(actor["cycle"]["current"], 13);
+    assert_eq!(actor["cycle"]["carry"], "307/500");
+    assert_eq!(
+        report["final_target_states"][0]["break_state"]["gauge"],
+        "821/125"
+    );
+    assert_eq!(
+        report["final_target_states"][1]["break_state"]["gauge"],
+        "34/5"
+    );
+
+    let without_jump = source.replace("zero jump; ", "");
+    let rejected = crate::simulation::PreparedSourceScenario::new(
+        &without_jump,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(!rejected.report.execution_completed);
+    assert!(
+        rejected
+            .diagnostic
+            .unwrap()
+            .message
+            .contains("requires a newly admitted Jump")
+    );
+    assert_eq!(rejected.report.hit_receipts.len(), 2);
 }

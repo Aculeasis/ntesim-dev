@@ -14,14 +14,18 @@ fn is_burst_packet(effect_id: &str) -> bool {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
-    pub(crate) a1_first_hits: std::collections::BTreeSet<(usize, usize)>,
+    pub(crate) skill_extra_hits: std::collections::BTreeSet<usize>,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
+    pub(crate) riposte_ready: bool,
+    pub(crate) airborne: bool,
+    pub(crate) secondary_pause_command: Option<usize>,
 }
 
 /// per the character-owned 1046AwakenEffect.json A1 description.
 pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
     if ctx.config.character_id == "character:1046"
+        && ctx.config.awakening.has_effect(1)
         && (ctx.damage_effect_id == "GE_Player_Female046_Skill_Kill_Damage_lv1"
             || ctx.damage_effect_id == "GE_Player_Female046_Skill_Kill_Damage_lv2")
     {
@@ -48,11 +52,14 @@ pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
 ) -> Result<crate::runtime_api::HitModifiers, String> {
-    if ctx.config.character_id == "character:1046"
-        && ctx.config.awakening.has_effect(4)
-        && ctx.ability_id == "GA_Female046_UltraSkill"
-        && is_burst_packet(ctx.damage_effect_id)
-    {
+    if ctx.ability_id != "GA_Female046_UltraSkill" || !is_burst_packet(ctx.damage_effect_id) {
+        return Ok(dmg_bonus);
+    }
+    // Anomaly Perception and A4 both modify native DamageUpGeneralBase.
+    if super::breakthrough(ctx.config)? >= 4 {
+        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.burst_passive_damage)?;
+    }
+    if ctx.config.awakening.has_effect(4) {
         let base_atk = ctx.config.static_stats.base_atk as u128;
         let add = ExactFraction::new(base_atk, 1)?.mul(PARAMETERS.burst_damage_per_base_atk)?;
         let cap = PARAMETERS.burst_damage_cap;

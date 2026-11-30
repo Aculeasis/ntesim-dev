@@ -48,6 +48,8 @@ while .time + 20 <= .duration {
   if round > 1 { sakiri skill; }
   zero swap;
   wait(0.6);
+  # The opening Burst pauses move Zero's first Skill recast deadline past 26.5s.
+  if round == 1 { wait_until(27); }
   zero skill;
   iroi swap;
   wait(0.6);

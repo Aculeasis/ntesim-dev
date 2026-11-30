@@ -291,6 +291,9 @@ pub(crate) enum ContentEvent {
         actor_index: usize,
         duration_us: u64,
     },
+    ZeroCosmosCycleAtkGrant {
+        actor_index: usize,
+    },
     NanallyA1EnergyGrant {
         actor_index: usize,
     },

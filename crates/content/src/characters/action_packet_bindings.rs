@@ -129,6 +129,12 @@ fn legacy(
     damage_effect_id: &str,
 ) -> Option<OwnerChildPacketBinding> {
     match (character_id, ability_id, damage_effect_id) {
+        ("character:1046", "GA_Female046_Melee", super::zero::secondary::RIPOSTE) => {
+            Some(OwnerChildPacketBinding {
+                packet_ga_name: "GA_Female046_ExtremEvadeAtk",
+                hypothesis_id: super::zero::secondary::MODEL,
+            })
+        }
         (
             "character:1073",
             "GA_Chiichan073_Melee",

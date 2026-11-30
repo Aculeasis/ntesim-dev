@@ -61,6 +61,18 @@ fn zero_a1_checks_adjacent_levels_zero_damage_death_and_a6_ratio() {
             );
         }
     }
+    for (effects, damage) in [(&[][..], "1000/1"), (&[6][..], "1500/1")] {
+        let mut req = request();
+        req.actors[0].awakening =
+            ntesim_data::AwakeningSelection::selected(effects.iter().copied()).unwrap();
+        req.targets[0].level = 79;
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(report["hits_settled"], 5);
+        assert_eq!(report["hit_receipts"][4]["non_crit_damage"], damage);
+        req.targets[0].level = 80;
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(report["hits_settled"], 4);
+    }
     let mut req = request();
     if let GameActionCommand::InvokeAbility { atk_rate, .. } = &mut req.actions[0] {
         *atk_rate = Ratio::zero();
@@ -178,91 +190,40 @@ fn zero_a1_requires_acceptance_in_strict_and_rejects_conflicting_descriptions() 
 }
 
 #[test]
-fn same_activation_deduplicates_each_target_and_child_cannot_retrigger() {
-    use crate::simulation::{
-        context::EventContext, events::GameEventData, state::GameSimulatorState,
-    };
-    let mut req = request();
-    let mut other = req.targets[0].clone();
-    other.target_index = 1;
-    req.targets.push(other);
-    let packets =
-        crate::simulation::validation::validate_and_resolve(&req, &ExecutionLimits::default())
-            .unwrap();
-    let metadata = packets[0].as_ref().unwrap();
-    let mut state = GameSimulatorState::new(&req);
-    let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    let mut sequence = 0;
-    let mut trace = Vec::new();
-    let mut rng = None;
-    let mut hits = Vec::new();
-    let mut ledger = Vec::new();
-    let mut ctx = EventContext {
-        request: &req,
-        prepared_packets: &packets,
-        state: &mut state,
-        queue: &mut queue,
-        sequence: &mut sequence,
-        trace: &mut trace,
-        rng: &mut rng,
-        hits: &mut hits,
-        action_metadata_ledger: &mut ledger,
-    };
-    for target in [1, 1, 0] {
-        crate::simulation::hit::settle(
-            &mut ctx,
-            crate::simulation::hit::HitIdentity {
-                resource_multiplier: 1,
-                parent_hit_index: None,
-                command_index: 0,
-                actor_index: 0,
-                target_index: target,
-            },
-            "GA_Female046_Skill".into(),
-            "GE_Player_Female046_Skill1_Damage".into(),
-            Ratio::one(),
-            crate::simulation::NativeScalingStat::Atk,
-            metadata.clone(),
-        )
-        .unwrap();
-    }
-    assert_eq!(ctx.queue.len(), 2);
-    while let Some(event) = ctx.queue.pop() {
-        if let GameEventData::HitDelivery {
-            command_index,
-            actor_index,
-            target_index,
-            ability_id,
-            damage_effect_id,
-            atk_rate,
-            scaling_stat,
-            metadata,
-        } = event.data
-        {
-            crate::simulation::hit::settle(
-                &mut ctx,
-                crate::simulation::hit::HitIdentity {
-                    resource_multiplier: 1,
-                    parent_hit_index: None,
-                    command_index,
-                    actor_index,
-                    target_index,
-                },
-                ability_id,
-                damage_effect_id,
-                atk_rate,
-                scaling_stat,
-                *metadata,
-            )
-            .unwrap();
+fn zero_skill_cannon_hits_all_dummies_and_a1_selects_only_the_first_eligible_target() {
+    for (primary_level, extra_target) in [(80, 0), (81, 1)] {
+        let mut req = request();
+        req.actors[0].initial_energy = 0;
+        for target_index in 1..=2 {
+            let mut other = req.targets[0].clone();
+            other.target_index = target_index;
+            other.level = 80;
+            req.targets.push(other);
         }
+        req.targets[0].level = primary_level;
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(
+            report["execution_completed"], true,
+            "{}",
+            report["halt_diagnostic"]
+        );
+        let hits = report["hit_receipts"].as_array().unwrap();
+        assert_eq!(hits.len(), 7);
+        let recipients = |effect: &str| {
+            hits.iter()
+                .filter(|hit| hit["damage_effect_id"] == effect)
+                .map(|hit| hit["target_index"].as_u64().unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(recipients("GE_Player_Female046_Skill4_Damage"), [0, 1, 2]);
+        assert_eq!(
+            recipients("GE_Player_Female046_Skill_Kill_Damage_lv1"),
+            [extra_target]
+        );
+        assert_eq!(report["final_actor_states"][0]["energy"], 8);
+        assert_eq!(
+            report["final_actor_states"][0]["charge_remainder"],
+            json!("801/1000")
+        );
     }
-    assert_eq!(
-        ctx.hits
-            .iter()
-            .map(|hit| hit.target_index)
-            .collect::<Vec<_>>(),
-        vec![1, 1, 0, 1, 0]
-    );
-    assert_eq!(ctx.hits.len(), 5);
 }

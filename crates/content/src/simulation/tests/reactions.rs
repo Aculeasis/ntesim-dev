@@ -840,9 +840,19 @@ fn zero_charge_healing_passive_restores_hp_on_charge_grant() {
         (2, "character:1019", 0, 0),   // Nature (Mint)
     ]);
     req.actors[1].static_stats.base_atk = 1000;
+    req.actors[1].purchased_qte_level = Some(1);
     req.actors[2].initial_hp_max = 10_000;
     req.actors[2].initial_hp = 5000;
     req.actions = vec![switch(0, 1), switch(1_000_000, 2)];
+    let mut locked = req.clone();
+    locked.actors[1].character_level = 30;
+    locked.actors[1].character_max_level = Some(30);
+    let locked_report = run(&locked);
+    assert_eq!(locked_report["execution_completed"], true);
+    assert_eq!(trace_count(&locked_report, "zero_charge_heal"), 0);
+
+    req.actors[1].character_level = 30;
+    req.actors[1].character_max_level = Some(40);
     let report = run(&req);
     assert_eq!(
         report["execution_completed"], true,

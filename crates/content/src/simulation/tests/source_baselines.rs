@@ -94,8 +94,7 @@ fn source_s5_executes_with_zero_defense_ignore() {
     assert!(result.report.hit_receipts.iter().any(|hit| {
         hit.actor_index == 2
             && hit.damage_effect_id == "GE_Player_Female046_Skill_Kill_Damage_lv1"
-            && hit.time_us > 20_000_000
-            && hit.time_us < 26_000_000
+            && (26_000_000..30_000_000).contains(&hit.time_us)
     }));
     super::assert_native_replay(&result);
 }

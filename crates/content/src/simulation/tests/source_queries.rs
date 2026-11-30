@@ -91,7 +91,7 @@ fn source_set_cycle_energy_rejects_invalid_values_and_missing_characters() {
 fn source_zero_skill_funds_two_real_blossoms_with_authored_intensity() {
     for initial in [0, 100] {
         let source = format!(
-            "options duration=24 iteration=1 crit=random;
+            "options duration=32 iteration=1 crit=random;
             zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle={initial};
             zero add stats ci=100.25; zero add stats ci=247.75;
             mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
@@ -105,7 +105,7 @@ fn source_zero_skill_funds_two_real_blossoms_with_authored_intensity() {
                 if .zero.res.cycle {{let assertion_failure=1/0;}}
                 zero swap;
             }}
-            wait_until(24);"
+            wait_until(32);"
         );
         let result = run(&source);
         assert!(result.report.execution_completed, "{:?}", result.diagnostic);
@@ -143,10 +143,10 @@ fn source_zero_skill_funds_two_real_blossoms_with_authored_intensity() {
 }
 
 #[test]
-fn source_zero_r6_buffs_party_for_paid_cosmos_cycle_and_expires_on_time() {
+fn source_zero_r6_buffs_party_on_qualified_support_and_expires_on_time() {
     let simulate = |nodes| {
         run(&format!(
-            "options duration=25 iteration=1 crit=fixed;
+            "options duration=34 iteration=1 crit=fixed;
         zero char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_cycle=100;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         mint add stats ci=600;
@@ -154,7 +154,8 @@ fn source_zero_r6_buffs_party_for_paid_cosmos_cycle_and_expires_on_time() {
         mint swap; mint attack;
         wait_until(10); zero swap;
         wait_until(15); mint swap; mint attack;
-        wait_until(20); mint attack;"
+        wait_until(20); mint attack;
+        wait_until(30); mint attack;"
         ))
     };
     let active = simulate("6");
@@ -186,7 +187,7 @@ fn source_zero_r6_buffs_party_for_paid_cosmos_cycle_and_expires_on_time() {
         .filter(|event| event.event_kind == "zero_cosmos_cycle_atk")
         .collect();
     assert_eq!(grants.len(), 1);
-    assert_eq!(grants[0].time_us, 0);
+    assert_eq!(grants[0].time_us, 10_000_000);
     assert_eq!(grants[0].from_actor, Some(0));
     assert!(
         locked
@@ -208,8 +209,8 @@ fn source_zero_r6_buffs_party_for_paid_cosmos_cycle_and_expires_on_time() {
     };
     let boosted = hits(&active);
     let baseline = hits(&locked);
-    assert_eq!(boosted.len(), 6);
-    assert_eq!(baseline.len(), 6);
+    assert_eq!(boosted.len(), 8);
+    assert_eq!(baseline.len(), 8);
     let mint = &active.request.actors[1].static_stats;
     let baseline_atk = crate::simulation::ExactFraction::from_ratio(mint.atk).unwrap();
     let multiplier = baseline_atk
@@ -220,7 +221,7 @@ fn source_zero_r6_buffs_party_for_paid_cosmos_cycle_and_expires_on_time() {
     assert_eq!(
         boosted
             .iter()
-            .filter(|(time, _)| *time < 20_000_000)
+            .filter(|(time, _)| (10_000_000..30_000_000).contains(time))
             .count(),
         4
     );
@@ -228,7 +229,7 @@ fn source_zero_r6_buffs_party_for_paid_cosmos_cycle_and_expires_on_time() {
         assert_eq!(time, control_time);
         assert_eq!(
             damage,
-            if time < 20_000_000 {
+            if (10_000_000..30_000_000).contains(&time) {
                 control_damage.mul(multiplier).unwrap()
             } else {
                 control_damage

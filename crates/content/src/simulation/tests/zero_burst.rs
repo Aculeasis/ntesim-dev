@@ -115,10 +115,10 @@ fn zero_burst_all_in_range_hits_every_declared_dummy() {
             assert_eq!(hit["damage_effect_id"], BURST_PACKETS[packet_index]);
             assert_eq!(hit["time_us"], 100);
             assert_eq!(hit["command_index"], 0);
-            let mitigation = if target_index == 0 { 1.0 } else { 0.4 };
+            let multiplier = if target_index == 0 { 1.25 } else { 0.5 };
             assert!(
                 (fraction_value(&hit["non_crit_damage"])
-                    - expected_milli[packet_index] as f64 * mitigation)
+                    - expected_milli[packet_index] as f64 * multiplier)
                     .abs()
                     < 1e-9,
                 "target {target_index}, packet {packet_index}: {}",
@@ -128,7 +128,7 @@ fn zero_burst_all_in_range_hits_every_declared_dummy() {
     }
     assert_eq!(
         fraction_value(&serde_json::json!(formula_damage_total(&report))),
-        7000.0
+        8750.0
     );
 }
 
@@ -209,7 +209,7 @@ fn zero_burst_train_delivers_each_native_ratio_once_per_declared_multiplicity() 
             );
             assert_eq!(
                 receipt["non_crit_damage"],
-                json!(format!("{}/{}", expected_milli[i], 1))
+                json!(ExactFraction::new(expected_milli[i] as u128 * 5, 4).unwrap())
             );
             total += expected_milli[i];
             let native = frozen_row("DT_SkillDamageData", BURST_PACKETS[i]);
@@ -219,7 +219,7 @@ fn zero_burst_train_delivers_each_native_ratio_once_per_declared_multiplicity() 
         assert_eq!(total, expected_total);
         assert_eq!(
             serde_json::json!(formula_damage_total(&report)),
-            json!(format!("{}/{}", expected_total, 1))
+            json!(ExactFraction::new(expected_total as u128 * 5, 4).unwrap())
         );
     }
 }
@@ -258,7 +258,7 @@ fn zero_burst_train_keeps_pending_dead_postmortem_and_off_field_boundaries() {
     }
 
     let mut postmortem_req = burst_request(1, 0);
-    postmortem_req.targets[0].hp_current = 1400;
+    postmortem_req.targets[0].hp_current = 1750;
     let mut surviving_target = postmortem_req.targets[0].clone();
     surviving_target.target_index = 1;
     surviving_target.hp_current = 100_000;
@@ -452,6 +452,7 @@ fn zero_a3_crit_adds_per_burst_packet_and_does_not_leak_to_skill_or_normal() {
         ("GA_Female046_Skill", "GE_Player_Female046_Skill1_Damage"),
     ] {
         let mut no_leak = burst_request(1, 3);
+        no_leak.actors[0].awakening = ntesim_data::AwakeningSelection::selected([3]).unwrap();
         no_leak.actors[0].static_stats.crit_rate = Ratio {
             numerator: 1,
             denominator: 10,
@@ -481,12 +482,18 @@ fn zero_a3_crit_adds_per_burst_packet_and_does_not_leak_to_skill_or_normal() {
                 .iter()
                 .all(|hit| { hit["crit_rate"] == json!("1/10") })
         );
-        assert!(
+        assert_eq!(
             no_leak_report["hit_receipts"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .all(|hit| hit["target_index"] == 0)
+                .map(|hit| hit["target_index"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            if ability_id == "GA_Female046_Skill" {
+                vec![0, 0, 0, 0, 1]
+            } else {
+                vec![0]
+            }
         );
     }
 }
@@ -569,11 +576,11 @@ fn zero_burst_hypotheses_are_known_reached_and_exact_in_strict_mode() {
 #[test]
 fn zero_a4_uses_capped_base_atk_and_adds_within_damage_bonus_zone() {
     for (base_atk, expected_bonus) in [
-        (100, 1.5),
-        (249, 1.649),
-        (250, 1.65),
-        (251, 1.65),
-        (1000, 1.65),
+        (100, 1.75),
+        (249, 1.899),
+        (250, 1.90),
+        (251, 1.90),
+        (1000, 1.90),
     ] {
         let mut req = burst_request(1, 4);
         req.actors[0].static_stats.base_atk = base_atk;
@@ -612,8 +619,8 @@ fn zero_a4_uses_capped_base_atk_and_adds_within_damage_bonus_zone() {
     let base_ratio = fraction_value(&base_report["hit_receipts"][0]["non_crit_damage"]) / 1433.0;
     let changed_ratio =
         fraction_value(&changed_report["hit_receipts"][0]["non_crit_damage"]) / (1433.0 * 4.0);
-    assert!((base_ratio - 1.65).abs() < 1e-12);
-    assert!((changed_ratio - 1.65).abs() < 1e-12);
+    assert!((base_ratio - 1.90).abs() < 1e-12);
+    assert!((changed_ratio - 1.90).abs() < 1e-12);
 
     for (ability_id, packet_id, expected) in [
         (
@@ -647,5 +654,21 @@ fn zero_a4_uses_capped_base_atk_and_adds_within_damage_bonus_zone() {
         }];
         let other_report = run_game_scenario(&other, &ExecutionLimits::default()).unwrap();
         assert_eq!(other_report["hit_receipts"][0]["non_crit_damage"], expected);
+    }
+}
+
+#[test]
+fn zero_anomaly_perception_unlocks_at_breakthrough_four() {
+    for (max_level, expected_damage) in [(50, "1327/1"), (60, "6635/4")] {
+        let mut req = burst_request(1, 0);
+        req.actors[0].character_level = 50;
+        req.actors[0].character_max_level = Some(max_level);
+        req.actors[0].purchased_qte_level = Some(1);
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(report["execution_completed"], true);
+        assert_eq!(
+            report["hit_receipts"][0]["non_crit_damage"],
+            expected_damage
+        );
     }
 }

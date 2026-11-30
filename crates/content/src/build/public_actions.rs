@@ -307,6 +307,13 @@ pub(super) fn project(
             (recovery_us, cooldown_us, hit_delay_us) =
                 crate::characters::zankou::skill::public_skill_timing();
         }
+        if character == "character:1046" {
+            match kind {
+                "skill" => cooldown_us = crate::characters::zero::SKILL_COOLDOWN_US,
+                "burst" => cooldown_us = crate::characters::zero::BURST_COOLDOWN_US,
+                _ => {}
+            }
+        }
         if character == "character:1008" && kind == "skill" {
             (recovery_us, cooldown_us, hit_delay_us) =
                 crate::characters::skia::entry_state::public_skill_timing();
@@ -604,10 +611,24 @@ mod tests {
                 "capacity for {id}"
             );
             if let Some(burst) = projection.public_actions.get("burst") {
-                let GameActionCommand::InvokeAbility { energy_cost, .. } = &burst.command else {
+                let GameActionCommand::InvokeAbility {
+                    energy_cost,
+                    cooldown_us,
+                    ..
+                } = &burst.command
+                else {
                     panic!("expected ability command for burst");
                 };
                 assert_eq!(*energy_cost, expected_burst_cost, "burst cost for {id}");
+                if id == "character:1046" {
+                    assert_eq!(*cooldown_us, 15_000_000);
+                    let GameActionCommand::InvokeAbility { cooldown_us, .. } =
+                        &projection.public_actions["skill"].command
+                    else {
+                        panic!("expected ability command for Zero Skill");
+                    };
+                    assert_eq!(*cooldown_us, 16_000_000);
+                }
             }
         }
     }

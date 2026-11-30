@@ -1,29 +1,8 @@
 //! Selected rate-one coordinates and local hitstop from the owner handoff.
 use crate::runtime_api::CastContext;
-use crate::simulation::events::GameEventData;
 
 pub(crate) fn primary(ctx: &mut CastContext<'_>, delay: u64, recovery: u64) -> Result<(), String> {
-    let deadline = ctx
-        .time_us
-        .checked_add(delay)
-        .ok_or("Baicang impact overflow")?;
-    let mut queue = ctx.queue.drain().collect::<Vec<_>>();
-    let event = queue
-        .iter_mut()
-        .find(|event| {
-            matches!(&event.data,
-        GameEventData::HitDelivery { command_index, actor_index, target_index, .. }
-        if *command_index == ctx.command_index && *actor_index == ctx.actor_index && *target_index == ctx.target_index)
-        })
-        .ok_or("Baicang primary delivery missing")?;
-    event.time_us = deadline;
-    ctx.queue.replace(queue);
-    ctx.hit_time_us = deadline;
-    ctx.actor.locked_until_us = ctx
-        .time_us
-        .checked_add(recovery)
-        .ok_or("Baicang recovery overflow")?;
-    Ok(())
+    ctx.set_primary_timing(delay, recovery)
 }
 
 pub(crate) const NORMAL_RECOVERY: [u64; 5] = [923724, 840277, 1218687, 1706341, 820279];

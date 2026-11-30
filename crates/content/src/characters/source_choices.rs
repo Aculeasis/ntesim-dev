@@ -17,6 +17,7 @@ pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
 
 pub(crate) fn assumptions(character: &str, action: &str, held: bool) -> BTreeMap<String, String> {
     let models: &[HypothesisId] = match (character, action, held) {
+        ("character:1046", "dash" | "jump" | "plunge", _) => &[super::zero::secondary::MODEL],
         ("character:1036", "attack" | "dash" | "plunge" | "jump", _) => {
             &[super::zankou::forms::MODEL]
         }
@@ -189,6 +190,7 @@ pub(crate) fn plunge(
         "character:1036" => super::zankou::secondary::PLUNGE,
         "character:1075" => super::iroi::plunge::PACKET,
         "character:1042" => blackbird::secondary::PLUNGE,
+        "character:1046" => super::zero::secondary::PLUNGE,
         "character:1073" => chiz::secondary::PLUNGE,
         "character:1054" => daffodil::secondary::PLUNGE,
         "character:1021" => edgar::secondary::PLUNGE,

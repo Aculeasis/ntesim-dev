@@ -756,22 +756,6 @@ pub(super) fn admit_on_switch(
             .cycle_ledger
             .spend(SWITCH_CYCLE_COST)?;
     }
-    if matches!(
-        result,
-        ntesim_data::reaction_values::ReactionResult::Blossom
-            | ntesim_data::reaction_values::ReactionResult::Remora
-    ) {
-        crate::characters::zero::callback::on_paid_cosmos_cycle(
-            &mut crate::runtime_api::CallbackContext {
-                state: &mut *ctx.state,
-                request,
-                queue: &mut *ctx.queue,
-                sequence: &mut *ctx.sequence,
-                trace: &mut *ctx.trace,
-            },
-            old_actor,
-        )?;
-    }
     ctx.state.execution_model_assumptions.extend(assumptions);
     let now_us = ctx.state.current_time_us;
     ctx.state.reactions.record_reaction(result.into());

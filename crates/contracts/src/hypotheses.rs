@@ -937,6 +937,8 @@ pub enum HypothesisId {
     ShinkuDefiantSpiritAndRageV1 = 466,
     /// `shinku.passives_and_awakenings_v1`
     ShinkuPassivesAndAwakeningsV1 = 467,
+    /// `zero.secondary_actions_v1`
+    ZeroSecondaryActionsV1 = 468,
 }
 
 struct Hypothesis {
@@ -944,7 +946,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 468] = [
+static HYPOTHESES: [Hypothesis; 469] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -1951,7 +1953,7 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "zero.a1_first_hit_v1",
-        description: "Zero A1 triggers on the first nonzero connected Skill hit per admitted activation and target, only when target level <= Zero level. Prefer the explicit Chinese not-above-level condition over the English lower-level translation; child packets cannot retrigger and retain the struck target.",
+        description: "Each Zero Skill activation can add one child on the first nonzero connected hit against an eligible target. Without A1 the target must have a lower level. With A1 the rule is target level <= Zero level and the child ignores 75% DEF. A6 selects the 300% child in place of 200%. The native marker and predicates support the level split. When both native child variants can be requested, the model delivers the A6 variant once. The child retains its target and cannot retrigger.",
     },
     Hypothesis {
         id: "zero.aoe_all_in_range_dummy_v1",
@@ -1975,15 +1977,15 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "zero.normal_chain_v1",
-        description: "Five admitted ordinary inputs advance stages Melee1 through Melee5 with multiplicities 1,2,3,2,2 (ten hits). The chain loops, retaining native effective talent projection including resonance_3.",
+        description: "Five admitted ordinary inputs advance stages Melee1 through Melee5 with multiplicities 1,2,3,2,1. The native stage-five tooltip lists Melee8 once and the nine native damage rows sum to 28.101 HeterochromeAdd against the displayed 28 Cycle. The additional Melee8_1 effect has no separate damage data row. The chain loops and retains effective talent projection including resonance_3.",
     },
     Hypothesis {
         id: "zero.ordinary_hit_energy_v1",
-        description: "For Zero character:1046 only, an ordinary Normal or Skill native packet grants its exact nonnegative DT_SkillDamageData.ChargeAdd once after positive actual HP loss against target zero. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. The living source owner receives 1x; each other living configured recipient receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Zero COSMOS are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. Burst, QTE, non-native branches, additional targets and callbacks outside the modeled packet train remain unsupported. Eligibility, cadence, recipient and off-field rules are tested hypotheses because native caller evidence is unavailable; ChargeAdd and relation coefficients are frozen native rows.",
+        description: "For Zero character:1046 only, an ordinary Normal or Skill native packet grants its exact nonnegative DT_SkillDamageData.ChargeAdd once after positive actual HP loss. An aimed packet uses its aim target and the Skill cannon shares one grant across all its recipients. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. The living source owner receives 1x; each other living configured recipient receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Zero COSMOS are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. Support energy has a separate owner policy. Burst and non-native branches grant no energy through this adapter. Eligibility, cadence, recipient and off-field rules are modeled; ChargeAdd and relation coefficients are frozen native rows.",
     },
     Hypothesis {
         id: "zero.skill_packets_v1",
-        description: "Zero ordinary Skill delivers Skill1, Skill2, Skill3, and Skill4 once each from one admitted cast, matching the four ordered ratios in frozen neverness_zero and native DT_SkillDamageData rows. The admitted Skill fills this owner's Cycle pool to its existing capacity of 100 once, including semantic Hotori replay, independently of damage recipient count, ordinary energy and hit-generated channels. Existing charge is retained without duplicate grant or overflow. Cast-time fill is the selected interpretation of the published instant-Cycle Skill; native callback timing remains unverified. Children use the admitted primary impact time; animation intervals and travel are unresolved.",
+        description: "Zero ordinary Skill delivers Skill1, Skill2 and Skill3 to the aim target, followed by one Skill4 cannon packet across the living in-range dummies. Each recipient takes damage and Break and the cannon shares one energy grant. This uses the four native damage rows and the area cannon in the skill description. The admitted Skill fills this owner's Cycle pool to its existing capacity of 100 once, including semantic Hotori replay, independently of damage recipient count, ordinary energy and hit-generated channels. Existing charge is retained without duplicate grant or overflow. Cast-time fill is the selected interpretation of the published instant-Cycle Skill; native callback timing remains unverified. Children use the admitted primary impact time; animation intervals and travel are unresolved.",
     },
     Hypothesis {
         id: "combat.hp_cost_fixture_v1",
@@ -2715,7 +2717,7 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "zero.cosmos_cycle_atk_v1",
-        description: "Resonance 6 Zero grants each living party member, including Zero, 12% base-ATK-scaled ATK for 20 World seconds on a qualified Cosmos Cycle for which Zero pays the outgoing Cycle cost. The outgoing payer identifies the trigger independently of the higher-CI reaction damage owner. The same carrier refreshes without stacking and persists through field exit. The published trigger wording and frozen amount/duration inform this selected ownership and lifetime model.",
+        description: "Resonance 6 Zero grants each living party member, including Zero, 12% base-ATK-scaled ATK for 20 World seconds when Zero begins Support on a qualified incoming Cosmos Cycle switch. The native owner carrier listens to QTE begin with BySelf enabled. The simulator buffs living party members from the tooltip and refreshes the carrier without stacking. Native fanout and lifetime settlement remain unmeasured.",
     },
     Hypothesis {
         id: "combat.single_packet_support_v1",
@@ -2817,9 +2819,13 @@ static HYPOTHESES: [Hypothesis; 468] = [
         id: "shinku.passives_and_awakenings_v1",
         description: "Shinku Passive 1 Lone Stride (Breakthrough >= 2) applies BackChargeMul = 1.0 during Charge for living off-field teammates and, when Shinku is the active Charge recipient with 1.0s ICD, emits GE_Player_Shinku_ReactionAOE_Damage across all living dummies at Basic Attack talent + R3 plus a 30s +5% ATK buff stacking up to 10 times; Passive 2 Wrathscale (Breakthrough >= 4) grants +50% UltraSkill DMG vs non-boss targets; Passive 3 Menacing Gaze starts after 2.0s without Shinku attacks, ticks +1 stack/s up to 8 (16 with A4), adds +1 stack on critical dodge, clears off-field unless A3, and fires Watch_Damage (plus A4 WatchEx_Damage at 16 stacks) on the next connected Shinku hit; A5 grants +50% DEF during Surging Crimson and heals 3.0 * BaseATK on Scarlet Descent.",
     },
+    Hypothesis {
+        id: "zero.secondary_actions_v1",
+        description: "Zero's next Normal after a paid successful Critical Dodge is one Cosmos/category-Z Critical Riposte at Normal talent. Jump from ordinary recovery opens one authored plunge; the landing uses the Cosmos/category-X packet at Normal talent times 1 plus the declared height bonus in 0..1. Player inputs, other casts and field exit clear unused opportunities. Both area packets damage and reduce Break on each living in-range dummy. The first positive recipient grants native ChargeAdd and HeterochromeAdd once per cast through the shared ledgers. Rate-one montage coordinates give Riposte impact/recovery at 217569/1026147us and plunge impact/recovery at 66275/216592us after declared airtime. A connected hit by on-field Zero extends local recovery once by 297000us for Riposte or 59400us for plunge. These input windows and hitstop projections are modeled from the source data.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 468] = [
+static PARSE_TABLE: [(&str, HypothesisId); 469] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -4215,6 +4221,10 @@ static PARSE_TABLE: [(&str, HypothesisId); 468] = [
     (
         "zero.ordinary_hit_energy_v1",
         HypothesisId::ZeroOrdinaryHitEnergyV1,
+    ),
+    (
+        "zero.secondary_actions_v1",
+        HypothesisId::ZeroSecondaryActionsV1,
     ),
     ("zero.skill_packets_v1", HypothesisId::ZeroSkillPacketsV1),
     (

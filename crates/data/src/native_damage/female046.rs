@@ -1,7 +1,56 @@
 //! Consumed packet coefficients and metadata; native values in millionths.
 use super::{DamageType, Packet, SourceCategory};
 
+// The normal chain uses these per-contact HeterochromeAdd values in thousandths.
+// Appraise and Engrave has a separate one-shot Cycle grant.
+pub(super) fn cycle_milli(id: &str) -> Option<u64> {
+    Some(match id {
+        "GE_Player_Female046_Melee1_Damage" => 1914,
+        "GE_Player_Female046_Melee2_1_Damage" => 1865,
+        "GE_Player_Female046_Melee2_Damage" => 2157,
+        "GE_Player_Female046_Melee3_Damage" => 3158,
+        "GE_Player_Female046_Melee4_Damage" => 530,
+        "GE_Player_Female046_Melee5_Damage" => 3205,
+        "GE_Player_Female046_Melee6_Damage" => 1282,
+        "GE_Player_Female046_Melee7_Damage" => 8303,
+        "GE_Player_Female046_Melee8_Damage" => 5687,
+        "GE_Player_Female046_PerfectEvadeAttack_Damage" => 6300,
+        "GE_Player_Female046_AirAttack_Damage" => 5400,
+        _ => return None,
+    })
+}
+
 pub(super) const PACKETS: &[Packet] = &[
+    Packet {
+        native_id: "GE_Player_Female046_PerfectEvadeAttack_Damage",
+        ability_id: "GA_Female046_ExtremEvadeAtk",
+        damage_type: DamageType::Cosmos,
+        source_category: SourceCategory::Z,
+        atk: &[
+            1500000, 1620000, 1750000, 1890000, 2041000, 2204000, 2380000, 2571000, 2776000,
+            2999000, 3238000, 3497000, 3777000,
+        ],
+        def: &[],
+        hp: &[],
+        charge: 3800000,
+        unbalance: 2500000,
+        fixed_crit: 0,
+    },
+    Packet {
+        native_id: "GE_Player_Female046_AirAttack_Damage",
+        ability_id: "GA_Female046_Melee",
+        damage_type: DamageType::Cosmos,
+        source_category: SourceCategory::X,
+        atk: &[
+            650000, 702000, 758000, 819000, 884000, 955000, 1031000, 1114000, 1203000, 1299000,
+            1403000, 1516000, 1637000,
+        ],
+        def: &[],
+        hp: &[],
+        charge: 3300000,
+        unbalance: 700000,
+        fixed_crit: 0,
+    },
     Packet {
         native_id: "GE_Player_Female046_Melee1_Damage",
         ability_id: "GA_Female046_Melee",

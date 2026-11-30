@@ -106,6 +106,8 @@ impl RuntimeState {
                 s.normal_started_us = None;
             }
             Self::Zero(s) => {
+                s.riposte_ready = false;
+                s.airborne = false;
                 s.normal_stage = 0;
                 s.normal_started_us = None;
             }

@@ -182,6 +182,32 @@ fn resolve_child_packet(
 }
 
 impl CastContext<'_> {
+    pub(crate) fn set_primary_timing(&mut self, delay: u64, recovery: u64) -> Result<(), String> {
+        let impact = self
+            .time_us
+            .checked_add(delay)
+            .ok_or("primary impact overflow")?;
+        let ready = self
+            .time_us
+            .checked_add(recovery)
+            .ok_or("primary recovery overflow")?;
+        let sequence = self.queue.iter().find(|event| {
+            matches!(&event.data, GameEventData::HitDelivery { command_index, actor_index, target_index, .. }
+                if *command_index == self.command_index && *actor_index == self.actor_index && *target_index == self.target_index)
+        }).ok_or("admitted primary delivery missing")?.seq;
+        let mut events = self.queue.drain().collect::<Vec<_>>();
+        for event in &mut events {
+            if event.seq == sequence {
+                event.time_us = impact;
+                break;
+            }
+        }
+        self.queue.replace(events);
+        self.hit_time_us = impact;
+        self.actor.locked_until_us = ready;
+        Ok(())
+    }
+
     pub(crate) fn scale_primary_coefficient(
         &mut self,
         effect: &str,

@@ -4012,6 +4012,78 @@ impl CharacterKit for ZankouKit {
 
 pub(super) struct ZeroKit;
 impl CharacterKit for ZeroKit {
+    fn resource_admission_failure(
+        &self,
+        request: &GameScenarioRequest,
+        command: usize,
+        actor: &ActorRuntime,
+        _ability: &str,
+        _now: u64,
+    ) -> Option<crate::simulation::rejection::AdmissionFailure> {
+        crate::characters::zero::secondary::plunge_admission_failure(request, command, actor)
+    }
+    fn on_defeat(&self, actor: &mut ActorRuntime) {
+        actor.character.reset_normal_chain();
+    }
+    fn normal_action_override(
+        &self,
+        actor: &ActorRuntime,
+    ) -> Option<crate::runtime_api::NormalActionOverride> {
+        crate::characters::zero::secondary::replacement(actor)
+    }
+    fn critical_dodge_model(&self, _request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
+        Some(crate::characters::zero::secondary::MODEL)
+    }
+    fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
+        ctx.record_hypothesis(crate::characters::zero::secondary::MODEL)?;
+        ctx.actor.character.zero_mut()?.riposte_ready = true;
+        Ok(())
+    }
+    fn validate_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<Option<crate::HypothesisId>, String> {
+        Ok((input == crate::simulation::PlayerInput::Jump)
+            .then_some(crate::characters::zero::secondary::MODEL))
+    }
+    fn on_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        crate::characters::zero::secondary::on_input(actor, input)
+    }
+    fn recovery_lock_override(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        _now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        crate::characters::zero::secondary::jump_recovery(actor, ability)
+    }
+    fn validate_plunge(
+        &self,
+        ctx: &crate::runtime_api::PlungeInputContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::zero::secondary::validate_plunge(ctx)
+    }
+    fn packet_cycle_grant(
+        &self,
+        _request: &GameScenarioRequest,
+        effect: &str,
+    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
+        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+            .map(|raw| {
+                Ok(crate::runtime_api::PacketCycleGrant {
+                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
+                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
+                })
+            })
+            .transpose()
+    }
     fn entry_action(
         &self,
         _request: &GameScenarioRequest,
@@ -4029,11 +4101,15 @@ impl CharacterKit for ZeroKit {
     fn validate_packet_admission(
         &self,
         _config: &GameActorConfig,
-        _actor: &ActorRuntime,
+        actor: &ActorRuntime,
         ability: &str,
         packet_effect: &str,
         _time_us: u64,
     ) -> Result<(), String> {
+        use crate::characters::zero::secondary;
+        if matches!(packet_effect, secondary::RIPOSTE | secondary::PLUNGE) {
+            return secondary::validate_packet(actor, ability, packet_effect);
+        }
         match (ability, packet_effect) {
             ("GA_Female046_Melee", p)
                 if !matches!(
@@ -4094,6 +4170,7 @@ impl CharacterKit for ZeroKit {
         packet: &str,
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
         crate::characters::zero::support::direct_packet_energy(ability, packet)
+            .or_else(|| crate::characters::zero::secondary::energy(ability, packet))
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::zero::skill::on_cast(ctx)

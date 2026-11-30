@@ -373,6 +373,9 @@ pub(crate) fn validate_back_dash_binding(
     config: &GameActorConfig,
 ) -> Result<(), String> {
     let model = match config.character_id.as_str() {
+        "character:1046" if request.combat_stamina.is_some() => {
+            Some(crate::characters::zero::secondary::MODEL)
+        }
         "character:1019" => crate::characters::mint::clock::secondary::validate_input(
             request,
             crate::simulation::PlayerInput::Dash,

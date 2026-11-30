@@ -190,7 +190,8 @@ fn zero_a3_crit_rate_a4_damage_bonus_and_a5_self_atk_buff() {
         hits.iter()
             .map(|hit| hit["rounded_damage"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        vec![440, 549, 550, 29, 29, 29, 29, 976, 927, 400, 92]
+        // Burst has +25% from A4 and another +25% from Anomaly Perception.
+        vec![440, 549, 660, 35, 35, 35, 35, 1172, 1113, 400, 92]
     );
     assert!(
         hits[2..9]
