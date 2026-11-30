@@ -422,7 +422,7 @@ pub struct GameScenarioRequest {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub model_assumptions: BTreeMap<String, String>,
     pub relative_duration_us: u64,
-    /// Time uses the full horizon; victory uses elapsed time to all-target defeat.
+    /// Victory ends on all-target defeat or at the exhausted script's last input boundary.
     #[serde(default, skip_serializing_if = "GameStopPolicy::is_time")]
     pub stop: GameStopPolicy,
     /// Explicit party-wide starting Fons balance. Missing remains distinct from zero.

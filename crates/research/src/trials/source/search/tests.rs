@@ -63,7 +63,7 @@ fn source_search_never_ranks_failed_incomplete_or_budget_stopped_candidates() {
     request.candidates[1].source = source("mint burst;");
     request.candidates[2].source =
         source("mint attack;").replace("duration=10", "duration=10 stop=victory");
-    // A changed stop policy is incompatible, even when its execution would fail.
+    // A changed stop policy is incompatible with the other candidates.
     assert!(
         run(request.clone(), None, 64)
             .unwrap_err()

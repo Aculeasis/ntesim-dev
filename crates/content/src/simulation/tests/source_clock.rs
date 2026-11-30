@@ -57,27 +57,63 @@ fn source_clock_time_and_victory_keep_zero_relative_rate_unavailable_and_replay(
 }
 
 #[test]
-fn source_clock_victory_horizon_and_early_rotation_exhaustion_never_complete() {
-    let result = run("duration=20 stop=victory", 100_000_000, "hotori burst;");
-    assert!(result.report.success && !result.report.execution_completed);
-    assert_eq!(result.report.absolute_elapsed_us, 14_183_333);
-    assert!(
-        result
-            .report
-            .halt_diagnostic
-            .as_ref()
-            .unwrap()
-            .contains("rotation and pending effects ended")
-    );
-    assert!(
-        result
-            .report
-            .halt_diagnostic
-            .as_ref()
-            .unwrap()
-            .contains("limit: 3600 seconds")
-    );
-    assert_native_replay(&result);
+fn source_clock_victory_exhaustion_retains_final_recovery_and_wait() {
+    for (options, rotation, elapsed_us, pending) in [
+        ("duration=1 stop=victory", "hotori burst;", 4_604_238, true),
+        (
+            "stop=victory",
+            "hotori burst; wait_until(16);",
+            16_000_000,
+            false,
+        ),
+    ] {
+        let result = run(options, 100_000_000, rotation);
+        assert!(result.report.success && result.report.execution_completed);
+        assert_eq!(result.report.absolute_elapsed_us, elapsed_us);
+        assert_eq!(result.report.hits_settled, 10);
+        assert!(result.report.final_target_states[0].hp_current > 0);
+        assert_eq!(result.report.pending_events > 0, pending);
+        assert!(result.report.halt_diagnostic.is_none() && result.diagnostic.is_none());
+        assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn source_clock_victory_exhaustion_cuts_off_periodic_damage_after_final_swap() {
+    let source = "options stop=victory crit=fixed;
+        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist=0; active jiuyuan; jiuyuan skill; mint swap;";
+    for (suffix, elapsed_us, last_hit_us) in [
+        ("", 1_200_000, 1_000_000),
+        (" wait_until(2);", 2_000_000, 2_000_000),
+    ] {
+        let result = PreparedSourceScenario::new(
+            &format!("{source}{suffix}"),
+            Default::default(),
+            &Default::default(),
+        )
+        .unwrap()
+        .run(42)
+        .unwrap();
+        assert!(result.report.success && result.report.execution_completed);
+        assert_eq!(result.report.absolute_elapsed_us, elapsed_us);
+        assert_eq!(
+            result.occurrences.last().unwrap().completed_us,
+            Some(elapsed_us)
+        );
+        assert_eq!(result.report.final_buff_state.active_actor_index, 1);
+        assert_eq!(
+            result.report.hit_receipts.last().unwrap().time_us,
+            last_hit_us
+        );
+        assert!(result.report.pending_events > 0);
+        assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn source_clock_victory_horizon_leaves_unfinished_inputs_and_effects_incomplete() {
     for rotation in ["wait(.duration); wait(1);", "wait(.duration + 0.000001);"] {
         let result = run("stop=victory", 100_000_000, rotation);
         assert!(result.report.success && !result.report.execution_completed);
@@ -91,7 +127,7 @@ fn source_clock_victory_horizon_and_early_rotation_exhaustion_never_complete() {
         );
         assert_native_replay(&result);
     }
-    // Native pending events can cross the safety horizon before a cast finishes.
+    // The safety horizon can cut off an input before its cast finishes.
     let result = PreparedSourceScenario::new(
         "options stop=victory; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=100000000 def=0 resist=0; active hotori; hotori burst;",
         Default::default(),
@@ -195,7 +231,7 @@ fn source_clock_exhaustion_drains_burst_and_retains_valid_time_stop_at_boundary(
 }
 
 #[test]
-fn source_clock_victory_requires_every_dummy_and_accepts_exact_horizon_contact() {
+fn source_clock_victory_stops_early_only_when_every_dummy_is_defeated() {
     let base = run("duration=2.316080 stop=victory", 1, "hotori burst;");
     assert!(base.report.success && base.report.execution_completed);
     assert_eq!(base.report.absolute_elapsed_us, 2_316_080);
@@ -208,8 +244,14 @@ fn source_clock_victory_requires_every_dummy_and_accepts_exact_horizon_contact()
             .unwrap()
             .run(42)
             .unwrap();
-        assert!(result.report.success);
-        assert_eq!(result.report.execution_completed, hp == 1);
+        assert!(result.report.success && result.report.execution_completed);
+        assert_eq!(result.report.final_target_states[0].hp_current, 0);
+        if hp == 1 {
+            assert_eq!(result.report.final_target_states[1].hp_current, 0);
+        } else {
+            assert!(result.report.final_target_states[1].hp_current > 0);
+            assert_eq!(result.report.absolute_elapsed_us, 4_604_238);
+        }
         assert_native_replay(&result);
     }
 }

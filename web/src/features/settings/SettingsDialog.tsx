@@ -14,7 +14,7 @@ const fields = [
 const choices: Record<string, [string, string][]> = {
   stop: [
     ['time', 'Time'],
-    ['victory', 'All dummies defeated'],
+    ['victory', 'Victory or end of rotation'],
   ],
 };
 export function SettingsDialog({
@@ -76,9 +76,7 @@ export function SettingsDialog({
           </label>
         ))}
       </div>
-      <p className="chart-note">
-        Duration is optional when stopping after all targets are defeated.
-      </p>
+      <p className="chart-note">Victory mode uses the actual fight length. Duration is optional.</p>
       <p id="settings-error" role="alert">
         {error}
       </p>

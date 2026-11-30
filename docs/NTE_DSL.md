@@ -76,11 +76,11 @@ Periodic `hurt` remains **pending**. Native source supports the owner-specific `
 | Field | Default | Meaning |
 | --- | --- | --- |
 | iteration | 1000 | Positive integer trial count |
-| duration | Required for time mode | Positive real combat-time horizon in seconds; optional victory safety horizon |
+| duration | Required for time mode | Positive real combat-time horizon in seconds for `stop=time` |
 | seed | 42 | Nonnegative exact integer; trial i uses seed+i |
 | mode | research | research or strict evidence policy |
 | crit | fixed | fixed non-critical damage or random research rolls |
-| stop | time | time runs to duration; victory runs until every target is defeated |
+| stop | time | `time` stops at duration or all-target defeat. `victory` stops at all-target defeat or when the rotation ends |
 | start_fons | Explicit when reached by a Fons-dependent model | Nonnegative exact integer party balance, including explicit zero; shared by every reached consumer |
 | stamina_capacity | Explicit profile, no default | Positive account combat-stamina capacity |
 | initial_stamina | Explicit with the profile | Nonnegative starting amount, no greater than capacity |
@@ -107,7 +107,7 @@ packet and role. The [two-cycle source](../examples/nanally-riposte-cycles.nte)
 declares the stamina account and explicit recovery waits. Critical Dodge and
 Riposte do not themselves imply an assumed successful Parry.
 
-In time mode, defeated targets stop receiving damage, without changing the DPS denominator. Victory mode reports elapsed time to victory; duration, if supplied, is a safety horizon and reaching it without victory gives an incomplete result. Script exhaustion keeps pending combat events running, but never invents additional inputs. Strict rejects unaccepted model hypotheses; both evidence modes reject unsupported damage dependencies. Documented irrelevant omissions follow the [DPS scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary); this does not enable currently rejected inputs.
+In victory mode, the simulator finishes successfully when all targets are defeated or when the script reaches its end. The report includes the final action's input window, any final authored wait, and effects that resolve through that endpoint. Add a final `wait` to measure later ticks or delayed hits. A safety limit that cuts off an unfinished input gives an incomplete result. Strict rejects unaccepted model hypotheses; both evidence modes reject unsupported damage dependencies. Documented irrelevant omissions follow the [DPS scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary); this does not enable currently rejected inputs.
 
 The party Fons balance is readable as `.team.fons` when `start_fons` is declared. It is distinct from Chiz's combat Grains and Grain Loans. Combat changes to Fons require an owner-defined rule; no spend/gain is inferred from those combat resources. Missing Fons fails when a reached dependency needs it, rather than silently supplying zero. In victory mode, `.duration` exposes the independent absolute execution safety limit, including its default when no duration is authored. An authored duration does not replace that victory safety limit.
 

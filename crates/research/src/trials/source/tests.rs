@@ -103,7 +103,9 @@ fn batch_keeps_exact_native_seed_trials_and_never_averages_a_failed_prefix() {
     assert_eq!(report.runs.len(), 1);
     assert!(!report.complete && report.mean_damage.is_none());
     for source in [
-        source.replace("duration=10", "duration=1 stop=victory"),
+        source
+            .replace("duration=10", "stop=victory")
+            .replace("mint attack;", "mint attack; wait(.duration + 1);"),
         source.replace("mint attack;", "while 1==1 { let x=1; }"),
     ] {
         let failed = batch(&source, &request).unwrap();

@@ -179,14 +179,16 @@ impl PreparedExecution {
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
     ) -> Result<(), String> {
+        let source_end_us = super::stopping::victory_source_end(request);
         self.process_events_to(
             request,
             limits,
             prepared_packets,
             branches,
             energy_waits,
-            None,
-        )
+            source_end_us,
+        )?;
+        self.finish_event_loop(request, source_end_us)
     }
 
     /// Settle a source continuation's deadline, including all equal-time causal
@@ -350,9 +352,6 @@ impl PreparedExecution {
             if !continuing {
                 break;
             }
-        }
-        if deadline_us.is_none() {
-            self.finish_event_loop(request)?;
         }
         Ok(())
     }
@@ -1417,7 +1416,11 @@ impl PreparedExecution {
         Ok(())
     }
 
-    fn finish_event_loop(&mut self, request: &GameScenarioRequest) -> Result<(), String> {
+    fn finish_event_loop(
+        &mut self,
+        request: &GameScenarioRequest,
+        source_end_us: Option<u64>,
+    ) -> Result<(), String> {
         if let Some(wait) = self.pending_energy_wait.as_ref() {
             self.execution_completed = false;
             if self.halt_diagnostic.is_none() {
@@ -1440,7 +1443,7 @@ impl PreparedExecution {
                     + self.unqueued_energy_waits,
             );
         }
-        self.finish_stop_policy(request)
+        self.finish_stop_policy(request, source_end_us)
     }
 
     pub(super) fn observe_batch(&mut self) -> Result<(), String> {

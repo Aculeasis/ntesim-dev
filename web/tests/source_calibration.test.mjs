@@ -96,6 +96,13 @@ sources.push([
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=1 def=0 resist=0; active mint; mint attack;`,
 ]);
+sources.push([
+  'victory ends at the final swap with periodic damage pending',
+  `options stop=victory crit=fixed;
+jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+target hp=100000000 def=0 resist=0; active jiuyuan; jiuyuan skill; mint swap;`,
+]);
 for (const [fixture, original] of sources) {
   test(`Continuing source native/WASM/Studio Worker calibration: ${fixture}`, async () => {
     const source = engine.editOptions(original, {

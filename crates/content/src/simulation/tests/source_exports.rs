@@ -17,6 +17,7 @@ fn source_export_reconciles_exact_views_and_replays_complete_and_failed_inputs()
         mint add stats atk%=0.5 atk=500;
         target hp=100000000 def=0 resist=0; active mint;
         mint attack:5, skill; wait_until(15); mint attack:5, skill;";
+    let victory = source.replace("duration=25", "stop=victory");
     for (text, limits, complete) in [
         (source.to_string(), ExecutionLimits::default(), true),
         (
@@ -32,8 +33,9 @@ fn source_export_reconciles_exact_views_and_replays_complete_and_failed_inputs()
             },
             false,
         ),
+        (victory.clone(), ExecutionLimits::default(), true),
         (
-            source.replace("duration=25", "duration=25 stop=victory"),
+            format!("{victory} wait(.duration + 1);"),
             ExecutionLimits::default(),
             false,
         ),

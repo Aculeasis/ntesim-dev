@@ -2,10 +2,10 @@ use super::*;
 
 #[test]
 fn game_batch_completion_uses_stop_outcome_instead_of_pending_effect_counts() {
-    for (options, hp, complete) in [
-        ("duration=5", 100_000_000, true),
+    for (options, hp, pending) in [
+        ("duration=5", 100_000_000, false),
         ("duration=5 stop=victory", 1, true),
-        ("duration=5 stop=victory", 100_000_000, false),
+        ("duration=5 stop=victory", 100_000_000, true),
     ] {
         let source = format!(
             "options {options} iteration=1 crit=random;
@@ -29,15 +29,9 @@ fn game_batch_completion_uses_stop_outcome_instead_of_pending_effect_counts() {
             &serde_json::to_vec(&request).unwrap(),
         )
         .unwrap();
-        assert_eq!(batch.complete, complete);
-        assert_eq!(batch.timing_statistics.is_some(), complete);
-        if hp == 1 || !complete {
-            assert!(batch.runs[0].pending_events.unwrap() > 0);
-        } else {
-            // Five relative seconds include the full stop and drain its finite
-            // train. Completion remains valid with no pending work, too.
-            assert_eq!(batch.runs[0].pending_events, Some(0));
-        }
+        assert!(batch.complete);
+        assert!(batch.timing_statistics.is_some());
+        assert_eq!(batch.runs[0].pending_events.unwrap() > 0, pending);
     }
 }
 fn inputs() -> (Vec<u8>, Vec<u8>) {
