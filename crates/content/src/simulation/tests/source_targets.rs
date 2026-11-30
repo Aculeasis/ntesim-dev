@@ -23,8 +23,8 @@ fn source_aim_keeps_edgar_held_skill_single_target_and_native_pulse_times() {
     let source = "options duration=80 crit=random;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         edgar char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        target hp=100000000 def=0 resist=0;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active mint;
         repeat 2 {edgar skill[target=t1,hold=4.9]; wait(25);}";
     let result = run(source);
     assert_eq!(result.request.aim_targets.len(), 2);
@@ -80,8 +80,8 @@ fn source_aim_preserves_ordinary_owner_packet_trains_and_area_counts() {
         let source = format!(
             "options duration=60 crit=random;
             {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            target hp=100000000 def=0 resist=0;
-            target hp=100000000 def=0 resist=0; active {owner};
+            target hp=100000000 def=0 resist%=0;
+            target hp=100000000 def=0 resist%=0; active {owner};
             repeat 2 {{{owner} attack[target=t1]:5; wait(2);}}"
         );
         let aimed = run(&source);
@@ -128,8 +128,8 @@ fn source_aim_is_retained_by_skia_delayed_gnaw_and_its_command_identity() {
     let result = run("options duration=40 crit=random;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         skia char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        target hp=100000000 def=0 resist=0;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active mint;
         repeat 2 {skia skill[target=t1]; wait(13);}");
     let shadows: Vec<_> = result
         .report
@@ -151,8 +151,8 @@ fn source_target_identifiers_are_static_typed_and_have_exact_utf16_diagnostics()
     for target in ["t2", "t01", "t", "mint", "1", "\"t1\"", "t0+1"] {
         let source = format!(
             "# 🐦\noptions duration=10 crit=random; mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            target hp=100000000 def=0 resist=0;
-            target hp=100000000 def=0 resist=0; active mint;
+            target hp=100000000 def=0 resist%=0;
+            target hp=100000000 def=0 resist%=0; active mint;
             if 0 {{mint attack[target={target}];}}"
         );
         let response = compile_response(&SourceRequest {
@@ -185,7 +185,7 @@ fn source_aim_preserves_iroi_twenty_target_cap_and_autonomous_pulse_selection() 
         "options duration=20 crit=random;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_moon=32;
         {} active iroi; iroi burst[target=t20];",
-        "target hp=100000000 def=0 resist=0;".repeat(21)
+        "target hp=100000000 def=0 resist%=0;".repeat(21)
     );
     let result = run(&source);
     let recipients = |packet: &str| {
@@ -249,8 +249,8 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
             "options duration=50 crit=random;
             {old} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
             {new} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-            target hp=100000000 def=0 resist=0;
-            target hp=100000000 def=0 resist=0; active {old};
+            target hp=100000000 def=0 resist%=0;
+            target hp=100000000 def=0 resist%=0; active {old};
             {new} swap[target=t1]; {new} attack[target=t1]; wait(16);
             {old} swap[target=t1]; {old} attack[target=t1]; wait(16);"
         );
@@ -324,8 +324,8 @@ fn source_targeted_switch_admits_blackbird_support_when_only_aimed_dummy_is_aliv
     let result = run("options duration=20 crit=random;
         lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        target hp=1 def=0 resist=0;
-        target hp=100000000 def=0 resist=0; active lacrimosa;
+        target hp=1 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active lacrimosa;
         lacrimosa attack;
         if .blackbird.support.ready {let assertion_failure=1/0;}
         blackbird swap[target=t1]; wait(12);");
@@ -363,8 +363,8 @@ fn source_switch_aim_keeps_overlapping_remora_removal_callbacks_per_target() {
         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         chaos char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_crime=0;
-        target hp=100000000 def=0 resist=0;
-        target hp=100000000 def=0 resist=0; active hotori;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active hotori;
         hathor swap[target=t0]; wait(5);
         hotori swap[target=t1]; wait(13);");
     let applications: Vec<_> = result
@@ -393,7 +393,7 @@ fn source_switch_aim_keeps_overlapping_remora_removal_callbacks_per_target() {
 fn stop_time_halts_with_success_on_target_defeat() {
     let result = run("options duration=120 stop=time crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=10 def=0 resist=0; active mint;
+        target hp=10 def=0 resist%=0; active mint;
         while .time + 5 < .duration {
             mint attack;
         }
@@ -407,7 +407,7 @@ fn stop_time_halts_with_success_on_target_defeat() {
 fn stop_victory_ignores_duration_and_runs_until_all_targets_defeated() {
     let result = run("options duration=1 stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=1000 def=0 resist=0; active mint;
+        target hp=1000 def=0 resist%=0; active mint;
         while 1 {
             mint attack;
         }");
@@ -419,7 +419,7 @@ fn stop_victory_ignores_duration_and_runs_until_all_targets_defeated() {
 fn stop_victory_without_duration_allows_evaluating_duration_field() {
     let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=1000 def=0 resist=0; active mint;
+        target hp=1000 def=0 resist%=0; active mint;
         while .time < .duration {
             mint attack;
         }");

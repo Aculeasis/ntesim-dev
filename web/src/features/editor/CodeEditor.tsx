@@ -10,7 +10,6 @@ import type { DisplayConfig } from '../../domain/contracts/display';
 import type { SourceLocation } from '../../domain/contracts/script';
 import { highlightTokens } from './highlight';
 export interface EditorHandle {
-  insert: (text: string) => void;
   reveal: (location: SourceLocation) => void;
 }
 
@@ -43,7 +42,6 @@ export const CodeEditor = forwardRef<
     updateCursor();
   };
   useImperativeHandle(handle, () => ({
-    insert,
     reveal: (location) => {
       const area = input.current!;
       const [start, end] = textareaRange(source, location);

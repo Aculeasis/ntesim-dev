@@ -95,7 +95,7 @@ try {
   const supportSource = `options duration=20 iteration=1 crit=fixed;
     daffodil char lvl=80/80 awakening=0 talent=1,2,3 qte=8 start_energy=120;
     fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-    target hp=100000000 def=0 resist=0; active daffodil;
+    target hp=100000000 def=0 resist%=0; active daffodil;
     daffodil burst; fadia swap; wait(1); daffodil swap;`;
   const missingSupportLevel = await request({
     id: 110,
@@ -155,7 +155,7 @@ try {
   }
   const compiled = direct.compileScript(source);
   const reportSource =
-    'options duration=3 iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint; mint attack; wait(1);';
+    'options duration=3 iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
   const artifact = direct.compileSource(reportSource).compiled;
   const execution = direct.runSourceSample({ compiled: artifact, seed: 42 });
   const exported = await request({

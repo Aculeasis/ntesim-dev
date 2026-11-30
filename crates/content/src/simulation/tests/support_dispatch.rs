@@ -122,7 +122,7 @@ fn ordinary_switch_does_not_start_haniel_hathor_or_edgar_attacks() {
             "options duration=2 crit=fixed;
              mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
              {owner} char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-             target hp=100000 def=0 resist=0;
+             target hp=100000 def=0 resist%=0;
              active mint; {owner} swap; mint swap;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
@@ -162,7 +162,7 @@ fn implicit_source_switch_admits_qualified_support_before_the_requested_attack()
         "options duration=2;
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
          sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         target hp=100000000 def=0 resist=0;
+         target hp=100000000 def=0 resist%=0;
          active mint; sakiri attack;",
         Default::default(),
     )
@@ -201,11 +201,11 @@ fn lacrimosa_a6_allows_a_free_reaction_and_preserves_standard_paid_support() {
         lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1;
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={initial_cycle};
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
         active lacrimosa;
         lacrimosa skill; wait_until(0.9);
         sakiri swap; wait(0.1); lacrimosa swap;
-        if .sakiri.resources.cycle!={initial_cycle} {{let error=1/0;}}
+        if .sakiri.res.cycle!={initial_cycle} {{let error=1/0;}}
         wait(0.7);
         sakiri swap; wait(0.1); lacrimosa swap; wait(0.7);
         aurelia swap; wait(0.1); lacrimosa swap;"
@@ -242,7 +242,7 @@ fn lacrimosa_a6_entry_window_expires_at_five_seconds() {
             "options duration=8;
             lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1;
             sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={cycle};
-            target hp=100000000 def=0 resist=0; active lacrimosa;
+            target hp=100000000 def=0 resist%=0; active lacrimosa;
             lacrimosa skill; wait_until(0.9); sakiri swap;
             wait_until({when}); lacrimosa swap;"
         );
@@ -275,7 +275,7 @@ fn lacrimosa_a6_free_nova_can_trigger_discord_against_live_scorch() {
         lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1;
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active sakiri;
+        target hp=100000000 def=0 resist%=0; active sakiri;
         lacrimosa swap; lacrimosa skill; aurelia swap; wait(0.1); lacrimosa swap;";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
@@ -308,7 +308,7 @@ fn iroi_support_damage_cap_and_heal_share_qte_level_but_use_separate_events() {
         zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100 start_hp%=0.5;
         iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=8 start_hp%=0.5;
         {} active zero; iroi swap[target=t12];",
-        "target hp=100000000 def=0 resist=0;".repeat(13)
+        "target hp=100000000 def=0 resist%=0;".repeat(13)
     );
     let result = crate::simulation::PreparedSourceScenario::new(
         &source,

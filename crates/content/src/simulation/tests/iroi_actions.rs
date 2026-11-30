@@ -814,9 +814,9 @@ fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_jso
 #[test]
 fn iroi_riposte_from_critical_dodge_consumed_once_and_grants_energy_and_moon() {
     let source = r#"
-options iteration=1 duration=8 crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency=1 stamina_recovery_rate=0;
+options iteration=1 duration=8 crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
 iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active iroi;
 
 iroi dash[critical=true]; wait(0.4); iroi attack;
@@ -1011,7 +1011,7 @@ fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
         hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active hathor;
+        target hp=100000000 def=0 resist%=0; active hathor;
         shinku swap; iroi swap; wait_until(14);";
     let result = PreparedSourceScenario::new(script, Default::default(), &Default::default())
         .unwrap()

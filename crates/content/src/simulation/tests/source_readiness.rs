@@ -3,7 +3,7 @@ use crate::simulation::{GameActionCommand, PreparedSourceScenario, SourceScenari
 const PREFIX: &str = "options duration=10 crit=random;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
     zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-    target hp=100000000 def=0 resist=0; active mint;";
+    target hp=100000000 def=0 resist%=0; active mint;";
 
 fn run(source: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(source, Default::default(), &Default::default())
@@ -44,7 +44,7 @@ fn source_hotori_readiness_uses_exact_owner_resource_prerequisites_off_field() {
     let result = run("options duration=22 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0; active mint;
         if .hotori.skill.ready || .hotori.burst.ready {let assertion_failure=1/0;}
         wait_until(10);
         if .hotori.skill.ready {let assertion_failure=1/0;}
@@ -122,7 +122,7 @@ fn source_initial_readiness_agrees_with_native_admission_for_all_released_owners
             let source = format!(
                 "options duration=30 crit=fixed;
                 {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-                target hp=100000000 def=0 resist=0; active {name};
+                target hp=100000000 def=0 resist%=0; active {name};
                 if 0 {{{name} {action};}}
                 wait(.{name}.{action}.ready/1000000);"
             );
@@ -184,8 +184,8 @@ fn source_support_readiness_matches_the_actual_entry_for_all_released_owners() {
             "options duration=30 crit=fixed;
             {old} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=8;
-            target hp=100000000 def=0 resist=0 original_atk=1000;
-            target hp=100000000 def=0 resist=0 original_atk=1000; active {old};
+            target hp=100000000 def=0 resist%=0 original_atk=1000;
+            target hp=100000000 def=0 resist%=0 original_atk=1000; active {old};
             wait(.{name}.support.ready/1000000);
             {name} swap[target=t1];"
         );
@@ -238,7 +238,7 @@ fn source_support_readiness_matches_the_actual_entry_for_all_released_owners() {
 fn readiness_keeps_native_packet_mode_guards_without_recovery_or_field_mutation() {
     let source = "options duration=1 crit=fixed;
         fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active fadia;
+        target hp=100000000 def=0 resist%=0; active fadia;
         if 0 {fadia skill;}";
     let initial = run(source);
     let mut state = crate::simulation::state::GameSimulatorState::new(&initial.request);
@@ -278,7 +278,7 @@ fn source_fadia_skill_and_chiz_burst_initialize_their_existing_owner_dependencie
         let result = run(&format!(
             "options duration=30 crit=fixed;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active {name};
+            target hp=100000000 def=0 resist%=0; active {name};
             if .{name}.{action}.ready {{{name} {action};}} else {{let assertion_failure=1/0;}}"
         ));
         assert!(

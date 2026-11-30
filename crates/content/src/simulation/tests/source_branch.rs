@@ -2,9 +2,9 @@ use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
 
 const PREFIX: &str =
     "options duration=30 crit=random seed=42 stamina_capacity=100 initial_stamina=100
-    stamina_use_efficiency=1 stamina_recovery_rate=0;
+    stamina_use_efficiency%=1 stamina_recovery_rate=0;
     hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-    target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0; active hathor;";
+    target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active hathor;";
 
 fn run(source: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(source, Default::default(), &Default::default())
@@ -26,7 +26,7 @@ fn source_hathor_branch_keeps_launchable_and_fallback_routes_across_continuing_c
     let source = format!(
         "{PREFIX} repeat 2 {{
         hathor attack[hold=1.5,launchable=true,landing=2];
-        hathor attack[landing=3,launchable=0,height_bonus=0.5,hold=1.5];
+        hathor attack[landing=3,launchable=0,height_bonus%=0.5,hold=1.5];
         wait(1);
     }} if .team.stamina!=60 {{let assertion_failure=1/0;}}"
     );
@@ -118,7 +118,7 @@ fn source_branch_shape_types_and_owner_gate_keep_rejected_commands_bound() {
         ("hold=1.5,landing=0,launchable=true", "must be positive"),
         ("hold=1.5,landing=2,launchable=0.5", "true or false"),
         (
-            "hold=1.5,landing=2,launchable=true,height_bonus=2",
+            "hold=1.5,landing=2,launchable=true,height_bonus%=2",
             "within0..1",
         ),
     ] {
@@ -162,7 +162,7 @@ fn source_hathor_native_held_skill_preserves_both_complete_finite_cycles() {
     let result = run(&format!(
         "{PREFIX} for let i=0; i<2; i=i+1 {{
         wait_until(i*17); hathor skill[hold=5];
-        if .hathor.resources.power {{let assertion_failure=1/0;}}
+        if .hathor.res.power {{let assertion_failure=1/0;}}
     }}"
     ));
     completed(&result);

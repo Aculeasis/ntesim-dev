@@ -1,75 +1,39 @@
 # NTE DSL syntax
 
-The script declares builds and targets, executes a rotation and measures combat damage. Fields and behavior marked **pending** define the accepted implementation contract, not current runtime support. Native `run-script` and the Rust/WASM `run_script` API interpret exact expressions and control flow separately for each trial on the combat clock. Native `compile-script`/WASM `compile_source` retain executable live source; Studio Run and seed selection use that same live executor; `compile_script` is the explicit scheduled API for structured-scenario consumers. See [native source execution](../presets/native/README.md). Unsupported requested inputs fail explicitly until their owning adapter exists.
+A script defines a party, dummy targets and a rotation. Studio Run and the
+native CLI execute the same source separately for each trial.
 
-Contemplative Cat reads one explicit party balance declared as `options start_fons=250000;`. The value is available as `.team.fons` and is compiled into the shared native scenario request. It is static for the run; no combat gain or spend is inferred. An absent value is allowed until a reached Contemplative Cat passive needs it, when execution fails with the owning diagnostic. Chiz Grains and Grain Loans remain separate resources.
+## Quick start
 
-Rust [script inspection](../openspec/specs/script-inspection/reference.md) returns the complete party with canonical IDs, exact static stats and initial resources without executing rotation instructions. Compiler diagnostics expose typed codes, one-based line/column and UTF-16 offset/length. Native CLI/live execution is completed in native workflow; full Studio integration follows in final browser integration.
+```text
+options duration=5 iteration=1;
 
-## Grammar
+shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+shinku add stats atk%=0.2 cr%=0.3;
+target hp=10000000 def=1080 resist%=0.2;
+active shinku;
 
-EBNF: brackets mean optional, braces mean repetition, quoted tokens are literal.
-
-```ebnf
-script       = options { declaration | constant } { statement } ;
-options      = "options" pair { pair } ";" ;
-declaration  = character | weapon | cartridge | stats | target | active | hurt | incoming ;
-character    = name "char" character_field { character_field }
-               [ "+params=[" pair { "," pair } "]" ] ";" ;
-character_field = "lvl=" level | "awakening=" awakening | "talent=" triple | "qte=" expression ;
-awakening    = integer | "[" [ integer { "," integer } ] "]" ;
-weapon       = name "add" "weapon=" name pair { pair } ";" ;
-cartridge    = name "add" "cartridge=" name "count=" integer ";" ;
-stats        = name "add" "stats" pair { pair } ";" ;
-target       = "target" pair { pair } ";" ;
-active       = "active" name ";" ;
-hurt         = "hurt" "every" pair { pair } ";" ;
-incoming     = "incoming" name pair { pair } ";" ;
-pair         = identifier [ "%" ] "=" value ;
-value        = expression | name | level | triple | range | boolean ;
-level        = integer "/" integer ;
-triple       = expression "," expression "," expression ;
-range        = expression "," expression ;
-boolean      = "true" | "false" ;
-statement    = action_list | variable | constant | assignment | call ";"
-             | conditional | while_loop | for_loop | repeat_loop
-             | "break;" | "continue;" ;
-action_list  = name action { "," action } ";" ;
-action       = ( "attack" | "skill" | "burst" | "swap" | "special"
-               | "dash" | "arc" | "plunge" | "jump" )
-               [ "[" pair { "," pair } "]" ] [ ":" integer ] ;
-variable     = "let" identifier "=" expression ";" ;
-constant     = "const" identifier "=" expression ";" ;
-assignment   = identifier "=" expression ";" ;
-block        = "{" { statement } "}" ;
-conditional  = "if" expression block { "else if" expression block } [ "else" block ] ;
-while_loop   = "while" expression block ;
-for_loop     = "for let" identifier "=" expression ";" expression ";"
-               identifier "=" expression block ;
-repeat_loop  = "repeat" expression block ;
-expression   = logical_or ;
-logical_or   = logical_and { "||" logical_and } ;
-logical_and  = equality { "&&" equality } ;
-equality     = comparison { ( "==" | "!=" ) comparison } ;
-comparison   = sum { ( "<" | "<=" | ">" | ">=" ) sum } ;
-sum          = product { ( "+" | "-" ) product } ;
-product      = unary { ( "*" | "/" | "%" ) unary } ;
-unary        = ( "+" | "-" | "!" ) unary | primary ;
-primary      = number | time_literal | identifier | field | call | "(" expression ")" ;
-field        = "." identifier { "." identifier } ;
-call         = identifier "(" [ expression { "," expression } ] ")" ;
-time_literal = number ( "s" | "ms" | "us" ) ;
-number       = integer [ "." digit { digit } ] ;
-integer      = digit { digit } ;
-identifier   = ( letter | "_" ) { letter | digit | "_" } ;
-name         = identifier ;
-letter       = "A".."Z" | "a".."z" ;
-digit        = "0".."9" ;
+set shinku.res.cycle = 100;
+if .shinku.res.cycle == 100 {
+    shinku attack;
+}
 ```
 
-Configuration precedes rotation and cannot occur inside blocks. Fields may appear in any order. One options declaration and one active declaration are required. Keywords are lowercase; catalog names and documented aliases are used without quotes. LF/CRLF and whitespace are equivalent. # and // begin line comments. Unknown names, fields and duplicate keys fail. Engine paths, JSON objects, ability/effect IDs and user functions are outside the language.
+1. Start with `options`. Declare [characters and equipment](#characters-and-equipment),
+   [targets](#targets) and one `active` character before the rotation.
+2. Use lowercase catalog identifiers, such as `akane`, `elyms`, `fork_door`
+   and `streetboxer`. Enter them as written, without quotes.
+3. Put `%` at the end of a percentage key. `resist%=0.2` sets 20% resistance,
+   while `atk%=0.2` adds 20 percentage points and `atk=200` adds 200 flat ATK.
+4. Start a live read with a dot, as in `.shinku.res.cycle`. For writable paths,
+   use `set` and omit the leading dot. See [Set statements](#set-statements)
+   and [Live fields](#live-fields).
 
-Periodic `hurt` remains **pending**. Native source supports the owner-specific `parry` flag below. Fixed `incoming` and the documented live fields below are supported. `jump` and `plunge` execute for Baicang, Blackbird, Chaos, Chiz, Daffodil, Edgar, Fadia, Haniel, Hathor, Nanally and Zankou with the explicit airborne profile below; other owners remain pending. Boolean literals belong to typed flag parameters; numeric variables and logical query results retain numeric semantics. Documented flags also accept exact numeric0/1. Catalog names, target names and recipients resolve according to their parameter type, not as numeric variables. Two-value ranges are only accepted by scenario fields documenting them.
+The [rotation reference](#rotation) lists actions and parameters.
+[Expressions and control flow](#expressions-and-control-flow) covers variables
+and loops. Whitespace is flexible, and `#` and `//` begin line comments. Unknown
+names, fields and duplicate keys raise diagnostics. Features marked **pending**
+are planned.
 
 ## Options
 
@@ -78,17 +42,16 @@ Periodic `hurt` remains **pending**. Native source supports the owner-specific `
 | iteration | 1000 | Positive integer trial count |
 | duration | Required for time mode | Positive real combat-time horizon in seconds for `stop=time` |
 | seed | 42 | Nonnegative exact integer; trial i uses seed+i |
-| mode | research | research or strict evidence policy |
-| crit | fixed | fixed non-critical damage or random research rolls |
+| crit | random | `random` rolls critical hits for eligible damage. `fixed` disables those rolls. |
 | stop | time | `time` stops at duration or all-target defeat. `victory` stops at all-target defeat or when the rotation ends |
 | start_fons | Explicit when reached by a Fons-dependent model | Nonnegative exact integer party balance, including explicit zero; shared by every reached consumer |
 | stamina_capacity | Explicit profile, no default | Positive account combat-stamina capacity |
 | initial_stamina | Explicit with the profile | Nonnegative starting amount, no greater than capacity |
-| stamina_use_efficiency | Explicit with the profile | Positive multiplier of the source action cost |
+| stamina_use_efficiency% | Explicit with the profile | Positive multiplier of the source action cost |
 | stamina_recovery_rate | Explicit with the profile | Nonnegative units recovered per real second; explicit zero is valid |
 
 Supply all four stamina fields together. The optional `combat.stamina_v1`
-model makes `dash` spend `15*stamina_use_efficiency` from one party account pool,
+model makes `dash` spend 15 times the declared `stamina_use_efficiency%` fraction (15 at `1.0`) from one party account pool,
 with a 0.9-second actor dodge cooldown and existing modeled 0.5-second recovery.
 Each accepted spend refreshes a two-second recovery pause. Recovery integrates
 exactly on the combat clock, continues off field and clamps to capacity;
@@ -107,11 +70,18 @@ packet and role. The [two-cycle source](../examples/nanally-riposte-cycles.nte)
 declares the stamina account and explicit recovery waits. Critical Dodge and
 Riposte do not themselves imply an assumed successful Parry.
 
-In victory mode, the simulator finishes successfully when all targets are defeated or when the script reaches its end. The report includes the final action's input window, any final authored wait, and effects that resolve through that endpoint. Add a final `wait` to measure later ticks or delayed hits. A safety limit that cuts off an unfinished input gives an incomplete result. Strict rejects unaccepted model hypotheses; both evidence modes reject unsupported damage dependencies. Documented irrelevant omissions follow the [DPS scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary); this does not enable currently rejected inputs.
+With `stop=victory`, the simulator finishes successfully when all targets are defeated or when the script reaches its end. The report includes the final action's input window, any final authored wait, and effects that resolve through that endpoint. Add a final `wait` to measure later ticks or delayed hits. A safety limit that cuts off an unfinished input gives an incomplete result. The simulator rejects unsupported damage dependencies. Documented irrelevant omissions follow the [DPS scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary).
 
 The party Fons balance is readable as `.team.fons` when `start_fons` is declared. It is distinct from Chiz's combat Grains and Grain Loans. Combat changes to Fons require an owner-defined rule; no spend/gain is inferred from those combat resources. Missing Fons fails when a reached dependency needs it, rather than silently supplying zero. In victory mode, `.duration` exposes the independent absolute execution safety limit, including its default when no duration is authored. An authored duration does not replace that victory safety limit.
 
 ## Characters and equipment
+
+Each catalog entry has one case-sensitive script identifier. Characters use their
+lowercase slug (`akane`, `elyms`). Weapons use their lowercase catalog ID after
+`weapon:` (`fork_door`), and cartridges use their lowercase title with spaces
+and punctuation removed (`streetboxer`). Studio's snippet picker shows the
+identifier for each entry. See the [Studio catalog](../web/src/generated/catalog.json)
+for the character slugs, weapon IDs and cartridge titles.
 
 | Declaration / field | Meaning |
 | --- | --- |
@@ -134,7 +104,7 @@ Optional character +params initial state:
 | --- | --- | --- |
 | start_hp | Full HP | Positive and at most projected max HP |
 | start_hp% | Full HP | Fraction in (0,1]; mutually exclusive with start_hp; exact decimal conversion then floor against projected max HP |
-| start_energy | Full energy | 0 through model-derived capacity |
+| start_energy | Full energy | Whole units from 0 through the model-derived capacity. Shinku's Defiant Spirit capacity is 60. |
 | start_cycle | 0 | 0 through the nominal 100 Esper Cycle capacity; spent by qualified adjacent-element switches |
 | start_timepiece | 0 for Hotori | Exact Timepiece units in 0..120; Hotori only, separate from Ultimate energy |
 | start_grains, start_loans | 0 before combat-entry grants | Chiz exact savings/drawn principal within level/A1 capacities; separate from Fons |
@@ -146,7 +116,7 @@ Optional character +params initial state:
 | start_bullets | 0 | Jiuyuan integer PowerBullets in 0..6; independent of energy/Cycle, preserved on switch and cleared on death |
 | start_resonance | 0 | Daffodil integer Resonance in 0..2; persistent Support pool, without self Eyes or Phantom Step grants |
 | start_string_energy | 0 | Akane Rin integer String Energy in 0..30 (R3 raises battle-entry floor to 30) |
-| start_energy | char `0`, Shinku `60` | Initial Ultimate Energy (`0..capacity`, Shinku `0..60` Defiant Spirit) |
+| start_skill_stocks | 3 for Chiz | Whole pressed Skill stocks in 0..3 |
 | start_<resource> (**other owners pending**) | Owner-defined starting value | Document each resource name, capacity and default in its character model |
 
 `start_hp%` keeps its evaluated expression as an exact ratio and floors the product with final projected integer Max HP once. For example, `start_hp%=0.58` with 100 final Max HP starts at 58 HP. A positive fraction that floors to zero is rejected. Equipment and additive HP contributions are included before this conversion.
@@ -155,17 +125,19 @@ The shared Rust compiler parses decimal and time literals as bounded exact ratio
 
 ## Additional stats
 
-Repeated add stats rows sum contributions. Omitted keys contribute zero. Already derived character, weapon, set and specialization contributions are not added again. Values are nonnegative finite numbers; ratios are fractions.
+Repeated `add stats` rows sum contributions. Omitted keys contribute zero.
+Values are nonnegative. Percentage keys use exact fractions, so `cr%=0.3`
+adds 30 percentage points to critical rate. Flat additions use the stat's units.
 
 | Keys | Meaning |
 | --- | --- |
 | hp, atk, def | Flat additions |
 | hp%, atk%, def% | Percentage additions; base × (1 + percentage sum) + flat sum |
-| cr, cd | Critical rate and critical damage bonus additions |
+| cr%, cd% | Critical rate and critical damage bonus additions |
 | dmg% | General damage bonus, applicable to eligible damage of any element |
 | anima%, chaos%, cosmos%, incantation%, lakshana%, psyche% | Bonus for damage of that element |
 | ci, bi | Flat Cycle Intensity and Break Intensity points; repeated additions sum exactly |
-| ce | Nonnegative additive contribution to the native Charge Efficiency multiplier; ce=0.12 adds 0.12. Applies to implemented numeric grants that support efficiency, with fractional carry. Ordinary hit generation executes for supported owner branches; enhanced forms, summons and reaction grants remain incomplete. |
+| ce% | Nonnegative additive contribution to the native Charge Efficiency multiplier; ce%=0.12 adds 0.12. Applies to implemented numeric grants that support efficiency, with fractional carry. Ordinary hit generation executes for supported owner branches; enhanced forms, summons and reaction grants remain incomplete. |
 | heal% | Outgoing healing bonus for Edgar Ultimate, Be Happy and Nacupeda healing callbacks |
 | mental% | Additive bonus for eligible Mental damage; distinct from Psyche |
 | shield% | Additive outgoing ShieldEfficiency contribution at shield grant; not incoming absorption or a capacity override |
@@ -181,7 +153,7 @@ General and all six elemental bonuses retain separate native identities. At deli
 
 ## Targets
 
-Targets receive t0, t1, etc. in declaration order. Manual targets require hp, def and resist.
+Targets receive t0, t1, etc. in declaration order. Manual targets require `hp`, `def` and `resist%`.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
@@ -191,15 +163,15 @@ Targets receive t0, t1, etc. in declaration order. Manual targets require hp, de
 | base_def | def | Optional nonnegative integer base DEF for base-scaled target debuffs |
 | original_atk | omitted | Optional nonnegative integer initial dummy ATK, required by reached Haniel B2 Nova extraction; no incoming damage is inferred |
 | control_immune | false (scenario assumption) | Explicit boolean dummy immunity to modeled owner control, independent of `boss` |
-| resist | Required | Common resistance ratio |
+| resist% | Required | Common resistance ratio |
 | boss | false (scenario runner default) | Explicit `true`/`false` Boss assumption for this target; omission means false only in the runner, not native non-Boss classification |
 | lvl | Model-dependent | Level required by level-dependent mechanics |
-| anima, chaos, cosmos, incantation, lakshana, psyche | resist | Optional element-specific resistance overrides; omitted elements use `resist` |
+| anima%, chaos%, cosmos%, incantation%, lakshana%, psyche% | resist% | Optional element-specific resistance overrides. Omitted elements use `resist%`. |
 | break_gauge, max_break_gauge | None | Explicit exact current/maximum Break gauge; require both plus `broken_duration`, with positive maximum and current in `[0, maximum]` |
 | broken_duration | None | Positive Broken duration in seconds, exactly representable in whole microseconds; required with the two gauge fields |
-| discord_fraction | None | Explicit fraction in `(0,1]` of original capacity removed by a reached Scorch/Nova overlap; requires the complete Break profile and is mandatory when that breakable scenario reaches Discord |
+| discord_fraction% | None | Explicit fraction in `(0,1]` of original capacity removed by a reached Scorch/Nova overlap; requires the complete Break profile and is mandatory when that breakable scenario reaches Discord |
 
-For example, `target hp=10000000 def=1080 resist=0.2 break_gauge=1/3 max_break_gauge=2/3 broken_duration=3;` supplies the bounded [content Break model](mechanics/shared/content-break-model.md). Omission keeps the dummy without a modeled gauge. A partial profile rejects. Targets have no native identity, pack or profile lookup; all stats and assumptions are explicit script inputs. For `target hp=10000000 def=1500 base_def=1000 resist=0 control_immune=false;`, a successful modeled Sakiri Suppress can apply its 10% base-DEF reduction, leaving 1400 DEF. Control does not add movement or target AI; immunity prevents successful-control receipts and their conditional effects.
+For example, `target hp=10000000 def=1080 resist%=0.2 break_gauge=1/3 max_break_gauge=2/3 broken_duration=3;` supplies the bounded [content Break model](mechanics/shared/content-break-model.md). Omission keeps the dummy without a modeled gauge. A partial profile rejects. Targets have no native identity, pack or profile lookup; all stats and assumptions are explicit script inputs. For `target hp=10000000 def=1500 base_def=1000 resist%=0 control_immune=false;`, a successful modeled Sakiri Suppress can apply its 10% base-DEF reduction, leaving 1400 DEF. Control does not add movement or target AI; immunity prevents successful-control receipts and their conditional effects.
 
 
 
@@ -214,7 +186,7 @@ For example, `target hp=10000000 def=1080 resist=0.2 break_gauge=1/3 max_break_g
 | character special | Press the special/Aim button (G); the character model owns its effect |
 | character arc | Activate the equipped weapon's supported Arc (Silent Garden, Eclipse, Justice Executioner or Black Tome); the Rust owner supplies costs, cooldown, packets or field lifecycle |
 | character dash | Dash input with the modeled 500ms research recovery; `dash[critical=true]` explicitly assumes Critical Dodge success for reached owner effects |
-| character plunge | Supported owners listed above require explicit `airtime` and `height_bonus`; other owners remain unsupported |
+| character plunge | Owners with a plunge model require explicit `airtime` and `height_bonus%`; other owners remain unsupported |
 | character jump | Native grounded Jump/cancel for Akane Rin, Baicang, Blackbird, Chaos, Chiz, Daffodil, Edgar, Elyms, Fadia, Haniel, Hathor, Nanally and Zankou; requires the owner's current input gate and preserves costs/pending effects |
 
 Comma-separated actions run left to right. :N repeats an input N times; N is a positive integer literal. attack:5 is five consecutive attack inputs; the character model handles the chain. An off-field action implicitly swaps first. Initial active selects a character without a swap event. Native models own costs, cooldowns, recovery and all resulting damage/effects.
@@ -254,12 +226,12 @@ Action parameters (owner support is required):
 | --- | --- |
 | target=tN | Select the aim target, default t0; modeled area hits still cover eligible targets |
 | window=attack/hold/jump/dash/skill | Static input-kind identifier on attack/skill/burst/dash/plunge. Yield the producer at its native input gate; omission uses full recovery. This neither cancels the producer nor admits the following input |
-| plunge[airtime=expression,height_bonus=expression] | Supported owners: positive time in seconds to landing and exact dimensionless height bonus in0..1; both required. Mint additionally requires a new admitted `jump` before each flight. No geometry or guessed jump velocity is supplied |
+| plunge[airtime=expression,height_bonus%=expression] | Supported owners: positive time in seconds to landing and exact height bonus from 0 to 1; both required. Mint additionally requires a new admitted `jump` before each flight. No geometry or guessed jump velocity is supplied |
 | hold=expression | Exact nonnegative hold/channel duration in seconds on an ability or owner-supported entry switch; `hold=1.2s` is a duration, not a flag, stage or frame count. Omission/zero is tap where supported; the owner validates duration bounds and derives stages, costs, hits and cooldown. Native live execution retains the typed duration on each actual command and observes owner recovery. Nanally's continuous held Normal is covered; unsupported reached owner bindings diagnose |
 | moving=expression | Movement intent for a held ability, requiring an explicit `hold`; boolean or exact0/1. Native owner admission selects the branch and checks its prerequisites. This does not model distance or geometry |
 | approach=expression | Mint `attack` only: boolean or exact0/1. True selects the native approach prefix in place of Normal1 and advances to2. False/omission uses the current grounded chain or pending entry prefix; no movement distance is inferred |
 | stocks=expression | Whole per-input reservation for an explicit `hold`; Chiz's native held Skill accepts2 or3. Omission keeps her native two-stock route. This reserves existing stocks and does not set/refill the initial pool |
-| launchable=expression,landing=expression[,height_bonus=expression] | Hathor held `attack` or explicit entry `swap`; requires `hold` and both choices. `launchable` is boolean/exact0 or1; `landing` is positive real seconds from admission. Height bonus defaults to0 and accepts0..1 for the nonlaunchable falling route. These explicit dummy assumptions do not imply geometry or motion |
+| launchable=expression,landing=expression[,height_bonus%=expression] | Hathor held `attack` or explicit entry `swap`; requires `hold` and both choices. `launchable` is boolean/exact0 or1; `landing` is positive real seconds from admission. Height bonus defaults to0 and accepts0..1 for the nonlaunchable falling route. These explicit dummy assumptions do not imply geometry or motion |
 | parry=expression | Assume success after an eligible admitted input: paid `dash` for Blackbird/Hathor/Haniel/Mint, or a distinct charge-backed Daffodil `swap`. Omission/false adds no parry assumption |
 | dash[back=expression] | Explicit Back Dodge when true, Front Dodge when false; omission preserves native Front. The owner must support the selected direction and native model. Direction does not supply Critical Dodge success or waive stamina, cooldown or recovery |
 
@@ -279,7 +251,7 @@ reached notify; Burst pays100 energy and starts15s cooldown. The
 [equipped continuing example](../examples/mint-native-cycles.nte) retains two
 periods with Mind Royale and Fireflies through this path.
 
-Mint `jump` opens one flight; `plunge[airtime=500ms,height_bonus=1/2]` declares
+Mint `jump` opens one flight; `plunge[airtime=500ms,height_bonus%=1/2]` declares
 its landing. Before landing, another grounded input rejects unless an explicit
 interrupt or field exit clears the flight. The conservative model does not
 infer an ordinary Jump's landing. Plunge additionally accepts `hold=seconds`,
@@ -474,10 +446,10 @@ Native admission checks capacities before payment. [Rust source checks](../crate
 exercise both routes across two dummies and two continuing cycles, preserving
 stock refills, the existing15000 loan debt and explicit shared Fons. Stock types,
 missing duration and native capacity errors remain distinct; scheduled export
-retains the typed reservation. Initial-stock authoring remains Q4-L4.
+retains the typed reservation. Use `start_skill_stocks` to set the initial pool.
 
 Hathor's `attack[hold=1.5s,launchable=true,landing=2s]` and
-`attack[hold=1.5s,launchable=false,landing=3s,height_bonus=0.5]` select her
+`attack[hold=1.5s,launchable=false,landing=3s,height_bonus%=0.5]` select her
 native Branch and falling fallback. The reached Normal stage owns its hold
 gate, delivered/undelivered contacts, landing impact, recovery and paid fallback
 stamina. `hathor swap[hold=0.6s,launchable=true,landing=2s]` attaches the same
@@ -529,27 +501,7 @@ The executor submits each action or switch to the shared combat engine and respe
 
 Character-specific choices use documented typed bracket parameters with defaults. No caller damage coefficients, cooldowns, animation timing overrides or generic proc objects are accepted; hold duration is a player choice, not a recovery override.
 
-Automatic Break and manual scenario inputs share the native target gauge/lifecycle:
-
-```text
-target t1 break_gauge=29.5;
-target t1 break;
-```
-
-`break_gauge` sets an exact nonnegative absolute gauge, at most its live value;
-`break` sets zero. Both require a declared `break_gauge`, `max_break_gauge` and
-`broken_duration` profile. Invalid targets/missing profiles and closed invalid
-scalars diagnose even in unvisited branches. Increasing the live gauge, changing
-an already Broken target or changing a defeated target rejects the occurrence.
-The expression samples live state when reached. These external scenario inputs
-consume no combat time, actor resources or cooldowns, and do not wait for actor
-recovery. They settle after existing same-time events, preserve pending attacks,
-and neither apply outgoing Break Efficiency nor count as actor gauge damage
-for Decomposer. Zero enters the ordinary Broken callbacks, living-party Break
-contributions and authored recovery lifecycle. See the executable
-[three-cycle example](../examples/manual-break-cycles.nte).
-
- Damage-relevant shield, summon and reaction effects trigger automatically when their owning adapters exist; unsupported dependencies reject. Irrelevant omissions retain scoped model notes. Any needed manual trigger must bind to an existing owner model and a documented player/scenario choice; no universal fake-effect command.
+Damage-relevant shield, summon and reaction effects trigger automatically when their owning adapters exist; unsupported dependencies reject. Irrelevant omissions retain scoped model notes. Any needed manual trigger must bind to an existing owner model and a documented player/scenario choice; no universal fake-effect command.
 
 ## Scenario damage (fixed incoming implemented; periodic hurt pending)
 
@@ -576,23 +528,24 @@ specifies the later binding.
 
 `hurt every` requires `interval` and `amount`, each a fixed value or inclusive two-value range. Intervals are positive whole microseconds expressed in seconds/time literals; amounts are nonnegative exact integers. `actor` defaults to `active`, resolved at delivery, or names a declared actor. Draw bounded uniform interval/amount values from a seeded scenario-owned stream, with the next interval measured from the preceding event; fixed values need no draw. `incoming` names a declared actor and requires a nonnegative representable absolute `at` and integer `damage`. Both supply delivered damage before shared shield/effect absorption and HP loss; enemy mitigation/AI is not inferred. Event ordering, deaths, thresholds and proc recipients use the existing incoming-damage owner model. Periodic damage does not guarantee a parry/dodge window; use explicit action flags for an assumed successful trigger. Retain the declarations, sampled events and seed provenance for replay.
 
-## Resource setters
+## Set statements
 
-Live rotations can set resources at the current combat timestamp. The next
-statement observes the assigned value, and replay retains the input.
+Use `set destination = expression;` in a live rotation. The expression reads
+settled state when reached. The write takes effect at the current timestamp,
+after already scheduled same-time events, and appears in native replay.
 
-- `set_menacing_gaze(stacks);` sets Shinku's stack count to an integer from 0
-  through 8, or through 16 with A4. Zero clears the stack count. Shinku must be
-  in the party and on field, or have A3 to set stacks while off field. Read the
-  count with `.shinku.resources.menacing_gaze`. Passive activation and tick
-  timing follow the ordinary combat rules, and the next eligible Shinku hit
-  consumes the stacks normally.
-- `set_cycle_energy(shinku, 100);` assigns a named party member's Cycle Energy,
-  including off-field party members. Values must be integers from 0 through
-  100. This replaces the gauge and clears fractional carry. The Cycle ledger
-  records increases as grants and decreases as spends. Read the settled gauge
-  with `.shinku.resources.cycle`. Use `start_cycle` on a character declaration
-  to set its initial value (default 0).
+| Example | Effect and limits |
+| --- | --- |
+| `set shinku.res.cycle = 100;` | Replaces any named party member's Cycle with a whole value in 0–100, including off-field actors. Clears fractional carry. The ledger records the difference as a grant or spend. Use `start_cycle` for the initial value. |
+| `set shinku.res.menacing_gaze = 8;` | Replaces Shinku's stack count with a whole value in 0–8, or 0–16 with A4. Off-field writes require A3. Passive activation, tick timing and consumption follow the ordinary combat rules. |
+| `set target.t1.break_gauge = 29.5;` | Sets an exact nonnegative gauge up to the live gauge on a living, unbroken dummy with a complete Break profile. |
+| `set target.t1.break_gauge = 0;` | Enters ordinary Broken, including living-party Break contributions and the declared gauge recovery. |
+
+Manual gauge changes preserve pending attacks and consume no combat time,
+resources or cooldowns. The target must exist and declare `break_gauge`,
+`max_break_gauge` and `broken_duration`. These changes bypass outgoing Break
+Efficiency and do not count as actor gauge damage for Decomposer.
+See the [three-cycle example](../examples/manual-break-cycles.nte).
 
 ## Time
 
@@ -600,19 +553,16 @@ statement observes the assigned value, and replay retains the input.
 
 The explicit scheduled `compile_script` API retains its precompiled clock and narrower branch adapter: at most one `.target.hp`/`.actor.energy` branch with a positive wait in each arm, or ordered energy gates; it cannot combine these mechanisms. Those limits do not apply to Studio's live source execution.
 
-An ordinary action with unmet cooldown, energy, recovery or state requirements immediately stops the run with its source location and typed failure reason. This is the required admission policy, including for the future shared source interpreter; there is no automatic retry or inserted wait. Readiness queries and conditional skips remain **pending**. The explicit `wait_for_energy` gate is supported as a caller-threshold wait, not native cost admission. Impossible actions and loops that cannot progress are diagnosed automatically. No try, assert, generic `wait_for` or per-action timeout is needed. Failed admission remains a failed run and is excluded from successful aggregates. Stall/idle warnings are executor/report behavior owned by the [runner contract](../openspec/specs/combat-execution/reference.md#waiting-and-idle-diagnostics), not language fields or commands.
+An ordinary action with unmet cooldown, energy, recovery or state requirements immediately stops the run with its source location and typed failure reason. This is the required admission policy, including for the future shared source interpreter; there is no automatic retry or inserted wait. The explicit `wait_for_energy` gate is supported as a caller-threshold wait, not native cost admission. Impossible actions and loops that cannot progress are diagnosed automatically. No try, assert, generic `wait_for` or per-action timeout is needed. Failed admission remains a failed run and is excluded from successful aggregates. Stall/idle warnings are executor/report behavior owned by the [runner contract](../openspec/specs/combat-execution/reference.md#waiting-and-idle-diagnostics), not language fields or commands.
 
 Hotori's native live source execution preserves the timer/resource, Katana combo, finisher and process-specific pause rules. `attack[window=attack]` yields at her native queued-next-Normal gate, permitting both five-stage Katana chains and the eleventh-input finisher. Ordinary full recovery also respects a later native next-Normal gate; it can consume enough time to reach timeout before the finisher. Each affected action, cooldown, buff, summon/projectile and target process declares whether/how it progresses in that state; paused lifetimes retain their remaining duration on exit. Real combat time continues. `hotori burst; mint swap;` fails immediately if the switch is still prohibited; use an explicit authored wait to reach state exit without inventing attacks, while eligible flowers/summons continue. Repeated `hotori attack` inputs use the owner-selected Katana mode until exit; any remaining inputs then use the current mode, and an immediate following switch still obeys admission. The `.hotori.time_stop.active` query permits guarded loops to avoid spillover. `wait(...)` between attacks consumes the same real combat time. There are no additional clock-query or `wait_real` commands. An absolute wait can finish while `.time`, ordinary cooldowns and independent modifier durations remain frozen. Deployed-object lifetimes advance during active Time Stop, while ordinary emissions pause; a living Hotori B2 permits Vita Bud attacks. Another cinematic still freezes both. Finite current cinematic and permitted Hotori direct action contexts have explicit exceptions; they do not grant immunity to persistent producers.
 
 ## Live fields
 
-All fields are read-only and evaluate against current settled engine state in each trial, after preceding causal work. Logical fields return numeric 0/1; durations/cooldowns use seconds. No future RNG result or compiler-maintained form flag is exposed.
-
-The documented native owner query surface is accepted as Q4-L2/R11. Only the
-closed names below are public; unsupported names diagnose. Remaining action,
-scenario and start authoring belong to Q4-L3/L4/L5. Existing native form inputs
-remain available to Rust integration fixtures until those public action bindings
-land; query acceptance does not certify unbound source actions.
+A live read begins with a dot and samples current settled engine state.
+Logical fields return 0 or 1. Cooldowns and modifier lifetimes return seconds.
+Readiness is advisory. The executor still checks admission when it receives the
+input. Reading fields consumes no RNG.
 
 | Field | Meaning |
 | --- | --- |
@@ -626,13 +576,52 @@ land; query acceptance does not certify unbound source actions.
 | .name.hp, .name.hpmax, .name.hpratio | Current effective vitals and HP fraction |
 | .name.energy, .name.energymax | Current energy and capacity |
 | .name.onfield | Whether this actor currently controls the field |
-| .name.resources.resource_name | Owner-documented special resource, with units, capacity and matching start parameter |
+| .name.res.cycle | Whole Esper Cycle, available for every actor |
+| .name.res.resource_name | Owner-specific resource or counter |
 | .name.mods.mod_name | Remaining duration of a documented timed modifier; absent/expired is zero, unknown names fail |
 | .name.state_name.active | Owner-documented state flag, including .hotori.time_stop.active |
 | .team.fons | Explicit immutable party starting Fons balance |
 | .team.stamina, .team.staminamax | Exact shared combat stamina and capacity; require a declared complete account profile |
 
-Resource/state names and defaults belong to each character model, not raw engine property paths. Readiness is advisory: admission rechecks after any implicit switch or intervening event. Native source execution supports `.team.stamina`/`.team.staminamax` from the declared shared account profile (missing profile diagnoses), `.time`, `.duration`, `.target.hp`, `.actor.energy`, named actor `.hp`, `.hpmax`, `.hpratio`, `.energy`, `.energymax`, `.onfield`, `.skill.ready`, `.skill.cd`, `.burst.ready`, `.burst.cd`, `.support.ready`, `.normal` and an explicitly declared immutable `.team.fons`. Named vitals use the native effective Max HP, including live set stacks and their expiry; HP ratios remain exact. Energy reads whole settled pools and capacities, including off-field actors. Skill/Burst readiness checks living state, native cooldown/energy and owner ability/packet/resource prerequisites, without waiving later field or recovery admission. Support readiness reads whether a switch from the current actor can trigger a reaction on the default dummy `t0` and admit the incoming QTE. It uses outgoing Cycle or an applicable owner rule such as Lacrimosa A6, plus the incoming actor's own admission requirements. An explicit targeted switch checks its authored dummy at admission. Reading availability never applies entry effects or dispatches a packet. `.normal` shares native continuation selection: exact gap boundaries, queued-input boundaries, wraps and field-exit resets. It follows evolved Blackbird, Fadia Lilith and Hotori Katana selection; the Katana finisher is input six. It never overrides a stage or admits an input. `.name.resources.cycle` reads the settled whole Esper Cycle pool for every actor, matching `start_cycle`. Hotori additionally supports `.resources.timepiece`, `.rewind.active`, `.time_stop.active` and `.mods.momentary_gaze`; see the [owner bindings](mechanics/characters/hotori/time-stop-resource-and-cooldown.md#selected-implementation-transaction-and-clock-specification) for exact units, defaults and intervals. Chiz binds `.resources.grains`, `.resources.loans`, `.debt.active`, `.surplus.active`, `.market.active` and `.mods.market` under the [financial model](mechanics/characters/chiz/grain-and-market-source-findings.md#selected-complete-financial-model), retaining wide exact interest and separate Fons. Blackbird binds `.resources.malice`, `.transformed.active`, `.out_of_combat.active` and `.mods.skill_permission`; Chaos binds `.resources.crime` and `.dread_echo.active`. Hathor binds `.resources.power` and `.emergency_delivery.active`, reading the native integer pool and mode admission predicate. Iroi binds `.resources.moon`, `.dream.active`, `.ivory_dream.active`, `.horn_dream.active` and `.mods.dream`, including exact released-clock drain and captured mode. Haniel binds `.resources.plot`, `.resources.harmony`, `.hootie.active`, `.paranormal_ace.active`, `.symphony_token.active` and the three corresponding `.mods` lifetimes. Jiuyuan binds `.resources.bullets` to her integer PowerBullets counter. Daffodil binds `.resources.resonance`, `.resources.phantom_steps`, `.eyes.active`, `.phantom_handle.active`, `.mods.eyes` and `.mods.phantom_handle`, separating the persistent Support pool from native timed Burst handles and target Insight. Nanally additionally binds `.authority.active`, `.underboss.active`, `.mods.authority` and `.mods.underboss` to native half-open deadlines under her [selected model](../openspec/specs/characters/nanally/spec.md). Adler, Nanally and Jiuyuan bind `.aiming.active` to native aiming; Lacrimosa binds complementary `.ranged.active`/`.melee.active` to her persistent form. These queries do not toggle modes or waive admission. Explicit resource starts declare their native resource models before initialization. Only the documented owner names are public; remaining action/start authoring stays in Q4-L3/L4. Queries consume no RNG and short-circuiting avoids unvisited fields. The explicit scheduled API retains its narrower one-branch restrictions; Studio Run uses live source execution. Unknown live fields diagnose rather than returning fabricated values.
+Vitals use effective Max HP, including live set stacks. Support readiness
+checks whether a switch on the default dummy `t0` can dispatch the incoming
+Support Skill. An explicit targeted switch checks its authored dummy.
+`.normal` follows native timing, form and field-exit resets. For example,
+Hotori's Katana finisher is input six.
+
+Use the character identifier to complete owner-specific paths. For example,
+read `.hotori.res.timepiece` for the Timepiece pool, `.hotori.time_stop.active`
+for the state flag and `.hotori.mods.momentary_gaze` for the modifier timer.
+
+### Character-specific fields
+
+| Character | Resources | State flags | Modifier timers |
+| --- | --- | --- | --- |
+| Adler | `karma` | `aiming`, `blessing` | `blessing` |
+| Akane Rin (`akane`) | `string` | `overtone`, `reverb`, `cadenza`, `anthem`, `perfect_pitch` | `overtone`, `reverb`, `cadenza`, `anthem`, `a1`, `a4`, `r6` |
+| Aurelia | `crescendo` | `cadenza`, `crescendo` | `cadenza`, `crescendo` |
+| Baicang | `words` | `domain` | `domain` |
+| Blackbird | `malice` | `transformed`, `out_of_combat` | `skill_permission` |
+| Chaos | `crime` | `dread_echo` | |
+| Chiz | `grains`, `loans`, `skill_stocks` | `debt`, `surplus`, `market`, `hoarding`, `out_of_combat` | `market` |
+| Daffodil | `resonance`, `phantom_steps` | `eyes`, `phantom_handle` | `eyes`, `phantom_handle` |
+| Edgar | `keys` | `finnegans_wake`, `out_of_combat` | `finnegans_wake` |
+| Elyms (`elyms`) | `connection`, `optical_illusion`, `consumed_stacks`, `on_the_line` | `power_e1`, `power_e2` | |
+| Fadia | | `lilith`, `out_of_combat` | `lilith` |
+| Haniel | `plot`, `harmony` | `hootie`, `paranormal_ace`, `symphony_token`, `out_of_combat` | `hootie`, `paranormal_ace`, `symphony_token` |
+| Hathor | `power` | `emergency_delivery`, `out_of_combat` | |
+| Hotori | `timepiece` | `rewind`, `time_stop` | `momentary_gaze` |
+| Iroi | `moon` | `dream`, `ivory_dream`, `horn_dream` | `dream` |
+| Jiuyuan | `bullets` | `aiming` | |
+| Lacrimosa | | `ranged`, `melee` | |
+| Linko | | `oversync`, `xiaozhen` | `oversync` |
+| Mint | | `riposte_guard`, `attendance`, `crit_damage` | `riposte_guard`, `attendance`, `crit_damage` |
+| Nanally | | `aiming`, `authority`, `underboss` | `authority`, `underboss` |
+| Sakiri | | `defeat_bonus`, `team_atk` | `defeat_bonus`, `team_atk` |
+| Shinku | `fading_reason`, `crimson_judgment`, `menacing_gaze` | `menacing_gaze`, `surging_crimson` | `surging_crimson` |
+| Skia | | `gnaw` | `gnaw` |
+| Zankou | `kindling` | `reality`, `illusion`, `enhanced_entry`, `enhanced_soulcross`, `bloodfeast`, `free_inferno`, `hunt`, `delusion`, `scorch_enhancement` | `illusion`, `free_inferno`, `hunt`, `delusion`, `scorch_enhancement` |
+| Zero | | `support_atk` | `support_atk` |
 
 ```text
 for let i=0; i<4; i=i+1 {
@@ -643,32 +632,38 @@ for let i=0; i<4; i=i+1 {
 }
 ```
 
-Adler exposes `.resources.karma`: whole held stacks, initially zero, capped at20, persistent across time/field exit, consumed by the native Skill callback. Karma has no timed modifier. Aurelia exposes `.resources.crescendo` (whole unexpired stacks, cap10 or20 with A6), `.mods.cadenza`, `.mods.crescendo` (remaining World seconds) and `.cadenza.active`/`.crescendo.active`. Known absent and equal-time expired effects read zero; reads never clean up or refresh state. Ordinary Aurelia source attacks declare the existing powered-projectile and Crescendo models so native hit callbacks populate the observed pool. Remaining owner action timing/hold integration remains Q4-L3. [Rust source tests](../crates/content/src/simulation/tests/source_queries.rs) check two continuing cycles, persistent Karma, exact expiry, unknown-name diagnostics and native replay.
+Adler exposes `.res.karma`: whole held stacks, initially zero, capped at20, persistent across time/field exit, consumed by the native Skill callback. Karma has no timed modifier. Aurelia exposes `.res.crescendo` (whole unexpired stacks, cap10 or20 with A6), `.mods.cadenza`, `.mods.crescendo` (remaining World seconds) and `.cadenza.active`/`.crescendo.active`. Known absent and equal-time expired effects read zero; reads never clean up or refresh state. Ordinary Aurelia source attacks declare the existing powered-projectile and Crescendo models so native hit callbacks populate the observed pool. Remaining owner action timing/hold integration remains Q4-L3. [Rust source tests](../crates/content/src/simulation/tests/source_queries.rs) check two continuing cycles, persistent Karma, exact expiry, unknown-name diagnostics and native replay.
 
-Adler also exposes `.mods.blessing` and `.blessing.active` from his actual positive shield pool, including its living party carrier after a switch. Depletion, expiry or owner death returns zero immediately. Skill source inputs select the existing party-interception model. Edgar exposes `.resources.keys` (whole Keys of Truth, default0, cap3), `.mods.finnegans_wake`, `.finnegans_wake.active` and `.out_of_combat.active`. His native full-kit model initializes from party membership, including an idle off-field A1 observer. Burst captures and clears keys at field spawn; one key gives11 ObjectLifetime seconds from spawn, not from cast admission. Explicit nonzero key starts and remaining action choices remain L4/L3 work.
+Adler also exposes `.mods.blessing` and `.blessing.active` from his actual positive shield pool, including its living party carrier after a switch. Depletion, expiry or owner death returns zero immediately. Skill source inputs select the existing party-interception model. Edgar exposes `.res.keys` (whole Keys of Truth, default0, cap3), `.mods.finnegans_wake`, `.finnegans_wake.active` and `.out_of_combat.active`. His native full-kit model initializes from party membership, including an idle off-field A1 observer. Burst captures and clears keys at field spawn; one key gives11 ObjectLifetime seconds from spawn, not from cast admission. Explicit nonzero key starts and remaining action choices remain L4/L3 work.
 
-Baicang exposes `.resources.words` (unexpired stored Words, default0, cap3 or4 with A3), `.mods.domain` (remaining ObjectLifetime seconds) and `.domain.active`. Activated pending Words no longer occupy the stored pool; individual15s expiries do not share a refreshed pool timer. An announced future domain reads inactive/zero until its native spawn; A0/A5 lifetimes are12/16s. Native build projection selects the existing Word, hitlag and cancellation models. Burst costs120 Ultimate energy; Skill's shared cooldown is14s. Word generation pays its actual nonlethal current-HP cost and notifies equipped HP-consumption consumers once, separately from incoming damage. Remaining owner action choices/start authoring stay in L3/L4.
+Baicang exposes `.res.words` (unexpired stored Words, default0, cap3 or4 with A3), `.mods.domain` (remaining ObjectLifetime seconds) and `.domain.active`. Activated pending Words no longer occupy the stored pool; individual15s expiries do not share a refreshed pool timer. An announced future domain reads inactive/zero until its native spawn; A0/A5 lifetimes are12/16s. Native build projection selects the existing Word, hitlag and cancellation models. Burst costs120 Ultimate energy; Skill's shared cooldown is14s. Word generation pays its actual nonlethal current-HP cost and notifies equipped HP-consumption consumers once, separately from incoming damage. Remaining owner action choices/start authoring stay in L3/L4.
 
 Fadia exposes `.mods.lilith`, `.lilith.active` and `.out_of_combat.active`. Lilith reads native permission, which may end before already committed hits finish; expiry, fifth-stage commitment and field exit do not create extra stocks or restore consumed stages. Native party projection selects her full-kit model for passive membership, Skill and Burst-only scripts alike. This preserves her existing incoming HP-floor rules and the9.42s permission, instead of selecting the historical partial Burst model based on which source actions appear.
 
 Linko exposes `.mods.oversync` (remaining World seconds), `.oversync.active` and `.xiaozhen.active`, all initially zero/false. Burst grants 15s of Oversync from commitment, with permission absent at the exact deadline; this is separate from the 8/13s Resonance Field. Field exit preserves Oversync and an already deployed Xiaozhen; owner defeat clears both. Source Skill selects the [Xiaozhen model](mechanics/characters/linko/action-damage.md#live-oversync-and-xiaozhen-bindings): four canonical rockets and one companion deployment, followed by autonomous 8s pulses (6s at A1) from primary delivery. Recasting replaces the pulse generation. The separate explicit Throw route retains two packets and is not appended to ordinary Skill. There is no selected independent pet energy pool or timed pet modifier. Remaining alternate action authoring and measured action timing stay in L3.
 
-Shinku (`start_energy` in `0..=60`, default `60`) uses `.energy` as Defiant Spirit (`ShinkuQEnergy`, max `60`, spent by Crimson Fury `burst`, earned from Shinku's connected hits regardless of Charge Efficiency), `.resources.fading_reason` (`0..12`, filled in `Surging Crimson` by 5-stage `Tidal Assault`, Menacing Gaze's Instant Strike, and connected Lone Stride hits during Charge, spent `12` by 3.0s-CD `Scarlet Descent`), `.resources.crimson_judgment` (`0..3`), `.resources.menacing_gaze` (`0..8`, or `0..16` with A4), `.menacing_gaze.active`, `.mods.surging_crimson` (remaining World seconds), and `.surging_crimson.active`. Switching off-field (`CHANGE_ROLE_OUT`) ends `Surging Crimson`, clears `fading_reason`/`crimson_judgment`/A5 DEF, and clears `Menacing Gaze` unless A3 is unlocked (A3 keeps stacks/ticking off-field). Each consumed Menacing Gaze stack grants 3.75 of the current personal gauge and 6.25 Cycle. `Dragonflame Verdict` clears `Surging Crimson` and A5 DEF after its hits settle. The paid Burst cooldown starts when Crimson Fury is committed. Passive 1 (`Lone Stride`, BT >= 2) grants `BackChargeMul = 1.0` Charge energy to living off-field teammates and (`1.0s` ICD when Shinku is the active Charge recipient) emits `ReactionAOE_Damage` + `+5% ATK` (`30s`, max 10 stacks); Passive 2 (`Wrathscale`, BT >= 4) adds `+50%` `UltraSkill` DMG vs non-boss targets; A5 grants `+50% DEF` in `Surging Crimson` and heals `3.0 * BaseATK` on `Scarlet Descent`. See [Native source checks](../crates/content/src/simulation/tests/source_forms.rs) and [Shinku mechanics reference](mechanics/characters/shinku/action-damage.md).
+Shinku (`start_energy` in `0..=60`, default `60`) uses `.energy` as Defiant Spirit (`ShinkuQEnergy`, max `60`, spent by Crimson Fury `burst`, earned from Shinku's connected hits regardless of Charge Efficiency), `.res.fading_reason` (`0..12`, filled in `Surging Crimson` by 5-stage `Tidal Assault`, Menacing Gaze's Instant Strike, and connected Lone Stride hits during Charge, spent `12` by 3.0s-CD `Scarlet Descent`), `.res.crimson_judgment` (`0..3`), `.res.menacing_gaze` (`0..8`, or `0..16` with A4), `.menacing_gaze.active`, `.mods.surging_crimson` (remaining World seconds), and `.surging_crimson.active`. Switching off-field (`CHANGE_ROLE_OUT`) ends `Surging Crimson`, clears `fading_reason`/`crimson_judgment`/A5 DEF, and clears `Menacing Gaze` unless A3 is unlocked (A3 keeps stacks/ticking off-field). Each consumed Menacing Gaze stack grants 3.75 of the current personal gauge and 6.25 Cycle. `Dragonflame Verdict` clears `Surging Crimson` and A5 DEF after its hits settle. The paid Burst cooldown starts when Crimson Fury is committed. Passive 1 (`Lone Stride`, BT >= 2) grants `BackChargeMul = 1.0` Charge energy to living off-field teammates and (`1.0s` ICD when Shinku is the active Charge recipient) emits `ReactionAOE_Damage` + `+5% ATK` (`30s`, max 10 stacks); Passive 2 (`Wrathscale`, BT >= 4) adds `+50%` `UltraSkill` DMG vs non-boss targets; A5 grants `+50% DEF` in `Surging Crimson` and heals `3.0 * BaseATK` on `Scarlet Descent`. See [Native source checks](../crates/content/src/simulation/tests/source_forms.rs) and [Shinku mechanics reference](mechanics/characters/shinku/action-damage.md).
 
-Skia exposes `.mods.gnaw` (remaining World seconds) and `.gnaw.active` from actual native Skill control. Public Skill selects the native six-contact schedule, enters Gnaw at1.048984s and grants5s. Field exit or death clears control immediately; returning does not restore it. Queries do not grant control or consume Fang Thrust. Mint exposes `.mods.riposte_guard` and `.riposte_guard.active`: the3s A1 Skill-reset gate created by a connected paid Critical Riposte, initially absent. It is separate from the opportunity to perform that Riposte. Zankou exposes `.resources.kindling` (initially0, integral0..1), `.reality.active`, `.illusion.active`, `.mods.illusion` (World seconds remaining), `.enhanced_entry.active`, `.enhanced_soulcross.active`, `.bloodfeast.active`, `.free_inferno.active` and `.mods.free_inferno`. Permissions and half-open deadlines use live owner selection; `.skill.ready`/`.burst.ready` use the selected variant's actual energy/cooldown gates. Readiness still requires a legal on-field input/cancel boundary when submitting an action. `.hunt.active`/`.delusion.active` and `.mods.hunt`/`.mods.delusion` reflect actual action/retained modifiers; A1 makes both living-source permanent (the modifier-time convention is `u64::MAX` microseconds). `.mods.scorch_enhancement`/`.scorch_enhancement.active` expose the six-node resonance's60s Scorch-defeat enhancement; defeating a target does not create another Kindling stack or refund Skill cooldown. [Rust source checks](../crates/content/src/simulation/tests/source_forms.rs) cover two complete legal rotations, exact expiry and native replay.
+Skia exposes `.mods.gnaw` (remaining World seconds) and `.gnaw.active` from actual native Skill control. Public Skill selects the native six-contact schedule, enters Gnaw at1.048984s and grants5s. Field exit or death clears control immediately; returning does not restore it. Queries do not grant control or consume Fang Thrust. Mint exposes `.mods.riposte_guard` and `.riposte_guard.active`: the3s A1 Skill-reset gate created by a connected paid Critical Riposte, initially absent. It is separate from the opportunity to perform that Riposte. Zankou exposes `.res.kindling` (initially0, integral0..1), `.reality.active`, `.illusion.active`, `.mods.illusion` (World seconds remaining), `.enhanced_entry.active`, `.enhanced_soulcross.active`, `.bloodfeast.active`, `.free_inferno.active` and `.mods.free_inferno`. Permissions and half-open deadlines use live owner selection; `.skill.ready`/`.burst.ready` use the selected variant's actual energy/cooldown gates. Readiness still requires a legal on-field input/cancel boundary when submitting an action. `.hunt.active`/`.delusion.active` and `.mods.hunt`/`.mods.delusion` reflect actual action/retained modifiers; A1 makes both living-source permanent (the modifier-time convention is `u64::MAX` microseconds). `.mods.scorch_enhancement`/`.scorch_enhancement.active` expose the six-node resonance's60s Scorch-defeat enhancement; defeating a target does not create another Kindling stack or refund Skill cooldown. [Rust source checks](../crates/content/src/simulation/tests/source_forms.rs) cover two complete legal rotations, exact expiry and native replay.
 
 Sakiri exposes `.mods.defeat_bonus`/`.defeat_bonus.active` from the latest unexpired native A3 defeat-stack deadline, and `.mods.team_atk`/`.team_atk.active` from actual20s ordinary Burst buff instances on living allies, excluding herself. With no living carrier the latter reads zero. The ordinary and additional A4 carriers are managed snapshots, so source death alone does not end an ally's timer. Zero exposes `.mods.support_atk`/`.support_atk.active` from her20s A5 Support buff on the living owner. These names initially read zero without the effect/awakening. Switching does not refresh them; expiry is half-open. Queries read native instances without applying, refreshing or removing buffs, and unknown names diagnose. [Source checks](../crates/content/src/simulation/tests/source_managed_modifiers.rs) cover continuing entries/Bursts, exact expiry, source/carrier defeat and native replay.
 
-Chiz additionally exposes `.resources.skill_stocks` (whole pressed Skill stocks, default/cap3), `.hoarding.active` (native on-field Charge Efficiency passive) and `.out_of_combat.active`. Stocks require the selected pressed Skill model, declared by explicit financial starts or Skill inputs; an unavailable model diagnoses rather than fabricating a pool. Spending and serial3s refills follow native events, including off-field and exact refill boundaries. These stocks are separate from Grains, Loans and Fons; remaining stock-start authoring stays in L4. [Rust source checks](../crates/content/src/simulation/tests/source_chiz_resources.rs) cover two continuing spends/refills and field transitions without resets.
+Chiz additionally exposes `.res.skill_stocks` (whole pressed Skill stocks, default/cap3), `.hoarding.active` (native on-field Charge Efficiency passive) and `.out_of_combat.active`. Stocks require the selected pressed Skill model, declared by explicit financial starts or Skill inputs; an unavailable model diagnoses rather than fabricating a pool. Spending and serial3s refills follow native events, including off-field and exact refill boundaries. These stocks are separate from Grains, Loans and Fons; use `start_skill_stocks` for a different initial count. [Rust source checks](../crates/content/src/simulation/tests/source_chiz_resources.rs) cover two continuing spends/refills and field transitions without resets.
 
 Mint's managed `.mods.attendance`/`.attendance.active` and `.mods.crit_damage`/`.crit_damage.active` expose the native A3 reaction ATK buff (15s) and A5 Skill CRIT DMG buff (6s) on the living owner. Their own native triggers refresh independent timers; switches and queries do not refresh them. [Source checks](../crates/content/src/simulation/tests/source_managed_modifiers.rs) preserve two qualified Blossom participations, two Skill casts, exact expiry and native replay.
 
 Hathor and Haniel also expose `.out_of_combat.active` from their native combat
 flag, separately from field control. Authored combat transitions remain Q4-L5.
 
-Akane Rin (`akane` / `Akane` / `"Akane Rin"`) accepts `start_string_energy` in `0..=30` and exposes `.resources.string`/`.string` (String Energy `0..30`), `.mode` (`0` = none, `1` = `Overtone`, `2` = `Reverb Field`), `.overtone`/`.overtone.active`/`.mods.overtone`, `.reverb`/`.reverb.active`/`.mods.reverb`, `.cadenza`/`.cadenza.active`/`.mods.cadenza`, `.anthem`/`.anthem.active`/`.mods.anthem`, `.perfect_pitch`/`.perfect_pitch.active`, `.mods.{a1,a4,r6}`, `.skill.ready`, `.skill.cd`, `.burst.ready`, `.burst.cd`, and `.energy`. `Rhythm Wave` Press/Hold (`hold >= 0.2s`) mutually replaces `Overtone`/`Reverb Field` on a shared `16s` cooldown, redirects to Press-only `Synced Resonance` at `30` String Energy without altering mode timers or Skill cooldown, and `Sonic Boom` unlocks manual Stage 2 in `Solo Cadenza` `[4s, 20s)` without auto-casting. See the [Akane Rin mechanics reference](mechanics/characters/akane/action-damage.md).
+**Akane Rin.** `.akane.res.string` reads String Energy (0–30).
+`.akane.overtone.active` tests whether Overtone is active, and
+`.akane.mods.overtone` reads its remaining duration. Reverb follows the same
+pattern. See the [Akane Rin mechanics reference](mechanics/characters/akane/action-damage.md).
 
-Elyms (`elyms` / `Elyms`) exposes `.elyms.connection` (`0` = `Weak`, `1` = `Medium`, `2` = `Strong`), `.elyms.optical_illusion` (`0..=4`), `.elyms.consumed_stacks`/`.elyms.total_consumed_stacks` (`0..=4`), `.elyms.power_e1.active`, `.elyms.power_e2.active`, `.elyms.on_the_line` (`0..=6` remaining off-field coordinated triggers), `.elyms.normal`, `.elyms.skill.ready`, `.elyms.skill.cd`, `.elyms.burst.ready`, `.elyms.burst.cd`, and `.elyms.energy`. Combat initializes at `Weak` Connection with `PowerE1Dur` active (`12s`); `Skill2` (`Intermittent Existence`) and `Skill3` (`Goodbye to You`) bypass and preserve `Skill1`'s `16s` cooldown while admitting `1.719655s` `Cinematic` world-clock pauses (`Skill1` has no pause and refills `100` Cycle); `Do You Get Deja Vu` (`5.499266s` pause) selects ST `UltraSkillB` when living targets equal `1` and Connection is `>= Medium` (else AoE), grants whole-team `20% AtkBase` + `10%` Follow-up Attack DMG (`20s`), and arms `6` off-field `Remembrance` (`3.0s` interval) coordinated attacks. See the [Elyms mechanics reference](mechanics/characters/elyms/action-damage.md).
+**Elyms.** `.elyms.res.connection` returns 0 for Weak, 1 for Medium and 2 for
+Strong. `.elyms.res.optical_illusion` and `.elyms.res.consumed_stacks` are stack
+counts in 0–4. `.elyms.res.on_the_line` counts the remaining off-field triggers
+in 0–6. See the [Elyms mechanics reference](mechanics/characters/elyms/action-damage.md).
 
 ## Expressions and control flow
 
@@ -683,6 +678,80 @@ let/const require a numeric initializer and use lexical scope. Assignment update
 
 if/else evaluates conditions in order. while tests before each iteration. for initializes once, tests before each iteration and assigns after it. repeat evaluates a nonnegative integer count once. break exits the innermost loop; continue proceeds to its next iteration, including the for update. Native source loops preserve combat state and lexical bindings across actions/waits. Cumulative work and input budgets diagnose empty loops and zero-time yields. Branches and explicit energy waits compose in the same live program. Explicit scheduled export expands static control flow; Studio Run preserves live per-seed branches and loops. Priority lists, scripted enemy behavior and user functions remain outside the language.
 
+## Grammar
+
+EBNF: brackets mean optional, braces mean repetition, quoted tokens are literal.
+
+```ebnf
+script       = options { declaration | constant } { statement } ;
+options      = "options" pair { pair } ";" ;
+declaration  = character | weapon | cartridge | stats | target | active
+             | hurt | incoming | dummy | interrupt | combat ;
+character    = name "char" character_field { character_field }
+               [ "+params=[" [ pairs ] "]" ] ";" ;
+character_field = "lvl=" level | "awakening=" awakening | "talent=" triple
+                  | "qte=" expression | pair ;
+awakening    = integer | "[" [ integer { "," integer } [ "," ] ] "]" ;
+weapon       = name "add" "weapon=" name weapon_field { weapon_field } ";" ;
+weapon_field = "refine=" integer | "lvl=" level ;
+cartridge    = name "add" "cartridge=" name "count=" integer ";" ;
+stats        = name "add" "stats" pair { pair } ";" ;
+target       = "target" pair { pair } ";" ;
+active       = "active" name ";" ;
+hurt         = "hurt" "every" hurt_pair { hurt_pair } ";" ;
+incoming     = "incoming" name pair { pair } ";" ;
+dummy        = "dummy" [ name ] identifier pair { pair } ";" ;
+interrupt    = "interrupt" name pair { pair } ";" ;
+combat       = "combat" name pair { pair } ";" ;
+pair         = key "=" expression ;
+pairs        = pair { "," pair } [ "," ] ;
+hurt_pair    = key "=" expression [ "," expression ] ;
+key          = identifier [ "%" ] ;
+level        = integer "/" integer ;
+triple       = expression "," expression "," expression ;
+boolean      = "true" | "false" ;
+statement    = action_list | variable | constant | assignment | setter | expression ";"
+             | conditional | while_loop | for_loop | repeat_loop
+             | "break;" | "continue;" ;
+action_list  = name action { "," action } ";" ;
+action       = ( "attack" | "skill" | "burst" | "swap" | "special"
+               | "dash" | "arc" | "plunge" | "jump" )
+               [ "[" [ pairs ] "]" ] [ ":" integer ] ;
+variable     = "let" identifier "=" expression ";" ;
+constant     = "const" identifier "=" expression ";" ;
+assignment   = identifier "=" expression ";" ;
+setter       = "set" ( name ".res.cycle" | "shinku.res.menacing_gaze"
+               | "target." name ".break_gauge" ) "=" expression ";" ;
+block        = "{" { statement } "}" ;
+conditional  = "if" expression block { "else if" expression block } [ "else" block ] ;
+while_loop   = "while" expression block ;
+for_loop     = "for let" identifier "=" expression ";" expression ";"
+               identifier "=" expression block ;
+repeat_loop  = "repeat" expression block ;
+expression   = logical_or ;
+logical_or   = logical_and { "||" logical_and } ;
+logical_and  = equality { "&&" equality } ;
+equality     = comparison { ( "==" | "!=" ) comparison } ;
+comparison   = sum { ( "<" | "<=" | ">" | ">=" ) sum } ;
+sum          = product { ( "+" | "-" ) product } ;
+product      = unary { ( "*" | "/" | "%" ) unary } ;
+unary        = ( "+" | "-" | "!" ) unary | primary ;
+primary      = number | time_literal | boolean | string_literal | identifier
+             | field | call | "(" expression ")" ;
+field        = "." identifier { "." identifier } ;
+call         = identifier "(" [ expression { "," expression } [ "," ] ] ")" ;
+time_literal = number ( "s" | "ms" | "us" ) ;
+number       = integer [ "." digit { digit } ] ;
+integer      = digit { digit } ;
+identifier   = ( letter | "_" ) { letter | digit | "_" } ;
+name         = identifier ;
+letter       = "A".."Z" | "a".."z" ;
+digit        = "0".."9" ;
+```
+
+String literals use single or double quotes. Catalog identifiers are bare names.
+Each declaration and action accepts its own fields and values.
+
 ## Design references
 
 [gcsim fields](https://docs.gcsim.app/reference/fields/) provide readiness/resources/next-normal-index conventions; [scenario hurt configuration](https://docs.gcsim.app/reference/config/#set-hurt-generation) informs seeded external damage. [Bennett action transitions](https://github.com/genshinsim/gcsim/blob/main/internal/characters/bennett/skill.go) demonstrate next-action cancel windows. Hold semantics intentionally use seconds rather than gcsim's owner-dependent flag/stage/frame meanings. These are language/runtime design references, not NTE combat evidence.
@@ -695,24 +764,24 @@ options iteration=1000 duration=20 seed=42;
 mint char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
 mint add weapon=fork_lingganzhongjiezhe refine=5;
 mint add cartridge=firefliesandtheforest count=4;
-mint add stats hp=5600 atk=1168.15 def=0 cr=0.52 cd=0.44 dmg%=0;
+mint add stats hp=5600 atk=1168.15 def=0 cr%=0.52 cd%=0.44 dmg%=0;
 
 sakiri char lvl=80/80 awakening=1 talent=8,8,8 qte=8;
 sakiri add weapon=fork_mofeikesi refine=5;
 sakiri add cartridge=speedyhedgehog count=4;
-sakiri add stats hp=5600 atk=830.25 def=0 cr=0 cd=0 dmg%=0;
+sakiri add stats hp=5600 atk=830.25 def=0 cr%=0 cd%=0 dmg%=0;
 
 zero char lvl=80/80 awakening=1 talent=8,8,8 qte=8;
 zero add weapon=fork_worldrain refine=5;
 zero add cartridge=speedyhedgehog count=4;
-zero add stats hp=15150 atk=2376 def=909 cr=0.05 cd=0.5 dmg%=0.1;
+zero add stats hp=15150 atk=2376 def=909 cr%=0.05 cd%=0.5 dmg%=0.1;
 
 iroi char lvl=80/80 awakening=1 talent=8,8,8 qte=8;
-iroi add weapon=fork_Door refine=5;
+iroi add weapon=fork_door refine=5;
 iroi add cartridge=speedyhedgehog count=4;
-iroi add stats hp=17210 atk=2332 def=909 cr=0.05 cd=0.5 dmg%=0.1;
+iroi add stats hp=17210 atk=2332 def=909 cr%=0.05 cd%=0.5 dmg%=0.1;
 
-target hp=3500000 max_hp=10000000 def=1080 resist=0.2 psyche=0.1 anima=0.3;
+target hp=3500000 max_hp=10000000 def=1080 resist%=0.2 psyche%=0.1 anima%=0.3;
 
 active sakiri;
 

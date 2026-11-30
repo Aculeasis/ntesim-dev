@@ -27,12 +27,12 @@ fn source_remaining_plunges_preserve_owner_airtime_contacts_and_aoe_across_cycle
     ] {
         let source = format!(
             "options duration=20 crit=random stamina_capacity=100 initial_stamina=100
-            stamina_use_efficiency=1 stamina_recovery_rate=0;
+            stamina_use_efficiency%=1 stamina_recovery_rate=0;
             mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
             {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-            target hp=100000000 def=0 resist=0;
-            target hp=100000000 def=0 resist=0; active mint;
-            repeat 2 {{{owner} plunge[target=t1,airtime=600ms,height_bonus=1/2]; wait(2);}}"
+            target hp=100000000 def=0 resist%=0;
+            target hp=100000000 def=0 resist%=0; active mint;
+            repeat 2 {{{owner} plunge[target=t1,airtime=600ms,height_bonus%=1/2]; wait(2);}}"
         );
         let result = run(&source);
         assert_eq!(result.request.plunge_inputs.len(), 2, "{owner}");

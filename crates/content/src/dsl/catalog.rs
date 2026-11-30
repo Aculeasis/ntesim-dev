@@ -1,93 +1,59 @@
-//! Resolve character aliases from typed definitions and gear from native tables.
+//! Resolve canonical script identifiers into typed content IDs.
 
 use serde_json::Value;
 use std::collections::BTreeMap;
 
 pub(super) struct Catalog {
-    characters: BTreeMap<String, String>,
+    characters: BTreeMap<&'static str, &'static str>,
     weapons: BTreeMap<String, String>,
     sets: BTreeMap<String, String>,
 }
 
-fn key(name: &str) -> String {
-    name.chars()
-        .filter(char::is_ascii_alphanumeric)
-        .map(|c| c.to_ascii_lowercase())
-        .collect()
-}
-
-fn insert(aliases: &mut BTreeMap<String, String>, name: &str, id: &str) -> Result<(), String> {
-    let key = key(name);
-    if key.is_empty() {
-        return Ok(());
-    }
-    if let Some(previous) = aliases.insert(key, id.into())
-        && previous != id
-    {
-        return Err(format!(
-            "Ambiguous catalog alias '{name}': {previous} and {id}."
-        ));
-    }
-    Ok(())
-}
-
-fn gear_rows(
-    rows: &serde_json::Map<String, Value>,
-    prefix: &str,
-    label: &str,
-) -> Result<BTreeMap<String, String>, String> {
-    let mut aliases = BTreeMap::new();
-    for (native, row) in rows {
-        let id = if prefix == "weapon" {
-            format!("weapon:{}", native.to_ascii_lowercase())
-        } else {
-            format!("set:{native}")
-        };
-        insert(&mut aliases, native, &id)?;
-        if let Some(name) = row[label]["LocalizedString"].as_str() {
-            insert(&mut aliases, name, &id)?;
-        }
-    }
-    Ok(aliases)
-}
-
 impl Catalog {
     pub fn new(tables: &BTreeMap<String, Value>) -> Result<Self, String> {
-        let mut characters = BTreeMap::new();
-        for descriptor in crate::registry::character_descriptors()? {
-            insert(&mut characters, descriptor.slug, descriptor.character_id)?;
-            if let Some(name) =
-                ntesim_data::character::definition(descriptor.character_id)?.script_alias
-            {
-                insert(&mut characters, name, descriptor.character_id)?;
+        let characters = crate::registry::character_descriptors()?
+            .iter()
+            .map(|descriptor| (descriptor.slug, descriptor.character_id))
+            .collect();
+        let weapons = ntesim_data::weapon_definitions::rows(tables)?
+            .1
+            .keys()
+            .map(|native| {
+                let name = native.to_ascii_lowercase();
+                let id = format!("weapon:{name}");
+                (name, id)
+            })
+            .collect();
+        let mut sets = BTreeMap::new();
+        for (native, row) in ntesim_data::set_definitions::rows(tables)?.1 {
+            let title = row["SuitTitle"]["LocalizedString"]
+                .as_str()
+                .ok_or_else(|| format!("Missing title for set '{native}'."))?;
+            // Match the cartridge identifiers offered by Studio's snippet picker.
+            let name: String = title
+                .chars()
+                .filter(char::is_ascii_alphanumeric)
+                .map(|c| c.to_ascii_lowercase())
+                .collect();
+            if sets.insert(name.clone(), format!("set:{native}")).is_some() {
+                return Err(format!("Duplicate cartridge identifier '{name}'."));
             }
         }
         Ok(Self {
             characters,
-            weapons: gear_rows(
-                ntesim_data::weapon_definitions::rows(tables)?.1,
-                "weapon",
-                "ItemName",
-            )?,
-            sets: gear_rows(
-                ntesim_data::set_definitions::rows(tables)?.1,
-                "set",
-                "SuitTitle",
-            )?,
+            weapons,
+            sets,
         })
     }
 
     pub fn resolve(&self, category: &str, name: &str) -> Result<String, String> {
-        let aliases = match category {
-            "character" => &self.characters,
-            "weapon" => &self.weapons,
-            "cartridge" => &self.sets,
+        match category {
+            "character" => self.characters.get(name).map(|id| (*id).to_owned()),
+            "weapon" => self.weapons.get(name).cloned(),
+            "cartridge" => self.sets.get(name).cloned(),
             _ => return Err(format!("Unknown catalog category '{category}'.")),
-        };
-        aliases
-            .get(&key(name))
-            .cloned()
-            .ok_or_else(|| format!("Unknown {category} '{name}'."))
+        }
+        .ok_or_else(|| format!("Unknown {category} '{name}'."))
     }
 }
 
@@ -96,23 +62,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn typed_character_aliases_preserve_public_names_and_reject_unknown_names() {
+    fn catalog_accepts_only_canonical_script_identifiers() {
         let catalog = Catalog::new(ntesim_data::stat_projection::frozen_tables()).unwrap();
-        for (name, id) in [
-            ("daffodil", "character:1054"),
-            ("Daffodill", "character:1054"),
-            ("shinku", "character:1076"),
-            ("Crimson", "character:1076"),
-            ("akane", "character:1057"),
-            ("akanerin", "character:1057"),
-            ("Akane", "character:1057"),
-            ("Akane Rin", "character:1057"),
-            ("elyms", "character:1090"),
-            ("Elyms", "character:1090"),
-            ("zankou", "character:1036"),
+        for (category, name, id) in [
+            ("character", "akane", "character:1057"),
+            ("character", "elyms", "character:1090"),
+            ("character", "shinku", "character:1076"),
+            ("weapon", "fork_door", "weapon:fork_door"),
+            ("cartridge", "streetboxer", "set:Suit5"),
         ] {
-            assert_eq!(catalog.resolve("character", name).unwrap(), id);
+            assert_eq!(catalog.resolve(category, name).unwrap(), id);
         }
-        assert!(catalog.resolve("character", " ").is_err());
+        for (category, name) in [
+            ("character", "Akane"),
+            ("character", "Akane Rin"),
+            ("character", "akanerin"),
+            ("character", "Elyms"),
+            ("character", "crimson"),
+            ("character", "daffodill"),
+            ("weapon", "fork_Door"),
+            ("weapon", "forkdoor"),
+            ("weapon", "thewronggate"),
+            ("cartridge", "StreetBoxer"),
+            ("cartridge", "street_boxer"),
+            ("cartridge", "suit5"),
+        ] {
+            assert!(catalog.resolve(category, name).is_err(), "{name}");
+        }
     }
 }

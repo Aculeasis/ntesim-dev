@@ -24,10 +24,10 @@ fn completed(result: &SourceScenarioReport) {
 fn source(actions: &str) -> String {
     format!(
         "options duration=30 crit=random seed=42 stamina_capacity=200 initial_stamina=200
-        stamina_use_efficiency=1 stamina_recovery_rate=0;
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        target hp=100000000 def=1080 resist=0;
-        target hp=100000000 def=1080 resist=0; active mint; {actions}"
+        target hp=100000000 def=1080 resist%=0;
+        target hp=100000000 def=1080 resist%=0; active mint; {actions}"
     )
 }
 
@@ -41,7 +41,7 @@ fn source_mint_equipped_ordinary_periods_keep_native_packets_and_energy_without_
         let script = if dummies == 2 {
             script.replace(
                 "active mint;",
-                "target hp=24000000 def=1080 resist=0.2; active mint;",
+                "target hp=24000000 def=1080 resist%=0.2; active mint;",
             )
         } else {
             script
@@ -108,7 +108,7 @@ fn source_mint_continuing_paid_controls_bind_real_command_indices_and_airborne_p
         "let approach=1; repeat 2 {
         mint dash[critical=true,window=skill], attack;
         mint jump;
-        mint plunge[airtime=500ms,height_bonus=1/2,target=t1];
+        mint plunge[airtime=500ms,height_bonus%=1/2,target=t1];
         mint attack[approach=approach];
         approach=1-approach; wait(1);
     }",
@@ -175,7 +175,7 @@ fn source_mint_parry_yields_at_delayed_back_skill_gate_without_a_free_riposte() 
 fn source_mint_landing_hold_retains_flight_and_hold_bindings_for_each_repetition() {
     let result = run(&source(
         "repeat 2 {
-        mint jump; mint plunge[airtime=500ms,height_bonus=0,hold=1700ms]; wait(1);
+        mint jump; mint plunge[airtime=500ms,height_bonus%=0,hold=1700ms]; wait(1);
     }",
     ));
     completed(&result);
@@ -216,7 +216,7 @@ fn source_mint_qualified_switches_retain_support_and_unfunded_entry_without_hidd
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-        target hp=100000000 def=1080 resist=0; active zero;
+        target hp=100000000 def=1080 resist%=0; active zero;
         mint swap; wait_until(2); hotori swap;
         wait_until(5); mint swap; wait_until(7); zero swap;
         wait_until(10); mint swap; wait_until(10.5); mint attack;
@@ -243,7 +243,7 @@ fn source_mint_qualified_switches_retain_support_and_unfunded_entry_without_hidd
 
 #[test]
 fn source_mint_flight_and_approach_failures_keep_typed_admission_and_utf16_ranges() {
-    let result = run(&source("mint plunge[airtime=500ms,height_bonus=0];"));
+    let result = run(&source("mint plunge[airtime=500ms,height_bonus%=0];"));
     assert!(!result.report.success && !result.report.execution_completed);
     let report = serde_json::to_value(&result.report).unwrap();
     assert_eq!(report["rejected_action"]["reason"]["kind"], "other");

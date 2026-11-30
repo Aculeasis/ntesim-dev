@@ -120,7 +120,7 @@ fn jingmotingyuan_arc_continues_costs_and_rng_at_cooldown_boundary_and_rejects_e
 
 #[test]
 fn jingmotingyuan_arc_source_compiler_and_equipment_guard() {
-    let script = "options iteration=1 duration=30 crit=fixed; baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1; baicang add weapon=fork_jingmotingyuan refine=5; target hp=100000000 def=0 resist=0; active baicang; baicang arc; wait(25); baicang arc;";
+    let script = "options iteration=1 duration=30 crit=fixed; baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1; baicang add weapon=fork_jingmotingyuan refine=5; target hp=100000000 def=0 resist%=0; active baicang; baicang arc; wait(25); baicang arc;";
     let compiled = crate::dsl::compiler::compile_scenario(script, Default::default()).unwrap();
     let report = run_game_scenario(&compiled.request, &ExecutionLimits::default()).unwrap();
     assert_eq!(

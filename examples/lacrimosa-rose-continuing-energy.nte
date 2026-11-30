@@ -3,10 +3,10 @@
 # Native build projection gives Lacrimosa 120 capacity; the Worker fixture supplies the DoT assumption and 120 Burst cost.
 options iteration=1 duration=56s crit=fixed;
 lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-lacrimosa add weapon=fork_Rose refine=1;
+lacrimosa add weapon=fork_rose refine=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-target hp=100000000 def=1080 resist=0;
+target hp=100000000 def=1080 resist%=0;
 active lacrimosa;
 
 repeat 6 { lacrimosa attack:5; }

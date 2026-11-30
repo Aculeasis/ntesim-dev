@@ -17,10 +17,10 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
     let res = run_script(
         "options duration=10 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane attack:4;\n\
-         if .akane.string != 10 { let fail = 1 / 0; }\n",
+         if .akane.res.string != 10 { let fail = 1 / 0; }\n",
     );
     assert!(res.report.execution_completed, "{:?}", res.diagnostic);
     let json = serde_json::to_value(&res.report).unwrap();
@@ -59,7 +59,7 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
     let jump_cancel = run_script(
         "options duration=10 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane attack[window=jump];\n\
          akane jump;\n",
@@ -77,7 +77,7 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
     let n3_cutoff = run_script(
         "options duration=2.1 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane attack:3;\n",
     );
@@ -106,24 +106,24 @@ fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
     let res = run_script(
         "options duration=15 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=2 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[target=t1];\n\
          akane attack:4;\n\
-         if .akane.string != 16 { let fail = 1 / 0; }\n",
+         if .akane.res.string != 16 { let fail = 1 / 0; }\n",
     );
     assert!(res.report.execution_completed, "{:?}", res.diagnostic);
 
     let a5_res = run_script(
         "options duration=15 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=5 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[target=t1];\n\
          akane attack:4;\n\
-         if .akane.string != 30 { let fail = 1 / 0; }\n",
+         if .akane.res.string != 30 { let fail = 1 / 0; }\n",
     );
     assert!(a5_res.report.execution_completed, "{:?}", a5_res.diagnostic);
     let json = serde_json::to_value(&a5_res.report).unwrap();
@@ -165,19 +165,17 @@ fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
     let swap = run_script(
         "options duration=40 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=2 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[target=t0];\n\
-         if .akane.mode != 1 { let fail = 1 / 0; }\n\
+         if !.akane.overtone.active || .akane.reverb.active { let fail = 1 / 0; }\n\
          wait(.akane.skill.cd);\n\
          akane skill[hold=0.3s];\n\
-         if .akane.mode != 2 { let fail = 1 / 0; }\n\
-         if .akane.overtone != 0 { let fail = 1 / 0; }\n\
-         if .akane.reverb != 1 { let fail = 1 / 0; }\n\
+         if .akane.overtone.active || !.akane.reverb.active { let fail = 1 / 0; }\n\
          wait(.akane.skill.cd);\n\
          akane skill[target=t0];\n\
-         if .akane.mode != 1 { let fail = 1 / 0; }\n",
+         if !.akane.overtone.active || .akane.reverb.active { let fail = 1 / 0; }\n",
     );
     assert!(swap.report.execution_completed, "{:?}", swap.diagnostic);
 }
@@ -187,7 +185,7 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
     let invalid_energy = PreparedSourceScenario::new(
         "options duration=10 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=31;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill;\n",
         Default::default(),
@@ -198,7 +196,7 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
     let hold_reject = run_script(
         "options duration=20 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill;\n\
          akane skill[hold=0.25s];\n",
@@ -208,13 +206,13 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
     let synced = run_script(
         "options duration=20 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill;\n\
          wait(4.5);\n\
-         if .akane.overtone != 1 || .akane.string != 30 { let fail = 1 / 0; }\n\
+         if .akane.overtone.active != 1 || .akane.res.string != 30 { let fail = 1 / 0; }\n\
          akane skill;\n\
-         if .akane.string != 0 { let fail = 1 / 0; }\n\
+         if .akane.res.string != 0 { let fail = 1 / 0; }\n\
          if .akane.skill.cd <= 8 || .akane.mods.overtone <= 17 { let fail = 1 / 0; }\n",
     );
     assert!(synced.report.execution_completed, "{:?}", synced.diagnostic);
@@ -235,11 +233,11 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
     let pre_impact_cutoff = run_script(
         "options duration=1.2 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill;\n\
          akane skill;\n\
-         if .akane.string != 30 { let fail = 1 / 0; }\n",
+         if .akane.res.string != 30 { let fail = 1 / 0; }\n",
     );
     assert!(
         pre_impact_cutoff.report.execution_completed,
@@ -259,15 +257,15 @@ fn akane_sonic_boom_cadenza_pause_manual_stage2_and_no_auto_cast() {
     let manual = run_script(
         "options duration=40 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=6 talent=10,10,10 qte=10 start_energy=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane burst;\n\
-         if .akane.cadenza != 1 || .akane.anthem != 1 || .akane.burst.ready != 0 { let fail = 1 / 0; }\n\
+         if .akane.cadenza.active != 1 || .akane.anthem.active != 1 || .akane.burst.ready != 0 { let fail = 1 / 0; }\n\
          akane attack;\n\
          if .akane.energy <= 0 { let fail = 1 / 0; }\n\
          wait(5);\n\
          akane burst;\n\
-         if .akane.cadenza != 0 || .akane.mods.anthem <= 17 || .akane.burst.cd <= 5 { let fail = 1 / 0; }\n",
+         if .akane.cadenza.active != 0 || .akane.mods.anthem <= 17 || .akane.burst.cd <= 5 { let fail = 1 / 0; }\n",
     );
     assert!(manual.report.execution_completed, "{:?}", manual.diagnostic);
     let json = serde_json::to_value(&manual.report).unwrap();
@@ -291,11 +289,11 @@ fn akane_sonic_boom_cadenza_pause_manual_stage2_and_no_auto_cast() {
     let expired = run_script(
         "options duration=35 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane burst;\n\
          wait(21);\n\
-         if .akane.cadenza != 0 || .akane.energy != 0 { let fail = 1 / 0; }\n",
+         if .akane.cadenza.active != 0 || .akane.energy != 0 { let fail = 1 / 0; }\n",
     );
     assert!(
         expired.report.execution_completed,
@@ -320,14 +318,14 @@ fn akane_perfect_pitch_remora_icd_hathor_chaos_and_two_cycle_oracle() {
          akane add weapon=fork_prism refine=1;\n\
          zero char lvl=80/80 awakening=2 talent=10,10,10 qte=10 start_cycle=100;\n\
          chaos char lvl=80/80 awakening=2 talent=10,10,10 qte=10 start_cycle=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[hold=0.3s];\n\
-         if .akane.perfect_pitch != 0 { let fail = 1 / 0; }\n\
+         if .akane.perfect_pitch.active != 0 { let fail = 1 / 0; }\n\
          zero swap;\n\
          wait(1);\n\
          akane swap;\n\
-         if .akane.perfect_pitch != 1 { let fail = 1 / 0; }\n\
+         if .akane.perfect_pitch.active != 1 { let fail = 1 / 0; }\n\
          wait(0.1);\n\
          chaos swap;\n\
          wait(8);\n",
@@ -352,14 +350,14 @@ fn akane_perfect_pitch_remora_icd_hathor_chaos_and_two_cycle_oracle() {
         "options duration=120 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=6 talent=10,10,10 qte=10 start_energy=0;\n\
          akane add weapon=fork_prism refine=5;\n\
-         akane add stats atk=2000 cr=0 cd=0;\n\
-         target hp=500000000 def=0 resist=0;\n\
+         akane add stats atk=2000 cr%=0 cd%=0;\n\
+         target hp=500000000 def=0 resist%=0;\n\
          active akane;\n\
-         if .akane.string != 30 { let fail = 1 / 0; }\n\
+         if .akane.res.string != 30 { let fail = 1 / 0; }\n\
          akane skill;\n\
-         if .akane.string != 30 { let fail = 1 / 0; }\n\
+         if .akane.res.string != 30 { let fail = 1 / 0; }\n\
          akane skill;\n\
-         if .akane.string != 10 { let fail = 1 / 0; }\n\
+         if .akane.res.string != 10 { let fail = 1 / 0; }\n\
          akane attack:4;\n\
          akane attack:4;\n\
          if .akane.burst.ready { akane burst; wait(5); akane burst; }\n\
@@ -391,7 +389,7 @@ fn akane_packet_cycle_accrual_and_multi_target_reverb_melee1() {
     let overtone = run_script(
         "options duration=10 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill;\n\
          akane attack:4;\n",
@@ -416,8 +414,8 @@ fn akane_packet_cycle_accrual_and_multi_target_reverb_melee1() {
     let reverb = run_script(
         "options duration=12 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[hold=0.3s];\n\
          akane attack:4;\n",
@@ -452,7 +450,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
     let a0 = run_script(
         "options duration=12 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[hold=0.3s];\n\
          akane attack;\n\
@@ -461,7 +459,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
     let a5 = run_script(
         "options duration=12 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=[5] talent=10,10,10 qte=10 start_string_energy=30;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[hold=0.3s];\n\
          akane attack;\n\
@@ -502,7 +500,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
         "options duration=10 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=1 talent=10,10,10 qte=10 start_hp%=0.1 start_string_energy=30;\n\
          zero char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_hp%=0.1;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill;\n\
          akane skill;\n",
@@ -530,7 +528,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
          hathor char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
          zero char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill[hold=0.3s];\n\
          hathor swap;\n\

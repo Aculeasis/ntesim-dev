@@ -76,7 +76,7 @@ pub(crate) fn validate_initial_resources(
     }
     if initial.stocks.is_some() {
         if character != "character:1073" {
-            return Err("start_stocks/start_skill_stocks is only supported by Chiz.".into());
+            return Err("start_skill_stocks is only supported by Chiz.".into());
         }
         crate::characters::chiz::pressed::initial_stocks(initial.stocks)?;
     }

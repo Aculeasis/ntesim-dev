@@ -238,9 +238,9 @@ fn tiger_tally_native_plunge_does_not_inherit_basic_attack_bonus_from_melee_inpu
     let mut original = crate::dsl::compiler::compile_scenario(
         "options duration=8 crit=fixed;
         hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        hathor add weapon=fork_TigerTally refine=1;
+        hathor add weapon=fork_tigertally refine=1;
         hathor add stats dmg%=0.25;
-        target hp=100000000 def=0 resist=0 boss=false; active hathor;",
+        target hp=100000000 def=0 resist%=0 boss=false; active hathor;",
         Default::default(),
     )
     .unwrap()

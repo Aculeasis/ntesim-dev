@@ -73,7 +73,7 @@ For switch/cancel use the separate table boundaries, except Burst's CantChangePl
 
 ## Resources and admission specification
 
-Native source `.adler.resources.karma` reads the whole held pool (default0, cap20), without an expiry or a fabricated `.mods.karma`. It is separate from consumed per-cast snapshots. Source query tests preserve a held stack across16 idle seconds and consume it through Skill in two continuing cycles, with native replay agreement. Additional explicit start-resource authoring remains Q4-L4.
+Native source `.adler.res.karma` reads the whole held pool (default0, cap20), without an expiry or a fabricated `.mods.karma`. It is separate from consumed per-cast snapshots. Source query tests preserve a held stack across16 idle seconds and consume it through Skill in two continuing cycles, with native replay agreement. Additional explicit start-resource authoring remains Q4-L4.
 
 **Mixed source/model.** Adler's Ultimate capacity is **120**, explicitly `DT_PlayerPackData/rows/Adler_base/ChargeMax`, and Burst cost120 (`DT_GameplayAbilityCostData`), not the other owners'100 default. Initial amount0..120 is declared, baseline0. Use [shared grant/carry/overflow/recipient rules](../../shared/energy-and-gauges.md#declared-build-resource-model-for-the-collection-handoff), with per-owner capacity120 and recipient-specific Charge Efficiency. Direct successful packets grant once independent of target count; Skill periodic, Skill3 and Burst raw grants are0. A5's20 **flat restoration** is a separate owner grant, no Charge Efficiency and no team .6 share; retain existing fractional carry. Cycle capacity100 is separate, gains only the listed owner Heterochrome values, no team matrix. No passive natural energy/Cycle regeneration.
 

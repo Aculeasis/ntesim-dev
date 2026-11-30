@@ -251,7 +251,6 @@ export function App() {
         dialog={dialog}
         setDialog={setDialog}
         config={config}
-        editorRef={editor}
         teamFilters={teamFilters}
         onTeamFilters={setTeamFilters}
         busy={busy}

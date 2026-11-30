@@ -2,10 +2,10 @@ options iteration=1 duration=40 crit=fixed seed=42;
 
 sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
 sakiri add weapon=fork_spider refine=1;
-sakiri add stats ce=0.2;
+sakiri add stats ce%=0.2;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
 nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active sakiri;
 
 # Cycle 1: five chain stages grant five stacks through the 0.5s ICD (one per

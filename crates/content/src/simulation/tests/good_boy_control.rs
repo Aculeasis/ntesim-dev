@@ -133,7 +133,7 @@ fn good_boy_control_upgrades_once_per_cast_at_all_ranks_and_preserves_original_w
 
 fn solo() -> GameScenarioRequest {
     let mut req = compile(
-        "options duration=25 crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; sakiri add weapon=fork_mofeikesi refine=1; target hp=100000000 def=0 resist=0 control_immune=false; active sakiri; sakiri burst;",
+        "options duration=25 crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; sakiri add weapon=fork_mofeikesi refine=1; target hp=100000000 def=0 resist%=0 control_immune=false; active sakiri; sakiri burst;",
     );
     normalize(&mut req);
     req
@@ -189,7 +189,7 @@ fn good_boy_delayed_control_keeps_cast_deadline_and_cannot_rearm_an_expired_wind
 #[test]
 fn good_boy_old_wearer_control_cannot_upgrade_a_newer_shared_wearers_window() {
     let mut req = compile(
-        "options duration=25 crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; sakiri add weapon=fork_mofeikesi refine=1; skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100; skia add weapon=fork_mofeikesi refine=5; target hp=100000000 def=0 resist=0 control_immune=false; active sakiri; sakiri burst; skia swap; skia burst;",
+        "options duration=25 crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; sakiri add weapon=fork_mofeikesi refine=1; skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100; skia add weapon=fork_mofeikesi refine=5; target hp=100000000 def=0 resist%=0 control_immune=false; active sakiri; sakiri burst; skia swap; skia burst;",
     );
     if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut req.actions[0] {
         *hit_delay_us = 10_000_000;

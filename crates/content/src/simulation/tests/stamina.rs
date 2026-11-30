@@ -104,7 +104,7 @@ fn combat_stamina_options_preserve_zero_and_reject_incomplete_or_invalid_profile
         SOURCE.replace(" stamina_recovery_rate=5", ""),
         SOURCE.replace("stamina_capacity=40", "stamina_capacity=0"),
         SOURCE.replace("initial_stamina=30", "initial_stamina=41"),
-        SOURCE.replace("stamina_use_efficiency=1", "stamina_use_efficiency=0"),
+        SOURCE.replace("stamina_use_efficiency%=1", "stamina_use_efficiency%=0"),
         SOURCE.replace("stamina_recovery_rate=5", "stamina_recovery_rate=-1"),
     ] {
         assert!(crate::dsl::compiler::compile_scenario(&source, Default::default()).is_err());
@@ -123,7 +123,10 @@ fn combat_stamina_options_preserve_zero_and_reject_incomplete_or_invalid_profile
 
 #[test]
 fn combat_stamina_fractional_use_efficiency_and_exact_pause_boundary() {
-    let source = SOURCE.replace("stamina_use_efficiency=1", "stamina_use_efficiency=0.1+0.2");
+    let source = SOURCE.replace(
+        "stamina_use_efficiency%=1",
+        "stamina_use_efficiency%=0.1+0.2",
+    );
     let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
         .unwrap()
         .request;

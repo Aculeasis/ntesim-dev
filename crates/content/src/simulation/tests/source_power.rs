@@ -5,9 +5,9 @@ fn source(initial: &str, actions: &str) -> String {
     format!(
         "options duration=20 crit=random;
         hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 {initial};
-        hathor add stats ce=1;
+        hathor add stats ce%=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=100000000 def=0 resist=0; active hathor; {actions}"
+        target hp=100000000 def=0 resist%=0; active hathor; {actions}"
     )
 }
 fn run(source: &str) -> SourceScenarioReport {
@@ -31,15 +31,15 @@ fn source_power_preload_is_not_generation_and_tap_pays_only_accepted_delta() {
     let mut values = vec![];
     for initial in [5, 6] {
         let guard = format!(
-            "if .hathor.resources.power!={initial} || .hathor.energy!=0
+            "if .hathor.res.power!={initial} || .hathor.energy!=0
             || .mint.energy!=0 || .hathor.emergency_delivery.active
             || .hathor.out_of_combat.active {{let assertion_failure=1/0;}}"
         );
         let actions = format!(
             "{guard} hathor skill;
-            if .hathor.resources.power!=6 {{let assertion_failure=1/0;}}
+            if .hathor.res.power!=6 {{let assertion_failure=1/0;}}
             wait_until(17); hathor skill;
-            if .hathor.resources.power!=6 {{let assertion_failure=1/0;}}"
+            if .hathor.res.power!=6 {{let assertion_failure=1/0;}}"
         );
         let result = run(&source(&format!("start_power={initial}"), &actions));
         assert!(
@@ -96,7 +96,7 @@ fn source_power_requires_owner_integral_capacity_and_native_models() {
     );
     let result = run(&source(
         "start_power=0",
-        "if .hathor.resources.power!=0 {let assertion_failure=1/0;}",
+        "if .hathor.res.power!=0 {let assertion_failure=1/0;}",
     ));
     assert!(result.report.success && result.report.execution_completed);
     let mut request = result.request;
@@ -117,7 +117,7 @@ fn source_power_emergency_flag_follows_native_application_and_expiry() {
         "
         if .hathor.emergency_delivery.active {let assertion_failure=1/0;}
         hathor burst;
-        if !.hathor.emergency_delivery.active || .hathor.resources.power!=6 {let assertion_failure=1/0;}
+        if !.hathor.emergency_delivery.active || .hathor.res.power!=6 {let assertion_failure=1/0;}
         while .time<5.011964 {wait(5.011964-.time);}
         if .hathor.emergency_delivery.active {let assertion_failure=1/0;}",
     )

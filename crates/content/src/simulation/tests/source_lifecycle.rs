@@ -8,7 +8,7 @@ fn encode(value: &impl serde::Serialize) -> serde_json::Value {
 fn source_checkpoints_reconstruct_continuing_scheduler_rng_and_lexical_state() {
     let mint = include_str!("../../../../../examples/mint-native-cycles.nte");
     let hotori = "options duration=80 crit=random; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
-        target hp=100000000 def=0 resist=0; active hotori;
+        target hp=100000000 def=0 resist%=0; active hotori;
         repeat 2 { let period=.time; hotori burst;
             while .hotori.time_stop.active {hotori attack[window=attack];}
             wait_until(period+40); }";
@@ -56,7 +56,7 @@ fn source_checkpoints_reconstruct_continuing_scheduler_rng_and_lexical_state() {
 #[test]
 fn source_checkpoint_rejects_changed_identity_prefix_and_unreached_boundaries() {
     let source = "options duration=10; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active mint; repeat 2 {mint attack; wait(1);}";
+        target hp=100000000 def=0 resist%=0; active mint; repeat 2 {mint attack; wait(1);}";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let saved = program

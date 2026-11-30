@@ -187,7 +187,7 @@ fn nanally_removal_field_exit_restores_the_original_cooldown_query_without_reset
     let source = "options duration=20 crit=random;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=1080 resist=0; active nanally;
+        target hp=100000000 def=1080 resist%=0; active nanally;
         nanally skill; wait_until(1); mint swap; wait_until(3); nanally swap;
         if .nanally.authority.active || .nanally.skill.ready || .nanally.skill.cd+.time!=16.425571 {let assertion_failure=1/0;}
         wait_until(16.425571); nanally skill;";

@@ -61,8 +61,8 @@ for (const fixture of nativeSourceFixtures) {
 const resourceSource = `options duration=1;
   shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
   mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-  target hp=100000000 def=0 resist=0; active shinku;
-  set_cycle_energy(mint, 100); set_menacing_gaze(8);`;
+  target hp=100000000 def=0 resist%=0; active shinku;
+  set mint.res.cycle = 100; set shinku.res.menacing_gaze = 8;`;
 const resourceExecution = universal.invoke('run_script', { source: resourceSource }).data.execution;
 assert.equal(resourceExecution.report.execution_completed, true);
 assert.deepEqual(

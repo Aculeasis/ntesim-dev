@@ -308,6 +308,55 @@ export async function pickerHeaderAcceptance(page, output) {
       await search.fill("NoSuchReferenceName");
       assert.match(await dialog.textContent(), /No matching names/);
       await search.fill("");
+      if (width === 1440 && category === "cartridges") {
+        const editor = page.locator("#script-input");
+        const draft = await editor.inputValue();
+        const expected = "mint add cartridge=crimsontwinbutterflies count=4;";
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", {
+            configurable: true,
+            value: {
+              writeText: async (code) => (window.__copiedSnippet = code),
+            },
+          });
+        });
+        try {
+          const card = dialog.getByRole("button", {
+            name: /Crimson: Twin Butterflies/,
+          });
+          await card.click();
+          await dialog
+            .getByText("Copied Crimson: Twin Butterflies to clipboard.")
+            .waitFor();
+          assert.equal(
+            await page.evaluate(() => window.__copiedSnippet),
+            expected,
+          );
+          await page.evaluate(() => {
+            navigator.clipboard.writeText = () =>
+              Promise.reject(new Error("Clipboard denied"));
+          });
+          await card.press("Enter");
+          const manual = dialog.getByRole("textbox", {
+            name: "Snippet to copy",
+          });
+          assert.equal(await manual.inputValue(), expected);
+          assert.ok(
+            await manual.evaluate(
+              (field) =>
+                document.activeElement === field &&
+                field.selectionStart === 0 &&
+                field.selectionEnd === field.value.length,
+            ),
+          );
+          assert.equal(await editor.inputValue(), draft);
+        } finally {
+          await page.evaluate(() => {
+            delete navigator.clipboard;
+            delete window.__copiedSnippet;
+          });
+        }
+      }
       if (category === "characters") {
         await page.screenshot({
           path: path.join(output, `name-search-${width}.png`),

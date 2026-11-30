@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn source(rotation: &str) -> String {
     format!(
-        "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist=0; active mint; {rotation}"
+        "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation}"
     )
 }
 
@@ -18,7 +18,7 @@ pub(super) fn request() -> Request {
 
 #[test]
 fn relative_rates_and_zero_timer_kills_keep_raw_completion_separate_from_comparison() {
-    let source = "options duration=120 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist=0; active hotori; hotori burst;";
+    let source = "options duration=120 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;";
     let normal = batch(source, &request()).unwrap();
     assert!(normal.complete);
     assert_eq!(

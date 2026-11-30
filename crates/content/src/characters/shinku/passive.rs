@@ -50,13 +50,13 @@ pub(crate) fn set_menacing_gaze(
     stacks: u64,
 ) -> Result<(), String> {
     if !on_field && !config.awakening.has_effect(3) {
-        return Err("set_menacing_gaze requires A3 while Shinku is off-field.".into());
+        return Err("Setting Menacing Gaze requires A3 while Shinku is off-field.".into());
     }
     let cap = watch_stack_cap(config);
     let stacks = u32::try_from(stacks)
         .ok()
         .filter(|stacks| *stacks <= cap)
-        .ok_or_else(|| format!("set_menacing_gaze requires stacks from 0 through {cap}."))?;
+        .ok_or_else(|| format!("Menacing Gaze requires stacks from 0 through {cap}."))?;
     actor.character.shinku_mut()?.watch_stacks = stacks;
     Ok(())
 }

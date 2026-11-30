@@ -74,7 +74,7 @@ pub(crate) fn branch_landing(value: &Value) -> Result<u64, String> {
 pub(crate) fn branch_height(value: &Value) -> Result<crate::formula::Ratio, String> {
     let (numerator, denominator) = value.number()?.to_safe_ratio()?;
     if numerator > denominator {
-        return Err("Branch height_bonus must be within0..1.".into());
+        return Err("Branch height_bonus% must be within0..1.".into());
     }
     Ok(crate::formula::Ratio {
         numerator,
@@ -94,7 +94,7 @@ pub(crate) fn branch(
         match *key {
             "launchable" => launchable = Some(boolean(value, "launchable")?),
             "landing" => landing = Some(branch_landing(value)?),
-            "height_bonus" => height = Some(branch_height(value)?),
+            "height_bonus%" => height = Some(branch_height(value)?),
             _ => {}
         }
     }

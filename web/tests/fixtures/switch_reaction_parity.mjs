@@ -101,14 +101,14 @@ export function equippedCycleSources(tier) {
     lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     blackbird add weapon=fork_twinbirds refine=${tier};
-    target hp=100000000 def=1080 resist=0;
+    target hp=100000000 def=1080 resist%=0;
     active lacrimosa; blackbird swap; wait(3); lacrimosa swap;`,
     `options iteration=1 duration=30 crit=fixed;
     blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     blackbird add weapon=fork_twinbirds refine=${tier};
-    blackbird add cartridge=Suit3 count=4;
+    blackbird add cartridge=devilsbloodcurse count=4;
     hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-    target hp=100000000 def=1080 resist=0;
+    target hp=100000000 def=1080 resist%=0;
     active blackbird; hathor swap; wait(3); blackbird swap;
     blackbird attack; wait(12); blackbird attack;`,
   ];
@@ -119,9 +119,9 @@ export function reactionSetSources() {
     .map(
       (other) => `options iteration=1 duration=40 crit=fixed;
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-      lacrimosa add cartridge=Suit1 count=4;
+      lacrimosa add cartridge=diabolos count=4;
       ${other} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-      target hp=100000000 def=1080 resist=0.2;
+      target hp=100000000 def=1080 resist%=0.2;
       active lacrimosa; ${other} swap; wait(3); lacrimosa swap;
       lacrimosa attack; wait(20); lacrimosa attack;`,
     )
@@ -129,17 +129,17 @@ export function reactionSetSources() {
       `options iteration=1 duration=40 crit=fixed;
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      target hp=100000000 def=1080 resist=0;
+      target hp=100000000 def=1080 resist%=0;
       active mint; sakiri swap; wait(0.6); mint swap;
       wait(14.4); sakiri swap; wait(0.6); mint swap;
       wait(14.4); sakiri swap; wait(0.6);`,
       `options iteration=1 duration=40 crit=fixed;
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-      mint add cartridge=Suit5 count=4;
+      mint add cartridge=streetboxer count=4;
       zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-      target hp=100000000 def=1080 resist=0;
+      target hp=100000000 def=1080 resist%=0;
       active mint; zero swap; wait(3); hathor swap;
       wait(3); blackbird swap; wait(3); hathor swap;
       wait(3); mint swap; mint attack; wait(17); mint attack;`,
@@ -148,19 +148,19 @@ export function reactionSetSources() {
       blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       blackbird add weapon=fork_twinbirds refine=3;
       zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      target hp=100000000 def=1080 resist=0;
+      target hp=100000000 def=1080 resist%=0;
       active lacrimosa; blackbird swap; wait(3); lacrimosa swap;`,
       `options iteration=1 duration=40 crit=fixed;
       zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=40;
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      target hp=100000000 def=1080 resist=0;
+      target hp=100000000 def=1080 resist%=0;
       active zankou; lacrimosa swap; wait(3); zankou swap;
       wait(31); lacrimosa swap;`,
       `options iteration=1 duration=45 crit=fixed;
       adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      target hp=100000000 def=1080 resist=0;
+      target hp=100000000 def=1080 resist%=0;
       active adler; adler skill; lacrimosa swap; wait(10); adler swap; adler skill;`,
     ]);
 }
@@ -206,7 +206,7 @@ export async function verifySwitchReactionParity({ engine, simulate, input, cli 
     const { request } = engine.compileScript(`options iteration=1 duration=${duration} crit=fixed;
       ${first} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       ${second} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-      target hp=100000000 def=1080 resist=0.2;
+      target hp=100000000 def=1080 resist%=0.2;
       active ${first}; wait(1);`);
     request.actions = [swap(0, 1)];
     if (kind !== 'support' && kind !== 'blossom') {

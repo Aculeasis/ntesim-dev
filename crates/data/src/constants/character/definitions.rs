@@ -71,7 +71,6 @@ pub struct Definition {
     pub native_id: &'static str,
     pub element: Element,
     pub weapon_group: WeaponGroup,
-    pub script_alias: Option<&'static str>,
     pub(super) base: Base,
 }
 impl Definition {
@@ -81,7 +80,6 @@ impl Definition {
         released: bool,
         element: Element,
         weapon_group: WeaponGroup,
-        script_alias: Option<&'static str>,
         base: Base,
     ) -> Self {
         Self {
@@ -90,7 +88,6 @@ impl Definition {
             native_id,
             element,
             weapon_group,
-            script_alias,
             base,
         }
     }
@@ -110,7 +107,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Incantation,
         WeaponGroup::Four,
-        None,
         Base::new(1360, 78, 75, 120),
     ),
     Definition::new(
@@ -119,7 +115,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Chaos,
         WeaponGroup::Two,
-        None,
         Base::new(1320, 80, 75, 120),
     ),
     Definition::new(
@@ -128,7 +123,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Lakshana,
         WeaponGroup::Four,
-        None,
         Base::new(1100, 70, 55, 100),
     ),
     Definition::new(
@@ -137,7 +131,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Nature,
         WeaponGroup::Three,
-        None,
         Base::new(1320, 80, 75, 100),
     ),
     Definition::new(
@@ -146,7 +139,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Nature,
         WeaponGroup::Two,
-        None,
         Base::new(1000, 75, 60, 100),
     ),
     Definition::new(
@@ -155,7 +147,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Psyche,
         WeaponGroup::One,
-        None,
         Base::new(1130, 62, 70, 120),
     ),
     Definition::new(
@@ -164,7 +155,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Cosmos,
         WeaponGroup::Two,
-        None,
         Base::new(1350, 53, 68, 100),
     ),
     Definition::new(
@@ -173,7 +163,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Incantation,
         WeaponGroup::Five,
-        None,
         Base::new(1370, 81, 66, 120),
     ),
     Definition::new(
@@ -182,7 +171,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Lakshana,
         WeaponGroup::Three,
-        None,
         Base::new(1320, 81, 73, 100),
     ),
     Definition::new(
@@ -191,7 +179,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Incantation,
         WeaponGroup::Five,
-        None,
         Base::new(1180, 55, 82, 120),
     ),
     Definition::new(
@@ -200,7 +187,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Incantation,
         WeaponGroup::Four,
-        None,
         Base::new(1280, 83, 75, 120),
     ),
     Definition::new(
@@ -209,7 +195,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Psyche,
         WeaponGroup::Five,
-        None,
         Base::new(1410, 75, 75, 120),
     ),
     Definition::new(
@@ -218,7 +203,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Psyche,
         WeaponGroup::Four,
-        None,
         Base::new(1280, 84, 73, 100),
     ),
     Definition::new(
@@ -227,7 +211,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Cosmos,
         WeaponGroup::One,
-        None,
         Base::new(1250, 85, 75, 100),
     ),
     Definition::new(
@@ -236,7 +219,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Cosmos,
         WeaponGroup::One,
-        None,
         Base::new(1330, 82, 70, 100),
     ),
     Definition::new(
@@ -245,7 +227,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Chaos,
         WeaponGroup::Two,
-        Some("Daffodill"),
         Base::new(1335, 81, 72, 120),
     ),
     Definition::new(
@@ -254,7 +235,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Nature,
         WeaponGroup::One,
-        None,
         Base::new(1290, 82, 75, 100),
     ),
     Definition::new(
@@ -263,7 +243,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Lakshana,
         WeaponGroup::Two,
-        Some("Akane Rin"),
         Base::new(1320, 80, 76, 100),
     ),
     Definition::new(
@@ -272,7 +251,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Psyche,
         WeaponGroup::Three,
-        None,
         Base::new(980, 76, 60, 120),
     ),
     Definition::new(
@@ -281,7 +259,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Lakshana,
         WeaponGroup::Five,
-        None,
         Base::new(1300, 80, 76, 100),
     ),
     Definition::new(
@@ -290,7 +267,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Nature,
         WeaponGroup::Three,
-        None,
         Base::new(1280, 82, 76, 100),
     ),
     Definition::new(
@@ -299,7 +275,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Cosmos,
         WeaponGroup::Four,
-        None,
         Base::new(1280, 83, 75, 100),
     ),
     Definition::new(
@@ -308,7 +283,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Nature,
         WeaponGroup::Two,
-        None,
         Base::new(1420, 75, 75, 100),
     ),
     Definition::new(
@@ -317,7 +291,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Cosmos,
         WeaponGroup::Five,
-        Some("Crimson"),
         Base::new(1330, 80, 74, 60),
     ),
     Definition::new(
@@ -326,7 +299,6 @@ static DEFINITIONS: [Definition; 25] = [
         true,
         Element::Cosmos,
         WeaponGroup::One,
-        Some("Elyms"),
         Base::new(1270, 83, 75, 100),
     ),
 ];
@@ -362,7 +334,7 @@ pub fn released_inventory() -> Value {
 mod tests {
     use super::*;
     #[test]
-    fn independent_group_element_and_alias_bindings() {
+    fn independent_group_element_and_slug_bindings() {
         for (id, group) in [
             ("1020", WeaponGroup::One),
             ("1019", WeaponGroup::Two),
@@ -382,23 +354,8 @@ mod tests {
             definition("character:1046").unwrap().element,
             Element::Cosmos
         );
-        assert_eq!(
-            definition("character:1054").unwrap().script_alias,
-            Some("Daffodill")
-        );
-        assert_eq!(
-            definition("character:1076").unwrap().script_alias,
-            Some("Crimson")
-        );
-        assert_eq!(
-            definition("character:1057").unwrap().script_alias,
-            Some("Akane Rin")
-        );
-        assert_eq!(
-            definition("character:1090").unwrap().script_alias,
-            Some("Elyms")
-        );
-        assert_eq!(definition("character:1036").unwrap().script_alias, None);
+        assert_eq!(definition("character:1057").unwrap().slug, "akane");
+        assert_eq!(definition("character:1090").unwrap().slug, "elyms");
         assert_eq!(definitions().len(), 25);
         assert!(definition("character:1051").is_err());
         assert!(definition("1003").is_err());

@@ -1,9 +1,9 @@
 options iteration=1 duration=100 seed=42;
 shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-shinku add weapon=fork_LunarPhase refine=1;
+shinku add weapon=fork_lunarphase refine=1;
 shinku add stats dmg%=0.25;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=1080 resist=0;
+target hp=100000000 def=1080 resist%=0;
 active shinku;
 
 # Initial Bursts use the disclosed public action cost/timing model. Ordinary

@@ -1,7 +1,7 @@
 //! Compile the configuration prefix of one monolithic NTE script.
 
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub use super::actor::CompiledActor;
 use super::{
@@ -302,16 +302,9 @@ fn finish_actors(
 ) -> Result<(Vec<CompiledActor>, BTreeMap<String, String>), Diagnostic> {
     let mut model_assumptions = BTreeMap::new();
     let mut actors = Vec::new();
-    let mut identities = BTreeSet::new();
     for draft in drafts {
         let loc = draft.loc.clone();
         let compiled = draft.finish(tables)?;
-        if !identities.insert(compiled.actor.character_id.clone()) {
-            return Err(failure(
-                "A character cannot occupy multiple team slots through different aliases.".into(),
-                &loc,
-            ));
-        }
         merge_assumptions(
             &mut model_assumptions,
             &compiled.projection.model_assumptions,

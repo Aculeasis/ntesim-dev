@@ -104,8 +104,8 @@ fn hathor_remora_native_aoe_bonus_is_specific_to_the_status_target() {
     let source = "options duration=5 crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=1080 resist=0;
-        target hp=100000000 def=1080 resist=0; active hotori;";
+        target hp=100000000 def=1080 resist%=0;
+        target hp=100000000 def=1080 resist%=0; active hotori;";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;

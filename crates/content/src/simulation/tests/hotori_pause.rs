@@ -230,7 +230,7 @@ fn hotori_pause_b2_buds_cannot_farm_charge_or_defer_energy() {
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_timepiece=120;
         hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0; active mint;
         hotori swap; wait(1); hathor swap; wait(1); hotori burst;";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()

@@ -2,10 +2,10 @@
 # Console contributions are explicit; the declared cartridge owns its bonuses.
 options iteration=1 duration=150 seed=42;
 chaos char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-chaos add weapon=fork_GoldWool refine=1;
-chaos add cartridge=Suit5 count=4;
-chaos add stats atk%=0.75 atk=420 cr=0.30 cd=0.92;
-target hp=100000000 def=1080 resist=0;
+chaos add weapon=fork_goldwool refine=1;
+chaos add cartridge=streetboxer count=4;
+chaos add stats atk%=0.75 atk=420 cr%=0.30 cd%=0.92;
+target hp=100000000 def=1080 resist%=0;
 active chaos;
 
 let period=0;
@@ -20,6 +20,6 @@ repeat 2 {
     wait_until(period+50.65); chaos attack[hold=1];
     wait_until(period+54); chaos attack:5;
     wait_until(period+75);
-    if .chaos.dread_echo.active || .chaos.resources.crime!=382 {wait(999);}
+    if .chaos.dread_echo.active || .chaos.res.crime!=382 {wait(999);}
     period=period+75;
 }

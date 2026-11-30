@@ -523,7 +523,7 @@ fn active_actor_energy_gain_observer_tracks_combat_grants_and_ignores_start_and_
     let hit_req = crate::dsl::compiler::compile_scenario(
         "options duration=10; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; \
          elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=0; \
-         target hp=100000000 def=0 resist=0; active mint; mint attack; wait(1); elyms swap; wait(8);",
+         target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); elyms swap; wait(8);",
         Default::default(),
     )
     .unwrap()

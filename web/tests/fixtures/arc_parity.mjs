@@ -10,8 +10,8 @@ export function arcCycleSources(tier) {
   const variants = sources.map((source) => source.replace('refine=1', `refine=${tier}`));
   return variants.concat(
     variants[1].replace(
-      'target hp=100000000 def=0 resist=0 boss=false;',
-      'target hp=1 def=0 resist=0 boss=false;',
+      'target hp=100000000 def=0 resist%=0 boss=false;',
+      'target hp=1 def=0 resist%=0 boss=false;',
     ),
   );
 }

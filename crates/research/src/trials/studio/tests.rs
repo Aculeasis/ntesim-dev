@@ -16,7 +16,7 @@ fn completed_batch(program: &PreparedSourceScenario, seed: u64) -> CompletedSour
 
 fn program(options: &str, rotation: &str) -> PreparedSourceScenario {
     PreparedSourceScenario::new(
-        &format!("options duration=10 iteration=2 seed=42 crit=fixed {options}; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist=0; active mint; {rotation}"),
+        &format!("options duration=10 iteration=2 seed=42 crit=fixed {options}; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation}"),
         Default::default(), &Default::default(),
     ).unwrap()
 }
@@ -126,7 +126,7 @@ fn live_observations_reconcile_damage_energy_actions_time_and_transactional_fail
 
 #[test]
 fn relative_damage_rates_keep_absolute_support_and_undefined_seeds_unavailable() {
-    let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist=0; active hotori; hotori burst;";
+    let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let first = program.run_sample(42).unwrap();
@@ -303,7 +303,7 @@ fn absolute_buckets_promote_on_aligned_dyadic_grids_and_preserve_shorter_totals(
 
 #[test]
 fn support_statistics_use_canonical_heals_actual_duration_and_zero_activity() {
-    let source = "options duration=10 iteration=2 seed=42 crit=fixed; iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.99; target hp=100000000 def=0 resist=0; active iroi; iroi skill;";
+    let source = "options duration=10 iteration=2 seed=42 crit=fixed; iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.99; target hp=100000000 def=0 resist%=0; active iroi; iroi skill;";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let mut collector = Collector::new(program.export().request.clone(), 2).unwrap();
@@ -583,7 +583,7 @@ fn timeline_intervals_cover_fractional_and_long_horizons_without_zero_width_bins
 
 #[test]
 fn victory_timeline_bounds_to_elapsed_duration_without_full_horizon_padding() {
-    let source = "options stop=victory crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist=0; active mint; while .time < .duration { mint attack; }";
+    let source = "options stop=victory crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; while .time < .duration { mint attack; }";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let execution = program.run(42).unwrap();
@@ -1469,7 +1469,7 @@ fn reaction_aggregation_across_trials_and_mono_element_exclusion() {
     let mono = PreparedSourceScenario::new(
         "options duration=5 iteration=2 seed=42 crit=fixed;
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-         target hp=100000000 def=0 resist=0; active mint; wait(1);",
+         target hp=100000000 def=0 resist%=0; active mint; wait(1);",
         Default::default(),
         &Default::default(),
     )
@@ -1487,7 +1487,7 @@ fn reaction_aggregation_across_trials_and_mono_element_exclusion() {
         "options duration=5 iteration=2 seed=42 crit=fixed;
          zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=0;
-         target hp=100000000 def=0 resist=0; active zero; mint swap; wait(3);",
+         target hp=100000000 def=0 resist%=0; active zero; mint swap; wait(3);",
         Default::default(),
         &Default::default(),
     )
@@ -1511,7 +1511,7 @@ fn field_time_accounting_records_exact_durations_for_two_characters_pauses_and_s
     let source = "options duration=10 iteration=2 seed=42 crit=fixed;
          sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         target hp=100000000 def=0 resist=0; active sakiri; wait(2); sakiri burst; mint swap; wait(3);";
+         target hp=100000000 def=0 resist%=0; active sakiri; wait(2); sakiri burst; mint swap; wait(3);";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let sample = program.run_sample(42).unwrap();
@@ -1578,7 +1578,7 @@ fn compact_observations_carry_field_times_and_validate_boundary_and_zero_relativ
     let source = "options duration=10 iteration=2 seed=42 crit=fixed;
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
          sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         target hp=100000000 def=0 resist=0; active mint; wait(4); sakiri swap; wait(6);";
+         target hp=100000000 def=0 resist%=0; active mint; wait(4); sakiri swap; wait(6);";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let sample = program.run_sample(42).unwrap();

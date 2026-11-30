@@ -5,7 +5,7 @@ import type { TrialResult, ReactionAggregate } from '../src/domain/contracts/tri
 import { engine } from './native-compiler';
 
 const reportSource =
-  'options duration=3 iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint; mint attack; wait(1);';
+  'options duration=3 iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
 const reportCompiled = engine.compileSource(reportSource).compiled!;
 const execution = engine.runSourceSample({ compiled: reportCompiled, seed: 42 });
 const aggregate = (

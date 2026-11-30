@@ -9,7 +9,7 @@ const shinkuSource =
   'shinku char lvl=80/80 awakening=5 talent=8,8,8 qte=8 start_energy=60;\n' +
   'skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;\n' +
   'mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;\n' +
-  'target hp=100000000 def=1080 resist=0;\n' +
+  'target hp=100000000 def=1080 resist%=0;\n' +
   'active skia;\n' +
   'shinku swap;\n' +
   'mint swap;\n' +

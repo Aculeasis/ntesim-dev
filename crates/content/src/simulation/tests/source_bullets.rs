@@ -5,7 +5,7 @@ fn source(initial: &str, actions: &str) -> String {
     format!(
         "options duration=45 crit=random;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 {initial};
-        target hp=100000000 def=0 resist=0; active jiuyuan; {actions}"
+        target hp=100000000 def=0 resist%=0; active jiuyuan; {actions}"
     )
 }
 fn run(text: &str) -> SourceScenarioReport {
@@ -29,9 +29,9 @@ fn source_bullets_keeps_two_normal_marker_cycles_and_cap_without_rng_draws() {
             &format!("start_bullets={initial}"),
             &format!(
                 "
-            if .jiuyuan.resources.bullets!={initial} || .jiuyuan.energy!=0 {{let assertion_failure=1/0;}}
-            jiuyuan attack:5; if .jiuyuan.resources.bullets!={first} {{let assertion_failure=1/0;}}
-            jiuyuan attack:5; if .jiuyuan.resources.bullets!={second} {{let assertion_failure=1/0;}}"
+            if .jiuyuan.res.bullets!={initial} || .jiuyuan.energy!=0 {{let assertion_failure=1/0;}}
+            jiuyuan attack:5; if .jiuyuan.res.bullets!={first} {{let assertion_failure=1/0;}}
+            jiuyuan attack:5; if .jiuyuan.res.bullets!={second} {{let assertion_failure=1/0;}}"
             ),
         );
         let result = run(&text);
@@ -61,10 +61,10 @@ fn source_bullets_preload_and_two_skills_remain_separate_from_pact_ticks() {
     let result = run(&source(
         "start_bullets=1",
         "jiuyuan skill;
-        if .jiuyuan.resources.bullets!=5 {let assertion_failure=1/0;}
+        if .jiuyuan.res.bullets!=5 {let assertion_failure=1/0;}
         wait_until(20); jiuyuan skill;
-        if .jiuyuan.resources.bullets!=6 {let assertion_failure=1/0;}
-        wait_until(40); if .jiuyuan.resources.bullets!=6 {let assertion_failure=1/0;}",
+        if .jiuyuan.res.bullets!=6 {let assertion_failure=1/0;}
+        wait_until(40); if .jiuyuan.res.bullets!=6 {let assertion_failure=1/0;}",
     ));
     replay(&result);
 }
@@ -72,11 +72,11 @@ fn source_bullets_preload_and_two_skills_remain_separate_from_pact_ticks() {
 #[test]
 fn source_bullets_field_exit_preserves_stock_and_off_field_death_clears_it() {
     let text = source("start_bullets=1", "jiuyuan attack:3;
-        if .jiuyuan.resources.bullets!=2 {let assertion_failure=1/0;}
+        if .jiuyuan.res.bullets!=2 {let assertion_failure=1/0;}
         mint attack;
-        if .jiuyuan.onfield || .jiuyuan.resources.bullets!=2 {let assertion_failure=1/0;}
+        if .jiuyuan.onfield || .jiuyuan.res.bullets!=2 {let assertion_failure=1/0;}
         wait_until(10);
-        if .jiuyuan.hp!=0 || .jiuyuan.resources.bullets!=0 {let assertion_failure=1/0;}")
+        if .jiuyuan.hp!=0 || .jiuyuan.res.bullets!=0 {let assertion_failure=1/0;}")
         .replace("active jiuyuan;", "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; incoming jiuyuan at=10 damage=1000000; active jiuyuan;");
     let result = run(&text);
     replay(&result);
@@ -99,7 +99,7 @@ fn source_bullets_capacity_integrality_owner_and_explicit_zero_validate() {
     for value in [0, 6] {
         let result = run(&source(
             &format!("start_bullets={value}"),
-            &format!("if .jiuyuan.resources.bullets!={value} {{let assertion_failure=1/0;}}"),
+            &format!("if .jiuyuan.res.bullets!={value} {{let assertion_failure=1/0;}}"),
         ));
         assert_eq!(
             serde_json::to_value(&result.request).unwrap()["actors"][0]["initial_resources"]["bullets"],

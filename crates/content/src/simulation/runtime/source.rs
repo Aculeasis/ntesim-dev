@@ -2,7 +2,7 @@
 
 use super::{PreparedGameScenario, execution::PreparedExecution};
 use crate::dsl::{
-    SourceLocation,
+    SetDestination, SourceLocation,
     compiler::{CompileLimits, scenario_request},
     configuration::{CompiledConfiguration, failure},
     evaluate::Value,
@@ -688,9 +688,11 @@ impl Trial<'_> {
                 index: occurrence.index,
                 loc: occurrence.loc.clone(),
                 kind: match occurrence.input {
-                    Input::SetMenacingGaze(_) => SourceOccurrenceKind::SetMenacingGaze,
-                    Input::SetCycleEnergy { .. } => SourceOccurrenceKind::SetCycleEnergy,
-                    Input::TargetGauge { .. } => SourceOccurrenceKind::TargetGauge,
+                    Input::Set { destination, .. } => match destination {
+                        SetDestination::MenacingGaze => SourceOccurrenceKind::SetMenacingGaze,
+                        SetDestination::CycleEnergy(_) => SourceOccurrenceKind::SetCycleEnergy,
+                        SetDestination::TargetGauge(_) => SourceOccurrenceKind::TargetGauge,
+                    },
                     Input::Action { .. } => SourceOccurrenceKind::Action,
                     Input::Wait(_) => SourceOccurrenceKind::Wait,
                     Input::WaitUntil(_) => SourceOccurrenceKind::WaitUntil,
@@ -731,38 +733,7 @@ impl Trial<'_> {
 
     fn input(&mut self, occurrence: &Occurrence<'_>) -> Result<(), String> {
         match &occurrence.input {
-            Input::SetMenacingGaze(stacks) => {
-                let actor_index = self
-                    .request
-                    .actors
-                    .iter()
-                    .position(|actor| actor.character_id == crate::characters::shinku::CHARACTER_ID)
-                    .ok_or("set_menacing_gaze requires Shinku in the party.")?;
-                let command = GameActionCommand::SetMenacingGaze {
-                    timestamp_us: self.execution.state.current_time_us,
-                    actor_index,
-                    stacks: stacks.number()?.to_safe_integer()?,
-                };
-                self.immediate_command(command, occurrence.loc)
-            }
-            Input::SetCycleEnergy { actor, energy } => {
-                let actor_index = self
-                    .program
-                    .config
-                    .actors
-                    .iter()
-                    .position(|config| config.name == *actor)
-                    .ok_or_else(|| format!("set_cycle_energy requires '{actor}' in the party."))?;
-                let command = GameActionCommand::SetCycleEnergy {
-                    timestamp_us: self.execution.state.current_time_us,
-                    actor_index,
-                    energy: energy.number()?.to_safe_integer()?,
-                };
-                self.immediate_command(command, occurrence.loc)
-            }
-            Input::TargetGauge { target, gauge } => {
-                self.target_gauge(target, gauge.as_ref(), occurrence.loc)
-            }
+            Input::Set { destination, value } => self.set(destination, value, occurrence.loc),
             Input::Action {
                 actor,
                 action,
@@ -801,6 +772,48 @@ impl Trial<'_> {
                 result
             }
         }
+    }
+
+    fn set(
+        &mut self,
+        destination: &SetDestination,
+        value: &Value,
+        loc: &SourceLocation,
+    ) -> Result<(), String> {
+        let timestamp_us = self.execution.state.current_time_us;
+        let command = match destination {
+            SetDestination::MenacingGaze => {
+                let actor_index = self
+                    .request
+                    .actors
+                    .iter()
+                    .position(|actor| actor.character_id == crate::characters::shinku::CHARACTER_ID)
+                    .ok_or("set shinku.res.menacing_gaze requires Shinku in the party.")?;
+                GameActionCommand::SetMenacingGaze {
+                    timestamp_us,
+                    actor_index,
+                    stacks: value.number()?.to_safe_integer()?,
+                }
+            }
+            SetDestination::CycleEnergy(actor) => {
+                let actor_index = self
+                    .program
+                    .config
+                    .actors
+                    .iter()
+                    .position(|config| config.name == *actor)
+                    .ok_or_else(|| {
+                        format!("set {actor}.res.cycle requires '{actor}' in the party.")
+                    })?;
+                GameActionCommand::SetCycleEnergy {
+                    timestamp_us,
+                    actor_index,
+                    energy: value.number()?.to_safe_integer()?,
+                }
+            }
+            SetDestination::TargetGauge(target) => return self.target_gauge(target, value, loc),
+        };
+        self.immediate_command(command, loc)
     }
 
     fn immediate_command(

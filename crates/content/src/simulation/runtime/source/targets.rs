@@ -4,15 +4,12 @@ impl Trial<'_> {
     pub(super) fn target_gauge(
         &mut self,
         target: &crate::dsl::Expression,
-        gauge: Option<&Value>,
+        gauge: &Value,
         loc: &SourceLocation,
     ) -> Result<(), String> {
         let target_index =
             crate::dsl::action_parameters::target(target, self.request.targets.len())?;
-        let (numerator, denominator) = gauge
-            .map(|value| value.number()?.to_safe_ratio())
-            .transpose()?
-            .unwrap_or((0, 1));
+        let (numerator, denominator) = gauge.number()?.to_safe_ratio()?;
         let command = GameActionCommand::TargetGauge {
             timestamp_us: self.execution.state.current_time_us,
             target_index,

@@ -8,7 +8,7 @@ fn reached_normal4_actor_survives_montage_exit_but_not_later_source_death() {
     let req = crate::dsl::compiler::compile_scenario(
         "options duration=3;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=1080 resist=0; active chiz; chiz attack;",
+        target hp=100000000 def=1080 resist%=0; active chiz; chiz attack;",
         Default::default(),
     )
     .unwrap()

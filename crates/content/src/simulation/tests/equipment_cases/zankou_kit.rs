@@ -91,7 +91,7 @@ fn zankou_unbound_skill_variant_fails_visibly() {
 fn zankou_resonance_6_refreshes_only_after_connected_hits_and_expires_at_twenty_seconds() {
     let run = |nodes: &str| {
         let source = format!(
-            "options duration=45 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist=0;target hp=100000000 def=0 resist=0;active zankou;zankou attack;zankou attack;wait(20);zankou attack;"
+            "options duration=45 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;target hp=100000000 def=0 resist%=0;active zankou;zankou attack;zankou attack;wait(20);zankou attack;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,

@@ -158,17 +158,17 @@ pub struct ForStatement {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub enum SetDestination {
+    MenacingGaze,
+    CycleEnergy(String),
+    TargetGauge(Expression),
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum StatementKind {
-    SetMenacingGaze {
-        stacks: Expression,
-    },
-    SetCycleEnergy {
-        actor: String,
-        energy: Expression,
-    },
-    TargetGauge {
-        target: Expression,
-        gauge: Option<Expression>,
+    Set {
+        destination: SetDestination,
+        value: Expression,
     },
     ActionList {
         actor: String,

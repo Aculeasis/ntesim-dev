@@ -13,12 +13,12 @@ use super::{
 use crate::simulation::GameTargetConfig;
 
 const ELEMENTS: [(&str, &str); 6] = [
-    ("anima", "NATURE"),
-    ("chaos", "CHAOS"),
-    ("cosmos", "COSMOS"),
-    ("incantation", "INCANTATION"),
-    ("lakshana", "LAKSHANA"),
-    ("psyche", "PSYCHE"),
+    ("anima%", "NATURE"),
+    ("chaos%", "CHAOS"),
+    ("cosmos%", "COSMOS"),
+    ("incantation%", "INCANTATION"),
+    ("lakshana%", "LAKSHANA"),
+    ("psyche%", "PSYCHE"),
 ];
 
 pub fn compile_target(
@@ -46,13 +46,13 @@ pub fn compile_target(
             "base_def",
             "original_atk",
             "control_immune",
-            "resist",
+            "resist%",
             "boss",
             "lvl",
             "break_gauge",
             "max_break_gauge",
             "broken_duration",
-            "discord_fraction",
+            "discord_fraction%",
         ]
         .contains(&key.as_str())
             && !ELEMENTS.iter().any(|(name, _)| name == key)
@@ -76,7 +76,7 @@ pub fn compile_target(
         return Err(fields.error("hp", "target requires hp > 0 and max_hp >= hp.".into()));
     }
     let defense = fields.integer(&values, "def")?;
-    let resistance = fields.ratio(&values, "resist")?;
+    let resistance = fields.ratio(&values, "resist%")?;
     let is_boss = match values.get("boss") {
         None => false,
         Some(Value::Boolean(value)) => *value,
@@ -148,22 +148,22 @@ impl Fields<'_> {
     ) -> Result<Option<crate::simulation::GameTargetBreakProfileConfig>, Diagnostic> {
         let keys = ["break_gauge", "max_break_gauge", "broken_duration"];
         if !keys.iter().any(|key| values.contains_key(key)) {
-            if values.contains_key("discord_fraction") {
+            if values.contains_key("discord_fraction%") {
                 return Err(self.error(
-                    "discord_fraction",
-                    "target discord_fraction requires an explicit Break gauge profile.".into(),
+                    "discord_fraction%",
+                    "target discord_fraction% requires an explicit Break gauge profile.".into(),
                 ));
             }
             return Ok(None);
         }
-        let discord_fraction = if values.contains_key("discord_fraction") {
-            let fraction = self.ratio(values, "discord_fraction")?;
+        let discord_fraction = if values.contains_key("discord_fraction%") {
+            let fraction = self.ratio(values, "discord_fraction%")?;
             let exact = crate::simulation::ExactFraction::from_ratio(fraction)
-                .map_err(|message| self.error("discord_fraction", message))?;
+                .map_err(|message| self.error("discord_fraction%", message))?;
             if exact.numerator == 0 || exact.numerator > exact.denominator {
                 return Err(self.error(
-                    "discord_fraction",
-                    "target discord_fraction must be in (0, 1].".into(),
+                    "discord_fraction%",
+                    "target discord_fraction% must be in (0, 1].".into(),
                 ));
             }
             Some(fraction)

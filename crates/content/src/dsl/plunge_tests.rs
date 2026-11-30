@@ -2,14 +2,14 @@ use super::*;
 
 const PREFIX: &str = "options duration=10 crit=fixed;
     baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    target hp=1000000 def=1080 resist=0; active baicang; ";
+    target hp=1000000 def=1080 resist%=0; active baicang; ";
 
 #[test]
 fn chaos_authored_plunge_script_preserves_two_native_cycles_and_exact_channels() {
     let source = "options duration=3 crit=fixed;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=1000000 def=1080 resist=0; active chaos;
-        chaos plunge[airtime=600ms,height_bonus=1/2]:2;";
+        target hp=1000000 def=1080 resist%=0; active chaos;
+        chaos plunge[airtime=600ms,height_bonus%=1/2]:2;";
     let compiled = compiler::compile_scenario(source, Default::default()).unwrap();
     assert_eq!(compiled.request.actions[1].timestamp_us(), 759_289);
     let limits = crate::execution::ExecutionLimits::default();
@@ -33,7 +33,7 @@ fn chaos_authored_plunge_script_preserves_two_native_cycles_and_exact_channels()
 
 #[test]
 fn typed_plunge_parameters_preserve_exact_values_source_ranges_and_continuing_time() {
-    let source = format!("{PREFIX}baicang plunge[airtime=800ms,height_bonus=1/2]:2;");
+    let source = format!("{PREFIX}baicang plunge[airtime=800ms,height_bonus%=1/2]:2;");
     let compiled = compiler::compile_scenario(&source, Default::default()).unwrap();
     assert_eq!(compiled.request.actions.len(), 2);
     assert_eq!(compiled.request.actions[1].timestamp_us(), 998_548);
@@ -69,15 +69,15 @@ fn typed_plunge_parameters_preserve_exact_values_source_ranges_and_continuing_ti
 fn unsupported_missing_repeated_and_mistyped_plunge_parameters_diagnose() {
     for action in [
         "plunge",
-        "plunge[height_bonus=0]",
+        "plunge[height_bonus%=0]",
         "plunge[airtime=1]",
-        "plunge[airtime=0,height_bonus=0]",
-        "plunge[airtime=true,height_bonus=0]",
-        "plunge[airtime=1,height_bonus=false]",
-        "plunge[airtime=1,height_bonus=1.01]",
-        "plunge[airtime=1,height_bonus=-0.1]",
-        "plunge[airtime=1,height_bonus=0,airtime=2]",
-        "plunge[airtime=1,height_bonus=0,target=0]",
+        "plunge[airtime=0,height_bonus%=0]",
+        "plunge[airtime=true,height_bonus%=0]",
+        "plunge[airtime=1,height_bonus%=false]",
+        "plunge[airtime=1,height_bonus%=1.01]",
+        "plunge[airtime=1,height_bonus%=-0.1]",
+        "plunge[airtime=1,height_bonus%=0,airtime=2]",
+        "plunge[airtime=1,height_bonus%=0,target=0]",
     ] {
         assert!(
             compiler::compile_scenario(&format!("{PREFIX}baicang {action};"), Default::default())

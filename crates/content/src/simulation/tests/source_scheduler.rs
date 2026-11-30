@@ -62,7 +62,7 @@ fn source_victory_settles_delayed_contact_during_wait_and_energy_wait() {
         let source = format!(
             "options duration=5 stop=victory crit=fixed;
             sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-            target hp=1 def=0 resist=0; active sakiri;
+            target hp=1 def=0 resist%=0; active sakiri;
             sakiri attack; {wait}; sakiri attack;"
         );
         let mut program =
@@ -93,15 +93,15 @@ fn source_victory_settles_delayed_contact_during_wait_and_energy_wait() {
 fn source_resonance_phantom_queries_follow_native_handle_and_self_eyes_expiry() {
     let source = "options duration=35 crit=fixed;
         daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_resonance=2;
-        target hp=100000000 def=0 resist=0; active daffodil;
+        target hp=100000000 def=0 resist%=0; active daffodil;
         daffodil burst;
-        if .daffodil.resources.resonance!=2 || .daffodil.resources.phantom_steps!=2
+        if .daffodil.res.resonance!=2 || .daffodil.res.phantom_steps!=2
             || !.daffodil.phantom_handle.active || !.daffodil.eyes.active
             || .daffodil.mods.phantom_handle!=30-.time || .daffodil.mods.eyes!=30-.time {let assertion_failure=1/0;}
         while .daffodil.mods.phantom_handle>0.000001 {wait(.daffodil.mods.phantom_handle-0.000001);}
-        if .daffodil.resources.phantom_steps!=2 || .daffodil.mods.phantom_handle!=0.000001 {let assertion_failure=1/0;}
+        if .daffodil.res.phantom_steps!=2 || .daffodil.mods.phantom_handle!=0.000001 {let assertion_failure=1/0;}
         wait(0.000001);
-        if .daffodil.resources.resonance!=2 || .daffodil.resources.phantom_steps!=0
+        if .daffodil.res.resonance!=2 || .daffodil.res.phantom_steps!=0
             || .daffodil.phantom_handle.active || .daffodil.eyes.active
             || .daffodil.mods.phantom_handle!=0 || .daffodil.mods.eyes!=0 {let assertion_failure=1/0;}";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
@@ -120,7 +120,7 @@ fn source_resonance_phantom_queries_follow_native_handle_and_self_eyes_expiry() 
 fn source_next_normal_follows_the_native_evolved_blackbird_chain() {
     let source = "options duration=30 crit=fixed;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active blackbird;
+        target hp=100000000 def=0 resist%=0; active blackbird;
         blackbird burst;
         if !.blackbird.transformed.active {let assertion_failure=1/0;}
         for let i=1; i<=5; i=i+1 {
@@ -173,12 +173,12 @@ fn source_next_normal_follows_the_native_evolved_blackbird_chain() {
 fn source_crime_flag_settles_native_dread_echo_final_tick_before_cleanup() {
     let source = "options duration=20 crit=fixed;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_crime=100;
-        target hp=100000000 def=0 resist=0; active chaos;
+        target hp=100000000 def=0 resist%=0; active chaos;
         if .chaos.dread_echo.active {let assertion_failure=1/0;}
         chaos burst;
         if !.chaos.dread_echo.active {let assertion_failure=1/0;}
         while .time<12 {wait(12-.time);}
-        if .chaos.dread_echo.active || .chaos.resources.crime!=1000 {let assertion_failure=1/0;}";
+        if .chaos.dread_echo.active || .chaos.res.crime!=1000 {let assertion_failure=1/0;}";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &ExecutionLimits::default())
             .unwrap();
@@ -198,7 +198,7 @@ fn source_crime_flag_settles_native_dread_echo_final_tick_before_cleanup() {
 fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
     let source = "options duration=20 crit=fixed;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=100000000 def=0 resist=0; active sakiri;
+        target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri attack; wait_for_energy(1); if .time==2 && .actor.energy>=1 {wait(0.3);} else {wait(9);}";
     let mut program =
         PreparedSourceScenario::new(source, Default::default(), &ExecutionLimits::default())
@@ -246,7 +246,7 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
 fn long_native_recovery_is_not_a_player_idle_warning() {
     let source = "options duration=6 crit=fixed;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active sakiri; sakiri attack;";
+        target hp=100000000 def=0 resist%=0; active sakiri; sakiri attack;";
     let mut program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let descriptor = program.config.actors[0]
@@ -510,7 +510,7 @@ fn source_clock_object_expires_during_active_stop_without_a_healing_backlog() {
 #[test]
 fn source_clock_hotori_defeat_clips_setup_and_retires_stale_entry_and_deadline() {
     let request = crate::dsl::compiler::compile_scenario(
-        "options duration=40 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist=0; active hotori; hotori burst;",
+        "options duration=40 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;",
         Default::default()).unwrap().request;
     let packets =
         crate::simulation::validation::validate_and_resolve(&request, &Default::default()).unwrap();
@@ -574,7 +574,7 @@ fn source_clock_hotori_defeat_clips_setup_and_retires_stale_entry_and_deadline()
 fn source_clock_ordinary_defeat_clips_notify_and_completion_cinematics() {
     for owner in ["mint", "zero", "blackbird"] {
         let request = crate::dsl::compiler::compile_scenario(&format!(
-            "options duration=20 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000000 def=0 resist=0; active {owner}; {owner} burst;"),
+            "options duration=20 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst;"),
             Default::default()).unwrap().request;
         let packets =
             crate::simulation::validation::validate_and_resolve(&request, &Default::default())

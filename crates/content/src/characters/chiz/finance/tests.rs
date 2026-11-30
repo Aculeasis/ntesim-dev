@@ -89,7 +89,7 @@ impl Fixture {
         let mut request = crate::dsl::compiler::compile_scenario(
             "options duration=5;
             chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=1080 resist=0; active chiz;",
+            target hp=100000000 def=1080 resist%=0; active chiz;",
             Default::default(),
         )
         .unwrap()

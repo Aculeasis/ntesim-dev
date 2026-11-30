@@ -1,18 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { Artwork } from '../../components/ui/Artwork';
 import { buildSearchItems } from './snippets';
-export function SearchDialog({
-  category,
-  onInsert,
-  onClose,
-}: {
-  category: string;
-  onInsert: (code: string) => void;
-  onClose: () => void;
-}) {
+export function SearchDialog({ category, onClose }: { category: string; onClose: () => void }) {
   const [query, setQuery] = useState(''),
+    [feedback, setFeedback] = useState<{
+      message: string;
+      snippet?: string;
+      focusSnippet?: boolean;
+    } | null>(null),
     items = useMemo(() => buildSearchItems(category, query), [category, query]);
+  const copyAttempt = useRef(0);
+
+  async function copySnippet(name: string, code: string, trigger: HTMLButtonElement) {
+    const attempt = ++copyAttempt.current;
+    setFeedback(null);
+    try {
+      await navigator.clipboard.writeText(code);
+      if (attempt === copyAttempt.current) setFeedback({ message: `Copied ${name} to clipboard.` });
+    } catch {
+      if (attempt === copyAttempt.current) {
+        setFeedback({
+          message: 'Clipboard unavailable. Copy the snippet below.',
+          snippet: code,
+          focusSnippet: document.activeElement === trigger,
+        });
+      }
+    }
+  }
+
   return (
     <Dialog
       id="search-dialog"
@@ -35,20 +51,29 @@ export function SearchDialog({
           ×
         </button>
       </header>
-      <p id="search-note" className="chart-note">
-        Click to insert at the editor cursor.
+      <p id="search-note" className="chart-note" role="status">
+        {feedback?.message ?? 'Select a snippet to copy it to the clipboard.'}
       </p>
+      {feedback?.snippet && (
+        <textarea
+          id="search-copy-content"
+          aria-label="Snippet to copy"
+          value={feedback.snippet}
+          readOnly
+          spellCheck={false}
+          autoFocus={feedback.focusSnippet}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      )}
       <div id="reference-list" className="reference-gallery">
         {items.length ? (
           items.map((x, i) => (
             <button
               className="reference-item"
+              type="button"
               key={i}
               data-entry={i}
-              onClick={() => {
-                onInsert(x.code);
-                onClose();
-              }}
+              onClick={(event) => void copySnippet(x.name, x.code, event.currentTarget)}
             >
               {x.category && <Artwork category={x.category} id={x.id} alt={x.name} />}
               <strong>{x.name}</strong>

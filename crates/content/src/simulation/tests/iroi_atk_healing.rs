@@ -4,7 +4,7 @@ use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use std::collections::BTreeMap;
 
 fn request() -> GameScenarioRequest {
-    let source = "options duration=2 crit=fixed; iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active iroi; iroi skill;";
+    let source = "options duration=2 crit=fixed; iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active iroi; iroi skill;";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;

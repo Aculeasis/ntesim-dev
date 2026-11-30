@@ -26,7 +26,7 @@ fn a3_live_self_healing_and_normalized_armor_pressure_use_exact_selected_nodes()
         assert_eq!(report["final_actor_states"][1]["hp"], 5000);
     }
     for nodes in [vec![], vec![3], vec![1, 3], vec![2, 4, 5]] {
-        let source = "options duration=3; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active zankou; zankou attack;";
+        let source = "options duration=3; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active zankou; zankou attack;";
         let mut req = PreparedSourceScenario::new(source, Default::default(), &Default::default())
             .unwrap()
             .run(42)
@@ -68,7 +68,7 @@ fn a3_live_self_healing_and_normalized_armor_pressure_use_exact_selected_nodes()
 
 #[test]
 fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
-    let source = "options duration=20;adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist=0;active adler;adler skill;lacrimosa swap;lacrimosa skill;";
+    let source = "options duration=20;adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active adler;adler skill;lacrimosa swap;lacrimosa skill;";
     let mut req = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -100,7 +100,7 @@ fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
 fn a5_once_per_target_break_uses_story_boss_exclusion_and_real_combat_reset() {
     let source = "options duration=35; zankou char lvl=80/80 awakening=[5] talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active zankou; zankou attack:4;zankou skill;wait(8);zankou attack:4;zankou skill;";
     let base = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -234,7 +234,7 @@ fn a5_team_break_bonus_is_fourfold_for_each_living_recipient_and_ends_with_sourc
 
 #[test]
 fn a3_delusion_phase_survives_refresh_and_ends_on_swap_or_actual_defeat() {
-    let source = "options duration=10;zankou char lvl=80/80 awakening=[3] talent=1,1,1 qte=1;mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist=0;active zankou;zankou skill;zankou attack;mint swap;wait(4);";
+    let source = "options duration=10;zankou char lvl=80/80 awakening=[3] talent=1,1,1 qte=1;mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active zankou;zankou skill;zankou attack;mint swap;wait(4);";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -286,7 +286,7 @@ fn a3_delusion_phase_survives_refresh_and_ends_on_swap_or_actual_defeat() {
 }
 
 fn entry_request() -> GameScenarioRequest {
-    let source = "options duration=35; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=1080 resist=0; active zankou; wait(1);";
+    let source = "options duration=35; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=1080 resist%=0; active zankou; wait(1);";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -355,7 +355,7 @@ fn crimson_reverie_self_ci_does_not_change_twinflight_nova_captures_or_child() {
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         blackbird add weapon=fork_twinbirds refine=3;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active lacrimosa; blackbird swap; wait(3); lacrimosa swap;";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
@@ -425,7 +425,7 @@ fn silent_sunset_applies_on_switch() {
 fn failed_skill_admission_preserves_earned_entry_and_predecessor_state() {
     let source =
         "options duration=20 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active zankou; zankou attack:4; zankou skill;";
+        target hp=100000000 def=0 resist%=0; active zankou; zankou attack:4; zankou skill;";
     let mut rejected = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -462,7 +462,7 @@ fn managed_hunt_delusion_overlap_expire_exactly_and_never_change_ally_damage_bon
     let source = "options duration=40 crit=fixed;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
         active zankou; zankou attack:4; zankou skill; zankou attack:4; zankou skill;";
     let base = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -605,7 +605,7 @@ fn kindling_admission_and_actual_defeat_clear_stored_or_captured_one_stack() {
     let source = "options duration=20 crit=fixed;
         zankou char lvl=80/80 awakening=[2,4] talent=1,1,1 qte=1 start_energy=120;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        target hp=100000000 def=0 resist=0; active zankou; mint swap; zankou burst;";
+        target hp=100000000 def=0 resist%=0; active zankou; mint swap; zankou burst;";
     let base = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)

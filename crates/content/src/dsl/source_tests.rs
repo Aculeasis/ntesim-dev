@@ -1,6 +1,6 @@
 use super::{compiler::SourceRequest, source::compile_response};
 
-const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint;";
+const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint;";
 
 #[test]
 fn native_compilation_retains_live_source_without_running_or_unrolling_loops() {
@@ -55,6 +55,41 @@ fn closed_invalid_waits_and_counts_keep_valid_party_and_exact_expression_ranges(
         limits: Default::default(),
     });
     assert!(response.compiled.is_none() && response.party.is_none() && response.options.is_none());
+}
+
+#[test]
+fn source_rejects_legacy_setters_and_read_only_destinations() {
+    for rotation in [
+        "set_menacing_gaze(8);",
+        "set_cycle_energy(mint, 100);",
+        "target t0 break;",
+        "target t0 break_gauge=0;",
+        "set mint.resources.cycle = 100;",
+        "set mint.res.menacing_gaze = 8;",
+        "set mint.res.energy = 100;",
+    ] {
+        let response = compile_response(&SourceRequest {
+            source: format!("{PREFIX}{rotation}"),
+            limits: Default::default(),
+        });
+        assert!(response.compiled.is_none(), "{rotation}");
+        assert!(!response.diagnostics.is_empty(), "{rotation}");
+    }
+}
+
+#[test]
+fn target_declarations_and_setters_keep_lexical_assignments_unambiguous() {
+    let prefix = PREFIX.replace(
+        "hp=100000000 def=0 resist%=0",
+        "resist%=0 hp=100000000 def=0",
+    );
+    let response = compile_response(&SourceRequest {
+        source: format!(
+            "{prefix}let target=0; let set=0; target=1; set=target+1; set mint.res.cycle = set;"
+        ),
+        limits: Default::default(),
+    });
+    assert!(response.compiled.is_some(), "{:?}", response.diagnostics);
 }
 
 #[test]

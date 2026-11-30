@@ -1,6 +1,6 @@
 use super::compiler::{CompileLimits, compile_scenario};
 
-const PREFIX: &str = "options duration=5; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0;";
+const PREFIX: &str = "options duration=5; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0;";
 
 #[test]
 fn incoming_source_keeps_exact_constants_stable_event_order_and_locations() {

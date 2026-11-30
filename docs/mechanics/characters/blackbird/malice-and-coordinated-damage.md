@@ -12,7 +12,7 @@ Use the action card's cap60, exact per-packet gains/spends, suppression in form,
 
 ### Public source resource binding
 
-`start_malice=X` declares exact pre-entry Malice in 0..60 (default 0), binds the existing ordinary Malice model and retains explicit zero in inspection/saved inputs. Living combat entry then grants its ordinary 20 once. `.blackbird.resources.malice` reads the native pool; two Skills from an authored 0.1 retain initial 0.1, granted 100, current 60 and overflow 40.1. A declared 60 plus entry 20 records 20 overflow. Neither query nor a rotation boundary repeats the entry grant.
+`start_malice=X` declares exact pre-entry Malice in 0..60 (default 0), binds the existing ordinary Malice model and retains explicit zero in inspection/saved inputs. Living combat entry then grants its ordinary 20 once. `.blackbird.res.malice` reads the native pool; two Skills from an authored 0.1 retain initial 0.1, granted 100, current 60 and overflow 40.1. A declared 60 plus entry 20 records 20 overflow. Neither query nor a rotation boundary repeats the entry grant.
 
 `.blackbird.transformed.active` and `.blackbird.out_of_combat.active` read the settled native flags. `.blackbird.mods.skill_permission` reads remaining World seconds on the existing permission deadline, zero when absent, consumed or cleared; an unknown name fails. The evolved fifth-stage grant owns its 30s deadline, while form cleanup may clear it earlier. Native source fixtures verify positive permission after the evolved chain and zero at 21.5s form cleanup. Full public form/action selection remains Q4-L3; these read-only bindings preserve the existing native action/resource state and RNG. The canonical actor configuration supplies the owner initializer.
 

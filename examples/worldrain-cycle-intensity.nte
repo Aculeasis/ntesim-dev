@@ -1,9 +1,9 @@
 options iteration=1 duration=56 crit=fixed seed=42;
 hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-hotori add weapon=fork_Worldrain refine=1;
+hotori add weapon=fork_worldrain refine=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
 iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active hotori;
 
 # Present Replay needs more than60 Timepiece, so the first Skill lands at11s.

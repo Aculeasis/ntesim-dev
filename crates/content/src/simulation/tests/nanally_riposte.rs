@@ -157,7 +157,7 @@ fn nanally_plain_dodge_and_other_admitted_inputs_do_not_leave_a_free_riposte() {
 #[test]
 fn nanally_riposte_requires_paid_dodge_and_preserves_real_recovery() {
     let missing = SOURCE.replace(
-        " stamina_capacity=60 initial_stamina=60 stamina_use_efficiency=1 stamina_recovery_rate=0",
+        " stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0",
         "",
     );
     assert!(crate::dsl::compiler::compile_scenario(&missing, Default::default()).is_err());

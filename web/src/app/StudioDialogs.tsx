@@ -1,6 +1,4 @@
-import type { RefObject } from 'react';
 import type { ConfigState } from '../features/editor/useConfig';
-import type { EditorHandle } from '../features/editor/CodeEditor';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { SearchDialog } from '../features/editor/SearchDialog';
 import { ExportDialog, type ExportFile } from '../features/import-export/ExportDialog';
@@ -17,7 +15,6 @@ export function StudioDialogs({
   dialog,
   setDialog,
   config: c,
-  editorRef,
   teamFilters,
   onTeamFilters,
   onTeamSelect,
@@ -26,7 +23,6 @@ export function StudioDialogs({
   dialog: StudioDialog;
   setDialog: (dialog: StudioDialog) => void;
   config: ConfigState;
-  editorRef: RefObject<EditorHandle | null>;
   teamFilters: TeamFilters;
   onTeamFilters: (filters: TeamFilters) => void;
   onTeamSelect: (id: string) => void;
@@ -50,13 +46,7 @@ export function StudioDialogs({
         <SettingsDialog options={c.options} onApply={c.changeOptions} onClose={close} />
       ) : null;
     case 'search':
-      return (
-        <SearchDialog
-          category={dialog.category}
-          onInsert={(code) => editorRef.current?.insert('\n' + code + '\n')}
-          onClose={close}
-        />
-      );
+      return <SearchDialog category={dialog.category} onClose={close} />;
     case 'export':
       return <ExportDialog file={dialog.file} onClose={close} />;
     case 'tools':

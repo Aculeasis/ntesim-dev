@@ -3,7 +3,7 @@
 options iteration=1 duration=35 crit=fixed;
 edgar char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
 mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-target hp=10000000 def=1080 resist=0;
+target hp=10000000 def=1080 resist%=0;
 active edgar;
 edgar skill, burst;
 mint swap;

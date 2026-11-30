@@ -30,7 +30,7 @@ impl RotationCompiler<'_> {
                     }
                     landing_delay_us = Some(duration);
                 }
-                "height_bonus" if height_bonus.is_none() => {
+                "height_bonus%" if height_bonus.is_none() => {
                     let (numerator, denominator) = self
                         .eval(expression)?
                         .number()
@@ -38,7 +38,7 @@ impl RotationCompiler<'_> {
                         .map_err(|message| failure(message, &expression.loc))?;
                     if numerator > denominator {
                         return Err(failure(
-                            "plunge height_bonus must be within0..1.".into(),
+                            "plunge height_bonus% must be within0..1.".into(),
                             &expression.loc,
                         ));
                     }
@@ -59,7 +59,7 @@ impl RotationCompiler<'_> {
             landing_delay_us: landing_delay_us
                 .ok_or_else(|| failure("plunge requires airtime.".into(), &action.loc))?,
             height_bonus: height_bonus
-                .ok_or_else(|| failure("plunge requires height_bonus.".into(), &action.loc))?,
+                .ok_or_else(|| failure("plunge requires height_bonus%.".into(), &action.loc))?,
         }))
     }
 }

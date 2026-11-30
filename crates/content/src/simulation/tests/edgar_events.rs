@@ -219,7 +219,7 @@ fn edgar_combat_leave_removes_field_without_an_extra_terminal_heal() {
 
 #[test]
 fn edgar_charge_replaces_chiz_fourteen_then_suppresses_the_guarded_recipient() {
-    let mut req=crate::dsl::compiler::compile_scenario("options duration=12; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; hathor char lvl=20/20 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint;",Default::default()).unwrap().request;
+    let mut req=crate::dsl::compiler::compile_scenario("options duration=12; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; hathor char lvl=20/20 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint;",Default::default()).unwrap().request;
     req.actions = vec![
         GameActionCommand::SwitchActor {
             timestamp_us: 0,

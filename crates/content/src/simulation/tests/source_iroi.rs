@@ -25,9 +25,9 @@ fn completed(result: &SourceScenarioReport) {
 fn source(actions: &str) -> String {
     format!(
         "options duration=20 crit=fixed seed=42 stamina_capacity=200 initial_stamina=200
-        stamina_use_efficiency=1 stamina_recovery_rate=0;
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi; {actions}"
     )
 }
@@ -38,7 +38,7 @@ fn source_iroi_voluntary_regression_held_skill_spends_cooldown_and_switch_lock()
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi;
         iroi skill[hold=400ms]; wait(1); zero swap;";
     let result = run(text);
@@ -135,7 +135,7 @@ fn source_iroi_lucid_dream_stage4_spends_10_moon_and_fires_lucid_shots() {
 fn source_iroi_dash_critical_riposte_and_jump_plunge() {
     let script = source(
         "iroi dash[critical=true]; wait(0.4); iroi attack;
-        iroi jump; iroi plunge[airtime=500ms,height_bonus=1/2];
+        iroi jump; iroi plunge[airtime=500ms,height_bonus%=1/2];
         wait(2);",
     );
     let result = run(&script);
@@ -159,7 +159,7 @@ fn source_iroi_qualified_sheep_support_on_switch_to_regressed_ally() {
     let script = "options duration=15 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi;
         iroi skill[hold=400ms]; wait(1); zero swap; wait(2);";
     let result = run(script);
@@ -185,7 +185,7 @@ fn source_iroi_ivory_revival_on_switch_in_ivory_dream() {
     let script = "options duration=30 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi;
         iroi skill[hold=400ms]; wait(1);
         iroi burst; wait(4.5);

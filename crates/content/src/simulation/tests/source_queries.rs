@@ -3,7 +3,7 @@ use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
 const PREFIX: &str = "options duration=6 iteration=1 crit=random;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_hp=1000;
     zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=7 start_hp=1000;
-    target hp=100000000 def=0 resist=0; active mint;";
+    target hp=100000000 def=0 resist%=0; active mint;";
 
 fn run(source: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(source, Default::default(), &Default::default())
@@ -17,20 +17,20 @@ fn source_set_cycle_energy_overwrites_start_cycle_and_funds_a_real_switch() {
     let result = run("options duration=8 crit=fixed;
         mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0;
         zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=40;
-        target hp=100000000 def=0 resist=0; active mint;
-        if .zero.resources.cycle!=40 || .mint.resources.cycle!=0 {let fail=1/0;}
-        set_cycle_energy(zero, 0);
-        if .zero.resources.cycle!=0 {let fail=1/0;}
+        target hp=100000000 def=0 resist%=0; active mint;
+        if .zero.res.cycle!=40 || .mint.res.cycle!=0 {let fail=1/0;}
+        set zero.res.cycle = 0;
+        if .zero.res.cycle!=0 {let fail=1/0;}
         let full=100;
-        set_cycle_energy(zero, full);
-        if .zero.resources.cycle!=100 || .zero.onfield {let fail=1/0;}
+        set zero.res.cycle = full;
+        if .zero.res.cycle!=100 || .zero.onfield {let fail=1/0;}
         zero swap;
         wait(2);
         mint swap;
-        if .zero.resources.cycle!=0 {let fail=1/0;}
+        if .zero.res.cycle!=0 {let fail=1/0;}
         mint skill;
-        set_cycle_energy(mint, 7);
-        if .mint.resources.cycle!=7 {let fail=1/0;}");
+        set mint.res.cycle = 7;
+        if .mint.res.cycle!=7 {let fail=1/0;}");
     assert!(result.report.success, "{:?}", result.diagnostic);
     assert_eq!(result.occurrences[0].completed_us, Some(0));
     let cycle = result.report.final_actor_states[1].cycle.as_ref().unwrap();
@@ -64,9 +64,9 @@ fn source_set_cycle_energy_overwrites_start_cycle_and_funds_a_real_switch() {
 #[test]
 fn source_set_cycle_energy_rejects_invalid_values_and_missing_characters() {
     for (input, diagnostic) in [
-        ("set_cycle_energy(son_of_the_sky, 0);", "in the party"),
-        ("set_cycle_energy(zero, -1);", "nonnegative"),
-        ("set_cycle_energy(zero, 1/2);", "integer"),
+        ("set son_of_the_sky.res.cycle = 0;", "in the party"),
+        ("set zero.res.cycle = -1;", "nonnegative"),
+        ("set zero.res.cycle = 1/2;", "integer"),
     ] {
         let source = format!("{PREFIX} {input}");
         let errors = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
@@ -74,7 +74,7 @@ fn source_set_cycle_energy_rejects_invalid_values_and_missing_characters() {
             .unwrap();
         assert!(errors[0].message.contains(diagnostic), "{errors:?}");
     }
-    let result = run(&format!("{PREFIX} set_cycle_energy(zero, 101);"));
+    let result = run(&format!("{PREFIX} set zero.res.cycle = 101;"));
     assert!(!result.report.success);
     assert!(
         result
@@ -95,14 +95,14 @@ fn source_zero_skill_funds_two_real_blossoms_with_authored_intensity() {
             zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle={initial};
             zero add stats ci=100.25; zero add stats ci=247.75;
             mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            target lvl=80 hp=100000000 def=0 resist=0;
+            target lvl=80 hp=100000000 def=0 resist%=0;
             active zero;
             repeat 2 {{
                 wait_until(.time + .zero.skill.cd);
                 zero skill;
-                if .zero.resources.cycle!=100 {{let assertion_failure=1/0;}}
+                if .zero.res.cycle!=100 {{let assertion_failure=1/0;}}
                 mint swap;
-                if .zero.resources.cycle {{let assertion_failure=1/0;}}
+                if .zero.res.cycle {{let assertion_failure=1/0;}}
                 zero swap;
             }}
             wait_until(24);"
@@ -150,7 +150,7 @@ fn source_zero_r6_buffs_party_for_paid_cosmos_cycle_and_expires_on_time() {
         zero char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_cycle=100;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         mint add stats ci=600;
-        target hp=100000000 def=0 resist=0; active zero;
+        target hp=100000000 def=0 resist%=0; active zero;
         mint swap; mint attack;
         wait_until(10); zero swap;
         wait_until(15); mint swap; mint attack;
@@ -369,8 +369,8 @@ fn source_named_queries_do_not_draw_rng_and_unknown_visited_names_diagnose() {
 fn source_hpmax_query_reads_dynamic_set_stacks_and_equal_time_expiry() {
     let result = run("options duration=12 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
-        mint add cartridge=Suit10 count=4;
-        target hp=100000000 def=0 resist=0;
+        mint add cartridge=tinybigadventure count=4;
+        target hp=100000000 def=0 resist%=0;
         incoming mint at=1 damage=100; active mint;
         let initial=.mint.hpmax;
         wait_until(1);
@@ -398,10 +398,10 @@ fn source_hpmax_query_reads_dynamic_set_stacks_and_equal_time_expiry() {
 #[test]
 fn source_team_stamina_reads_exact_continuing_account_and_recovery_boundaries() {
     let prefix = "options duration=14 crit=random stamina_capacity=40 initial_stamina=30
-        stamina_use_efficiency=1 stamina_recovery_rate=5;
+        stamina_use_efficiency%=1 stamina_recovery_rate=5;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active nanally;";
+        target hp=100000000 def=0 resist%=0; active nanally;";
     let actions = "nanally dash; wait(0.4); nanally dash;
         wait_until(2.9); wait_until(3); mint swap;
         wait_until(6); mint dash; wait_until(8); wait_until(8.1);
@@ -450,9 +450,9 @@ fn source_team_stamina_requires_profile_and_preserves_fractional_or_zero_account
     for initial in ["0", "0.125"] {
         let result = run(&format!(
             "options duration=600 crit=fixed stamina_capacity=40.25
-            initial_stamina={initial} stamina_use_efficiency=0.5 stamina_recovery_rate=0;
+            initial_stamina={initial} stamina_use_efficiency%=0.5 stamina_recovery_rate=0;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active mint;
+            target hp=100000000 def=0 resist%=0; active mint;
             if .team.stamina!={initial} || .team.staminamax!=40.25 {{let assertion_failure=1/0;}}
             wait_until(600);
             if .team.stamina!={initial} || .team.staminamax!=40.25 {{let assertion_failure=1/0;}}"
@@ -478,7 +478,7 @@ fn source_aiming_queries_follow_native_toggles_dash_skill_and_field_exit() {
             "options duration=45 crit=random;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active {owner};
+            target hp=100000000 def=0 resist%=0; active {owner};
             if .{owner}.aiming.active {{let assertion_failure=1/0;}}
             {owner} special;
             if !.{owner}.aiming.active {{let assertion_failure=1/0;}}
@@ -517,7 +517,7 @@ fn source_lacrimosa_form_queries_preserve_native_mode_across_switches_and_two_cy
     let result = run("options duration=30 crit=random;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active lacrimosa;
+        target hp=100000000 def=0 resist%=0; active lacrimosa;
         for let i=0; i<2; i=i+1 {
             if !.lacrimosa.ranged.active || .lacrimosa.melee.active {let assertion_failure=1/0;}
             lacrimosa special;
@@ -542,8 +542,8 @@ fn source_lacrimosa_form_queries_preserve_native_mode_across_switches_and_two_cy
 fn source_nanally_states_follow_two_continuing_cast_cycles_without_free_burst_damage() {
     let result = run("options duration=50 crit=random;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        nanally add stats ce=1;
-        target hp=100000000 def=0 resist=0; active nanally;
+        nanally add stats ce%=1;
+        target hp=100000000 def=0 resist%=0; active nanally;
         if .nanally.authority.active || .nanally.underboss.active
             || .nanally.mods.authority!=0 || .nanally.mods.underboss!=0 {let assertion_failure=1/0;}
         for let cycle=0; cycle<2; cycle=cycle+1 {
@@ -577,15 +577,15 @@ fn source_nanally_states_follow_two_continuing_cast_cycles_without_free_burst_da
 fn source_adler_karma_is_persistent_and_skill_consumption_continues_across_cycles() {
     let result = run("options duration=60 crit=random;
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active adler;
-        if .adler.resources.karma!=0 {let assertion_failure=1/0;}
+        target hp=100000000 def=0 resist%=0; active adler;
+        if .adler.res.karma!=0 {let assertion_failure=1/0;}
         repeat 2 {
             adler attack;
-            if .adler.resources.karma!=1 {let assertion_failure=1/0;}
+            if .adler.res.karma!=1 {let assertion_failure=1/0;}
             wait(16);
-            if .adler.resources.karma!=1 {let assertion_failure=1/0;}
+            if .adler.res.karma!=1 {let assertion_failure=1/0;}
             adler skill;
-            if .adler.resources.karma!=0 {let assertion_failure=1/0;}
+            if .adler.res.karma!=0 {let assertion_failure=1/0;}
         }");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -599,17 +599,17 @@ fn source_adler_karma_is_persistent_and_skill_consumption_continues_across_cycle
 fn source_aurelia_reads_native_cadenza_and_crescendo_at_exact_expiry() {
     let result = run("options duration=40 crit=random;
         aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active aurelia;
+        target hp=100000000 def=0 resist%=0; active aurelia;
         if .aurelia.mods.cadenza || .aurelia.cadenza.active
-            || .aurelia.mods.crescendo || .aurelia.resources.crescendo {let assertion_failure=1/0;}
+            || .aurelia.mods.crescendo || .aurelia.res.crescendo {let assertion_failure=1/0;}
         for let cycle=0; cycle<2; cycle=cycle+1 {
             wait_until(cycle*18);
             aurelia skill;
             if !.aurelia.cadenza.active || .aurelia.mods.cadenza<=0 {let assertion_failure=1/0;}
             aurelia attack:3;
-            if .aurelia.resources.crescendo!=3 || !.aurelia.crescendo.active {let assertion_failure=1/0;}
+            if .aurelia.res.crescendo!=3 || !.aurelia.crescendo.active {let assertion_failure=1/0;}
             wait(.aurelia.mods.crescendo);
-            if .aurelia.resources.crescendo || .aurelia.crescendo.active
+            if .aurelia.res.crescendo || .aurelia.crescendo.active
                 || .aurelia.mods.crescendo {let assertion_failure=1/0;}
             wait(.aurelia.mods.cadenza);
             if .aurelia.cadenza.active || .aurelia.mods.cadenza {let assertion_failure=1/0;}
@@ -635,7 +635,7 @@ fn source_aurelia_burst_leaves_cadenza_inactive_and_projects_harmonics_at_b2() {
             "options duration=16 crit=fixed;
             aurelia char lvl={level} awakening=[2] talent=1,1,1 qte=1 start_energy=120 start_cycle=100;
             lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active aurelia;
+            target hp=100000000 def=0 resist%=0; active aurelia;
             aurelia burst;
             if .aurelia.cadenza.active {{let assertion_failure=1/0;}}
             lacrimosa swap; wait(8);"
@@ -662,7 +662,7 @@ fn source_aurelia_burst_leaves_cadenza_inactive_and_projects_harmonics_at_b2() {
 fn source_adler_projects_righteous_heart_and_burst_callbacks() {
     let result = run("options duration=8 crit=fixed;
         adler char lvl=80/80 awakening=[1,5] talent=1,1,1 qte=1 start_energy=120;
-        target hp=100000000 def=0 resist=0; active adler; adler burst; wait(4);");
+        target hp=100000000 def=0 resist%=0; active adler; adler burst; wait(4);");
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
@@ -692,7 +692,7 @@ fn source_jiuyuan_pact_uses_resonance_count_instead_of_node_six() {
         let result = run(&format!(
             "options duration=4 crit=fixed;
             jiuyuan char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active jiuyuan; jiuyuan skill; wait(2);"
+            target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; wait(2);"
         ));
         assert!(
             result.report.success && result.report.execution_completed,
@@ -713,16 +713,21 @@ fn source_jiuyuan_pact_uses_resonance_count_instead_of_node_six() {
 fn source_owner_query_names_distinguish_absent_modifiers_from_unknown_fields() {
     for (owner, field, message) in [
         ("aurelia", "mods.unknown", "Unknown timed modifier"),
-        ("aurelia", "resources.unknown", "Unknown resource"),
+        ("aurelia", "res.unknown", "Unknown resource"),
         ("aurelia", "unknown.active", "Unknown state"),
         ("adler", "mods.karma", "Unknown timed modifier"),
         ("linko", "mods.xiaozhen", "Unknown timed modifier"),
-        ("linko", "resources.xiaozhen_energy", "Unknown resource"),
+        ("linko", "res.xiaozhen_energy", "Unknown resource"),
+        ("akane", "string", "Unsupported live field"),
+        ("akane", "overtone", "Unsupported live field"),
+        ("akane", "mode", "Unsupported live field"),
+        ("elyms", "connection", "Unsupported live field"),
+        ("elyms", "res.total_consumed_stacks", "Unknown resource"),
     ] {
         let result = run(&format!(
             "options duration=1 crit=random;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active {owner};
+            target hp=100000000 def=0 resist%=0; active {owner};
             wait(.{owner}.{field});"
         ));
         let diagnostic = result.diagnostic.as_ref().unwrap();
@@ -739,7 +744,7 @@ fn source_adler_blessing_follows_its_living_carrier_and_expires_without_refresh(
         let result = run(&format!("options duration=45 crit=random;
             adler char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active adler;
+            target hp=100000000 def=0 resist%=0; active adler;
             if .adler.blessing.active || .adler.mods.blessing {{let assertion_failure=1/0;}}
             for let cycle=0; cycle<2; cycle=cycle+1 {{
                 wait_until(cycle*20); adler skill;
@@ -768,7 +773,7 @@ fn source_adler_blessing_depletion_is_immediately_visible_off_field() {
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint add stats hp=100000;
-        target hp=100000000 def=0 resist=0; active adler;
+        target hp=100000000 def=0 resist%=0; active adler;
         incoming mint at=3 damage=50000;
         adler skill; mint swap;
         if !.adler.blessing.active {let assertion_failure=1/0;}
@@ -787,7 +792,7 @@ fn source_adler_death_removes_the_off_field_blessing_query() {
     let result = run("options duration=10 crit=random;
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active adler;
+        target hp=100000000 def=0 resist%=0; active adler;
         incoming adler at=3 damage=50000;
         adler skill; mint swap;
         if !.adler.blessing.active {let assertion_failure=1/0;}
@@ -805,16 +810,16 @@ fn source_adler_death_removes_the_off_field_blessing_query() {
 fn source_edgar_keys_capture_at_field_spawn_and_wake_expires_in_two_cycles() {
     let result = run("options duration=100 crit=random;
         edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        edgar add stats ce=1;
-        target hp=100000000 def=0 resist=0; active edgar;
-        if .edgar.resources.keys || .edgar.mods.finnegans_wake
+        edgar add stats ce%=1;
+        target hp=100000000 def=0 resist%=0; active edgar;
+        if .edgar.res.keys || .edgar.mods.finnegans_wake
             || .edgar.finnegans_wake.active || .edgar.out_of_combat.active {let assertion_failure=1/0;}
         for let cycle=0; cycle<2; cycle=cycle+1 {
             edgar skill;
-            if .edgar.resources.keys!=1 {let assertion_failure=1/0;}
+            if .edgar.res.keys!=1 {let assertion_failure=1/0;}
             let burst_start=.time;
             edgar burst;
-            if .edgar.resources.keys || !.edgar.finnegans_wake.active
+            if .edgar.res.keys || !.edgar.finnegans_wake.active
                 || .edgar.mods.finnegans_wake!=burst_start+11-.time {let assertion_failure=1/0;}
             while .edgar.mods.finnegans_wake>0 {wait(.edgar.mods.finnegans_wake);}
             if .edgar.finnegans_wake.active || .edgar.mods.finnegans_wake {let assertion_failure=1/0;}
@@ -834,9 +839,9 @@ fn source_edgar_off_field_key_observer_is_initialized_without_an_owner_action() 
         edgar char lvl=80/80 awakening=1 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0; active mint;
         zero swap;
-        if .edgar.resources.keys!=1 || .edgar.onfield {let assertion_failure=1/0;}");
+        if .edgar.res.keys!=1 || .edgar.onfield {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
@@ -873,11 +878,11 @@ fn source_baicang_word_caps_and_exact_individual_expiry_remain_owner_defined() {
         let result = run(&format!(
             "options duration=35 crit=random;
             baicang char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active baicang;
+            target hp=100000000 def=0 resist%=0; active baicang;
             repeat 3 {{baicang attack:5;}}
-            if .baicang.resources.words!={cap} {{let assertion_failure=1/0;}}
+            if .baicang.res.words!={cap} {{let assertion_failure=1/0;}}
             wait(15);
-            if .baicang.resources.words {{let assertion_failure=1/0;}}"
+            if .baicang.res.words {{let assertion_failure=1/0;}}"
         ));
         assert!(
             result.report.success && result.report.execution_completed,
@@ -888,16 +893,16 @@ fn source_baicang_word_caps_and_exact_individual_expiry_remain_owner_defined() {
     }
     let result = run("options duration=50 crit=random;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active baicang;
+        target hp=100000000 def=0 resist%=0; active baicang;
         repeat 2 {
             baicang attack:2;
             let third_start=.time;
             baicang attack;
-            if .baicang.resources.words!=1 {let assertion_failure=1/0;}
+            if .baicang.res.words!=1 {let assertion_failure=1/0;}
             wait_until(third_start+15.166254);
-            if .baicang.resources.words!=1 {let assertion_failure=1/0;}
+            if .baicang.res.words!=1 {let assertion_failure=1/0;}
             wait(0.000001);
-            if .baicang.resources.words {let assertion_failure=1/0;}
+            if .baicang.res.words {let assertion_failure=1/0;}
         }");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -929,9 +934,9 @@ fn baicang_domain_query_does_not_expose_an_unborn_field_as_active() {
 fn source_fadia_lilith_permission_expires_and_clears_on_field_exit_across_cycles() {
     let result = run("options duration=100 crit=random;
         fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-        fadia add stats ce=1;
+        fadia add stats ce%=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active fadia;
+        target hp=100000000 def=0 resist%=0; active fadia;
         if .fadia.lilith.active || .fadia.mods.lilith || .fadia.out_of_combat.active {let assertion_failure=1/0;}
         for let cycle=0; cycle<2; cycle=cycle+1 {
             fadia skill;
@@ -957,7 +962,7 @@ fn source_fadia_lilith_permission_expires_and_clears_on_field_exit_across_cycles
 fn source_fadia_burst_only_uses_the_same_native_form_permission() {
     let result = run("options duration=15 crit=random;
         fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-        target hp=100000000 def=0 resist=0; active fadia;
+        target hp=100000000 def=0 resist%=0; active fadia;
         fadia burst;
         if !.fadia.lilith.active || .fadia.mods.lilith!=9.42-.time {let assertion_failure=1/0;}
         while .fadia.mods.lilith>0 {wait(.fadia.mods.lilith);}
@@ -974,9 +979,9 @@ fn source_fadia_burst_only_uses_the_same_native_form_permission() {
 fn source_linko_oversync_and_off_field_companion_continue_across_two_cycles() {
     let result = run("options duration=100 crit=random;
         linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        linko add stats ce=1;
+        linko add stats ce%=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active linko;
+        target hp=100000000 def=0 resist%=0; active linko;
         if .linko.mods.oversync || .linko.oversync.active || .linko.xiaozhen.active {let assertion_failure=1/0;}
         repeat 2 {
             linko skill;
@@ -1021,7 +1026,7 @@ fn source_linko_defeat_clears_live_permission_and_cancels_pending_companion_puls
     let result = run("options duration=20 crit=random;
         linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active linko;
+        target hp=100000000 def=0 resist%=0; active linko;
         incoming linko at=4 damage=100000000;
         linko skill; linko burst; mint swap;
         if !.linko.xiaozhen.active || !.linko.oversync.active {let assertion_failure=1/0;}

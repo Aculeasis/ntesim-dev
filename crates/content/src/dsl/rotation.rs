@@ -259,15 +259,9 @@ impl<'a> RotationCompiler<'a> {
                 .tick(&statement.loc)
                 .map_err(Diagnostic::from)?;
             match &statement.kind {
-                StatementKind::SetMenacingGaze { .. } | StatementKind::SetCycleEnergy { .. } => {
+                StatementKind::Set { .. } => {
                     return Err(failure(
-                        "Resource setters require native live source execution.".into(),
-                        &statement.loc,
-                    ));
-                }
-                StatementKind::TargetGauge { .. } => {
-                    return Err(failure(
-                        "Manual target inputs require native live source execution.".into(),
+                        "set requires native live source execution.".into(),
                         &statement.loc,
                     ));
                 }
@@ -416,7 +410,7 @@ impl<'a> RotationCompiler<'a> {
                 .params
                 .iter()
                 .filter(|(key, _)| {
-                    matches!(key.as_str(), "launchable" | "landing" | "height_bonus")
+                    matches!(key.as_str(), "launchable" | "landing" | "height_bonus%")
                 })
                 .map(|(key, expression)| self.eval(expression).map(|value| (key.as_str(), value)))
                 .collect::<Result<Vec<_>, _>>()?;
@@ -451,7 +445,7 @@ impl<'a> RotationCompiler<'a> {
             if plunge.is_some() {
                 continue;
             }
-            if matches!(key.as_str(), "launchable" | "landing" | "height_bonus") {
+            if matches!(key.as_str(), "launchable" | "landing" | "height_bonus%") {
                 continue;
             }
             if key == "stocks" {

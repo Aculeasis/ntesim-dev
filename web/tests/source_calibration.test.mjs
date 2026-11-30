@@ -94,14 +94,14 @@ sources.push([
   'early victory',
   `options duration=10 stop=victory crit=fixed;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=1 def=0 resist=0; active mint; mint attack;`,
+target hp=1 def=0 resist%=0; active mint; mint attack;`,
 ]);
 sources.push([
   'victory ends at the final swap with periodic damage pending',
   `options stop=victory crit=fixed;
 jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=0 resist=0; active jiuyuan; jiuyuan skill; mint swap;`,
+target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; mint swap;`,
 ]);
 for (const [fixture, original] of sources) {
   test(`Continuing source native/WASM/Studio Worker calibration: ${fixture}`, async () => {
@@ -190,7 +190,7 @@ for (const [fixture, original] of sources) {
 test('Native exact exports, CSV, replay, comparisons and rejected source trials cross the Worker', async () => {
   const source = `options duration=10 iteration=2 seed=42 crit=random;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-target hp=100000000 def=0 resist=0; active mint; mint attack; wait(1);`;
+target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);`;
   const candidate = source.replace('mint attack;', 'mint skill;');
   for (const [index, text] of [source, source.replace('mint attack;', 'mint burst;')].entries()) {
     fs.writeFileSync(input, text);

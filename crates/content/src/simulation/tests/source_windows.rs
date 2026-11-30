@@ -3,10 +3,10 @@ use crate::simulation::{PreparedSourceScenario, SourceActionWindow, SourceScenar
 fn source(actions: &str) -> String {
     format!(
         "# 🐦\noptions duration=45 crit=random seed=42 stamina_capacity=100 initial_stamina=100
-        stamina_use_efficiency=1 stamina_recovery_rate=0;
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        target hp=100000000 def=0 resist=0;
-        target hp=100000000 def=0 resist=0; active blackbird; {actions}"
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active blackbird; {actions}"
     )
 }
 
@@ -35,10 +35,10 @@ fn completed(result: &SourceScenarioReport) {
 fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
     let result = run(
         "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
-        stamina_use_efficiency=1 stamina_recovery_rate=0;
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active lacrimosa;
+        target hp=100000000 def=0 resist%=0; active lacrimosa;
         lacrimosa dash[window=swap]; wait(100ms); baicang swap;",
     );
     completed(&result);
@@ -165,7 +165,7 @@ fn source_jump_keeps_an_already_spawned_train_after_montage_cancellation() {
         "blackbird burst; blackbird attack:4;
         blackbird attack[window=jump]; blackbird jump;",
     )
-    .replace("resist=0", "resist=1");
+    .replace("resist%=0", "resist%=1");
     let result = run(&source);
     completed(&result);
     let input = result.occurrences[5].command_indices[0];
@@ -203,9 +203,9 @@ fn source_jump_controls_roundtrip_for_all_ten_implemented_owner_profiles() {
         };
         let source = format!(
             "options duration=40 crit=random stamina_capacity=100 initial_stamina=100
-            stamina_use_efficiency=1 stamina_recovery_rate=0;
+            stamina_use_efficiency%=1 stamina_recovery_rate=0;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-            target hp=100000000 def=0 resist=0; active {name};
+            target hp=100000000 def=0 resist%=0; active {name};
             {actions}"
         );
         let result = run(&source);

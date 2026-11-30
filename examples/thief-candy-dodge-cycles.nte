@@ -1,9 +1,9 @@
 options iteration=1 duration=30 crit=fixed seed=42;
 
 sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-sakiri add weapon=fork_ThiefCandy refine=1;
+sakiri add weapon=fork_thiefcandy refine=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active sakiri;
 
 # Cycle 1: three Critical Dodges cap the stacks; the chain rides the window.

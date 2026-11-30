@@ -6,7 +6,7 @@ fn run(rotation: &str) -> SourceScenarioReport {
             "options duration=80 iteration=1 crit=fixed;
             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active hotori; {rotation}"
+            target hp=100000000 def=0 resist%=0; active hotori; {rotation}"
         ),
         Default::default(),
         &Default::default(),
@@ -39,7 +39,7 @@ fn completed(result: &SourceScenarioReport) {
 fn source_hotori_guarded_two_cycles_keep_katana_finisher_and_timepiece_carry() {
     let result = run("repeat 2 {
         let start=.time;
-        if .hotori.resources.timepiece!=120 {let assertion_failure=1/0;}
+        if .hotori.res.timepiece!=120 {let assertion_failure=1/0;}
         hotori burst;
         while .hotori.time_stop.active {hotori attack[window=attack];}
         if .hotori.normal!=1 {let assertion_failure=1/0;}
@@ -117,7 +117,7 @@ fn source_hotori_switch_failure_is_immediate_and_an_explicit_wait_reaches_timeou
     let result = run("incoming hotori at=3 damage=100;
         incoming hotori at=16 damage=100;
         hotori burst; wait_until(14.183333);
-        if .hotori.time_stop.active || .hotori.resources.timepiece!=0 {let assertion_failure=1/0;}
+        if .hotori.time_stop.active || .hotori.res.timepiece!=0 {let assertion_failure=1/0;}
         mint swap; wait_until(28);");
     completed(&result);
     assert_eq!(times(&result, "hotori_time_stop_expired"), [14_183_333]);
@@ -160,7 +160,7 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
             "options duration=30 iteration=1 crit=fixed;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             hotori char lvl={level}/{level} awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
-            target hp=100000000 def=0 resist=0; active mint;
+            target hp=100000000 def=0 resist%=0; active mint;
             hotori swap; hotori burst;"
         );
         let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
@@ -194,7 +194,7 @@ fn source_hotori_object_lifetime_pauses_in_setup_and_progresses_in_active_stop()
     let source = "options duration=30 iteration=1 crit=fixed;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
-        target hp=100000000 def=0 resist=0; active haniel;
+        target hp=100000000 def=0 resist%=0; active haniel;
         haniel skill; let speaker_remaining=.haniel.mods.hootie;
         hotori burst;
         if !.haniel.hootie.active || .haniel.mods.hootie>=speaker_remaining {let assertion_failure=1/0;}

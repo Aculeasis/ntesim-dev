@@ -3,7 +3,7 @@ adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.51;
 adler add weapon=fork_yuren refine=1;
 iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 iroi add stats atk=1000;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 
 # Incoming damage spends each shield before HP; healing later restores the
 # wearer's eligibility for a new strengthened shield, without resetting clocks.

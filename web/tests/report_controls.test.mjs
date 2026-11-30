@@ -161,7 +161,7 @@ assert.equal((legend.match(/role="listitem"/g) || []).length, 4);
 
 checkCompactSourceDamage();
 const healingSource =
-  'options duration=10 iteration=2; iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.99; target hp=100000000 def=0 resist=0; active iroi; iroi skill;';
+  'options duration=10 iteration=2; iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.99; target hp=100000000 def=0 resist%=0; active iroi; iroi skill;';
 const artifact = engine.compileSource(healingSource).compiled;
 const execution = engine.runSourceSample({ compiled: artifact, seed: 42 });
 const support = engine.invoke('aggregate_trials', {
@@ -184,7 +184,7 @@ const shpDist = distributionModel(support.samples, 'shp');
 assert.deepEqual([shpDist.count, shpDist.min], [1, 0]);
 
 const shieldSource =
-  'options duration=10 iteration=2; adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; target hp=100000000 def=0 resist=0; active adler; adler skill; wait(1);';
+  'options duration=10 iteration=2; adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; target hp=100000000 def=0 resist%=0; active adler; adler skill; wait(1);';
 const shieldArtifact = engine.compileSource(shieldSource).compiled;
 const shieldExecution = engine.runSourceSample({ compiled: shieldArtifact, seed: 42 });
 const shieldSupport = engine.invoke('aggregate_trials', {

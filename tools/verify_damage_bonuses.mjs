@@ -19,7 +19,7 @@ mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 mint add stats dmg%=0.1 chaos%=0.01 cosmos%=0.02 incantation%=0.03 lakshana%=0.04 anima%=0.05 psyche%=0.06;
 mint add stats dmg%=0.02 cosmos%=0.01;
 sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=10000000 def=0 resist=0; active mint;
+target hp=10000000 def=0 resist%=0; active mint;
 mint attack;
 `;
 const request = compileNte(source).request;

@@ -13,7 +13,7 @@ fn source_zero_support_atk_follows_two_native_entries_and_off_field_expiry() {
         zero char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0; active mint;
         if .zero.mods.support_atk || .zero.support_atk.active {let assertion_failure=1/0;}
         for let i=0; i<2; i=i+1 {
             wait_until(i*25);
@@ -50,7 +50,7 @@ fn source_zero_support_buff_has_no_living_carrier_after_owner_defeat() {
     let result = run("options duration=25 crit=random;
         zero char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0; active mint;
         incoming zero at=4 damage=100000000;
         zero swap; mint swap;
         if !.zero.support_atk.active {let assertion_failure=1/0;}
@@ -70,7 +70,7 @@ fn source_mint_managed_buffs_keep_independent_reaction_refresh_and_skill_deadlin
     let result = run("options duration=25 crit=random;
         mint char lvl=80/80 awakening=5 talent=1,1,1 qte=1 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0; active mint;
         if .mint.attendance.active || .mint.crit_damage.active {let assertion_failure=1/0;}
         mint skill;
         if !.mint.crit_damage.active || .mint.mods.crit_damage!=6-.time {let assertion_failure=1/0;}
@@ -112,9 +112,9 @@ fn source_mint_managed_buffs_keep_independent_reaction_refresh_and_skill_deadlin
 fn source_sakiri_team_atk_reads_the_actual_carrier_across_two_paid_bursts() {
     let result = run("options duration=90 crit=random;
         sakiri char lvl=80/80 awakening=4 talent=1,1,1 qte=1 start_energy=120;
-        sakiri add stats ce=3;
+        sakiri add stats ce%=3;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active sakiri;
+        target hp=100000000 def=0 resist%=0; active sakiri;
         if .sakiri.mods.team_atk || .sakiri.team_atk.active {let assertion_failure=1/0;}
         repeat 2 {
             let start=.time;
@@ -144,7 +144,7 @@ fn source_sakiri_team_atk_obeys_native_snapshot_and_living_recipient_lifetimes()
             "options duration=25 crit=random;
             sakiri char lvl=80/80 awakening=4 talent=1,1,1 qte=1 start_energy=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active sakiri;
+            target hp=100000000 def=0 resist%=0; active sakiri;
             incoming {victim} at=4 damage=100000000;
             sakiri burst;
             while .time<4 {{wait(4-.time);}}
@@ -165,7 +165,7 @@ fn source_sakiri_team_atk_obeys_native_snapshot_and_living_recipient_lifetimes()
     }
     let alone = run("options duration=21 crit=random;
         sakiri char lvl=80/80 awakening=4 talent=1,1,1 qte=1 start_energy=120;
-        target hp=100000000 def=0 resist=0; active sakiri;
+        target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri burst;
         if .sakiri.team_atk.active || .sakiri.mods.team_atk {let assertion_failure=1/0;}");
     assert!(alone.report.execution_completed, "{:?}", alone.diagnostic);
@@ -175,8 +175,8 @@ fn source_sakiri_team_atk_obeys_native_snapshot_and_living_recipient_lifetimes()
 fn source_sakiri_defeat_bonus_reads_the_native_independent_deadline() {
     let result = run("options duration=16 crit=random;
         sakiri char lvl=80/80 awakening=3 talent=1,1,1 qte=1;
-        target hp=1 def=0 resist=0;
-        target hp=100000000 def=0 resist=0; active sakiri;
+        target hp=1 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active sakiri;
         if .sakiri.mods.defeat_bonus || .sakiri.defeat_bonus.active {let assertion_failure=1/0;}
         sakiri skill;
         if !.sakiri.defeat_bonus.active || .sakiri.mods.defeat_bonus!=15-.time {let assertion_failure=1/0;}
@@ -197,7 +197,7 @@ fn source_managed_modifiers_distinguish_absence_from_unknown_owner_names() {
         let prefix = format!(
             "options duration=1 crit=random;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active {owner};"
+            target hp=100000000 def=0 resist%=0; active {owner};"
         );
         let known = if owner == "zero" {
             "support_atk"

@@ -282,7 +282,7 @@ assert.equal(
 );
 assert.throws(() => createReplay(request, { ...report, hits_settled: 99 }), /hit count/);
 const liveSource =
-  '# 🦀\r\noptions duration=5 iteration=2 crit=random;\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\ntarget hp=100000000 def=0 resist=0; active mint;\r\nrepeat 2 { mint attack; wait(1); }';
+  '# 🦀\r\noptions duration=5 iteration=2 crit=random;\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\ntarget hp=100000000 def=0 resist%=0; active mint;\r\nrepeat 2 { mint attack; wait(1); }';
 const liveCompiled = engine.compileSource(liveSource).compiled;
 const liveExecution = engine.runSourceSample({ compiled: liveCompiled, seed: 43 });
 const liveReplay = createReplay(liveExecution.request, liveExecution.report);

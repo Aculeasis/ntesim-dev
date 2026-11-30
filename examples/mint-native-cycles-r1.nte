@@ -2,9 +2,9 @@
 options duration=120 iteration=1 seed=42;
 mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
-mint add cartridge=Suit2 count=4;
-mint add stats atk%=0.75 atk=420 cr=0.30 cd=0.92;
-target hp=24000000 def=1080 resist=0.2;
+mint add cartridge=firefliesandtheforest count=4;
+mint add stats atk%=0.75 atk=420 cr%=0.30 cd%=0.92;
+target hp=24000000 def=1080 resist%=0.2;
 active mint;
 
 repeat 2 {

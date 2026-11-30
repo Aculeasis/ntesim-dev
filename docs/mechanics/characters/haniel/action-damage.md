@@ -28,7 +28,7 @@ consumer/Worker integration remains browser integration.
 Native source binds `start_plot` to an authored persistent integer Plot Armor
 balance0..4/A1 0..6 (default0), retaining explicit zero. Preloading does not
 grant Harmony, trigger Ensemble, create Hootie/Ace or alter B4 grant eligibility.
-`.haniel.resources.plot` and `.resources.harmony` read the actual native counters;
+`.haniel.res.plot` and `.haniel.res.harmony` read the actual native counters;
 Harmony is the current0..3 progress before its fourth accepted packet triggers
 Ensemble. `.hootie.active`, `.paranormal_ace.active`, `.symphony_token.active`
 and their corresponding `.mods.<name>` read native half-open lifetimes.

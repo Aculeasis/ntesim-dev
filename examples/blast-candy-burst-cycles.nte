@@ -1,8 +1,8 @@
 options iteration=1 duration=85 crit=fixed;
 zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-zero add weapon=fork_BlastCandy refine=1;
+zero add weapon=fork_blastcandy refine=1;
 adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active zero;
 
 zero burst; zero attack:5; adler swap;

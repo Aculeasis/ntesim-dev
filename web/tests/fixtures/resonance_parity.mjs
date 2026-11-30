@@ -14,7 +14,7 @@ export async function verifyResonanceParity({ engine, simulate, input, cli }) {
     for (const awakening of [0, 3]) {
       const { request } = engine.compileScript(`options iteration=1 duration=4 crit=fixed;
         ${slug} char lvl=80/80 awakening=${awakening} talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
         active ${slug}; ${slug} attack;`);
       writeFileSync(input, `[${stringifyWasmInput(request)}]`);
       const native = spawnSync(cli, ['run-game-suite', input], {

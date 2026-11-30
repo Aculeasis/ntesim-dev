@@ -2,11 +2,11 @@ use super::nanally_actions::make_action;
 use super::*;
 
 fn request(active: &str, source: &str) -> GameScenarioRequest {
-    let source = format!("options duration=6 crit=random stamina_capacity=60 initial_stamina=60 stamina_use_efficiency=1 stamina_recovery_rate=0;
+    let source = format!("options duration=6 crit=random stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-        target hp=100000000 def=1080 resist=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
+        target hp=100000000 def=1080 resist%=0;
         active {active}; {source}");
     let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
         .unwrap()

@@ -9,7 +9,7 @@ fn compile(
     )
 }
 
-const MINIMAL: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8; target hp=100000 def=0 resist=0; active mint;";
+const MINIMAL: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8; target hp=100000 def=0 resist%=0; active mint;";
 
 #[test]
 fn configuration_compiles_builds_through_the_shared_native_projector() {
@@ -82,12 +82,12 @@ fn illegal_build_inputs_fail_at_their_owning_declaration() {
     for declaration in [
         "mint add stats unknown=1;",
         "mint add stats atk=-1;",
-        "mint add stats cr=true;",
+        "mint add stats cr%=true;",
         "mint add weapon=missing refine=1;",
-        "mint add weapon=mindroyale refine=0;",
-        "mint add weapon=mindroyale;",
+        "mint add weapon=fork_lingganzhongjiezhe refine=0;",
+        "mint add weapon=fork_lingganzhongjiezhe;",
         "mint add cartridge=firefliesandtheforest count=5;",
-        "mint add weapon=mindroyale refine=1 other=1;",
+        "mint add weapon=fork_lingganzhongjiezhe refine=1 other=1;",
         "mint add cartridge=missing count=4;",
     ] {
         let source = MINIMAL.replace("target hp=", &format!("{declaration} target hp="));

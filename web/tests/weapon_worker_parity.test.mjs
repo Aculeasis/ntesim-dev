@@ -67,7 +67,7 @@ try {
     const { request } = engine.compileScript(`options iteration=1 duration=12 crit=fixed;
       baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       baicang add weapon=fork_jingmotingyuan refine=${tier};
-      target hp=100000000 def=0 resist=0;
+      target hp=100000000 def=0 resist%=0;
       active baicang; baicang attack; wait(6); baicang attack;`);
     request.model_assumptions['combat.hp_cost_fixture_v1'] = assumption(
       'combat.hp_cost_fixture_v1',
@@ -97,7 +97,7 @@ try {
     const { request } = engine.compileScript(`options iteration=1 duration=30 crit=random;
       baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       baicang add weapon=fork_jingmotingyuan refine=${tier};
-      target hp=100000000 def=0 resist=0;
+      target hp=100000000 def=0 resist%=0;
       active baicang; baicang arc; wait(25); baicang arc;`);
     const report = await simulate(request);
     nativeCases.push({ request, report });
@@ -122,9 +122,9 @@ try {
     for (const boss of [false, true]) {
       const source = `options iteration=1 duration=20 crit=fixed;
       hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-      hathor add weapon=fork_TigerTally refine=${tier};
+      hathor add weapon=fork_tigertally refine=${tier};
       hathor add stats dmg%=0.25;
-      target hp=100000000 def=0 resist=0 boss=${boss};
+      target hp=100000000 def=0 resist%=0 boss=${boss};
       active hathor; hathor skill, burst; wait(1); hathor attack; wait(10); hathor attack;`;
       const { request } = runSourceFixture(engine, source);
       const report = await simulate(request);
@@ -142,7 +142,7 @@ try {
       const { request } = engine.compileScript(`options iteration=1 duration=2 crit=fixed;
         ${owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=${owner === 'mint' ? 100 : 120};
         ${owner} add weapon=${weapon} refine=1;
-        target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
         active ${owner}; ${owner} ${action};`);
       if (dead) {
         request.model_assumptions['combat.incoming_damage_fixture_v1'] = assumption(

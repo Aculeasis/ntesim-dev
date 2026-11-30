@@ -199,7 +199,7 @@ fn packet_charge(effect_id: &str) -> ExactFraction {
     ExactFraction::new(scalar.numerator(), scalar.denominator()).unwrap()
 }
 
-/// M_bonus = 1 + zone (zones 1/3); DEF and RES factors are 1 at def=0/resist=0.
+/// M_bonus = 1 + zone (zones 1/3); DEF and RES factors are 1 at def=0/resist%=0.
 fn zoned(base: u64, zone: (u64, u64)) -> ExactFraction {
     let bonus = ExactFraction::new(u128::from(zone.0), u128::from(zone.1)).unwrap();
     ExactFraction::new(u128::from(base), 1)

@@ -485,10 +485,10 @@ fn rishi_non_ultimate_cast_creates_no_field() {
 fn source_arc(tier: u32, rotation: &str) -> GameScenarioRequest {
     let source = format!(
         "options iteration=1 duration=310 crit=fixed stamina_capacity=60 initial_stamina=60
-        stamina_use_efficiency=1 stamina_recovery_rate=0;
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         haniel add weapon=fork_rishi refine={tier};
-        target hp=100000000 def=0 resist=0; active haniel; {rotation}"
+        target hp=100000000 def=0 resist%=0; active haniel; {rotation}"
     );
     crate::dsl::compiler::compile_scenario(&source, Default::default())
         .unwrap()
@@ -575,7 +575,7 @@ fn rishi_source_arc_defeat_energy_uses_native_refinements_and_charge_efficiency(
             "options iteration=1 duration=20 crit=fixed;
             haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
             haniel add weapon=fork_rishi refine={tier};
-            target hp=1 def=0 resist=0; active haniel; haniel arc, burst;"
+            target hp=1 def=0 resist%=0; active haniel; haniel arc, burst;"
         );
         let source = crate::simulation::PreparedSourceScenario::new(
             &source,

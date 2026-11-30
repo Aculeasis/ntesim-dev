@@ -3,7 +3,7 @@ use super::{compiler::*, inspection::*, validation::DiagnosticCode};
 const CONFIG: &str = "options duration=20 start_fons=0;\n\
 mint char lvl=80/80 awakening=0 talent=1,2,3 qte=6 start_energy=0 start_cycle=20;\n\
 mint add stats atk%=0.1+0.2 atk=10.1 hp=150;\n\
-target hp=10000000 def=0 resist=0;\n\
+target hp=10000000 def=0 resist%=0;\n\
 active mint;\n";
 
 #[test]
@@ -12,11 +12,11 @@ fn inspection_compiles_street_boxer_permanent_crit_at_four_pieces_without_execut
         let set = if count == 0 {
             String::new()
         } else {
-            format!("mint add cartridge=Suit5 count={count};")
+            format!("mint add cartridge=streetboxer count={count};")
         };
         let response = inspect_response(&InspectionRequest {
             source: format!(
-                "options duration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; {set} mint add stats cr=0.30; target hp=1000000 def=0 resist=0; active mint; while 1 {{}}"
+                "options duration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; {set} mint add stats cr%=0.30; target hp=1000000 def=0 resist%=0; active mint; while 1 {{}}"
             ),
         });
         assert!(
@@ -235,14 +235,14 @@ fn inspection_rejects_oversized_party_and_accepts_more_than_four_dummies() {
         .into_iter()
         .map(|name| format!("{name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\n"))
         .collect::<String>();
-    let source = format!("options duration=20;\n{actors}target hp=1 def=0 resist=0; active mint;");
+    let source = format!("options duration=20;\n{actors}target hp=1 def=0 resist%=0; active mint;");
     let response = inspect_response(&InspectionRequest { source });
     assert!(response.party.is_none());
     assert_eq!(response.diagnostics[0].loc.line, 6);
     assert!(response.diagnostics[0].message.contains("four actors"));
     let source = CONFIG.replace(
         "active mint;",
-        &format!("{}active mint;", "target hp=1 def=0 resist=0;\n".repeat(4)),
+        &format!("{}active mint;", "target hp=1 def=0 resist%=0;\n".repeat(4)),
     );
     let response = inspect_response(&InspectionRequest { source });
     assert!(response.party.is_some(), "{:?}", response.diagnostics);

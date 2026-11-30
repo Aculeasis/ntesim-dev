@@ -388,9 +388,9 @@ fn nanally_held_source_two_continuing_chains_keep_exact_duration_charge_and_repl
 #[test]
 fn nanally_held_paid_riposte_prefix_retains_one_input_identity_through_heavy_sections() {
     let source = "options duration=8 crit=random stamina_capacity=60 initial_stamina=60
-        stamina_use_efficiency=1 stamina_recovery_rate=0;
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=100000000 def=1080 resist=0; active nanally;
+        target hp=100000000 def=1080 resist%=0; active nanally;
         nanally dash[critical=true]; nanally attack[hold=4s];";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -450,7 +450,7 @@ fn nanally_held_source_profiles_follow_actual_indices_after_automatic_support() 
     let source = "options duration=10 crit=random;
         nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-        target hp=100000000 def=1080 resist=0; active zero;
+        target hp=100000000 def=1080 resist%=0; active zero;
         nanally attack[hold=3s]:2;";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()

@@ -8,7 +8,7 @@ Implementation status: **implemented in `ntesim-data` and `ntesim-content`.** Ex
 
 ## 1. Identity, base stats, and progression
 
-- **Native ID / Slug / Name:** `1057` (`057_Akane`) / `akane` / **Akane Rin** (script aliases: `Akane`, `Akane Rin`).
+- **Native ID / Slug / Name:** `1057` (`057_Akane`) / `akane` / **Akane Rin**.
 - **Rarity / Element / Weapon Group:** S-Class (`Orange`), **Lakshana** (`Element::Lakshana`), **Liquid** / `WeaponGroup::Two` (matches already-implemented exclusive Arc `weapon:fork_prism`, *Far Side of the Moon*).
 - **Registered Abilities (`DT_CharacterAbilityConfig[1057]`):**
   - Proactive (`CharacterAbilityList`): `GA_Akane_Melee` (index 1, English title **`"Stringblade"`**), `GA_Akane_Skill` (2, **`"Rhythm Wave"`**), `GA_Akane_UltraSkill` (3, **`"Sonic Boom"`** — grants `GA_Akane_UltraSkill_End` `"Sonic Boom"` / `"Ultimate: Sonic Boom - Stage 2"`), `GA_Akane_QTE` (4, **`"Altered Chord"`**).

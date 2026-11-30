@@ -702,9 +702,9 @@ fn rose_multi_target_nightmare_full_horizon_and_exact_thorn_expiry() {
 fn rose_multi_target_nightmare_runs_two_legal_continuing_energy_cycles() {
     let source = "options iteration=1 duration=140 crit=fixed;
         lacrimosa char lvl=80/80 awakening=0 talent=8,1,1 qte=1 start_energy=120;
-        lacrimosa add weapon=fork_Rose refine=1;
+        lacrimosa add weapon=fork_rose refine=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active lacrimosa; lacrimosa burst, attack:40; wait(20); lacrimosa burst; mint swap;";
     let req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()

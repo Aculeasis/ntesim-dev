@@ -20,7 +20,7 @@ export function checkReplayClocks(engine, report) {
   });
   const incomingSource = `options duration=3 iteration=1 crit=fixed;
   mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-  target hp=100000000 def=0 resist=0;
+  target hp=100000000 def=0 resist%=0;
   incoming mint at=1 damage=1;
   incoming mint at=4 damage=1;
   active mint; mint burst;`;

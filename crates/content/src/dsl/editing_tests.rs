@@ -59,7 +59,7 @@ fn edited_microsecond_options_stay_decimal_source_literals() {
 
 #[test]
 fn settings_edit_live_and_invalid_rotation_drafts_without_execution() {
-    let prefix = "# 😀\r\noptions duration=(10+10) seed=1+1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist=0; active mint;";
+    let prefix = "# 😀\r\noptions duration=(10+10) seed=1+1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; active mint;";
     for rotation in ["while 1 {}", "wait(-1);", "while .time<10 {mint attack;}"] {
         let source = format!("{prefix}\r\n{rotation}");
         let changes =
@@ -86,7 +86,7 @@ fn settings_edit_live_and_invalid_rotation_drafts_without_execution() {
 
 #[test]
 fn settings_edit_allows_switching_stop_to_victory_with_duration_preserved() {
-    let source = "options duration=120 stop=time; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist=0; active mint;";
+    let source = "options duration=120 stop=time; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint;";
     let changes = serde_json::from_value(json!({"duration": 120, "stop": "victory"})).unwrap();
     let edited = edit_options(source, &changes).unwrap();
     assert!(edited.contains("stop=victory"));

@@ -18,7 +18,7 @@ const wasm = await NtesimWasm.create(bytes);
 const source = `options duration=2 iteration=1 crit=fixed;
 zero char lvl=80/80 awakening=1 talent=1,1,1 qte=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=10000000 def=1080 resist=0 lvl=80; active zero;
+target hp=10000000 def=1080 resist%=0 lvl=80; active zero;
 zero skill;
 `;
 const native = (request, name) => {

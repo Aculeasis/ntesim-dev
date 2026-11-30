@@ -51,12 +51,6 @@ impl Parser {
     fn is_declaration_start(&self) -> bool {
         match self.peek() {
             TokenKind::Ident(name) => {
-                if name == "target" {
-                    return self
-                        .tokens
-                        .get(self.pos + 2)
-                        .is_some_and(|token| token.kind == TokenKind::Eq);
-                }
                 if name == "active"
                     || name == "hurt"
                     || name == "incoming"
@@ -72,7 +66,7 @@ impl Parser {
                     ..
                 }) = self.tokens.get(self.pos + 1)
                 {
-                    return next == "char" || next == "add";
+                    return name == "target" || next == "char" || next == "add";
                 }
                 false
             }

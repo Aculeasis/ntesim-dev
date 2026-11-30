@@ -1,9 +1,9 @@
 options iteration=1 duration=80 crit=fixed seed=42;
 
 haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.5;
-haniel add weapon=fork_Nakupeda refine=1;
+haniel add weapon=fork_nakupeda refine=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.1;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active haniel;
 
 # The first Ultimate rolls one seeded support outcome and starts the 30s ICD.

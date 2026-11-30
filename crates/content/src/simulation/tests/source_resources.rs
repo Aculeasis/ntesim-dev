@@ -12,14 +12,14 @@ fn source_timepiece_start_and_off_field_queries_preserve_exact_native_units() {
     let result = run("options duration=11 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_timepiece=66+0.1;
-        target hp=100000000 def=0 resist=0; active mint;
-        if .hotori.resources.timepiece!=66.1 || !.hotori.skill.ready {let assertion_failure=1/0;}
+        target hp=100000000 def=0 resist%=0; active mint;
+        if .hotori.res.timepiece!=66.1 || !.hotori.skill.ready {let assertion_failure=1/0;}
         wait_until(0.000001);
-        if .hotori.resources.timepiece!=66.100006 {let assertion_failure=1/0;}
+        if .hotori.res.timepiece!=66.100006 {let assertion_failure=1/0;}
         wait_until(1);
-        if .hotori.resources.timepiece!=72.1 {let assertion_failure=1/0;}
+        if .hotori.res.timepiece!=72.1 {let assertion_failure=1/0;}
         wait_until(10);
-        if .hotori.resources.timepiece!=120 || !.hotori.burst.ready
+        if .hotori.res.timepiece!=120 || !.hotori.burst.ready
             || .hotori.energy!=0 {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -42,18 +42,18 @@ fn source_timepiece_start_and_off_field_queries_preserve_exact_native_units() {
 fn source_timepiece_rewind_modifier_and_time_stop_queries_follow_equal_time_transitions() {
     let skill = run("options duration=16 crit=fixed;
         hotori char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=0 start_timepiece=66;
-        target hp=100000000 def=0 resist=0; active hotori;
+        target hp=100000000 def=0 resist%=0; active hotori;
         if .hotori.rewind.active || .hotori.mods.momentary_gaze!=0 {let assertion_failure=1/0;}
         hotori skill;
-        if !.hotori.rewind.active || .hotori.resources.timepiece!=6
+        if !.hotori.rewind.active || .hotori.res.timepiece!=6
             || .hotori.time_stop.active {let assertion_failure=1/0;}
         wait_until(5.167475);
         if .hotori.rewind.active || .hotori.mods.momentary_gaze!=10
-            || .hotori.resources.timepiece!=6 {let assertion_failure=1/0;}
+            || .hotori.res.timepiece!=6 {let assertion_failure=1/0;}
         wait_until(6.167475);
-        if .hotori.mods.momentary_gaze!=9 || .hotori.resources.timepiece!=18 {let assertion_failure=1/0;}
+        if .hotori.mods.momentary_gaze!=9 || .hotori.res.timepiece!=18 {let assertion_failure=1/0;}
         wait_until(15.167475);
-        if .hotori.mods.momentary_gaze!=0 || .hotori.resources.timepiece!=120 {let assertion_failure=1/0;}");
+        if .hotori.mods.momentary_gaze!=0 || .hotori.res.timepiece!=120 {let assertion_failure=1/0;}");
     assert!(
         skill.report.success && skill.report.execution_completed,
         "{:?}",
@@ -61,14 +61,14 @@ fn source_timepiece_rewind_modifier_and_time_stop_queries_follow_equal_time_tran
     );
     let burst = run("options duration=16 crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_timepiece=120;
-        target hp=100000000 def=0 resist=0; active hotori;
+        target hp=100000000 def=0 resist%=0; active hotori;
         if .hotori.time_stop.active || !.hotori.burst.ready {let assertion_failure=1/0;}
         hotori burst;
-        if !.hotori.time_stop.active || .hotori.resources.timepiece!=0 {let assertion_failure=1/0;}
+        if !.hotori.time_stop.active || .hotori.res.timepiece!=0 {let assertion_failure=1/0;}
         wait_until(14.183333);
-        if .hotori.time_stop.active || .hotori.resources.timepiece!=0 {let assertion_failure=1/0;}
+        if .hotori.time_stop.active || .hotori.res.timepiece!=0 {let assertion_failure=1/0;}
         wait(1);
-        if .hotori.resources.timepiece!=6 {let assertion_failure=1/0;}");
+        if .hotori.res.timepiece!=6 {let assertion_failure=1/0;}");
     assert!(
         burst.report.success && burst.report.execution_completed,
         "{:?}",
@@ -91,10 +91,10 @@ fn source_cycle_query_reads_shared_native_switch_payment() {
     let result = run("options duration=13 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active mint;
-        if .mint.resources.cycle!=100 {let assertion_failure=1/0;}
+        target hp=100000000 def=0 resist%=0; active mint;
+        if .mint.res.cycle!=100 {let assertion_failure=1/0;}
         zero swap;
-        if .mint.resources.cycle!=0 {let assertion_failure=1/0;}");
+        if .mint.res.cycle!=0 {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
@@ -114,18 +114,18 @@ fn source_cycle_query_reads_shared_native_switch_payment() {
 fn source_timepiece_two_paid_skills_keep_balance_rewind_and_a3_cooldown() {
     let result = run("options duration=30 crit=fixed;
         hotori char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=0 start_timepiece=66;
-        target hp=100000000 def=0 resist=0; active hotori;
+        target hp=100000000 def=0 resist%=0; active hotori;
         hotori skill;
-        if .hotori.resources.timepiece!=6 {let assertion_failure=1/0;}
+        if .hotori.res.timepiece!=6 {let assertion_failure=1/0;}
         wait_until(20);
-        if .hotori.resources.timepiece!=120 || !.hotori.skill.ready {let assertion_failure=1/0;}
+        if .hotori.res.timepiece!=120 || !.hotori.skill.ready {let assertion_failure=1/0;}
         hotori skill;
-        if .hotori.resources.timepiece!=60 || !.hotori.rewind.active {let assertion_failure=1/0;}
+        if .hotori.res.timepiece!=60 || !.hotori.rewind.active {let assertion_failure=1/0;}
         wait_until(25.167475);
         if .hotori.rewind.active || .hotori.mods.momentary_gaze!=0
-            || .hotori.resources.timepiece!=60 {let assertion_failure=1/0;}
+            || .hotori.res.timepiece!=60 {let assertion_failure=1/0;}
         wait(1);
-        if .hotori.resources.timepiece!=66 {let assertion_failure=1/0;}");
+        if .hotori.res.timepiece!=66 {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
@@ -142,8 +142,8 @@ fn source_timepiece_two_paid_skills_keep_balance_rewind_and_a3_cooldown() {
 fn source_timepiece_initialization_validates_direct_native_inputs_and_saved_artifacts() {
     let source = "options duration=2 crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=0.1+0.2;
-        target hp=100000000 def=0 resist=0; active hotori;
-        if .hotori.resources.timepiece!=0.3 {let assertion_failure=1/0;}";
+        target hp=100000000 def=0 resist%=0; active hotori;
+        if .hotori.res.timepiece!=0.3 {let assertion_failure=1/0;}";
     let compiled = crate::dsl::source::compile_response(&crate::dsl::compiler::SourceRequest {
         source: source.into(),
         limits: Default::default(),
@@ -178,19 +178,19 @@ fn source_timepiece_initialization_validates_direct_native_inputs_and_saved_arti
 fn source_owner_queries_distinguish_absent_modifiers_and_unknown_names_without_rng_draws() {
     let prefix = "options duration=6 crit=random;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=66;
-        target hp=100000000 def=0 resist=0; active hotori;";
+        target hp=100000000 def=0 resist%=0; active hotori;";
     let baseline = run(&format!("{prefix} hotori attack:5;"));
     let observed = run(&format!(
         "{prefix}
         repeat 5 {{
-            if .hotori.resources.timepiece!=66 || .hotori.mods.momentary_gaze!=0
+            if .hotori.res.timepiece!=66 || .hotori.mods.momentary_gaze!=0
                 || .hotori.time_stop.active || .hotori.rewind.active {{let assertion_failure=1/0;}}
             if 0 && .hotori.mods.unknown {{let assertion_failure=1/0;}}
         }} hotori attack:5;"
     ));
     assert!(observed.report.success && observed.report.execution_completed);
     super::assert_same_combat(&observed.report, &baseline.report);
-    for field in ["resources.unknown", "mods.unknown", "unknown.active"] {
+    for field in ["res.unknown", "mods.unknown", "unknown.active"] {
         let failed = run(&format!("{prefix} wait(.hotori.{field});"));
         assert!(!failed.report.execution_completed && !failed.report.success);
         assert!(
@@ -216,7 +216,7 @@ fn source_resource_inspection_preserves_omission_zero_and_fraction_without_execu
             crate::dsl::inspection::inspect_response(&crate::dsl::inspection::InspectionRequest {
                 source: format!(
                     "options duration=1; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {parameter};
-                    target hp=100000000 def=0 resist=0; active hotori; while 1 {{}}"
+                    target hp=100000000 def=0 resist%=0; active hotori; while 1 {{}}"
                 ),
             });
         assert!(
@@ -241,7 +241,7 @@ fn source_resource_inspection_preserves_omission_zero_and_fraction_without_execu
         let response =
             crate::dsl::inspection::inspect_response(&crate::dsl::inspection::InspectionRequest {
                 source: format!("options duration=1; {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {parameter};
-                    target hp=100000000 def=0 resist=0; active {name};"),
+                    target hp=100000000 def=0 resist%=0; active {name};"),
             });
         assert!(
             response.party.is_none() && response.diagnostics.len() == 1,

@@ -116,7 +116,7 @@ fn branch_inputs(
     let choices = action
         .params
         .iter()
-        .filter(|(name, _)| matches!(name.as_str(), "launchable" | "landing" | "height_bonus"))
+        .filter(|(name, _)| matches!(name.as_str(), "launchable" | "landing" | "height_bonus%"))
         .collect::<Vec<_>>();
     if choices.is_empty() {
         return Ok(());
@@ -155,21 +155,30 @@ pub(super) fn validate(
     while let Some((block, mut shadowed)) = blocks.pop() {
         for statement in block {
             match &statement.kind {
-                StatementKind::SetMenacingGaze { stacks } => {
+                StatementKind::Set {
+                    destination: SetDestination::MenacingGaze,
+                    value,
+                } => {
                     if !config.actors.iter().any(|actor| {
                         actor.actor.character_id == crate::characters::shinku::CHARACTER_ID
                     }) {
                         return Err(super::configuration::failure(
-                            "set_menacing_gaze requires Shinku in the party.".into(),
+                            "set shinku.res.menacing_gaze requires Shinku in the party.".into(),
                             &statement.loc,
                         ));
                     }
-                    scalar(stacks, false, constants, &shadowed, &mut evaluator)?;
+                    scalar(value, false, constants, &shadowed, &mut evaluator)?;
                 }
-                StatementKind::SetCycleEnergy { energy, .. } => {
-                    scalar(energy, false, constants, &shadowed, &mut evaluator)?;
+                StatementKind::Set {
+                    destination: SetDestination::CycleEnergy(_),
+                    value,
+                } => {
+                    scalar(value, false, constants, &shadowed, &mut evaluator)?;
                 }
-                StatementKind::TargetGauge { target, gauge } => {
+                StatementKind::Set {
+                    destination: SetDestination::TargetGauge(target),
+                    value: expression,
+                } => {
                     let index = super::action_parameters::target(target, targets.len())
                         .map_err(|message| super::configuration::failure(message, &target.loc))?;
                     if targets[index].break_profile.is_none() {
@@ -178,9 +187,7 @@ pub(super) fn validate(
                             &target.loc,
                         ));
                     }
-                    if let Some(expression) = gauge
-                        && closed(expression, constants, &shadowed)
-                    {
+                    if closed(expression, constants, &shadowed) {
                         let value = evaluator
                             .evaluate(expression, constants)
                             .map_err(Diagnostic::from)?;

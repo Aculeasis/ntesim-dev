@@ -118,7 +118,7 @@ Save owner energy/Cycle ledgers, Resonance pool and captured active-cast n, sepa
 missing defaults to zero and explicit zero survives inspection/export. This
 uses the same native pool/cap as actual party Support admission and Skill
 capture, without granting Eyes, a Burst handle or Phantom Steps.
-`.resources.resonance` and `.resources.phantom_steps` read settled counters;
+`.daffodil.res.resonance` and `.daffodil.res.phantom_steps` read settled counters;
 `.eyes.active`/`.mods.eyes` and `.phantom_handle.active`/`.mods.phantom_handle`
 read the separate self deadlines (seconds), with half-open expiry. These names
 do not query target Insight or create a timed handle from a preload.

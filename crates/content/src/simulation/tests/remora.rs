@@ -3,7 +3,7 @@ use crate::simulation::GameActionCommand;
 use serde_json::json;
 
 pub(super) fn request(remora_at: u64) -> GameScenarioRequest {
-    let source = "options duration=12; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint; wait(1);";
+    let source = "options duration=12; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; wait(1);";
     let mut request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;

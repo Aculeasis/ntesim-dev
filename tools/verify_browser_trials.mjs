@@ -44,7 +44,7 @@ try {
   assert.equal(sampleS5.report.game_dps_computed, true);
   assert.equal(sampleS5.diagnostic, null);
   const failingSource = wasm.compileSource(
-    "options duration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint; mint skill, skill;",
+    "options duration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint skill, skill;",
   ).compiled;
   const unavailable = wasm.runSourceSample({ compiled: failingSource, seed: 42 });
   assert.equal(unavailable.report.execution_completed, false);

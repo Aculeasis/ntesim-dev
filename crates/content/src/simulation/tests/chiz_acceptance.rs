@@ -9,7 +9,7 @@ fn request(targets: usize) -> GameScenarioRequest {
         .insert(model.into(), model.description().into());
     let mut ally = crate::dsl::compiler::compile_scenario(
         "options duration=20; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         target hp=100000000 def=1080 resist=0; active hotori;",
+         target hp=100000000 def=1080 resist%=0; active hotori;",
         Default::default(),
     )
     .unwrap()

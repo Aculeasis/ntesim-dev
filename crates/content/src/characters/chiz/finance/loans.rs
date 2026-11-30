@@ -177,7 +177,7 @@ mod tests {
     }
     #[test]
     fn a4_and_r3_efficiency_add_before_repay_and_surplus_uses_only_a4_after_last_principal() {
-        let mut config=crate::dsl::compiler::compile_scenario("options duration=1; chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=1080 resist=0; active chiz;",Default::default()).unwrap().request.actors.remove(0);
+        let mut config=crate::dsl::compiler::compile_scenario("options duration=1; chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=1080 resist%=0; active chiz;",Default::default()).unwrap().request.actors.remove(0);
         config.awakening = ntesim_data::AwakeningSelection::selected([2, 4, 6]).unwrap();
         let mut finance = state(0, 1000, 1000);
         let multiplier = finance.acquisition_multiplier(&config).unwrap();

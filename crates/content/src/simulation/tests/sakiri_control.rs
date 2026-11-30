@@ -149,7 +149,7 @@ fn target_def_reduction_uses_base_clamps_and_expires_at_the_real_deadline() {
 
 #[test]
 fn sakiri_after_hit_control_reaches_zero_rounded_loss_but_not_a_defeated_target() {
-    let src = "options duration=2 crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000 def=0 resist=0 control_immune=false; active sakiri; sakiri burst;";
+    let src = "options duration=2 crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000 def=0 resist%=0 control_immune=false; active sakiri; sakiri burst;";
     let mut req = crate::dsl::compiler::compile_scenario(src, Default::default())
         .unwrap()
         .request;

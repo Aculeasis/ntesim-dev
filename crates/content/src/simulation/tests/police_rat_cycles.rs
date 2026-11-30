@@ -121,10 +121,10 @@ fn officer_whisker_reads_a_live_team_atk_window_after_its_wearer_leaves_the_fiel
     let req = native_request(
         "options duration=32 crit=fixed;
          haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         haniel add weapon=fork_PoliceRat refine=1;
+         haniel add weapon=fork_policerat refine=1;
          sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
          sakiri add weapon=fork_mofeikesi refine=1;
-         target hp=100000000 def=0 resist=0 boss=false;
+         target hp=100000000 def=0 resist%=0 boss=false;
          active haniel; haniel attack, arc; sakiri swap;
          wait_until(5); sakiri burst;",
     );

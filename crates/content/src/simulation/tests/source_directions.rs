@@ -4,10 +4,10 @@ use crate::simulation::{
 
 const SOURCE: &str =
     "options duration=14 crit=random seed=42 stamina_capacity=100 initial_stamina=100
-    stamina_use_efficiency=1 stamina_recovery_rate=0;
+    stamina_use_efficiency%=1 stamina_recovery_rate=0;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    target hp=100000000 def=0 resist=0; active mint;
+    target hp=100000000 def=0 resist%=0; active mint;
     let back=1;
     repeat 2 {
         edgar dash[back=back,critical=1];
@@ -31,13 +31,13 @@ fn source_hathor_party_projection_binds_native_paid_dodges_ripostes_and_default_
         .replace("duration=14", "duration=20")
         .replace(
             "let back=1;",
-            "if .hathor.resources.power {let assertion_failure=1/0;} let back=1;",
+            "if .hathor.res.power {let assertion_failure=1/0;} let back=1;",
         );
     for (wait, power) in [(2, 1), (4, 2)] {
         // Native Riposte's5s reward carrier survives the second short-spaced input.
         let source = source.replace("wait(2);", &format!("wait({wait});"));
         let result = run(&format!(
-            "{source} if .hathor.resources.power!={power} {{let assertion_failure=1/0;}}"
+            "{source} if .hathor.res.power!={power} {{let assertion_failure=1/0;}}"
         ));
         assert!(
             result.report.success && result.report.execution_completed,
@@ -67,7 +67,7 @@ fn source_hathor_party_projection_binds_native_paid_dodges_ripostes_and_default_
 fn source_hathor_ordinary_inputs_use_two_native_continuing_five_stage_clocks() {
     let result = run("options duration=20 crit=random seed=42;
         hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=0 resist=0; active hathor;
+        target hp=100000000 def=0 resist%=0; active hathor;
         repeat 2 {hathor attack:5;}");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -253,7 +253,7 @@ fn source_invalid_direction_values_and_unsupported_owners_do_not_leave_orphaned_
         let result = run(&format!(
             "options duration=1 crit=random;
             sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active sakiri;
+            target hp=100000000 def=0 resist%=0; active sakiri;
             let flag={value}; sakiri dash[back=flag];"
         ));
         assert!(!result.report.execution_completed);
@@ -272,7 +272,7 @@ fn source_closed_direction_flags_diagnose_exact_utf16_literal_and_operator_range
         let source = format!(
             "options duration=1 crit=random; // 😀
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; active mint;
+            target hp=100000000 def=0 resist%=0; active mint;
             mint dash[back={value}];"
         );
         let artifact = crate::dsl::source::compile_response(&crate::dsl::compiler::SourceRequest {

@@ -113,7 +113,7 @@ fn chiz_paid_critical_dodge_has_one_two_request_riposte_and_missing_cost_never_a
 #[test]
 fn chiz_qualified_support_spends_outgoing_cycle_and_preserves_hermitian_pause_and_no_grain() {
     let mut req = request(3);
-    let mut ally=crate::dsl::compiler::compile_scenario("options duration=4; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=1080 resist=0; active mint;",Default::default()).unwrap().request.actors.remove(0);
+    let mut ally=crate::dsl::compiler::compile_scenario("options duration=4; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=1080 resist%=0; active mint;",Default::default()).unwrap().request.actors.remove(0);
     ally.slot = 1;
     ally.initial_cycle = 100;
     req.actors.push(ally);

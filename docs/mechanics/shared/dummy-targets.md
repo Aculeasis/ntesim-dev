@@ -5,7 +5,7 @@
 Targets are anonymous stationary dummies. Authors set HP, maximum HP, DEF, common/elemental resistance and any needed level/Boss assumptions in the same shareable simulation script. For example:
 
 ```nte
-target lvl=80 hp=100000000 def=1080 resist=0.2 boss=true;
+target lvl=80 hp=100000000 def=1080 resist%=0.2 boss=true;
 ```
 
 `boss` is an explicit eligibility assumption for character/gear effects. It never resolves an enemy identity. Multiple target declarations create multiple dummies; all are in range, subject only to each owner's recipient cap/distribution rule. Coordinates do not participate in this model: `pos` and structured `position_mm` inputs reject, and the UI displays no position map. Target level remains an explicit mechanic input, including Zero's level-gated execute condition. There are no concrete enemy catalogs, native profile or pack lookups, spawn/level arrays, enemy forms, enemy skills, scripted boss phases or automatic target presets. `type` and `pack` fields reject, including in legacy imported requests.

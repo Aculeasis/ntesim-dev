@@ -278,7 +278,7 @@ fn source_build_enables_street_boxer_four_piece_and_diabolos_stays_inert_off_ele
             &format!(
                 "options iteration=1 duration=2 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; \
                  mint add cartridge={cartridge} count={count}; \
-                 target hp=100000000 def=0 resist=0; active mint; mint attack;"
+                 target hp=100000000 def=0 resist%=0; active mint; mint attack;"
             ),
             Default::default(),
         )
@@ -294,15 +294,15 @@ fn source_build_enables_street_boxer_four_piece_and_diabolos_stays_inert_off_ele
     };
     // Four pieces add exactly the frozen 0.14 to the compiled crit rate.
     assert_eq!(
-        crit_rate(&run("Suit5", 4)),
-        crit_rate(&run("Suit5", 2))
+        crit_rate(&run("streetboxer", 4)),
+        crit_rate(&run("streetboxer", 2))
             .add(crate::simulation::ExactFraction::new(7, 50).unwrap())
             .unwrap()
     );
     // Diabolos binds its proc through the same source path but Mint's Nature
     // packets never meet the Chaos gate, so damage is unchanged.
     assert_eq!(
-        run("Suit1", 4)["hit_receipts"][0]["non_crit_damage"],
-        run("Suit1", 2)["hit_receipts"][0]["non_crit_damage"]
+        run("diabolos", 4)["hit_receipts"][0]["non_crit_damage"],
+        run("diabolos", 2)["hit_receipts"][0]["non_crit_damage"]
     );
 }

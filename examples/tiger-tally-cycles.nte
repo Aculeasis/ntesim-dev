@@ -1,10 +1,10 @@
 options iteration=1 duration=210 crit=fixed seed=42;
 
 hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-hathor add weapon=fork_TigerTally refine=1;
+hathor add weapon=fork_tigertally refine=1;
 hathor add stats dmg%=0.25;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=0 resist=0 boss=true;
+target hp=100000000 def=0 resist%=0 boss=true;
 active hathor;
 
 # Two opposite talismans open Arc; the Normal stacks expire independently.

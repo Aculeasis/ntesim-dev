@@ -11,7 +11,7 @@ use super::{
 const STAMINA_KEYS: [&str; 4] = [
     "stamina_capacity",
     "initial_stamina",
-    "stamina_use_efficiency",
+    "stamina_use_efficiency%",
     "stamina_recovery_rate",
 ];
 
@@ -139,12 +139,12 @@ fn stamina_profile(
     }
     let loc = &script.options[0].loc;
     if values.len() != STAMINA_KEYS.len() {
-        return Err(error("combat stamina requires stamina_capacity, initial_stamina, stamina_use_efficiency and stamina_recovery_rate".into(), loc));
+        return Err(error("combat stamina requires stamina_capacity, initial_stamina, stamina_use_efficiency% and stamina_recovery_rate".into(), loc));
     }
     let profile = crate::simulation::CombatStaminaProfile {
         capacity: values["stamina_capacity"],
         initial: values["initial_stamina"],
-        use_efficiency: values["stamina_use_efficiency"],
+        use_efficiency: values["stamina_use_efficiency%"],
         recovery_rate: values["stamina_recovery_rate"],
     };
     profile.validate().map_err(|message| error(message, loc))?;

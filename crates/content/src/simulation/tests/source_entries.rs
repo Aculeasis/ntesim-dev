@@ -12,16 +12,16 @@ fn source_skia_to_baicang_uses_actual_control_and_continuing_native_entry_state(
     let result = run("options duration=60 crit=random;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
-        target hp=100000000 def=0 resist=0;
-        target hp=100000000 def=0 resist=0; active skia;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active skia;
         for let i=0; i<2; i=i+1 {
             wait_until(i*33);
             skia skill;
-            if !.skia.gnaw.active || .baicang.support.ready || .baicang.resources.words {let assertion_failure=1/0;}
+            if !.skia.gnaw.active || .baicang.support.ready || .baicang.res.words {let assertion_failure=1/0;}
             baicang swap;
-            if .skia.gnaw.active || !.baicang.onfield || .baicang.resources.words {let assertion_failure=1/0;}
+            if .skia.gnaw.active || !.baicang.onfield || .baicang.res.words {let assertion_failure=1/0;}
             wait(1);
-            if .baicang.resources.words!=1 || .baicang.normal!=1 {let assertion_failure=1/0;}
+            if .baicang.res.words!=1 || .baicang.normal!=1 {let assertion_failure=1/0;}
         }");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -58,7 +58,7 @@ fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
     let prefix = "options duration=20 crit=random;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active skia;
+        target hp=100000000 def=0 resist%=0; active skia;
         skia skill;";
     let implicit = run(&format!("{prefix} baicang attack;"));
     let explicit = run(&format!("{prefix} baicang swap; baicang attack;"));

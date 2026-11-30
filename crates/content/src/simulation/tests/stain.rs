@@ -104,7 +104,7 @@ fn stain_uses_damage_actor_live_intensity_in_a_separate_zone_and_expires_exactly
 fn stain_live_twinflight_ci_and_devils_blood_target_bonus_compose_once() {
     let mut req = fixture(&[2], "PSYCHE");
     req.actors[0].static_stats.cycle_intensity = Ratio::zero();
-    let source = "options duration=2; blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; blackbird add weapon=fork_twinbirds refine=3; target hp=1000000 def=0 resist=0; active blackbird; blackbird attack;";
+    let source = "options duration=2; blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; blackbird add weapon=fork_twinbirds refine=3; target hp=1000000 def=0 resist%=0; active blackbird; blackbird attack;";
     let compiled = crate::dsl::compiler::compile_scenario(source, Default::default()).unwrap();
     req.actors[0].weapon_id = compiled.request.actors[0].weapon_id.clone();
     req.actors[0].gear_procs = compiled.request.actors[0].gear_procs.clone();

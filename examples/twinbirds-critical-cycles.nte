@@ -3,7 +3,7 @@ blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 blackbird add weapon=fork_twinbirds refine=1;
 blackbird add stats dmg%=0.25;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active blackbird;
 
 # Ordinary chains pay both Bursts. Both actors attack within and after the

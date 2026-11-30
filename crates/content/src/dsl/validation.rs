@@ -168,9 +168,12 @@ fn validate_action_owners(
             return;
         }
         match &statement.kind {
-            StatementKind::SetCycleEnergy { actor, .. } if !actors.contains(actor) => {
+            StatementKind::Set {
+                destination: crate::dsl::SetDestination::CycleEnergy(actor),
+                ..
+            } if !actors.contains(actor) => {
                 diagnostics.push(binding(
-                    format!("set_cycle_energy requires '{actor}' in the party."),
+                    format!("set {actor}.res.cycle requires '{actor}' in the party."),
                     &statement.loc,
                 ));
             }

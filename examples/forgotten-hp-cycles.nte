@@ -3,7 +3,7 @@ haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.51;
 haniel add weapon=fork_wuhuakuang refine=1;
 iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 iroi add stats atk=1000;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 
 incoming haniel at=5 damage=1000;
 incoming haniel at=15 damage=1;

@@ -6,7 +6,7 @@ fn source(initial: &str, awakening: u8, actions: &str, targets: usize) -> String
         "options duration=20 crit=random;
         iroi char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
         {} active iroi; {actions}",
-        "target hp=100000000 def=0 resist=0;".repeat(targets)
+        "target hp=100000000 def=0 resist%=0;".repeat(targets)
     )
 }
 fn run(text: &str) -> SourceScenarioReport {
@@ -35,9 +35,9 @@ fn replay(result: &SourceScenarioReport) {
 fn source_moon_keeps_exact_preload_and_two_chains_on_one_or_three_dummies() {
     for targets in [1, 3] {
         let actions =
-            "if .iroi.resources.moon!=0.1 || .iroi.dream.active || .iroi.mods.dream!=0 {let assertion_failure=1/0;}
-            iroi attack:5; if .iroi.resources.moon!=20.11 {let assertion_failure=1/0;}
-            iroi attack:5; if .iroi.resources.moon!=40.12 {let assertion_failure=1/0;}";
+            "if .iroi.res.moon!=0.1 || .iroi.dream.active || .iroi.mods.dream!=0 {let assertion_failure=1/0;}
+            iroi attack:5; if .iroi.res.moon!=20.11 {let assertion_failure=1/0;}
+            iroi attack:5; if .iroi.res.moon!=40.12 {let assertion_failure=1/0;}";
         let result = run(&source("start_moon=0.1", 0, actions, targets));
         let baseline = run(&source(
             "start_moon=0.1",
@@ -59,13 +59,13 @@ fn source_moon_keeps_exact_preload_and_two_chains_on_one_or_three_dummies() {
 fn source_moon_dream_drains_continuously_and_retains_captured_ivory_gate() {
     let actions = "iroi burst;
         if !.iroi.dream.active || !.iroi.ivory_dream.active || .iroi.horn_dream.active
-            || .iroi.resources.moon!=32-8*.time {let assertion_failure=1/0;}
+            || .iroi.res.moon!=32-8*.time {let assertion_failure=1/0;}
         wait_until(7.004747);
-        if .iroi.resources.moon!=8 || !.iroi.ivory_dream.active || .iroi.mods.dream!=1 {let assertion_failure=1/0;}
+        if .iroi.res.moon!=8 || !.iroi.ivory_dream.active || .iroi.mods.dream!=1 {let assertion_failure=1/0;}
         wait_until(8.004746);
-        if .iroi.resources.moon!=0.000008 || .iroi.mods.dream!=0.000001 {let assertion_failure=1/0;}
+        if .iroi.res.moon!=0.000008 || .iroi.mods.dream!=0.000001 {let assertion_failure=1/0;}
         wait(0.000001);
-        if .iroi.resources.moon!=0 || .iroi.dream.active || .iroi.ivory_dream.active
+        if .iroi.res.moon!=0 || .iroi.dream.active || .iroi.ivory_dream.active
             || .iroi.horn_dream.active || .iroi.mods.dream!=0 {let assertion_failure=1/0;}";
     let result = run(&source("start_moon=32", 0, actions, 1));
     let baseline = run(&source(
@@ -102,7 +102,7 @@ fn source_moon_horn_threshold_and_a1_entry_initialization() {
             &format!(
                 "iroi burst;
             if .iroi.ivory_dream.active!={ivory} || .iroi.horn_dream.active=={ivory} {{let assertion_failure=1/0;}}
-            wait_until({end}); if .iroi.dream.active || .iroi.resources.moon!=0 {{let assertion_failure=1/0;}}"
+            wait_until({end}); if .iroi.dream.active || .iroi.res.moon!=0 {{let assertion_failure=1/0;}}"
             ),
             1,
         ));
@@ -122,7 +122,7 @@ fn source_moon_horn_threshold_and_a1_entry_initialization() {
         run(&source(
             initial,
             1,
-            "if .iroi.resources.moon!=100 {let assertion_failure=1/0;}",
+            "if .iroi.res.moon!=100 {let assertion_failure=1/0;}",
             1,
         ));
     }
@@ -151,7 +151,7 @@ fn source_moon_capacity_owner_zero_and_model_validation() {
     let result = run(&source(
         "start_moon=0",
         0,
-        "if .iroi.resources.moon!=0 {let assertion_failure=1/0;}",
+        "if .iroi.res.moon!=0 {let assertion_failure=1/0;}",
         1,
     ));
     assert_eq!(
@@ -201,7 +201,7 @@ fn moon_projection_preserves_setup_and_exact_microsecond_rounding() {
 #[test]
 fn source_moon_owner_death_ends_dream_and_invalidates_later_pulses() {
     let text = source("start_moon=100", 0, "iroi burst; wait_until(10.004747);
-        if .iroi.hp!=0 || .iroi.dream.active || .iroi.resources.moon!=0 || .iroi.mods.dream!=0 {let assertion_failure=1/0;}", 1)
+        if .iroi.hp!=0 || .iroi.dream.active || .iroi.res.moon!=0 || .iroi.mods.dream!=0 {let assertion_failure=1/0;}", 1)
         .replace("active iroi;", "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; incoming iroi at=6 damage=1000000; active iroi;");
     let result = run(&text);
     let value = serde_json::to_value(&result.report).unwrap();
@@ -224,13 +224,13 @@ fn source_moon_second_burst_uses_world_cooldown_and_never_restores_expired_budge
         0,
         "iroi burst;
         iroi attack:5; iroi attack:5;
-        if .iroi.resources.moon!=100-8*.time {let assertion_failure=1/0;}
+        if .iroi.res.moon!=100-8*.time {let assertion_failure=1/0;}
         wait(.iroi.burst.cd); iroi burst;
-        if .iroi.dream.active || .iroi.resources.moon!=0 || .iroi.mods.dream!=0 {let assertion_failure=1/0;}",
+        if .iroi.dream.active || .iroi.res.moon!=0 || .iroi.mods.dream!=0 {let assertion_failure=1/0;}",
         1,
     )
     .replace("duration=20", "duration=24")
-    .replace("active iroi;", "iroi add stats ce=1.5; active iroi;");
+    .replace("active iroi;", "iroi add stats ce%=1.5; active iroi;");
     let result = run(&text);
     let bursts: Vec<_> = result
         .request
@@ -263,9 +263,9 @@ fn source_moon_initiated_dream_keeps_draining_off_field() {
         0,
         "iroi burst; mint attack;
         if .iroi.onfield || !.iroi.ivory_dream.active
-            || .iroi.resources.moon!=100-8*.time {let assertion_failure=1/0;}
+            || .iroi.res.moon!=100-8*.time {let assertion_failure=1/0;}
         wait_until(16.504747);
-        if .iroi.dream.active || .iroi.resources.moon!=0 {let assertion_failure=1/0;}",
+        if .iroi.dream.active || .iroi.res.moon!=0 {let assertion_failure=1/0;}",
         1,
     )
     .replace(

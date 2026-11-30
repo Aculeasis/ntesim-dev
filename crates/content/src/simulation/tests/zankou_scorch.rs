@@ -12,7 +12,7 @@ fn request(two_cycles: bool) -> GameScenarioRequest {
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active adler; adler skill; lacrimosa swap; {tail}"
     );
     crate::dsl::compiler::compile_scenario(&source, Default::default())
@@ -219,7 +219,7 @@ fn silent_sunset_dot_ticks_do_not_retrigger_discord_against_active_nova() {
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=1080 resist=0 original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction=0.1;
+        target hp=100000000 def=1080 resist%=0 original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
         active sakiri;
         lacrimosa swap; wait_until(0.6);
         lacrimosa skill;

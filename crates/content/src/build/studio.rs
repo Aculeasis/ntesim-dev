@@ -71,7 +71,6 @@ pub fn catalog(tables: &BTreeMap<String, Value>, coverage: &Value) -> Result<Val
             &caps,
         )?;
         entry["group"] = json!(character.weapon_group.native_key());
-        entry["script_alias"] = json!(character.script_alias);
         characters.insert(id, entry);
     }
     let mut weapons = BTreeMap::new();

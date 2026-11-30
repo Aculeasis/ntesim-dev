@@ -46,7 +46,10 @@ The [example request](../../../examples/team-loadout.json) specifies a complete 
 
 Reports use `kind: static-team-scenario-v1` and provide:
 
-Actor, weapon and set identities come from the shared compiler's canonical native rows, including case-insensitive input aliases. Unknown modes and native element enums reject; missing element metadata cannot become `Unknown`. Explicit zero starting energy and HP fractions are retained.
+The JSON request uses native character, weapon and set IDs. NTE source uses
+[case-sensitive script identifiers](../../NTE_DSL.md#characters-and-equipment).
+Unknown modes, invalid native element enums and missing element metadata raise
+diagnostics. Explicit zero starting energy and HP fractions are retained.
 
 - `team_size`: number of actors on the team.
 - `team_elements`: array of elemental affiliations represented across the team.

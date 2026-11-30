@@ -6,7 +6,7 @@ fn run(options: &str, hp: u64, rotation: &str) -> SourceScenarioReport {
             "options iteration=1 crit=fixed {options};
             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp={hp} def=0 resist=0; active hotori; {rotation}"
+            target hp={hp} def=0 resist%=0; active hotori; {rotation}"
         ),
         Default::default(),
         &Default::default(),
@@ -83,7 +83,7 @@ fn source_clock_victory_exhaustion_cuts_off_periodic_damage_after_final_swap() {
     let source = "options stop=victory crit=fixed;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active jiuyuan; jiuyuan skill; mint swap;";
+        target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; mint swap;";
     for (suffix, elapsed_us, last_hit_us) in [
         ("", 1_200_000, 1_000_000),
         (" wait_until(2);", 2_000_000, 2_000_000),
@@ -129,7 +129,7 @@ fn source_clock_victory_horizon_leaves_unfinished_inputs_and_effects_incomplete(
     }
     // The safety horizon can cut off an input before its cast finishes.
     let result = PreparedSourceScenario::new(
-        "options stop=victory; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=100000000 def=0 resist=0; active hotori; hotori burst;",
+        "options stop=victory; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=100000000 def=0 resist%=0; active hotori; hotori burst;",
         Default::default(),
         &ExecutionLimits { max_horizon_us: 1_000_001, ..Default::default() },
     ).unwrap().run(42).unwrap();
@@ -176,7 +176,7 @@ fn source_clock_time_stop_clips_action_wait_and_implicit_switch_without_evaluati
         "options duration=0.1 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active mint;
+        target hp=100000000 def=0 resist%=0; active mint;
         zero attack; let invalid = 1 / 0;",
         Default::default(),
         &Default::default(),
@@ -237,8 +237,8 @@ fn source_clock_victory_stops_early_only_when_every_dummy_is_defeated() {
     assert_eq!(base.report.absolute_elapsed_us, 2_316_080);
     for hp in [1, 100_000_000] {
         let source = base.source.replace(
-            "target hp=1 def=0 resist=0;",
-            &format!("target hp=1 def=0 resist=0; target hp={hp} def=0 resist=0;"),
+            "target hp=1 def=0 resist%=0;",
+            &format!("target hp=1 def=0 resist%=0; target hp={hp} def=0 resist%=0;"),
         );
         let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .unwrap()
@@ -289,7 +289,7 @@ fn supported_ultimate_routes_consume_a_positive_owned_cinematic_binding() {
             _ => "",
         };
         let source = format!(
-            "options duration=1 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {resource}; target hp=1000000000 def=0 resist=0; active {owner}; {owner} burst;"
+            "options duration=1 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {resource}; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst;"
         );
         let program = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .unwrap_or_else(|error| panic!("{owner}: {error:?}"));
@@ -359,7 +359,7 @@ fn source_clock_live_cooldown_and_modifier_queries_freeze_through_an_absolute_wa
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
-        target hp=1000000000 def=0 resist=0; active sakiri;
+        target hp=1000000000 def=0 resist%=0; active sakiri;
         sakiri burst; let before=.time; let cooldown=.sakiri.burst.cd;
         let buff=.sakiri.mods.team_atk; hotori burst;
         if .time!=before || .sakiri.burst.cd!=cooldown || .sakiri.mods.team_atk!=buff {let assertion_failure=1/0;}
@@ -396,7 +396,7 @@ fn source_clock_live_cooldown_and_modifier_queries_freeze_through_an_absolute_wa
 fn source_clock_paused_execution_keeps_absolute_event_and_operation_limits_independent() {
     let source = "options duration=20 iteration=1 crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
-        target hp=1000000000 def=0 resist=0; active hotori; hotori burst;";
+        target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;";
     for (limits, expected_absolute, message) in [
         (
             ExecutionLimits {
@@ -593,7 +593,7 @@ fn source_clock_finite_switch_gates_finish_through_their_own_cinematic() {
         daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=1000000000 def=0 resist=0; active daffodil;
+        target hp=1000000000 def=0 resist%=0; active daffodil;
         daffodil burst; mint swap; chaos burst; wait(0.029547); mint swap;";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()

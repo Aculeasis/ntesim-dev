@@ -207,8 +207,8 @@ fn devils_blood_source_build_enables_four_piece_without_multiplying_or_reapplyin
     let run = |count| {
         let compiled = crate::dsl::compiler::compile_scenario(&format!(
             "options iteration=1 duration=2 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; \
-             mint add cartridge=Suit3 count={count}; mint add stats dmg%=0.25; \
-             target hp=100000000 def=0 resist=0; active mint; mint attack;"
+             mint add cartridge=devilsbloodcurse count={count}; mint add stats dmg%=0.25; \
+             target hp=100000000 def=0 resist%=0; active mint; mint attack;"
         ), Default::default()).unwrap();
         crate::simulation::run_game_scenario(&compiled.request, &ExecutionLimits::default())
             .unwrap()

@@ -7,7 +7,7 @@ fn source(initial: &str, awakening: u8, actions: &str) -> String {
     format!(
         "options duration=35 crit=fixed;
         daffodil char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
-        target hp=100000000 def=0 resist=0; active daffodil; {actions}"
+        target hp=100000000 def=0 resist%=0; active daffodil; {actions}"
     )
 }
 fn run(text: &str) -> SourceScenarioReport {
@@ -99,8 +99,8 @@ fn source_resonance_preload_selects_and_captures_exact_skill_damage_once() {
                 &format!("start_resonance={stacks}"),
                 awakening,
                 &format!(
-                    "if .daffodil.resources.resonance!={stacks} {{let assertion_failure=1/0;}}
-                daffodil skill; if .daffodil.resources.resonance!=0 {{let assertion_failure=1/0;}}"
+                    "if .daffodil.res.resonance!={stacks} {{let assertion_failure=1/0;}}
+                daffodil skill; if .daffodil.res.resonance!=0 {{let assertion_failure=1/0;}}"
                 ),
             ));
             assert_native_replay(&result);
@@ -137,12 +137,12 @@ fn source_resonance_two_skills_do_not_reapply_initial_stock_or_timed_handles() {
         "start_resonance=2",
         0,
         "
-        if .daffodil.resources.phantom_steps!=0 || .daffodil.eyes.active
+        if .daffodil.res.phantom_steps!=0 || .daffodil.eyes.active
             || .daffodil.phantom_handle.active || .daffodil.mods.eyes!=0
             || .daffodil.mods.phantom_handle!=0 {let assertion_failure=1/0;}
-        daffodil skill; if .daffodil.resources.resonance!=0 {let assertion_failure=1/0;}
+        daffodil skill; if .daffodil.res.resonance!=0 {let assertion_failure=1/0;}
         wait_until(20); daffodil skill;
-        if .daffodil.resources.resonance!=0 {let assertion_failure=1/0;}",
+        if .daffodil.res.resonance!=0 {let assertion_failure=1/0;}",
     ));
     assert_eq!(result.report.hits_settled, 15);
     assert_native_replay(&result);
@@ -154,14 +154,14 @@ fn source_resonance_actual_party_supports_refill_the_next_cast_after_field_exit(
         "start_resonance=2",
         0,
         "daffodil skill;
-        if .daffodil.resources.resonance!=0 {let assertion_failure=1/0;}
+        if .daffodil.res.resonance!=0 {let assertion_failure=1/0;}
         sakiri swap;
-        if .daffodil.resources.resonance!=1 || .daffodil.onfield {let assertion_failure=1/0;}
+        if .daffodil.res.resonance!=1 || .daffodil.onfield {let assertion_failure=1/0;}
         daffodil swap;
         wait_until(20); mint swap; zero swap;
-        if .daffodil.resources.resonance!=2 {let assertion_failure=1/0;}
+        if .daffodil.res.resonance!=2 {let assertion_failure=1/0;}
         daffodil skill;
-        if .daffodil.resources.resonance!=0 {let assertion_failure=1/0;}",
+        if .daffodil.res.resonance!=0 {let assertion_failure=1/0;}",
     )
     .replace("start_resonance=2;", "start_resonance=2 start_cycle=100;")
     .replace(
@@ -201,7 +201,7 @@ fn source_resonance_capacity_integrality_owner_and_zero_validate() {
     let result = run(&source(
         "start_resonance=0",
         0,
-        "if .daffodil.resources.resonance!=0 {let assertion_failure=1/0;}",
+        "if .daffodil.res.resonance!=0 {let assertion_failure=1/0;}",
     ));
     assert_eq!(
         serde_json::to_value(&result.request).unwrap()["actors"][0]["initial_resources"]["resonance"],

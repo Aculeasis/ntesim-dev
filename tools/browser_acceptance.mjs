@@ -190,13 +190,13 @@ async function clockWorkloads() {
     [
       "Clock no-Ultimate control",
       `options duration=120 iteration=8 crit=fixed; ${party}
-      target hp=1000000000 def=0 resist=0; active mint;
+      target hp=1000000000 def=0 resist%=0; active mint;
       repeat 10 { mint attack; wait(1); }`,
     ],
     [
       "Clock ordinary multi-character Ultimates",
       `options duration=120 iteration=8 crit=fixed; ${party}
-      target hp=1000000000 def=0 resist=0; active mint;
+      target hp=1000000000 def=0 resist%=0; active mint;
       mint burst; zero burst; sakiri burst; edgar burst;`,
     ],
     [
@@ -206,7 +206,7 @@ async function clockWorkloads() {
       hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=0;
       hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      target hp=1000000000 def=0 resist=0; active mint;
+      target hp=1000000000 def=0 resist%=0; active mint;
       wait(20); hotori swap; wait(1); hathor swap; wait(1); hotori burst;
       while .hotori.time_stop.active { hotori attack[window=attack]; }
       wait(20); hotori burst;
@@ -774,7 +774,7 @@ try {
       () => document.querySelector("#run-btn")?.disabled === false,
     );
     const small =
-      "options duration=10 iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\ntarget hp=100000000 def=0 resist=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
+      "options duration=10 iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\ntarget hp=100000000 def=0 resist%=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
     const full = await measure("1000 random source trials", small);
     assert.equal(full.samples[0].seed, 42);
     assert.equal(full.samples.at(-1).seed, 1041);

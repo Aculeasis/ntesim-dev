@@ -241,7 +241,7 @@ fn chiz_reserved_stocks_validate_owner_choice_and_funded_initial_three_stock_adm
             .unwrap()
             .contains("required3, available2")
     );
-    let mut other=crate::dsl::compiler::compile_scenario("options duration=1; blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=1080 resist=0; active blackbird; blackbird attack;",Default::default()).unwrap().request;
+    let mut other=crate::dsl::compiler::compile_scenario("options duration=1; blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=1080 resist%=0; active blackbird; blackbird attack;",Default::default()).unwrap().request;
     other.hold_inputs.insert(
         0,
         GameHoldInput {

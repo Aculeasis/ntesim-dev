@@ -7,8 +7,8 @@ fn request(enhanced: bool) -> GameScenarioRequest {
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=1080 resist=0;
-        target hp=100000000 def=1080 resist=0; active hotori;";
+        target hp=100000000 def=1080 resist%=0;
+        target hp=100000000 def=1080 resist%=0; active hotori;";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;

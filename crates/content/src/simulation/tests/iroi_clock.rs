@@ -8,7 +8,7 @@ mod skill;
 fn request(dummies: usize) -> GameScenarioRequest {
     let mut req = crate::dsl::compiler::compile_scenario(
         "options duration=12 crit=fixed; iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0; active iroi;",
+        target hp=100000000 def=1080 resist%=0; active iroi;",
         Default::default(),
     )
     .unwrap()
@@ -83,9 +83,9 @@ fn iroi_clock_two_queued_chains_preserve_sixteen_causal_packets_and_moon_across_
             "options duration=12 crit=fixed;
             iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
             {} active iroi;
-            iroi attack:5; if .iroi.resources.moon!=20.01 {{let assertion_failure=1/0;}}
-            iroi attack:5; if .iroi.resources.moon!=40.02 {{let assertion_failure=1/0;}}",
-            "target hp=100000000 def=1080 resist=0;".repeat(dummies)
+            iroi attack:5; if .iroi.res.moon!=20.01 {{let assertion_failure=1/0;}}
+            iroi attack:5; if .iroi.res.moon!=40.02 {{let assertion_failure=1/0;}}",
+            "target hp=100000000 def=1080 resist%=0;".repeat(dummies)
         );
         let (parsed, mut config) = crate::dsl::inspection::prepare(&script).unwrap();
         let model = crate::characters::iroi::clock::MODEL;
@@ -161,10 +161,10 @@ fn iroi_clock_normal_two_retargets_each_projectile_without_becoming_aoe() {
     assert_eq!(report["hits_settled"], 4);
     let source = "options duration=4 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
-        target hp=100 def=1080 resist=0; active iroi;
+        target hp=100000000 def=1080 resist%=0;
+        target hp=100 def=1080 resist%=0; active iroi;
         iroi attack; iroi attack[target=t1];
-        if .iroi.resources.moon!=5 {let assertion_failure=1/0;}";
+        if .iroi.res.moon!=5 {let assertion_failure=1/0;}";
     let (parsed, mut config) = crate::dsl::inspection::prepare(source).unwrap();
     let model = crate::characters::iroi::clock::MODEL;
     config

@@ -6,8 +6,8 @@ fn report_contributions_reconcile_overkill_exact_dps_and_off_field_ownership() {
     let source = "options duration=33 crit=fixed;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0;
-        target hp=1 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
+        target hp=1 def=0 resist%=0;
         active jiuyuan; jiuyuan skill; mint attack;";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -57,7 +57,7 @@ fn report_contributions_reconcile_overkill_exact_dps_and_off_field_ownership() {
 fn report_healing_and_resource_frames_retain_exact_settlements_and_failed_prefixes() {
     let source = "options duration=32 crit=fixed;
         edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.99;
-        target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
         active edgar; edgar skill; wait_until(20); edgar skill;";
     let mut result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -91,7 +91,7 @@ fn report_healing_and_resource_frames_retain_exact_settlements_and_failed_prefix
 #[test]
 fn report_exact_aggregation_and_json_retain_totals_above_u64() {
     let source = "options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000 def=0 resist=0; target hp=100000 def=0 resist=0;
+        target hp=100000 def=0 resist%=0; target hp=100000 def=0 resist%=0;
         active mint; mint attack;";
     let mut report = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -133,7 +133,7 @@ fn report_exact_aggregation_and_json_retain_totals_above_u64() {
 fn repeated_casts_deduplicate_catalogs_and_group_command_indices() {
     let source = "options duration=25 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
         active mint; mint skill; wait(8); mint skill; wait(8); mint skill;";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -260,7 +260,7 @@ fn delta_timeline_and_buff_catalog_reject_tampering_and_round_trip_null_clears()
 #[test]
 fn primary_damage_sums_rounded_hits_and_keeps_hp_loss_separate() {
     let source = "options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000 def=0 resist=0; target hp=100000 def=0 resist=0;
+        target hp=100000 def=0 resist%=0; target hp=100000 def=0 resist%=0;
         active mint; mint attack;";
     let template = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()

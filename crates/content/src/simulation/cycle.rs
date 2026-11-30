@@ -81,7 +81,7 @@ impl Ledger {
     ) -> Result<(), String> {
         let capacity = pool.capacity();
         let replacement = ntesim_core::kernel::state::Pool::new(amount, capacity)
-            .map_err(|_| format!("set_cycle_energy requires energy from 0 through {capacity}."))?;
+            .map_err(|_| format!("Cycle energy must be from 0 through {capacity}."))?;
         let current = pool.current();
         if amount > current {
             self.granted = self

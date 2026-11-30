@@ -170,7 +170,7 @@ fn per_stack(tier: u32) -> ExactFraction {
 }
 
 /// M_bonus = 1 + n stacks of the tier's per-stack damage bonus (zones 1/3);
-/// DEF and RES factors are 1 at def=0/resist=0 and crit is fixed off.
+/// DEF and RES factors are 1 at def=0/resist%=0 and crit is fixed off.
 fn expected_stack_damage(base: u64, stacks: u32, tier: u32) -> ExactFraction {
     let bonus = per_stack(tier)
         .mul(ExactFraction::new(u128::from(stacks), 1).unwrap())

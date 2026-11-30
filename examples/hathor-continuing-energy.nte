@@ -4,7 +4,7 @@ options iteration=1 duration=36 crit=fixed;
 hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-target hp=100000000 def=1080 resist=0;
+target hp=100000000 def=1080 resist%=0;
 active hathor;
 
 repeat 4 { hathor attack:5; }

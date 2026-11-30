@@ -29,10 +29,10 @@ fn source_chiz_initial_savings_compound_exactly_beyond_u128_without_query_rng() 
 fn source_chiz_seeded_loans_suppress_interest_and_market_repays_before_savings() {
     let prefix = "options duration=20 crit=random start_fons=123456;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=500 start_loans=100;
-        target hp=100000000 def=0 resist=0; active chiz;";
+        target hp=100000000 def=0 resist%=0; active chiz;";
     let debt = run(&format!(
-        "{} wait(3); if .chiz.resources.grains!=500
-        || .chiz.resources.loans!=100 {{let assertion_failure=1/0;}}",
+        "{} wait(3); if .chiz.res.grains!=500
+        || .chiz.res.loans!=100 {{let assertion_failure=1/0;}}",
         prefix.replace("awakening=0", "awakening=2")
     ));
     assert!(
@@ -42,14 +42,14 @@ fn source_chiz_seeded_loans_suppress_interest_and_market_repays_before_savings()
     );
     let result = run(&format!(
         "{prefix}
-        if .chiz.resources.grains!=500 || .chiz.resources.loans!=100
+        if .chiz.res.grains!=500 || .chiz.res.loans!=100
             || !.chiz.debt.active || .chiz.surplus.active {{let assertion_failure=1/0;}}
         chiz burst;
         if !.chiz.market.active || .chiz.debt.active || !.chiz.surplus.active
             || .chiz.mods.market<=0 || .chiz.mods.market>7 {{let assertion_failure=1/0;}}
         while .chiz.mods.market>0 {{wait(.chiz.mods.market);}}
         if .chiz.market.active || .chiz.mods.market!=0
-            || .chiz.resources.grains!=400 || .chiz.resources.loans!=0
+            || .chiz.res.grains!=400 || .chiz.res.loans!=0
             || .team.fons!=123456 {{let assertion_failure=1/0;}}"
     ));
     assert!(
@@ -95,8 +95,8 @@ fn source_chiz_seeded_loans_suppress_interest_and_market_repays_before_savings()
 fn source_chiz_a5_entry_grant_remains_separate_from_authored_initial_savings() {
     let result = run("options duration=1 crit=fixed;
         chiz char lvl=80/80 awakening=[5] talent=1,1,1 qte=1 start_grains=1;
-        target hp=100000000 def=0 resist=0; active chiz;
-        if .chiz.resources.grains!=15000 {let assertion_failure=1/0;}");
+        target hp=100000000 def=0 resist%=0; active chiz;
+        if .chiz.res.grains!=15000 {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
@@ -114,8 +114,8 @@ fn source_chiz_a5_entry_grant_remains_separate_from_authored_initial_savings() {
     assert_eq!(pool["conserved"], true);
     let paid = run("options duration=1 crit=fixed;
         chiz char lvl=80/80 awakening=[5] talent=1,1,1 qte=1 start_grains=1 start_loans=100;
-        target hp=100000000 def=0 resist=0; active chiz;
-        if .chiz.resources.grains!=14901 || .chiz.resources.loans!=0 {let assertion_failure=1/0;}");
+        target hp=100000000 def=0 resist%=0; active chiz;
+        if .chiz.res.grains!=14901 || .chiz.res.loans!=0 {let assertion_failure=1/0;}");
     assert!(
         paid.report.success && paid.report.execution_completed,
         "{:?}",
@@ -139,7 +139,7 @@ fn source_chiz_initial_resources_validate_owner_level_awakening_and_native_model
     ] {
         let source = format!(
             "options duration=1; {name} char lvl=80/80 awakening={awakening}
-            talent=1,1,1 {parameter}; target hp=100000000 def=0 resist=0; active {name};"
+            talent=1,1,1 {parameter}; target hp=100000000 def=0 resist%=0; active {name};"
         );
         assert!(
             PreparedSourceScenario::new(&source, Default::default(), &Default::default()).is_err(),
@@ -148,8 +148,8 @@ fn source_chiz_initial_resources_validate_owner_level_awakening_and_native_model
     }
     let result = run("options duration=1 crit=fixed;
         chiz char lvl=80/80 awakening=1 talent=1,1,1 qte=1 start_grains=16500 start_loans=16500;
-        target hp=100000000 def=0 resist=0; active chiz;
-        if .chiz.resources.grains!=16500 || .chiz.resources.loans!=16500 {let assertion_failure=1/0;}");
+        target hp=100000000 def=0 resist%=0; active chiz;
+        if .chiz.res.grains!=16500 || .chiz.res.loans!=16500 {let assertion_failure=1/0;}");
     assert!(result.report.success && result.report.execution_completed);
     let mut request = result.request;
     request
@@ -160,8 +160,8 @@ fn source_chiz_initial_resources_validate_owner_level_awakening_and_native_model
         let source = format!(
             "options duration=1 crit=fixed;
             chiz char lvl=1/20 awakening=0 talent=1,1,1 qte=1 start_grains={amount} start_loans=500;
-            target hp=100000000 def=0 resist=0; active chiz;
-            if .chiz.resources.grains!=500 || .chiz.resources.loans!=500 {{let assertion_failure=1/0;}}"
+            target hp=100000000 def=0 resist%=0; active chiz;
+            if .chiz.res.grains!=500 || .chiz.res.loans!=500 {{let assertion_failure=1/0;}}"
         );
         let program = PreparedSourceScenario::new(&source, Default::default(), &Default::default());
         if valid {
@@ -177,7 +177,7 @@ fn source_chiz_initial_resources_validate_owner_level_awakening_and_native_model
 fn source_chiz_saved_identity_retains_explicit_zero_principal() {
     let source = "options duration=1 crit=fixed;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=0 start_loans=0;
-        target hp=100000000 def=0 resist=0; active chiz;";
+        target hp=100000000 def=0 resist%=0; active chiz;";
     let mut compiled = crate::dsl::source::compile_response(&crate::dsl::compiler::SourceRequest {
         source: source.into(),
         limits: Default::default(),
@@ -205,21 +205,21 @@ fn source_chiz_stocks_refill_on_native_deadlines_and_hoarding_follows_field_cont
     let result = run("options duration=12 crit=random;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=0;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active mint;
-        if .chiz.resources.skill_stocks!=3 || .chiz.hoarding.active || .chiz.out_of_combat.active {let assertion_failure=1/0;}
+        target hp=100000000 def=0 resist%=0; active mint;
+        if .chiz.res.skill_stocks!=3 || .chiz.hoarding.active || .chiz.out_of_combat.active {let assertion_failure=1/0;}
         for let i=0; i<2; i=i+1 {
             wait_until(i*6);
             chiz swap;
-            if !.chiz.hoarding.active || .chiz.resources.skill_stocks!=3 {let assertion_failure=1/0;}
+            if !.chiz.hoarding.active || .chiz.res.skill_stocks!=3 {let assertion_failure=1/0;}
             let start=.time;
             chiz skill;
-            if .chiz.resources.skill_stocks!=2 {let assertion_failure=1/0;}
+            if .chiz.res.skill_stocks!=2 {let assertion_failure=1/0;}
             mint swap;
-            if .chiz.hoarding.active || .chiz.resources.skill_stocks!=2 {let assertion_failure=1/0;}
+            if .chiz.hoarding.active || .chiz.res.skill_stocks!=2 {let assertion_failure=1/0;}
             wait_until(start+2.999999);
-            if .chiz.resources.skill_stocks!=2 {let assertion_failure=1/0;}
+            if .chiz.res.skill_stocks!=2 {let assertion_failure=1/0;}
             wait(0.000001);
-            if .chiz.resources.skill_stocks!=3 {let assertion_failure=1/0;}
+            if .chiz.res.skill_stocks!=3 {let assertion_failure=1/0;}
         }");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -243,10 +243,11 @@ fn source_chiz_stocks_refill_on_native_deadlines_and_hoarding_follows_field_cont
 fn source_chiz_stock_query_requires_the_selected_model_and_rejects_unknown_names() {
     let prefix = "options duration=1 crit=random;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active chiz;";
+        target hp=100000000 def=0 resist%=0; active chiz;";
     for (field, message) in [
-        ("resources.skill_stocks", "require the pressed Skill model"),
-        ("resources.unknown", "Unknown resource"),
+        ("res.skill_stocks", "require the pressed Skill model"),
+        ("res.unknown", "Unknown resource"),
+        ("res.stocks", "Unknown resource"),
         ("unknown.active", "Unknown state"),
     ] {
         let result = run(&format!("{prefix} wait(.chiz.{field});"));

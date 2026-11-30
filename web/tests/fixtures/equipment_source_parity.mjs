@@ -61,26 +61,26 @@ export async function verifyEquipmentSourceParity(tiers) {
         ...[2, 4].map(
           (count) => `options iteration=1 duration=2 crit=fixed;
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      mint add cartridge=Suit3 count=${count}; mint add stats dmg%=0.25;
-      target hp=100000000 def=0 resist=0; active mint; mint attack;`,
+      mint add cartridge=devilsbloodcurse count=${count}; mint add stats dmg%=0.25;
+      target hp=100000000 def=0 resist%=0; active mint; mint attack;`,
         ),
       );
       equipmentSources.push(`options iteration=1 duration=8 crit=fixed;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    target hp=100000000 def=1080 resist=0.2 boss=true break_gauge=1/1000 max_break_gauge=1/1000 broken_duration=0.1;
+    target hp=100000000 def=1080 resist%=0.2 boss=true break_gauge=1/1000 max_break_gauge=1/1000 broken_duration=0.1;
     active mint; mint attack; wait(2); mint attack; wait(2); mint attack;`);
       equipmentSources.push(...reactionSetSources());
     }
     for (const tier of tiers) {
       for (const [actor, weapon] of [
-        ['lacrimosa', 'fork_BlackBook'],
+        ['lacrimosa', 'fork_blackbook'],
         ['edgar', 'fork_jiaojuan'],
         ['baicang', 'fork_dustbin'],
       ]) {
         equipmentSources.push(`options iteration=1 duration=8 crit=fixed;
         ${actor} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         ${actor} add weapon=${weapon} refine=${tier};
-        target hp=100000000 def=1080 resist=0.2 break_gauge=1/1000 max_break_gauge=30 broken_duration=0.1;
+        target hp=100000000 def=1080 resist%=0.2 break_gauge=1/1000 max_break_gauge=30 broken_duration=0.1;
         active ${actor}; ${actor} attack; wait(2); ${actor} attack;`);
       }
       equipmentSources.push(...equippedDotSources(tier));
@@ -88,18 +88,18 @@ export async function verifyEquipmentSourceParity(tiers) {
       equipmentSources.push(`options iteration=1 duration=50 crit=fixed;
       baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       baicang add weapon=fork_dustbin refine=${tier};
-      target hp=100000000 def=1080 resist=0.2 break_gauge=1/1000 max_break_gauge=1/1000 broken_duration=0.1;
+      target hp=100000000 def=1080 resist%=0.2 break_gauge=1/1000 max_break_gauge=1/1000 broken_duration=0.1;
       active baicang; baicang attack; wait(10); baicang attack; wait(10);
       baicang attack; wait(10); baicang attack; wait(10); baicang attack;`);
       equipmentSources.push(`options iteration=1 duration=310 crit=fixed;
       haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
       haniel add weapon=fork_rishi refine=${tier};
-      target hp=100000000 def=0 resist=0;
+      target hp=100000000 def=0 resist%=0;
       active haniel; haniel arc; wait(300); haniel arc;`);
       equipmentSources.push(`options iteration=1 duration=10 crit=fixed;
       haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
       haniel add weapon=fork_rishi refine=${tier};
-      target hp=1 def=0 resist=0; active haniel; haniel arc, burst;`);
+      target hp=1 def=0 resist%=0; active haniel; haniel arc, burst;`);
     }
     const scenarios = equipmentSources.map((source) => ({ source, request: undefined }));
     if (tiers.includes(1)) scenarios.push(...equipmentScenarios(engine));
@@ -109,10 +109,10 @@ export async function verifyEquipmentSourceParity(tiers) {
       if (
         source.includes('broken_duration=') ||
         /type=|boss=|incoming /.test(source) ||
-        /fork_(Rose|Arachne)/.test(source) ||
-        /fork_(twinbirds|PaperPlane|Prokaryon|appliance|nonos|moon|DemonBlade)/.test(source) ||
+        /fork_(rose|arachne)/.test(source) ||
+        /fork_(twinbirds|paperplane|prokaryon|appliance|nonos|moon|demonblade)/.test(source) ||
         source.includes('zankou char') ||
-        source.includes('cartridge=Suit')
+        source.includes('cartridge=')
       ) {
         const scriptPath = `${directory}/break-profile.nte`;
         writeFileSync(scriptPath, source);

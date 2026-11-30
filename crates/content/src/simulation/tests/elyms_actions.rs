@@ -17,17 +17,17 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
     let res = run_script(
         "options duration=25 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0 start_energy=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
-         if .elyms.connection != 0 || .elyms.power_e1.active != 0 || .elyms.power_e2.active != 0 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 0 || .elyms.power_e1.active != 0 || .elyms.power_e2.active != 0 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 0 || .elyms.power_e1.active != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 0 || .elyms.power_e1.active != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 1 || .elyms.optical_illusion != 1 || .elyms.power_e1.active != 0 || .elyms.skill.ready != 0 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 1 || .elyms.res.optical_illusion != 1 || .elyms.power_e1.active != 0 || .elyms.skill.ready != 0 { let fail = 1 / 0; }\n\
          elyms attack:3;\n\
          if .elyms.power_e2.active != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 2 || .elyms.optical_illusion != 0 || .elyms.consumed_stacks != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 0 { let fail = 1 / 0; }\n",
+         if .elyms.res.connection != 2 || .elyms.res.optical_illusion != 0 || .elyms.res.consumed_stacks != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 0 { let fail = 1 / 0; }\n",
     );
     assert!(res.report.execution_completed, "{:?}", res.diagnostic);
     let json = serde_json::to_value(&res.report).unwrap();
@@ -85,7 +85,7 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
     let no_stack = run_script(
         "options duration=25 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          wait(13);\n\
          elyms skill;\n\
@@ -102,7 +102,7 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
     let baseline_skill3 = run_script(
         "options duration=25 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
          elyms skill;\n\
@@ -130,7 +130,7 @@ fn elyms_secondary_aim_plunge_riposte_and_qte_dispatch() {
     let aim_and_branch = run_script(
         "options duration=10 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms attack[hold=0.25];\n\
          elyms special;\n\
@@ -157,17 +157,17 @@ fn elyms_secondary_aim_plunge_riposte_and_qte_dispatch() {
 
     // Riposte + Plunge + QTE
     let secondary = run_script(
-        "options duration=10 iteration=1 crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency=1 stamina_recovery_rate=0;\n\
+        "options duration=10 iteration=1 crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency%=1 stamina_recovery_rate=0;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms dash[critical=true];\n\
          elyms attack;\n\
-         elyms plunge[airtime=0.2, height_bonus=1];\n\
+         elyms plunge[airtime=0.2, height_bonus%=1];\n\
          akane swap;\n\
          elyms swap;\n\
-         if .elyms.connection != 1 { let fail = 1 / 0; }\n",
+         if .elyms.res.connection != 1 { let fail = 1 / 0; }\n",
     );
     assert!(
         secondary.report.execution_completed,
@@ -200,7 +200,7 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
          elyms add weapon=fork_elyms refine=1;\n\
          elyms add stats atk=500 atk%=0.5;\n\
          haniel char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
          elyms skill;\n\
@@ -285,8 +285,8 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
     let aoe_source = "options duration=25 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
          haniel char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
-         target hp=90000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         target hp=90000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
          elyms skill;\n\
@@ -343,7 +343,7 @@ fn elyms_relay_node_charge_enhancement_and_remora_cooperation() {
     let charge_res = PreparedSourceScenario::new(
         "options duration=15 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
          elyms attack:5;\n",
@@ -379,7 +379,7 @@ fn elyms_relay_node_charge_enhancement_and_remora_cooperation() {
         "options duration=25 iteration=1 crit=fixed;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100 start_energy=0;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100 start_energy=0;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms attack;\n\
          akane swap;\n\
@@ -431,17 +431,17 @@ fn elyms_passive2_awakenings_and_resonances_r3_r6() {
         "options duration=30 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=6 talent=10,10,10 qte=10 start_cycle=0 start_energy=100;\n\
          haniel char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
-         target hp=100000000 def=1000 resist=0.2;\n\
+         target hp=100000000 def=1000 resist%=0.2;\n\
          active elyms;\n\
-         if .elyms.resources.cycle != 100 { let fail = 1 / 0; }\n\
+         if .elyms.res.cycle != 100 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 0 || .elyms.power_e1.active != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 0 || .elyms.power_e1.active != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 2 || .elyms.optical_illusion != 4 || .elyms.power_e2.active != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 2 || .elyms.res.optical_illusion != 4 || .elyms.power_e2.active != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.optical_illusion != 0 || .elyms.consumed_stacks != 4 { let fail = 1 / 0; }\n\
+         if .elyms.res.optical_illusion != 0 || .elyms.res.consumed_stacks != 4 { let fail = 1 / 0; }\n\
          elyms burst;\n\
-         if .elyms.consumed_stacks != 0 || .elyms.connection != 0 { let fail = 1 / 0; }\n\
+         if .elyms.res.consumed_stacks != 0 || .elyms.res.connection != 0 { let fail = 1 / 0; }\n\
          haniel swap;\n\
          wait(18);\n",
     );
@@ -482,18 +482,18 @@ fn elyms_a3_grants_stacks_on_skill3_without_resonance() {
     let result = run_script(
         "options duration=25 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=[3] talent=10,10,10 qte=10;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
-         if .elyms.connection != 0 || .elyms.power_e1.active != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 0 || .elyms.power_e1.active != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 1 || .elyms.power_e2.active { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 1 || .elyms.power_e2.active { let fail = 1 / 0; }\n\
          elyms attack:3;\n\
          elyms skill;\n\
-         if .elyms.connection != 2 || .elyms.optical_illusion != 3 || .elyms.consumed_stacks != 1 || .elyms.power_e2.active { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 2 || .elyms.res.optical_illusion != 3 || .elyms.res.consumed_stacks != 1 || .elyms.power_e2.active { let fail = 1 / 0; }\n\
          elyms attack:3;\n\
          elyms skill;\n\
-         if .elyms.optical_illusion != 0 || .elyms.consumed_stacks != 4 { let fail = 1 / 0; }\n",
+         if .elyms.res.optical_illusion != 0 || .elyms.res.consumed_stacks != 4 { let fail = 1 / 0; }\n",
     );
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
 }
@@ -506,35 +506,35 @@ fn elyms_two_cycle_manual_oracle_and_dsl_queries() {
         "options duration=80 iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100 start_energy=100;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
-         target hp=100000000 def=0 resist=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          // Cycle 1: Weak -> Skill1 (PowerE1) -> Skill2 (Medium, 1 Optical Illusion) -> Attack x3 (PowerE2) -> Skill3 (Strong, consumes 1) -> Burst -> Swap out -> Swap in (QTE advances Weak -> Medium, +1 stack).\n\
          elyms skill;\n\
-         if .elyms.connection != 0 || .elyms.power_e1.active != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 0 || .elyms.power_e1.active != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 1 || .elyms.optical_illusion != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 1 || .elyms.res.optical_illusion != 1 { let fail = 1 / 0; }\n\
          elyms attack:3;\n\
          if .elyms.power_e2.active != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 2 || .elyms.consumed_stacks != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 2 || .elyms.res.consumed_stacks != 1 { let fail = 1 / 0; }\n\
          elyms burst;\n\
-         if .elyms.on_the_line != 6 || .elyms.connection != 0 { let fail = 1 / 0; }\n\
+         if .elyms.res.on_the_line != 6 || .elyms.res.connection != 0 { let fail = 1 / 0; }\n\
          akane swap;\n\
          wait(18);\n\
          elyms swap;\n\
          // Cycle 2: QTE already transitioned Weak -> Medium with 1 Optical Illusion.\n\
-         if .elyms.connection != 1 || .elyms.optical_illusion != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 1 || .elyms.res.optical_illusion != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.resources.cycle != 100 || .elyms.connection != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.cycle != 100 || .elyms.res.connection != 1 { let fail = 1 / 0; }\n\
          elyms attack:3;\n\
          if .elyms.power_e2.active != 1 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.connection != 2 || .elyms.consumed_stacks != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 2 || .elyms.res.consumed_stacks != 1 { let fail = 1 / 0; }\n\
          while !.elyms.burst.ready {\n\
            if .elyms.skill.ready { elyms skill; } else { elyms attack; }\n\
          }\n\
          elyms burst;\n\
-         if .elyms.on_the_line != 6 || .elyms.connection != 0 { let fail = 1 / 0; }\n\
+         if .elyms.res.on_the_line != 6 || .elyms.res.connection != 0 { let fail = 1 / 0; }\n\
          akane swap;\n\
          wait(18);\n",
     );

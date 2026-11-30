@@ -182,7 +182,7 @@ fn mint_clock_burst_switch_gate_remains_distinct_from_ordinary_recovery() {
     req.actors[0].initial_energy = 100;
     let mut ally = crate::dsl::compiler::compile_scenario(
         "options duration=10; zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         target hp=100000000 def=1080 resist=0; active zero;",
+         target hp=100000000 def=1080 resist%=0; active zero;",
         Default::default(),
     )
     .unwrap()

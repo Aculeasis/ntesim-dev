@@ -61,7 +61,7 @@ fn difference(a: &Value, b: &Value) -> String {
 fn source_causality_replay_keeps_due_pact_tick_before_same_time_skill_and_rng() {
     let text = "options duration=33 crit=random;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active jiuyuan;
+        target hp=100000000 def=0 resist%=0; active jiuyuan;
         jiuyuan skill; wait_until(20); jiuyuan skill;";
     let result = PreparedSourceScenario::new(text, Default::default(), &Default::default())
         .unwrap()
@@ -99,7 +99,7 @@ fn source_causality_replay_retains_equal_time_defeat_before_ordinary_admission()
     let text = "options duration=2 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=10;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0;
         incoming mint at=1 damage=10; active mint; wait_until(1); mint attack;";
     let result = PreparedSourceScenario::new(text, Default::default(), &Default::default())
         .unwrap()

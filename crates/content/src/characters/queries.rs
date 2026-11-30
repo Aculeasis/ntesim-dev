@@ -214,7 +214,7 @@ impl RuntimeState {
                     )
                 }
             }
-            Self::Chiz(state) if name == "skill_stocks" || name == "stocks" => {
+            Self::Chiz(state) if name == "skill_stocks" => {
                 wide_fraction(crate::simulation::ExactFraction::new(
                     u128::from(
                         state
@@ -246,12 +246,9 @@ impl RuntimeState {
             Self::Elyms(state) if name == "optical_illusion" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.optical_illusion), 1)?,
             ),
-            Self::Elyms(state) if matches!(name, "consumed_stacks" | "total_consumed_stacks") => {
-                wide_fraction(crate::simulation::ExactFraction::new(
-                    u128::from(state.total_consumed_stacks),
-                    1,
-                )?)
-            }
+            Self::Elyms(state) if name == "consumed_stacks" => wide_fraction(
+                crate::simulation::ExactFraction::new(u128::from(state.total_consumed_stacks), 1)?,
+            ),
             Self::Elyms(state) if name == "on_the_line" => {
                 wide_fraction(crate::simulation::ExactFraction::new(
                     u128::from(
@@ -391,7 +388,7 @@ impl RuntimeState {
             Self::Akane(state)
                 if matches!(
                     name,
-                    "overtone" | "reverb" | "mode" | "cadenza" | "anthem" | "a1" | "a4" | "r6"
+                    "overtone" | "reverb" | "cadenza" | "anthem" | "a1" | "a4" | "r6"
                 ) =>
             {
                 Ok(match name {
@@ -407,7 +404,6 @@ impl RuntimeState {
                         }
                         _ => 0,
                     },
-                    "mode" => state.mode_until_us(now).saturating_sub(now),
                     "cadenza" => state.cadenza_until_us.saturating_sub(now),
                     "anthem" => state.anthem_until_us.saturating_sub(now),
                     "a1" => state.a1_until_us.saturating_sub(now),
@@ -443,7 +439,7 @@ impl RuntimeState {
                 )
                 | (
                     Self::Akane(_),
-                    "overtone" | "reverb" | "mode" | "cadenza" | "anthem" | "a1" | "a4" | "r6"
+                    "overtone" | "reverb" | "cadenza" | "anthem" | "a1" | "a4" | "r6"
                 )
         )
     }

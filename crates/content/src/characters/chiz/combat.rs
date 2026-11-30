@@ -126,7 +126,7 @@ mod tests {
         let mut req = crate::dsl::compiler::compile_scenario(
             "options duration=1; chiz char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
              chiz add weapon=fork_mamen refine=1;
-             target hp=100000000 def=1080 resist=0; active chiz;",
+             target hp=100000000 def=1080 resist%=0; active chiz;",
             Default::default(),
         )
         .unwrap()

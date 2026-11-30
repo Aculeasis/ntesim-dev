@@ -20,7 +20,7 @@ fn held_transform_voluntarily_regresses_allies_commits_cooldown_and_switch_lock(
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi;",
         Default::default(),
     )
@@ -204,7 +204,7 @@ fn a2_assist_uniform_candidates_heal_team_and_deliver_damage() {
         "options duration=15 crit=fixed;
         iroi char lvl=80/80 awakening=2 talent=8,8,8 qte=8 start_energy=0;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi;",
         Default::default(),
     )
@@ -243,7 +243,7 @@ fn qualified_sheep_support_requires_100_cycle_and_delivers_reaction() {
         "options duration=15 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi;",
         Default::default(),
     )
@@ -298,7 +298,7 @@ fn ivory_revival_restores_10_percent_hp_and_re_regresses_on_dream_end() {
         "options duration=30 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
+        target hp=100000000 def=1080 resist%=0;
         active iroi;",
         Default::default(),
     )

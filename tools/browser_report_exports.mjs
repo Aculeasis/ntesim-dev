@@ -38,7 +38,7 @@ export async function portableReportAcceptance(page, root, output) {
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    target hp=1000000000 def=0 resist=0; active hotori;
+    target hp=1000000000 def=0 resist%=0; active hotori;
     repeat 2 { wait(20); hotori burst;
       while .hotori.time_stop.active { hotori attack[window=attack]; } }`;
   await source(page, text);

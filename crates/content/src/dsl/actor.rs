@@ -160,7 +160,6 @@ impl ActorDraft {
                 | "start_resonance"
                 | "start_karma"
                 | "start_keys"
-                | "start_stocks"
                 | "start_skill_stocks"
                 | "start_kindling"
                 | "start_string_energy" => value.number().and_then(|v| {
@@ -182,9 +181,7 @@ impl ActorDraft {
                         "start_resonance" => draft.initial_resources.resonance = initial,
                         "start_karma" => draft.initial_resources.karma = initial,
                         "start_keys" => draft.initial_resources.keys = initial,
-                        "start_stocks" | "start_skill_stocks" => {
-                            draft.initial_resources.stocks = initial
-                        }
+                        "start_skill_stocks" => draft.initial_resources.stocks = initial,
                         "start_kindling" => draft.initial_resources.kindling = initial,
                         "start_string_energy" => draft.initial_resources.string_energy = initial,
                         _ => unreachable!(),
@@ -382,8 +379,8 @@ fn stat_key(key: &str) -> Option<&str> {
         "hp%" => "hp_percent",
         "atk%" => "atk_percent",
         "def%" => "def_percent",
-        "cr" => "crit_rate",
-        "cd" => "crit_damage_bonus",
+        "cr%" => "crit_rate",
+        "cd%" => "crit_damage_bonus",
         "dmg%" => "damage_bonus",
         "anima%" => "anima_bonus",
         "chaos%" => "chaos_bonus",
@@ -394,7 +391,7 @@ fn stat_key(key: &str) -> Option<&str> {
         "heal%" => "healing_bonus",
         "mental%" => "mental_damage_bonus",
         "shield%" => "shield_bonus",
-        "ce" => "charge_efficiency",
+        "ce%" => "charge_efficiency",
         "ci" => "cycle_intensity",
         "bi" => "break_intensity",
         _ => return None,
@@ -409,8 +406,8 @@ pub(super) fn stat_label(key: &str) -> &str {
         "hp%",
         "atk%",
         "def%",
-        "cr",
-        "cd",
+        "cr%",
+        "cd%",
         "dmg%",
         "anima%",
         "chaos%",
@@ -421,7 +418,7 @@ pub(super) fn stat_label(key: &str) -> &str {
         "heal%",
         "mental%",
         "shield%",
-        "ce",
+        "ce%",
         "ci",
         "bi",
     ]

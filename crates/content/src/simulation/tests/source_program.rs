@@ -2,7 +2,7 @@ use crate::dsl::compiler::CompileLimits;
 use crate::execution::ExecutionLimits;
 use crate::simulation::{PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport};
 
-const PREFIX: &str = "options duration=20 iteration=1 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist=0; active mint;";
+const PREFIX: &str = "options duration=20 iteration=1 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
 
 fn run(rotation: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(
@@ -98,7 +98,7 @@ fn source_sparse_waits_do_not_create_polls_and_empty_live_loops_fail() {
 fn source_failure_export_stops_continuing_effects_and_rejects_invalid_boundaries() {
     let source = "options duration=30 crit=random; # 😀\n\
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\
-        target hp=100000000 def=0 resist=0; active jiuyuan;\
+        target hp=100000000 def=0 resist%=0; active jiuyuan;\
         jiuyuan skill; let n=1/(.actor.energy-.actor.energy);";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
@@ -185,7 +185,7 @@ fn source_short_circuits_and_live_arithmetic_failure_retains_source() {
 
 #[test]
 fn source_seed_branches_read_settled_hits_without_consuming_randomness() {
-    let prefix = PREFIX.replace("crit=fixed", "crit=random") + "mint add stats cr=0.45;";
+    let prefix = PREFIX.replace("crit=fixed", "crit=random") + "mint add stats cr%=0.45;";
     let probe = PreparedSourceScenario::new(
         &(prefix.clone() + "mint attack;"),
         Default::default(),
@@ -264,8 +264,8 @@ fn source_admission_failure_keeps_the_repeated_occurrence_and_stops() {
 fn source_native_plunge_deadlines_preserve_profiles_and_continuing_resources() {
     let source = "options duration=3 crit=fixed;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=1000000 def=1080 resist=0; active chaos;
-        chaos plunge[airtime=600ms,height_bonus=1/2]:2;";
+        target hp=1000000 def=1080 resist%=0; active chaos;
+        chaos plunge[airtime=600ms,height_bonus%=1/2]:2;";
     let result =
         PreparedSourceScenario::new(source, Default::default(), &ExecutionLimits::default())
             .unwrap()
@@ -287,7 +287,7 @@ fn source_implicit_switches_use_native_support_and_retain_occurrence_ownership()
     let source = "options duration=20 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-        target hp=100000000 def=1080 resist=0; active mint;
+        target hp=100000000 def=1080 resist%=0; active mint;
         repeat 2 {mint attack; zero attack; wait(2);}";
     let result =
         PreparedSourceScenario::new(source, Default::default(), &ExecutionLimits::default())
@@ -386,7 +386,7 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
     assert!(crate::simulation::run_game_scenario_report(&corrupted, &Default::default()).is_err());
 
     // An event budget can also stop autonomous work after lexical exhaustion.
-    let source = "options duration=30; jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active jiuyuan; jiuyuan skill;";
+    let source = "options duration=30; jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill;";
     let prefix = PreparedSourceScenario::new(
         &format!("{source} let n=1/(.actor.energy-.actor.energy);"),
         Default::default(),
@@ -416,7 +416,7 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
 #[test]
 fn source_gap_length_does_not_increase_scheduler_work() {
     let counts = [1, 599].map(|gap| {
-        let source = format!("options duration=600; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist=0; active mint; wait_until({gap}); if .time=={gap} {{wait(0);}}");
+        let source = format!("options duration=600; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; wait_until({gap}); if .time=={gap} {{wait(0);}}");
         let result = PreparedSourceScenario::new(&source, Default::default(), &ExecutionLimits::default()).unwrap().run(42).unwrap();
         assert!(result.report.success && result.report.execution_completed);
         result.report.total_events_processed

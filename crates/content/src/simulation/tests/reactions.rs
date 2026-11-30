@@ -80,7 +80,7 @@ fn temperance_draw_consumes_one_outcome_and_applies_its_exact_target_stat() {
             "options duration=3 iteration=1 crit=fixed seed={seed};
             adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=10000000 def=1080 resist=0.2 original_atk=1000
+            target hp=10000000 def=1080 resist%=0.2 original_atk=1000
                 break_gauge=100 max_break_gauge=100 broken_duration=3;
             active adler; lacrimosa swap; lacrimosa attack; wait(1);"
         );
@@ -626,7 +626,7 @@ fn hexed_support_followup_preserves_the_parent_switch_and_owner() {
         "options duration=2 crit=fixed;
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
          sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-         target hp=100000000 def=1080 resist=0.2; active mint; wait(1);",
+         target hp=100000000 def=1080 resist%=0.2; active mint; wait(1);",
         Default::default(),
     )
     .unwrap();

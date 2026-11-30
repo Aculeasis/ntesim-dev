@@ -27,7 +27,7 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
     const source = `options iteration=1 duration=4 crit=fixed start_fons=0;
       ${character.slug} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       ${character.slug} add weapon=${weaponId.split(':')[1]} lvl=${progression} refine=1;
-      target hp=100000000 def=0 resist=0 boss=false;
+      target hp=100000000 def=0 resist%=0 boss=false;
       active ${character.slug}; ${character.slug} attack;`;
     const compiled = engine.compileScript(source);
     const sourcePath = `${input}.nte`;

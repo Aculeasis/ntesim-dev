@@ -186,7 +186,7 @@ fn chiz_market_defeat_cancels_unreached_burst_entry_and_unsettled_financial_tran
 fn chiz_market_switch_cancels_unused_chart_deadlines_and_keeps_the_burst_switch_lock() {
     let mut req = request(1);
     req.relative_duration_us = 4_300_000;
-    let mut ally=crate::dsl::compiler::compile_scenario("options duration=5; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=1080 resist=0; active mint;",Default::default()).unwrap().request.actors.remove(0);
+    let mut ally=crate::dsl::compiler::compile_scenario("options duration=5; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=1080 resist%=0; active mint;",Default::default()).unwrap().request.actors.remove(0);
     ally.slot = 1;
     req.actors.push(ally);
     req.actions = vec![

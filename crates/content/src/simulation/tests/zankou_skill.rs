@@ -10,7 +10,7 @@ fn request(normal: u32, skill: u32, duration: u64, rotation: &str) -> GameScenar
         "options duration={duration} crit=fixed;
         zankou char lvl=80/80 awakening=0 talent={normal},{skill},1 qte={skill} start_energy={energy};
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active zankou; {rotation}"
     );
     let response = crate::simulation::run_source(
@@ -52,7 +52,7 @@ fn run(req: &GameScenarioRequest) -> Value {
 fn selected_a6_changes_only_the_actual_enhanced_soulcross_final_contact() {
     let run = |nodes: &str| {
         let source = format!(
-            "options duration=40 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist=0;target hp=100000000 def=0 resist=0;active zankou;zankou attack:4;zankou skill;zankou attack:4;zankou skill;"
+            "options duration=40 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;target hp=100000000 def=0 resist%=0;active zankou;zankou attack:4;zankou skill;zankou attack:4;zankou skill;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,
@@ -100,7 +100,7 @@ fn selected_a6_counts_live_scorch_stacks_per_target() {
             "options duration=40 crit=fixed;
             zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;
             lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+            target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
             active zankou; lacrimosa swap; wait(1.5);
             zankou attack:4; zankou skill; wait(4); zankou skill;"
         );
@@ -459,7 +459,7 @@ fn form_specific_held_attacks_use_current_normal_prerequisites_and_native_a_tale
             if enhanced { 4 } else { 0 }
         );
     }
-    let source = "options duration=20 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active zankou; zankou attack[hold=0.2];";
+    let source = "options duration=20 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active zankou; zankou attack[hold=0.2];";
     let failed = crate::simulation::run_source(
         &crate::dsl::compiler::SourceRequest {
             source: source.into(),
@@ -480,11 +480,11 @@ fn form_specific_held_attacks_use_current_normal_prerequisites_and_native_a_tale
 
 #[test]
 fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
-    let source="options duration=20 crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency=1 stamina_recovery_rate=0;
+    let source="options duration=20 crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency%=1 stamina_recovery_rate=0;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active zankou; zankou dash[critical=true]; zankou attack;
-        zankou jump; zankou plunge[airtime=500ms,height_bonus=1/2]; zankou attack;";
+        zankou jump; zankou plunge[airtime=500ms,height_bonus%=1/2]; zankou attack;";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -516,7 +516,7 @@ fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
     let support = "options duration=20 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; active mint; zankou swap;";
+        target hp=100000000 def=0 resist%=0; active mint; zankou swap;";
     let result = crate::simulation::PreparedSourceScenario::new(
         support,
         Default::default(),
@@ -594,7 +594,7 @@ fn derived_bloodfeast_and_free_inferno_preserve_canonical_identity_and_real_paid
         .collect();
     assert_eq!(bursts, [(120, 20_000_000), (0, 0)]);
     let source = format!(
-        "options duration=40 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=100000000 def=0 resist=0; active zankou; {rotation} zankou burst;"
+        "options duration=40 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=100000000 def=0 resist%=0; active zankou; {rotation} zankou burst;"
     );
     let result = crate::simulation::PreparedSourceScenario::new(
         &source,
@@ -622,7 +622,7 @@ fn resonance_three_adds_a_talent_level_and_the_flat_ultimate_coefficient() {
         let source = format!(
             "options duration=10 crit=fixed;
             zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_energy=120;
-            target hp=100000000 def=0 resist=0;
+            target hp=100000000 def=0 resist%=0;
             active zankou; zankou burst;"
         );
         let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
@@ -766,7 +766,7 @@ fn spread_preserves_four_carriers_and_the_original_nightmare_owner_without_recur
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         lacrimosa char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_cycle=100;
         zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;
-        target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active adler; adler skill; lacrimosa swap; lacrimosa skill; zankou swap;
         zankou burst; zankou skill; zankou attack;";
     let result = crate::simulation::PreparedSourceScenario::new(
@@ -807,7 +807,7 @@ fn illusion_spread_refreshes_adler_attached_dot_without_restarting_its_native_ph
     let source =
         "options duration=20 crit=fixed; adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist=0; target hp=100000000 def=0 resist=0;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active adler; adler skill; zankou swap; zankou skill; zankou attack;";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
@@ -863,7 +863,7 @@ fn overlapping_hunt_and_delusion_contribute_once_to_live_dot_damage_and_critical
 fn a4_uses_paid_readiness_and_bloodfeast_discards_the_current_illusion() {
     let source = "options duration=25 crit=fixed;
         zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;
-        target hp=100000000 def=0 resist=0; active zankou; zankou skill;
+        target hp=100000000 def=0 resist%=0; active zankou; zankou skill;
         if !.zankou.illusion.active {let assertion_failure=1/0;} zankou burst;
         if .zankou.illusion.active || !.zankou.reality.active {let assertion_failure=1/0;} zankou burst;";
     let result = crate::simulation::PreparedSourceScenario::new(
@@ -959,7 +959,7 @@ fn clock_cancellation_preserves_launched_dots_and_exact_contact_boundary() {
 #[test]
 fn support_switch_gate_uses_contact_pause_and_its_exact_native_boundary() {
     let source="options duration=20 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint; zankou swap;";
+        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; zankou swap;";
     let base = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),

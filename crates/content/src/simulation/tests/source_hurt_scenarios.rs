@@ -11,7 +11,7 @@ const BASE_SCENARIO: &str = "\
 options duration=1 seed=42;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
-target hp=10000000 def=0 resist=0;
+target hp=10000000 def=0 resist%=0;
 active mint;
 ";
 
@@ -92,7 +92,7 @@ mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
 sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 sakiri add weapon=fork_mofeikesi refine=1;
-target hp=10000000 def=0 resist=0;
+target hp=10000000 def=0 resist%=0;
 active mint;
 hurt every interval=500ms amount=1000 actor=active;
 wait(0.7);
@@ -131,7 +131,7 @@ fn periodic_hurt_with_ranges_draws_seeded_uniform_and_replays_consistently() {
 options duration=2 seed=42;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
-target hp=10000000 def=0 resist=0;
+target hp=10000000 def=0 resist%=0;
 active mint;
 hurt every interval=100ms,300ms amount=100,500;
 wait(2);
@@ -167,8 +167,8 @@ fn dummy_attack_start_and_proximity_trigger_hathor_gaze() {
     let source = "\
 options duration=2 seed=42;
 hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-hathor add weapon=fork_TigerTally refine=1;
-target hp=10000000 def=0 resist=0;
+hathor add weapon=fork_tigertally refine=1;
+target hp=10000000 def=0 resist%=0;
 active hathor;
 dummy t0 proximity at=100ms in_proximity=true;
 dummy t0 attack_start at=500ms actor=hathor;
@@ -202,7 +202,7 @@ options duration=2 seed=42;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
 mint add stats def=1000;
-target lvl=80 hp=10000000 def=0 resist=0;
+target lvl=80 hp=10000000 def=0 resist%=0;
 active mint;
 incoming mint at=500ms damage=1000 source=t0 basis=before_defense;
 wait(1);
@@ -237,8 +237,8 @@ fn explicit_actor_interrupt_is_lowered_and_settled() {
     let source = "\
 options duration=2 seed=42;
 chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-chaos add weapon=fork_BitterCake refine=1;
-target hp=10000000 def=0 resist=0;
+chaos add weapon=fork_bittercake refine=1;
+target hp=10000000 def=0 resist%=0;
 active chaos;
 interrupt chaos at=500ms;
 wait(1);
@@ -264,7 +264,7 @@ fn explicit_combat_transitions_lower_and_drive_state() {
 options duration=5 seed=42;
 blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 blackbird add weapon=fork_twinbirds refine=1;
-target hp=10000000 def=0 resist=0;
+target hp=10000000 def=0 resist%=0;
 active blackbird;
 combat blackbird at=1s leaving=true;
 combat blackbird at=3s leaving=false;

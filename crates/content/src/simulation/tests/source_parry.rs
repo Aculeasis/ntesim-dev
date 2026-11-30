@@ -28,10 +28,10 @@ fn source_parry_dodges_pay_stamina_and_bind_actual_inputs_without_critical_dodge
     for owner in ["blackbird", "hathor", "haniel"] {
         let source = format!(
             "options duration=15 crit=random seed=42 stamina_capacity=60 initial_stamina=60
-            stamina_use_efficiency=1 stamina_recovery_rate=0;
+            stamina_use_efficiency%=1 stamina_recovery_rate=0;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-            target hp=100000000 def=1080 resist=0; active mint;
+            target hp=100000000 def=1080 resist%=0; active mint;
             repeat 2 {{{owner} dash[parry=true]; {owner} attack; wait(1);}}"
         );
         let result = run(&source);
@@ -113,8 +113,8 @@ fn source_parry_qualified_support_settles_the_finisher_then_phantom_step() {
             "options duration=20 crit=random seed=42;
             daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
             fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            target max_hp=100000000 hp={hp} def=1080 resist=0;
-            target hp=100000000 def=1080 resist=0; active daffodil;
+            target max_hp=100000000 hp={hp} def=1080 resist%=0;
+            target hp=100000000 def=1080 resist%=0; active daffodil;
             daffodil burst[target=t1]; fadia swap; wait(1); daffodil swap[target=t1,parry=true];"
         );
         let result = run(&source);
@@ -161,9 +161,9 @@ fn source_parry_qualified_support_settles_the_finisher_then_phantom_step() {
 #[test]
 fn source_parry_blackbird_form_grants_one_real_skill_permission_without_an_extra_attack() {
     let source = "options duration=40 crit=random seed=42 stamina_capacity=30 initial_stamina=30
-        stamina_use_efficiency=1 stamina_recovery_rate=0;
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        target hp=100000000 def=1080 resist=0; active blackbird;
+        target hp=100000000 def=1080 resist%=0; active blackbird;
         blackbird burst; blackbird dash[parry=true];
         if !.blackbird.skill.ready {let assertion_failure=1/0;}
         blackbird skill;
@@ -198,7 +198,7 @@ fn source_parry_parameters_diagnose_unvisited_types_and_owner_families_with_utf1
             "# 🛡️\noptions duration=10 crit=fixed;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=1080 resist=0; active mint;
+            target hp=100000000 def=1080 resist%=0; active mint;
             if 0 {{{action};}}"
         );
         let errors = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
@@ -273,7 +273,7 @@ fn source_parry_invalid_entry_fails_without_switch_or_grant_and_replays_its_fail
             "options duration=10 crit=fixed;
             daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=1080 resist=0; active {active};
+            target hp=100000000 def=1080 resist%=0; active {active};
             daffodil swap[parry=true];"
         );
         let result = run(&source);

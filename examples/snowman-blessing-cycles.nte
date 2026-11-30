@@ -3,7 +3,7 @@ options iteration=1 duration=20 crit=fixed seed=42;
 adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 adler add weapon=fork_snowman refine=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active adler;
 
 # Cycle 1: the Blessing cast shields the active wearer for 8s; the chain rides

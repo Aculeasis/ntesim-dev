@@ -127,7 +127,7 @@ fn zero_support_implicit_entry_preserves_recovery_failure() {
     let req = crate::dsl::compiler::compile_scenario(
         "options duration=2; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
          zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         target hp=100000000 def=0 resist=0; active mint; zero attack;",
+         target hp=100000000 def=0 resist%=0; active mint; zero attack;",
         Default::default(),
     )
     .unwrap()

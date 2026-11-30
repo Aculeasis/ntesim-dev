@@ -230,7 +230,7 @@ fn mint_held_field_exit_cancels_train_and_releases_only_its_stamina_gate() {
     let mut req = held(100, 20);
     let mut ally = crate::dsl::compiler::compile_scenario(
         "options duration=10; zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         target hp=100000000 def=1080 resist=0; active zero;",
+         target hp=100000000 def=1080 resist%=0; active zero;",
         Default::default(),
     )
     .unwrap()

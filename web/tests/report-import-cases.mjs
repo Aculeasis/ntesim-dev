@@ -171,7 +171,7 @@ export async function checkPortableReportImports(reportState, importedReport, en
   }
 
   const wideSource =
-    'options duration=3 iteration=1 crit=random seed=42; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist=0; active mint; mint attack; wait(1);';
+    'options duration=3 iteration=1 crit=random seed=42; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
   const wideCompiled = engine.compileSource(wideSource).compiled;
   const wideExecution = engine.runSourceSample({
     compiled: wideCompiled,

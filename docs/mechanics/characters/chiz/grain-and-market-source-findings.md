@@ -12,7 +12,7 @@ The acquisition receipt identifies a portable cache bundle and native metadata c
 
 Public source `start_grains` and `start_loans` declare exact own savings O and drawn principal D before combat-entry grants, each within its level/A1 capacity (default 0). Either declaration binds the existing financial/pressed/clock/market models before initialization; the same dependencies are used by public Burst. Explicit zero remains present in inspection and saved inputs. Native requests with these overrides must declare the same model dependencies. Starting loans are principal already drawn, not remaining borrowing capacity and not a credit to the authored own savings.
 
-`.chiz.resources.grains` reads the current native own/market balance; `.chiz.resources.loans` reads drawn principal. `.chiz.debt.active`, `.chiz.surplus.active`, `.chiz.market.active` and remaining `.chiz.mods.market` seconds use native predicates/session deadlines. Reads never draw prices, perform a transaction or consume RNG. Loan/state queries require the financial model, declared by an ordinary Burst or explicit starting balance. Wide exact interest remains rational through the DSL's 4096-bit bound; it never passes through `f64` or an intermediate `u128` conversion. Shared Fons is unchanged by these resource accounts.
+`.chiz.res.grains` reads the current native own/market balance; `.chiz.res.loans` reads drawn principal. `.chiz.debt.active`, `.chiz.surplus.active`, `.chiz.market.active` and remaining `.chiz.mods.market` seconds use native predicates/session deadlines. Reads never draw prices, perform a transaction or consume RNG. Loan/state queries require the financial model, declared by an ordinary Burst or explicit starting balance. Wide exact interest remains rational through the DSL's 4096-bit bound; it never passes through `f64` or an intermediate `u128` conversion. Shared Fons is unchanged by these resource accounts.
 
 Initialization seeds both accounts before applying the same entry ID 0 deposit writer used for subsequent battle entries. A5's entry grant repays drawn principal before crediting capped own savings, without A4 acquisition scaling: at level 80 with only A5, O=1 and D=100 become O=14901/D=0; O=1/D=0 ends at 15000 with 1 overflow. Numeric source checks also retain forty exact 10% credits from 0.000001, debt-suppressed interest, 7s market expiry, repay-first exit from O=500/D=100 to O=400/D=0 without trades, full native replay and unchanged query/RNG output. The executable [finance transport fixture](../../../../presets/native/finance-control.nte) is shared by native, WASM and actual Worker checks.
 
@@ -64,7 +64,7 @@ The player export retains three errors, on `CapsuleComponent`, `PlayerCharacterM
 
 ## Skill charges and captured loop argument
 
-The live source name `.chiz.resources.skill_stocks` reads the native pressed
+The live source name `.chiz.res.skill_stocks` reads the native pressed
 Skill's whole pool (default/cap3), requiring its selected model rather than
 fabricating stocks when it is unavailable. Explicit financial starts and ordinary
 Skill inputs declare that model before initialization. Serial3s refill events continue off
@@ -95,8 +95,8 @@ eight native Full packets. Actual3s refills restore the pool while the15000
 loan debt persists; explicit shared Fons1234 remains unchanged. Native replay
 and scheduled typed export preserve both reservations. Owner tests in
 `simulation/tests/chiz_held.rs` and `chiz_held_full.rs` retain independent
-packet/time/resource checks. This does not add an initial-stock authoring field
-or infer a shared Fons payment.
+packet/time/resource checks. Use `start_skill_stocks` to set the initial pool.
+Stock reservations do not spend shared Fons.
 
 The Skill's `/14/Properties/MaxSkillBean` is **3**. `/12/Properties/AutoCostSectionNames` contains `Skill2`, `Skill3`, `Skill2Hold`, `Skill3Hold`. The localized `GA_Chiichan_Skill_des` describes three stored attempts, ordered No/Half/Full Grain inputs, two-stack hold entry, and a further stack for an early Full Grain finish. These establish configured capacity and described input choices, not the native refill/atomic admission/cancel policy.
 

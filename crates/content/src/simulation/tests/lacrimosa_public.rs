@@ -78,8 +78,8 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
             "options duration=50 crit=random;
             lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            target hp=100000000 def=1080 resist=0;
-            target hp=100000000 def=1080 resist=0;
+            target hp=100000000 def=1080 resist%=0;
+            target hp=100000000 def=1080 resist%=0;
             active lacrimosa; {actions}"
         );
         let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
@@ -192,7 +192,7 @@ fn lacrimosa_passive_triggers_on_discord_reaction() {
 fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_test_injection() {
     let source = "options duration=20 crit=fixed;
         lacrimosa char lvl=80/80 awakening=0 talent=8,1,1 qte=1;
-        target hp=10000000 def=0 resist=0; target hp=10000000 def=0 resist=0;
+        target hp=10000000 def=0 resist%=0; target hp=10000000 def=0 resist%=0;
         active lacrimosa; lacrimosa skill;";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
@@ -244,7 +244,7 @@ fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_tes
 
 #[test]
 fn public_lacrimosa_normal_does_not_fabricate_a_nightmare_application() {
-    let source = "options duration=20 crit=fixed; lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=0 resist=0; active lacrimosa; lacrimosa attack;";
+    let source = "options duration=20 crit=fixed; lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=0 resist%=0; active lacrimosa; lacrimosa attack;";
     let request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;

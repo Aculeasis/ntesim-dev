@@ -4,7 +4,7 @@ chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 chiz add weapon=fork_mamen refine=1;
 chiz add stats dmg%=0.1;
 edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active chiz;
 
 # Existing energy and the following chains fund two Bursts without a reset.

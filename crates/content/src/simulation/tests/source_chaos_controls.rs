@@ -4,8 +4,8 @@ fn source(actions: &str) -> String {
     format!(
         "options duration=60 crit=random seed=42;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=100000000 def=1080 resist=0;
-        target hp=100000000 def=1080 resist=0; active chaos; {actions}"
+        target hp=100000000 def=1080 resist%=0;
+        target hp=100000000 def=1080 resist%=0; active chaos; {actions}"
     )
 }
 

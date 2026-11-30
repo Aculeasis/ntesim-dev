@@ -72,7 +72,7 @@ fn cli_exports_lossless_reports_and_replays_relocated_complete_and_failed_prefix
         ));
     std::fs::create_dir_all(&directory).unwrap();
     let source = directory.join("input.nte");
-    let original = "options duration=10; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist=0; active mint; mint skill;";
+    let original = "options duration=10; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint skill;";
     for complete in [true, false] {
         let output = directory.join(if complete { "complete" } else { "failed" });
         std::fs::write(
@@ -155,7 +155,7 @@ fn cli_source_experiments_read_native_scripts_and_preserve_rejections() {
     assert!(complete);
     assert_eq!(comparison["mean_damage_delta"]["numerator"], "0");
     let failed_path = directory.join("failed.nte");
-    std::fs::write(&failed_path, "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist=0; active mint; mint burst;").unwrap();
+    std::fs::write(&failed_path, "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint burst;").unwrap();
     let (failed, complete) = execute(&[
         "batch-script".into(),
         failed_path.to_str().unwrap().into(),
@@ -348,7 +348,7 @@ fn cli_source_outcomes_survive_saved_artifacts_and_native_export_replay() {
         let source = format!(
             "options duration=20 crit=fixed; # 😀\n\
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\
-            target hp=100000000 def=0 resist=0; active mint; {rotation}"
+            target hp=100000000 def=0 resist%=0; active mint; {rotation}"
         );
         std::fs::write(&source_path, source).unwrap();
         let path = source_path.to_str().unwrap();

@@ -67,7 +67,7 @@ on and off field; another owner's reaction kill cannot credit Hathor.
 Native source binds `start_power` to an integer0..6 preload (default0),
 before combat-entry effects. It sets the actual Power pool and Emergency
 snapshot input without granting energy, incrementing A5 earned Power or using
-A1's first-held reward. `.hathor.resources.power` reads the settled pool;
+A1's first-held reward. `.hathor.res.power` reads the settled pool;
 `.hathor.emergency_delivery.active` uses the same native half-open admission
 predicate as actions. `source_power` checks two continuing taps with Power5/6:
 only one accepted unit in the first case pays5 direct energy, independent of
@@ -387,7 +387,7 @@ in the next prerequisite.
 
 The public source binds these same typed inputs with
 `hathor attack[hold=1.5s,launchable=true,landing=2s]`, or
-`launchable=false,landing=3s,height_bonus=0.5` for fallback. Height defaults to0;
+`launchable=false,landing=3s,height_bonus%=0.5` for fallback. Height defaults to0;
 landing is a positive real duration from command admission, not a guessed motion
 trajectory. Launchability is an explicit input assumption, not a target catalog
 lookup. Both choices require the authored hold and the explicit shared stamina
@@ -710,7 +710,7 @@ replay; the AirAttack, Branch, lifecycle and secondary fixtures also retain
 bounded JSON/binary WASM transport.
 
 Legal A0 evidence uses `fork_wushoutieyu` R1 T1 with four-piece Street Boxer,
-`add stats atk=420 atk%=0.95 hp=5600 cr=0.30 cd=0.60`, a24,000,000-HP dummy
+`add stats atk=420 atk%=0.95 hp=5600 cr%=0.30 cd%=0.60`, a24,000,000-HP dummy
 with DEF1080/RES.2 and two continuing100s periods unless a bullet notes a
 different fixture:
 

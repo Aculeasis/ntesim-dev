@@ -3,12 +3,12 @@ export interface HighlightToken {
   type?: string;
 }
 const words = new Set(
-  'options char add stats weapon cartridge target active let const if else while for repeat break continue true false null attack skill burst ultra swap special dash arc'.split(
+  'options char add stats weapon cartridge target active incoming dummy interrupt combat hurt every set let const if else while for repeat break continue true false attack skill burst swap special dash arc jump plunge'.split(
     ' ',
   ),
 );
 const stats = new Set(
-  'hp atk def cr cd dmg% heal% mental% shield% atk% hp% def% ce ci bi iteration duration seed start_fons max_hp mode crit awakening talent refine lvl count pack'.split(
+  'hp atk def cr% cd% ce% dmg% heal% mental% shield% atk% hp% def% resist% anima% chaos% cosmos% incantation% lakshana% psyche% break_gauge max_break_gauge broken_duration discord_fraction% airtime height_bonus% stamina_use_efficiency% start_hp% ci bi iteration duration seed start_fons max_hp crit awakening talent refine lvl count'.split(
     ' ',
   ),
 );

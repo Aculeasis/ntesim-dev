@@ -11,30 +11,14 @@ impl Parser {
             TokenKind::Ident(name) => {
                 let name = name.clone();
                 match name.as_str() {
-                    "set_menacing_gaze" | "set_cycle_energy"
+                    "set"
                         if self
                             .tokens
                             .get(self.pos + 1)
-                            .is_some_and(|token| token.kind == TokenKind::LParen) =>
+                            .is_some_and(|token| matches!(token.kind, TokenKind::Ident(_))) =>
                     {
                         self.advance();
-                        self.expect(&TokenKind::LParen)?;
-                        let kind = if name == "set_cycle_energy" {
-                            let actor = self.expect_ident()?;
-                            self.expect(&TokenKind::Comma)?;
-                            let energy = self.parse_expression()?;
-                            StatementKind::SetCycleEnergy { actor, energy }
-                        } else {
-                            let stacks = self.parse_expression()?;
-                            StatementKind::SetMenacingGaze { stacks }
-                        };
-                        self.expect(&TokenKind::RParen)?;
-                        self.expect(&TokenKind::Semicolon)?;
-                        Ok(Statement { kind, loc })
-                    }
-                    "target" => {
-                        self.advance();
-                        self.parse_target_gauge(loc)
+                        self.parse_set(loc)
                     }
                     "let" => {
                         self.advance();
@@ -120,29 +104,33 @@ impl Parser {
         }
     }
 
-    fn parse_target_gauge(&mut self, loc: SourceLocation) -> Result<Statement, ParserError> {
-        let target_loc = self.current_loc();
-        let target = Expression {
-            kind: ExpressionKind::Identifier(self.expect_ident()?),
-            loc: target_loc,
-        };
-        let operation_loc = self.current_loc();
-        let gauge = match self.expect_ident()?.as_str() {
-            "break" => None,
-            "break_gauge" => {
-                self.expect(&TokenKind::Eq)?;
-                Some(self.parse_expression()?)
-            }
+    fn parse_set(&mut self, loc: SourceLocation) -> Result<Statement, ParserError> {
+        let owner_loc = self.current_loc();
+        let owner = self.expect_ident()?;
+        self.expect(&TokenKind::Dot)?;
+        let group_loc = self.current_loc();
+        let group = self.expect_ident()?;
+        self.expect(&TokenKind::Dot)?;
+        let field = self.expect_ident()?;
+        let destination = match (owner.as_str(), group.as_str(), field.as_str()) {
+            ("target", _, "break_gauge") => SetDestination::TargetGauge(Expression {
+                kind: ExpressionKind::Identifier(group),
+                loc: group_loc,
+            }),
+            ("shinku", "res", "menacing_gaze") => SetDestination::MenacingGaze,
+            (actor, "res", "cycle") if actor != "target" => SetDestination::CycleEnergy(owner),
             _ => {
                 return Err(ParserError {
-                    message: "Target input requires break or break_gauge.".into(),
-                    loc: operation_loc,
+                    message: format!("Field '{owner}.{group}.{field}' cannot be set."),
+                    loc: owner_loc,
                 });
             }
         };
+        self.expect(&TokenKind::Eq)?;
+        let value = self.parse_expression()?;
         self.expect(&TokenKind::Semicolon)?;
         Ok(Statement {
-            kind: StatementKind::TargetGauge { target, gauge },
+            kind: StatementKind::Set { destination, value },
             loc,
         })
     }

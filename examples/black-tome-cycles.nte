@@ -1,11 +1,11 @@
 options iteration=1 duration=70 crit=fixed;
 
 lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-lacrimosa add weapon=fork_BlackBook refine=1;
+lacrimosa add weapon=fork_blackbook refine=1;
 sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
 haniel char lvl=20/20 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-target hp=1000000000 def=0 resist=0 break_gauge=0.01 max_break_gauge=0.01 broken_duration=1;
+target hp=1000000000 def=0 resist%=0 break_gauge=0.01 max_break_gauge=0.01 broken_duration=1;
 active lacrimosa;
 
 # Two paid swaps release the first pair of chains.

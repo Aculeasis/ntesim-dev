@@ -4,7 +4,7 @@ aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
 skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
 skia add weapon=fork_kite refine=1;
 zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 active aurelia;
 
 # The first qualified switch creates Stain; the weapon observes actual targets.

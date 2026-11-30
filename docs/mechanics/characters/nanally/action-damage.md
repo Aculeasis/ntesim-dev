@@ -101,7 +101,7 @@ Continuous held sections and preserving Dodge now execute; joined acceptance is 
 
 ### Executed landing and Basic resource bindings
 
-Nanally now accepts the shared typed `plunge[airtime=800ms,height_bonus=1/2]`
+Nanally now accepts the shared typed `plunge[airtime=800ms,height_bonus%=1/2]`
 profile. Flight is declared real time; the finite landing clock begins at
 touchdown. AirAttack1 hits at50170us with next-ability/Jump/movement gates
 255141/123558/749161us, extended by59400us only after actual positive contact.

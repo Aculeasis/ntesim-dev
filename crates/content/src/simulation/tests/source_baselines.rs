@@ -183,8 +183,12 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
                 "options duration=5 crit=random start_fons=0;
                 {} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
                 {} add weapon={} refine={refinement};
-                target hp=100000000 def=1080 resist=0.2; active {}; {} attack;",
-                owner.slug, owner.slug, weapon.native_id, owner.slug, owner.slug
+                target hp=100000000 def=1080 resist%=0.2; active {}; {} attack;",
+                owner.slug,
+                owner.slug,
+                weapon.native_id.to_ascii_lowercase(),
+                owner.slug,
+                owner.slug
             );
             let result =
                 PreparedSourceScenario::new(&source, Default::default(), &Default::default())
@@ -217,8 +221,10 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
                 mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
                 mint add weapon=fork_appliance refine=1;
                 mint add cartridge={} count={count};
-                target hp=100000000 def=1080 resist=0.2; active mint; mint skill, attack;",
-                set.native_id
+                target hp=100000000 def=1080 resist%=0.2; active mint; mint skill, attack;",
+                set.title
+                    .to_ascii_lowercase()
+                    .replace(|c: char| !c.is_ascii_alphanumeric(), "")
             );
             let result =
                 PreparedSourceScenario::new(&source, Default::default(), &Default::default())

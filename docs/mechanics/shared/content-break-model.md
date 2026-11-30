@@ -29,8 +29,8 @@ The explicit reaction/Break research service has its own caller-provided shred a
 
 
 
-Authored `target tN break_gauge=expression` is an external absolute gauge
-reduction; `target tN break` selects zero. The explicitly modeled target must be
+`set target.tN.break_gauge = expression;` assigns an absolute gauge value.
+Use zero to trigger Break. The explicitly modeled target must be
 alive and not Broken, and the exact value cannot exceed its live gauge. No
 outgoing efficiency, wearer gauge-damage callback, attack, critical RNG or actor
 cost is manufactured. Zero enters the existing Broken/team callback and captured

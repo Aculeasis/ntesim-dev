@@ -5,7 +5,7 @@ fn source(initial: &str, awakening: u8, actions: &str) -> String {
     format!(
         "options duration=30 crit=random;
         haniel char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
-        target hp=100000000 def=0 resist=0; active haniel; {actions}"
+        target hp=100000000 def=0 resist%=0; active haniel; {actions}"
     )
 }
 fn run(text: &str) -> SourceScenarioReport {
@@ -114,18 +114,18 @@ fn source_haniel_native_cycles_fund_two_bursts_and_fast_cannons_from_empty_energ
 
 #[test]
 fn source_plot_preload_and_harmony_continue_through_two_speakers_without_rng_draws() {
-    let actions = "if .haniel.resources.plot!=3 || .haniel.resources.harmony!=0
+    let actions = "if .haniel.res.plot!=3 || .haniel.res.harmony!=0
             || .haniel.hootie.active || .haniel.paranormal_ace.active
             || .haniel.symphony_token.active || .haniel.out_of_combat.active || .haniel.mods.hootie!=0
             || .haniel.mods.paranormal_ace!=0 || .haniel.mods.symphony_token!=0 {let assertion_failure=1/0;}
         haniel skill;
         if !.haniel.hootie.active {let assertion_failure=1/0;}
         haniel attack:4;
-        if .haniel.resources.plot!=4 || .haniel.resources.harmony!=0 {let assertion_failure=1/0;}
+        if .haniel.res.plot!=4 || .haniel.res.harmony!=0 {let assertion_failure=1/0;}
         wait_until(10);
-        if .haniel.hootie.active || .haniel.mods.hootie!=0 || .haniel.resources.plot!=4 {let assertion_failure=1/0;}
+        if .haniel.hootie.active || .haniel.mods.hootie!=0 || .haniel.res.plot!=4 {let assertion_failure=1/0;}
         wait_until(21); haniel skill; haniel attack:4;
-        if .haniel.resources.plot!=4 || .haniel.resources.harmony!=0 {let assertion_failure=1/0;}";
+        if .haniel.res.plot!=4 || .haniel.res.harmony!=0 {let assertion_failure=1/0;}";
     let result = run(&source("start_plot=3", 0, actions));
     let baseline = run(&source(
         "start_plot=3",
@@ -154,7 +154,7 @@ fn source_plot_ace_extension_and_unconsumed_token_expire_at_native_boundaries() 
         # Burst supplied one contact; retain its half-second World gate through release.
         while .time<cast+0.5 {wait(cast+0.5-.time);}
         haniel attack:3;
-        if .haniel.resources.plot!=2 || .haniel.resources.harmony!=0
+        if .haniel.res.plot!=2 || .haniel.res.harmony!=0
             || !.haniel.symphony_token.active {let assertion_failure=1/0;}
         let token_end=.time+.haniel.mods.symphony_token;
         wait(token_end-.time);
@@ -163,7 +163,7 @@ fn source_plot_ace_extension_and_unconsumed_token_expire_at_native_boundaries() 
         if .haniel.paranormal_ace.active || .haniel.mods.paranormal_ace!=0
             || !.haniel.hootie.active || .haniel.mods.hootie!=speaker_end-.time {let assertion_failure=1/0;}
         wait(speaker_end-.time);
-        if .haniel.hootie.active || .haniel.resources.harmony!=0 || .haniel.resources.plot!=2 {let assertion_failure=1/0;}";
+        if .haniel.hootie.active || .haniel.res.harmony!=0 || .haniel.res.plot!=2 {let assertion_failure=1/0;}";
     let result = run(&source("start_plot=0", 0, actions));
     replay(&result);
 }
@@ -174,7 +174,7 @@ fn source_plot_capacity_integrality_owner_and_zero_validate() {
         run(&source(
             &format!("start_plot={capacity}"),
             awakening,
-            &format!("if .haniel.resources.plot!={capacity} {{let assertion_failure=1/0;}}"),
+            &format!("if .haniel.res.plot!={capacity} {{let assertion_failure=1/0;}}"),
         ));
         for value in ["-1".into(), "0.5".into(), (capacity + 1).to_string()] {
             assert!(
@@ -192,7 +192,7 @@ fn source_plot_capacity_integrality_owner_and_zero_validate() {
     let result = run(&source(
         "start_plot=0",
         1,
-        "if .haniel.resources.plot!=0 {let assertion_failure=1/0;}",
+        "if .haniel.res.plot!=0 {let assertion_failure=1/0;}",
     ));
     assert_eq!(
         serde_json::to_value(&result.request).unwrap()["actors"][0]["initial_resources"]["plot"],
@@ -209,7 +209,7 @@ fn source_plot_capacity_integrality_owner_and_zero_validate() {
 #[test]
 fn source_plot_owner_death_clears_preload_harmony_and_timed_states() {
     let text = source("start_plot=3", 0, "haniel skill; wait_until(2);
-        if .haniel.hp!=0 || .haniel.resources.plot!=0 || .haniel.resources.harmony!=0
+        if .haniel.hp!=0 || .haniel.res.plot!=0 || .haniel.res.harmony!=0
             || .haniel.hootie.active || .haniel.paranormal_ace.active || .haniel.symphony_token.active
             || .haniel.mods.hootie!=0 || .haniel.mods.paranormal_ace!=0 || .haniel.mods.symphony_token!=0 {let assertion_failure=1/0;}")
         .replace("active haniel;", "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; incoming haniel at=2 damage=1000000; active haniel;");

@@ -1,8 +1,8 @@
 options iteration=1 duration=55 crit=fixed;
 adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-adler add weapon=fork_BitterCake refine=1;
+adler add weapon=fork_bittercake refine=1;
 iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=0 resist=0;
+target hp=100000000 def=0 resist%=0;
 
 # HP loss opens the DEF window; shield absorption does not refresh it.
 incoming adler at=0 damage=1;

@@ -69,7 +69,7 @@ pub(super) fn declare_assumptions<'a>(
                         if owner.actor.character_id == "character:1025"
                             && action.action != "plunge"
                             && action.params.iter().any(|(key, _)| {
-                                matches!(key.as_str(), "launchable" | "landing" | "height_bonus")
+                                matches!(key.as_str(), "launchable" | "landing" | "height_bonus%")
                             })
                         {
                             merge_assumptions(
@@ -420,7 +420,7 @@ fn parameters(
         }
         if matches!(
             *key,
-            "target" | "window" | "launchable" | "landing" | "height_bonus"
+            "target" | "window" | "launchable" | "landing" | "height_bonus%"
         ) {
             continue;
         }
@@ -487,10 +487,10 @@ fn plunge(params: &[(&str, Value)]) -> Result<GamePlungeInput, String> {
                 }
                 landing = Some(duration);
             }
-            "height_bonus" if height.is_none() => {
+            "height_bonus%" if height.is_none() => {
                 let (numerator, denominator) = value.number()?.to_safe_ratio()?;
                 if numerator > denominator {
-                    return Err("plunge height_bonus must be within0..1.".into());
+                    return Err("plunge height_bonus% must be within0..1.".into());
                 }
                 height = Some(crate::formula::Ratio {
                     numerator,
@@ -502,6 +502,6 @@ fn plunge(params: &[(&str, Value)]) -> Result<GamePlungeInput, String> {
     }
     Ok(GamePlungeInput {
         landing_delay_us: landing.ok_or("plunge requires airtime.")?,
-        height_bonus: height.ok_or("plunge requires height_bonus.")?,
+        height_bonus: height.ok_or("plunge requires height_bonus%.")?,
     })
 }

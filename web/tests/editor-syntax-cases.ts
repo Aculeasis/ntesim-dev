@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { highlightTokens } from '../src/features/editor/highlight';
+import { SearchDialog } from '../src/features/editor/SearchDialog';
+import { buildSearchItems } from '../src/features/editor/snippets';
+import { engine } from './native-compiler';
+
+assert.deepEqual(
+  highlightTokens('set mint.res.cycle = 100; target resist%=0.2;').filter(
+    ({ text }) => text === 'set' || text === 'resist%',
+  ),
+  [
+    { text: 'set', type: 'keyword' },
+    { text: 'resist%', type: 'stat' },
+  ],
+);
+
+const [weapon] = buildSearchItems('weapons', 'Mind Royale');
+const [cartridge] = buildSearchItems('cartridges', 'crimsontwinbutterflies');
+assert.equal(weapon.description, 'fork_lingganzhongjiezhe');
+assert.equal(cartridge.description, 'crimsontwinbutterflies');
+assert.equal(cartridge.code, 'mint add cartridge=crimsontwinbutterflies count=4;');
+const cartridgeGallery = renderToStaticMarkup(
+  createElement(SearchDialog, {
+    category: 'cartridges',
+    onClose: () => {},
+  }),
+);
+assert.match(cartridgeGallery, /<small>crimsontwinbutterflies<\/small>/);
+assert.match(cartridgeGallery, /<img[^>]+alt="Crimson: Twin Butterflies"/);
+assert.doesNotMatch(cartridgeGallery, /<small>set:Suit/);
+assert.match(cartridgeGallery, /Select a snippet to copy it to the clipboard\./);
+assert.equal(buildSearchItems('stats', 'Fixed crit policy').length, 0);
+
+const [breakable] = buildSearchItems('targets', 'Breakable dummy');
+const [forceBreak] = buildSearchItems('targets', 'Force Break on t0');
+const source = `options duration=3 iteration=1;
+mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+${weapon.code}
+${cartridge.code}
+${breakable.code}
+active mint;
+set mint.res.cycle = 100;
+${forceBreak.code}
+mint attack;`;
+const { compiled, diagnostics } = engine.compileSource(source);
+assert.deepEqual(diagnostics, []);
+assert.ok(compiled);
+const { report } = engine.runSourceSample({ compiled, seed: 42 });
+assert.equal(report.execution_completed, true);
+assert.ok(report.trace.some((event) => event.event_kind === 'target_broken'));

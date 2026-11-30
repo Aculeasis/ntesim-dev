@@ -6,8 +6,8 @@ fn source(actions: &str) -> String {
         "# 🧪\noptions duration=4 crit=random seed=42;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        target hp=100000000 def=1080 resist=0.2;
-        target hp=100000000 def=1080 resist=0.2
+        target hp=100000000 def=1080 resist%=0.2;
+        target hp=100000000 def=1080 resist%=0.2
             break_gauge=30 max_break_gauge=30 broken_duration=1;
         active mint; {actions}"
     )
@@ -87,11 +87,15 @@ fn source_break_continues_exact_gauge_recovery_and_all_living_contributors() {
 fn source_break_rejects_live_increases_repeated_break_and_defeated_targets_without_retry() {
     for (actions, message, failed) in [
         (
-            "target t1 break_gauge=1/3; target t1 break_gauge=1/2;",
+            "set target.t1.break_gauge = 1/3; set target.t1.break_gauge = 1/2;",
             "cannot increase",
             1,
         ),
-        ("target t1 break; target t1 break;", "already Broken", 1),
+        (
+            "set target.t1.break_gauge = 0; set target.t1.break_gauge = 0;",
+            "already Broken",
+            1,
+        ),
     ] {
         let result = run(&source(actions));
         assert!(!result.report.success && !result.report.execution_completed);
@@ -107,12 +111,13 @@ fn source_break_rejects_live_increases_repeated_break_and_defeated_targets_witho
         assert_eq!(result.occurrences[failed].started_us, 0);
         super::assert_native_replay(&result);
     }
-    let result = run(
-        &source("target t1 break; wait(1); target t1 break;").replace(
-            "target hp=100000000 def=1080 resist=0.2\n",
-            "target hp=1 def=1080 resist=0.2\n",
-        ),
-    );
+    let result = run(&source(
+        "set target.t1.break_gauge = 0; wait(1); set target.t1.break_gauge = 0;",
+    )
+    .replace(
+        "target hp=100000000 def=1080 resist%=0.2\n",
+        "target hp=1 def=1080 resist%=0.2\n",
+    ));
     assert!(!result.report.success);
     assert!(
         result
@@ -128,11 +133,11 @@ fn source_break_rejects_live_increases_repeated_break_and_defeated_targets_witho
 #[test]
 fn source_break_validates_unvisited_targets_profiles_and_exact_scalars_with_utf16_ranges() {
     for (actions, token) in [
-        ("if 0 {target t2 break;}", "t2"),
-        ("if 0 {target t01 break;}", "t01"),
-        ("if 0 {target t0 break;}", "t0"),
-        ("if 0 {target t1 break_gauge=-1;}", "-"),
-        ("if 0 {target t1 break_gauge=true;}", "true"),
+        ("if 0 {set target.t2.break_gauge = 0;}", "t2"),
+        ("if 0 {set target.t01.break_gauge = 0;}", "t01"),
+        ("if 0 {set target.t0.break_gauge = 0;}", "t0"),
+        ("if 0 {set target.t1.break_gauge = -1;}", "-"),
+        ("if 0 {set target.t1.break_gauge = true;}", "true"),
     ] {
         let text = source(actions);
         let errors = PreparedSourceScenario::new(&text, Default::default(), &Default::default())
@@ -156,7 +161,7 @@ fn source_break_validates_unvisited_targets_profiles_and_exact_scalars_with_utf1
 
 #[test]
 fn source_break_external_input_preserves_unfinished_montage_and_native_rng() {
-    let text = source("blackbird attack[window=hold]; target t1 break_gauge=29.5; wait(1);")
+    let text = source("blackbird attack[window=hold]; set target.t1.break_gauge = 29.5; wait(1);")
         .replace(
             "active mint;",
             "blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active blackbird;",
@@ -165,7 +170,7 @@ fn source_break_external_input_preserves_unfinished_montage_and_native_rng() {
     assert!(result.report.success, "{:?}", result.diagnostic);
     assert_eq!(result.occurrences[1].started_us, 214_249);
     assert_eq!(result.occurrences[1].completed_us, Some(214_249));
-    let baseline = run(&text.replace("target t1 break_gauge=29.5;", ""));
+    let baseline = run(&text.replace("set target.t1.break_gauge = 29.5;", ""));
     let hits = serde_json::to_value(&result.report.hit_receipts).unwrap();
     assert!(hits == serde_json::to_value(&baseline.report.hit_receipts).unwrap());
     super::assert_native_replay(&result);

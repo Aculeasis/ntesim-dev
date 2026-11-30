@@ -5,7 +5,7 @@
 options iteration=1 duration=23 crit=fixed;
 mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
 mint add cartridge=lostradiance count=4;
-target hp=10000000 def=1080 resist=0;
+target hp=10000000 def=1080 resist%=0;
 active mint;
 mint attack;
 wait(0.5);

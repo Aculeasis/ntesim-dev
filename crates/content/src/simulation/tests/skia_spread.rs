@@ -8,10 +8,10 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
             let source = format!(
                 "options iteration=1 duration=3 crit=fixed;
                 skia char lvl=80/80 awakening=0 talent=1,1,{level} qte=1 start_energy=100;
-                target hp=100000000 def=0 resist=0;
-                target hp=100000000 def=0 resist=0;
-                target hp=100000000 def=0 resist=0;
-                target hp=100000000 def=0 resist=0;
+                target hp=100000000 def=0 resist%=0;
+                target hp=100000000 def=0 resist%=0;
+                target hp=100000000 def=0 resist%=0;
+                target hp=100000000 def=0 resist%=0;
                 active skia; skia burst;"
             );
             let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
