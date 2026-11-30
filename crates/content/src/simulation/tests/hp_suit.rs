@@ -96,9 +96,9 @@ fn clamp_request() -> GameScenarioRequest {
     // t=0: Ultimate grants ten stacks (effective Max HP 1400) and weakens the
     // target with 1000 damage, non-lethal.
     append_ultimate(&mut request, 0, 0);
-    // t=1s: self damage drops HP to 400; the grant arrives at cap and is discarded.
+    // t=1s: self damage drops HP to 400 and renews one stack until t=11s.
     request.incoming_damage_events = vec![damage_at(1_000_000, 0, 600)];
-    // t=2s: killing hit -> Be Happy heals 1/2 * 1400 = 700 -> HP 1100, above base.
+    // The killing hit heals 1/2 * 1400 = 700, raising HP to 1100.
     append_plain_hit(&mut request, 0, 4_025_936);
     request
 }
@@ -169,8 +169,8 @@ fn hp_suit_caps_at_ten_stacks() {
     // Independent oracle: 1000 * 1.40 = 1400.
     assert_eq!(stack_count(&report), 10);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1400);
-    // Every grant call emits one trace event, including the two discarded at cap:
-    // the last two events still report 10/10, proving the discards added no stacks.
+    // Every grant call emits one trace event. The two replacements at cap
+    // still report 10/10.
     let stack_events: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
@@ -181,19 +181,18 @@ fn hp_suit_caps_at_ten_stacks() {
     for event in &stack_events[10..] {
         assert_eq!(
             event["data"]["stacks"], 10,
-            "cap-discarded grants must not raise the stack count"
+            "replacing a stack must not raise the stack count"
         );
         assert_eq!(event["data"]["max_stacks"], 10);
     }
 }
 
 #[test]
-fn hp_suit_cap_hit_does_not_refresh_durations() {
+fn hp_suit_cap_hit_refreshes_one_stack() {
     let mut request = hp_suit_request();
     request.relative_duration_us = 10_000_001;
     append_ultimate(&mut request, 0, 0);
-    // Ten stacks granted at t=0, each lasting 10s. The t=9s hit arrives at the
-    // ten-stack cap and must be discarded WITHOUT refreshing existing durations.
+    // The t=9s hit replaces one of the ten stacks granted at t=0.
     request.incoming_damage_events = vec![damage_at(9_000_000, 0, 100)];
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -201,11 +200,9 @@ fn hp_suit_cap_hit_does_not_refresh_durations() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    // Falsifier: independent expiry removes every stack at t=10s -> 0 stacks,
-    // effective Max HP back to the 1000 base. A refresh-at-cap model would keep
-    // the stacks alive past t=10s -> 10 stacks, effective Max HP 1400.
-    assert_eq!(stack_count(&report), 0);
-    assert_eq!(report["final_actor_states"][0]["hp_max"], 1000);
+    // At t=10s nine stacks expire. The replacement survives until t=19s.
+    assert_eq!(stack_count(&report), 1);
+    assert_eq!(report["final_actor_states"][0]["hp_max"], 1040);
     assert_eq!(report["final_actor_states"][0]["hp"], 900);
 }
 
@@ -251,7 +248,7 @@ fn hp_suit_ultimate_applies_before_same_time_damage() {
     // Both the Ultimate grant and the damage grant emit one trace event each.
     // CausalPriority orders the cast grant (BuffTickOrExpiry) before the
     // same-timestamp hit (HitDelivery): the first event already reports 10/10,
-    // so the damage grant arrived at a full cap and was discarded.
+    // so the damage grant arrived at a full cap with already fresh deadlines.
     let stack_events: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
@@ -292,10 +289,11 @@ fn hp_suit_stacks_expire_independently_after_ten_seconds() {
 }
 
 #[test]
-fn hp_suit_ultimate_grants_ten_stacks() {
+fn hp_suit_ultimate_grants_ten_fresh_stacks_over_existing_stacks() {
     let mut request = hp_suit_request();
-    request.relative_duration_us = 5_000_000;
-    append_ultimate(&mut request, 0, 0);
+    request.relative_duration_us = 10_000_001;
+    request.incoming_damage_events = vec![damage_at(0, 0, 10)];
+    append_ultimate(&mut request, 0, 1_000_000);
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -331,8 +329,8 @@ fn hp_suit_expiry_clamps_current_hp_to_base_max() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    // Independent oracle: at t=10s all stacks expire, effective Max HP falls
-    // 1400 -> 1000, and current HP 1100 is clamped to 1000.
+    // The nine original stacks expire first, clamping HP to 1040.
+    // The refreshed stack expires later, clamping HP again to 1000.
     assert_eq!(stack_count(&report), 0);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1000);
     assert_eq!(report["final_actor_states"][0]["hp"], 1000);
@@ -342,10 +340,14 @@ fn hp_suit_expiry_clamps_current_hp_to_base_max() {
         .iter()
         .filter(|event| event["event_kind"] == "max_hp_stack_expired")
         .collect();
-    assert_eq!(clamp_events.len(), 1);
-    assert_eq!(clamp_events[0]["data"]["hp_max_before"], 1400);
-    assert_eq!(clamp_events[0]["data"]["hp_max"], 1000);
-    assert_eq!(clamp_events[0]["data"]["reason"], "hp_clamped");
+    assert_eq!(clamp_events.len(), 2);
+    for (event, (max_before, max_after)) in
+        clamp_events.into_iter().zip([(1400, 1040), (1040, 1000)])
+    {
+        assert_eq!(event["data"]["hp_max_before"], max_before);
+        assert_eq!(event["data"]["hp_max"], max_after);
+        assert_eq!(event["data"]["reason"], "hp_clamped");
+    }
 }
 
 #[test]

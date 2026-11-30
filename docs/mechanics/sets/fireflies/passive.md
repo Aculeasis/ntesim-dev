@@ -23,6 +23,8 @@
 
 ## Combat procs and team interactions
 
+Delivered Anima hits that remove target HP feed the team listener for both native and research-declared actions. Every living wearer receives one self CRIT DMG stack per qualifying hit, including off-field wearers. The simulator models independent ten-second lifetimes and renews the earliest expiry on a qualifying hit at the cap. The child `Buff_Equipment_Nature2_4_1` serializes source aggregation and `RemoveSingleStackAndRefreshDuration`. How the game applies and refreshes this effect at the cap needs a runtime trace.
+
 - **Trigger & Activation Window**:
   - Evaluated on qualified combat events (hit delivery, reaction participation, skill activation, shield status).
   - Duration and ICD are enforced at discrete simulation timestamps.

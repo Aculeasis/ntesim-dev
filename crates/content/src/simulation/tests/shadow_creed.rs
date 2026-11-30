@@ -1,5 +1,48 @@
 use super::*;
 
+#[test]
+fn shadow_creed_uses_profiled_skill_finish_without_an_admission_grant() {
+    let mut req = super::chaos_clock::request(1);
+    req.relative_duration_us = 2_000_000;
+    req.actors[0].set_id = Some("set:Suit8".into());
+    req.actors[0].gear_procs = vec![GearProcConfig::ShadowCreedAtk {
+        atk_bonus: Ratio {
+            numerator: 1,
+            denominator: 4,
+        },
+        duration_us: 20_000_000,
+    }];
+    req.actions = vec![super::chaos_actions::make_action(
+        0,
+        0,
+        "GA_Chaos071_Skill",
+        "GE_Player_Chaos_Skill1_Damage",
+        0,
+        0,
+    )];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    let grants: Vec<_> = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "shadow_creed_atk")
+        .map(|event| event["time_us"].as_u64().unwrap())
+        .collect();
+    assert_eq!(grants, [1_054_994]);
+    assert!(
+        report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|hit| { hit["time_us"].as_u64().unwrap() < grants[0] })
+    );
+}
+
 fn cast(t: u64, actor: usize, skill: bool, delay: u64) -> GameActionCommand {
     GameActionCommand::InvokeAbility {
         timestamp_us: t,

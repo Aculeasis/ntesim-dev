@@ -10,7 +10,7 @@ export type BuffDuration =
   { kind: 'permanent' } | { kind: 'timed'; duration_us: number; expires_at_us: number };
 
 export type BuffRefreshPolicy =
-  | { policy: 'reset' | 'independent' | 'disallow' }
+  | { policy: 'reset' | 'independent' | 'independent_replace_earliest' | 'disallow' }
   | { policy: 'extend'; max_duration_us: number | null };
 
 export interface BuffCatalogEntry {

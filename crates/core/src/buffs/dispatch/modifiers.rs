@@ -160,7 +160,14 @@ pub enum RefreshPolicy {
     Reset,
     Extend { max_duration_us: Option<u64> },
     Independent,
+    IndependentReplaceEarliest,
     Disallow,
+}
+
+impl RefreshPolicy {
+    fn is_independent(&self) -> bool {
+        matches!(self, Self::Independent | Self::IndependentReplaceEarliest)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -216,6 +223,8 @@ impl BuffDefinition {
         if self.id.is_empty()
             || self.source.is_empty()
             || self.duration_us == Some(0)
+            || (self.refresh_policy == RefreshPolicy::IndependentReplaceEarliest
+                && self.duration_us.is_none())
             || self.max_stacks == 0
             || self.semantic_tags.iter().any(String::is_empty)
             || self.stat_modifiers.values().any(|r| r.denominator == 0)
@@ -320,8 +329,18 @@ impl BuffManager {
                     || (b.source == def.source && b.owner_actor == owner_actor))
         };
 
-        for buff in self.active_buffs.iter().filter(|b| same_key(b)) {
-            if buff.effective_stacks_at(now_us) == 0 {
+        let independent = def.refresh_policy.is_independent();
+        let replace_earliest = def.refresh_policy == RefreshPolicy::IndependentReplaceEarliest;
+        let mut independent_stacks = 0u32;
+        let mut earliest = None;
+        for (index, buff) in self
+            .active_buffs
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| same_key(b))
+        {
+            let stacks = buff.effective_stacks_at(now_us);
+            if stacks == 0 {
                 continue;
             }
             let old_duration = match buff.duration {
@@ -340,28 +359,36 @@ impl BuffManager {
             {
                 return Err(DispatchError::InvalidBuff(def.id.clone()));
             }
-        }
-
-        if def.refresh_policy == RefreshPolicy::Independent {
-            let stacks = self
-                .active_buffs
-                .iter()
-                .filter(|b| same_key(b) && b.effective_stacks_at(now_us) > 0)
-                .try_fold(0u32, |total, b| {
-                    total
-                        .checked_add(b.effective_stacks_at(now_us))
-                        .ok_or(DispatchError::ArithmeticOverflow)
-                })?;
-            if stacks >= def.max_stacks {
-                self.advance_time(now_us);
-                return Ok(());
+            if independent {
+                independent_stacks = independent_stacks
+                    .checked_add(stacks)
+                    .ok_or(DispatchError::ArithmeticOverflow)?;
+            }
+            if replace_earliest
+                && let BuffDuration::Timed { expires_at_us, .. } = buff.duration
+                && earliest.is_none_or(|candidate| (expires_at_us, index) < candidate)
+            {
+                earliest = Some((expires_at_us, index));
             }
         }
 
+        if independent_stacks >= def.max_stacks {
+            if let Some((_, index)) = earliest {
+                let buff = &mut self.active_buffs[index];
+                buff.duration = BuffDuration::Timed {
+                    duration_us: def.duration_us.expect("validated timed replacement"),
+                    expires_at_us: deadline.expect("validated timed replacement"),
+                };
+                buff.stat_modifiers = def.stat_modifiers;
+                buff.source = def.source;
+                buff.owner_actor = owner_actor;
+            }
+            self.advance_time(now_us);
+            return Ok(());
+        }
+
         let existing = self.active_buffs.iter().find(|b| {
-            same_key(b)
-                && b.effective_stacks_at(now_us) > 0
-                && b.refresh_policy != RefreshPolicy::Independent
+            same_key(b) && b.effective_stacks_at(now_us) > 0 && !b.refresh_policy.is_independent()
         });
 
         if let Some(buff) = existing {
@@ -423,7 +450,7 @@ impl BuffManager {
         let existing = self
             .active_buffs
             .iter_mut()
-            .find(|b| same_key(b) && b.refresh_policy != RefreshPolicy::Independent);
+            .find(|b| same_key(b) && !b.refresh_policy.is_independent());
 
         if let Some(buff) = existing {
             match &def.refresh_policy {
@@ -469,7 +496,9 @@ impl BuffManager {
                     buff.source = def.source;
                     buff.owner_actor = owner_actor;
                 }
-                RefreshPolicy::Independent => unreachable!(),
+                RefreshPolicy::Independent | RefreshPolicy::IndependentReplaceEarliest => {
+                    unreachable!()
+                }
             }
         } else {
             let duration = match deadline {

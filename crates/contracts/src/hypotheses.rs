@@ -1243,11 +1243,11 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "fireflies.solo_proc_v2",
-        description: "Four matching equipped module shapes activate Fireflies; selected scalar is fractional CRIT damage, stack count is integral, and CD is per-stack seconds. Solo Anima deliveries to declared all-in-range dummies count as nearby team damage. Stacks expire independently before equal-time hits; capped hits do not refresh. Native trigger and refresh semantics remain unresolved.",
+        description: "Four matching equipped module shapes activate Fireflies; selected scalar is fractional CRIT damage, stack count is integral, and CD is per-stack seconds. Solo Anima deliveries to declared all-in-range dummies count as nearby team damage. Stacks expire independently before equal-time hits. A hit at the cap replaces the stack due to expire first. Native trigger and refresh semantics remain unresolved.",
     },
     Hypothesis {
         id: "fireflies.team_anima_hit_v1",
-        description: "A connected, nonzero elemental Anima packet from any living team member grants one independent Fireflies CRIT DMG stack to each living team member wearing Fireflies, including off-field wearers. A wearer does not grant an extra stack merely for being the source; each wearer receives exactly one stack per packet.",
+        description: "A delivered elemental Anima hit that removes target HP grants one independent Fireflies CRIT DMG stack to each living wearer, including off-field teammates. The living source can also be a wearer and receives at most one application per hit. At the cap the stack due to expire first gets a new full lifetime.",
     },
     Hypothesis {
         id: "gear.cast_buff_before_hits_v1",
@@ -1655,11 +1655,11 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "sets.crimson_v1",
-        description: "Crimson: Twin Butterflies binds Incantation_4_1/4_2/4_3 to the four-piece description (.06/6/10). Each connected delivered wearer hit grants one independent self ATK stack before same-time queued hits, including multi-packet inputs. The cap discards new applications without refreshing existing stacks. Each stack expires independently on world time, before equal-time hits; switching preserves stacks and allies cannot grant or receive them. The native trigger is AsyncTaskCharacterAttacked with an element check the frozen evidence does not fully resolve; hit-granted stacks are a tested hypothesis. Trigger timing and cap behavior are tested hypotheses; set count declares matching native geometry. Global release availability remains unverified in the frozen catalog.",
+        description: "Crimson: Twin Butterflies binds Incantation_4_1/4_2/4_3 to the four-piece description (.06/6/10). Each delivered Incantation hit that removes target HP grants one self ATK stack to each living wearer, including off-field teammates. The triggering hit settles before its stack. Stacks expire independently on world time before equal-time hits. An application at the cap renews only the earliest expiry. Native callback coverage and effective stack refresh rules remain unverified.",
     },
     Hypothesis {
         id: "sets.hp_suit_v1",
-        description: "Suit10 grants its frozen +4% Max HP per stack on positive settled HP loss and ten stacks on admitted Ultimate cast. Each stack lasts ten seconds and expires independently; the cap discards new applications without refreshing existing stacks. Per EQUIPMENT_CONTRACT.md set packs use the additive pack interpreter: static HPMaxUp (2pc +10%) and dynamic stack bonuses sum in one pool, effective = base * (1 + static + dynamic), rounded once to nearest integer; current HP is unchanged on grant and clamped to the effective max on expiry. Damage grants apply after HP settlement; Ultimate grants apply before same-time hits. Trigger timing, cap behavior and the HP settlement are tested hypotheses; set count declares matching native geometry. Global release availability remains unverified in the frozen catalog.",
+        description: "Suit10 grants its frozen +4% Max HP per stack on positive settled HP loss and ten stacks on admitted Ultimate cast. Each stack lasts ten seconds and expires independently. At the cap a damage trigger renews the earliest expiry. Ultimate grants ten stacks with fresh lifetimes. Per EQUIPMENT_CONTRACT.md set packs use the additive pack interpreter: static HPMaxUp (2pc +10%) and dynamic stack bonuses sum in one pool, effective = base * (1 + static + dynamic), rounded once to nearest integer; current HP is unchanged on grant and clamped to the effective max on expiry. Damage grants apply after HP settlement; Ultimate grants apply before same-time hits. Trigger timing, cap behavior and the HP settlement are tested hypotheses; set count declares matching native geometry. Global release availability remains unverified in the frozen catalog.",
     },
     Hypothesis {
         id: "sets.lost_radiance_v1",
@@ -1667,11 +1667,11 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "sets.quiet_manor_v1",
-        description: "Quiet Manor binds Psychically_4/CD/stack to the four-piece description (.12/6/3). Each successfully admitted wearer Normal Attack input grants one independent self Mental damage stack before same-time delivered hits, including inputs with multiple hits or no living target. The cap discards new applications without refreshing existing stacks. Each stack expires independently on world time, before equal-time hits; switching preserves stacks and allies cannot grant or receive them. Trigger timing and cap behavior are tested hypotheses; set count declares matching native geometry. Global release availability remains unverified in the frozen catalog.",
+        description: "Quiet Manor binds Psychically_4/CD/stack to the four-piece description (.12/6/3). Its carrier triggers after hit with the native IsUsingMelee condition. The modeled first HP-removing hit of each wearer Normal Attack grants a self Mental damage stack after settlement. Stacks expire independently on world time before equal-time hits. An application at the cap renews only the earliest expiry. Native qualification of alternate attacks and effective stack refresh remain unverified.",
     },
     Hypothesis {
         id: "sets.shadow_creed_v1",
-        description: "Shadow Creed binds Attack2_4_AtkUp/CD to the current four-piece description (.25/20), instead of conflicting Attack_4/CD (.35/10), as a description-matched hypothesis. It uses the selected ratio as a self base-ATK percentage. Successful Skill admission refreshes one nonstacking effect before its delivered hits; switching preserves it until world-time expiry. Set count declares matching geometry; native parameter-caller and clock applicability remain hypotheses. Global release availability remains unverified in the frozen catalog.",
+        description: "Shadow Creed binds Attack2_4_AtkUp/CD to the live ATK zone (.25/20). The wearer refreshes one nonstacking world-time window on Skill REALFINISH where the execution profile supplies that event. Profiles without that event use successful Skill admission as a timing approximation.",
     },
     Hypothesis {
         id: "shinku.aoe_all_in_range_dummy_v1",
@@ -2055,7 +2055,7 @@ static HYPOTHESES: [Hypothesis; 468] = [
     },
     Hypothesis {
         id: "sets.street_boxer_v2",
-        description: "Equipped Street Boxer four-piece adds the frozen baseline crit ratio once in its wearer's additive crit-rate zone. Any qualified team Esper Cycle producing Stain or Remora gives each living equipped wearer a self-only twenty-second nonstacking window, including off-field wearers who are neither pair participant nor reaction owner. Reapplication resets expiry; field exit preserves the world-clock deadline. The window's frozen Lakshana_4_2 crit ratio replaces Lakshana_4_1, never adds to it, and expiry restores the baseline. Both frozen ratios equal fourteen percent; the causal window and native parameter receipts remain explicit despite unchanged current damage. Other reactions and ordinary/unqualified swaps do not refresh it; nonwearers get no bonus. All team equipment effects are prepared atomically before publication. This supersedes v1's unconditional-only scope; native dispatch/capture and clock fidelity remain unverified.",
+        description: "Equipped Street Boxer four-piece adds fourteen points of crit rate to the wearer from Lakshana_4_1. A qualified team Esper Cycle producing Stain or Remora triggers a self-only twenty-second window for each living wearer, including off-field teammates outside the triggering pair. Lakshana_4_2 adds another fourteen points during the window, for twenty-eight total. Further qualifying reactions refresh the same window on world time, and expiry removes only the temporary bonus. Native dispatch and clock fidelity remain unverified.",
     },
     Hypothesis {
         id: "character.zankou.crimson_reverie_v1",

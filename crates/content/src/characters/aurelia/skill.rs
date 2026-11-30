@@ -226,40 +226,5 @@ pub(crate) fn handle_skill_finish(
         )?;
     }
 
-    // Shadow Creed 4pc at Skill REALFINISH
-    if ctx
-        .request
-        .model_assumptions
-        .contains_key(HypothesisId::AureliaShadowCreedSkillFinishV1.as_str())
-    {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            HypothesisId::AureliaShadowCreedSkillFinishV1,
-        )?;
-        for proc in &config.gear_procs {
-            if let crate::simulation::GearProcConfig::ShadowCreedAtk {
-                atk_bonus,
-                duration_us,
-            } = proc
-            {
-                let atk_percent = crate::simulation::ExactFraction::from_ratio(*atk_bonus)?;
-                crate::simulation::state::apply_timed_buff(
-                    &mut ctx.state.buffs,
-                    crate::simulation::state::TimedBuffDeclaration::reset(
-                        "shadow_creed.atk",
-                        &config.character_id,
-                        ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
-                        *duration_us,
-                        ntesim_core::buffs::dispatch::BuffStackingScope::PerSource,
-                        std::collections::BTreeMap::from([("atk_percent".into(), atk_percent)]),
-                    ),
-                    actor_index,
-                    ctx.state.mode_clock.relative_us(),
-                )?;
-            }
-        }
-    }
-
-    Ok(())
+    crate::sets::shadow_creed::on_skill_finish(ctx, actor_index)
 }

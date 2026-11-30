@@ -204,12 +204,21 @@ impl PreparedExecution {
         self.process_events_to(request, limits, packets, &[], &[], Some(deadline_us))?;
         if self.success && !self.all_targets_defeated() {
             let deadline_us = deadline_us.min(self.stop_deadline(request)?);
-            self.advance_clock(request, deadline_us)?;
-            if let Some(stamina) = &mut self.state.combat_stamina {
-                stamina.advance(deadline_us)?;
-            }
-            self.state.expire_buffs(&mut self.trace);
+            self.advance_idle(request, deadline_us)?;
         }
+        Ok(())
+    }
+
+    pub(super) fn advance_idle(
+        &mut self,
+        request: &GameScenarioRequest,
+        time_us: u64,
+    ) -> Result<(), String> {
+        self.advance_clock(request, time_us)?;
+        if let Some(stamina) = &mut self.state.combat_stamina {
+            stamina.advance(time_us)?;
+        }
+        self.state.expire_buffs(&mut self.trace);
         Ok(())
     }
 
@@ -246,6 +255,18 @@ impl PreparedExecution {
             }
             let event = self.queue.pop().expect("in-horizon event");
             if (self.events_processed as u64) >= limits.max_events {
+                // Live source can advance across an empty gap before enqueuing
+                // the first admission that exceeds the budget.
+                if let Some(halt) = &request.source_halt
+                    && matches!(
+                        halt.kind,
+                        crate::simulation::GameSourceHaltKind::EventLimit { .. }
+                    )
+                    && halt.time_us > self.state.current_time_us
+                    && halt.time_us <= event.time_us
+                {
+                    self.advance_idle(request, halt.time_us)?;
+                }
                 self.limit_reached = Some(crate::simulation::GameExecutionLimit::EventCount {
                     limit: limits.max_events,
                 });

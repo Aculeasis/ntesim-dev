@@ -23,13 +23,6 @@ pub(crate) fn compile(
     {
         return Err("Street Boxer crit-bonus units are unsupported".into());
     }
-    if baseline_in_stats
-        && receipt(&parameters["Lakshana_4_2"]["selected"])?
-            .try_cmp(receipt(&parameters["Lakshana_4_1"]["selected"])?)?
-            .is_lt()
-    {
-        return Err("Street Boxer compiled powered replacement must be >= baseline".into());
-    }
     Ok((
         GearProcConfig::StreetBoxerCrit {
             crit_rate_bonus: crit,

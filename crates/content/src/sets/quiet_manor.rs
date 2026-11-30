@@ -1,10 +1,12 @@
 use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
+use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::InputActionRole;
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, RefreshPolicy};
+use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
 pub(crate) mod projection;
@@ -19,32 +21,39 @@ pub(crate) struct StackGrant {
     pub(crate) max_stacks: u32,
 }
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if ctx.action_metadata.input_role != Some(InputActionRole::Normal)
+        || ctx
+            .packet_metadata
+            .is_some_and(|packet| !packet.packet_kind.is_standard())
+    {
+        return Ok(());
+    }
     for proc in &ctx.config.gear_procs {
         if let GearProcConfig::QuietManorMental {
             mental_bonus_per_stack,
             duration_us,
             max_stacks,
         } = proc
+            && ctx
+                .actor
+                .equipment
+                .quiet_manor_attacks
+                .insert(ctx.command_index)
         {
             ctx.record_hypothesis(HYPOTHESIS_ID)?;
-            if ctx.action_metadata.input_role == Some(InputActionRole::Normal) {
-                crate::runtime_api::increment_sequence(ctx.sequence)?;
-                ctx.queue
-                    .push(crate::simulation::events::ScheduledGameEvent {
-                        time_us: ctx.time_us,
-                        priority: ntesim_core::execution::CausalPriority::BuffTickOrExpiry,
-                        seq: *ctx.sequence,
-                        data: crate::simulation::events::GameEventData::Content(
-                            ContentEvent::QuietManorMentalStack(StackGrant {
-                                actor_index: ctx.actor_index,
-                                mental_bonus_per_stack: *mental_bonus_per_stack,
-                                duration_us: *duration_us,
-                                max_stacks: *max_stacks,
-                            }),
-                        ),
-                    });
-            }
+            crate::runtime_api::increment_sequence(ctx.sequence)?;
+            ctx.queue.push(ScheduledGameEvent {
+                time_us: ctx.time_us,
+                priority: CausalPriority::ProcCallback,
+                seq: *ctx.sequence,
+                data: GameEventData::Content(ContentEvent::QuietManorMentalStack(StackGrant {
+                    actor_index: ctx.actor_index,
+                    mental_bonus_per_stack: *mental_bonus_per_stack,
+                    duration_us: *duration_us,
+                    max_stacks: *max_stacks,
+                })),
+            });
         }
     }
     Ok(())
@@ -67,7 +76,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         BuffStackingScope::PerSource,
         std::collections::BTreeMap::from([("mental_damage_bonus".into(), bonus)]),
     );
-    declaration.refresh_policy = RefreshPolicy::Independent;
+    declaration.refresh_policy = RefreshPolicy::IndependentReplaceEarliest;
     declaration.max_stacks = max_stacks;
     state.apply_buff(actor_index, declaration)?;
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
@@ -96,7 +105,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         .sum();
     ctx.trace.push(GameEventReceipt {
         time_us: state.current_time_us,
-        phase: "BuffTickOrExpiry".into(),
+        phase: "ProcCallback".into(),
         event_kind: "quiet_manor_mental_stack".into(),
         active_actor: state.active_actor_index,
         hit_index: None,
@@ -147,7 +156,8 @@ pub(crate) fn validate_deadline(
 ) -> Result<(), String> {
     if ctx.action.input_role == Some(InputActionRole::Normal) {
         ctx.time_us
-            .checked_add(*duration_us)
+            .checked_add(ctx.hit_delay_us)
+            .and_then(|hit_time| hit_time.checked_add(*duration_us))
             .ok_or_else(|| format!("action {} Quiet Manor deadline overflow", ctx.action_index))?;
     }
     Ok(())

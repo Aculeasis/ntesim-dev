@@ -19,6 +19,8 @@
 
 ## Combat procs and team interactions
 
+`Buff_Equipment_Atk_4` applies the timed child on `BUFF_EVENT_SKILL_REALFINISH`. Its child contributes `Attack2_4_AtkUp=.25` for `Attack2_4_CD=20` seconds. Aurelia's Skill and the profiled Akane, Chaos and Elyms Skills use their existing finish callbacks. Other skill paths approximate the trigger at successful admission until their finish events are modeled. The buff belongs to the wearer and reapplication refreshes one window.
+
 - **Trigger & Activation Window**:
   - Evaluated on qualified combat events (hit delivery, reaction participation, skill activation, shield status).
   - Duration and ICD are enforced at discrete simulation timestamps.

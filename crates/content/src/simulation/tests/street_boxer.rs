@@ -105,11 +105,11 @@ fn street_boxer_team_stain_and_remora_refresh_living_off_field_wearers_only() {
         assert_eq!(
             hit["crit_rate"],
             if other == "character:1052" {
-                json!("37/50")
+                json!("22/25")
             } else {
-                json!("16/25")
+                json!("39/50")
             },
-            "the set's14% replaces14%; enhanced Remora independently adds10% on its target"
+            "the set adds 28%; enhanced Remora independently adds 10% on its target"
         );
         assert_eq!(
             report["trace"]
@@ -124,24 +124,8 @@ fn street_boxer_team_stain_and_remora_refresh_living_off_field_wearers_only() {
 }
 
 #[test]
-fn street_boxer_powered_replacement_and_exact_expiry_are_observable_with_distinct_test_values() {
+fn street_boxer_adds_the_frozen_powered_bonus_until_exact_expiry() {
     let mut req = reaction_fixture("character:1042", &[22_999_999, 23_000_000]);
-    for actor in &mut req.actors {
-        for proc in &mut actor.gear_procs {
-            if let crate::simulation::GearProcConfig::StreetBoxerCrit {
-                powered_crit_rate_bonus,
-                ..
-            } = proc
-            {
-                // A research-only distinct value discriminates the branch even
-                // though both actual frozen source curves currently equal .14.
-                *powered_crit_rate_bonus = crate::formula::Ratio {
-                    numerator: 7,
-                    denominator: 25,
-                };
-            }
-        }
-    }
     let report = run(&req);
     assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("39/50"));
     assert_eq!(report["hit_receipts"][1]["crit_rate"], json!("16/25"));
@@ -166,35 +150,25 @@ fn street_boxer_powered_replacement_and_exact_expiry_are_observable_with_distinc
 }
 
 #[test]
-fn street_boxer_compiled_baseline_and_legacy_request_keep_identical_replacement_and_expiry() {
-    for baked in [false, true] {
-        let mut req = reaction_fixture("character:1042", &[22_999_999, 23_000_000]);
-        for actor in &mut req.actors {
-            for proc in &mut actor.gear_procs {
-                if let GearProcConfig::StreetBoxerCrit {
-                    powered_crit_rate_bonus,
-                    baseline_in_stats,
-                    ..
-                } = proc
-                {
-                    *powered_crit_rate_bonus = Ratio {
-                        numerator: 7,
-                        denominator: 25,
-                    };
-                    *baseline_in_stats = baked;
-                    if baked {
-                        actor.static_stats.crit_rate = Ratio {
-                            numerator: 16,
-                            denominator: 25,
-                        };
-                    }
-                }
+fn street_boxer_compiled_baseline_is_only_counted_once_during_the_window() {
+    let mut req = reaction_fixture("character:1042", &[22_999_999, 23_000_000]);
+    for actor in &mut req.actors {
+        for proc in &mut actor.gear_procs {
+            if let GearProcConfig::StreetBoxerCrit {
+                baseline_in_stats, ..
+            } = proc
+            {
+                *baseline_in_stats = true;
+                actor.static_stats.crit_rate = Ratio {
+                    numerator: 16,
+                    denominator: 25,
+                };
             }
         }
-        let report = run(&req);
-        assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("39/50"));
-        assert_eq!(report["hit_receipts"][1]["crit_rate"], json!("16/25"));
     }
+    let report = run(&req);
+    assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("39/50"));
+    assert_eq!(report["hit_receipts"][1]["crit_rate"], json!("16/25"));
 }
 
 #[test]

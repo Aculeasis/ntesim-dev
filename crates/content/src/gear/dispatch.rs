@@ -4,17 +4,20 @@ use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 
 pub(crate) fn needs_successful_skill_finish(config: &crate::simulation::GameActorConfig) -> bool {
-    config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::GoldWool { .. }))
+    config.gear_procs.iter().any(|proc| {
+        matches!(
+            proc,
+            GearProcConfig::GoldWool { .. } | GearProcConfig::ShadowCreedAtk { .. }
+        )
+    })
 }
 
 pub(crate) fn on_successful_skill_finish(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     owner: usize,
 ) -> Result<(), String> {
-    crate::weapons::gold_wool::on_skill_finish(ctx, owner)
+    crate::weapons::gold_wool::on_skill_finish(ctx, owner)?;
+    crate::sets::shadow_creed::on_skill_finish(ctx, owner)
 }
 
 pub(crate) fn on_switch(
@@ -119,7 +122,6 @@ pub(crate) fn schedule_cast_buff(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    crate::sets::quiet_manor::on_cast(ctx)?;
     crate::sets::hp_suit::on_cast(ctx)?;
     crate::weapons::be_happy::on_cast(ctx)?;
     crate::weapons::nakupeda::on_cast(ctx)?;
@@ -266,14 +268,14 @@ pub(crate) fn on_hit(
     crate::weapons::nest_bird::on_hit(ctx, target_index)?;
     crate::weapons::yaodao::on_hit(ctx)?;
     crate::registry::weapon_passive_on_hit("", ctx, critical)?;
-    crate::registry::set_effect_on_hit("", ctx, critical)?;
-    crate::sets::crimson::on_hit(ctx)
+    crate::registry::set_effect_on_hit("", ctx, critical)
 }
 
 pub(crate) fn on_hp_loss_hit(
     ctx: &mut CastContext<'_>,
     packet_group_id: Option<&str>,
 ) -> Result<(), String> {
+    crate::sets::quiet_manor::on_hit(ctx)?;
     crate::weapons::far_side_moon::on_hp_loss_hit(ctx)?;
     crate::weapons::gold_record::on_hit(ctx)?;
     crate::weapons::echoes_on_hold::on_hp_loss_hit(ctx, packet_group_id)
@@ -308,10 +310,6 @@ pub(crate) fn validate_hit_delivery(
     crate::weapons::yaodao::validate_trigger_assumption(request, config, metadata)
 }
 
-pub(crate) fn on_research_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    crate::sets::fireflies::hit::on_research_hit(ctx)
-}
-
 pub(crate) fn on_team_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor_index: usize,
@@ -319,6 +317,13 @@ pub(crate) fn on_team_hit(
     callback_time_us: u64,
     execution_assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
+    crate::sets::crimson::on_team_hit(
+        ctx,
+        actor_index,
+        packet,
+        callback_time_us,
+        execution_assumptions,
+    )?;
     crate::sets::fireflies::hit::on_team_hit(
         ctx,
         actor_index,

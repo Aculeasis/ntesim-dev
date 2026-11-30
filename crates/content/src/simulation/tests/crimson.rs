@@ -24,7 +24,8 @@ fn crimson_request(hit_count: usize, spacing_us: u64) -> GameScenarioRequest {
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
     let action = req.actions[0].clone();
-    let metadata = req.action_metadata[&0].clone();
+    let mut metadata = req.action_metadata[&0].clone();
+    metadata.damage_type_ex = Some("EExecutionDamageTypeEX::DAMAGE_TYPE_INCANTATION".into());
     req.actions.clear();
     req.action_metadata.clear();
     for i in 0..hit_count {
@@ -149,7 +150,7 @@ fn crimson_caps_at_six_stacks() {
         hit_damages(&report),
         vec![1000, 1069, 1138, 1207, 1276, 1345, 1414, 1414]
     );
-    // apply() pushes a trace event even for grants discarded at the cap.
+    // Each proc reports the stack count, including replacements at the cap.
     assert_eq!(stack_events(&report), 8);
 }
 
@@ -242,11 +243,10 @@ fn crimson_rejects_wrong_set_and_zero_duration() {
 }
 
 #[test]
-fn crimson_discards_at_cap_without_refresh() {
+fn crimson_replaces_earliest_at_cap() {
     // 10 hits at 1s spacing; horizon 14.5s. Grants 0s..5s fill the cap;
-    // grants 6s..9s are discarded. Under discard-at-cap only the 5s grant
-    // survives (expires at 15s). Refresh-at-cap would give 6 stacks;
-    // evict-oldest would give 5.
+    // grants 6s..9s replace grants 0s..3s. By 14.5s grant 4s has expired
+    // and grants 5s..9s remain, each with its own deadline.
     let mut req = crimson_request(10, 1_000_000);
     req.relative_duration_us = 14_500_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -255,16 +255,16 @@ fn crimson_discards_at_cap_without_refresh() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(stack_count(&report), 1);
-    assert_eq!(total_atk_percent(&report), (3, 50));
+    assert_eq!(stack_count(&report), 5);
+    assert_eq!(total_atk_percent(&report), (3, 10));
 }
 
 #[test]
-fn crimson_switch_preserves_stacks_and_keeps_self_recipient() {
-    // Evidence: "Effect remains active when the character is off-field"
-    // and BuffRecipient::SelfActor in apply().
+fn crimson_only_incantation_damage_grants_stacks_to_the_off_field_wearer() {
     let mut req = crimson_request(2, 1_000_000);
     req.relative_duration_us = 5_000_000;
+    req.action_metadata.get_mut(&1).unwrap().damage_type_ex =
+        Some("EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE".into());
     let mut ally = req.actors[0].clone();
     ally.slot = 1;
     ally.character_id = "character:1019".into();
@@ -280,9 +280,6 @@ fn crimson_switch_preserves_stacks_and_keeps_self_recipient() {
         *timestamp_us = 3_000_000;
         *actor_index = 1;
     }
-    req.actions.push(ally_hit);
-    req.action_metadata
-        .insert(3, req.action_metadata[&0].clone());
     // The switch must sort before the ally hit: actions are timestamp-ordered.
     req.actions.insert(
         2,
@@ -292,16 +289,25 @@ fn crimson_switch_preserves_stacks_and_keeps_self_recipient() {
             cooldown_us: 0,
         },
     );
+    req.actions.push(ally_hit.clone());
+    req.action_metadata
+        .insert(3, req.action_metadata[&0].clone());
+    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut ally_hit {
+        *timestamp_us = 4_000_000;
+    }
+    req.actions.push(ally_hit);
+    req.action_metadata
+        .insert(4, req.action_metadata[&1].clone());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    // Stacks granted by the wearer survive the switch off-field.
+    // Only the first wearer hit and first teammate hit deal Incantation damage.
     assert_eq!(owner_stack_count(&report, 0), 2);
-    // The ally cannot grant or receive: no stacks owned by actor 1, and the
-    // ally hit at 3s is unbuffed.
+    assert_eq!(stack_events(&report), 2);
+    // The ally supplies damage but receives no ATK from the wearer's set.
     assert_eq!(owner_stack_count(&report, 1), 0);
     let ally_damage = report["hit_receipts"]
         .as_array()

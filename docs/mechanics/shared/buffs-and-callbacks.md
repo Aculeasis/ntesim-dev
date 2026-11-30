@@ -29,9 +29,10 @@ When a buff is re-applied while an instance is already active:
 
 - `RefreshPolicy::Reset`: increments stacks up to `max_stacks` and resets the timer to `now_us + duration_us`.
 - `RefreshPolicy::Extend { max_duration_us }`: increments stacks and extends `expires_at_us` by `duration_us`, capped by optional `now_us + max_duration_us`.
-- `RefreshPolicy::Independent`: maintains independent stack timers.
+- `RefreshPolicy::Independent`: maintains independent stack timers and discards applications at the cap.
+- `RefreshPolicy::IndependentReplaceEarliest`: maintains independent timed stacks. At the cap it renews the earliest expiry with the new duration and modifier values. A tie selects the first matching instance.
 
-Each independent stack retains its own expiry; a capped application does not refresh existing stacks. One-by-one decay advances from the scheduled expiry, rather than the caller's polling timestamp, and settles all elapsed expiries in a sparse time advance.
+One-by-one decay advances from the scheduled expiry and settles all elapsed expiries in a sparse time advance.
 
 - `RefreshPolicy::Disallow`: denies re-application or timer extension while active.
 

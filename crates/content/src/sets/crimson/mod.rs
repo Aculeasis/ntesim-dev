@@ -1,7 +1,8 @@
 use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
-use crate::runtime_api::{CallbackContext, CastContext};
+use crate::runtime_api::CallbackContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+use crate::simulation::metadata::{DamageElement, PacketMetadata};
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, RefreshPolicy};
@@ -23,22 +24,44 @@ pub(crate) struct StackGrant {
     pub(crate) max_stacks: u32,
 }
 
-pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    for proc in &ctx.config.gear_procs {
-        if let GearProcConfig::CrimsonAtk {
-            atk_bonus_per_stack,
-            duration_us,
-            max_stacks,
-        } = proc
-        {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
+pub(crate) fn on_team_hit(
+    ctx: &mut CallbackContext<'_>,
+    source_actor_index: usize,
+    packet: &PacketMetadata,
+    time_us: u64,
+    execution_assumptions: &mut std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    if packet.damage_kind != ntesim_core::combat::DamageKind::Elemental
+        || packet.element != Some(DamageElement::Incantation)
+        || ctx.state.actors[source_actor_index].hp == 0
+    {
+        return Ok(());
+    }
+    for (actor_index, config) in ctx.request.actors.iter().enumerate() {
+        if ctx.state.actors[actor_index].hp == 0 {
+            continue;
+        }
+        for proc in &config.gear_procs {
+            let GearProcConfig::CrimsonAtk {
+                atk_bonus_per_stack,
+                duration_us,
+                max_stacks,
+            } = proc
+            else {
+                continue;
+            };
+            crate::runtime_api::record_hypothesis_id(
+                ctx.request,
+                execution_assumptions,
+                HYPOTHESIS_ID,
+            )?;
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
-                time_us: ctx.time_us,
+                time_us,
                 priority: CausalPriority::ProcCallback,
                 seq: *ctx.sequence,
                 data: GameEventData::Content(ContentEvent::CrimsonAtkStack(StackGrant {
-                    actor_index: ctx.actor_index,
+                    actor_index,
                     atk_bonus_per_stack: *atk_bonus_per_stack,
                     duration_us: *duration_us,
                     max_stacks: *max_stacks,
@@ -66,7 +89,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         BuffStackingScope::PerSource,
         std::collections::BTreeMap::from([(ATK_BONUS_KEY.into(), bonus)]),
     );
-    declaration.refresh_policy = RefreshPolicy::Independent;
+    declaration.refresh_policy = RefreshPolicy::IndependentReplaceEarliest;
     declaration.max_stacks = max_stacks;
     state.apply_buff(actor_index, declaration)?;
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);

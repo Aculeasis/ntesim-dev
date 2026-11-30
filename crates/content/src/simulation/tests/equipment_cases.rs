@@ -4,7 +4,7 @@ mod action_triggered_gear_proc_and_transition_deadlines_reject_overflow;
 mod aurelia_kit;
 mod baicang_kit;
 mod blackbird_kit;
-mod capped_stack_does_not_refresh_and_pending_expiry_retains_exact_state;
+mod capped_stack_refresh_preserves_pending_expiry;
 mod chaos_kit;
 mod chiz_kit;
 mod configured_fireflies_amount_cap_and_exact_expiry_are_honored;

@@ -183,7 +183,7 @@ pub const SETS: &[SetDefinition] = &[
                 threshold: 4,
                 modifier: None,
                 buff: Some(SetBuff::Unbound),
-                description: "Legendary (4): Increases Crit Chance by 14%. Team triggering Remora or Stain increases the bonus to 14% for 20s.",
+                description: "Legendary (4): Increases Crit Chance by 14%. After the team triggers Remora or Stain, increases Crit Chance by an extra 14% for 20s.",
             },
         ],
     },

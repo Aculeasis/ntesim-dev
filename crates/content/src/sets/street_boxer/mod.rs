@@ -9,24 +9,20 @@ pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsStreetBoxerV2;
 const POWERED_MODIFIER: &str = "street_boxer.crit_rate";
 
 pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    let mut total = ExactFraction::new(0, 1)?;
+    let mut total = ExactFraction::from_ratio(
+        ctx.buff_stats
+            .get(POWERED_MODIFIER)
+            .copied()
+            .unwrap_or_else(ntesim_core::formula::Ratio::zero),
+    )?;
     for proc in &ctx.config.gear_procs {
         if let GearProcConfig::StreetBoxerCrit {
             crit_rate_bonus,
-            baseline_in_stats,
+            baseline_in_stats: false,
             ..
         } = proc
         {
-            let bonus = ctx
-                .buff_stats
-                .get(POWERED_MODIFIER)
-                .copied()
-                .unwrap_or(*crit_rate_bonus);
-            let mut applied = ExactFraction::from_ratio(bonus)?;
-            if *baseline_in_stats {
-                applied = applied.sub(ExactFraction::from_ratio(*crit_rate_bonus)?)?;
-            }
-            total = total.add(applied)?;
+            total = total.add(ExactFraction::from_ratio(*crit_rate_bonus)?)?;
         }
     }
     Ok(total)
@@ -101,19 +97,13 @@ pub(crate) fn validate_config(
     if *duration_us == 0 {
         return Err("Street Boxer requires positive reaction duration".into());
     }
-    if *baseline_in_stats {
-        let base = ExactFraction::from_ratio(*crit_rate_bonus)?;
-        if ExactFraction::from_ratio(*powered_crit_rate_bonus)?
-            .try_cmp(base)
+    if *baseline_in_stats
+        && ExactFraction::from_ratio(ctx.actor.static_stats.crit_rate)?
+            .try_cmp(ExactFraction::from_ratio(*crit_rate_bonus)?)
             .map_err(String::from)?
             .is_lt()
-            || ExactFraction::from_ratio(ctx.actor.static_stats.crit_rate)?
-                .try_cmp(base)
-                .map_err(String::from)?
-                .is_lt()
-        {
-            return Err("Street Boxer compiled baseline requires sufficient static CR and a powered replacement >= baseline".into());
-        }
+    {
+        return Err("Street Boxer compiled baseline requires sufficient static CR".into());
     }
     Ok(crate::gear::validation::ProcValidation {
         kind: "street_boxer",

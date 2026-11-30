@@ -43,7 +43,7 @@ fn fixture(timeline: &[(u64, bool)]) -> GameScenarioRequest {
 }
 
 #[test]
-fn quiet_manor_independent_expiry_discards_applications_at_cap() {
+fn quiet_manor_independent_expiry_after_replacement_at_cap() {
     let req = fixture(&[
         (0, true),
         (1_000_000, true),
@@ -66,7 +66,7 @@ fn quiet_manor_independent_expiry_discards_applications_at_cap() {
         hits.iter()
             .map(|hit| hit["non_crit_damage"].clone())
             .collect::<Vec<_>>(),
-        [1220, 1340, 1460, 1460, 1460, 1340, 1220, 1100, 1220]
+        [1100, 1220, 1340, 1460, 1460, 1460, 1340, 1220, 1100]
             .map(|n| json!(format!("{}/{}", n, 1)))
     );
     assert_eq!(
@@ -130,12 +130,9 @@ fn quiet_manor_off_field_mental_uses_source_stacks_and_live_expiry() {
 }
 
 #[test]
-fn quiet_manor_cap_discards_grant_without_refreshing_deadlines() {
-    // Focused falsifier for the discard-at-cap hypothesis (sets.quiet_manor_v1):
-    // grants at 0/1/2s are admitted (deadlines 6/7/8s), the 3s grant hits the cap
-    // of 3 and must be discarded WITHOUT refreshing existing deadlines.
-    // If the 4th input refreshed, the 6.0s probe would see three live stacks and
-    // deal 1460 instead of 1340.
+fn quiet_manor_cap_refreshes_only_earliest_deadline() {
+    // Grants at 0/1/2s expire at 6/7/8s. The 3s grant replaces the 6s
+    // deadline with 9s, while the other two deadlines stay at 7s and 8s.
     let req = fixture(&[
         (0, true),
         (1_000_000, true),
@@ -151,15 +148,14 @@ fn quiet_manor_cap_discards_grant_without_refreshing_deadlines() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     // Independent oracles, B = 1000, static Mental 1/10, live stack 3/25:
-    // t=0: 1 stack -> 1220; t=1: 2 -> 1340; t=2: 3 -> 1460; t=3: 3 (cap) -> 1460;
-    // t=6.0: grant@0 expired before equal-time hits -> 2 stacks -> 1340;
-    // t=7.0: grants@0,1 expired -> 1 stack -> 1220.
+    // Hits at t=0/1/2 see 0/1/2 stacks. The t=3 hit sees 3 (cap) -> 1460.
+    // t=6 still sees three stacks. The t=7 hit sees two stacks after expiry.
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
         hits.iter()
             .map(|hit| hit["non_crit_damage"].clone())
             .collect::<Vec<_>>(),
-        [1220, 1340, 1460, 1460, 1340, 1220].map(|n| json!(format!("{}/{}", n, 1)))
+        [1100, 1220, 1340, 1460, 1460, 1340].map(|n| json!(format!("{}/{}", n, 1)))
     );
     assert_eq!(
         report["resolved_model_assumptions"][crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()],
@@ -179,8 +175,6 @@ fn quiet_manor_cap_discards_grant_without_refreshing_deadlines() {
             .collect::<Vec<_>>(),
         vec![0, 1_000_000, 2_000_000, 3_000_000]
     );
-    // The 3s grant is discarded at the cap: the stack count stays 3/3 instead of
-    // refreshing any deadline.
     assert_eq!(
         grants[3]["data"]["stacks"], 3,
         "cap-hit grant must report the unchanged 3/3 stacks"
@@ -265,7 +259,7 @@ fn quiet_manor_live_stacks_do_not_buff_psyche_packets() {
     // Simulation-level Mental/Psyche zone isolation with live stacks active:
     // the Mental zone (static 1/10 + live 3/25 stacks) must not enter Psyche
     // packets, and the static PSYCHE bonus must not enter Mental packets.
-    let mut req = fixture(&[(0, true), (1_000_000, false)]);
+    let mut req = fixture(&[(0, true), (1_000_000, false), (2_000_000, false)]);
     req.actors[0].static_stats.elemental_bonuses.insert(
         "PSYCHE".into(),
         Ratio {
@@ -282,15 +276,15 @@ fn quiet_manor_live_stacks_do_not_buff_psyche_packets() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits.len(), 2);
+    assert_eq!(hits.len(), 3);
     // Independent oracles, B = 1000, DEF 0, RES 0, no crit:
-    // Mental probe with 1 live stack: 1000 * (1 + 1/10 + 3/25) = 1220.
-    // A Psyche-zone leak would add 1/4 and give 1470.
-    assert_eq!(hits[0]["non_crit_damage"], json!("1220/1"));
+    // The first Mental hit sees only the static 1/10 and then grants a stack.
+    assert_eq!(hits[0]["non_crit_damage"], json!("1100/1"));
     // Psyche action with 1 live Mental stack and static PSYCHE 1/4:
     // 1000 * (1 + 1/4) = 1250. A Mental-zone leak would add 1/10 + 3/25
     // and give 1470.
     assert_eq!(hits[1]["non_crit_damage"], json!("1250/1"));
+    assert_eq!(hits[2]["non_crit_damage"], json!("1220/1"));
     assert_eq!(
         report["resolved_model_assumptions"][crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()],
         crate::sets::quiet_manor::HYPOTHESIS_ID.description()
@@ -329,4 +323,13 @@ fn quiet_manor_invalid_config_and_failed_admission_do_not_grant_stacks() {
             .iter()
             .any(|e| e["event_kind"] == "quiet_manor_mental_stack")
     );
+    let mut req = fixture(&[(0, true)]);
+    req.relative_duration_us = 500_000;
+    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut req.actions[0] {
+        *hit_delay_us = 1_000_000;
+    }
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], true);
+    assert!(report["hit_receipts"].as_array().unwrap().is_empty());
+    assert!(crate::simulation::tests::support::final_buffs(&report).is_empty());
 }

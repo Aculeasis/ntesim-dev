@@ -23,6 +23,7 @@ pub(crate) struct RuntimeState {
     pub(crate) police_rat: crate::weapons::police_rat::State,
     pub(crate) black_book: crate::weapons::black_book::State,
     pub(crate) echoes_on_hold: crate::weapons::echoes_on_hold::State,
+    pub(crate) quiet_manor_attacks: std::collections::BTreeSet<usize>,
 }
 
 pub(crate) fn initialize_runtime(

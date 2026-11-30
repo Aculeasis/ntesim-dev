@@ -24,6 +24,6 @@ pub(crate) fn connected_hit_callbacks_do_not_run_for_targets_already_defeated() 
     assert_eq!(report["final_actor_states"][0]["fireflies_stacks"], 0);
     assert!(!report["trace"].as_array().unwrap().iter().any(|event| {
         event["event_kind"] == "fireflies_crit_stack"
-            || event["event_kind"] == "fireflies_stack_capped"
+            || event["event_kind"] == "fireflies_stack_refreshed"
     }));
 }

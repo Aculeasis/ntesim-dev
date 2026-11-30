@@ -117,6 +117,15 @@ impl PreparedExecution {
             return Ok(());
         }
         if request.stop == GameStopPolicy::Victory {
+            // An exhausted source can finish its final recovery or wait after
+            // the last combat event. Native replay retains that idle boundary.
+            if self.live_source
+                && request.source_exhausted
+                && let Some(context) = request.input_time_contexts.last()
+                && context.end_us > self.state.current_time_us
+            {
+                self.advance_idle(request, context.end_us)?;
+            }
             self.execution_completed = false;
             self.halt_diagnostic.get_or_insert_with(|| {
                 if self.state.current_time_us >= request.absolute_limit_us {

@@ -22,6 +22,8 @@
 
 ## Combat procs and team interactions
 
+Each stack has an independent ten-second lifetime. Positive HP loss at the cap renews the first stack due to expire. An Ultimate grants ten fresh stacks, renewing any earlier deadlines.
+
 - **Trigger & Activation Window**:
   - Evaluated on qualified combat events (hit delivery, reaction participation, skill activation, shield status).
   - Duration and ICD are enforced at discrete simulation timestamps.

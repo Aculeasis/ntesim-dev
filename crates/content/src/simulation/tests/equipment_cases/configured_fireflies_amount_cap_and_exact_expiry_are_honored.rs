@@ -15,7 +15,7 @@ pub(crate) fn configured_fireflies_amount_cap_and_exact_expiry_are_honored() {
         max_stacks: 2,
         duration_us: 25,
     }];
-    req.actions.truncate(5); // hits at 0,10,20,30,40; per-stack deadlines 25,35,...
+    req.actions.truncate(5); // hits at 0,10,20,30,40; from 20 each replaces the earliest expiry
     req.action_metadata
         .retain(|index, _| *index < req.actions.len());
     req.relative_duration_us = 65;
@@ -26,14 +26,16 @@ pub(crate) fn configured_fireflies_amount_cap_and_exact_expiry_are_honored() {
         .iter()
         .map(|hit| hit["rounded_damage"].as_u64().unwrap())
         .collect();
-    assert_eq!(damages, vec![800, 900, 1000, 900, 900]);
+    assert_eq!(damages, vec![800, 900, 1000, 1000, 1000]);
     assert_eq!(report["final_actor_states"][0]["fireflies_stacks"], 0);
     assert!(
         report["trace"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|e| e["event_kind"] == "fireflies_stack_capped")
+            .any(
+                |e| e["event_kind"] == "fireflies_stack_refreshed" && e["data"]["admitted"] == true
+            )
     );
     assert_eq!(
         report["execution_completed"], true,

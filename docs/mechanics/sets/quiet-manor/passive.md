@@ -23,6 +23,8 @@
 
 ## Combat procs and team interactions
 
+`Buff_Equipment_Psychically_4` grants its child through `BUFF_EVENT_SKILL_AFTER_HIT` with `Con_Equipment_Psychically_4`, which calls `IsUsingMelee`. The simulator grants one stack after the first HP-removing hit of an admitted Normal Attack. A multi-hit attack can feed the stack once. The child serializes source aggregation and `RemoveSingleStackAndRefreshDuration`. The simulator keeps independent six-second deadlines and renews the earliest expiry on a qualifying hit at the cap. Native reapplication and expiry still need a runtime trace.
+
 - **Trigger & Activation Window**:
   - Evaluated on qualified combat events (hit delivery, reaction participation, skill activation, shield status).
   - Duration and ICD are enforced at discrete simulation timestamps.

@@ -66,11 +66,9 @@ fn final_buff_snapshot_preserves_grouped_and_independent_stacks_after_switch() {
         .filter(|b| b["id"] == "fireflies.crit_damage")
         .collect::<Vec<_>>();
     assert_eq!(fireflies.len(), 6);
-    assert!(
-        fireflies
-            .iter()
-            .all(|b| b["stacks"] == 1 && b["refresh_policy"]["policy"] == "independent")
-    );
+    assert!(fireflies.iter().all(
+        |b| b["stacks"] == 1 && b["refresh_policy"]["policy"] == "independent_replace_earliest"
+    ));
     assert_eq!(
         report,
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()

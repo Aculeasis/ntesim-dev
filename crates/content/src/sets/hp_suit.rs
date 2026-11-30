@@ -122,7 +122,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         BuffStackingScope::PerSource,
         std::collections::BTreeMap::from([(MAX_HP_BONUS_KEY.into(), bonus)]),
     );
-    declaration.refresh_policy = RefreshPolicy::Independent;
+    declaration.refresh_policy = RefreshPolicy::IndependentReplaceEarliest;
     declaration.max_stacks = max_stacks;
     for _ in 0..stack_count {
         state.apply_buff(actor_index, declaration.clone())?;

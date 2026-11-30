@@ -476,27 +476,21 @@ fn trigger_equipment_hit(
         crate::gear::on_control(&mut hit_context, control)?;
     }
     crate::gear::on_hit(&mut hit_context, outcome.critical, target_index)?;
-    let callback_time_us = state.current_time_us;
-    match &metadata.binding.kind {
-        crate::simulation::metadata::ActionPacketBindingKind::ResearchDeclared => {
-            crate::gear::on_research_hit(&mut hit_context)?;
-        }
-        crate::simulation::metadata::ActionPacketBindingKind::NativeDirect
-        | crate::simulation::metadata::ActionPacketBindingKind::OwnerChild => {
-            crate::gear::on_team_hit(
-                &mut crate::runtime_api::CallbackContext {
-                    state,
-                    request,
-                    queue,
-                    sequence: seq,
-                    trace,
-                },
-                actor_index,
-                &metadata.packet,
-                callback_time_us,
-                execution_assumptions,
-            )?;
-        }
+    if applied_hp_loss > 0 {
+        let callback_time_us = state.current_time_us;
+        crate::gear::on_team_hit(
+            &mut crate::runtime_api::CallbackContext {
+                state,
+                request,
+                queue,
+                sequence: seq,
+                trace,
+            },
+            actor_index,
+            &metadata.packet,
+            callback_time_us,
+            execution_assumptions,
+        )?;
     }
     Ok(())
 }

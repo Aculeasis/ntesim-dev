@@ -24,6 +24,8 @@
 
 ## Combat procs and team interactions
 
+Team Incantation hits that remove target HP grant a self ATK stack to each living four-piece wearer, including off-field wearers. The triggering hit has already settled when the stack applies. One grant adds 6% of the wearer's base ATK, up to six stacks. The child effect `Buff_Equipment_Incantation_4_1` declares source aggregation and cap six. The simulator gives each stack ten seconds. At the cap a qualifying hit renews the stack due to expire first. Native refresh and expiry rules remain unverified.
+
 - **Trigger & Activation Window**:
   - Evaluated on qualified combat events (hit delivery, reaction participation, skill activation, shield status).
   - Duration and ICD are enforced at discrete simulation timestamps.

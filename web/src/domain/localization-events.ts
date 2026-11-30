@@ -267,12 +267,12 @@ export function formatTraceEvent(
       after: data.hp_after ?? 0,
     });
   } else if (
-    (ev.event_kind === 'fireflies_crit_stack' || ev.event_kind === 'fireflies_stack_capped') &&
+    (ev.event_kind === 'fireflies_crit_stack' || ev.event_kind === 'fireflies_stack_refreshed') &&
     data
   ) {
     detail = ctx.text('firefliesDetail', {
       actor: ev.to_actor !== undefined ? ctx.actor(ev.to_actor, states) : actor,
-      admitted: String(data.admitted ?? ev.event_kind === 'fireflies_crit_stack'),
+      admitted: String(data.admitted ?? true),
       stacks: data.stacks ?? 0,
     });
   } else if (ev.event_kind === 'fireflies_stack_expired' && data?.stacks !== undefined) {

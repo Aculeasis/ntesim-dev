@@ -10,39 +10,6 @@ use ntesim_core::execution::CausalPriority;
 pub(crate) const TEAM_HIT_HYPOTHESIS_ID: HypothesisId = HypothesisId::FirefliesTeamAnimaHitV1;
 pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::FirefliesAllInRangeV1;
 
-pub(crate) fn on_research_hit(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(), String> {
-    let Some(packet) = ctx.packet_metadata else {
-        return Ok(());
-    };
-    if packet.damage_kind != ntesim_core::combat::DamageKind::Elemental
-        || packet.element != Some(crate::simulation::metadata::DamageElement::Nature)
-    {
-        return Ok(());
-    }
-    for proc in &ctx.config.gear_procs {
-        if let GearProcConfig::FirefliesCritDamage {
-            crit_damage_per_stack,
-            max_stacks,
-            duration_us,
-        } = proc
-        {
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue.push(ScheduledGameEvent {
-                time_us: ctx.time_us,
-                priority: CausalPriority::ProcCallback,
-                seq: *ctx.sequence,
-                data: GameEventData::Content(ContentEvent::FirefliesCritStack {
-                    actor_index: ctx.actor_index,
-                    stack_amount: *crit_damage_per_stack,
-                    max_stacks: *max_stacks,
-                    duration_us: *duration_us,
-                }),
-            });
-        }
-    }
-    Ok(())
-}
-
 pub(crate) fn on_team_hit(
     ctx: &mut CallbackContext<'_>,
     source_actor_index: usize,
