@@ -586,9 +586,18 @@ class CheckSelectionTests(unittest.TestCase):
                 self.assertNotIn("rust-format", selected)
                 self.assertFalse({"wasm-build", "web-tests", "native-wasm-parity"} & selected)
 
-    def test_current_batch_cache_producer_precedes_its_parity_reader(self):
+    def test_format_checks_precede_tooling_and_rust_tests(self):
+        plan = checkpoint.check_plan(ROOT, ["crates/core/src/lib.rs", "web/src/App.tsx", "tools/checkpoint.py"])
+        names = [item["name"] for item in plan]
+        for formatter in ("rust-format", "web-format"):
+            self.assertLess(names.index(formatter), names.index("python-tests"))
+            self.assertLess(names.index(formatter), names.index("rust-tests"))
+
+    def test_browser_checks_follow_their_build_and_batch_inputs(self):
         plan = checkpoint.check_plan(ROOT, ['web/src/App.tsx'])
         names = [item['name'] for item in plan]
+        self.assertLess(names.index('wasm-build'), names.index('web-types'))
+        self.assertLess(names.index('web-types'), names.index('parity-inputs'))
         self.assertLess(names.index('native-build'), names.index('parity-inputs'))
         self.assertLess(names.index('parity-inputs'), names.index('native-wasm-parity'))
         self.assertIn('cache/reviews/q10-research-batch/pilot-request.json',

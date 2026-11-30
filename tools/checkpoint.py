@@ -247,6 +247,10 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
         commands.append(check("local-links-and-formats", ["python", "tools/checkpoint.py", "static", *docs]))
     if structured:
         commands.append(check("structured-syntax", ["python", "tools/checkpoint.py", "syntax", *structured]))
+    if rust_source:
+        commands.append(check("rust-format", ["python", "tools/cargo.py", "fmt", "--all", "--", "--check"]))
+    if browser:
+        commands.append(check("web-format", ["node", "tools/web.mjs", "format-check"]))
     if (root / "openspec/config.yaml").is_file() and (full or any(
             name.startswith(("openspec/", ".agents/")) or name == "tools/openspec.py" for name in changed)):
         commands.append(check("openspec-validation", ["python", "tools/openspec.py", "validate",
@@ -259,8 +263,6 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
         commands.append(check("rust-architecture", ["python", "tools/python_tests.py",
                                                     "--pattern", "test_architecture.py"]))
     if rust or model_inputs:
-        if rust_source:
-            commands.append(check("rust-format", ["python", "tools/cargo.py", "fmt", "--all", "--", "--check"]))
         owners = {name.split("/")[1] for name in changed if name.startswith("crates/") and len(name.split("/")) > 2}
         if bundled:
             owners.add("data")
@@ -293,19 +295,17 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
         commands.append(check("wasm-build", ["python", "tools/cargo.py", "build", "-p", "ntesim-wasm", "--release",
                                             "--target", "wasm32-unknown-unknown", "--locked", "--offline"]))
     if browser:
+        commands.append(check("web-types", ["node", "tools/web.mjs", "check"]))
         # Full parity is retained for web changes and explicit integration runs.
         commands.append(check("parity-inputs", ["python", "tools/verification_engine.py", "--prepare-batch-inputs"]))
         commands.append(check("native-wasm-parity", ["python", "tools/verify_wasm_parity.py", "--output",
                                                     "cache/verification/checkpoint-wasm-parity.json"]))
-    if wasm and not browser:
+        commands.append(check("web-tests", ["node", "tools/web.mjs", "test"],
+                              {"NTESIM_VERIFY_NATIVE": "1", "NTESIM_VERIFY_WEAPON": "",
+                               "NTESIM_TEST_LOOPBACK": ""}))
+    elif wasm:
         commands.append(check("wasm-smoke", ["node", "tools/web.mjs", "test",
                                              "tests/wasm_contract.test.mjs", "tests/wasm_loading.test.mjs"]))
-    if browser:
-        commands += [check("web-types", ["node", "tools/web.mjs", "check"]),
-                     check("web-format", ["node", "tools/web.mjs", "format-check"]),
-                     check("web-tests", ["node", "tools/web.mjs", "test"],
-                           {"NTESIM_VERIFY_NATIVE": "1", "NTESIM_VERIFY_WEAPON": "",
-                            "NTESIM_TEST_LOOPBACK": ""})]
     return commands
 
 
