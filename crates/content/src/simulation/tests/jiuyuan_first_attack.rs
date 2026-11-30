@@ -94,6 +94,18 @@ fn jiuyuan_earlier_and_other_melee_packets_do_not_create_or_refresh_pact() {
         let mut req = request();
         req.actors[0].talent_levels = None;
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
+        let modeled_attachment = matches!(
+            packet,
+            "GE_Player_Kuhara_SeedReaction_Damage" | "GE_Player_Kuhara_BudBoom_Damage"
+        );
+        if modeled_attachment {
+            let model = crate::characters::jiuyuan::pact::HYPOTHESIS_ID;
+            req.model_assumptions
+                .insert(model.into(), model.description().into());
+        }
+        if packet == "GE_Player_Kuhara_BranchPower_Damage" {
+            req.actors[0].initial_resources.bullets = Some(Ratio::one());
+        }
         req.relative_duration_us = 100;
         req.actions = vec![attack(0, packet)];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -107,14 +119,21 @@ fn jiuyuan_earlier_and_other_melee_packets_do_not_create_or_refresh_pact() {
             "{packet}"
         );
 
-        // Admit the existing fifth-hit Pact model at100us, then this packet at
-        //10s. It may benefit from the existing Pact but cannot extend its25s.
+        // A later packet must preserve the expiry of the fifth-hit Pact.
         req.actions
             .insert(0, attack(0, "GE_Player_Kuhara_Melee5_Damage"));
         req.actions[1] = attack(10_000_000, packet);
-        req.relative_duration_us = 25_000_100;
+        req.relative_duration_us = if modeled_attachment {
+            30_200_100
+        } else {
+            25_000_100
+        };
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(report["hits_settled"], 2);
+        assert_eq!(report["execution_completed"], true, "{packet}");
+        assert_eq!(
+            report["hits_settled"],
+            if modeled_attachment { 33 } else { 2 }
+        );
         assert!(
             crate::simulation::tests::support::final_buffs(&report).is_empty(),
             "{packet} refreshed Pact"

@@ -294,6 +294,40 @@ for (const event of liveReplay.events.filter(
   assert.match(liveSource.slice(loc.offset, loc.offset + loc.length), /attack/);
 }
 assert.equal(eventLocation(liveExecution, null), null);
+
+const jiuyuanSource = `
+  options duration=12 crit=fixed;
+  zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+  mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+  jiuyuan char lvl=80/80 awakening=[3] talent=1,1,1 qte=1 start_energy=100;
+  target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;
+  active zero; mint swap; wait_until(3); jiuyuan burst;
+`;
+const jiuyuanCompiled = engine.compileSource(jiuyuanSource).compiled;
+assert.ok(jiuyuanCompiled);
+const jiuyuanExecution = engine.runSourceSample({ compiled: jiuyuanCompiled, seed: 42 });
+const jiuyuanReport = jiuyuanExecution.report;
+assert.equal(jiuyuanReport.execution_completed, true, jiuyuanReport.halt_diagnostic);
+for (const effect of ['GE_Player_Kuhara_SeedReaction_Damage', 'GE_Player_Kuhara_BudBoom_Damage']) {
+  const hit = jiuyuanReport.hit_receipts.find((hit) => hit.damage_effect_id === effect);
+  assert.ok(hit, effect);
+  const { packet } = jiuyuanReport.metadata_catalog[hit.metadata_id];
+  assert.ok(packet.semantic_tags.includes('ntesim.damage.attachment'), effect);
+  assert.equal(packet.semantic_provenance?.hypothesis_id, 'jiuyuan.natural_pact_v1', effect);
+}
+const followup = jiuyuanReport.hit_receipts.find(
+  (hit) => hit.damage_effect_id === 'GE_Player_Kuhara_SeedReaction_Damage',
+);
+const cause = jiuyuanReport.autonomous_events[followup.autonomous_event_index];
+assert.equal(cause.actor_index, followup.actor_index);
+assert.equal(cause.trigger.kind, 'settled_hit');
+assert.equal(
+  jiuyuanReport.hit_receipts[cause.trigger.hit_index].damage_effect_id,
+  'ntesim.reaction.blossom',
+);
+const jiuyuanReplay = createReplay(jiuyuanExecution.request, jiuyuanReport);
+assert.equal(jiuyuanReplay.stateAt(jiuyuanReplay.horizon).hits, jiuyuanReport.hits_settled);
+
 const markup = stackedBars(
   [{ name: '<script>', values: [2, 3] }],
   [

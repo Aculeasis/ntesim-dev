@@ -194,6 +194,18 @@ fn content_domain(event: &crate::callbacks::ContentEvent) -> ClockDomain {
         JiuyuanPactApply(application) => {
             action(application.actor_index, application.command_index, false)
         }
+        JiuyuanForceGrow {
+            actor_index,
+            command_index,
+        }
+        | JiuyuanSkillBullets {
+            actor_index,
+            command_index,
+        }
+        | JiuyuanNormalBullet {
+            actor_index,
+            command_index,
+        } => action(*actor_index, *command_index, false),
         LacrimosaNightmareApply(application) => {
             action(application.actor_index, application.command_index, false)
         }

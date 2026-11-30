@@ -10,6 +10,10 @@ pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
         "character:1019" => super::mint::clock::source::assumptions(),
         "character:1036" => super::zankou::source_assumptions(),
         "character:1003" => super::sakiri::source_assumptions(),
+        "character:1055" => {
+            let id = super::jiuyuan::normal::MODEL;
+            BTreeMap::from([(id.into(), id.description().into())])
+        }
         "character:1075" => super::iroi::source_assumptions(),
         _ => BTreeMap::new(),
     }
@@ -136,6 +140,15 @@ pub(crate) fn window_assumptions(
     character: &str,
     window: crate::simulation::SourceActionWindow,
 ) -> Result<BTreeMap<String, String>, String> {
+    use crate::simulation::SourceActionWindow;
+    if character == "character:1055"
+        && matches!(
+            window,
+            SourceActionWindow::Attack | SourceActionWindow::Skill | SourceActionWindow::Dash
+        )
+    {
+        return Ok(initial_assumptions(character));
+    }
     if window == crate::simulation::SourceActionWindow::Attack {
         return if character == "character:1052" {
             Ok(BTreeMap::from([(

@@ -189,6 +189,7 @@ pub(in crate::simulation) fn settle_damage(
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,
+        snapshot.owner_index,
         target_index,
         snapshot.command_index,
         &metadata,

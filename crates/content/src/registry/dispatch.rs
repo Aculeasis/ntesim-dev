@@ -435,6 +435,13 @@ pub(crate) fn on_committed_player_input(
     actor: usize,
     input: crate::simulation::PlayerInput,
 ) -> Result<(), String> {
+    if ctx.request.actors[actor].character_id == "character:1055"
+        && crate::characters::jiuyuan::normal::accepted(ctx.request)
+    {
+        let runtime = &mut ctx.state.actors[actor];
+        crate::characters::jiuyuan::normal::stop(runtime, ctx.queue, actor)?;
+        runtime.character.reset_normal_chain();
+    }
     if ctx.request.actors[actor].character_id == "character:1036" {
         crate::characters::zankou::secondary::committed(ctx, actor, command_index, input)?;
     }
@@ -1380,6 +1387,7 @@ pub(crate) fn on_nova_created(
 pub(crate) fn observe_applied_hp(
     request: &GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
+    actor: usize,
     target: usize,
     command: usize,
     metadata: &crate::simulation::metadata::ActionPacketMetadata,
@@ -1389,7 +1397,7 @@ pub(crate) fn observe_applied_hp(
         request, state, target, command, metadata, applied_hp,
     )?;
     crate::characters::jiuyuan::pact::observe_damage(
-        state,
+        &mut state.actors[actor],
         target,
         &metadata.packet.damage_effect_id,
         applied_hp,
@@ -1596,14 +1604,22 @@ pub(crate) struct BlossomBudPolicy {
     pub num_buds: usize,
 }
 
+pub(crate) fn on_blossom_pistil_hit(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    hits: &[crate::simulation::GameHitReceipt],
+    hit_index: usize,
+    target_index: usize,
+) -> Result<(), String> {
+    crate::characters::jiuyuan::pact::on_pistil_hit(ctx, hits, hit_index, target_index)
+}
+
 pub(crate) fn blossom_bud_policy(
-    request: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
 ) -> BlossomBudPolicy {
-    let jiuyuan_b2 = request.actors.iter().enumerate().any(|(i, actor)| {
-        actor.character_id == "character:1055"
-            && state.actors[i].hp > 0
-            && actor.awakening.has_effect(2)
+    let jiuyuan_b2 = state.actors.iter().any(|actor| {
+        actor.hp > 0
+            && matches!(&actor.character, crate::characters::RuntimeState::Jiuyuan(jiuyuan)
+                if jiuyuan.breakthrough >= 2)
     });
     if jiuyuan_b2 {
         BlossomBudPolicy {

@@ -57,6 +57,67 @@ fn source_bullets_keeps_two_normal_marker_cycles_and_cap_without_rng_draws() {
 }
 
 #[test]
+fn jiuyuan_source_normal_uses_separate_hits_and_contact_dependent_recovery() {
+    let connected = source("", "jiuyuan attack:5;");
+    let immune = connected.replace("resist%=0;", "resist%=1;");
+    for (script, recovery, last_three) in [
+        (connected, 3_400_218, [2_316_559, 2_466_624, 2_999_979]),
+        (immune, 3_266_886, [2_316_559, 2_433_291, 2_933_313]),
+    ] {
+        let result = run(&script);
+        assert_eq!(
+            result.occurrences.last().unwrap().completed_us,
+            Some(recovery)
+        );
+        let hits: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.damage_effect_id.starts_with("GE_Player_Kuhara_Melee"))
+            .map(|hit| hit.time_us)
+            .collect();
+        assert_eq!(
+            &hits[..8],
+            [
+                150_018, 457_542, 633_328, 1_266_644, 1_333_266, 1_633_396, 1_807_727, 2_100_043,
+            ]
+        );
+        assert_eq!(&hits[8..], last_three);
+        replay(&result);
+    }
+
+    let result = run(&source("", "jiuyuan attack[window=skill]; jiuyuan skill;"));
+    assert_eq!(result.occurrences[0].completed_us, Some(1_050_162));
+    assert_eq!(result.occurrences[1].started_us, 1_050_162);
+    replay(&result);
+}
+
+#[test]
+fn jiuyuan_source_normal_interruption_cancels_only_pending_damage_and_bullet() {
+    for (at, damage_count, cancelled_hits) in [("1.5", 5, 1), ("1.64", 6, 0)] {
+        let script = source(
+            "",
+            &format!(
+                "interrupt jiuyuan at={at}; jiuyuan attack:3;
+                if .jiuyuan.res.bullets!=0 {{let assertion_failure=1/0;}}
+                jiuyuan attack;"
+            ),
+        );
+        let result = run(&script);
+        let receipt = &result.report.interrupt_receipts[0];
+        assert_eq!(receipt.interrupted_command_index, Some(2));
+        assert_eq!(receipt.cancelled_hit_deliveries, cancelled_hits);
+        let hits = &result.report.hit_receipts;
+        assert_eq!(hits.len(), damage_count + 1);
+        assert_eq!(
+            hits.last().unwrap().damage_effect_id,
+            "GE_Player_Kuhara_Melee1_Damage"
+        );
+        replay(&result);
+    }
+}
+
+#[test]
 fn source_bullets_preload_and_two_skills_remain_separate_from_pact_ticks() {
     let result = run(&source(
         "start_bullets=1",

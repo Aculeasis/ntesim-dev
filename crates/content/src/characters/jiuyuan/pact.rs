@@ -5,15 +5,19 @@ use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::ExactFraction;
 use crate::simulation::NativeScalingStat;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-use crate::simulation::metadata::ActionPacketMetadata;
+use crate::simulation::metadata::{ActionMetadata, ActionPacketMetadata};
 use ntesim_core::execution::CausalPriority;
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::JiuyuanNaturalPactV1;
 pub(crate) const NATURAL_DURATION_US: u64 = 30_000_000;
+pub(crate) const STATUS: &str = "jiuyuan.rose_pact";
 const PERIOD_US: u64 = 1_000_000;
+const CLOSING_US: u64 = 200_000;
+const SETTLEMENT_TARGET_CAP: usize = 30;
 const SEED: &str = "GE_Player_Kuhara_Seed_Damage";
 const END: &str = "GE_Player_Kuhara_BudEnd_Damage";
 const BOOM: &str = "GE_Player_Kuhara_BudBoom_Damage";
+const PISTIL_FOLLOWUP: &str = "GE_Player_Kuhara_SeedReaction_Damage";
 
 pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
     request
@@ -81,41 +85,34 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    let config = ctx.config;
-    let progression = ntesim_data::skill_levels::progression(
-        &config.character_id,
-        config.character_level,
-        config.character_max_level,
+    let coordinate = normal_coordinate(ctx.config)?;
+    let seed = project(
+        ctx.request,
+        ctx.config,
+        Some(ctx.action_metadata),
+        SEED,
+        coordinate,
     )?;
-    let level = crate::build::preview_projection::effective_skill_level(
-        ntesim_data::skill_levels::frozen::tables(),
-        &config.character_id,
-        "GA_Kuhara_Melee",
-        config
-            .talent_levels
-            .map_or(config.purchased_skill_level, |levels| levels[0]),
-        progression["breakthrough"]
-            .as_u64()
-            .ok_or("Pact breakthrough missing")?
-            .try_into()
-            .map_err(|_| "Pact breakthrough exceeds u32")?,
-        &config.awakening,
+    let end = project(
+        ctx.request,
+        ctx.config,
+        Some(ctx.action_metadata),
+        END,
+        coordinate,
     )?;
-    let coordinate = level["array_index"]
-        .as_u64()
-        .ok_or("Pact Normal coordinate missing")?
-        .try_into()
-        .map_err(|_| "Pact coordinate exceeds u32")?;
-    let seed = project(ctx, SEED, coordinate)?;
-    let end = project(ctx, END, coordinate)?;
-    let bud_boom = project(ctx, BOOM, coordinate)?;
-    // The existing Normal5 public model delivers to target zero; Skill fans out.
-    let count = if ctx.ability_id == "GA_Kuhara_Skill" {
-        ctx.targets.len()
+    let bud_boom = project(
+        ctx.request,
+        ctx.config,
+        Some(ctx.action_metadata),
+        BOOM,
+        coordinate,
+    )?;
+    let recipients = if ctx.ability_id == "GA_Kuhara_Skill" {
+        0..ctx.targets.len()
     } else {
-        1
+        ctx.target_index..ctx.target_index + 1
     };
-    for target_index in 0..count {
+    for target_index in recipients {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue.push(ScheduledGameEvent {
             time_us: ctx.hit_time_us,
@@ -136,22 +133,56 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-fn project(ctx: &CastContext<'_>, effect: &str, coordinate: u32) -> Result<Packet, String> {
-    let projection = crate::build::project_native_packet_coefficient(
+fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32, String> {
+    let progression = ntesim_data::skill_levels::progression(
+        &config.character_id,
+        config.character_level,
+        config.character_max_level,
+    )?;
+    let level = crate::build::preview_projection::effective_skill_level(
         ntesim_data::skill_levels::frozen::tables(),
+        &config.character_id,
+        "GA_Kuhara_Melee",
+        config
+            .talent_levels
+            .map_or(config.purchased_skill_level, |levels| levels[0]),
+        progression["breakthrough"]
+            .as_u64()
+            .ok_or("Pact breakthrough missing")?
+            .try_into()
+            .map_err(|_| "Pact breakthrough exceeds u32")?,
+        &config.awakening,
+    )?;
+    level["array_index"]
+        .as_u64()
+        .ok_or("Pact Normal coordinate missing")?
+        .try_into()
+        .map_err(|_| "Pact coordinate exceeds u32".into())
+}
+
+fn project(
+    request: &crate::simulation::GameScenarioRequest,
+    config: &crate::simulation::GameActorConfig,
+    action: Option<&ActionMetadata>,
+    effect: &str,
+    coordinate: u32,
+) -> Result<Packet, String> {
+    let tables = ntesim_data::skill_levels::frozen::tables();
+    let projection = crate::build::project_native_packet_coefficient(
+        tables,
         &crate::build::PacketCoefficientRequest {
-            content_id: &ctx.request.content_id,
-            character_id: &ctx.config.character_id,
+            content_id: &request.content_id,
+            character_id: &config.character_id,
             ability_id: "GA_Kuhara_Melee",
             damage_effect_id: effect,
             array_index: coordinate,
             research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
+            model_assumptions: &request.model_assumptions,
         },
     )?;
     let mut ratio: Ratio = serde_json::from_value(projection["compiled_rate"].clone())
         .map_err(|e| format!("Pact coefficient invalid: {e}"))?;
-    if effect == SEED && ctx.config.awakening.has_effect(2) {
+    if effect == SEED && config.awakening.has_effect(2) {
         ratio.numerator = ratio
             .numerator
             .checked_mul(2)
@@ -159,26 +190,82 @@ fn project(ctx: &CastContext<'_>, effect: &str, coordinate: u32) -> Result<Packe
     }
     let scaling = serde_json::from_value(projection["compiled_scaling_stat"].clone())
         .map_err(|e| format!("Pact scaling invalid: {e}"))?;
-    let mut metadata = Box::new(crate::simulation::metadata::resolve_packet_for_action(
-        &ctx.request.content_id,
-        ntesim_data::skill_levels::frozen::tables(),
-        &ctx.config.character_id,
-        ctx.action_metadata,
-        effect,
-        &ctx.request.model_assumptions,
-    )?);
-    for tag in [
-        "State.Damage",
-        "State.Damage.Attachment",
-        "ntesim.damage.attachment",
-    ] {
-        metadata.packet.semantic_tags.insert(tag.into());
-    }
+    let metadata = Box::new(if let Some(action) = action {
+        crate::simulation::metadata::resolve_packet_for_action(
+            &request.content_id,
+            tables,
+            &config.character_id,
+            action,
+            effect,
+            &request.model_assumptions,
+        )?
+    } else {
+        crate::simulation::metadata::resolve_requested_action_packet(
+            &request.content_id,
+            tables,
+            &config.character_id,
+            "GA_Kuhara_Melee",
+            effect,
+            None,
+            &request.model_assumptions,
+        )?
+    });
     Ok(Packet {
         ratio,
         scaling,
         metadata,
     })
+}
+
+pub(crate) fn on_pistil_hit(
+    ctx: &mut CallbackContext<'_>,
+    hits: &[crate::simulation::GameHitReceipt],
+    hit_index: usize,
+    target_index: usize,
+) -> Result<(), String> {
+    if !accepted(ctx.request) || ctx.state.targets[target_index].hp_current == 0 {
+        return Ok(());
+    }
+    for actor_index in 0..ctx.state.actors.len() {
+        let actor = &ctx.state.actors[actor_index];
+        let crate::characters::RuntimeState::Jiuyuan(owner) = &actor.character else {
+            continue;
+        };
+        if actor.hp == 0 || owner.breakthrough < 4 {
+            continue;
+        }
+        let config = &ctx.request.actors[actor_index];
+        let command_index = ctx.state.origins.register_from_hit(
+            ctx.request,
+            crate::simulation::GameAutonomousEventReceipt {
+                actor_index,
+                active_actor_index: ctx.state.active_actor_index,
+                ability_id: "GA_Kuhara_Melee".into(),
+                time_us: ctx.state.current_time_us,
+                trigger: crate::simulation::GameCausalTrigger::SettledHit { hit_index },
+                recipient_healing: None,
+            },
+            hits,
+        )?;
+        if let Some(pact) = owner.pacts.get(&target_index) {
+            let mut application = pact.application.clone();
+            application.command_index = command_index;
+            let followup = project(ctx.request, config, None, PISTIL_FOLLOWUP, 0)?;
+            emit(ctx, &application, &followup)?;
+        } else {
+            let coordinate = normal_coordinate(config)?;
+            let application = Application {
+                actor_index,
+                command_index,
+                target_index,
+                seed: project(ctx.request, config, None, SEED, coordinate)?,
+                end: project(ctx.request, config, None, END, coordinate)?,
+                bud_boom: project(ctx.request, config, None, BOOM, coordinate)?,
+            };
+            apply(ctx, application)?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn apply(ctx: &mut CallbackContext<'_>, application: Application) -> Result<(), String> {
@@ -217,9 +304,9 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, application: Application) -> 
             source_actor: actor_index,
             source: "character:1055".into(),
             target_index,
-            id: "jiuyuan.rose_pact".into(),
+            id: STATUS.into(),
             now_us: ctx.state.mode_clock.relative_us(),
-            duration_us: NATURAL_DURATION_US + 200_000,
+            duration_us: NATURAL_DURATION_US + CLOSING_US,
             reductions,
         },
     )?;
@@ -294,6 +381,7 @@ pub(crate) fn tick(
     let app = pact.application.clone();
     let deadline = pact.deadline_us;
     let matures = pact.matures_us;
+    let generation = pact.generation;
 
     match pact.phase {
         PactPhase::Seed => {
@@ -305,8 +393,11 @@ pub(crate) fn tick(
                 .pacts
                 .get_mut(&target_index)
                 .unwrap();
-            if now.saturating_add(PERIOD_US) >= matures {
+            if now >= matures {
                 pact.phase = PactPhase::Bud;
+                pact.deadline_us = now
+                    .checked_add(25_000_000)
+                    .ok_or("Pact deadline overflow")?;
             }
             schedule_tick(
                 ctx,
@@ -321,11 +412,15 @@ pub(crate) fn tick(
             emit(ctx, &app, &seed_packet)?;
             if now >= deadline {
                 emit(ctx, &app, &end_packet)?;
-                ctx.state.actors[actor_index]
+                let closes_at_us = now.checked_add(CLOSING_US).ok_or("closing overflow")?;
+                let pact = ctx.state.actors[actor_index]
                     .character
                     .jiuyuan_mut()?
                     .pacts
-                    .remove(&target_index);
+                    .get_mut(&target_index)
+                    .ok_or("Pact disappeared before natural closure")?;
+                pact.phase = PactPhase::Closing { closes_at_us };
+                schedule_close(ctx, actor_index, target_index, generation, closes_at_us)?;
             } else {
                 schedule_tick(
                     ctx,
@@ -346,6 +441,7 @@ pub(crate) fn consume_bud(
     ctx: &mut CallbackContext<'_>,
     actor_index: usize,
     target_index: usize,
+    command_index: usize,
     is_burst: bool,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
@@ -354,21 +450,49 @@ pub(crate) fn consume_bud(
     let Some(pact) = pacts.get_mut(&target_index) else {
         return Ok(());
     };
-    if pact.phase != PactPhase::Bud {
+    if pact.phase != PactPhase::Bud
+        || actor.hp == 0
+        || ctx.state.targets[target_index].hp_current == 0
+    {
         return Ok(());
     }
-    let closes_at_us = now.checked_add(200_000).ok_or("closing overflow")?;
+    let closes_at_us = now.checked_add(CLOSING_US).ok_or("closing overflow")?;
     let generation = pact.generation;
     pact.phase = PactPhase::Closing { closes_at_us };
 
     let mut multiplier_num: u32 = if is_burst { 4 } else { 1 };
     let mut multiplier_den: u32 = 1;
-    if ctx.request.actors[actor_index].awakening.has_effect(4) {
+    let awakening = &ctx.request.actors[actor_index].awakening;
+    let is_area = awakening.has_effect(4);
+    if is_area {
         multiplier_num = multiplier_num.checked_mul(3).ok_or("A4 mult overflow")?;
         multiplier_den = multiplier_den.checked_mul(2).ok_or("A4 mult overflow")?;
     }
 
     let mut bud_boom = pact.application.bud_boom.clone();
+    let tables = ntesim_data::skill_levels::frozen::tables();
+    let request = ctx.request;
+    let ability_id = if is_burst {
+        "GA_Kuhara_UltraSkill"
+    } else {
+        "GA_Kuhara_Melee"
+    };
+    let native = ntesim_data::native_action_metadata::resolve_ability(
+        &request.content_id,
+        tables,
+        "character:1055",
+        ability_id,
+    )?;
+    let action = crate::simulation::metadata::resolve_action_metadata(&native)?;
+    let metadata = crate::simulation::metadata::resolve_packet_for_action(
+        &request.content_id,
+        tables,
+        "character:1055",
+        &action,
+        BOOM,
+        &request.model_assumptions,
+    )?;
+    *bud_boom.metadata = metadata;
     bud_boom.ratio.numerator = bud_boom
         .ratio
         .numerator
@@ -379,8 +503,14 @@ pub(crate) fn consume_bud(
         .denominator
         .checked_mul(multiplier_den as u64)
         .ok_or("BudBoom ratio denominator overflow")?;
+    if is_burst && awakening.has_effect(3) {
+        bud_boom.metadata.packet.unbal_value = Some(ExactFraction::new(4, 1)?);
+        bud_boom.metadata.packet.unbal_value_provenance =
+            bud_boom.metadata.packet.semantic_provenance.clone();
+    }
 
-    let app = pact.application.clone();
+    let mut app = pact.application.clone();
+    app.command_index = command_index;
     let accumulated_hp = pact.accumulated_hp_loss;
 
     if is_burst {
@@ -390,7 +520,7 @@ pub(crate) fn consume_bud(
         let actor = &mut state.actors[actor_index];
         let before = crate::simulation::energy::EnergySnapshot::capture(actor);
         let charge_basis = ExactFraction::new(40, 1)?;
-        let _ = actor.grant_energy(40)?;
+        actor.grant_energy(40)?;
         trace.push(crate::simulation::GameEventReceipt {
             time_us: state.current_time_us,
             phase: "ProcCallback".into(),
@@ -422,23 +552,33 @@ pub(crate) fn consume_bud(
         }
     }
 
-    crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue.push(ScheduledGameEvent {
-        time_us: now.checked_add(100_000).ok_or("BudBoom delay overflow")?,
-        priority: CausalPriority::HitDelivery,
-        seq: *ctx.sequence,
-        data: GameEventData::HitDelivery {
-            command_index: app.command_index,
-            actor_index: app.actor_index,
-            target_index: app.target_index,
-            ability_id: bud_boom.metadata.action.ability_id.clone(),
-            damage_effect_id: bud_boom.metadata.packet.damage_effect_id.clone(),
-            atk_rate: bud_boom.ratio,
-            scaling_stat: bud_boom.scaling,
-            metadata: bud_boom.metadata.clone(),
-        },
-    });
+    let delivery_us = now.checked_add(100_000).ok_or("BudBoom delay overflow")?;
+    let target_cap = if is_area { SETTLEMENT_TARGET_CAP } else { 1 };
+    let recipients = std::iter::once(target_index)
+        .chain(
+            ctx.state
+                .targets
+                .iter()
+                .enumerate()
+                .filter_map(|(index, target)| {
+                    (index != target_index && target.hp_current > 0).then_some(index)
+                }),
+        )
+        .take(target_cap)
+        .collect::<Vec<_>>();
+    for recipient in recipients {
+        schedule_packet(ctx, &app, &bud_boom, recipient, delivery_us)?;
+    }
+    schedule_close(ctx, actor_index, target_index, generation, closes_at_us)
+}
 
+fn schedule_close(
+    ctx: &mut CallbackContext<'_>,
+    actor_index: usize,
+    target_index: usize,
+    generation: u64,
+    closes_at_us: u64,
+) -> Result<(), String> {
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: closes_at_us,
@@ -466,21 +606,43 @@ pub(crate) fn close(
         && matches!(pact.phase, PactPhase::Closing { .. })
     {
         pacts.remove(&target_index);
-        ctx.state
-            .buffs
-            .remove_owned_buff("jiuyuan.rose_pact", "character:1055", actor_index);
+        ctx.state.buffs.remove_owned_target_buff(
+            STATUS,
+            "character:1055",
+            actor_index,
+            target_index,
+        );
     }
     Ok(())
 }
 
 pub(crate) fn force_grow(ctx: &mut CallbackContext<'_>, actor_index: usize) -> Result<(), String> {
     let now = ctx.state.current_time_us;
+    let deadline = now.checked_add(25_000_000).ok_or("force grow overflow")?;
+    let next_tick = now
+        .checked_add(PERIOD_US)
+        .ok_or("force grow tick overflow")?;
     let pacts = &mut ctx.state.actors[actor_index].character.jiuyuan_mut()?.pacts;
-    for pact in pacts.values_mut() {
-        if pact.phase == PactPhase::Seed {
+    let mut converted = Vec::new();
+    for (&target_index, pact) in pacts.iter_mut() {
+        if pact.phase == PactPhase::Seed && ctx.state.targets[target_index].hp_current > 0 {
             pact.phase = PactPhase::Bud;
-            pact.deadline_us = now.checked_add(25_000_000).ok_or("force grow overflow")?;
+            pact.deadline_us = deadline;
+            converted.push((target_index, pact.planted_us));
         }
+    }
+    if !converted.is_empty() {
+        ctx.queue.retain(|event| {
+            !matches!(
+                event.data,
+                GameEventData::Content(crate::callbacks::ContentEvent::JiuyuanPactTick {
+                    actor_index: owner, target_index, planted_us,
+                }) if owner == actor_index && converted.contains(&(target_index, planted_us))
+            )
+        });
+    }
+    for (target_index, planted_us) in converted {
+        schedule_tick(ctx, actor_index, target_index, planted_us, next_tick)?;
     }
     Ok(())
 }
@@ -489,14 +651,16 @@ pub(crate) fn on_ultra4_hit(
     ctx: &mut CallbackContext<'_>,
     actor_index: usize,
     target_index: usize,
+    command_index: usize,
 ) -> Result<(), String> {
-    consume_bud(ctx, actor_index, target_index, true)
+    consume_bud(ctx, actor_index, target_index, command_index, true)
 }
 
 pub(crate) fn on_branch_power_hit(
     ctx: &mut CallbackContext<'_>,
     actor_index: usize,
     target_index: usize,
+    command_index: usize,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[actor_index];
@@ -504,7 +668,7 @@ pub(crate) fn on_branch_power_hit(
     if let Some(pact) = pacts.get_mut(&target_index) {
         match pact.phase {
             PactPhase::Bud => {
-                consume_bud(ctx, actor_index, target_index, false)?;
+                consume_bud(ctx, actor_index, target_index, command_index, false)?;
             }
             PactPhase::Seed => {
                 pact.matures_us = pact.matures_us.saturating_sub(2_000_000);
@@ -520,19 +684,16 @@ pub(crate) fn on_branch_power_hit(
 }
 
 pub(crate) fn observe_damage(
-    state: &mut crate::simulation::state::GameSimulatorState,
+    actor: &mut crate::simulation::state::ActorRuntime,
     target: usize,
     effect: &str,
     applied_hp: u64,
 ) {
-    if matches!(effect, SEED | "GE_Player_Kuhara_SeedReaction_Damage") {
-        for actor in &mut state.actors {
-            if let Ok(jiuyuan) = actor.character.jiuyuan_mut()
-                && let Some(pact) = jiuyuan.pacts.get_mut(&target)
-            {
-                pact.accumulated_hp_loss = pact.accumulated_hp_loss.saturating_add(applied_hp);
-            }
-        }
+    if matches!(effect, SEED | PISTIL_FOLLOWUP)
+        && let crate::characters::RuntimeState::Jiuyuan(jiuyuan) = &mut actor.character
+        && let Some(pact) = jiuyuan.pacts.get_mut(&target)
+    {
+        pact.accumulated_hp_loss = pact.accumulated_hp_loss.saturating_add(applied_hp);
     }
 }
 
@@ -541,15 +702,31 @@ fn emit(
     application: &Application,
     packet: &Packet,
 ) -> Result<(), String> {
+    schedule_packet(
+        ctx,
+        application,
+        packet,
+        application.target_index,
+        ctx.state.current_time_us,
+    )
+}
+
+fn schedule_packet(
+    ctx: &mut CallbackContext<'_>,
+    application: &Application,
+    packet: &Packet,
+    target_index: usize,
+    time_us: u64,
+) -> Result<(), String> {
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
-        time_us: ctx.state.current_time_us,
+        time_us,
         priority: CausalPriority::HitDelivery,
         seq: *ctx.sequence,
         data: GameEventData::HitDelivery {
             command_index: application.command_index,
             actor_index: application.actor_index,
-            target_index: application.target_index,
+            target_index,
             ability_id: packet.metadata.action.ability_id.clone(),
             damage_effect_id: packet.metadata.packet.damage_effect_id.clone(),
             atk_rate: packet.ratio,
@@ -561,10 +738,7 @@ fn emit(
 }
 
 pub(crate) fn is_packet(effect: &str) -> bool {
-    matches!(
-        effect,
-        SEED | END | BOOM | "GE_Player_Kuhara_SeedReaction_Damage"
-    )
+    matches!(effect, SEED | END | BOOM | PISTIL_FOLLOWUP)
 }
 
 pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
@@ -576,7 +750,7 @@ pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(
             .clear();
         ctx.state
             .buffs
-            .remove_owned_buff("jiuyuan.rose_pact", "character:1055", owner);
+            .remove_owned_buff(STATUS, "character:1055", owner);
     }
     Ok(())
 }

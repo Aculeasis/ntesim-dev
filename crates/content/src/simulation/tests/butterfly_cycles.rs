@@ -48,7 +48,7 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
             let hits = report["hit_receipts"].as_array().unwrap();
             let bare = plain["hit_receipts"].as_array().unwrap();
             assert_eq!(hits.len(), bare.len());
-            let mut attachment_count = 0;
+            let mut active_settlements = 0;
             let mut off_field_boosted = 0;
             for (hit, base) in hits.iter().zip(bare) {
                 for key in [
@@ -68,8 +68,8 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
                     hit["damage_effect_id"].as_str().unwrap(),
                 );
                 let time = hit["time_us"].as_u64().unwrap();
-                let active = (2_000_000..10_000_000).contains(&time)
-                    || (36_000_000..44_000_000).contains(&time);
+                let active = (2_000_000..13_599_441).contains(&time)
+                    || (40_000_000..51_599_441).contains(&time);
                 let bonus = anima
                     + if attachment {
                         if active { ultimate } else { idle }
@@ -84,25 +84,37 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
                     hit["damage_effect_id"]
                 );
                 if attachment {
-                    attachment_count += 1;
-                    let periodic = hit["damage_effect_id"] == "GE_Player_Kuhara_Seed_Damage";
-                    let independent_base = if periodic {
-                        if empowered { 514 } else { 150 }
-                    } else if empowered {
-                        1714
-                    } else {
-                        1000
+                    let independent_base = match hit["damage_effect_id"].as_str().unwrap() {
+                        "GE_Player_Kuhara_Seed_Damage" => {
+                            if empowered {
+                                514
+                            } else {
+                                150
+                            }
+                        }
+                        "GE_Player_Kuhara_BudBoom_Damage" => {
+                            active_settlements += 1;
+                            if empowered { 6856 } else { 4000 }
+                        }
+                        "GE_Player_Kuhara_BudEnd_Damage" => {
+                            if empowered {
+                                1714
+                            } else {
+                                1000
+                            }
+                        }
+                        effect => panic!("unexpected Attachment packet {effect}"),
                     };
                     assert_eq!(
                         fraction(&base["non_crit_damage"]),
                         ExactFraction::new(independent_base, 1).unwrap()
                     );
-                    if active && time >= 40_000_000 {
+                    if active && hit["active_actor_index"] == 1 {
                         off_field_boosted += 1;
                     }
                 }
             }
-            assert_eq!(attachment_count, 124);
+            assert_eq!(active_settlements, 4);
             assert!(off_field_boosted > 0);
             assert_eq!(report["final_actor_states"][0]["spent_energy"], 200);
             assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);

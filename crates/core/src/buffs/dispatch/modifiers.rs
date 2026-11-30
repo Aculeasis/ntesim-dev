@@ -302,6 +302,22 @@ impl BuffManager {
             .retain(|buff| buff.id != id || buff.source != source || buff.recipient != recipient);
         before - self.active_buffs.len()
     }
+    pub fn remove_owned_target_buff(
+        &mut self,
+        id: &str,
+        source: &str,
+        owner_actor: usize,
+        target_index: usize,
+    ) -> usize {
+        let before = self.active_buffs.len();
+        self.active_buffs.retain(|buff| {
+            buff.id != id
+                || buff.source != source
+                || buff.owner_actor != owner_actor
+                || !buff.recipient.matches_target_index(target_index)
+        });
+        before - self.active_buffs.len()
+    }
     /// Application is atomic, including expiry and checked extension. Reset and
     /// Extend capture the new application's values; Disallow retains its snapshot.
     /// Lifecycle definitions sharing a key must agree, even at the stack cap.

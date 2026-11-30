@@ -2750,16 +2750,60 @@ impl CharacterKit for IroiKit {
 
 pub(super) struct JiuyuanKit;
 impl CharacterKit for JiuyuanKit {
+    fn recovery_lock_override(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        input: &str,
+        _now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        crate::characters::jiuyuan::normal::recovery(actor, input)
+    }
+    fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
+        crate::characters::jiuyuan::normal::contact(ctx)
+    }
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        crate::characters::jiuyuan::normal::stop(&mut ctx.state.actors[owner], ctx.queue, owner)?;
+        Ok(())
+    }
+    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
+        if crate::characters::jiuyuan::normal::accepted(request) {
+            Ok(())
+        } else {
+            Err("Jiuyuan interruption requires her Normal clock model".into())
+        }
+    }
+    fn interrupt(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+        event_index: usize,
+    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
+        crate::characters::jiuyuan::normal::interrupt(ctx, owner, event_index)
+    }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::jiuyuan::SUPPORT)
     }
+    fn direct_packet_energy(
+        &self,
+        ability: &str,
+        packet: &str,
+    ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
+        let entry = &crate::characters::jiuyuan::SUPPORT.entry;
+        (ability == entry.ability_id && packet == entry.damage_effect_id).then_some(
+            crate::runtime_api::DirectPacketEnergyPolicy {
+                hypothesis_id: entry.dispatch_model,
+                event_kind: "jiuyuan_support_hit_energy_grant",
+                trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
+            },
+        )
+    }
     fn on_single_support_contact(&self, actor: &mut ActorRuntime) -> Result<(), String> {
-        let state = actor.character.jiuyuan_mut()?;
-        state.bullets = state
-            .bullets
-            .saturating_add(2)
-            .min(crate::characters::jiuyuan::resource::CAPACITY);
-        Ok(())
+        crate::characters::jiuyuan::resource::add(actor, 2)
     }
     fn initialize(
         &self,
@@ -2803,25 +2847,13 @@ impl CharacterKit for JiuyuanKit {
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::jiuyuan::primary_packet(ability)
     }
-    fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        let state = ctx.actor.character.jiuyuan_mut()?;
-        state.bullets = state
-            .bullets
-            .saturating_add(2)
-            .min(crate::characters::jiuyuan::resource::CAPACITY);
-        Ok(())
-    }
     fn on_connected_packet(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        _key: usize,
+        command_index: usize,
         hit: &crate::simulation::GameHitReceipt,
     ) -> Result<(), String> {
-        if !ctx
-            .request
-            .model_assumptions
-            .contains_key(crate::characters::jiuyuan::skill::PACKETS_HYPOTHESIS_ID.as_str())
-        {
+        if !crate::characters::jiuyuan::pact::accepted(ctx.request) {
             return Ok(());
         }
         match hit.damage_effect_id.as_str() {
@@ -2830,6 +2862,7 @@ impl CharacterKit for JiuyuanKit {
                     ctx,
                     hit.actor_index,
                     hit.target_index,
+                    command_index,
                 )?;
             }
             "GE_Player_Kuhara_BranchPower_Damage" => {
@@ -2837,6 +2870,7 @@ impl CharacterKit for JiuyuanKit {
                     ctx,
                     hit.actor_index,
                     hit.target_index,
+                    command_index,
                 )?;
             }
             _ => {}

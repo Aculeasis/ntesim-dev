@@ -206,6 +206,7 @@ pub(in crate::simulation) fn on_hp_damage(
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,
+        actor_index,
         target_index,
         command_index,
         &metadata,

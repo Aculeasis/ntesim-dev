@@ -85,8 +85,8 @@ fn source_clock_victory_exhaustion_cuts_off_periodic_damage_after_final_swap() {
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; mint swap;";
     for (suffix, elapsed_us, last_hit_us) in [
-        ("", 1_200_000, 1_000_000),
-        (" wait_until(2);", 2_000_000, 2_000_000),
+        ("", 1_654_087, 1_416_646),
+        (" wait_until(2.166614);", 2_166_614, 2_166_614),
     ] {
         let result = PreparedSourceScenario::new(
             &format!("{source}{suffix}"),

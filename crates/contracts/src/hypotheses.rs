@@ -939,6 +939,8 @@ pub enum HypothesisId {
     ShinkuPassivesAndAwakeningsV1 = 467,
     /// `zero.secondary_actions_v1`
     ZeroSecondaryActionsV1 = 468,
+    /// `jiuyuan.normal_clock_v1`
+    JiuyuanNormalClockV1 = 469,
 }
 
 struct Hypothesis {
@@ -946,7 +948,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 469] = [
+static HYPOTHESES: [Hypothesis; 470] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -1377,7 +1379,7 @@ static HYPOTHESES: [Hypothesis; 469] = [
     },
     Hypothesis {
         id: "jiuyuan.aoe_all_in_range_dummy_v1",
-        description: "Jiuyuan Intel Hunter and Final Reckoning deliver their full packet trains to all living scenario-declared dummies under the all-in-range dummy contract: by scenario definition all declared dummies are in range. Targets are delivered in ascending target_index order at the primary impact time. Spatial geometry, recipient caps, distribution and falloff remain unresolved.",
+        description: "Jiuyuan Intel Hunter and Final Reckoning select living stationary dummies under the all-in-range contract, with the primary target first and the remainder in ascending index order. The Skill slam uses ten recipients and the Burst final stage uses thirty. Earlier direct stages are uncapped. Selection at admission and zero projectile flight are simulator approximations.",
     },
     Hypothesis {
         id: "jiuyuan.normal_chain_v1",
@@ -1389,7 +1391,7 @@ static HYPOTHESES: [Hypothesis; 469] = [
     },
     Hypothesis {
         id: "jiuyuan.skill_burst_packets_v1",
-        description: "Jiuyuan Intel Hunter delivers six Skill hits on target zero (one GE_Player_Kuhara_Skill1_Damage, four GE_Player_Kuhara_Skill2_Damage, and one GE_Player_Kuhara_Skill3_Damage); Final Reckoning delivers twelve UltraSkill hits (one GE_Player_Kuhara_UltraSkill1_Damage, three GE_Player_Kuhara_UltraSkill2_Damage, seven GE_Player_Kuhara_UltraSkill3_Damage, and one GE_Player_Kuhara_UltraSkill4_Damage). All children use the admitted effective native talent coordinate and sample live modifiers independently. Ordered coincident delivery at the selected primary impact timestamp is a timing hypothesis pending animation intervals; it does not model travel, AoE coverage, bullet consumption, Pact settlement triggers or complete kit behavior.",
+        description: "Jiuyuan Intel Hunter issues one Skill1, four Skill2, and one Skill3 packet. Final Reckoning issues one UltraSkill1, three UltraSkill2, seven UltraSkill3, and one UltraSkill4 packet. Children use the admitted effective native talent and live hit modifiers. The public Pact model uses fixed source-derived offsets for these stages. Research inputs without that model deliver the children at the caller's primary impact time.",
     },
     Hypothesis {
         id: "lacrimosa.aoe_all_in_range_dummy_v1",
@@ -2145,7 +2147,7 @@ static HYPOTHESES: [Hypothesis; 469] = [
     },
     Hypothesis {
         id: "jiuyuan.natural_pact_v1",
-        description: "Jiuyuan Normal5 and Skill contact plant one source-target Rose Pact without refreshing an existing Seed or Bud. Seed lasts five World seconds and Bud a further twenty-five, with one live-ATK native Normal-talent Attachment packet per World second, including both phase endpoints, and one native BudEnd settlement after the thirtieth tick. No tick executes on application or conversion. Selected A2 doubles only periodic coefficients. The Pact continues off field and stops after source or target defeat; no death settlement is emitted. Natural settlement retains the target attachment for its two-tenths-second closing interval. Current direct-action clocks and Normal5 target-zero policy remain the existing admitted models. Burst force-growth/active settlement, powered-shot consumption, ammo and reaction planting remain unbound separate branches. Native periodic endpoint and contact ordering are checked product assumptions, not observed native callbacks.",
+        description: "Jiuyuan Normal5, Skill contact, and qualifying Blossom Pistils at breakthrough four can plant one Rose Pact per source and target. Seed lasts five World seconds and Bud another twenty-five, with one live-ATK Normal-talent Attachment tick per World second and BudEnd after natural expiry. Selected A2 doubles the periodic coefficient and heals the party from the Pact's prior applied attachment damage on Burst settlement. Burst converts Seeds and its final hit settles eligible Buds with one owner-only refund per root. A3 adds Break to each Burst settlement recipient and A4 expands active settlement to at most thirty recipients. Attachment references survive their closing interval separately per source and target. These periodic endpoints, contact ordering and zero-flight marker timings are simulator assumptions.",
     },
     Hypothesis {
         id: "weapons.reality_refuge_v2",
@@ -2823,9 +2825,13 @@ static HYPOTHESES: [Hypothesis; 469] = [
         id: "zero.secondary_actions_v1",
         description: "Zero's next Normal after a paid successful Critical Dodge is one Cosmos/category-Z Critical Riposte at Normal talent. Jump from ordinary recovery opens one authored plunge; the landing uses the Cosmos/category-X packet at Normal talent times 1 plus the declared height bonus in 0..1. Player inputs, other casts and field exit clear unused opportunities. Both area packets damage and reduce Break on each living in-range dummy. The first positive recipient grants native ChargeAdd and HeterochromeAdd once per cast through the shared ledgers. Rate-one montage coordinates give Riposte impact/recovery at 217569/1026147us and plunge impact/recovery at 66275/216592us after declared airtime. A connected hit by on-field Zero extends local recovery once by 297000us for Riposte or 59400us for plunge. These input windows and hitstop projections are modeled from the source data.",
     },
+    Hypothesis {
+        id: "jiuyuan.normal_clock_v1",
+        description: "Jiuyuan ordinary attacks use separate montage markers for all eleven hits, both bullet awards, and the next attack. Queued-input delays combine their source marker and frame delay at 60 FPS. Positive HP contact on Normal4's last two hits and Normal5 adds the configured delayed full stops. Unissued attack events are removed on interruption or departure, and settled damage and resources persist. Normal retains the selected target, native packet coefficients and the two-second chain reset rule. Skill and Burst use the Normal stage's AnySkill gate, and dash uses its Move gate. Montage projection and gate admission are simulation rules.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 469] = [
+static PARSE_TABLE: [(&str, HypothesisId); 470] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -3662,6 +3668,10 @@ static PARSE_TABLE: [(&str, HypothesisId); 469] = [
     (
         "jiuyuan.normal_chain_v1",
         HypothesisId::JiuyuanNormalChainV1,
+    ),
+    (
+        "jiuyuan.normal_clock_v1",
+        HypothesisId::JiuyuanNormalClockV1,
     ),
     (
         "jiuyuan.ordinary_hit_energy_v1",

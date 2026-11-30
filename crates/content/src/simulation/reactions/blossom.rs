@@ -33,7 +33,7 @@ pub(in crate::simulation) fn create_blossom(
     } else {
         (BLOSSOM_PISTIL_COUNT, BLOSSOM_PISTIL_INTERVAL_US)
     };
-    let bud_policy = crate::registry::blossom_bud_policy(ctx.request, ctx.state);
+    let bud_policy = crate::registry::blossom_bud_policy(ctx.state);
     let bud_cap = bud_policy.bud_cap;
     let num_buds = bud_policy.num_buds;
     for _ in 0..num_buds {
@@ -196,6 +196,7 @@ pub(in crate::simulation) fn settle_pistil(
             copied: event.is_copy.then_some(true),
             ..Default::default()
         };
+        let hit_index = ctx.hits.len();
         settle_damage(
             ctx,
             target_index,
@@ -207,6 +208,20 @@ pub(in crate::simulation) fn settle_pistil(
             None,
             crate::formula::Ratio::zero(),
         )?;
+        if ctx.hits[hit_index].applied_hp_loss > 0 {
+            crate::registry::on_blossom_pistil_hit(
+                &mut crate::runtime_api::CallbackContext {
+                    state: ctx.state,
+                    request: ctx.request,
+                    queue: ctx.queue,
+                    sequence: ctx.sequence,
+                    trace: ctx.trace,
+                },
+                ctx.hits,
+                hit_index,
+                target_index,
+            )?;
+        }
     }
     if charge_eligible {
         remora::charge(ctx, &snapshot, event.bud_id)?;

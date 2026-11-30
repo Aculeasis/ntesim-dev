@@ -139,7 +139,7 @@ fn nanally_blossom_profile_combines_with_jiuyuan_bud_count_without_replacing_its
     let mut jiuyuan = req.actors[0].clone();
     jiuyuan.slot = 3;
     jiuyuan.character_id = "character:1055".into();
-    jiuyuan.awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
+    jiuyuan.awakening = ntesim_data::AwakeningSelection::prefix(0);
     req.actors.push(jiuyuan);
     let report = run(&req);
     let hits = pistils(&report);
@@ -153,4 +153,54 @@ fn nanally_blossom_profile_combines_with_jiuyuan_bud_count_without_replacing_its
         );
     }
     assert!(hits.iter().all(|hit| hit.actor_index == 1));
+}
+
+#[test]
+fn jiuyuan_second_blossom_passive_plants_once_then_adds_own_attachment_damage() {
+    let mut req = request();
+    let mut jiuyuan = req.actors[0].clone();
+    jiuyuan.slot = 3;
+    jiuyuan.character_id = "character:1055".into();
+    jiuyuan.character_level = 50;
+    jiuyuan.character_max_level = Some(50);
+    jiuyuan.purchased_qte_level = Some(1);
+    jiuyuan.purchased_skill_level = 1;
+    jiuyuan.talent_levels = Some([1; 3]);
+    jiuyuan.awakening = ntesim_data::AwakeningSelection::prefix(0);
+    req.actors.push(jiuyuan);
+    let model = crate::characters::jiuyuan::pact::HYPOTHESIS_ID;
+    req.model_assumptions
+        .insert(model.into(), model.description().into());
+    let report = run(&req);
+    assert!(report.hit_receipts.iter().all(|hit| hit.actor_index != 3));
+
+    req.actors[3].character_max_level = Some(60);
+    let report = run(&req);
+    let seed = "GE_Player_Kuhara_Seed_Damage";
+    let followup = "GE_Player_Kuhara_SeedReaction_Damage";
+    let hits: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.actor_index == 3)
+        .collect();
+    assert_eq!(
+        hits.iter()
+            .filter(|hit| hit.damage_effect_id == seed)
+            .count(),
+        30
+    );
+    assert_eq!(
+        hits.iter()
+            .filter(|hit| hit.damage_effect_id == followup)
+            .count(),
+        19
+    );
+    assert!(
+        hits.iter()
+            .filter(|hit| hit.damage_effect_id == followup)
+            .all(|hit| {
+                ExactFraction::from_ratio(hit.scaling_rate).unwrap()
+                    == ExactFraction::new(3, 20).unwrap()
+            })
+    );
 }

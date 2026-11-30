@@ -18,8 +18,14 @@ fn apply_jiuyuan(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Result<(
             target_index,
             generation,
         } => crate::characters::jiuyuan::pact::close(ctx, actor_index, target_index, generation),
-        ContentEvent::JiuyuanForceGrow { actor_index } => {
+        ContentEvent::JiuyuanForceGrow { actor_index, .. } => {
             crate::characters::jiuyuan::pact::force_grow(ctx, actor_index)
+        }
+        ContentEvent::JiuyuanSkillBullets { actor_index, .. } => {
+            crate::characters::jiuyuan::resource::add(&mut ctx.state.actors[actor_index], 4)
+        }
+        ContentEvent::JiuyuanNormalBullet { actor_index, .. } => {
+            crate::characters::jiuyuan::resource::add(&mut ctx.state.actors[actor_index], 1)
         }
         _ => unreachable!(),
     }
@@ -111,7 +117,9 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::JiuyuanPactApply(_)
         | ContentEvent::JiuyuanPactTick { .. }
         | ContentEvent::JiuyuanPactClose { .. }
-        | ContentEvent::JiuyuanForceGrow { .. } => apply_jiuyuan(event, ctx),
+        | ContentEvent::JiuyuanForceGrow { .. }
+        | ContentEvent::JiuyuanSkillBullets { .. }
+        | ContentEvent::JiuyuanNormalBullet { .. } => apply_jiuyuan(event, ctx),
         ContentEvent::Haniel(event) => crate::characters::haniel::hootie::apply(event, ctx),
         ContentEvent::TimedBuffGrant(grant) => grant.apply(ctx),
         ContentEvent::ZankouVileAshApply(application) => {

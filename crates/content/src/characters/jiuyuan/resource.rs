@@ -3,6 +3,14 @@ use crate::simulation::{ExactFraction as F, GameActorConfig, state::ActorRuntime
 
 pub(crate) const CAPACITY: u8 = 6;
 
+pub(crate) fn add(actor: &mut ActorRuntime, amount: u8) -> Result<(), String> {
+    if actor.hp > 0 {
+        let state = actor.character.jiuyuan_mut()?;
+        state.bullets = state.bullets.saturating_add(amount).min(CAPACITY);
+    }
+    Ok(())
+}
+
 pub(crate) fn initial_value(initial: Option<crate::formula::Ratio>) -> Result<u8, String> {
     let value = initial.map(F::from_ratio).transpose()?.unwrap_or_default();
     if value.denominator != 1 || value.numerator > u128::from(CAPACITY) {
@@ -12,7 +20,16 @@ pub(crate) fn initial_value(initial: Option<crate::formula::Ratio>) -> Result<u8
 }
 
 pub(crate) fn initialize(config: &GameActorConfig, actor: &mut ActorRuntime) -> Result<(), String> {
-    actor.character.jiuyuan_mut()?.bullets = initial_value(config.initial_resources.bullets)?;
+    let state = actor.character.jiuyuan_mut()?;
+    state.bullets = initial_value(config.initial_resources.bullets)?;
+    let progression = ntesim_data::skill_levels::progression(
+        &config.character_id,
+        config.character_level,
+        config.character_max_level,
+    )?;
+    state.breakthrough = progression["breakthrough"]
+        .as_u64()
+        .ok_or("Jiuyuan breakthrough missing")?;
     Ok(())
 }
 

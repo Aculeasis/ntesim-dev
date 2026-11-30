@@ -95,7 +95,10 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
             ][..],
             crate::characters::chiz::pressed::held::MODEL,
         ),
-        "GE_Player_Kuhara_Seed_Damage" | "GE_Player_Kuhara_BudEnd_Damage" => (
+        "GE_Player_Kuhara_Seed_Damage"
+        | "GE_Player_Kuhara_BudEnd_Damage"
+        | "GE_Player_Kuhara_BudBoom_Damage"
+        | "GE_Player_Kuhara_SeedReaction_Damage" => (
             &[
                 "State.Damage",
                 "State.Damage.Attachment",

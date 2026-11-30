@@ -874,13 +874,19 @@ fn zero_charge_healing_passive_restores_hp_on_charge_grant() {
 #[test]
 fn character_reaction_passives_audit_and_dispatch() {
     let mut req = request(&[(0, "character:1055", 100, 0)]);
-    let state = crate::simulation::state::GameSimulatorState::new(&req);
-    let default_policy = crate::registry::blossom_bud_policy(&req, &state);
+    req.actors[0].character_level = 30;
+    req.actors[0].character_max_level = Some(30);
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
+    let mut state = crate::simulation::state::GameSimulatorState::new(&req);
+    crate::registry::initialize_actor(&req.actors[0], &mut state.actors[0], &req).unwrap();
+    let default_policy = crate::registry::blossom_bud_policy(&state);
     assert_eq!(default_policy.bud_cap, 3);
     assert_eq!(default_policy.num_buds, 1);
 
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
-    let b2_policy = crate::registry::blossom_bud_policy(&req, &state);
+    req.actors[0].character_max_level = Some(40);
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
+    crate::registry::initialize_actor(&req.actors[0], &mut state.actors[0], &req).unwrap();
+    let b2_policy = crate::registry::blossom_bud_policy(&state);
     assert_eq!(b2_policy.bud_cap, 6);
     assert_eq!(b2_policy.num_buds, 2);
 

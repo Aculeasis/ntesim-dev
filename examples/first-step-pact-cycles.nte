@@ -6,9 +6,9 @@ target hp=100000000 def=0 resist%=0;
 target hp=100000000 def=0 resist%=0;
 active jiuyuan;
 
-# Cast16 is inside the weapon ICD. Field changes do not reset either clock.
+# The 17s cast is inside the weapon ICD. Field changes preserve both clocks.
 jiuyuan skill; mint swap;
-wait_until(15); jiuyuan swap; wait_until(16); jiuyuan skill; mint swap;
-wait_until(31); jiuyuan swap; wait_until(32); jiuyuan skill; mint swap;
+wait_until(16); jiuyuan swap; wait_until(17); jiuyuan skill; mint swap;
+wait_until(33); jiuyuan swap; wait_until(34); jiuyuan skill; mint swap;
 # Exactly20s after the preceding grant, with its previous window expired.
-wait_until(51); jiuyuan swap; wait_until(52); jiuyuan skill; mint swap;
+wait_until(53); jiuyuan swap; wait_until(54); jiuyuan skill; mint swap;

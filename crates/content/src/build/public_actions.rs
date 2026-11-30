@@ -10,6 +10,7 @@ pub(crate) const TIMING_ID: HypothesisId = HypothesisId::ActionsCallerTimingV1;
 pub(super) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
     let models: &[HypothesisId] = match character {
         "character:1033" => &[crate::characters::adler::righteous_heart::HYPOTHESIS_ID],
+        "character:1055" => &[crate::characters::jiuyuan::pact::HYPOTHESIS_ID],
         "character:1070" => &[
             crate::characters::aurelia::harmonics::HYPOTHESIS_ID,
             crate::characters::aurelia::cadenza::A2_HYPOTHESIS_ID,
@@ -275,6 +276,11 @@ pub(super) fn project(
             _ => return Err(format!("unsupported native primary input role {kind}")),
         };
         let mut hit_delay_us = 0;
+        if character == "character:1055"
+            && let Some(timing) = crate::characters::jiuyuan::skill::public_timing(kind)
+        {
+            (recovery_us, cooldown_us, hit_delay_us) = timing;
+        }
         if character == "character:1003" && kind == "skill" {
             cooldown_us = 16_000_000;
         }

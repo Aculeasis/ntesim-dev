@@ -1,4 +1,5 @@
 pub(crate) mod awakenings;
+pub(crate) mod normal;
 pub(crate) mod pact;
 mod parameters;
 pub(crate) mod preview;

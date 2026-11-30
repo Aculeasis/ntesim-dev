@@ -62,7 +62,7 @@ fn source_causality_replay_keeps_due_pact_tick_before_same_time_skill_and_rng() 
     let text = "options duration=33 crit=random;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active jiuyuan;
-        jiuyuan skill; wait_until(20); jiuyuan skill;";
+        jiuyuan skill; wait_until(20.166614); jiuyuan skill;";
     let result = PreparedSourceScenario::new(text, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -72,26 +72,31 @@ fn source_causality_replay_keeps_due_pact_tick_before_same_time_skill_and_rng() 
         result.request.action_admission_order,
         GameActionAdmissionOrder::AfterSettledEvents
     );
-    let value = serde_json::to_value(&result.report).unwrap();
-    let first = value["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|hit| hit["time_us"] == 20_000_000)
-        .unwrap();
-    assert_eq!(first["damage_effect_id"], "GE_Player_Kuhara_Seed_Damage");
+    let first_event = |report: &Value| {
+        report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|event| {
+                event["time_us"] == 20_166_614
+                    && matches!(
+                        event["event_kind"].as_str(),
+                        Some("hit_damage" | "invoke_ability")
+                    )
+            })
+            .unwrap()["event_kind"]
+            .clone()
+    };
+    assert_eq!(
+        first_event(&serde_json::to_value(&result.report).unwrap()),
+        "hit_damage"
+    );
     assert_native_replay(&result);
     let mut scheduled = result.request;
     scheduled.action_admission_order = GameActionAdmissionOrder::Scheduled;
     scheduled.source_exhausted = false;
     let report = crate::simulation::run_game_scenario(&scheduled, &Default::default()).unwrap();
-    let first = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|hit| hit["time_us"] == 20_000_000)
-        .unwrap();
-    assert_eq!(first["damage_effect_id"], "GE_Player_Kuhara_Skill1_Damage");
+    assert_eq!(first_event(&report), "invoke_ability");
 }
 
 #[test]

@@ -6,11 +6,11 @@ target hp=100000000 def=0 resist%=0;
 target hp=100000000 def=0 resist%=0;
 active jiuyuan;
 
-# The original Pact is never refreshed by Normal5. Thirty-five real Normal
-# inputs refill Burst energy and plant a second generation after natural expiry.
+# Each Burst settles the current Pacts. Normals rebuild energy and plant again.
 jiuyuan skill;
 wait_until(2); jiuyuan burst;
 jiuyuan attack:35;
-wait_until(34); jiuyuan skill;
-wait_until(36); jiuyuan burst;
+wait_until(38); jiuyuan skill;
+wait_until(40); jiuyuan burst;
+jiuyuan attack:5;
 mint swap; mint skill;

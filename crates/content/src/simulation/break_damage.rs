@@ -193,6 +193,7 @@ pub(super) fn settle(
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,
+        packet.actor_index,
         packet.target_index,
         packet.command_index,
         &packet.metadata,

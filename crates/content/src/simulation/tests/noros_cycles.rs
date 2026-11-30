@@ -27,7 +27,7 @@ fn noros_native_pact_reads_live_base_atk_windows_and_continuing_independent_icd(
             .filter(|row| row["event_kind"] == "noros_atk")
             .map(|row| row["time_us"].as_u64().unwrap())
             .collect();
-        assert_eq!(grants, [0, 32_000_000, 52_000_000]);
+        assert_eq!(grants, [0, 34_000_000, 54_000_000]);
         let mut boosted_ticks = 0;
         let mut expired_ticks = 0;
         let mut settlements = 0;

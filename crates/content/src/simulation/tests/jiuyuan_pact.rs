@@ -100,7 +100,7 @@ fn jiuyuan_natural_pact_two_off_field_cycles_keep_endpoints_ownership_and_live_n
 
 #[test]
 fn jiuyuan_pact_reapplication_is_inert_and_a_dead_target_stops_its_train() {
-    let source = SOURCE.replace("wait_until(31)", "wait_until(7)");
+    let source = SOURCE.replace("wait_until(31)", "wait_until(17)");
     let req = crate::dsl::compiler::compile_scenario(&source, Default::default())
         .unwrap()
         .request;
@@ -165,4 +165,122 @@ fn jiuyuan_pact_immune_contacts_keep_the_train_and_source_death_removes_it() {
             .iter()
             .all(|buff| buff["id"] != "jiuyuan.rose_pact")
     );
+}
+
+#[test]
+fn jiuyuan_burst_settlements_share_final_timing_and_apply_a3_a4_per_recipient() {
+    let source = SOURCE
+        .split("# Existing")
+        .next()
+        .unwrap()
+        .replace("awakening=0", "awakening=[2,3,4]")
+        .replace("qte=1;", "qte=1 start_energy=100;")
+        .replace(
+            "resist%=0;",
+            "resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;",
+        )
+        + "jiuyuan add stats ce%=0.25; jiuyuan skill; wait_until(6); jiuyuan burst;";
+    let result = crate::simulation::PreparedSourceScenario::new(
+        &source,
+        Default::default(),
+        &ExecutionLimits::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let report = serde_json::to_value(&result.report).unwrap();
+    let hits = report["hit_receipts"].as_array().unwrap();
+    let slam: Vec<_> = hits
+        .iter()
+        .filter(|h| h["damage_effect_id"] == "GE_Player_Kuhara_UltraSkill4_Damage")
+        .collect();
+    assert_eq!(slam.len(), 2);
+    assert_eq!(slam[0]["time_us"], 11_283_316);
+    assert_eq!(slam[1]["time_us"], slam[0]["time_us"]);
+    let booms: Vec<_> = attachments(&report)
+        .into_iter()
+        .filter(|h| h["damage_effect_id"] == "GE_Player_Kuhara_BudBoom_Damage")
+        .collect();
+    assert_eq!(booms.len(), 4);
+    for (hit, target) in booms.into_iter().zip([0, 1, 1, 0]) {
+        assert_eq!(hit["target_index"], target);
+        assert_eq!(hit["ability_id"], "GA_Kuhara_UltraSkill");
+        assert_eq!(hit["time_us"], 11_383_316);
+    }
+    let trace = report["trace"].as_array().unwrap();
+    let refund: Vec<_> = trace
+        .iter()
+        .filter(|event| event["event_kind"] == "jiuyuan_bud_boom_energy")
+        .collect();
+    assert_eq!(refund.len(), 2);
+    for event in refund {
+        assert_eq!(event["energy_change"]["gross"], 50);
+    }
+    let expected_heals: Vec<_> = (0..2)
+        .map(|target| {
+            let pact_damage: u64 = hits
+                .iter()
+                .filter(|hit| {
+                    hit["damage_effect_id"] == "GE_Player_Kuhara_Seed_Damage"
+                        && hit["target_index"] == target
+                })
+                .map(|hit| hit["applied_hp_loss"].as_u64().unwrap())
+                .sum();
+            (pact_damage + 10) / 20
+        })
+        .collect();
+    let actual_heals: Vec<_> = report["healing_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|heal| heal["gross"].as_u64().unwrap())
+        .collect();
+    assert_eq!(
+        actual_heals,
+        [
+            expected_heals[0],
+            expected_heals[0],
+            expected_heals[1],
+            expected_heals[1],
+        ]
+    );
+    assert_eq!(
+        trace
+            .iter()
+            .filter(|event| {
+                event["event_kind"] == "target_break_gauge_reduced"
+                    && event["time_us"] == 11_383_316
+                    && event["data"]["exact_delta"] == "4/1"
+            })
+            .count(),
+        4
+    );
+}
+
+#[test]
+fn jiuyuan_qualified_support_grants_native_charge_break_and_ammunition() {
+    let source = "
+        options duration=3 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=0;
+        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_bullets=5 start_energy=0;
+        target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;
+        active zero; jiuyuan swap; wait_until(2);
+        if .jiuyuan.res.bullets!=6 {let assertion_failure=1/0;}";
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &ExecutionLimits::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let report = serde_json::to_value(&result.report).unwrap();
+    assert_eq!(report["final_actor_states"][1]["energy"], 4);
+    assert_eq!(report["final_actor_states"][1]["charge_remainder"], "9/10");
+    assert_eq!(report["final_actor_states"][0]["energy"], 2);
+    assert!(report["trace"].as_array().unwrap().iter().any(|event| {
+        event["event_kind"] == "target_break_gauge_reduced" && event["data"]["exact_delta"] == "5/2"
+    }));
 }

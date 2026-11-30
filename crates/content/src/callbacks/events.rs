@@ -52,6 +52,15 @@ pub(crate) enum ContentEvent {
     },
     JiuyuanForceGrow {
         actor_index: usize,
+        command_index: usize,
+    },
+    JiuyuanSkillBullets {
+        actor_index: usize,
+        command_index: usize,
+    },
+    JiuyuanNormalBullet {
+        actor_index: usize,
+        command_index: usize,
     },
     Haniel(crate::characters::haniel::hootie::Event),
     TimedBuffGrant(Box<crate::modifiers::TimedBuffGrant>),

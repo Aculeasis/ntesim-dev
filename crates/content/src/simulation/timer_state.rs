@@ -421,6 +421,11 @@ pub(crate) fn owner_action(
                 clock.global_freeze(owner, start, duration)?;
             }
         }
+        RuntimeState::Jiuyuan(state) => {
+            if let Some(action) = &mut state.normal_action {
+                action.pause(start, duration)?;
+            }
+        }
         _ => {}
     }
     Ok(())
