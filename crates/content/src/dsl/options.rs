@@ -33,6 +33,8 @@ pub struct CompiledOptions {
     pub seed: u64,
     pub crit: CriticalPolicy,
     pub start_fons: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workers: Option<u8>,
     pub stop: StopPolicy,
     pub duration_specified: bool,
 }
@@ -54,6 +56,7 @@ pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnosti
         seed: 42,
         crit: CriticalPolicy::Random,
         start_fons: None,
+        workers: None,
         stop: StopPolicy::Time,
         duration_specified: false,
     };
@@ -173,7 +176,7 @@ fn apply_option(
         }
         return Ok(());
     }
-    if !["iteration", "duration", "seed", "start_fons"].contains(&key) {
+    if !["iteration", "duration", "seed", "start_fons", "workers"].contains(&key) {
         return Err(error(format!("Unsupported option '{key}'."), &option.loc));
     }
     let value = evaluator
@@ -197,6 +200,8 @@ fn apply_option(
         }
         "seed" => compiled.seed = integer,
         "start_fons" => compiled.start_fons = Some(integer),
+        "workers" if integer <= 128 => compiled.workers = Some(integer as u8),
+        "workers" => return Err(fail("workers must be between 0 and 128.".into())),
         _ => unreachable!("supported numeric option"),
     }
     Ok(())

@@ -27,6 +27,7 @@ export function defaultWorkerCount(): number {
 export class WorkerPool {
   private workers: WorkerTransport[] = [];
   private workerCount: number;
+  private readonly defaultCount: number;
   private factory: (script: string) => WorkerTransport;
   private script: string;
 
@@ -37,7 +38,8 @@ export class WorkerPool {
   ) {
     this.script = script;
     this.factory = factory;
-    this.workerCount = Math.max(1, workerCount);
+    this.defaultCount = Math.max(1, workerCount);
+    this.workerCount = this.defaultCount;
   }
 
   public get count(): number {
@@ -45,7 +47,8 @@ export class WorkerPool {
   }
 
   public setWorkerCount(count: number): void {
-    this.workerCount = Math.max(1, count);
+    this.workerCount = Math.max(1, count || this.defaultCount);
+    if (this.workers.length > this.workerCount) this.terminate(this.workerCount);
   }
 
   public ensure(count = this.workerCount): WorkerTransport[] {
@@ -69,14 +72,13 @@ export class WorkerPool {
     }
   }
 
-  public terminate(): void {
-    for (const worker of this.workers) {
+  public terminate(keep = 0): void {
+    for (const worker of this.workers.splice(keep)) {
       try {
         worker.terminate();
       } catch {
         /* Ignore broken transport during termination */
       }
     }
-    this.workers = [];
   }
 }

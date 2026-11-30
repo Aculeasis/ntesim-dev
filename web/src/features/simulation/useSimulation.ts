@@ -41,7 +41,7 @@ export function useSimulation() {
           }
         : next,
     );
-  const run = async (source: string, retained?: TrialResult) => {
+  const run = async (source: string, workers: number, retained?: TrialResult) => {
     if (busy.current) return;
     busy.current = true;
     setSource(source);
@@ -57,7 +57,9 @@ export function useSimulation() {
       retained ? 'Verifying retained trials in a fresh Worker' : 'Loading WebAssembly engine',
     );
     try {
-      const final = await controller().execute(
+      const runner = controller();
+      if (!retained) runner.setWorkerCount(workers);
+      const final = await runner.execute(
         'SIMULATE_NTE',
         { source, resume: retained },
         {
@@ -112,7 +114,7 @@ export function useSimulation() {
     runId,
     run,
     loadReport,
-    resume: () => result && run(source, result),
+    resume: () => result && run(source, 0, result),
     cancel: () => client.current?.cancel(),
     controller,
   };

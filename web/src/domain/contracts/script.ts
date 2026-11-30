@@ -80,6 +80,7 @@ export interface CompiledOptions {
   crit: 'fixed' | 'random';
   stop: 'time' | 'victory';
   start_fons: number | null;
+  workers?: number;
   combat_stamina?: CombatStaminaProfile;
 }
 export interface CompiledSourceProgram {

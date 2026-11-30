@@ -46,8 +46,8 @@ export function App() {
   const start = useCallback(() => {
     if (!config.compiled || busy) return;
     setView('config');
-    void run.run(config.source);
-  }, [config.compiled, config.source, busy, run.run]);
+    void run.run(config.source, config.options?.workers ?? 0);
+  }, [config.compiled, config.source, config.options?.workers, busy, run.run]);
   useEffect(() => {
     if (available) setView('results');
   }, [available]);

@@ -179,8 +179,10 @@ export class SimulationController {
           resolve: resolve as (value: unknown) => void,
           reject,
         }).catch((error) => {
-          if (this.activeTask?.id === id)
+          if (this.activeTask?.id === id) {
+            this.terminateWorker();
             this.activeTask.reject(error instanceof Error ? error : new Error(String(error)));
+          }
         });
         return;
       }

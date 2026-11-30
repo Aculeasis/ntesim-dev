@@ -155,6 +155,9 @@ fn compile(
     };
     let mut options = json!({ "iteration":config.options.trials, "duration":config.options.relative_duration_us as f64 / 1e6,
         "seed":config.options.seed, "crit":config.options.crit, "start_fons":config.options.start_fons });
+    if let Some(workers) = config.options.workers {
+        options["workers"] = json!(workers);
+    }
     if let Some(profile) = &config.options.combat_stamina {
         options["combat_stamina"] =
             serde_json::to_value(profile).map_err(|error| failure(error.to_string(), loc))?;

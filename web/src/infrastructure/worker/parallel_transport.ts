@@ -18,12 +18,13 @@ function ensureWorkerQueue(worker: WorkerTransport): Map<number, PendingRequest>
   const prevErr = worker.onerror;
   worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
     const msg = event.data;
-    if (!msg || msg.type === 'PROGRESS') return;
+    if (!msg) return;
     const pending = queue.get(msg.id);
     if (!pending) {
       prevMsg?.(event);
       return;
     }
+    if (msg.type === 'PROGRESS') return;
     queue.delete(msg.id);
     if (msg.type === 'SUCCESS') {
       pending.resolve(msg.result);

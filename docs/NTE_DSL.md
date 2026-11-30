@@ -45,10 +45,16 @@ are planned.
 | crit | random | `random` rolls critical hits for eligible damage. `fixed` disables those rolls. |
 | stop | time | `time` stops at duration or all-target defeat. `victory` stops at all-target defeat or when the rotation ends |
 | start_fons | Explicit when reached by a Fons-dependent model | Nonnegative exact integer party balance, including explicit zero; shared by every reached consumer |
+| workers | Automatic | Exact integer from `0` through `128`. In Studio, `0` uses the automatic worker count and `1` through `128` set the count for a fresh run. |
 | stamina_capacity | Explicit profile, no default | Positive account combat-stamina capacity |
 | initial_stamina | Explicit with the profile | Nonnegative starting amount, no greater than capacity |
 | stamina_use_efficiency% | Explicit with the profile | Positive multiplier of the source action cost |
 | stamina_recovery_rate | Explicit with the profile | Nonnegative units recovered per real second; explicit zero is valid |
+
+For example, `options iteration=1000 duration=120 seed=42 start_fons=250000 workers=4;`
+starts a fresh Studio run with four Web Workers, including the worker that
+aggregates results. Studio resumes a stopped run on one worker. The native CLI
+accepts the same script.
 
 Supply all four stamina fields together. The optional `combat.stamina_v1`
 model makes `dash` spend 15 times the declared `stamina_use_efficiency%` fraction (15 at `1.0`) from one party account pool,
