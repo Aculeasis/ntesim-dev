@@ -5,10 +5,11 @@ pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HanielFullKit
 pub(crate) const PLUNGE: &str = "GE_Player_Haniel_Airattack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Haniel020_PerfectEvadeAttack_Damage";
 pub(crate) const QTE: &str = "GE_Player_Haniel_QTE_Damage";
+pub(super) const QTE_TARGET_CAP: usize = 12;
 pub(crate) const ENTRY: SupportEntry = SupportEntry {
     ability_id: "GA_Haniel_QTE",
     damage_effect_id: QTE,
-    hit_delay_us: 712_638,
+    hit_delay_us: 708_202,
     recovery_us: 1_177_904,
     dispatch_model: MODEL,
     packet_model: Some(MODEL),
@@ -72,7 +73,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::P
                 return Err("Haniel Riposte requires one ready paid Dodge/parry response".into());
             }
             if ctx.request.hold_inputs.contains_key(&ctx.command_index) {
-                return Err("Haniel Riposte Cannon bypasses held input".into());
+                return Err("Haniel Riposte requires a tap".into());
             }
             Some((
                 super::clock::Kind::Riposte,
@@ -92,8 +93,8 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::P
                 .ok_or("Haniel Support switch deadline overflow")?;
             Some((
                 super::clock::Kind::Support,
-                vec![(QTE, 712_638)],
-                1_177_904,
+                vec![(QTE, ENTRY.hit_delay_us)],
+                ENTRY.recovery_us,
                 0,
             ))
         }

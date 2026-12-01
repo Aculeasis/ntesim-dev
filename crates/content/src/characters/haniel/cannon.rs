@@ -117,21 +117,6 @@ pub(super) fn schedule(ctx: &mut CastContext<'_>) -> Result<(), String> {
         CausalPriority::ActionAdmission,
     )
 }
-pub(super) fn riposte(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    push(
-        ctx.queue,
-        ctx.sequence,
-        ctx.time_us
-            .checked_add(400_000)
-            .ok_or("Haniel Riposte Cannon overflow")?,
-        Event::Fire {
-            owner: ctx.actor_index,
-            source: Box::new(Source::capture(ctx)?),
-            fast: false,
-        },
-        CausalPriority::ActionAdmission,
-    )
-}
 fn trace(ctx: &mut CallbackContext<'_>, owner: usize, ordinal: u8, anchor: usize, remaining: u8) {
     ctx.trace.push(crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,

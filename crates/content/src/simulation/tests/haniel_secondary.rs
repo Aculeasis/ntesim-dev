@@ -1,5 +1,6 @@
 use super::*;
 use crate::characters::haniel::secondary::{MODEL, PLUNGE, QTE, RIPOSTE};
+use crate::simulation::GameTargetBreakProfileConfig;
 use serde_json::{Value, json};
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::haniel_clock::request();
@@ -45,43 +46,57 @@ fn jump(time: u64) -> GameActionCommand {
     }
 }
 #[test]
-fn haniel_secondary_paid_dodge_consumes_one_response_with_z_and_instant_cannon() {
+fn haniel_secondary_paid_dodge_fires_one_riposte_and_grants_resources_once() {
     for targets in [1, 3] {
         let mut req = request(targets);
+        req.actors[0].initial_resources.plot = Some(Ratio {
+            numerator: 4,
+            denominator: 1,
+        });
+        for target in &mut req.targets {
+            let gauge = Ratio {
+                numerator: 10,
+                denominator: 1,
+            };
+            target.break_profile = Some(GameTargetBreakProfileConfig {
+                capacity: gauge,
+                current_gauge: gauge,
+                broken_duration_us: 2_000_000,
+                discord_fraction: None,
+            });
+        }
         req.actions = vec![
             super::blackbird_secondary::dash(0, true),
             normal(836_769),
-            normal(2_110_776),
+            normal(2_090_776),
         ];
         let r = run(&req);
         let hits = r["hit_receipts"].as_array().unwrap();
-        assert_eq!(hits.len(), 2 * targets + 1);
-        let z: Vec<_> = hits
-            .iter()
-            .filter(|h| h["damage_effect_id"] == RIPOSTE)
-            .collect();
-        assert_eq!(z.len(), targets);
-        for h in z {
-            assert_eq!(h["time_us"], 1_236_769);
-            assert_eq!(h["non_crit_damage"], json!("1803/2"));
+        assert_eq!(hits.len(), targets + 1);
+        assert_eq!(hits[0]["damage_effect_id"], RIPOSTE);
+        assert_eq!(hits[0]["target_index"], 0);
+        assert_eq!(hits[0]["time_us"], 1_236_769);
+        assert_eq!(hits[0]["non_crit_damage"], json!("1803/2"));
+        for hit in &hits[1..] {
+            assert_eq!(hit["damage_effect_id"], "GE_Player_Haniel_Melee1_Damage");
         }
-        let cannon: Vec<_> = hits
-            .iter()
-            .filter(|h| h["damage_effect_id"] == crate::characters::haniel::cannon::PACKET)
-            .collect();
-        assert_eq!(cannon.len(), 1);
-        assert_eq!(cannon[0]["time_us"], 1_236_769);
-        assert_eq!(
-            hits.last().unwrap()["damage_effect_id"],
-            "GE_Player_Haniel_Melee1_Damage"
-        );
+        for target in 0..targets {
+            assert_eq!(
+                r["final_target_states"][target]["break_state"]["gauge"],
+                json!(if target == 0 {
+                    "6971/1000"
+                } else {
+                    "9471/1000"
+                })
+            );
+        }
         assert_eq!(r["combat_stamina"]["spends"].as_array().unwrap().len(), 1);
-        //2.6+.88+2.625=6.105, and4.4+1.46+4.369=10.229 regardless of Z AoE recipients.
+        // Riposte and Normal1 contribute 2.6 + 2.625 Energy and 4.4 + 4.369 Cycle.
         let actor = &r["final_actor_states"][0];
-        assert_eq!(actor["energy"], 6);
-        assert_eq!(actor["charge_remainder"], json!("21/200"));
-        assert_eq!(actor["cycle"]["current"], 10);
-        assert_eq!(actor["cycle"]["carry"], json!("229/1000"));
+        assert_eq!(actor["energy"], 5);
+        assert_eq!(actor["charge_remainder"], json!("9/40"));
+        assert_eq!(actor["cycle"]["current"], 8);
+        assert_eq!(actor["cycle"]["carry"], json!("769/1000"));
     }
 }
 #[test]
@@ -90,11 +105,11 @@ fn haniel_secondary_recovery_is_per_connected_packet_and_another_action_consumes
     req.actions = vec![
         super::blackbird_secondary::dash(0, true),
         normal(836_769),
-        normal(2_110_775),
+        normal(2_090_775),
     ];
     let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(r["execution_completed"], false);
-    assert_eq!(r["rejected_action"]["reason"]["until_us"], 2_110_776);
+    assert_eq!(r["rejected_action"]["reason"]["until_us"], 2_090_776);
     req.actions = vec![
         super::blackbird_secondary::dash(0, true),
         skill(333_611),
@@ -201,12 +216,9 @@ fn haniel_secondary_parry_requires_paid_dodge_and_has_no_free_damage_or_resource
         actor_index: 0,
     }];
     let r = run(&req);
-    assert_eq!(r["hits_settled"], 2);
+    assert_eq!(r["hits_settled"], 1);
     assert_eq!(r["parry_receipts"].as_array().unwrap().len(), 1);
-    assert_eq!(
-        r["final_actor_states"][0]["charge_remainder"],
-        json!("12/25")
-    );
+    assert_eq!(r["final_actor_states"][0]["charge_remainder"], json!("3/5"));
     req.actions.clear();
     let r = run_game_scenario(&req, &ExecutionLimits::default());
     assert!(r.is_err() || r.unwrap()["execution_completed"] == false);
@@ -223,7 +235,7 @@ fn haniel_secondary_parry_requires_paid_dodge_and_has_no_free_damage_or_resource
 #[test]
 fn haniel_secondary_support_is_engine_qualified_and_ordinary_entry_has_no_attack_recovery() {
     for cycle in [0, 100] {
-        let mut req = request(1);
+        let mut req = request(13);
         let mut old = req.actors[0].clone();
         old.slot = 1;
         old.character_id = "character:1025".into();
@@ -239,7 +251,14 @@ fn haniel_secondary_support_is_engine_qualified_and_ordinary_entry_has_no_attack
         let r = run(&req);
         if cycle == 100 {
             assert_eq!(r["hit_receipts"][0]["damage_effect_id"], QTE);
-            assert_eq!(r["hit_receipts"][0]["time_us"], 712_638);
+            assert_eq!(r["hit_receipts"][0]["time_us"], 708_202);
+            let hits = r["hit_receipts"].as_array().unwrap();
+            assert_eq!(hits.len(), 12);
+            for (target, hit) in hits.iter().enumerate() {
+                assert_eq!(hit["target_index"], target);
+                assert_eq!(hit["damage_effect_id"], QTE);
+                assert_eq!(hit["time_us"], 708_202);
+            }
             assert_eq!(
                 r["hit_receipts"][0]["non_crit_damage"],
                 // Qualified Lakshana -> Psyche Stain adds20% to3428*1000*.5.
@@ -267,16 +286,16 @@ fn haniel_secondary_support_is_engine_qualified_and_ordinary_entry_has_no_attack
 }
 
 #[test]
-fn haniel_secondary_riposte_skill_gate_includes_z_and_cannon_pause() {
+fn haniel_secondary_riposte_skill_gate_includes_its_connected_pause() {
     let mut req = request(3);
     req.actions = vec![
         super::blackbird_secondary::dash(0, true),
         normal(836_769),
-        skill(1_667_853),
+        skill(1_647_853),
     ];
     let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(early["rejected_action"]["reason"]["until_us"], 1_667_854);
-    req.actions[2] = skill(1_667_854);
+    assert_eq!(early["rejected_action"]["reason"]["until_us"], 1_647_854);
+    req.actions[2] = skill(1_647_854);
     run(&req);
 }
 

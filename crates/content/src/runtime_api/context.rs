@@ -497,14 +497,19 @@ impl CastContext<'_> {
     }
 
     pub(crate) fn scope_primary_aoe_group(&mut self, effect: &str) -> Result<String, String> {
-        self.scope_primary_group(effect, true)
+        self.scope_primary_capped_aoe_group(effect, usize::MAX)
     }
 
     pub(crate) fn scope_primary_target_group(&mut self, effect: &str) -> Result<String, String> {
-        self.scope_primary_group(effect, false)
+        self.scope_primary_capped_aoe_group(effect, 1)
     }
 
-    fn scope_primary_group(&mut self, effect: &str, all_targets: bool) -> Result<String, String> {
+    /// Retain the primary and fill the remaining slots with living targets in declaration order.
+    pub(crate) fn scope_primary_capped_aoe_group(
+        &mut self,
+        effect: &str,
+        max_targets: usize,
+    ) -> Result<String, String> {
         let sequence = self
             .queue
             .iter()
@@ -537,25 +542,27 @@ impl CastContext<'_> {
         }
         let primary = primary.clone();
         self.queue.replace(events);
-        for target_index in 0..self.targets.len() {
-            if target_index != self.target_index
-                && all_targets
-                && self.targets[target_index].hp_current > 0
+        let other_targets = max_targets.saturating_sub(1);
+        for (target_index, _) in self
+            .targets
+            .iter()
+            .enumerate()
+            .filter(|(index, target)| *index != self.target_index && target.hp_current > 0)
+            .take(other_targets)
+        {
+            // Expand this packet's recipients without compiling a different
+            // coefficient from baseline tables or replacing captured metadata.
+            increment_sequence(self.sequence)?;
+            let mut recipient = primary.clone();
+            recipient.seq = *self.sequence;
+            if let GameEventData::HitDelivery {
+                target_index: target,
+                ..
+            } = &mut recipient.data
             {
-                // Expand this packet's recipients without compiling a different
-                // coefficient from baseline tables or replacing captured metadata.
-                increment_sequence(self.sequence)?;
-                let mut recipient = primary.clone();
-                recipient.seq = *self.sequence;
-                if let GameEventData::HitDelivery {
-                    target_index: target,
-                    ..
-                } = &mut recipient.data
-                {
-                    *target = target_index;
-                }
-                self.queue.push(recipient);
+                *target = target_index;
             }
+            self.queue.push(recipient);
         }
         Ok(group)
     }

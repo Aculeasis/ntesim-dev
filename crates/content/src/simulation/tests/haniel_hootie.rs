@@ -112,6 +112,48 @@ fn haniel_ace_symphony_single_use_token_a4_coefficient_and_no_recursion() {
 }
 
 #[test]
+fn haniel_a4_extra_damage_bonus_stays_with_her_own_attack_after_a_switch() {
+    let mut req = request();
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(4);
+    let mut ally = req.actors[0].clone();
+    ally.character_id = "character:1019".into();
+    ally.slot = 1;
+    req.actors.push(ally);
+    req.actions = vec![
+        skill(0),
+        make_action(
+            600_000,
+            0,
+            "GA_Haniel_UltraSkill",
+            "GE_Player_Haniel_Ultraskill1_Damage",
+            0,
+            0,
+        ),
+        normal(1_000_000, 0),
+        normal(2_000_000, 0),
+        normal(3_000_000, 0),
+        normal(4_000_000, 0),
+        GameActionCommand::SwitchActor {
+            timestamp_us: 4_500_000,
+            target_actor_index: 1,
+            cooldown_us: 0,
+        },
+        make_action(
+            5_000_000,
+            1,
+            "GA_Mint019_Melee",
+            "GE_Player_Mint_Melee1_Damage_New",
+            0,
+            0,
+        ),
+    ];
+    let report = super::edgar_full::run(&req);
+    let extra = packets(&report, crate::characters::haniel::hootie::EXTRA);
+    assert_eq!(extra.len(), 1);
+    assert_eq!(extra[0]["non_crit_damage"], json!("162/1"));
+}
+
+#[test]
 fn haniel_harmony_recast_preserves_gate_and_expiry_resets() {
     let mut actions = vec![
         skill(0),

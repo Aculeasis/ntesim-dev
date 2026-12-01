@@ -240,7 +240,15 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()) != Some(hits[0].0) {
         ctx.replace_native_primary_packet(hits[0].0)?;
     }
-    let mut groups = BTreeMap::from([(ctx.scope_primary_aoe_group(hits[0].0)?, hits[0].1)]);
+    let (primary, progress) = hits[0];
+    let group = match kind {
+        Kind::Riposte => ctx.scope_primary_target_group(primary)?,
+        Kind::Support => {
+            ctx.scope_primary_capped_aoe_group(primary, super::secondary::QTE_TARGET_CAP)?
+        }
+        _ => ctx.scope_primary_aoe_group(primary)?,
+    };
+    let mut groups = BTreeMap::from([(group, progress)]);
     for &(effect, progress) in &hits[1..] {
         groups.insert(
             ctx.schedule_native_aoe_group(effect, ctx.time_us)?,
@@ -281,7 +289,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         groups: groups.into_keys().collect(),
         skill: ctx.ability_id == SKILL,
         cooldown_started: false,
-        charge: (charged || matches!(kind, Kind::Riposte)).then(Default::default),
+        charge: charged.then(Default::default),
         start,
         kind,
         pause: 0,
@@ -321,9 +329,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     if charged {
         super::cannon::schedule(ctx)?;
-    }
-    if matches!(kind, Kind::Riposte) {
-        super::cannon::riposte(ctx)?;
     }
     Ok(())
 }

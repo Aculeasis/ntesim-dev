@@ -13,7 +13,7 @@ target lvl=80 hp=100000000 def=1080 resist%=0.2 boss=true;
 ## Break and incoming damage
 
 `original_atk` optionally supplies a nonnegative integer initial dummy ATK for
-[Haniel's B2 Nova extraction](../characters/haniel/action-damage.md#selected-complete-passive-specification).
+[Haniel's B2 Nova extraction](../characters/haniel/action-damage.md#its-friendship-b2).
 There is no default. Reached extraction rejects omission, while explicit zero
 is legal and funds no grant. Exact runtime ATK and source-specific transfer/
 rollback receipts are reported separately from HP damage. This assumption

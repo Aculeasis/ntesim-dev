@@ -97,7 +97,8 @@ pub(crate) fn observe(
         } else {
             None
         };
-        if let Some(token) = token {
+        if let Some(mut token) = token {
+            token.doubled &= owner == actor;
             enqueue(
                 ctx,
                 Event::Extra {
