@@ -5,16 +5,18 @@ use serde_json::json;
 fn chiz_grain_acquisition_and_missing_market_have_explicit_contracts() {
     let limits = ExecutionLimits::default();
     for (awakening, expected_grain, capacity) in [
-        (0, 450, 15000),
-        (1, 450, 16500),
-        (4, 540, 16500),
-        (5, 16500, 16500),
-        (6, 16500, 16500),
+        (&[][..], 450, 15000),
+        (&[1][..], 450, 16500),
+        (&[1, 4][..], 540, 16500),
+        (&[1, 3, 4][..], 765, 16500),
+        (&[1, 4, 5][..], 16500, 16500),
+        (&[1, 2, 3, 4, 5, 6][..], 16500, 16500),
     ] {
         let mut req = research_request();
         req.stochastic_crit = None;
         req.actors[0].character_id = "character:1073".into();
-        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.actors[0].awakening =
+            ntesim_data::AwakeningSelection::selected(awakening.iter().copied()).unwrap();
         req.action_metadata.clear();
         req.actions.truncate(1);
         req.action_metadata
@@ -29,7 +31,7 @@ fn chiz_grain_acquisition_and_missing_market_have_explicit_contracts() {
             *damage_effect_id = "GE_Player_Chiichan073_Melee1_Damage".into();
         }
         let report = run_game_scenario(&req, &limits).unwrap();
-        // Source curves CoinMelee1@80=450, CoinMax@80=15000; A1 cap+10%, A4 acquisition+20%, A5 starts full.
+        // A4 and R3 together boost the first grant from 450 to 765 in Debt.
         assert_eq!(
             report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]["current"],
             json!(format!("{}/{}", expected_grain, 1))
@@ -38,14 +40,14 @@ fn chiz_grain_acquisition_and_missing_market_have_explicit_contracts() {
             report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]["capacity"],
             json!(format!("{}/{}", capacity, 1))
         );
-        // A2/A4 alter resource contracts; no substitute DMG scalar is applied.
+        // Only R6 affects this Normal, reducing target Cosmos resistance before it hits.
         assert_eq!(
             serde_json::from_value::<crate::simulation::ExactFraction>(
                 report["hit_receipts"][0]["non_crit_damage"].clone(),
             )
             .unwrap()
             .numerator,
-            400
+            if awakening.len() == 6 { 450 } else { 400 }
         );
         if let GameActionCommand::InvokeAbility {
             ability_id,

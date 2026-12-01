@@ -81,7 +81,7 @@ fn chiz_hanahaki_augments_only_actual_charge_once_with_live_receiver_efficiency(
 }
 
 #[test]
-fn chiz_hanahaki_live_provider_and_unlock_are_checked_at_the_real_pistil() {
+fn chiz_hanahaki_requires_b2_and_its_global_carrier_survives_defeat() {
     for dead in [false, true] {
         let mut req = charge_request();
         if dead {
@@ -100,11 +100,11 @@ fn chiz_hanahaki_live_provider_and_unlock_are_checked_at_the_real_pistil() {
         }
         let report = super::remora_tests::run(&req, false);
         let grants = super::remora_tests::charges(&report);
-        assert_eq!(
-            grants[0]["energy_change"]["charge_basis"],
-            json!(format!("{}/{}", if dead { 14 } else { 10 }, 1))
-        );
-        assert_eq!(grants[1]["energy_change"]["charge_basis"], json!("10/1"));
+        let basis = if dead { "14/1" } else { "10/1" };
+        assert!(grants.len() >= 2);
+        for grant in grants {
+            assert_eq!(grant["energy_change"]["charge_basis"], json!(basis));
+        }
     }
 }
 

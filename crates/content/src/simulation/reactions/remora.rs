@@ -311,7 +311,7 @@ pub(super) fn charge(
         return Ok(());
     }
     let mut assumptions = Default::default();
-    let bonus = crate::registry::charge_reaction_bonus(ctx.request, ctx.state, &mut assumptions)?;
+    let bonus = crate::registry::charge_reaction_bonus(ctx.request, &mut assumptions)?;
     let raw = crate::registry::charge_reaction_override(ctx.request, ctx.state, &mut assumptions)?
         .unwrap_or(10 + bonus);
     let is_shinku = ctx.request.actors[recipient].character_id == "character:1076";

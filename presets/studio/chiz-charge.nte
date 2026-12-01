@@ -27,29 +27,90 @@ hathor add cartridge=streetboxer count=4;
 hathor add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+
 active chiz;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
-let last_burst = -20;
+
+# 0 = Blossom, 1 = Remora
+let next_pair = 0;
+let first_hathor = 1;
 while 1 {
-  if .time >= next_support {
-    zero swap;
-    if .zero.burst.ready { zero burst; }
-    if .zero.skill.ready { zero skill; }
-    jiuyuan swap;
-    if .jiuyuan.burst.ready { jiuyuan burst; }
-    if .jiuyuan.skill.ready { jiuyuan skill; }
-    # Spend Zero's renewed Cycle in the other branch while Buds are still alive.
-    zero swap;
-    while .zero.skill.cd>0 {wait(.zero.skill.cd);}
-    zero skill;
-    hathor swap;
-    if .hathor.skill.ready { hathor skill[hold=5s]; }
-    if .hathor.burst.ready { hathor burst; }
-    chiz swap;
-    next_support = .time + 20;
-  }
-  if .chiz.burst.ready { chiz burst; }
-  if .chiz.skill.ready { chiz skill; }
-  chiz attack;
+    # Do not interrupt Grain Market.
+    if !.chiz.market.active {
+        let visit = 0;
+        # Prefer Chiz's accumulated Cycle for Remora.
+        if next_pair == 1 && .hathor.support.ready {
+            visit = 2;
+        }
+        # Zero supplies a guaranteed full Cycle.
+        else if .zero.skill.ready || .zero.res.cycle >= 100 {
+            zero swap;
+            if .zero.burst.ready {
+                zero burst;
+            }
+            if .zero.res.cycle < 100 && .zero.skill.ready {
+                zero skill;
+            }
+            if .zero.res.cycle >= 100 {
+                if next_pair == 0 {
+                    visit = 1;
+                } else {
+                    visit = 2;
+                }
+            }
+        }
+        # Extra Blossom without waiting for Zero.
+        else if next_pair == 0 && .jiuyuan.support.ready {
+            visit = 1;
+        }
+        # Blossom branch.
+        if visit == 1 {
+            jiuyuan swap;
+            if .jiuyuan.skill.ready {
+                jiuyuan skill;
+            }
+            if .jiuyuan.burst.ready {
+                jiuyuan burst;
+            }
+            next_pair = 1;
+            chiz swap;
+        }
+        # Remora branch.
+        else if visit == 2 {
+            hathor swap;
+            if .hathor.skill.ready {
+                # First held skill grants six Power.
+                if first_hathor == 1 {
+                    hathor skill[hold=5s];
+                    first_hathor = 0;
+                } else {
+                    hathor skill;
+                }
+            }
+            # Full Emergency Delivery combo.
+            if .hathor.burst.ready && .hathor.res.power == 6 {
+                hathor burst;
+                hathor skill[window=skill];
+                hathor skill[window=skill];
+                hathor skill;
+            }
+            next_pair = 0;
+            chiz swap;
+        }
+    }
+    # Chiz main damage window.
+    if .chiz.burst.ready && .chiz.res.skill_stocks >= 2 {
+        chiz burst;
+    }
+    # Preserve the three-stage Skill combo.
+    if .chiz.skill.ready {
+        chiz skill;
+        if .chiz.skill.ready {
+            chiz skill;
+        }
+        if .chiz.skill.ready {
+            chiz skill;
+        }
+    } else {
+        chiz attack;
+    }
 }

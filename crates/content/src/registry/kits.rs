@@ -1333,7 +1333,6 @@ impl CharacterKit for ChizKit {
         crate::characters::chiz::passives::field(ctx, actor, false)?;
         crate::characters::chiz::clock::exit(ctx, actor)?;
         crate::characters::chiz::pressed::exit(ctx, actor)?;
-        crate::characters::chiz::market::exit(ctx, actor, ctx.state.actors[actor].hp == 0)?;
         crate::characters::chiz::finance::refresh(ctx, actor)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {

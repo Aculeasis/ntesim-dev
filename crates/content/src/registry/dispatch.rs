@@ -1193,10 +1193,9 @@ pub(crate) fn remora_enhancement(
 
 pub(crate) fn charge_reaction_bonus(
     request: &GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
     assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<u64, String> {
-    crate::characters::chiz::passives::charge_bonus(request, state, assumptions)
+    crate::characters::chiz::passives::charge_bonus(request, assumptions)
 }
 
 pub(crate) fn charge_reaction_override(
@@ -1514,7 +1513,7 @@ pub(crate) fn initialize_team_effect(
             assumptions,
             crate::characters::chiz::resource::MODEL,
         )?;
-        if crate::characters::chiz::finance::accepted(request) {
+        if crate::characters::chiz::finance::enabled(request, config) {
             crate::runtime_api::record_hypothesis_id(
                 request,
                 assumptions,

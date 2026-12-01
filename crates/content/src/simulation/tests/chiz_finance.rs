@@ -34,9 +34,9 @@ fn times(report: &Value) -> Vec<u64> {
 #[test]
 fn chiz_surplus_interest_credits_ten_percent_once_per_real_second_with_exact_carry() {
     for (horizon, n, d, events) in [
-        (999_999, 450, 1, vec![]),
-        (1_000_000, 495, 1, vec![1_000_000]),
-        (2_000_000, 1089, 2, vec![1_000_000, 2_000_000]),
+        (1_200_710, 450, 1, vec![]),
+        (1_200_711, 495, 1, vec![1_200_711]),
+        (2_200_711, 1089, 2, vec![1_200_711, 2_200_711]),
     ] {
         let mut req = request();
         req.relative_duration_us = horizon;
@@ -56,12 +56,13 @@ fn chiz_interest_two_continuing_chains_preserve_phase_and_unrounded_wallet() {
     super::chiz_clock::chain(&mut req, 5_000_000);
     let report = run(&req);
     assert_eq!(report["hits_settled"], 24);
-    assert_eq!(grain(&report)["current"], json!("424436816727/50000000"));
+    // At 5.200711 s the fifth interest credit is before the sixth grant.
+    assert_eq!(grain(&report)["current"], json!("38585165157/5000000"));
     assert_eq!(grain(&report)["granted"], grain(&report)["current"]);
     assert_eq!(
         times(&report),
-        (1..=10)
-            .map(|second| second * 1_000_000)
+        (1..=9)
+            .map(|second| 200_711 + second * 1_000_000)
             .collect::<Vec<_>>()
     );
     assert_eq!(report["final_actor_states"][0]["energy"], 39);
@@ -140,7 +141,7 @@ fn chiz_long_interest_wait_keeps_wide_exact_components_and_lossless_report_round
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([1, 2]).unwrap();
     req.actions = vec![super::chiz_clock::normal(0)];
     let report = run(&req);
-    assert_eq!(times(&report).len(), 150);
+    assert_eq!(times(&report).len(), 149);
     assert_eq!(grain(&report)["current"], json!("16500/1"));
     let (granted_num, granted_den) = grain(&report)["granted"]
         .as_str()

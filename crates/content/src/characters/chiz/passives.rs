@@ -1,8 +1,6 @@
 //! Unlocked passives read actual field state and real shared Charge callbacks.
 use crate::runtime_api::CallbackContext;
-use crate::simulation::{
-    ExactFraction, GameActorConfig, GameScenarioRequest, state::GameSimulatorState,
-};
+use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 use std::collections::BTreeMap;
 
 pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizChargePassivesV1;
@@ -84,14 +82,11 @@ pub(crate) fn field(
 
 pub(crate) fn charge_bonus(
     request: &GameScenarioRequest,
-    state: &GameSimulatorState,
     assumptions: &mut BTreeMap<String, String>,
 ) -> Result<u64, String> {
-    for (owner, config) in request.actors.iter().enumerate() {
-        if config.character_id == "character:1073"
-            && state.actors[owner].hp > 0
-            && unlocked(config, 2)?
-        {
+    // The global B2 carrier is cap one and explicitly ignores source death.
+    for config in &request.actors {
+        if config.character_id == "character:1073" && unlocked(config, 2)? {
             crate::runtime_api::record_hypothesis_id(request, assumptions, MODEL)?;
             return Ok(super::parameters::PARAMETERS.hanahaki_charge_add);
         }

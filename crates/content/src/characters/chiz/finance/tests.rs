@@ -11,8 +11,7 @@ struct Fixture {
 }
 
 #[test]
-fn drawn_principal_stops_interest_and_repayment_restarts_surplus_phase_even_before_positive_deposit()
- {
+fn empty_wallet_stops_interest_until_a_deposit_leaves_positive_savings() {
     let mut fixture = Fixture::new();
     for model in [
         super::super::clock::MODEL,
@@ -61,7 +60,7 @@ fn drawn_principal_stops_interest_and_repayment_restarts_surplus_phase_even_befo
     fixture.deposit(10, 1);
     fixture.refresh_at(1_300_000);
     let due = fixture.queue.pop().unwrap();
-    assert_eq!(due.time_us, 2_200_000);
+    assert_eq!(due.time_us, 2_300_000);
     fixture.state.current_time_us = due.time_us;
     let GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
         super::super::events::Event::Interest { owner, generation },
@@ -178,8 +177,7 @@ fn a2_hundred_becomes_110_then_121_without_half_second_or_a4_multiplication() {
 }
 
 #[test]
-fn revival_resets_surplus_phase_even_when_wallet_is_initially_empty_and_stale_generations_cannot_credit()
- {
+fn revival_with_an_empty_wallet_waits_for_surplus_and_ignores_stale_interest() {
     let mut f = Fixture::new();
     let hp = f.state.actors[0].hp;
     f.refresh_at(0);
@@ -190,15 +188,15 @@ fn revival_resets_surplus_phase_even_when_wallet_is_initially_empty_and_stale_ge
     f.refresh_at(600_000);
     f.deposit(100, 1);
     f.refresh_at(900_000);
-    assert_eq!(f.queue.peek().unwrap().time_us, 1_600_000);
-    f.state.current_time_us = 1_600_000;
+    assert_eq!(f.queue.peek().unwrap().time_us, 1_900_000);
+    f.state.current_time_us = 1_900_000;
     interest(&mut f.context(), 0, 0).unwrap();
     assert_eq!(
         f.balance(),
         wide_fraction(ExactFraction::new(100, 1).unwrap()).unwrap()
     );
-    f.tick(1_600_000);
-    f.tick(2_600_000);
+    f.tick(1_900_000);
+    f.tick(2_900_000);
     assert_eq!(
         f.balance(),
         wide_fraction(ExactFraction::new(121, 1).unwrap()).unwrap()

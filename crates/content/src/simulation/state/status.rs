@@ -133,8 +133,20 @@ pub(crate) fn apply_target_status(
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
     declaration: TargetStatusDeclaration,
 ) -> Result<(), String> {
+    apply_target_status_with_policy(
+        buffs,
+        declaration,
+        ntesim_core::buffs::dispatch::RefreshPolicy::Reset,
+    )
+}
+
+pub(crate) fn apply_target_status_with_policy(
+    buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
+    declaration: TargetStatusDeclaration,
+    refresh_policy: ntesim_core::buffs::dispatch::RefreshPolicy,
+) -> Result<(), String> {
     use ntesim_core::buffs::dispatch::{
-        BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
+        BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy,
     };
     let stat_modifiers = declaration
         .reductions
@@ -162,7 +174,7 @@ pub(crate) fn apply_target_status(
                 source: declaration.source,
                 recipient: BuffRecipient::SpecificTarget(declaration.target_index.into()),
                 duration_us: Some(declaration.duration_us),
-                refresh_policy: RefreshPolicy::Reset,
+                refresh_policy,
                 max_stacks: 1,
                 decay_policy: DecayPolicy::AllAtOnce,
                 stat_modifiers,

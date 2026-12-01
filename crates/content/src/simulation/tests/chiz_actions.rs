@@ -147,15 +147,16 @@ fn chiz_normal_uses_native_talent_coefficients() {
 
 #[test]
 fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
-    for (level, awakening, expected_5_num, expected_5_den, expected_6_num, expected_6_den) in [
-        (1, 0, 3257, 2, 1801, 1),
-        (8, 0, 2790, 1, 6171, 2),
-        (8, 3, 2790, 1, 6171, 2),
-        (8, 4, 2790, 1, 6171, 2),
+    for (level, awakening, first_grant, per_input, five_hits_damage, six_hits_damage) in [
+        (1, &[][..], 450, 450, "3257/2", "1801/1"),
+        (8, &[][..], 450, 450, "2790/1", "6171/2"),
+        (8, &[1, 3, 6][..], 675, 450, "2790/1", "6171/2"),
+        (8, &[4][..], 540, 540, "2790/1", "6171/2"),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
-        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.actors[0].awakening =
+            ntesim_data::AwakeningSelection::selected(awakening.iter().copied()).unwrap();
         req.actions = (0..5)
             .map(|index| {
                 make_action(
@@ -175,14 +176,13 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], 12);
-        let per_input = if awakening == 4 { 540 } else { 450 };
         assert_eq!(
             report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]["current"],
-            json!(format!("{}/{}", 5 * per_input, 1))
+            json!(format!("{}/1", first_grant + 4 * per_input))
         );
         assert_eq!(
             serde_json::json!(formula_damage_total(&report)),
-            json!(format!("{}/{}", expected_5_num, expected_5_den))
+            json!(five_hits_damage)
         );
 
         let receipts = report["hit_receipts"].as_array().unwrap();
@@ -228,11 +228,11 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
         assert_eq!(loop_report["hits_settled"], 13);
         assert_eq!(
             loop_report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]["current"],
-            json!(format!("{}/{}", 6 * per_input, 1))
+            json!(format!("{}/1", first_grant + 5 * per_input))
         );
         assert_eq!(
             serde_json::json!(formula_damage_total(&loop_report)),
-            json!(format!("{}/{}", expected_6_num, expected_6_den))
+            json!(six_hits_damage)
         );
         assert_eq!(
             loop_report["hit_receipts"][12]["damage_effect_id"],

@@ -233,7 +233,7 @@ fn chiz_financial_guard_reads_same_time_interest_then_retains_per_cast_floored_p
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
     req.actions = vec![
         super::chiz_clock::normal(0),
-        press(800_000),
+        press(1_000_711),
         press(3_279_882),
     ];
     req.relative_duration_us = 5_000_000;
@@ -250,13 +250,13 @@ fn chiz_financial_guard_reads_same_time_interest_then_retains_per_cast_floored_p
         .filter(|hit| hit["damage_base_override"].is_string())
         .collect();
     assert_eq!(coins.len(), 2);
-    // First capture is exactly1s:450*1.1=495. Later3s balance598.95
-    // floors only in Coin1, while the own wallet retains every fraction.
+    // The first capture coincides with interest at 1.200711 s (450 -> 495).
+    // The second captures 598.95, floored only for Coin1.
     assert_eq!(coins[0]["damage_base_override"], json!("495/1"));
     assert_eq!(coins[1]["damage_base_override"], json!("598/1"));
     assert_eq!(
         report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]["current"],
-        json!("1449459/2000")
+        json!("131769/200")
     );
 }
 
@@ -320,39 +320,46 @@ fn chiz_r6_causal_primary_uses_short_target_resistance_status_before_calculation
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1467/10")
     );
+    let mut normal_request = super::chiz_clock::request(1);
+    normal_request.actors[0].awakening = req.actors[0].awakening.clone();
+    normal_request.actors[0].static_stats.damage_bonus = Ratio::zero();
+    normal_request.targets[0].resistance = req.targets[0].resistance;
+    normal_request.actions = vec![super::chiz_clock::normal(0)];
+    let report = run(&normal_request);
+    // The HP loss of the first ordinary hit uses the same pre-damage RES.
+    assert_eq!(report["hit_receipts"][0]["non_crit_damage"], json!("621/4"));
+
+    req = normal_request;
     let mut buffs = ntesim_core::buffs::dispatch::BuffManager::default();
-    for time in [100_000, 120_000] {
+    let apply = |buffs: &mut ntesim_core::buffs::dispatch::BuffManager, time| {
         crate::characters::chiz::skill::before_hit(&mut crate::runtime_api::HitContext {
             request: &req,
             config: &req.actors[0],
             actor_index: 0,
-            ability_id: "GA_Chiichan073_Skill",
-            damage_effect_id: "GE_Player_Chiichan073_Skill1_1Damage",
+            ability_id: "GA_Chiichan073_Melee",
+            damage_effect_id: "GE_Player_Chiichan073_Melee1_Damage",
             world_time_us: time,
 
             target_index: 0,
-            buffs: &mut buffs,
+            buffs,
         })
         .unwrap();
-    }
-    buffs.advance_time(169_999);
-    assert_eq!(
+    };
+    let reduction = |buffs: &ntesim_core::buffs::dispatch::BuffManager| {
         crate::simulation::state::target_resistance_reduction(
-            &buffs,
+            buffs,
             0,
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS"
-        )
-        .unwrap(),
-        ExactFraction::new(1, 10).unwrap()
-    );
-    buffs.advance_time(170_000);
-    assert!(
-        crate::simulation::state::target_resistance_reduction(
-            &buffs,
-            0,
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS"
+            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS",
         )
         .unwrap()
-        .is_zero()
-    );
+    };
+    let homecoming = ExactFraction::new(1, 10).unwrap();
+    apply(&mut buffs, 100_000);
+    apply(&mut buffs, 120_000);
+    buffs.advance_time(149_999);
+    assert_eq!(reduction(&buffs), homecoming);
+    buffs.advance_time(150_000);
+    assert!(reduction(&buffs).is_zero());
+    apply(&mut buffs, 150_000);
+    assert_eq!(reduction(&buffs), homecoming);
 }

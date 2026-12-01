@@ -43,9 +43,9 @@ impl State {
         {
             return false;
         }
-        self.debt
-            .as_ref()
-            .is_some_and(|debt| !debt.current().is_zero())
+        // ChiichanRes2/3 describe the mode by available own Grain.
+        // Outstanding principal is tracked independently.
+        self.wallet.current().is_zero()
     }
 
     pub(crate) fn available(&self) -> BigRational {

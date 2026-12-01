@@ -30,7 +30,7 @@ fn request(targets: usize) -> GameScenarioRequest {
 }
 
 #[test]
-fn chiz_switch_during_loop_repays_only_remaining_market_principal_without_another_credit_line() {
+fn chiz_switch_during_loop_keeps_market_capital_until_expiry() {
     let mut req = request(1);
     if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[2] {
         *timestamp_us = 8_000_000 + MARKET_PAUSE_US;
@@ -43,11 +43,11 @@ fn chiz_switch_during_loop_repays_only_remaining_market_principal_without_anothe
     );
     assert_eq!(report["hits_settled"], 47);
     let pools = &report["final_actor_states"][0]["fractional_resources"];
-    // Five1293.75 pulses precede exit: remaining14231.25 repays debt;
-    // the eleven later pulses draw exactly that freed capacity, not15000.
+    // Fifteen 1293.75 pulses precede expiry. The last 1293.75 repays
+    // principal at expiry, then the final pulse draws that freed capacity.
     assert_eq!(pools["chiz.market"]["spent"], json!("20700/1"));
-    assert_eq!(pools["chiz.loan_debt"]["spent"], json!("56925/4"));
-    assert_eq!(pools["chiz.loan_debt"]["granted"], json!("116925/4"));
+    assert_eq!(pools["chiz.loan_debt"]["spent"], json!("5175/4"));
+    assert_eq!(pools["chiz.loan_debt"]["granted"], json!("65175/4"));
     assert_eq!(pools["chiz.loan_debt"]["current"], json!("15000/1"));
     assert_eq!(pools["chiz.grain"]["current"], json!("0/1"));
     assert_eq!(pools["chiz.loan_debt"]["conserved"], true);
@@ -74,7 +74,7 @@ fn chiz_complete_invested_hold_never_silently_omits_a_missing_domain_model() {
 }
 
 #[test]
-fn chiz_paid_held_afterimage_switch_gate_preserves_market_exit_loans_and_reserved_full() {
+fn chiz_paid_held_afterimage_preserves_market_until_expiry_and_reserved_full() {
     for targets in [1, 3] {
         let mut req = request(targets);
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -87,11 +87,11 @@ fn chiz_paid_held_afterimage_switch_gate_preserves_market_exit_loans_and_reserve
         let actor = &report["final_actor_states"][0];
         let pools = &actor["fractional_resources"];
         for (pool, current, granted, spent) in [
-            ("chiz.grain", 0, 5700, 5700),
-            ("chiz.loan_debt", 15000, 30000, 15000),
+            ("chiz.grain", "0/1", "0/1", "0/1"),
+            ("chiz.loan_debt", "15000/1", "65175/4", "5175/4"),
         ] {
             for (key, amount) in [("current", current), ("granted", granted), ("spent", spent)] {
-                assert_eq!(pools[pool][key], json!(format!("{}/{}", amount, 1)));
+                assert_eq!(pools[pool][key], json!(amount));
             }
             assert_eq!(pools[pool]["conserved"], true);
         }
@@ -124,7 +124,7 @@ fn chiz_paid_held_afterimage_switch_gate_preserves_market_exit_loans_and_reserve
             .filter(|event| event["event_kind"] == "chiz_market_exit")
             .map(|event| event["time_us"].as_u64().unwrap())
             .collect();
-        assert_eq!(exits, [(5_779_881 + MARKET_PAUSE_US)]);
+        assert_eq!(exits, [10_420_264 + MARKET_PAUSE_US]);
         if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[2] {
             *timestamp_us -= 1;
         }

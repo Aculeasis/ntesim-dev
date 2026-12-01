@@ -14,7 +14,7 @@ Chaos and Baicang are separate identities: Chaos is `character:1071` (`GA_Chaos0
 - [Baicang](baicang/action-damage.md)
 - [Blackbird](blackbird/action-damage.md) — also see [Malice and coordinated damage](blackbird/malice-and-coordinated-damage.md)
 - [Chaos](chaos/action-damage.md)
-- [Chiz](chiz/action-damage.md) — also see [Grain and market source findings](chiz/grain-and-market-source-findings.md)
+- [Chiz](chiz/action-damage.md) — [Grain, loans and market](chiz/grain-and-market-source-findings.md)
 - [Daffodil](daffodil/action-damage.md)
 - [Edgar](edgar/action-damage.md)
 - [Fadia](fadia/action-damage.md)

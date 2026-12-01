@@ -39,11 +39,15 @@ pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
         == Some(MODEL.description())
 }
 
+pub(crate) fn enabled(request: &GameScenarioRequest, config: &GameActorConfig) -> bool {
+    // A2 and R3 are live from entry, even without any authored financial action.
+    config.awakening.has_effect(2) || config.awakening.has_resonance_3() || accepted(request)
+}
+
 pub(crate) fn observes(request: &GameScenarioRequest, config: &GameActorConfig) -> bool {
-    accepted(request)
-        && (config.awakening.has_effect(2)
-            || super::market::accepted(request)
-            || super::secondary::accepted(request))
+    config.awakening.has_effect(2)
+        || accepted(request)
+            && (super::market::accepted(request) || super::secondary::accepted(request))
 }
 
 pub(crate) fn initialize(
@@ -51,10 +55,9 @@ pub(crate) fn initialize(
     config: &GameActorConfig,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if !accepted(request) {
+    if !enabled(request, config) {
         return Ok(());
     }
-    let living = actor.hp > 0;
     let state = actor.character.chiz_mut()?;
     let grain = state
         .grain
@@ -85,7 +88,7 @@ pub(crate) fn initialize(
             since_us: 0,
             next_due_us: None,
             generation: 0,
-            source_alive: living,
+            source_alive: false,
         }),
     }));
     Ok(())

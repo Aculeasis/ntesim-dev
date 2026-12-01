@@ -127,26 +127,29 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         )?;
         super::finance::after_hit(ctx)?;
     }
-    if ctx.config.awakening.has_resonance_6() && !super::pressed::accepted(ctx.request) {
-        let reductions = std::collections::BTreeMap::from([(
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS".into(),
-            super::parameters::PARAMETERS.homecoming_resistance_reduction,
-        )]);
-        // The serialized resonance has no expiry: this battle-scoped hypothesis stays visible.
-        ctx.refresh_status("chiz.homecoming", u64::MAX - ctx.time_us, reductions)?;
-    }
     Ok(())
 }
 
 pub(crate) fn before_hit(ctx: &mut crate::runtime_api::HitContext<'_>) -> Result<(), String> {
-    if super::pressed::accepted(ctx.request) && ctx.config.awakening.has_resonance_6() {
-        ctx.refresh_status(
-            "chiz.homecoming",
-            super::parameters::PARAMETERS.homecoming_duration_us,
-            std::collections::BTreeMap::from([(
-                "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS".into(),
-                super::parameters::PARAMETERS.homecoming_resistance_reduction,
-            )]),
+    if ctx.config.awakening.has_resonance_6() {
+        use crate::simulation::state::{TargetStatusDeclaration, apply_target_status_with_policy};
+        use ntesim_core::buffs::dispatch::RefreshPolicy;
+
+        apply_target_status_with_policy(
+            ctx.buffs,
+            TargetStatusDeclaration {
+                source_actor: ctx.actor_index,
+                source: ctx.config.character_id.clone(),
+                target_index: ctx.target_index,
+                id: "chiz.homecoming".into(),
+                now_us: ctx.world_time_us,
+                duration_us: super::parameters::PARAMETERS.homecoming_duration_us,
+                reductions: std::collections::BTreeMap::from([(
+                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS".into(),
+                    super::parameters::PARAMETERS.homecoming_resistance_reduction,
+                )]),
+            },
+            RefreshPolicy::Disallow,
         )?;
     }
     Ok(())

@@ -26,24 +26,55 @@ fn source_chiz_initial_savings_compound_exactly_beyond_u128_without_query_rng() 
 }
 
 #[test]
-fn source_chiz_seeded_loans_suppress_interest_and_market_repays_before_savings() {
+fn source_chiz_normal_only_applies_a2_and_r3_from_battle_entry() {
+    for (awakening, expected) in [("[2]", 495), ("[1,3,6]", 675)] {
+        let result = run(&format!(
+            "options duration=2;
+            chiz char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active chiz;
+            if !.chiz.debt.active {{let assertion_failure=1/0;}}
+            chiz attack;
+            wait_until(2);
+            if !.chiz.surplus.active || .chiz.res.grains!={expected}
+                {{let assertion_failure=1/0;}}"
+        ));
+        assert!(
+            result.report.success && result.report.execution_completed,
+            "{:?}",
+            result.diagnostic
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn source_chiz_grain_availability_owns_mode_and_market_repays_before_savings() {
     let prefix = "options duration=20 crit=random start_fons=123456;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=500 start_loans=100;
         target hp=100000000 def=0 resist%=0; active chiz;";
-    let debt = run(&format!(
-        "{} wait(3); if .chiz.res.grains!=500
-        || .chiz.res.loans!=100 {{let assertion_failure=1/0;}}",
-        prefix.replace("awakening=0", "awakening=2")
-    ));
-    assert!(
-        debt.report.success && debt.report.execution_completed,
-        "{:?}",
-        debt.diagnostic
-    );
+    for (starting_grain, expected_grain, mode_check) in [
+        (0, "0", "!.chiz.debt.active || .chiz.surplus.active"),
+        (500, "665.5", ".chiz.debt.active || !.chiz.surplus.active"),
+    ] {
+        let result = run(&format!(
+            "{} if {mode_check} {{let assertion_failure=1/0;}}
+            wait(3);
+            if .chiz.res.grains!={expected_grain} || .chiz.res.loans!=100 {{let assertion_failure=1/0;}}",
+            prefix.replace("awakening=0", "awakening=2").replace(
+                "start_grains=500",
+                &format!("start_grains={starting_grain}")
+            ),
+        ));
+        assert!(
+            result.report.success && result.report.execution_completed,
+            "{:?}",
+            result.diagnostic
+        );
+    }
     let result = run(&format!(
         "{prefix}
         if .chiz.res.grains!=500 || .chiz.res.loans!=100
-            || !.chiz.debt.active || .chiz.surplus.active {{let assertion_failure=1/0;}}
+            || .chiz.debt.active || !.chiz.surplus.active {{let assertion_failure=1/0;}}
         chiz burst;
         if !.chiz.market.active || .chiz.debt.active || !.chiz.surplus.active
             || .chiz.mods.market<=0 || .chiz.mods.market>7 {{let assertion_failure=1/0;}}

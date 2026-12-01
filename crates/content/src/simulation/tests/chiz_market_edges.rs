@@ -183,7 +183,7 @@ fn chiz_market_defeat_cancels_unreached_burst_entry_and_unsettled_financial_tran
 }
 
 #[test]
-fn chiz_market_switch_cancels_unused_chart_deadlines_and_keeps_the_burst_switch_lock() {
+fn chiz_market_switch_keeps_chart_running_and_obeys_the_burst_switch_lock() {
     let mut req = request(1);
     req.relative_duration_us = 4_300_000;
     let mut ally=crate::dsl::compiler::compile_scenario("options duration=5; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=1080 resist%=0; active mint;",Default::default()).unwrap().request.actors.remove(0);
@@ -205,14 +205,14 @@ fn chiz_market_switch_cancels_unused_chart_deadlines_and_keeps_the_burst_switch_
         cooldown_us: 0,
     };
     let report = run(&req);
-    assert_eq!(current(&report, "chiz.loan_debt"), json!("0/1"));
-    assert_eq!(
+    assert_eq!(current(&report, "chiz.loan_debt"), json!("15000/1"));
+    assert_eq!(current(&report, "chiz.market"), json!("15000/1"));
+    assert!(
         report["trace"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|event| event["event_kind"] == "chiz_market_price")
-            .count(),
-        1
+            .any(|event| event["event_kind"] == "chiz_market_price"
+                && event["time_us"].as_u64().unwrap() > 4_250_000)
     );
 }

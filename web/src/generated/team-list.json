@@ -4,9 +4,9 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "fbde49d809753728ea8811c23ffd75060e0908e9c714eedaa04fc9590e71eed6",
-  "wasm_sha256": "664d8719688ce0126f450eb2d26a80f26333d16b197fa20fe0310d768ded9baf",
-  "generator_sha256": "1b3bcd64be4d91a6c43afa5f4f9ebbde0715b1bbd9d4ecfd668e863f32e1cf4d",
+  "engine_source_sha256": "51ff00faf610fcfa0322e8b48c269af67b4852b9e28a0615ae5e61f7c9fc4832",
+  "wasm_sha256": "5610e0f11f70c981ac998b79f3190b34a502c5add8bcabb8f1ae57c0695b5f75",
+  "generator_sha256": "29dde7194247e76c8390c50d413ef49dd730870ef90148539f450434f4c2377f",
   "entries": [
     {
       "id": "s5",
@@ -1640,7 +1640,7 @@
     {
       "id": "chiz-charge",
       "label": "Chiz A6 · Charge",
-      "source_sha256": "813eebceabdd2852d6b3154621058dae727c48a84b43f93bb7cb81d2adfaf6b2",
+      "source_sha256": "4e03509e663699bff99c6f73f0820300bf20148233dbd2a64c80d418ee0749f2",
       "actors": [
         {
           "character_id": "character:1073",
@@ -1711,7 +1711,7 @@
         }
       ],
       "quality": "bounded_hypothesis",
-      "dps": { "status": "ready", "mean": 12702.683991666681 }
+      "dps": { "status": "ready", "mean": 20533.76501666668 }
     },
     {
       "id": "aurelia-charge",
