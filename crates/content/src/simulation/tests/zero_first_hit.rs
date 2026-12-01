@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn request() -> GameScenarioRequest {
@@ -35,11 +36,10 @@ fn zero_a1_checks_adjacent_levels_zero_damage_death_and_a6_ratio() {
         req.targets[0].level = level;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(report["hits_settled"], hits, "level {level}");
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::zero::skill::A1_HYPOTHESIS_ID.as_str()],
-            crate::characters::zero::skill::A1_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::zero::skill::A1_HYPOTHESIS_ID.as_str()
+        ));
         if hits == 5 {
             // 200% * 1000 * 1080 / (1080 + 1080 * 25%) = 1600.
             assert_eq!(

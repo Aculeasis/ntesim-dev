@@ -82,17 +82,14 @@ fn shinku_a2_gate_applies_only_from_prefix_two() {
                 index += 1;
             }
         }
-        let assumption = &report["resolved_model_assumptions"]
-            [crate::characters::shinku::skill::PRE_DAWN_REFRESH_HYPOTHESIS_ID.as_str()];
-        if reduced {
-            assert_eq!(
-                assumption.as_str().unwrap(),
-                crate::characters::shinku::skill::PRE_DAWN_REFRESH_HYPOTHESIS_ID.description(),
-                "awakening {awakening}"
-            );
-        } else {
-            assert!(assumption.is_null(), "awakening {awakening}");
-        }
+        assert_eq!(
+            crate::simulation::tests::support::has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::characters::shinku::skill::PRE_DAWN_REFRESH_HYPOTHESIS_ID.as_str(),
+            ),
+            reduced,
+            "awakening {awakening}"
+        );
     }
 }
 

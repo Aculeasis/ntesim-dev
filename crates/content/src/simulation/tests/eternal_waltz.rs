@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut request = research_request();
@@ -153,14 +154,14 @@ fn eternal_waltz_triggers_only_after_admitted_ultimate_and_keeps_wearer_scope_ac
         .map(|hit| hit["rounded_damage"].as_u64().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(damage, vec![500, 1100, 500, 500, 500, 1100, 1000]);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::eternal_waltz::HYPOTHESIS_ID.as_str()],
-        crate::weapons::eternal_waltz::HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()],
-        crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::eternal_waltz::HYPOTHESIS_ID.as_str()
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

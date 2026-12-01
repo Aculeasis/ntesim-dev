@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn fireflies_equipped_projection_overwrites_or_inserts_source_bound_parameters() {
@@ -50,11 +51,10 @@ fn fireflies_solo_projection_accepts_all_in_range_dummies_without_broadcasting_a
             .all(|hit| hit["target_index"] == 0)
     );
     assert_eq!(report["final_target_states"][1]["hp_current"], 10_000_000);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

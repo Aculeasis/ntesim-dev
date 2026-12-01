@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -25,10 +26,10 @@ fn blackbird_b2_stain_has_additive_base_live_damage_actor_ci_and_twenty_second_e
             assert_eq!(hit["non_crit_damage"], boosted);
         }
         assert_eq!(hits[3]["non_crit_damage"], json!("1000/1"));
-        assert_eq!(
-            report["resolved_model_assumptions"]["blackbird.b2_stain_v1"],
-            crate::HypothesisId::BlackbirdB2StainV1.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            "blackbird.b2_stain_v1"
+        ));
     }
 }
 

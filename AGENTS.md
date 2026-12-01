@@ -20,6 +20,8 @@ Targets are anonymous, stationary, script-authored dummies. Preserve owner-speci
 
 Use consumed typed Rust constants, exact units and explicit assumptions. Keep raw acquisition inputs and generated receipts in `cache/`; JSON is transport/export, not a runtime content catalog. [Mechanics references](docs/mechanics/README.md) retain sources, rationale, limits and independent calculations. Do not execute game code or untrusted acquisition scripts.
 
+Adding a character or mechanic does not require adding a report assumption. Document modeling choices in the owning mechanics reference. Use an assumption ID when an existing execution or research contract uses it.
+
 No backward compatibility: update current contracts, consumers and tests together; do not add obsolete-input shims. Preserve the real combat-time axis, deterministic causality/RNG, continuing state and explicit action admission. Unsupported reached damage dependencies and incomplete runs cannot become successful comparisons.
 
 ## Checks and delivery

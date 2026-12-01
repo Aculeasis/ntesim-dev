@@ -7,7 +7,7 @@ use crate::simulation::{
 use ntesim_contracts::{ENGINE_SOURCE_SHA256, ENGINE_VERSION, Quality, sha256};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 pub const VERSION: &str = "research-game-seed-batch-v1";
 const MAX_SEEDS: usize = 1000;
@@ -82,8 +82,8 @@ pub struct Report {
     pub quality: Quality,
     pub game_dps_computed: bool,
     pub acceptance_ready: bool,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub model_assumptions: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub declared_model_assumption_ids: Vec<String>,
     pub complete: bool,
     pub requested_runs: usize,
     pub eligible_runs: usize,
@@ -364,7 +364,7 @@ pub(crate) fn run_with_limits(
         schema_version: 1, batch_version: VERSION.into(), content_id: scenario.content_id,
         status: "INCOMPLETE".into(), quality: Quality::Incomplete,
         game_dps_computed: false, acceptance_ready: false,
-        model_assumptions: scenario.model_assumptions,
+        declared_model_assumption_ids: scenario.model_assumptions.into_keys().collect(),
         complete, requested_runs, eligible_runs, estimated_max_events, events_processed, event_counts_complete,
         retained_run_receipt_bytes: retained_bytes, input_sha256: sha256(&identity),
         scenario_sha256: sha256(scenario_bytes), batch_request_sha256: sha256(request_bytes),

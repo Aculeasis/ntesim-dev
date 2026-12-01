@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn shinku_multi_target_skill_and_burst_delivery() {
@@ -68,9 +69,8 @@ fn shinku_multi_target_skill_and_burst_delivery() {
         9
     );
 
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::shinku::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::shinku::skill::ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::shinku::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
 }

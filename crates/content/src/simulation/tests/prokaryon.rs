@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn prokaryon_uses_packet_category_across_elements_and_rejects_invalid_configs() {
@@ -166,8 +167,8 @@ fn prokaryon_delayed_hit_retains_wearer_eligibility_after_switching() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     super::support::assert_non_support_damage_prefix(&report, &[550, 650]);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::prokaryon::HYPOTHESIS_ID.as_str()],
-        crate::weapons::prokaryon::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::prokaryon::HYPOTHESIS_ID.as_str()
+    ));
 }

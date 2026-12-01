@@ -1,5 +1,6 @@
 use super::hathor_actions::{make_action, request};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -50,24 +51,18 @@ fn hathor_branch_and_airattack_are_bounded_direct_packets() {
                 hit["non_crit_damage"], expected,
                 "{damage_effect_id} Lv{level}"
             );
-            assert_eq!(
-                report["resolved_model_assumptions"]
-                    [crate::characters::hathor::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()],
-                crate::characters::hathor::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.description()
-            );
-            assert_eq!(
-                report["resolved_model_assumptions"]
-                    [crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()],
-                crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.description()
-            );
-            assert!(
-                !report["resolved_model_assumptions"]
-                    .as_object()
-                    .unwrap()
-                    .contains_key(
-                        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID.as_str()
-                    )
-            );
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::characters::hathor::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
+            ));
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
+            ));
+            assert!(!has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID.as_str()
+            ));
             let expected_energy = if damage_effect_id.ends_with("Branch_Damage") {
                 12
             } else {
@@ -211,11 +206,10 @@ fn hathor_direct_packet_unbal_uses_only_the_explicit_shared_target_profile() {
             report["final_target_states"][0]["break_state"]["gauge"],
             expected_gauge
         );
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::simulation::break_state::HYPOTHESIS_ID.as_str()],
-            crate::simulation::break_state::HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::simulation::break_state::HYPOTHESIS_ID.as_str()
+        ));
     }
 }
 

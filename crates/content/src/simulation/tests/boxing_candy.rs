@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn request() -> GameScenarioRequest {
     let mut req = research_request();
@@ -45,10 +46,10 @@ fn boxing_candy_samples_live_hp_before_each_hit_and_replaces_the_bonus() {
     // 6320 -> 5660 -> 5000 -> 4340: the crossing hit keeps 660.
     // Below 50% replace .22 by .28: 1000 * .5 * 1.38 = 690.
     assert_eq!(damage(0), vec![660, 660, 660, 690, 690, 690]);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::boxing_candy::HYPOTHESIS_ID.as_str()],
-        crate::weapons::boxing_candy::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::boxing_candy::HYPOTHESIS_ID.as_str()
+    ));
     let mut duplicate = req.clone();
     let extra = duplicate.actors[0].gear_procs[0].clone();
     duplicate.actors[0].gear_procs.push(extra);

@@ -1,5 +1,6 @@
 use super::owner_rotations::{assert_hit_oracle, assert_one_burst_spend, push_packets};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn jiuyuan_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -156,7 +157,16 @@ fn jiuyuan_zero_start_skill_burst_and_continuation_rotation() {
         );
     }
 
-    assert!(report["resolved_model_assumptions"]["jiuyuan.ordinary_hit_energy_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["jiuyuan.normal_chain_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["jiuyuan.skill_burst_packets_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "jiuyuan.ordinary_hit_energy_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "jiuyuan.normal_chain_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "jiuyuan.skill_burst_packets_v1"
+    ));
 }

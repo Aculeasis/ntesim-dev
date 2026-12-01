@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -401,11 +402,10 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             super::support::hit_metadata(&report, &report["hit_receipts"][1])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
-        assert!(
-            report["resolved_model_assumptions"]
-                .get("sakiri.skill_burst_packets_v1")
-                .is_some()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            "sakiri.skill_burst_packets_v1"
+        ));
     }
 
     // Test Ultimate/Burst (GA_Sagiri_UltraSkill) delivers 6 hits:
@@ -465,11 +465,10 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             super::support::hit_metadata(&report, &report["hit_receipts"][5])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
         );
-        assert!(
-            report["resolved_model_assumptions"]
-                .get("sakiri.skill_burst_packets_v1")
-                .is_some()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            "sakiri.skill_burst_packets_v1"
+        ));
     }
 }
 
@@ -1100,21 +1099,18 @@ fn sakiri_direct_air_packet_preserves_rates_chain_and_energy_boundary() {
             report["final_actor_states"][0]["charge_remainder"],
             json!("1/2")
         );
-        assert!(
-            report["resolved_model_assumptions"]
-                .get(crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str())
-                .is_some()
-        );
-        assert!(
-            report["resolved_model_assumptions"]
-                .get(crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str())
-                .is_some()
-        );
-        assert!(
-            report["resolved_model_assumptions"]
-                .get(crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.as_str())
-                .is_none()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
+        ));
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
+        ));
+        assert!(!has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.as_str()
+        ));
     }
 
     let mut chain = request();
@@ -1270,11 +1266,10 @@ fn sakiri_skill_and_burst_all_in_range_dummy_multi_target() {
         6
     );
 
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::sakiri::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::sakiri::skill::ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::sakiri::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

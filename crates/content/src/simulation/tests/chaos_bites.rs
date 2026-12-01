@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -91,11 +92,10 @@ fn chaos_two_bites_use_frozen_talent_coefficients_and_one_admission() {
                 .count(),
             1
         );
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::chaos::skill::SKILL_PACKETS_HYPOTHESIS_ID.as_str()],
-            crate::characters::chaos::skill::SKILL_PACKETS_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::chaos::skill::SKILL_PACKETS_HYPOTHESIS_ID.as_str()
+        ));
     }
 }
 

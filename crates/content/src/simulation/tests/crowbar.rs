@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::has_assumption_id;
 use ntesim_core::combat::{BreakDamageRequest, NegativeResistanceModel, break_damage};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -192,10 +193,10 @@ fn crowbar_buff_granted_only_by_redirect_skill() {
     assert_eq!(buff["stacks"], 1);
     assert_eq!(buff["stat_modifiers"]["break_intensity"], json!("90/1"));
     assert_eq!(buff["duration"]["expires_at_us"], 51_000_000);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::crowbar::HYPOTHESIS_ID.as_str()],
-        crate::weapons::crowbar::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::crowbar::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

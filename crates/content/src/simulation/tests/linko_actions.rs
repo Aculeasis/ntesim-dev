@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 pub(super) fn make_action(
@@ -180,7 +181,10 @@ fn linko_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             total,
             ExactFraction::new(expected_total_num, expected_total_den).unwrap()
         );
-        assert!(report["resolved_model_assumptions"]["linko.skill_four_hits_v1"].is_string());
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            "linko.skill_four_hits_v1"
+        ));
     }
 
     // Burst (GA_Radio072_UltraSkill / GE_Player_Radio072_UltralSkillLTE_AOE_Level4_Damage)

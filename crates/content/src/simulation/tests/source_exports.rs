@@ -125,7 +125,7 @@ fn source_export_rejects_changed_source_build_report_and_engine_identities() {
 }
 
 #[test]
-fn source_csv_uses_exact_decimal_terms_and_quotes_nested_receipts_and_descriptions() {
+fn source_csv_uses_exact_decimal_terms_and_quotes_nested_receipts_and_ids() {
     let mut saved = export(
         include_str!("../../../../../presets/native/live-control.nte"),
         Default::default(),
@@ -133,16 +133,14 @@ fn source_csv_uses_exact_decimal_terms_and_quotes_nested_receipts_and_descriptio
     saved
         .execution
         .report
-        .model_assumptions
-        .insert("test,\"id\"".into(), "first\r\nsecond, \"quoted\"".into());
+        .declared_model_assumption_ids
+        .insert("test,\"id\"".into());
     saved.damage.contributions[0].totals.exact =
         ExactFraction::new(u128::from(u64::MAX) + 123, 1).unwrap();
     let tables = saved.csv_tables().unwrap();
     assert_eq!(tables.len(), 8);
-    assert!(
-        tables["assumptions.csv"]
-            .contains("\"test,\"\"id\"\"\",\"first\r\nsecond, \"\"quoted\"\"\"\r\n")
-    );
+    assert!(tables["assumptions.csv"].contains("\"scope\",\"id\"\r\n"));
+    assert!(tables["assumptions.csv"].contains("\"declared\",\"test,\"\"id\"\"\"\r\n"));
     assert!(tables["contributions.csv"].contains("\"18446744073709551738\""));
     assert!(tables["timeline.csv"].contains("\"\"fractional_resources\"\""));
     for table in tables.values() {

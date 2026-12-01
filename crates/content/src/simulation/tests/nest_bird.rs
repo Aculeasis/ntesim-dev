@@ -1,5 +1,6 @@
 // nest_bird weapon tests (implemented by task agent)
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn nest_bird_request(tier: u32, numerator: u64, denominator: u64) -> GameScenarioRequest {
@@ -116,10 +117,10 @@ fn nest_bird_marks_ultimate_hits_with_frozen_tier_ratio() {
             json!({"kind": "timed", "duration_us": 20_000_000, "expires_at_us": 20_000_000})
         );
         assert_eq!(mark["semantic_tags"], json!(["nest_bird.warning_gaze"]));
-        assert_eq!(
-            report["resolved_model_assumptions"][crate::weapons::nest_bird::HYPOTHESIS_ID.as_str()],
-            crate::weapons::nest_bird::HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::weapons::nest_bird::HYPOTHESIS_ID.as_str()
+        ));
     }
 }
 

@@ -1,5 +1,6 @@
 use super::edgar_actions::{make_action, request, set_a5_vitals};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_adler_actor(base: &GameActorConfig) -> GameActorConfig {
@@ -128,11 +129,10 @@ fn edgar_a6_def_window_runs_native_adler_skill_and_burst_damage() {
         .find(|hit| hit["time_us"] == 11_600_000 && hit["ability_id"] == "GA_Adler_UltraSkill")
         .unwrap();
     assert_eq!(burst_hit["rounded_damage"], 1240);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.as_str()],
-        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.as_str()
+    ));
     assert_eq!(report["final_buff_state"]["instances"], json!([]));
 
     let mut active_window = req.clone();

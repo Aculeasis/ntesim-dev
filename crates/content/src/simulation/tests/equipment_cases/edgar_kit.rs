@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn edgar_a1_a4_a6_and_resonance_6() {
@@ -88,11 +89,10 @@ fn edgar_a1_a4_a6_and_resonance_6() {
 
     let report_a6 = run_game_scenario(&req, &limits).unwrap();
     assert_eq!(report_a6["execution_completed"], true);
-    assert_eq!(
-        report_a6["resolved_model_assumptions"]
-            [crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.as_str()],
-        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report_a6["resolved_model_assumption_ids"],
+        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.as_str()
+    ));
     let damages_a6: Vec<u64> = report_a6["hit_receipts"]
         .as_array()
         .unwrap()

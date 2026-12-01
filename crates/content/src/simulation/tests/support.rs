@@ -568,19 +568,36 @@ pub(crate) fn action_metadata<'a>(
 }
 
 pub(crate) fn has_assumption(receipt: &serde_json::Value, hypothesis_id: &str) -> bool {
-    receipt["execution_model_assumption_ids"]
-        .as_array()
+    has_assumption_id(&receipt["execution_model_assumption_ids"], hypothesis_id)
+}
+
+pub(crate) fn has_assumption_id(ids: &serde_json::Value, hypothesis_id: &str) -> bool {
+    ids.as_array()
         .is_some_and(|items| items.iter().any(|item| item == hypothesis_id))
 }
 
-pub(crate) fn receipt_assumption<'a>(
-    report: &'a serde_json::Value,
+pub(crate) fn has_reported_receipt_assumption(
+    report: &serde_json::Value,
     receipt: &serde_json::Value,
     hypothesis_id: &str,
-) -> Option<&'a str> {
+) -> bool {
     has_assumption(receipt, hypothesis_id)
-        .then(|| report["resolved_model_assumptions"][hypothesis_id].as_str())
+        && has_assumption_id(&report["resolved_model_assumption_ids"], hypothesis_id)
+}
+
+pub(crate) fn declare_reported_assumptions(
+    ids: &serde_json::Value,
+) -> std::collections::BTreeMap<String, String> {
+    ids.as_array()
+        .into_iter()
         .flatten()
+        .map(|value| {
+            let id = value.as_str().expect("reported model assumption ID");
+            let description = ntesim_contracts::get_hypothesis_description(id)
+                .expect("known model assumption for structured test input");
+            (id.into(), description.into())
+        })
+        .collect()
 }
 
 #[allow(dead_code)]

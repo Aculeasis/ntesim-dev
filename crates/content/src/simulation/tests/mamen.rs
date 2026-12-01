@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -308,12 +309,10 @@ fn mamen_uses_party_fons_for_wearer_only_across_a_real_cosmos_party_rotation() {
             .map(|hit| hit["non_crit_damage"].clone())
             .collect::<Vec<_>>()
     );
-    assert!(
-        report["resolved_model_assumptions"]
-            .as_object()
-            .unwrap()
-            .contains_key("weapons.contemplative_cat_v1")
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "weapons.contemplative_cat_v1"
+    ));
 }
 
 fn rounded(report: &Value) -> Vec<u64> {
@@ -457,10 +456,10 @@ fn mamen_initialize_records_the_hypothesis_in_combat_provenance() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(
-        report["callback_model_assumptions"][crate::weapons::mamen::HYPOTHESIS_ID.as_str()],
-        crate::weapons::mamen::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["callback_model_assumption_ids"],
+        crate::weapons::mamen::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

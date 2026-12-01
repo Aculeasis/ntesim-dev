@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -233,11 +234,10 @@ fn marching_beyond_time_stack_counts_have_independent_exact_crit_oracles() {
                 serde_json::json!("3/25")
             );
         }
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::weapons::marching_beyond_time::HYPOTHESIS_ID.as_str()],
-            crate::weapons::marching_beyond_time::HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::weapons::marching_beyond_time::HYPOTHESIS_ID.as_str()
+        ));
     }
 }
 

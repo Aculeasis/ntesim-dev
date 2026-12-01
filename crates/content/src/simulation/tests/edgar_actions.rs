@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 pub(super) fn make_action(
@@ -109,11 +110,10 @@ fn edgar_a6_def_hypothesis_is_a_strict_native_boundary() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.as_str()],
-        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

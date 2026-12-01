@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn request() -> GameScenarioRequest {
     let mut request = research_request();
@@ -62,10 +63,10 @@ fn forgotten_def_percent_is_strictly_below_half_and_requires_base_provenance() {
             .as_u64()
             .unwrap();
         assert_eq!(hit, baseline_hit + expected * 200);
-        assert_eq!(
-            report["resolved_model_assumptions"][crate::weapons::forgotten::HYPOTHESIS_ID.as_str()],
-            crate::weapons::forgotten::HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::weapons::forgotten::HYPOTHESIS_ID.as_str()
+        ));
     }
     let mut missing = request();
     missing.actors[0].initial_hp = 999;

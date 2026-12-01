@@ -112,14 +112,11 @@ fn adler_blessing_shield_uses_native_level_def_and_additive_efficiency() {
             report["final_actor_states"][0]["active_shields"][0]["max_hp"],
             expected
         );
-        assert_eq!(
-            support::receipt_assumption(
-                &report,
-                &report["action_metadata_ledger"][0],
-                crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID.as_str()
-            ),
-            Some(crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID.description())
-        );
+        assert!(support::has_reported_receipt_assumption(
+            &report,
+            &report["action_metadata_ledger"][0],
+            crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID.as_str()
+        ));
     }
 
     let mut a6 = request();

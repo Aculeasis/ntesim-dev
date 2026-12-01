@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 fn request_at(times: &[u64]) -> GameScenarioRequest {
@@ -125,11 +126,10 @@ fn motor_passive_only_and_short_runs_keep_horizon_state_and_assumptions() {
                 .as_array()
                 .is_none_or(|entries| entries.is_empty())
         );
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::weapons::motor_candy::HYPOTHESIS_ID.as_str()],
-            crate::weapons::motor_candy::HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::weapons::motor_candy::HYPOTHESIS_ID.as_str()
+        ));
         let instances = report["final_buff_state"]["instances"].as_array().unwrap();
         if stacks == 0 {
             assert!(instances.is_empty());

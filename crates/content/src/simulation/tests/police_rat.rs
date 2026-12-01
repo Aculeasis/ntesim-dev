@@ -1,6 +1,7 @@
 // police_rat weapon tests: Justice Executioner static ATK + Boss-gated damage.
 use super::*;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -215,12 +216,10 @@ fn police_rat_boss_damage_bonus_is_additive_and_boss_gated() {
         );
         assert_eq!(boss_report["final_target_states"][0]["is_boss"], true);
         assert_eq!(boss_report["final_target_states"][1]["is_boss"], false);
-        let assumption = boss_report["resolved_model_assumptions"]
-            [crate::weapons::police_rat::HYPOTHESIS_ID.as_str()]
-        .as_str()
-        .unwrap();
-        assert!(assumption.contains("is_boss"));
-        assert!(assumption.contains("does not classify a target as non-Boss"));
+        assert!(super::support::has_assumption_id(
+            &boss_report["resolved_model_assumption_ids"],
+            crate::weapons::police_rat::HYPOTHESIS_ID.as_str(),
+        ));
     }
 }
 
@@ -277,12 +276,10 @@ fn police_rat_no_effect_without_proc_even_when_scenario_target_is_boss() {
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1000/1")
     );
-    assert!(
-        !report["resolved_model_assumptions"]
-            .as_object()
-            .unwrap()
-            .contains_key(crate::weapons::police_rat::HYPOTHESIS_ID.as_str())
-    );
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::police_rat::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

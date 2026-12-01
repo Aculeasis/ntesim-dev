@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn ultimate_cast_buffs_settle_before_hits_and_add_each_recipients_base_atk() {
@@ -102,10 +103,10 @@ fn ultimate_cast_buffs_settle_before_hits_and_add_each_recipients_base_atk() {
                 284, 1228, 284, 1000, 231,
             ]
         );
-        assert_eq!(
-            report["resolved_model_assumptions"][crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()],
-            crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()
+        ));
         assert_eq!(
             report["trace"]
                 .as_array()
@@ -226,10 +227,10 @@ fn speedy_hedgehog_ultimate_refreshes_nonstacking_team_atk_until_expiry() {
             1188, 1000, 1000,
         ]
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()],
-        crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()
+    ));
     assert_eq!(
         report["trace"]
             .as_array()

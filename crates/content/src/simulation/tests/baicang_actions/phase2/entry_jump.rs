@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn scenario() -> GameScenarioRequest {
     let mut req = phase2_request();
@@ -265,14 +266,15 @@ fn lacrimosa_entry_jump_requires_both_models_and_preserves_a_qualified_support()
     );
     assert_eq!(report["final_actor_states"][1]["cycle"]["spent"], 100);
     let id = crate::HypothesisId::BaicangQualifiedSupportV1;
-    assert_eq!(
-        support::receipt_assumption(&report, &report["action_metadata_ledger"][0], id.as_str()),
-        Some(id.description())
-    );
-    assert!(
-        report["callback_model_assumptions"][crate::HypothesisId::CombatSupportDispatchV4.as_str()]
-            .is_null()
-    );
+    assert!(support::has_reported_receipt_assumption(
+        &report,
+        &report["action_metadata_ledger"][0],
+        id.as_str()
+    ));
+    assert!(!has_assumption_id(
+        &report["callback_model_assumption_ids"],
+        crate::HypothesisId::CombatSupportDispatchV4.as_str()
+    ));
 
     req.actions = vec![switch(100_000, 0)]; // ordinary qualified entry also retains Support
     req.plunge_inputs.clear();

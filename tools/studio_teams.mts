@@ -47,7 +47,6 @@ export function calculateTeam(
     ),
     options: analysis.options,
     targets: analysis.compiled?.request.targets ?? [],
-    assumptions: inspection.party.model_assumption_ids,
     quality: "incomplete",
     dps: { status: "unavailable", reason: "Calculation did not complete" },
   };
@@ -77,11 +76,6 @@ export function calculateTeam(
         0,
       );
       raw = update;
-      if (update.first_execution) {
-        entry.assumptions = Object.entries(
-          update.first_execution.report.resolved_model_assumptions ?? {},
-        ).map(([id, description]) => `${id}: ${description}`);
-      }
       if (update.failure)
         throw new Error(
           update.failure.diagnostic?.message ??

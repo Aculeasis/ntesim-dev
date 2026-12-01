@@ -44,8 +44,8 @@ fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_sta
     assert!(
         result
             .report
-            .resolved_model_assumptions
-            .contains_key(crate::characters::lacrimosa::sleep_in::MODEL.as_str())
+            .resolved_model_assumption_ids
+            .contains(crate::characters::lacrimosa::sleep_in::MODEL.as_str())
     );
     assert!(result.report.final_actor_states[0].granted_energy > 0);
 }

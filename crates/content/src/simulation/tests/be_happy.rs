@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn native_kill_request() -> crate::simulation::GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -173,10 +174,10 @@ fn native_skia_kill_heals_owner_and_reports_capped_exact_hp_settlement() {
     assert_eq!(event["data"]["gross"], 12);
     assert_eq!(event["data"]["applied"], 12);
     assert_eq!(event["data"]["overflow"], 0);
-    assert!(
-        report["resolved_model_assumptions"][crate::weapons::be_happy::HYPOTHESIS_ID.as_str()]
-            .is_string()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::be_happy::HYPOTHESIS_ID.as_str()
+    ));
 
     req.actors[0].gear_procs.clear();
     let no_gear = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -407,10 +408,10 @@ fn delayed_native_kill_heals_its_off_field_owner() {
             .unwrap()["active_actor"],
         1
     );
-    assert!(
-        report["resolved_model_assumptions"][crate::weapons::be_happy::HYPOTHESIS_ID.as_str()]
-            .is_string()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::be_happy::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

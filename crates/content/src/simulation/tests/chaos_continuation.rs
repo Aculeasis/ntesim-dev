@@ -1,5 +1,6 @@
 use super::chaos_actions::{make_action, request};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn assert_chaos_continuation_damage(report: &serde_json::Value, relative_duration_us: u64) {
@@ -175,14 +176,12 @@ fn chaos_zero_start_qte_burst_and_normal_continuation_reconciles_damage_and_ener
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_chaos_continuation_damage(&report, req.relative_duration_us);
     assert_chaos_continuation_energy(&report);
-    assert!(
-        report["resolved_model_assumptions"]
-            .get("chaos.qte_direct_packet_energy_v1")
-            .is_some()
-    );
-    assert!(
-        report["resolved_model_assumptions"]
-            .get("chaos.ordinary_hit_energy_v1")
-            .is_some()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "chaos.qte_direct_packet_energy_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "chaos.ordinary_hit_energy_v1"
+    ));
 }

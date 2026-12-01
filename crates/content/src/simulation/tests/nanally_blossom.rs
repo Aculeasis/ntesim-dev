@@ -52,8 +52,8 @@ fn nanally_blossom_off_field_b2_enhances_two_continuing_generations_without_taki
     }
     assert!(
         report
-            .resolved_model_assumptions
-            .contains_key(crate::characters::nanally::blossom::MODEL.as_str())
+            .resolved_model_assumption_ids
+            .contains(crate::characters::nanally::blossom::MODEL.as_str())
     );
     let replay = serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
     assert_eq!(
@@ -82,8 +82,8 @@ fn nanally_blossom_locked_or_defeated_provider_keeps_the_base_schedule() {
         );
         assert!(
             !report
-                .resolved_model_assumptions
-                .contains_key(crate::characters::nanally::blossom::MODEL.as_str())
+                .resolved_model_assumption_ids
+                .contains(crate::characters::nanally::blossom::MODEL.as_str())
         );
     }
 }

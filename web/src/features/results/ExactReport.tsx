@@ -3,7 +3,6 @@ import type { ExactFraction } from '../../domain/contracts/ratio';
 import type { ReportBundle } from '../../domain/contracts/source-report';
 import type { ExportFile } from '../import-export/ExportDialog';
 import { Panel } from '../../components/ui/Panel';
-import { JsonDetails } from '../../components/ui/JsonDetails';
 
 const exact = (v: ExactFraction | null) => v ?? 'Unavailable';
 const damage = (v: ExactFraction) => BigInt(v.split('/')[0]).toLocaleString();
@@ -22,16 +21,6 @@ export function ExactReport({
         Seed {r.execution.report.seed} ·{' '}
         {r.execution.report.execution_completed ? 'Completed' : 'Incomplete'}
       </p>
-      <dl className="report-identities">
-        <dt>Source SHA256</dt>
-        <dd>{r.source_sha256}</dd>
-        <dt>Request SHA256</dt>
-        <dd>{r.request_sha256}</dd>
-        <dt>Input SHA256</dt>
-        <dd>{r.input_sha256}</dd>
-        <dt>Engine SHA256</dt>
-        <dd>{r.engine_source_sha256}</dd>
-      </dl>
       <p>
         Damage {damage(r.damage.total.exact)} · HP loss {r.damage.total.applied_hp_loss} · overkill{' '}
         {r.damage.total.overkill} · DPS {exact(r.damage.total.dps)}
@@ -104,10 +93,6 @@ export function ExactReport({
           </tbody>
         </table>
       </div>
-      <JsonDetails
-        title="Input time, healing, state, assumptions and raw receipts"
-        value={r.execution}
-      />
     </Panel>
   );
 }

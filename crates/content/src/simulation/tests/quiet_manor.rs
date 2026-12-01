@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn fixture(timeline: &[(u64, bool)]) -> GameScenarioRequest {
@@ -69,10 +70,10 @@ fn quiet_manor_independent_expiry_after_replacement_at_cap() {
         [1100, 1220, 1340, 1460, 1460, 1460, 1340, 1220, 1100]
             .map(|n| json!(format!("{}/{}", n, 1)))
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
+    ));
     let buffs = crate::simulation::tests::support::final_buffs(&report);
     assert_eq!(buffs.len(), 1);
     assert_eq!(buffs[0]["duration"]["expires_at_us"], 15_000_000);
@@ -157,10 +158,10 @@ fn quiet_manor_cap_refreshes_only_earliest_deadline() {
             .collect::<Vec<_>>(),
         [1100, 1220, 1340, 1460, 1460, 1340].map(|n| json!(format!("{}/{}", n, 1)))
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
+    ));
     let grants: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
@@ -248,10 +249,10 @@ fn quiet_manor_multi_hit_normal_input_grants_single_stack() {
     assert_eq!(instances.len(), 1);
     assert_eq!(instances[0]["id"], "quiet_manor.mental_damage");
     assert_eq!(instances[0]["stacks"], 1);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -285,10 +286,10 @@ fn quiet_manor_live_stacks_do_not_buff_psyche_packets() {
     // and give 1470.
     assert_eq!(hits[1]["non_crit_damage"], json!("1250/1"));
     assert_eq!(hits[2]["non_crit_damage"], json!("1220/1"));
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

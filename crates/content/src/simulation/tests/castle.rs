@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut request = sample_s1_request();
@@ -85,15 +86,14 @@ fn admitted_redirect_skill_applies_castle_bonus_to_edgar_healing_until_exact_exp
     );
     assert!(heals[..7].iter().all(|event| event["data"]["gross"] == 684));
     assert!(heals[7..].iter().all(|event| event["data"]["gross"] == 570));
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::castle::HYPOTHESIS_ID.as_str()],
-        crate::weapons::castle::HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()],
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::castle::HYPOTHESIS_ID.as_str()
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

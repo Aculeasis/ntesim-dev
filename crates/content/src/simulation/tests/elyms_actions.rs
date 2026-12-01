@@ -263,8 +263,8 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
     // Check weapon:fork_elyms (`Echoes on Hold`) activated from Remembrance Follow-up packets!
     assert!(
         st.report
-            .resolved_model_assumptions
-            .contains_key(crate::weapons::echoes_on_hold::HYPOTHESIS_ID.as_str()),
+            .resolved_model_assumption_ids
+            .contains(crate::weapons::echoes_on_hold::HYPOTHESIS_ID.as_str()),
         "XieTongSkillB1 must satisfy State.Damage.Followup on weapon:fork_elyms"
     );
 

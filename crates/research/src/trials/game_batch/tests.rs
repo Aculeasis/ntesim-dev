@@ -75,20 +75,20 @@ fn seed_timing_aggregates_and_failed_receipts_keep_the_same_model_assumptions() 
     let report = run(&serde_json::to_vec(&scenario).unwrap(), &request).unwrap();
     assert!(report.complete);
     assert_eq!(
-        serde_json::to_value(report.model_assumptions).unwrap(),
-        scenario["model_assumptions"]
+        report.declared_model_assumption_ids,
+        ["test.coefficient_v1"]
     );
     scenario["actors"][0]["initial_energy"] = serde_json::json!(0);
     let report = run(&serde_json::to_vec(&scenario).unwrap(), &request).unwrap();
     assert!(!report.complete && report.timing_statistics.is_none());
     assert_eq!(
-        serde_json::to_value(report.model_assumptions).unwrap(),
-        scenario["model_assumptions"]
+        report.declared_model_assumption_ids,
+        ["test.coefficient_v1"]
     );
     for row in report.runs {
         assert_eq!(
-            row.partial_report.unwrap()["model_assumptions"],
-            scenario["model_assumptions"]
+            row.partial_report.unwrap()["declared_model_assumption_ids"],
+            serde_json::json!(["test.coefficient_v1"])
         );
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -356,7 +357,10 @@ fn chaos_suppression_pending_dead_target_and_strict_hypothesis() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert!(report["resolved_model_assumptions"]["chaos.suppression_packets_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "chaos.suppression_packets_v1"
+    ));
     req.model_assumptions.insert(
         crate::characters::chaos::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
         "An unreviewed packet model.".into(),

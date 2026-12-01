@@ -681,8 +681,8 @@ fn source_adler_projects_righteous_heart_and_burst_callbacks() {
     assert!(
         result
             .report
-            .resolved_model_assumptions
-            .contains_key(crate::characters::adler::righteous_heart::HYPOTHESIS_ID.as_str())
+            .resolved_model_assumption_ids
+            .contains(crate::characters::adler::righteous_heart::HYPOTHESIS_ID.as_str())
     );
     super::assert_native_replay(&result);
 }

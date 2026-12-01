@@ -41,10 +41,10 @@ Record source facts, reasoned model hypotheses, applicability limits and indepen
 ## Adding a mechanic
 
 1. Identify its owner, scenario closure and direct/indirect DPS relevance under the [scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary). Reuse cheap full behavior; record scoped simplifications/omissions of costly irrelevant detail. Review applicable constants, combat descriptions and references. For uncertain rules, choose a defensible explicit model hypothesis with rationale/checks; retain unsupported branches.
-2. Bind typed values/units/conditions and explicit model assumptions in data or the reviewed content contract. Keep source receipts and frozen bytes; research overrides remain explicit.
+2. Bind typed values, units and conditions in data or the reviewed content contract. Describe the modeling choices in the owning mechanics card. Ordinary content work needs no separate report assumption entry. Keep source receipts and frozen bytes. Declare research overrides explicitly.
    Reuse the domain's existing receipt and adapter table when only owner IDs or constants differ. Ordinary hit energy uses `OrdinaryHitEnergyBasis` and `hit_basis`; add owners to the energy table and independent cases to `simulation/tests/ordinary_hit_energy.rs`, not new owner-specific basis types or copied suites. Receipts use only `hit_basis`; obsolete owner-specific input fields are rejected.
    Native weapon projection uses the adapter table in `build/gear.rs` for both native compilation and Studio, and the shared compile, unit-conversion and receipt helpers in `build/weapon_projection.rs`. Add owner projection and validation under `weapons/<owner>/` or `sets/<owner>/`; `gear/validation.rs` routes proc variants but owns no item IDs or item-specific constraints. Keep character primary-packet routing in `registry/`.
-   Research constructors resolve admitted primary packets through that registry; historical preview effects can be child packets and cannot define executable input identity. Bind research critical eligibility to the admitted effects. Integration examples must acknowledge reached hypotheses and either finish scheduled effects or explicitly expect a horizon cutoff; test unsupported outcomes separately from successful execution.
+   Research constructors resolve admitted primary packets through that registry; historical preview effects can be child packets and cannot define executable input identity. Bind research critical eligibility to the admitted effects and use explicit assumption declarations where a research input requires them. Integration examples must either finish scheduled effects or explicitly expect a horizon cutoff. Test unsupported outcomes separately from successful execution.
 3. Add shared reusable behavior to core, character/weapon/set transitions to their owner in content, and orchestration to research. Do not add source-site brands or another preview default.
 4. Connect admission, packet delivery, callbacks, resources/clocks and final receipts in the actual gameplay path. A synthetic service alone does not complete the mechanic.
 5. Check formula values against independent calculations or compatible damage spreadsheets; verify causal logic, invalid inputs and native replay. Keep assumptions/unsupported branches visible. Update the owning card and commit the tested result under the [delivery rules](../AGENTS.md#checks-and-delivery). Use the affected-boundary checks below.
@@ -159,13 +159,15 @@ reuses matching results in `cache/studio-teams/`. Add `--fresh` to the `teams`
 command to calculate every entry without reading that cache. Raw calculation
 outcomes remain in `cache/`; only deterministic display fields are bundled.
 The mean comes directly from Rust, with the script's authored iterations, seed
-sequence, crit mode, targets and stop/duration conditions. Twenty-two complete curated
-teams share 1,000 iterations, 120 relative seconds and the documented
+sequence, crit mode, targets and stop/duration conditions. Curated teams share
+1,000 iterations, 120 relative seconds and the documented
 [comparison profile](../presets/studio/teams.md), including fifteen useful console
 substat lines per character. S5 remains the unchanged default control under its
 own historical build and target conditions. Older partial examples are retained
-outside selection for regression coverage. The list retains conditions and native
-assumptions in generated metadata; ranking is each authored scenario's DPS.
+outside selection for regression coverage. The list retains the scenario
+conditions and ranks teams by the precomputed scenario DPS. The JSON run report
+records declared, reached and callback assumptions by ID. The owning mechanics
+references explain the modeled behavior.
 Failed or incomplete
 calculations remain loadable with unavailable DPS and a reason.
 

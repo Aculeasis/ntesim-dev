@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture(tier: u32, extra_elements: &[&str]) -> GameScenarioRequest {
     let ratios = [
@@ -78,10 +79,10 @@ fn koinobori_stats_apply_when_three_or_more_distinct_elements_present() {
         .as_u64()
         .unwrap();
     assert_eq!(hit, 1100);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::koinobori::HYPOTHESIS_ID.as_str()],
-        crate::weapons::koinobori::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::koinobori::HYPOTHESIS_ID.as_str()
+    ));
 
     let mut baseline = req.clone();
     baseline.actors[0].gear_procs.clear();

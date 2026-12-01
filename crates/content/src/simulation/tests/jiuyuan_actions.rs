@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -736,9 +737,8 @@ fn jiuyuan_multi_target_skill_and_burst_delivery() {
         12
     );
 
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::jiuyuan::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::jiuyuan::skill::ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::jiuyuan::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
 }

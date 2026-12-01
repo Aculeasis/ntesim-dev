@@ -1,5 +1,6 @@
 use super::adler_actions::{def_action, make_action, request};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn burst() -> GameActionCommand {
@@ -34,11 +35,10 @@ fn adler_a5_burst_refunds_flat_energy_once_to_its_living_captured_owner() {
             assert_eq!(refund["energy_change"]["gross"], 20);
             assert_eq!(refund["energy_change"]["source_actor_index"], 0);
             assert_eq!(refund["energy_change"]["recipient_actor_index"], 0);
-            assert_eq!(
-                report["resolved_model_assumptions"]
-                    [crate::characters::adler::skill::A5_ENERGY_HYPOTHESIS_ID.as_str()],
-                crate::characters::adler::skill::A5_ENERGY_HYPOTHESIS_ID.description()
-            );
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::characters::adler::skill::A5_ENERGY_HYPOTHESIS_ID.as_str()
+            ));
         }
     }
 

@@ -1,5 +1,6 @@
 use super::owner_rotations::{assert_hit_oracle, push_packets};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn fadia_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -179,7 +180,16 @@ fn fadia_zero_start_burst_and_continuation_rotation() {
         );
     }
 
-    assert!(report["resolved_model_assumptions"]["fadia.ordinary_hit_energy_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["fadia.normal_chain_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["fadia.full_hp_initial_burst_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "fadia.ordinary_hit_energy_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "fadia.normal_chain_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "fadia.full_hp_initial_burst_v1"
+    ));
 }

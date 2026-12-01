@@ -2,6 +2,7 @@ use super::*;
 use crate::formula::Ratio;
 use crate::simulation::ExactFraction;
 use crate::simulation::GameActionCommand;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -386,10 +387,10 @@ fn crimson_reverie_self_ci_does_not_change_twinflight_nova_captures_or_child() {
             assert_eq!(hit["non_crit_damage"], json!("53100/1"));
         }
         let id = crate::characters::zankou::passives::HYPOTHESIS_ID;
-        assert_eq!(
-            report["resolved_model_assumptions"][id.as_str()],
-            id.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            id.as_str()
+        ));
     }
 }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::characters::daffodil::discord;
+use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::{ExactFraction, GameTargetBreakProfileConfig, state::GameSimulatorState};
 use serde_json::json;
 
@@ -178,10 +179,10 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
         crate::HypothesisId::CombatDiscordBreakGaugeV1,
         crate::HypothesisId::DaffodilDiscordCapReductionV1,
     ] {
-        assert_eq!(
-            report["resolved_model_assumptions"][id.as_str()],
-            id.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            id.as_str()
+        ));
     }
 }
 

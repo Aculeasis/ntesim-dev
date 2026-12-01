@@ -31,35 +31,7 @@ export function ResultsPage({
   const sourceMode = sourceModeByRun[run.runId] ?? 'full';
   const setSourceMode = (mode: 'full' | 'comp') =>
     setSourceModeByRun((prev) => ({ ...prev, [run.runId]: mode }));
-  const { aggregate: a, request } = result;
-  const details = {
-    quality: a.quality,
-    game_dps_computed: a.game_dps_computed,
-    completed: a.completed,
-    requested: a.requested,
-    elapsed_ms: a.elapsed_ms,
-    trials_per_second: a.trials_per_second,
-    first_seed: result.report.seed,
-    engine_source_sha256: result.report.engine_source_sha256,
-    exact_first_trial_damage: result.report.total_damage_exact,
-    model_assumptions: result.report.model_assumptions || {},
-    resolved_model_assumptions: result.report.resolved_model_assumptions || {},
-    evidence_catalog: result.report.evidence_catalog || [],
-    metadata_catalog: result.report.metadata_catalog || [],
-    action_metadata_ledger: result.report.action_metadata_ledger || [],
-    hit_metadata: result.report.hit_receipts.map((hit) => ({
-      time_us: hit.time_us,
-      actor_index: hit.actor_index,
-      target_index: hit.target_index,
-      ability_id: hit.ability_id,
-      damage_effect_id: hit.damage_effect_id,
-      metadata_id: hit.metadata_id,
-      metadata: result.report.metadata_catalog?.[hit.metadata_id],
-    })),
-    final_target_states: result.report.final_target_states,
-    warnings: result.warnings,
-    occurrences: result.occurrences,
-  };
+  const { request } = result;
   return (
     <div className="simulation-report">
       <div id="report-capture" className="simulation-report">
@@ -118,10 +90,6 @@ export function ResultsPage({
         disabled={busy}
         onExport={onExportFile}
       />
-      <details className="panel">
-        <summary>Run details</summary>
-        <pre id="report-details">{JSON.stringify(details, null, 2)}</pre>
-      </details>
     </div>
   );
 }

@@ -122,36 +122,16 @@ export function equalExact(
 ) {
   return left.numerator === right.numerator && left.denominator === right.denominator;
 }
-export function validateAssumptions(values: Record<string, string>, name: string) {
-  if (Object.keys(values).length > 64) throw new Error(`Report ${name} exceeds 64 entries.`);
-  for (const [id, description] of Object.entries(values))
-    if (
-      !/^[a-zA-Z0-9_:\-./]{1,128}$/.test(id) ||
-      typeof description !== 'string' ||
-      !description.trim() ||
-      new TextEncoder().encode(description).length > 4096
-    )
-      throw new Error(`Invalid report ${name} entry.`);
-}
-export function validateAssumptionIds(
-  ids: string[] | undefined,
-  resolved: Record<string, string>,
-  name: string,
-  record: (hypothesisId: string) => void,
-) {
-  if (ids === undefined) return;
-  if (!Array.isArray(ids) || ids.length > 64)
-    throw new Error(`Invalid report ${name} entry list in resolved model assumptions.`);
+export function validateAssumptionIds(ids: string[] | undefined, name: string): Set<string> {
   const seen = new Set<string>();
+  if (ids === undefined) return seen;
+  if (!Array.isArray(ids)) throw new Error(`Invalid report ${name} entry list.`);
   for (const id of ids) {
     if (typeof id !== 'string' || !/^[a-zA-Z0-9_:\-./]{1,128}$/.test(id) || seen.has(id))
       throw new Error(`Invalid report ${name} entry.`);
-    const description = resolved[id];
-    if (typeof description !== 'string' || !description.trim())
-      throw new Error(`Invalid or unresolved report ${name} entry in resolved model assumptions.`);
     seen.add(id);
-    record(id);
   }
+  return seen;
 }
 export function validateEnergyGroupId(energyGroupId: string | undefined) {
   if (
@@ -212,7 +192,7 @@ export function validateProvenance(
   evidenceId: number | null | undefined,
   evidenceCatalog: NativeEvidence[],
   packageId: string,
-  resolved: Record<string, string>,
+  resolved: ReadonlySet<string>,
 ) {
   const evidence = resolveEvidence(evidenceId, evidenceCatalog, 'source');
   if (provenance.kind === 'native') {
@@ -236,13 +216,7 @@ export function validateProvenance(
       throw new Error('Native provenance differs from its source evidence.');
     return;
   }
-  if (
-    provenance.kind !== 'accepted_model_hypothesis' ||
-    !provenance.hypothesis_id ||
-    !/^[a-zA-Z0-9_:\-./]{1,128}$/.test(provenance.hypothesis_id) ||
-    typeof resolved[provenance.hypothesis_id] !== 'string' ||
-    !resolved[provenance.hypothesis_id].trim()
-  )
+  if (provenance.kind !== 'accepted_model_hypothesis' || !resolved.has(provenance.hypothesis_id))
     throw new Error('Resolved model provenance is absent from resolved model assumptions.');
   if (evidence) validateEvidence(evidence, packageId);
 }

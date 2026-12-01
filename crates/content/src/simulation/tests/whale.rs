@@ -2,6 +2,7 @@
 use super::*;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn t1_proc() -> GearProcConfig {
@@ -152,10 +153,10 @@ fn whale_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
             .unwrap()
             > 0
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::whale::HYPOTHESIS_ID.as_str()],
-        crate::weapons::whale::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::whale::HYPOTHESIS_ID.as_str()
+    ));
 
     let mut bare = req.clone();
     bare.actors[0].gear_procs.clear();
@@ -164,10 +165,10 @@ fn whale_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
         baseline["hit_receipts"][0]["non_crit_damage"],
         json!("1000/1")
     );
-    assert!(
-        baseline["resolved_model_assumptions"][crate::weapons::whale::HYPOTHESIS_ID.as_str()]
-            .is_null()
-    );
+    assert!(!has_assumption_id(
+        &baseline["resolved_model_assumption_ids"],
+        crate::weapons::whale::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -182,14 +183,14 @@ fn whale_initialization_records_the_model_without_actions_and_rejects_conflicts(
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hit_receipts"], json!([]));
-    assert_eq!(
-        report["callback_model_assumptions"][crate::weapons::whale::HYPOTHESIS_ID.as_str()],
-        crate::weapons::whale::HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::whale::HYPOTHESIS_ID.as_str()],
-        crate::weapons::whale::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["callback_model_assumption_ids"],
+        crate::weapons::whale::HYPOTHESIS_ID.as_str()
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::whale::HYPOTHESIS_ID.as_str()
+    ));
     req.model_assumptions.insert(
         crate::weapons::whale::HYPOTHESIS_ID.into(),
         "Conflicting Whale model".into(),
@@ -220,10 +221,10 @@ fn whale_unbroken_kill_never_heals_but_records_the_hypothesis() {
             .iter()
             .all(|event| event["event_kind"] != "whale_heal")
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::whale::HYPOTHESIS_ID.as_str()],
-        crate::weapons::whale::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::whale::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 fn apply_broken(

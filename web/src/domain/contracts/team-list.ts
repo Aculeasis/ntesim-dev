@@ -12,7 +12,6 @@ export interface TeamEntry {
   actors: TeamActor[];
   options: CompiledOptions | null;
   targets: Target[];
-  assumptions: string[];
   quality: string;
   dps: { status: 'ready'; mean: number } | { status: 'unavailable'; reason: string };
 }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -302,11 +303,10 @@ fn baicang_domain_packet_train_uses_effective_coordinate_and_native_metadata() {
             serde_json::json!(formula_damage_total(&report)),
             json!(format!("{}/{}", total, expected_primary_den))
         );
-        assert!(
-            report["callback_model_assumptions"]
-                .get(crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.as_str())
-                .is_some()
-        );
+        assert!(has_assumption_id(
+            &report["callback_model_assumption_ids"],
+            crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.as_str()
+        ));
     }
 }
 
@@ -338,11 +338,10 @@ fn baicang_domain_admission_horizon_and_unsupported_branches_are_explicit() {
     failed.actions = vec![burst()];
     let failed_report = run_game_scenario(&failed, &ExecutionLimits::default()).unwrap();
     assert_eq!(failed_report["hits_settled"], 0);
-    assert!(
-        failed_report["callback_model_assumptions"]
-            .get("baicang.judgment_of_autumn_domain_v1")
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &failed_report["callback_model_assumption_ids"],
+        "baicang.judgment_of_autumn_domain_v1"
+    ));
 
     let mut execute = request();
     execute.actors[0].initial_energy = 120;
@@ -486,11 +485,10 @@ fn baicang_domain_hypotheses_are_known_and_callback_reported_in_strict_mode() {
     let accepted = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(accepted["execution_completed"], true);
     assert_eq!(accepted["hits_settled"], 7);
-    assert_eq!(
-        accepted["callback_model_assumptions"]
-            [crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.as_str()],
-        crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &accepted["callback_model_assumption_ids"],
+        crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

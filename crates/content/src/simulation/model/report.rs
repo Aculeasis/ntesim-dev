@@ -3,7 +3,7 @@ use crate::rng::Sample;
 use ntesim_contracts::Quality;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn is_zero_u64(value: &u64) -> bool {
     *value == 0
@@ -662,12 +662,12 @@ pub struct GameScenarioReport {
     pub status: String,
     pub quality: Quality,
     pub game_dps_computed: bool,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub model_assumptions: BTreeMap<String, String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub resolved_model_assumptions: BTreeMap<String, String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub callback_model_assumptions: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub declared_model_assumption_ids: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub resolved_model_assumption_ids: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub callback_model_assumption_ids: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub evidence_catalog: Vec<ntesim_data::native_action_metadata::NativeEvidence>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::has_assumption_id;
 
 const SYNTHETIC_ACTION_HYPOTHESIS: &str = "test.synthetic_action";
 const SYNTHETIC_ACTION_DESCRIPTION: &str = "Test-only explicit metadata for synthetic actions.";
@@ -206,11 +207,10 @@ fn assert_hotori_playback_grants_and_hits(report: &serde_json::Value) {
     }
     // Playback is not an admission, so it must not produce another record.
     assert_eq!(trace_events(report, "hotori_record_slot").len(), 1);
-    assert!(
-        report["resolved_model_assumptions"]["hotori.recorded_replay_v1"]
-            .as_str()
-            .is_some()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "hotori.recorded_replay_v1"
+    ));
 }
 
 #[test]
@@ -603,11 +603,10 @@ fn hotori_playback_without_records_does_not_touch_the_replay_model() {
     assert_eq!(report["hits_settled"], 10);
     assert_eq!(trace_events(&report, "hotori_replay_clear").len(), 0);
     assert_eq!(trace_events(&report, "hotori_replay_dispatch").len(), 0);
-    assert!(
-        report["resolved_model_assumptions"]
-            .get("hotori.recorded_replay_v1")
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "hotori.recorded_replay_v1"
+    ));
     assert_eq!(
         report["trace"]
             .as_array()

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 pub(super) fn adler_incantation_packet(
@@ -75,11 +76,10 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone_and_reports_hypothesis() {
         without_shield["hit_receipts"][0]["non_crit_damage"],
         json!("651/2")
     );
-    assert!(
-        without_shield["resolved_model_assumptions"]
-            .get(crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str())
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &without_shield["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
+    ));
 
     let mut protected = baseline.clone();
     protected.actions = vec![
@@ -114,14 +114,11 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone_and_reports_hypothesis() {
     let boosted_damage = &protected_hit["non_crit_damage"];
     assert_eq!(baseline_damage, &json!("651/2"));
     assert_eq!(boosted_damage, &json!("1736/5"));
-    assert_eq!(
-        support::receipt_assumption(
-            &with_shield,
-            protected_hit,
-            crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
-        ),
-        Some(crate::characters::adler::skill::R6_HYPOTHESIS_ID.description())
-    );
+    assert!(support::has_reported_receipt_assumption(
+        &with_shield,
+        protected_hit,
+        crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
+    ));
 
     let mut no_existing_bonus = protected;
     no_existing_bonus.actors[0].static_stats.damage_bonus = Ratio::zero();
@@ -209,11 +206,10 @@ fn adler_r6_unprotected_packets_do_not_report_or_apply_bonus() {
     let baseline = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(baseline["execution_completed"], true);
     assert_eq!(baseline["hits_settled"], 1);
-    assert!(
-        baseline["resolved_model_assumptions"]
-            .get(crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str())
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &baseline["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -346,14 +342,11 @@ fn adler_r6_applies_to_team_sakiri_packets_after_switch_and_off_field_delivery()
             protected_damage.numerator * 15 * baseline_damage.denominator,
             baseline_damage.numerator * 16 * protected_damage.denominator
         );
-        assert_eq!(
-            support::receipt_assumption(
-                &protected,
-                protected_hit,
-                crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
-            ),
-            Some(crate::characters::adler::skill::R6_HYPOTHESIS_ID.description())
-        );
+        assert!(support::has_reported_receipt_assumption(
+            &protected,
+            protected_hit,
+            crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
+        ));
     }
 }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn mint_zero_start_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -463,7 +464,16 @@ fn sakiri_zero_start_normal_skill_burst_and_continuation_rotation() {
             fraction(483, 500)
         );
     }
-    assert!(report["resolved_model_assumptions"]["sakiri.ordinary_hit_energy_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["sakiri.normal_chain_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["sakiri.skill_burst_packets_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "sakiri.ordinary_hit_energy_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "sakiri.normal_chain_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "sakiri.skill_burst_packets_v1"
+    ));
 }

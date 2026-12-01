@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -252,10 +253,10 @@ fn kite_redirect_skill_grants_wearer_only_atk_without_refresh() {
             .iter()
             .any(|buff| buff["id"] == "kite.redirect_skill_atk_up")
     );
-    assert_eq!(
-        expired["resolved_model_assumptions"][crate::weapons::kite::HYPOTHESIS_ID.as_str()],
-        crate::weapons::kite::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &expired["resolved_model_assumption_ids"],
+        crate::weapons::kite::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

@@ -141,9 +141,10 @@ fn modeling_metadata_is_bounded_preserved_and_cannot_authorize_strict_execution(
     );
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(
-        report["model_assumptions"],
-        serde_json::to_value(&request.model_assumptions).unwrap()
+        report["declared_model_assumption_ids"],
+        serde_json::json!(request.model_assumptions.keys().collect::<Vec<_>>())
     );
+    assert!(report.get("model_assumptions").is_none());
     for (id, description) in [("", "valid"), ("invalid id", "valid"), ("valid", " ")] {
         let mut invalid = request.clone();
         invalid

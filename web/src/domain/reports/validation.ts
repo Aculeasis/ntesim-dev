@@ -3,7 +3,6 @@ import type { MetadataProvenance, ScenarioReport } from '../contracts/report';
 import { fraction } from './statistics';
 import {
   exactFraction,
-  validateAssumptions,
   validateAssumptionIds,
   validateEnergyGroupId,
   validateEvidence,
@@ -47,33 +46,30 @@ export function validateObservations(
   )
     throw new Error('Report identity differs from the declared scenario.');
   validateLiveBranchReceipts(request, liveBranches, liveEnergyWaits, report);
-  const declaredAssumptions = request.model_assumptions || {},
-    observedAssumptions = report.model_assumptions || {};
+  const declaredAssumptions = Object.keys(request.model_assumptions ?? {});
+  const observedAssumptions = validateAssumptionIds(
+    report.declared_model_assumption_ids,
+    'declared model assumptions',
+  );
   if (
-    Object.keys(declaredAssumptions).length !== Object.keys(observedAssumptions).length ||
-    Object.entries(declaredAssumptions).some(
-      ([id, description]) => observedAssumptions[id] !== description,
-    )
+    declaredAssumptions.length !== observedAssumptions.size ||
+    declaredAssumptions.some((id) => !observedAssumptions.has(id))
   )
     throw new Error('Report assumptions differ from the declared scenario.');
-  const resolvedAssumptions = report.resolved_model_assumptions || {};
-  validateAssumptions(resolvedAssumptions, 'resolved model assumptions');
-  const usedResolvedAssumptions = new Map<string, string>();
-  for (const [id, description] of Object.entries(resolvedAssumptions))
-    if (declaredAssumptions[id] !== undefined && declaredAssumptions[id] !== description)
-      throw new Error('Resolved model assumption conflicts with the declared scenario.');
-  const recordAssumptionId = (hypothesisId: string, expectedDescription?: string) => {
-    const resolved = resolvedAssumptions[hypothesisId];
-    if (
-      typeof resolved !== 'string' ||
-      !resolved.trim() ||
-      (expectedDescription !== undefined && resolved !== expectedDescription)
-    )
+  const resolvedAssumptions = validateAssumptionIds(
+    report.resolved_model_assumption_ids,
+    'resolved model assumptions',
+  );
+  const usedResolvedAssumptions = new Set<string>();
+  const recordAssumptionId = (hypothesisId: string) => {
+    if (!resolvedAssumptions.has(hypothesisId))
       throw new Error('Resolved model assumptions differ from action and hit receipt provenance.');
-    const previous = usedResolvedAssumptions.get(hypothesisId);
-    if (previous !== undefined && previous !== resolved)
-      throw new Error('Action or hit receipts contain conflicting resolved model assumptions.');
-    usedResolvedAssumptions.set(hypothesisId, resolved);
+    usedResolvedAssumptions.add(hypothesisId);
+  };
+  const recordAssumptionIds = (ids: string[] | undefined, name: string) => {
+    const validated = validateAssumptionIds(ids, name);
+    for (const id of validated) recordAssumptionId(id);
+    return validated;
   };
   const recordResolvedProvenance = (provenance: MetadataProvenance) => {
     if (provenance.kind !== 'accepted_model_hypothesis') return;
@@ -93,9 +89,7 @@ export function validateObservations(
     resolvedAssumptions,
     recordResolvedProvenance,
   );
-  validateAssumptions(report.callback_model_assumptions || {}, 'callback model assumptions');
-  for (const [id, description] of Object.entries(report.callback_model_assumptions || {}))
-    recordAssumptionId(id, description);
+  recordAssumptionIds(report.callback_model_assumption_ids, 'callback model assumptions');
   const actors = new Map(request.actors.map((actor) => [actor.slot, actor.character_id]));
   const targets = new Set(request.targets.map((target) => target.target_index));
   if (
@@ -132,12 +126,7 @@ export function validateObservations(
       throw new Error('Hit receipt metadata does not match its ability and packet owner.');
     if (!validateDamageParent(report, hitIndex)) validateHitCommand(request, hit, metadataCatalog);
     validateReactionOrigin(report, hitIndex);
-    validateAssumptionIds(
-      hit.execution_model_assumption_ids,
-      resolvedAssumptions,
-      'hit execution assumptions',
-      recordAssumptionId,
-    );
+    recordAssumptionIds(hit.execution_model_assumption_ids, 'hit execution assumptions');
     validateEnergyGroupId(hit.energy_group_id);
     if (!actors.has(hit.actor_index) || !targets.has(hit.target_index))
       throw new Error('Hit receipt has an unknown owner or target.');
@@ -150,14 +139,7 @@ export function validateObservations(
   }
   targetVitals.finish(report.final_target_states);
   const actionLedger = report.action_metadata_ledger;
-  for (const receipt of validatePlayerInputs(request, report)) {
-    validateAssumptionIds(
-      receipt.execution_model_assumption_ids,
-      resolvedAssumptions,
-      'player input execution assumptions',
-      recordAssumptionId,
-    );
-  }
+  validatePlayerInputs(request, report, recordAssumptionIds);
   if (actionLedger !== undefined && !Array.isArray(actionLedger))
     throw new Error('Invalid action metadata occurrence ledger.');
   for (const occurrence of actionLedger || []) {
@@ -165,12 +147,7 @@ export function validateObservations(
       throw new Error('Action metadata occurrence must have at least one command index.');
     if (new Set(occurrence.command_indices).size !== occurrence.command_indices.length)
       throw new Error('Action metadata occurrence contains duplicate command indices.');
-    validateAssumptionIds(
-      occurrence.execution_model_assumption_ids,
-      resolvedAssumptions,
-      'action execution assumptions',
-      recordAssumptionId,
-    );
+    recordAssumptionIds(occurrence.execution_model_assumption_ids, 'action execution assumptions');
     validateEnergyGroupId(occurrence.energy_group_id);
     const metadata = resolveCatalogMetadata(occurrence.metadata_id, true);
     if (
@@ -212,12 +189,7 @@ export function validateObservations(
     }
   }
   validateInitiatingOccurrences(report);
-  if (
-    usedResolvedAssumptions.size !== Object.keys(resolvedAssumptions).length ||
-    Object.entries(resolvedAssumptions).some(
-      ([id, description]) => usedResolvedAssumptions.get(id) !== description,
-    )
-  )
+  if (usedResolvedAssumptions.size !== resolvedAssumptions.size)
     throw new Error('Resolved model assumptions differ from action and hit receipt provenance.');
   if (report.total_damage_exact !== `${receiptDamage}/1`)
     throw new Error('Total damage differs from the rounded hit receipt ledger.');

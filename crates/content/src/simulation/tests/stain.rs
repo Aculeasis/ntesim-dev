@@ -1,5 +1,6 @@
 use super::*;
 use crate::HypothesisId;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 pub(super) fn fixture(times: &[u64], element: &str) -> GameScenarioRequest {
@@ -93,10 +94,10 @@ fn stain_uses_damage_actor_live_intensity_in_a_separate_zone_and_expires_exactly
             3,
             "Stain creates no own packet"
         );
-        assert_eq!(
-            report["resolved_model_assumptions"][HypothesisId::CombatStainSwitchV1.as_str()],
-            HypothesisId::CombatStainSwitchV1.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            HypothesisId::CombatStainSwitchV1.as_str()
+        ));
     }
 }
 

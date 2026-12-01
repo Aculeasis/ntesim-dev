@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 const HYPOTHESIS_ID: &str = crate::weapons::oraora::HYPOTHESIS_ID.as_str();
@@ -176,10 +177,10 @@ fn oraora_requires_delivered_category_a_and_expire_independently() {
         .filter(|entry| entry["event_kind"] == "oraora_basic_attack_stack")
         .count();
     assert_eq!(callbacks, 4);
-    assert_eq!(
-        report["resolved_model_assumptions"][HYPOTHESIS_ID],
-        HYPOTHESIS
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        HYPOTHESIS_ID
+    ));
 }
 
 #[test]

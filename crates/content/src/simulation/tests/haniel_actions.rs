@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 pub(super) fn make_action(
@@ -639,11 +640,10 @@ fn haniel_team_atk_uses_source_base_atk_adds_and_pauses_hootie_clock() {
     assert_eq!(hootie["stat_modifiers"]["atk_add"], json!("100/1"));
     assert_eq!(ace["duration"]["expires_at_us"], 12_000_000);
     assert_eq!(ace["stat_modifiers"]["atk_add"], json!("100/1"));
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID.as_str()],
-        crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

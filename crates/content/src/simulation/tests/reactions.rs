@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn actor(req: &mut GameScenarioRequest, slot: usize, character_id: &str, cycle: u64, ci: u64) {
@@ -199,10 +200,10 @@ fn blossom_pistils_explode_with_captured_owner_intensity() {
         assert_eq!(hit["non_crit_damage"], json!("7200/1"));
         assert_eq!(hit["critical"], false);
     }
-    assert_eq!(
-        report["resolved_model_assumptions"]["combat.esper_cycle_reactions_v1"],
-        json!(crate::HypothesisId::CombatEsperCycleReactionsV1.description())
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "combat.esper_cycle_reactions_v1"
+    ));
 }
 
 #[test]
@@ -480,11 +481,10 @@ fn dead_outgoing_actor_cannot_admit_a_new_reaction() {
     assert_eq!(trace_count(&report, "switch_actor"), 1);
     assert_eq!(trace_count(&report, "reaction_blossom_created"), 0);
     assert!(report["hit_receipts"].as_array().unwrap().is_empty());
-    assert!(
-        report["resolved_model_assumptions"]
-            .get("combat.esper_cycle_reactions_v1")
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "combat.esper_cycle_reactions_v1"
+    ));
 }
 
 #[test]

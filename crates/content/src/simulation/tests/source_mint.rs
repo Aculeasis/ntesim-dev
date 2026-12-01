@@ -52,7 +52,7 @@ fn source_mint_equipped_ordinary_periods_keep_native_packets_and_energy_without_
             result.report.quality,
             ntesim_contracts::Quality::BoundedHypothesis,
             "{:?}",
-            result.report.model_assumptions
+            result.report.declared_model_assumption_ids
         );
         assert_eq!(result.report.hits_settled, 83 * periods * dummies);
         assert_eq!(result.report.hit_receipts[0].time_us, 154636);

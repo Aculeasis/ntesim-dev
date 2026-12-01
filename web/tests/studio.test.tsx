@@ -50,8 +50,10 @@ assert.ok(sameObservation(bundle.report.execution, { ...execution, report: execu
 assert.ok(sameObservation({ a: '9007199254740993', b: 1 }, { b: 1, a: '9007199254740993' }));
 assert.ok(!sameObservation({ a: '9007199254740993' }, { a: '9007199254740992' }));
 const exactReport = renderToStaticMarkup(<ExactReport bundle={bundle} onExport={() => {}} />);
-for (const text of ['Exact JSON', 'Exact CSV', 'overkill', bundle.report.input_sha256, 'On'])
+for (const text of ['Exact JSON', 'Exact CSV', 'overkill', 'On'])
   assert.ok(exactReport.includes(text));
+assert.doesNotMatch(exactReport, /SHA256|raw receipts/);
+assert.ok(bundle.report_json.includes(bundle.report.input_sha256));
 const model = createReplay(execution.request, execution.report);
 const playback: Playback = {
   model,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn paper_plane_uses_packet_source_and_element_in_the_additive_damage_zone() {
@@ -153,8 +154,8 @@ fn paper_plane_delayed_hit_retains_wearer_eligibility_after_switching() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     super::support::assert_non_support_damage_prefix(&report, &[550, 650]);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::paper_plane::HYPOTHESIS_ID.as_str()],
-        crate::weapons::paper_plane::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::paper_plane::HYPOTHESIS_ID.as_str()
+    ));
 }

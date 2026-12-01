@@ -1,6 +1,7 @@
 use super::*;
 use crate::formula::Ratio;
 use crate::simulation::GearProcConfig;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn fixture() -> GameScenarioRequest {
@@ -206,10 +207,10 @@ fn street_boxer_four_piece_adds_the_frozen_crit_ratio_to_every_packet() {
     for hit in report["hit_receipts"].as_array().unwrap() {
         assert_eq!(hit["crit_rate"], json!("16/25"));
     }
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::street_boxer::HYPOTHESIS_ID.as_str()],
-        crate::sets::street_boxer::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::street_boxer::HYPOTHESIS_ID.as_str()
+    ));
     let mut baseline = fixture();
     baseline.actors[0].set_id = None;
     baseline.actors[0].gear_procs.clear();

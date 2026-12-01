@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn fixture(times: &[u64], element: &str) -> GameScenarioRequest {
@@ -53,10 +54,10 @@ fn hathor_b2_remora_boosts_allied_ordinary_crit_until_exact_twelve_second_expiry
             );
             assert_eq!(hit["non_crit_damage"], json!("1000/1"));
         }
-        assert_eq!(
-            report["resolved_model_assumptions"]["hathor.b2_remora_v1"],
-            crate::HypothesisId::HathorB2RemoraV1.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            "hathor.b2_remora_v1"
+        ));
     }
 }
 

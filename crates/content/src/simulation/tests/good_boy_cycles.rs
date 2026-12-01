@@ -28,11 +28,10 @@ fn good_boy_native_cycles_add_charge_efficiency_and_keep_off_field_energy_at_all
             report["rejected_action"]
         );
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
-        assert!(
-            report["model_assumptions"]
-                .get("weapons.good_boy_v3")
-                .is_some()
-        );
+        assert!(super::support::has_assumption_id(
+            &report["declared_model_assumption_ids"],
+            "weapons.good_boy_v3",
+        ));
         let events = report["trace"].as_array().unwrap();
         let fanout_count = events
             .iter()

@@ -1,6 +1,7 @@
 use super::nanally_actions::{make_action, request};
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 const NORMAL_CHARGE_MILLI: [u64; 14] = [
@@ -382,7 +383,7 @@ fn nanally_zero_start_funds_burst_and_continues_under_underboss() {
         "nanally.underboss_coordination_v2",
     ] {
         assert!(
-            report["resolved_model_assumptions"][hypothesis].is_string(),
+            has_assumption_id(&report["resolved_model_assumption_ids"], hypothesis),
             "{hypothesis}"
         );
     }

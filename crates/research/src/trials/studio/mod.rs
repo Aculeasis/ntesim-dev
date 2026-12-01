@@ -55,7 +55,10 @@ impl Collector {
             || report.seed != seed
             || report.engine_version != ENGINE_VERSION
             || report.engine_source_sha256 != ENGINE_SOURCE_SHA256
-            || report.model_assumptions != self.request.model_assumptions
+            || report
+                .declared_model_assumption_ids
+                .iter()
+                .ne(self.request.model_assumptions.keys())
         {
             return Err(
                 "Report identity differs from the declared scenario/engine/assumptions".into(),

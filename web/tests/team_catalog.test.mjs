@@ -10,6 +10,7 @@ const catalog = JSON.parse(
 );
 const presets = readStudioPresets();
 validateTeamCatalog(catalog, presets);
+assert.ok(catalog.entries.every((entry) => !Object.hasOwn(entry, 'assumptions')));
 const missing = structuredClone(catalog);
 missing.entries.pop();
 assert.throws(() => validateTeamCatalog(missing, presets));
@@ -60,7 +61,7 @@ assert.ok(
   engine.inspectScript(control.source).party.actors.every((a) => a.purchased_qte_level === 8),
 );
 const curated = presets.scripts.filter((s) => s.selectable && s.id !== 's5');
-assert.equal(curated.length, 22);
+assert.equal(curated.length, 23);
 assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
 const rosters = new Set();
 const standard = new Set(['baicang', 'daffodil', 'jiuyuan', 'sakiri', 'fadia', 'hathor']);
@@ -156,10 +157,12 @@ const names = (id) =>
 assert.deepEqual(names('nanally-blossom'), ['hotori', 'jiuyuan', 'nanally', 'zero']);
 assert.deepEqual(names('zankou-insight'), ['daffodil', 'iroi', 'sakiri', 'zankou']);
 assert.deepEqual(names('shinku-elyms'), ['akane', 'elyms', 'iroi', 'shinku']);
+assert.deepEqual(names('shinku-standard-charge'), ['hathor', 'jiuyuan', 'shinku', 'zero']);
 const source =
   'options duration=120 iteration=2 seed=42 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; wait(0.1);';
 const zero = calculateTeam(engine, { id: 'zero', label: 'Zero activity', source });
 assert.deepEqual(zero.entry.dps, { status: 'ready', mean: 0 });
+assert.ok(!Object.hasOwn(zero.entry, 'assumptions'));
 assert.deepEqual(
   calculateTeam(engine, { id: 'zero', label: 'Zero activity', source }),
   zero,

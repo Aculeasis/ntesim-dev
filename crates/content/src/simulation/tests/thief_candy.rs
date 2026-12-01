@@ -435,19 +435,15 @@ fn thief_candy_critical_dash_reaches_sakiri_skill_and_expires_at_the_source_boun
                 .iter()
                 .any(|id| id == crate::weapons::thief_candy::HYPOTHESIS_ID.as_str())
     }));
-    assert_eq!(
+    assert!(
         report
-            .resolved_model_assumptions
-            .get(super::super::inputs::CRITICAL_DODGE_ID.as_str())
-            .map(String::as_str),
-        Some(super::super::inputs::CRITICAL_DODGE_ID.description())
+            .resolved_model_assumption_ids
+            .contains(super::super::inputs::CRITICAL_DODGE_ID.as_str())
     );
-    assert_eq!(
+    assert!(
         report
-            .resolved_model_assumptions
-            .get(crate::weapons::thief_candy::HYPOTHESIS_ID.as_str())
-            .map(String::as_str),
-        Some(crate::weapons::thief_candy::HYPOTHESIS_ID.description())
+            .resolved_model_assumption_ids
+            .contains(crate::weapons::thief_candy::HYPOTHESIS_ID.as_str())
     );
     assert_eq!(report.hit_receipts.len(), 3);
     // T1 gives 3 x 8% in M_bonus: (2.876 + 3.979) x 1000 x 31/25 = 8500.2.

@@ -1,6 +1,7 @@
 use super::daffodil_actions::{make_action, request};
 use super::*;
 use crate::characters::daffodil::insight;
+use crate::simulation::tests::support::declare_reported_assumptions;
 use crate::simulation::{
     break_damage::{self, BreakPacket},
     state::GameSimulatorState,
@@ -263,8 +264,7 @@ fn daffodil_insight_strict_execution_requires_the_reached_owner_model() {
         20_000_000,
     )];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    req.model_assumptions =
-        serde_json::from_value(report["resolved_model_assumptions"].clone()).unwrap();
+    req.model_assumptions = declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
     req.model_assumptions.insert(
         insight::HYPOTHESIS.into(),
         insight::HYPOTHESIS.description().into(),

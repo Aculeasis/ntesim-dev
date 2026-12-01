@@ -1,6 +1,7 @@
 use super::daffodil_actions::{make_action, request};
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn add_receipt_damage(
@@ -192,7 +193,16 @@ fn daffodil_zero_start_skill_burst_and_normal_continuation() {
             json!("1239/5000")
         );
     }
-    assert!(report["resolved_model_assumptions"]["daffodil.normal_chain_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["daffodil.skill_burst_packets_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["daffodil.ordinary_hit_energy_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "daffodil.normal_chain_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "daffodil.skill_burst_packets_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "daffodil.ordinary_hit_energy_v1"
+    ));
 }

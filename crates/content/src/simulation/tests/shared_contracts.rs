@@ -2,6 +2,7 @@
 use super::*;
 use crate::runtime_api::{DamageContext, HitModifiers, RecipientContext};
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn value(v: &serde_json::Value) -> f64 {
     serde_json::from_value::<ExactFraction>(v.clone())
@@ -917,10 +918,10 @@ fn synthetic_action_categories_drive_gear_by_declaration_not_ability_name() {
         super::support::hit_metadata(&report, &report["hit_receipts"][1])["action"]["categories"],
         serde_json::json!(["skill"])
     );
-    assert_eq!(
-        report["resolved_model_assumptions"]["test.misleading_action_names"],
-        "Test-only explicit action and packet metadata for synthetic abilities."
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "test.misleading_action_names"
+    ));
 }
 
 #[test]

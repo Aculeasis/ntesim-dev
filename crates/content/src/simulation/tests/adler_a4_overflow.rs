@@ -1,6 +1,7 @@
 use super::adler_actions::{def_action, make_action, request};
 use super::adler_shields::{settle_adler_callback, settle_incoming_event};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
@@ -43,11 +44,10 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
         400
     );
     assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.as_str()],
-        crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.as_str()
+    ));
     let mut followup = a4.clone();
     followup
         .incoming_damage_events
@@ -134,11 +134,10 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
             .and_then(serde_json::Value::as_array)
             .is_none_or(Vec::is_empty)
     );
-    assert!(
-        expired_report["resolved_model_assumptions"]
-            .get(crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.as_str())
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &expired_report["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

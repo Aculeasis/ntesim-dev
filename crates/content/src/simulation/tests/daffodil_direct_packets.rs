@@ -1,5 +1,6 @@
 use super::daffodil_actions::{make_action, request};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -58,28 +59,18 @@ fn daffodil_branch_and_entry_packets_are_bounded_direct_inputs() {
                 hit["non_crit_damage"], expected,
                 "{damage_effect_id} Lv{level}"
             );
-            assert_eq!(
-                report["resolved_model_assumptions"]
-                    [crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-                        .as_str()],
-                crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-                    .description()
-            );
-            assert_eq!(
-                report["resolved_model_assumptions"]
-                    [crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-                        .as_str()],
-                crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-                    .description()
-            );
-            assert!(
-                !report["resolved_model_assumptions"]
-                    .as_object()
-                    .unwrap()
-                    .contains_key(
-                        crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.as_str()
-                    )
-            );
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
+            ));
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
+            ));
+            assert!(!has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.as_str()
+            ));
             assert!(
                 report["trace"]
                     .as_array()
@@ -185,16 +176,14 @@ fn daffodil_direct_branch_packet_uses_shared_break_only_with_explicit_profile() 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 2);
     assert!(report["hit_receipts"][1]["break_contribution"].is_object());
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()],
-        crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::simulation::break_state::HYPOTHESIS_ID.as_str()],
-        crate::simulation::break_state::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::simulation::break_state::HYPOTHESIS_ID.as_str()
+    ));
     assert_eq!(
         report["final_target_states"][0]["break_state"]["gauge"],
         json!("0/1")

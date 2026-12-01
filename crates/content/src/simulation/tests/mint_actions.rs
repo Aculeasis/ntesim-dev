@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -706,11 +707,10 @@ fn mint_skill_and_burst_all_in_range_dummy_multi_target() {
         report["halt_diagnostic"]
     );
     assert_eq!(report["hits_settled"], 4);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::mint::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::mint::skill::ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::mint::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[0]["target_index"], 0);
     assert_eq!(hits[1]["target_index"], 1);

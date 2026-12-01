@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::declare_reported_assumptions;
 use serde_json::json;
 
 fn ultra_action(timestamp_us: u64) -> GameActionCommand {
@@ -402,7 +403,7 @@ fn strict_scheduling_replay_requires_the_new_policy() {
     req.relative_duration_us = 40_000_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let assumptions: std::collections::BTreeMap<String, String> =
-        serde_json::from_value(report["resolved_model_assumptions"].clone()).unwrap();
+        declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
     req.model_assumptions.extend(assumptions);
     for actor in &mut req.actors {
         actor.talent_levels = None;

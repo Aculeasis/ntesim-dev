@@ -335,12 +335,16 @@ fn zankou_normal_chain_strict_mode_and_off_field_packet_horizon() {
     assert!(result.report.execution_completed);
     super::assert_native_replay(&result);
     let mut req = result.request;
-    req.model_assumptions
-        .extend(result.report.model_assumptions);
-    req.model_assumptions
-        .extend(result.report.resolved_model_assumptions);
-    req.model_assumptions
-        .extend(result.report.callback_model_assumptions);
+    req.model_assumptions.extend(
+        result
+            .report
+            .resolved_model_assumption_ids
+            .into_iter()
+            .filter_map(|id| {
+                let description = ntesim_contracts::get_hypothesis_description(&id)?;
+                Some((id, description.into()))
+            }),
+    );
     for actor in &mut req.actors {
         actor.talent_levels = None;
         actor.purchased_skill_level = 1;

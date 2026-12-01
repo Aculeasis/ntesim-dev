@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -184,10 +185,10 @@ fn worldrain_delayed_hit_retains_wearer_eligibility_after_switching() {
     // Mint's second packet: 1000 * .231 * .5 * 1.1 = 127.05.
     assert_eq!(report["hit_receipts"][1]["rounded_damage"], 127);
     assert_eq!(report["hit_receipts"][2]["rounded_damage"], 140);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::worldrain::HYPOTHESIS_ID.as_str()],
-        crate::weapons::worldrain::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::worldrain::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

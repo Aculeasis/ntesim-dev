@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::{declare_reported_assumptions, has_assumption_id};
 use serde_json::{Value, json};
 
 pub(super) struct Case {
@@ -597,11 +598,10 @@ fn assert_flow_with_spend(
         "{}.ordinary_hit_energy_v1",
         case.source.trim_end_matches("_hit")
     );
-    assert!(
-        report["resolved_model_assumptions"]
-            .get(hypothesis)
-            .is_some()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        &hypothesis
+    ));
 }
 
 #[test]
@@ -614,7 +614,7 @@ fn ordinary_hit_energy_records_and_validates_conflicts() {
         }
         let modeled = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         req.model_assumptions =
-            serde_json::from_value(modeled["resolved_model_assumptions"].clone()).unwrap();
+            declare_reported_assumptions(&modeled["resolved_model_assumption_ids"]);
         let hypothesis = format!(
             "{}.ordinary_hit_energy_v1",
             case.source.trim_end_matches("_hit")
@@ -742,16 +742,14 @@ fn chaos_qte_direct_packet_energy_uses_its_own_policy_and_can_fund_burst() {
         report["final_actor_states"][2]["charge_remainder"],
         fraction(47, 125)
     );
-    assert!(
-        report["resolved_model_assumptions"]
-            .get("chaos.qte_direct_packet_energy_v1")
-            .is_some()
-    );
-    assert!(
-        report["resolved_model_assumptions"]
-            .get("chaos.ordinary_hit_energy_v1")
-            .is_none()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "chaos.qte_direct_packet_energy_v1"
+    ));
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "chaos.ordinary_hit_energy_v1"
+    ));
 
     let mut conflicting = req;
     conflicting.actions.truncate(1);
@@ -761,7 +759,7 @@ fn chaos_qte_direct_packet_energy_uses_its_own_policy_and_can_fund_burst() {
         actor.gear_procs.clear();
     }
     conflicting.model_assumptions =
-        serde_json::from_value(report["resolved_model_assumptions"].clone()).unwrap();
+        declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
     conflicting.model_assumptions.insert(
         "chaos.qte_direct_packet_energy_v1".into(),
         "conflicting description".into(),

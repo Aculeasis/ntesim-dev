@@ -353,7 +353,7 @@ Execution policy: a different admitted ability, field exit, or input-start gap g
 
 `[5]` adds the modeled team ATK effect without the A2 assist; `[6]` reaches the existing A6 callback receipt, while the R6 team Crit DMG aura requires six selected effects. Revival recipient resource grants remain unsupported.
 
-Scenario initialization records enabled R3 DEF, R6 CRIT DMG and Effect3 outgoing-healing hypotheses in `resolved_model_assumptions`, including runs with no actions. Strict mode requires explicit acceptance of each enabled declaration before grants are initialized; unselected effects add no hypothesis. The registry initializes the same owner grants tested directly in [awakening checks](../../../../crates/content/src/simulation/tests/iroi_awakenings.rs). This provenance binding does not change buff amounts, recipients or source lifetimes.
+Scenario initialization records enabled R3 DEF, R6 CRIT DMG and Effect3 outgoing-healing IDs in `resolved_model_assumption_ids`, including runs with no actions. Strict mode requires explicit acceptance of each enabled declaration before grants are initialized; unselected effects add no hypothesis. The registry initializes the same owner grants tested directly in [awakening checks](../../../../crates/content/src/simulation/tests/iroi_awakenings.rs). This provenance binding does not change buff amounts, recipients or source lifetimes.
 
 ## Accepted bounded product models (October 17, 2026)
 

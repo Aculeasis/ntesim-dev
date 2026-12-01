@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn cast(t: u64, actor: usize, ultimate: bool, delay: u64) -> GameActionCommand {
     GameActionCommand::InvokeAbility {
@@ -92,14 +93,14 @@ fn lost_radiance_applies_def_ignore_on_ultimate_and_resets_duration() {
             2988, 800, 185, 700, 162,
         ]
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::lost_radiance::HYPOTHESIS_ID.as_str()],
-        crate::sets::lost_radiance::HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()],
-        crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::lost_radiance::HYPOTHESIS_ID.as_str()
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

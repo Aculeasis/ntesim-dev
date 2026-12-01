@@ -1,6 +1,7 @@
 use super::*;
 use crate::HypothesisId;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 pub(super) fn make_action(
@@ -336,11 +337,10 @@ fn adler_burst_counts_living_targets_and_uses_effective_def_per_strike() {
                 json!(expected_total)
             );
             assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-            assert_eq!(
-                report["resolved_model_assumptions"]
-                    [crate::characters::adler::skill::BURST_HYPOTHESIS_ID.as_str()],
-                crate::characters::adler::skill::BURST_HYPOTHESIS_ID.description()
-            );
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::characters::adler::skill::BURST_HYPOTHESIS_ID.as_str()
+            ));
         }
     }
 }

@@ -1,6 +1,7 @@
 use super::daffodil_actions::{make_action, request};
 use super::*;
 use crate::characters::daffodil::broken;
+use crate::simulation::tests::support::declare_reported_assumptions;
 use crate::simulation::{
     break_state,
     state::{GameSimulatorState, target_resistance_reduction},
@@ -291,8 +292,7 @@ fn daffodil_r6_strict_execution_requires_its_reached_target_model() {
     }
     req.actions = vec![normal(0)];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    req.model_assumptions =
-        serde_json::from_value(report["resolved_model_assumptions"].clone()).unwrap();
+    req.model_assumptions = declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
     req.model_assumptions.insert(
         broken::HYPOTHESIS.into(),
         broken::HYPOTHESIS.description().into(),

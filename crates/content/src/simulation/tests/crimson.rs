@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn crimson_request(hit_count: usize, spacing_us: u64) -> GameScenarioRequest {
     // Caller-supplied proc parameters bind the frozen curves:
@@ -125,10 +126,10 @@ fn crimson_hit_grants_stack_and_raises_atk() {
     // the second hit sees one stack: 1000 + 1151 * 3/50 = 1069.06 -> 1069.
     // Multiplicative static would give 1000 * 1.06 = 1060.
     assert_eq!(hit_damages(&report), vec![1000, 1069]);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::crimson::HYPOTHESIS_ID.as_str()],
-        crate::sets::crimson::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::crimson::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -865,8 +866,8 @@ fn lacrimosa_two_continuing_cycles_preserve_resources_and_state() {
             metadata["action"]["ability_id"],
         );
     }
-    assert_eq!(
-        report["resolved_model_assumptions"][shatter_model.as_str()],
-        shatter_model.description(),
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        shatter_model.as_str()
+    ));
 }

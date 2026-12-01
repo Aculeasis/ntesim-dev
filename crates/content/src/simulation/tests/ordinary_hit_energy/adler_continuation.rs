@@ -1,5 +1,6 @@
 use super::owner_rotations::{assert_hit_oracle, push_packets};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn adler_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -233,8 +234,20 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
         );
     }
 
-    assert!(report["resolved_model_assumptions"]["adler.ordinary_hit_energy_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["adler.normal_chain_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["adler.skill_train_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["adler.burst_sunyas_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "adler.ordinary_hit_energy_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "adler.normal_chain_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "adler.skill_train_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "adler.burst_sunyas_v1"
+    ));
 }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -659,27 +660,18 @@ fn aurelia_direct_air_evade_packets_preserve_rates_chain_and_energy_boundary() {
                 report["final_actor_states"][0]["charge_remainder"],
                 expected_remainder
             );
-            assert!(
-                report["resolved_model_assumptions"]
-                    .get(
-                        crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-                            .as_str()
-                    )
-                    .is_some()
-            );
-            assert!(
-                report["resolved_model_assumptions"]
-                    .get(
-                        crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-                            .as_str()
-                    )
-                    .is_some()
-            );
-            assert!(
-                report["resolved_model_assumptions"]
-                    .get(crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID.as_str())
-                    .is_none()
-            );
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
+            ));
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
+            ));
+            assert!(!has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID.as_str()
+            ));
         }
     }
 

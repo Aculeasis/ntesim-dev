@@ -20,7 +20,7 @@ export function createMetadataValidator(
   request: ScenarioRequest,
   evidenceCatalog: NativeEvidence[],
   metadataCatalog: ActionPacketMetadataReceipt[],
-  resolvedAssumptions: Record<string, string>,
+  resolvedAssumptions: ReadonlySet<string>,
   recordResolvedProvenance: (provenance: MetadataProvenance) => void,
 ) {
   const validateActionMetadata = (

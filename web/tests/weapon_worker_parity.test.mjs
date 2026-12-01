@@ -113,8 +113,7 @@ try {
         kind: 'accepted_model_hypothesis',
         hypothesis_id: 'test.invalid_child_binding',
       };
-      changed.resolved_model_assumptions['test.invalid_child_binding'] =
-        'Mismatched packet provenance.';
+      changed.resolved_model_assumption_ids.push('test.invalid_child_binding');
       assert.throws(() => createReplay(request, changed), /Owner child action\/packet binding/);
     }
   }

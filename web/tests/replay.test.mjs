@@ -64,8 +64,7 @@ for (const preset of ['s1', 's2', 's3'])
           /duplicate command indices/,
         );
         const unreferencedAssumption = structuredClone(report);
-        unreferencedAssumption.resolved_model_assumptions['test.unreferenced_hypothesis'] =
-          'Unused assumption entry.';
+        unreferencedAssumption.resolved_model_assumption_ids.push('test.unreferenced_hypothesis');
         assert.throws(
           () => createReplay({ ...request, seed }, unreferencedAssumption),
           /Resolved model assumptions differ/,

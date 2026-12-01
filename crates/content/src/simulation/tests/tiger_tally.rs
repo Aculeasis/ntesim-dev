@@ -2,6 +2,7 @@ use super::*;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::{ActionMetadata, InputActionRole, MetadataProvenance};
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -324,10 +325,10 @@ fn tiger_tally_static_atk_is_base_scaled_not_static_multiplied() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(
-        report["callback_model_assumptions"][crate::weapons::tiger_tally::HYPOTHESIS_ID.as_str()],
-        crate::weapons::tiger_tally::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["callback_model_assumption_ids"],
+        crate::weapons::tiger_tally::HYPOTHESIS_ID.as_str()
+    ));
     // 2000 static ATK + 1000 base ATK * 3/20 = 2150; static * 1.15 would be 2300.
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],

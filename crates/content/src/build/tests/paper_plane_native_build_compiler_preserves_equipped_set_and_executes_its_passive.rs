@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn paper_plane_native_build_compiler_preserves_equipped_set_and_executes_its_passive() {
@@ -30,10 +31,10 @@ fn paper_plane_native_build_compiler_preserves_equipped_set_and_executes_its_pas
     );
     let report = run_game_scenario(&compiled.scenario, &limits).unwrap();
     assert_eq!(report["execution_completed"], true);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::paper_plane::HYPOTHESIS_ID.as_str()],
-        crate::weapons::paper_plane::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::paper_plane::HYPOTHESIS_ID.as_str()
+    ));
     assert!(
         report["trace"]
             .as_array()

@@ -34,7 +34,7 @@ const publicRequest = compileNte(source).request;
 const publicReport = wasm.simulateGame(publicRequest);
 assert.deepEqual(publicReport, native(publicRequest, 'public-script'));
 validateObservations(publicRequest, publicReport);
-assert.ok(publicReport.resolved_model_assumptions[hypothesis].includes('target level <= Zero level'));
+assert.ok(publicReport.resolved_model_assumption_ids.includes(hypothesis));
 const request = structuredClone(publicRequest);
 request.actors[0].talent_levels = [1, 1, 1];
 request.actors[0].static_stats.atk = '1000/1';
@@ -108,5 +108,5 @@ try {
 } finally {
   await worker.terminate();
 }
-writeFileSync(new URL('verification.json', output), JSON.stringify({ status: 'passed', quality: 'incomplete', engine_source_sha256: report.engine_source_sha256, wasm_sha256: createHash('sha256').update(bytes).digest('hex'), cases, full_native_wasm_worker_parity: true, exact_replay: true, model_assumption: report.resolved_model_assumptions[hypothesis] }, null, 2) + '\n');
+writeFileSync(new URL('verification.json', output), JSON.stringify({ status: 'passed', quality: 'incomplete', engine_source_sha256: report.engine_source_sha256, wasm_sha256: createHash('sha256').update(bytes).digest('hex'), cases, full_native_wasm_worker_parity: true, exact_replay: true, model_assumption_id: hypothesis }, null, 2) + '\n');
 console.log('Zero A1: four-packet Skills, levels 79/80/81, off-field overlapping casts, per-target first-hit gating, independent damage arithmetic, and full CLI/WASM/Worker report parity.');

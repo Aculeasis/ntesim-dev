@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -331,11 +332,10 @@ fn zero_skill_train_matches_all_four_native_packets_and_resonance_projection() {
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
             );
         }
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::zero::skill::SKILL_PACKETS_HYPOTHESIS_ID.as_str()],
-            crate::characters::zero::skill::SKILL_PACKETS_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::zero::skill::SKILL_PACKETS_HYPOTHESIS_ID.as_str()
+        ));
     }
 }
 

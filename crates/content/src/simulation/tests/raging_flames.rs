@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::{DamageElement, InputActionRole};
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 fn request(with_weapon: bool) -> GameScenarioRequest {
@@ -312,11 +313,10 @@ fn raging_flames_uses_native_nanally_packets_with_delivery_time_categories_and_c
             .unwrap();
         assert_eq!(exact(&actual["non_crit_damage"]), expected, "hit {actual}");
     }
-    assert_eq!(
-        equipped["resolved_model_assumptions"]
-            [crate::weapons::raging_flames::HYPOTHESIS_ID.as_str()],
-        crate::weapons::raging_flames::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &equipped["resolved_model_assumption_ids"],
+        crate::weapons::raging_flames::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

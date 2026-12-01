@@ -5,6 +5,7 @@
 use super::*;
 use crate::runtime_api::DamageContext;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn native_initialization_records_selected_iroi_aura_hypotheses_and_requires_strict_acceptance() {
@@ -23,11 +24,11 @@ fn native_initialization_records_selected_iroi_aura_hypotheses_and_requires_stri
         ),
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    for (id, description) in hypotheses {
-        assert_eq!(
-            report["resolved_model_assumptions"][id.as_str()],
-            description
-        );
+    for (id, _) in hypotheses {
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            id.as_str()
+        ));
     }
     for (id, description) in hypotheses {
         req.model_assumptions.insert(id.into(), description.into());
@@ -40,7 +41,10 @@ fn native_initialization_records_selected_iroi_aura_hypotheses_and_requires_stri
     req.model_assumptions.clear();
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     for (id, _) in hypotheses {
-        assert!(report["resolved_model_assumptions"][id.as_str()].is_null());
+        assert!(!has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            id.as_str()
+        ));
     }
 }
 

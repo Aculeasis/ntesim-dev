@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn request(level: u32, awakening: u32) -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -88,11 +89,10 @@ fn iroi_skill_train_follows_talents_resonance_and_a2_native_constant() {
                 ExactFraction::new(40_000, 39).unwrap()
             );
         }
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::iroi::skill::SKILL_TRAIN_HYPOTHESIS_ID.as_str()],
-            crate::characters::iroi::skill::SKILL_TRAIN_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::iroi::skill::SKILL_TRAIN_HYPOTHESIS_ID.as_str()
+        ));
         let primary = match level {
             1 => 1500,
             8 if awakening >= 3 => 2776,
@@ -270,11 +270,10 @@ fn iroi_burst_models_one_direct_primary_packet_and_rejects_alternate_primary() {
             report["hit_receipts"][0]["non_crit_damage"],
             serde_json::json!(format!("{}/{}", expected_num, expected_den))
         );
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::iroi::skill::BURST_HYPOTHESIS_ID.as_str()],
-            crate::characters::iroi::skill::BURST_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::iroi::skill::BURST_HYPOTHESIS_ID.as_str()
+        ));
     }
 
     let mut req = request(1, 0);
@@ -346,11 +345,10 @@ fn iroi_burst_post_cast_heal_uses_native_curve_and_settles_team_after_the_hit() 
         );
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(report["hit_receipts"][0]["time_us"], 100);
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID.as_str()],
-            crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID.as_str()
+        ));
 
         let trace = report["trace"].as_array().unwrap();
         let heals = trace

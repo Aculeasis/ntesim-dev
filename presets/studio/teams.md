@@ -146,6 +146,7 @@ use a shorter Normal-attack tail and wait to the exact 120-second horizon.
 | [Chaos Remora](chaos-remora.nte): Chaos / Zero / Hathor / Haniel | Chaos → Haniel enables Stain; Zero Skill → Hathor supplies Remora, then return to Chaos for actual Crime/held-attack conversions. Zero carries CI/Hedgehog; Haniel Shadow Creed. |
 | [Shinku Charge](shinku-charge.nte): Shinku / Zero / Hathor / Iroi | Zero → Hathor creates Remora, a second paid Zero Skill → Iroi creates Buds while Remora lives, enabling Charge directly to Shinku. Lost Radiance Shinku drives damage with full Surging Crimson alignment; Zero owns Hedgehog and Iroi Shadow Creed. |
 | [Shinku · Charge / Akane / Elyms](shinku-elyms.nte): Shinku / Akane Rin / Elyms / Iroi | Elyms opens with Skill1 → Skill2 → Crosstalk → Skill3 → Ultimate and hands full Cycle to Hedgehog Iroi (`Blossom → Charge`). Shinku uses the `Do You Get Deja Vu` team buff during Surging Crimson and then hands off to Akane Rin. Akane builds energy for Elyms until her Ultimate or Support Skill is ready. Elyms returns once per loop and starts with QTE when Akane can trigger Remora, or unlocks Skill2 with Skill1 on an ordinary entry. |
+| [Shinku · Charge / Non-limited Supports](shinku-standard-charge.nte): Shinku / Hathor / Jiuyuan / Zero | Shinku starts with the Beyond the Rails Menacing Gaze stacks and earns Cycle for Hathor's Remora. Zero's Skill funds Jiuyuan's Blossom. Shinku returns during Charge and stays through Surging Crimson. She uses a Crit Rate main and Blushing Mirage. Zero wears Speedy Hedgehog and Blow up the Crowd with a crit build. |
 | [Chiz Charge](chiz-charge.nte): Chiz / Zero / Jiuyuan / Hathor | The same two-Skill chain with Jiuyuan's Bud support and A6 Chiz on field. Contemplative Cat's dependency is funded by explicit shared starting Fons; Zero owns Hedgehog. |
 | [Aurelia Charge](aurelia-charge.nte): Aurelia / Hathor / Jiuyuan / Zero | CI Zero → Jiuyuan, then Zero → Hathor enables Charge for Aurelia's Devil's Blood Curse damage window. Jiuyuan keeps personal Fireflies; no duplicate Hedgehog. |
 | [Skia Charge](skia-charge.nte): Skia / Zero / Haniel / Jiuyuan | Haniel buffs, Zero → Jiuyuan makes Buds, second Zero → Skia creates Remora/Charge. Street Boxer Skia takes the long field window; Zero CI/Hedgehog, Haniel Shadow Creed. |
@@ -169,6 +170,14 @@ build, Hotori's paid recording window, Nanally's Underboss held attack and
 reaction-routing order. Invalid or incomplete variants cannot win. Final
 1,000-seed runs use the selected exact sources and current engine; diagnostic
 samples verify actual reactions rather than inferring them from roster names.
+
+For Shinku's non-limited support team, single-seed screens varied the Remora
+and Blossom owners, the fourth slot, reaction order, support and Burst timing,
+and gear. The selected rotation and gear led the 25-seed and 128-seed reruns.
+A separate one-node screen and 42-seed rerun selected node `[2]` for both Hathor
+and Jiuyuan. Hathor's modeled 12-second Remora and Jiuyuan's Buds keep Charge
+active during Shinku's field time. The catalog score uses the shared
+1,000-trial profile.
 
 ### Historical Zankou Insight measurements
 
@@ -197,7 +206,7 @@ calculations were retained in `cache/complete-zankou/`. That historical source
 completed1000 trials at120 absolute seconds with18722.78 mean DPS. The current
 relative-time source separately guards Black Tome's 20-World-second summon.
 The late-support correction removes duration reserves and terminal carry-only
-fillers from the twenty curated compositions. Their normal team decisions
+fillers from the curated compositions. Their normal team decisions
 continue until the shared engine stops at 120 relative seconds, including when
 the final action or wait would otherwise continue longer. Support handoffs still
 respect form boundaries. In Insight seed 42, the old final Iroi Skill at relative
@@ -218,5 +227,4 @@ Cycle pool.
 Zankou's owner derives both forms, enhanced Soulcross and paid/free Ultimates from actual inputs and continuing state. Its finite clocks, spread/stack rules and normalized armor fixture retain explicit bounded assumptions in the mechanics reference. Shinku's full public Rage input sequence exceeds the current bindings. These compositions are executable research candidates
 within those limits. Their numbers must not be presented as complete live-game
 ceilings, and their ordering may change when those owner models expand. S5 has
-different historical assumptions and remains a control rather than a normalized
-twenty-first candidate.
+different historical assumptions and remains a separate control.

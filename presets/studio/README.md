@@ -11,11 +11,11 @@ bundling artifact; edit the `.nte` files and catalog rather than its contents.
 The editor, language reference, default draft and Worker tests use this bundle.
 Saved user drafts remain their own source artifacts.
 
-Team list contains twenty-two complete four-character compositions and the unchanged
-S5 historical control, which remains the default. Older partial S1/S2/S3 and
-Baicang examples remain non-selectable regression sources. The language reference
-is also outside the menu. Native request fixtures in `examples/*game-scenario.json`
-do not generate these scripts or define the menu.
+Team list contains complete four-character compositions and S5, the historical
+control and default preset. Older partial S1/S2/S3 and Baicang examples remain
+non-selectable regression sources. The language reference is also outside the
+menu. Native request fixtures in `examples/*game-scenario.json` do not generate
+these scripts or define the menu.
 
 The curated scripts use 1,000 iterations, 120 relative seconds, level-80 characters
 and Arcs, purchased talents 8/8/8 and fifteen useful console substat lines per

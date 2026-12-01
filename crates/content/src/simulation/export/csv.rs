@@ -245,14 +245,14 @@ pub(super) fn tables(
         ]);
     }
     tables.insert("builds.csv", builds.text);
-    let mut assumptions = Table::new(export, &["scope", "id", "description"]);
+    let mut assumptions = Table::new(export, &["scope", "id"]);
     for (scope, values) in [
-        ("declared", &report.model_assumptions),
-        ("reached", &report.resolved_model_assumptions),
-        ("callback", &report.callback_model_assumptions),
+        ("declared", &report.declared_model_assumption_ids),
+        ("reached", &report.resolved_model_assumption_ids),
+        ("callback", &report.callback_model_assumption_ids),
     ] {
-        for (id, description) in values {
-            assumptions.push(vec![scope.into(), id.clone(), description.clone()]);
+        for id in values {
+            assumptions.push(vec![scope.into(), id.clone()]);
         }
     }
     tables.insert("assumptions.csv", assumptions.text);

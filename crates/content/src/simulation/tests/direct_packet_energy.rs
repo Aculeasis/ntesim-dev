@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 struct DirectPacket {
@@ -12,9 +13,7 @@ struct DirectOwner {
     source: &'static str,
     event_kind: &'static str,
     energy_hypothesis_id: &'static str,
-    energy_hypothesis: &'static str,
     input_hypothesis_id: &'static str,
-    input_hypothesis: &'static str,
     packets: &'static [DirectPacket],
 }
 
@@ -26,12 +25,8 @@ const DIRECT_OWNERS: &[DirectOwner] = &[
         event_kind: "daffodil_direct_packet_energy_grant",
         energy_hypothesis_id:
             crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str(),
-        energy_hypothesis: crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .description(),
         input_hypothesis_id: crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
             .as_str(),
-        input_hypothesis: crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .description(),
         packets: &[
             DirectPacket {
                 effect: "GE_Player_Daffodill_Branch1_Damage",
@@ -82,12 +77,8 @@ const DIRECT_OWNERS: &[DirectOwner] = &[
         event_kind: "aurelia_direct_packet_energy_grant",
         energy_hypothesis_id: crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
             .as_str(),
-        energy_hypothesis: crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .description(),
         input_hypothesis_id: crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
             .as_str(),
-        input_hypothesis: crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .description(),
         packets: &[
             DirectPacket {
                 effect: "GE_Player_Mitsuki_AirAttack_Damage",
@@ -106,12 +97,8 @@ const DIRECT_OWNERS: &[DirectOwner] = &[
         event_kind: "sakiri_direct_packet_energy_grant",
         energy_hypothesis_id: crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
             .as_str(),
-        energy_hypothesis: crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .description(),
         input_hypothesis_id: crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
             .as_str(),
-        input_hypothesis: crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .description(),
         packets: &[DirectPacket {
             effect: "GE_Player_Sagiri_AirAttack1_Damage",
             charge_milli: 2500,
@@ -240,26 +227,24 @@ fn exact_direct_inputs_use_owner_scoped_chargeadd_and_shared_team_settlement() {
             report["hit_receipts"].as_array().unwrap().len(),
             owner.packets.len()
         );
-        assert_eq!(
-            report["resolved_model_assumptions"][owner.energy_hypothesis_id],
-            owner.energy_hypothesis
-        );
-        assert_eq!(
-            report["resolved_model_assumptions"][owner.input_hypothesis_id],
-            owner.input_hypothesis
-        );
-        assert!(
-            !report["resolved_model_assumptions"]
-                .as_object()
-                .unwrap()
-                .contains_key(match owner.character {
-                    "character:1054" =>
-                        crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
-                    "character:1070" =>
-                        crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
-                    _ => crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
-                })
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            owner.energy_hypothesis_id
+        ));
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            owner.input_hypothesis_id
+        ));
+        assert!(!has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            match owner.character {
+                "character:1054" =>
+                    crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
+                "character:1070" =>
+                    crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
+                _ => crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
+            }
+        ));
 
         let expected_hits = owner
             .packets
@@ -359,7 +344,10 @@ fn direct_packet_energy_records_and_validates_its_own_hypothesis() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], 1);
-        assert!(report["resolved_model_assumptions"][owner.energy_hypothesis_id].is_string());
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            owner.energy_hypothesis_id
+        ));
 
         req.model_assumptions.insert(
             owner.energy_hypothesis_id.into(),
@@ -429,11 +417,9 @@ fn direct_packet_energy_keeps_positive_loss_delivery_and_dead_recipient_gates() 
                 .iter()
                 .all(|event| event["event_kind"] != owner.event_kind)
         );
-        assert!(
-            !zero["resolved_model_assumptions"]
-                .as_object()
-                .unwrap()
-                .contains_key(owner.energy_hypothesis_id)
-        );
+        assert!(!has_assumption_id(
+            &zero["resolved_model_assumption_ids"],
+            owner.energy_hypothesis_id
+        ));
     }
 }

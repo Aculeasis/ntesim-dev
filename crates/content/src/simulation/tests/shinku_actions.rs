@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -879,7 +880,10 @@ fn shinku_skill_and_burst_packet_hypotheses_are_required_and_strictly_validated(
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], expected_hits);
-        assert!(report["resolved_model_assumptions"][hypothesis_id.as_str()].is_string());
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            hypothesis_id.as_str()
+        ));
 
         req.model_assumptions
             .insert(hypothesis_id.into(), "incorrect packet description".into());
@@ -928,14 +932,10 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
                 super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
             );
-            assert!(
-                report["resolved_model_assumptions"]
-                    .get(
-                        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID
-                            .as_str()
-                    )
-                    .is_some()
-            );
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID.as_str()
+            ));
         }
     }
 

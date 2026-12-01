@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -90,11 +91,10 @@ fn zero_burst_all_in_range_hits_every_declared_dummy() {
     assert_eq!(report["hits_settled"], 14);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 14);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
 
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
@@ -191,11 +191,10 @@ fn zero_burst_train_delivers_each_native_ratio_once_per_declared_multiplicity() 
         );
         assert_eq!(report["hits_settled"], 7);
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.as_str()],
-            crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.as_str()
+        ));
         let receipts = report["hit_receipts"].as_array().unwrap();
         let mut total = 0;
         for (i, receipt) in receipts.iter().enumerate() {
@@ -367,21 +366,18 @@ fn zero_burst_failed_energy_admission_has_no_packets_passives_or_nakupeda_select
             .as_array()
             .is_none_or(Vec::is_empty)
     );
-    assert!(
-        report["resolved_model_assumptions"]
-            [crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.as_str()]
-        .is_null()
-    );
-    assert!(
-        report["resolved_model_assumptions"]
-            [crate::characters::zero::skill::BURST_A3_CRIT_HYPOTHESIS_ID.as_str()]
-        .is_null()
-    );
-    assert!(
-        report["resolved_model_assumptions"]
-            [crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.as_str()]
-        .is_null()
-    );
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.as_str()
+    ));
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::zero::skill::BURST_A3_CRIT_HYPOTHESIS_ID.as_str()
+    ));
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -560,11 +556,10 @@ fn zero_burst_hypotheses_are_known_reached_and_exact_in_strict_mode() {
     assert!(crate::simulation::validation::validate_model_assumptions(&req).is_ok());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 7);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
     assert!(report["rng"]["streams"]["character:1046"].is_null());
 
     req.model_assumptions.insert(
@@ -595,11 +590,10 @@ fn zero_a4_uses_capped_base_atk_and_adds_within_damage_bonus_zone() {
             "base ATK {base_atk}: first damage {first_damage}, expected multiplier {expected_bonus}; receipt {}",
             report["hit_receipts"][0]
         );
-        assert_eq!(
-            report["resolved_model_assumptions"]
-                [crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.as_str()],
-            crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.as_str()
+        ));
     }
 
     let mut base = burst_request(1, 4);

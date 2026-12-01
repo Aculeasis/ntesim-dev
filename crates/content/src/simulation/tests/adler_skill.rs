@@ -1,5 +1,6 @@
 use super::adler_actions::{def_action, make_action, request};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -84,16 +85,14 @@ fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
     assert_eq!(hits[13]["ability_id"], "GA_Adler_Melee");
     assert_eq!(hits[13]["non_crit_damage"], json!("603/4"));
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID.as_str()],
-        crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::adler::skill::KARMA_HYPOTHESIS_ID.as_str()],
-        crate::characters::adler::skill::KARMA_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID.as_str()
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::KARMA_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -586,11 +585,10 @@ fn adler_skill_uses_target_major_all_in_range_dummy_trains_and_spends_once() {
     }
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 20);
     assert_eq!(report["final_actor_states"][0]["energy"], 4);
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -725,9 +723,8 @@ fn adler_skill_all_in_range_semantics_acceptance() {
     )];
     req.relative_duration_us = 200;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
+    ));
 }

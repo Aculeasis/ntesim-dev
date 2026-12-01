@@ -42,6 +42,12 @@ Echoes10.100, Finale0. AoE recipients do not multiply a causal opportunity;
 Cycle efficiency, carry, cap and overflow stay independent of Ultimate Charge.
 Unreached Branch/Entry Cycle values remain cache-only until their owner bindings.
 
+The model `ability_index.primary_action_role_v1` maps
+`DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex` values
+`1`, `2`, `3` and `4` to Normal, Redirect Skill, Ultimate and QTE, respectively.
+The mapping supplies the input role. Timing, reachability, costs and weapon
+triggers have their own rules and evidence.
+
 Native action tags default to [typed consumed constants](../../../crates/data/src/ability_tags.rs)
 for the baseline package. The 66 present rows and 26 missing configured rows
 preserve native category and absence independently from `AbilityIndex` input

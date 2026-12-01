@@ -232,21 +232,19 @@ fn assert_critical_dash_receipts(report: &Value) {
     for (receipt, expected) in receipts.iter().zip(critical) {
         assert_eq!(receipt["critical_success"], expected);
         assert_eq!(
-            super::support::receipt_assumption(
+            super::support::has_reported_receipt_assumption(
                 report,
                 receipt,
                 crate::simulation::inputs::CRITICAL_DODGE_ID.as_str()
-            )
-            .is_some(),
+            ),
             expected
         );
         assert_eq!(
-            super::support::receipt_assumption(
+            super::support::has_reported_receipt_assumption(
                 report,
                 receipt,
                 crate::weapons::thief_candy::HYPOTHESIS_ID.as_str()
-            )
-            .is_some(),
+            ),
             expected
         );
     }

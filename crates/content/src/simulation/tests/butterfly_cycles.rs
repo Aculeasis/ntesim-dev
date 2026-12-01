@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/reality-refuge-cycles.nte");
@@ -124,11 +125,10 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
                     .unwrap()
                     > 0
             );
-            assert_eq!(
-                report["resolved_model_assumptions"]
-                    [crate::weapons::butterfly::HYPOTHESIS_ID.as_str()],
-                crate::weapons::butterfly::HYPOTHESIS_ID.description()
-            );
+            assert!(has_assumption_id(
+                &report["resolved_model_assumption_ids"],
+                crate::weapons::butterfly::HYPOTHESIS_ID.as_str()
+            ));
             let replay: GameScenarioRequest =
                 serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
             assert_eq!(

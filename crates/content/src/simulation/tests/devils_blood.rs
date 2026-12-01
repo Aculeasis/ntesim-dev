@@ -1,6 +1,7 @@
 use super::*;
 use crate::formula::Ratio;
 use crate::simulation::GameActionCommand;
+use crate::simulation::tests::support::has_assumption_id;
 use ntesim_core::buffs::dispatch::{DecayPolicy, RefreshPolicy};
 use serde_json::json;
 
@@ -86,10 +87,10 @@ fn devils_blood_target_tags_add_once_in_the_same_damage_zone_and_expire_before_e
                 .collect::<Vec<_>>(),
             [644, 644, 644, 572, 572, 572].map(|n| json!(format!("{}/{}", n, 1)))
         );
-        assert_eq!(
-            report["resolved_model_assumptions"][crate::sets::devils_blood::HYPOTHESIS_ID.as_str()],
-            crate::sets::devils_blood::HYPOTHESIS_ID.description()
-        );
+        assert!(has_assumption_id(
+            &report["resolved_model_assumption_ids"],
+            crate::sets::devils_blood::HYPOTHESIS_ID.as_str()
+        ));
     }
     for (tags, target) in [
         (vec!["Ability.Player.Buff.Reaction.AnHun"], 1),

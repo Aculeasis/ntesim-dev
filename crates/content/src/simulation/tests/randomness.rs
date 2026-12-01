@@ -18,7 +18,7 @@ fn native_source_quality_separates_disclosed_dps_from_failure_and_strict_evidenc
         trial.report.quality,
         ntesim_contracts::Quality::BoundedHypothesis,
         "{:?}",
-        trial.report.model_assumptions
+        trial.report.declared_model_assumption_ids
     );
     assert!(trial.report.game_dps_computed);
     assert_eq!(trial.report.absolute_elapsed_us, 10_000_000);

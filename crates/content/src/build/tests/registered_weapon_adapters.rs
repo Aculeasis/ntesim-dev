@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::{declare_reported_assumptions, has_assumption_id};
 
 #[test]
 fn reviewed_weapon_assumptions_survive_no_action_runs_and_enforce_strict_acceptance() {
@@ -85,11 +86,11 @@ fn reviewed_weapon_assumptions_survive_no_action_runs_and_enforce_strict_accepta
         scenario.start_fons = Some(0);
         let report = run_game_scenario(&scenario, &ExecutionLimits::default()).unwrap();
         assert!(
-            report["resolved_model_assumptions"][id.as_str()].is_string(),
+            has_assumption_id(&report["resolved_model_assumption_ids"], id.as_str()),
             "{weapon}"
         );
         scenario.model_assumptions =
-            serde_json::from_value(report["resolved_model_assumptions"].clone()).unwrap();
+            declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
         initialize(&scenario).unwrap();
     }
 }

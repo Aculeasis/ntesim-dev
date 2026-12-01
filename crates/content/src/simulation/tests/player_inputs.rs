@@ -96,8 +96,8 @@ fn player_inputs_lacrimosa_both_forms_switch_damage_and_truck() {
     );
     assert!(
         report
-            .resolved_model_assumptions
-            .contains_key(crate::characters::lacrimosa::skill::FORM_HYPOTHESIS_ID.as_str())
+            .resolved_model_assumption_ids
+            .contains(crate::characters::lacrimosa::skill::FORM_HYPOTHESIS_ID.as_str())
     );
 }
 
@@ -206,13 +206,13 @@ fn player_inputs_only_non_damage_inputs_keep_reached_assumptions() {
     assert_eq!(report.final_actor_states[0].attack_mode, "normal");
     assert!(
         report
-            .resolved_model_assumptions
-            .contains_key(super::super::inputs::TIMING_ID.as_str())
+            .resolved_model_assumption_ids
+            .contains(super::super::inputs::TIMING_ID.as_str())
     );
     assert!(
         report
-            .resolved_model_assumptions
-            .contains_key(crate::characters::player_inputs::AIM_HYPOTHESIS_ID.as_str())
+            .resolved_model_assumption_ids
+            .contains(crate::characters::player_inputs::AIM_HYPOTHESIS_ID.as_str())
     );
     req.actors[0].character_id = "character:1019".into();
     assert!(

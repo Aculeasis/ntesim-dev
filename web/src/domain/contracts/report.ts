@@ -218,9 +218,9 @@ export interface ScenarioReport {
   available_shield_hp: import('./clocks').TimeBasisPair<number>;
   seed: number;
   stochastic_crit?: StochasticCrit;
-  model_assumptions?: Record<string, string>;
-  resolved_model_assumptions?: Record<string, string>;
-  callback_model_assumptions?: Record<string, string>;
+  declared_model_assumption_ids?: string[];
+  resolved_model_assumption_ids?: string[];
+  callback_model_assumption_ids?: string[];
   evidence_catalog?: NativeEvidence[];
   metadata_catalog?: ActionPacketMetadataReceipt[];
   buff_catalog?: import('./timeline').BuffCatalogEntry[];

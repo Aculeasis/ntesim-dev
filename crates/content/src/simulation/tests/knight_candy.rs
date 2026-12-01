@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn request() -> GameScenarioRequest {
     let mut req = research_request();
@@ -29,10 +30,10 @@ fn knight_candy_stacks_only_after_critical_damage_and_never_buffs_the_trigger() 
             .collect::<Vec<_>>(),
         vec![1000, 1020, 1040, 1060, 1080, 1100]
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::knight_candy::HYPOTHESIS_ID.as_str()],
-        crate::weapons::knight_candy::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::knight_candy::HYPOTHESIS_ID.as_str()
+    ));
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert!(

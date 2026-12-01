@@ -290,7 +290,7 @@ const resultsMarkup = renderToStaticMarkup(
     busy: false,
   }),
 );
-for (const id of ['results-state', 'edit-config', 'open-sample', 'export-report'])
+for (const id of ['results-state', 'edit-config', 'open-sample', 'export-report', 'report-details'])
   assert.doesNotMatch(resultsMarkup, new RegExp(`id="${id}"`));
 assert.match(resultsMarkup, /Target Information/);
 assert.match(

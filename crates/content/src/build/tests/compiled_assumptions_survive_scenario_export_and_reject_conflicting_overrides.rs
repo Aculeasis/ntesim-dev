@@ -14,8 +14,8 @@ fn compiled_assumptions_survive_scenario_export_and_reject_conflicting_overrides
     let exported: GameScenarioRequest = serde_json::from_slice(&exported).unwrap();
     let report = run_game_scenario(&exported, &ExecutionLimits::default()).unwrap();
     assert_eq!(
-        report["model_assumptions"],
-        compiled.receipt["compiled_scenario"]["model_assumptions"]
+        report["declared_model_assumption_ids"],
+        serde_json::json!(exported.model_assumptions.keys().collect::<Vec<_>>())
     );
     request.scenario.model_assumptions.insert(
         "mint.resonance_3_v1".into(),
@@ -40,7 +40,10 @@ fn native_build_and_runtime_talents_use_identical_typed_hypotheses() {
         crate::HypothesisId::SkillLevelsCoordinatesV1,
         crate::HypothesisId::SkillLevelsResonance3V1,
     ] {
-        assert_eq!(report["model_assumptions"][id.as_str()], id.description());
+        assert!(crate::simulation::tests::support::has_assumption_id(
+            &report["declared_model_assumption_ids"],
+            id.as_str(),
+        ));
         assert_eq!(
             compiled.scenario.model_assumptions[id.as_str()],
             id.description()

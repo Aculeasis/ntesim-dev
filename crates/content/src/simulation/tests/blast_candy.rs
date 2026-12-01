@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn cast(t: u64, actor: usize, ultimate: bool, delay: u64) -> GameActionCommand {
     GameActionCommand::InvokeAbility {
@@ -80,10 +81,10 @@ fn blast_candy_uses_self_base_atk_refresh_and_exact_expiry_before_hits() {
             1125, 260, 1125, 260, 170
         ]
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::blast_candy::HYPOTHESIS_ID.as_str()],
-        crate::weapons::blast_candy::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::blast_candy::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

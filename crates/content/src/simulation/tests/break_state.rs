@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::{GameActionCommand, GameTargetBreakProfileConfig, run_game_scenario};
 use serde_json::json;
 
@@ -277,11 +278,10 @@ fn positive_damage_unbal_transitions_target_and_restores_gauge_at_expiry() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::simulation::break_state::HYPOTHESIS_ID.as_str()],
-        crate::simulation::break_state::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::simulation::break_state::HYPOTHESIS_ID.as_str()
+    ));
     assert_eq!(
         report["final_target_states"][0]["break_state"]["gauge"],
         json!("2/3"),
@@ -400,11 +400,10 @@ fn missing_profile_and_explicit_zero_unbal_do_not_change_gauge() {
                     && event["event_kind"] != "target_broken"
             })
     );
-    assert!(
-        no_profile_report["resolved_model_assumptions"]
-            .get(crate::simulation::break_state::HYPOTHESIS_ID.as_str())
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &no_profile_report["resolved_model_assumption_ids"],
+        crate::simulation::break_state::HYPOTHESIS_ID.as_str()
+    ));
 
     let mut zero = unbal_request(Ratio::zero());
     zero.relative_duration_us = 1;
@@ -486,11 +485,10 @@ fn rose_extends_an_existing_break_once_and_invalidates_the_old_recovery() {
         report["final_target_states"][0]["break_state"]["broken_until_us"], 5_000_100,
         "t=1_000_000 extension adds 3_000_000 to the original 2_000_100 deadline"
     );
-    assert_eq!(
-        report["resolved_model_assumptions"]
-            [crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()],
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()
+    ));
     let trace = report["trace"].as_array().unwrap();
     let extensions = trace
         .iter()
@@ -513,14 +511,11 @@ fn rose_extends_an_existing_break_once_and_invalidates_the_old_recovery() {
             .all(|event| event["event_kind"] != "target_break_recovered"),
         "the queued recovery at the original deadline must be stale: {report}"
     );
-    assert_eq!(
-        support::receipt_assumption(
-            &report,
-            ordinary_hit(&report, 2),
-            crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()
-        ),
-        Some(crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.description())
-    );
+    assert!(support::has_reported_receipt_assumption(
+        &report,
+        ordinary_hit(&report, 2),
+        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -583,11 +578,10 @@ fn rose_extension_is_inert_without_an_explicit_break_profile() {
     request.action_metadata.retain(|index, _| *index == 0);
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert!(report["final_target_states"][0]["break_state"].is_null());
-    assert!(
-        report["resolved_model_assumptions"]
-            .get(crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str())
-            .is_none()
-    );
+    assert!(!has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()
+    ));
     assert!(
         report["trace"]
             .as_array()

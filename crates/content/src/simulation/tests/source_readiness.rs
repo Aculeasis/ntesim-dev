@@ -290,8 +290,8 @@ fn source_fadia_skill_and_chiz_burst_initialize_their_existing_owner_dependencie
         assert!(
             result
                 .report
-                .resolved_model_assumptions
-                .contains_key(model.as_str())
+                .resolved_model_assumption_ids
+                .contains(model.as_str())
         );
         let replay =
             crate::simulation::run_game_scenario_report(&result.request, &Default::default())

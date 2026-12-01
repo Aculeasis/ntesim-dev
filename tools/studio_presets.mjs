@@ -60,7 +60,6 @@ export function validateTeamCatalog(catalog, presets) {
       !entry.actors.length ||
       entry.actors.length > 4 ||
       !Array.isArray(entry.targets) ||
-      !Array.isArray(entry.assumptions) ||
       typeof entry.quality !== "string"
     )
       fail();

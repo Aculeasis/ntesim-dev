@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn shadow_creed_uses_profiled_skill_finish_without_an_admission_grant() {
@@ -120,10 +121,10 @@ fn shadow_creed_uses_self_base_atk_refresh_and_exact_expiry_before_hits() {
         // Child uses native .9; manually configured primary uses1.0.
         vec![1000, 231, 1125, 1013, 1125, 1013, 1125, 260, 1125, 260, 170]
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::shadow_creed::HYPOTHESIS_ID.as_str()],
-        crate::sets::shadow_creed::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::shadow_creed::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

@@ -4,11 +4,6 @@
   margin-bottom: 15px;
 }
 
-.report-identities dd {
-  overflow-wrap: anywhere;
-  font: 11px/1.6 var(--mono);
-}
-
 .results-toolbar label {
   min-width: 0;
   max-width: 100%;

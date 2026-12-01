@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn ability(
     timestamp_us: u64,
@@ -323,10 +324,10 @@ fn actual_edgar_healing_refreshes_wrong_gate_and_damage_expires_half_open() {
             .filter(|event| event["event_kind"] == "edgar_healing_tick")
             .all(|event| event["data"]["gross"] == 570)
     );
-    assert_eq!(
-        equipped["resolved_model_assumptions"][crate::weapons::wrong_gate::HYPOTHESIS_ID.as_str()],
-        crate::weapons::wrong_gate::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &equipped["resolved_model_assumption_ids"],
+        crate::weapons::wrong_gate::HYPOTHESIS_ID.as_str()
+    ));
     let active_buffs = crate::simulation::tests::support::final_buffs(&active_effects);
     let anima_buff = active_buffs
         .iter()
@@ -759,8 +760,14 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
             .iter()
             .all(|event| event["data"]["amount"] == 1639)
     );
-    assert!(report["resolved_model_assumptions"]["iroi.live_atk_healing_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["weapons.the_wrong_gate_healing_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "iroi.live_atk_healing_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "weapons.the_wrong_gate_healing_v1"
+    ));
 }
 
 #[test]

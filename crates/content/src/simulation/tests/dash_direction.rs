@@ -81,14 +81,11 @@ fn chaos_back_dash_pays_stamina_and_keeps_two_real_critical_riposte_cycles() {
         report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]["current"],
         json!("200/1")
     );
-    assert_eq!(
-        support::receipt_assumption(
-            &report,
-            &report["player_input_receipts"][0],
-            "inputs.dash_directions_v1"
-        ),
-        Some(crate::HypothesisId::InputsDashDirectionsV1.description())
-    );
+    assert!(support::has_reported_receipt_assumption(
+        &report,
+        &report["player_input_receipts"][0],
+        "inputs.dash_directions_v1"
+    ));
     let replay = serde_json::from_slice(&serde_json::to_vec(&req).unwrap()).unwrap();
     assert_eq!(report, run(&replay));
 }

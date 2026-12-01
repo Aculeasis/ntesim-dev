@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn request() -> GameScenarioRequest {
@@ -226,10 +227,10 @@ fn far_side_of_the_moon_scales_native_daffodil_skill_normal_and_burst_packets_by
         assert_eq!(base["damage_effect_id"], hit["damage_effect_id"]);
     }
     assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("53/50"));
-    assert!(
-        report["resolved_model_assumptions"][crate::weapons::far_side_moon::HYPOTHESIS_ID.as_str()]
-            .is_string()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::far_side_moon::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]

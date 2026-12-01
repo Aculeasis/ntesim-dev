@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::GameActionCommand;
+use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use serde_json::json;
 
@@ -326,10 +327,10 @@ fn diabolos_four_piece_ignores_chaos_resistance_only_for_chaos_packets() {
             .collect::<Vec<_>>(),
         [460, 460, 460, 460, 460, 460].map(|n| json!(format!("{}/{}", n, 1)))
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::sets::diabolos::HYPOTHESIS_ID.as_str()],
-        crate::sets::diabolos::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::sets::diabolos::HYPOTHESIS_ID.as_str()
+    ));
     // A non-Chaos packet from the same wearer keeps the untouched resistance.
     let mut req = chaos_fixture();
     req.action_metadata.get_mut(&3).unwrap().damage_type_ex =

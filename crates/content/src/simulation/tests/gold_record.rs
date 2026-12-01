@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture(tier: u32) -> GameScenarioRequest {
     let atk_ratios = [
@@ -151,10 +152,10 @@ fn gold_record_passive_atk_applies_unconditionally() {
         .unwrap();
     // 1000 base_atk * (1 + 24% atk_percent) = 1240
     assert_eq!(hit, 1240);
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::gold_record::HYPOTHESIS_ID.as_str()],
-        crate::weapons::gold_record::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::gold_record::HYPOTHESIS_ID.as_str()
+    ));
 
     let mut baseline = req.clone();
     baseline.actors[0].gear_procs.clear();

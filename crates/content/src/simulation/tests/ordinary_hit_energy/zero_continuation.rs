@@ -1,5 +1,6 @@
 use super::owner_rotations::{assert_hit_oracle, assert_one_burst_spend, push_packets};
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn zero_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -173,9 +174,24 @@ fn zero_zero_start_skill_burst_and_continuation_rotation() {
         );
     }
 
-    assert!(report["resolved_model_assumptions"]["zero.ordinary_hit_energy_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["zero.normal_chain_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["zero.skill_packets_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["zero.burst_packets_v1"].is_string());
-    assert!(report["resolved_model_assumptions"]["zero.burst_all_in_range_v1"].is_string());
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "zero.ordinary_hit_energy_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "zero.normal_chain_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "zero.skill_packets_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "zero.burst_packets_v1"
+    ));
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        "zero.burst_all_in_range_v1"
+    ));
 }

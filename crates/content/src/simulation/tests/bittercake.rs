@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::has_assumption_id;
 
 fn adler_request() -> GameScenarioRequest {
     let mut request = sample_s1_request();
@@ -154,10 +155,10 @@ fn bittercake_damage_proc_has_native_def_oracle_expiry_and_exact_cooldown() {
             .count(),
         2
     );
-    assert_eq!(
-        report["resolved_model_assumptions"][crate::weapons::bittercake::HYPOTHESIS_ID.as_str()],
-        crate::weapons::bittercake::HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &report["resolved_model_assumption_ids"],
+        crate::weapons::bittercake::HYPOTHESIS_ID.as_str()
+    ));
 }
 
 #[test]
@@ -441,11 +442,10 @@ fn generic_incoming_damage_requires_a_hypothesis_and_respects_horizon_and_event_
         exact_horizon["incoming_damage_receipts"][0]["actual_hp_loss"],
         4
     );
-    assert_eq!(
-        exact_horizon["resolved_model_assumptions"]
-            [crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.as_str()],
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.description()
-    );
+    assert!(has_assumption_id(
+        &exact_horizon["resolved_model_assumption_ids"],
+        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.as_str()
+    ));
 
     let mut horizon_pending = request.clone();
     horizon_pending.relative_duration_us = 10;
