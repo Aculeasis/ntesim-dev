@@ -22,7 +22,6 @@ export function Summary({
   const metadata = [
     ['iterations', `${a.completed} / ${a.requested}`],
     ['duration', durationText],
-    ['seed', request.seed + '…' + (request.seed + a.completed - 1)],
     ['targets', request.targets.length],
     ['events', eventCount],
   ];

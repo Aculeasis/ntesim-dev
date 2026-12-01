@@ -24,6 +24,8 @@ export async function runScript(
     lastYield = started,
     delivered = 0;
   let flushInterval = MIN_FLUSH_INTERVAL;
+  let emaMsPerTrial: number | null = null;
+  const TARGET_STEP_MS = 150;
   const retained = payload.resume;
   const elapsed = () => (retained?.aggregate.elapsed_ms ?? 0) + performance.now() - started;
   if (retained) {
@@ -35,8 +37,20 @@ export async function runScript(
     samples = restored.samples_delta;
   } else wasm.startSourceTrials(compiled);
   for (let offset = samples.length; offset < compiled.trials;) {
-    const count = offset === 0 ? 1 : Math.min(25, compiled.trials - offset);
+    const remaining = compiled.trials - offset;
+    const count =
+      offset === 0 || emaMsPerTrial === null
+        ? 1
+        : Math.max(
+            1,
+            Math.min(25, remaining, Math.round(TARGET_STEP_MS / Math.max(emaMsPerTrial, 0.1))),
+          );
+    const stepStarted = performance.now();
     const update = wasm.stepSourceTrials(offset, count, elapsed());
+    if (offset > 0 && update.samples_delta.length > 0 && !update.failure) {
+      const perTrial = (performance.now() - stepStarted) / update.samples_delta.length;
+      emaMsPerTrial = emaMsPerTrial === null ? perTrial : emaMsPerTrial * 0.6 + perTrial * 0.4;
+    }
     first ??= update.first_execution;
     samples.push(...update.samples_delta);
     offset += update.samples_delta.length;

@@ -1,7 +1,15 @@
 import type { RunCallbacks } from './protocol';
-import { PIPELINE_DEPTH, type WorkerPool } from './pool';
+import { PIPELINE_DEPTH, MIN_FLUSH_INTERVAL, type WorkerPool } from './pool';
+import {
+  PROGRESS_INTERVAL_MS,
+  chooseChunkCount,
+  formatChunkFailure,
+  nextFlushInterval,
+  prepareParallelSource,
+  type ChunkResult,
+  type ReadyChunk,
+} from './parallel_schedule';
 import { SourceTrialError } from './controller';
-import { throwDiagnostics } from '../wasm/script';
 import { cancelParallelRequests, sendWorkerRequest } from './parallel_transport';
 
 let nextRunKeyId = 1;
@@ -43,129 +51,113 @@ export async function executeParallelNte(options: {
     { once: true },
   );
 
-  callbacks.onProgress?.(5, 'Compiling source scenario');
-  if (!isAlive()) return;
-  let compileRaw: any;
+  let prepared: { compiled: any; party: any } | null;
   try {
-    compileRaw = await sendWorkerRequest(
-      workers[0],
-      {
-        type: 'INVOKE',
-        payload: { action: 'compile_source', payload: { source: payload.source } },
-      },
+    prepared = await prepareParallelSource({
+      worker: workers[0],
+      source: payload.source,
       wasmSource,
-    );
+      callbacks,
+      isAlive,
+    });
   } catch (err) {
     fail(err);
     return;
   }
-  if (!isAlive()) return;
-  const compileRes = compileRaw?.data ?? compileRaw;
-  const { compiled, party, diagnostics } = compileRes ?? {};
-  if (diagnostics && diagnostics.length > 0) {
-    try {
-      throwDiagnostics(diagnostics);
-    } catch (diagErr) {
-      fail(diagErr);
-      return;
-    }
-  }
-  if (!compiled || !party) {
-    fail(new Error('Missing live source compilation or party.'));
-    return;
-  }
-
+  if (!prepared || !isAlive()) return;
+  const { compiled, party } = prepared;
   const totalTrials: number = compiled.trials;
-
-  callbacks.onProgress?.(10, 'Initializing aggregator');
-  if (!isAlive()) return;
-  try {
-    await sendWorkerRequest(
-      workers[0],
-      {
-        type: 'INVOKE',
-        payload: { action: 'start_source_trials', payload: compiled },
-      },
-      wasmSource,
-    );
-  } catch (err) {
-    fail(err);
-    return;
-  }
-  if (!isAlive()) return;
   callbacks.onProgress?.(10, `Simulating across ${workers.length} workers...`);
 
-  const CHUNK_SIZE = 50;
   const runKey = `source-run-${nextRunKeyId++}`;
   const cachedWorkers = new WeakSet<object>();
   const computeWorkersStart = workers.length > 1 ? 1 : 0;
-  const capacity = PIPELINE_DEPTH * (workers.length - computeWorkersStart);
+  const computeWorkerCount = workers.length - computeWorkersStart;
+  const capacity = PIPELINE_DEPTH * computeWorkerCount;
   let nextDispatchOffset = 0;
   let uncommitted = 0;
   let failureQueued = false;
+  let emaMsPerTrial: number | null = null;
 
-  interface ChunkResult {
-    first_execution?: any;
-    failure?: any;
-    samples: any[];
-    observations?: any[];
-    observations_bin?: Uint8Array;
-  }
   let first: any = null;
-  let nextCommitOffset = 0;
-  const completedChunks = new Map<number, ChunkResult>();
+  let publishedFirst = false;
+  let committedCount = 0;
+  let computedCount = 0;
+  const readyQueue: ReadyChunk[] = [];
   const allSamples: any[] = [];
   let lastUpdate = started;
+  let lastProgress = started;
+  let flushInterval = MIN_FLUSH_INTERVAL;
   let lastSnapshot: any = null;
   let pendingCommit: Promise<void> | undefined;
 
   const drainCompleted = async () => {
-    while (isAlive() && completedChunks.has(nextCommitOffset)) {
-      const ready = completedChunks.get(nextCommitOffset)!;
-      completedChunks.delete(nextCommitOffset);
-      const endOffset = nextCommitOffset + ready.samples.length;
-      if (ready.failure) {
-        const diagnostic = ready.failure.diagnostic;
+    while (isAlive() && readyQueue.length > 0) {
+      const failedItem = readyQueue.find((item) => item.res.failure);
+      if (failedItem) {
+        readyQueue.length = 0;
+        const { offset, res: ready } = failedItem;
         fail(
-          new SourceTrialError(
-            `${diagnostic ? `Line ${diagnostic.loc.line}, column ${diagnostic.loc.column}: ` : ''}Trial ${endOffset + 1} halted: ${diagnostic?.message ?? ready.failure.report?.halt_diagnostic ?? 'execution is not eligible'}`,
-            { compiled, execution: ready.failure },
-          ),
+          new SourceTrialError(formatChunkFailure(offset, ready), {
+            compiled,
+            execution: ready.failure,
+          }),
         );
         return;
       }
 
-      const now = performance.now();
-      const isLast = endOffset === totalTrials;
-      const isDue = endOffset === 1 || isLast || now - lastUpdate >= 200;
-      const elapsed = now - started;
+      let batch: ReadyChunk[];
+      if (!publishedFirst) {
+        const firstIdx = readyQueue.findIndex((item) => item.offset === 0);
+        if (firstIdx === -1) return;
+        batch = readyQueue.splice(firstIdx, 1);
+      } else {
+        batch = readyQueue.splice(0, readyQueue.length);
+      }
 
-      const obsBin = ready.observations_bin;
-      const transfer = obsBin instanceof Uint8Array ? [obsBin.buffer] : undefined;
-      const aggRaw: any = await sendWorkerRequest(
-        workers[0],
-        {
-          type: 'ADD_SOURCE_OBSERVATIONS',
-          payload: {
-            ...(obsBin instanceof Uint8Array
-              ? { observations_bin: obsBin }
-              : { observations: ready.observations }),
-            elapsed_ms: elapsed,
-            snapshot: isDue,
-          },
-        },
-        wasmSource,
-        transfer,
+      const now = performance.now();
+      const batchSamples = batch.reduce((sum, item) => sum + item.res.samples.length, 0);
+      const nextCommitted = committedCount + batchSamples;
+      const isLast = nextCommitted === totalTrials;
+      const needFirstPublish = first !== null && !publishedFirst;
+      const isDue = needFirstPublish || isLast || now - lastUpdate >= flushInterval;
+      const elapsed = now - started;
+      const flushStart = performance.now();
+
+      const aggResponses = await Promise.all(
+        batch.map(({ res: ready }, idx) => {
+          const obsBin = ready.observations_bin;
+          const transfer = obsBin instanceof Uint8Array ? [obsBin.buffer] : undefined;
+          return sendWorkerRequest<any>(
+            workers[0],
+            {
+              type: 'ADD_SOURCE_OBSERVATIONS',
+              payload: {
+                ...(obsBin instanceof Uint8Array
+                  ? { observations_bin: obsBin }
+                  : { observations: ready.observations }),
+                elapsed_ms: elapsed,
+                snapshot: isDue && idx === batch.length - 1,
+              },
+            },
+            wasmSource,
+            transfer,
+          );
+        }),
       );
       if (!isAlive()) return;
-      nextCommitOffset = endOffset;
-      allSamples.push(...ready.samples);
-      uncommitted--;
+      committedCount = nextCommitted;
+      for (const { res: ready } of batch) {
+        allSamples.push(...ready.samples);
+      }
+      uncommitted -= batch.length;
       releaseCapacity();
-      const aggSnapshot = aggRaw?.data ?? aggRaw;
+      const lastAgg = aggResponses[aggResponses.length - 1];
+      const aggSnapshot = lastAgg?.data ?? lastAgg;
       if (aggSnapshot) lastSnapshot = aggSnapshot;
 
-      if (first && isDue && lastSnapshot) {
+      if (first && !isLast && isDue && lastSnapshot) {
+        publishedFirst = true;
         const resultSnapshot = {
           party,
           compiled,
@@ -176,22 +168,22 @@ export async function executeParallelNte(options: {
           trials: totalTrials,
           aggregate: lastSnapshot,
           warnings: [],
-          partial: nextCommitOffset < totalTrials,
+          partial: true,
           samples: allSamples.slice(),
         };
         callbacks.onUpdate?.(resultSnapshot);
         if (!isAlive()) return;
-        callbacks.onProgress?.(
-          Math.floor((100 * nextCommitOffset) / totalTrials),
-          `Running ${nextCommitOffset} / ${totalTrials}`,
-        );
-        lastUpdate = now;
+        flushInterval = nextFlushInterval(performance.now() - flushStart);
+        lastUpdate = performance.now();
       }
     }
   };
 
   const commitCompleted = () => {
-    if (pendingCommit || !isAlive() || !completedChunks.has(nextCommitOffset)) return;
+    const canDrain = publishedFirst
+      ? readyQueue.length > 0
+      : readyQueue.some((item) => item.offset === 0 || item.res.failure);
+    if (pendingCommit || !isAlive() || !canDrain) return;
     pendingCommit = drainCompleted()
       .catch(fail)
       .finally(() => {
@@ -207,11 +199,17 @@ export async function executeParallelNte(options: {
         continue;
       }
       const offset = nextDispatchOffset;
-      const count = offset === 0 ? 1 : Math.min(CHUNK_SIZE, totalTrials - offset);
+      const count = chooseChunkCount(
+        offset,
+        totalTrials - offset,
+        computeWorkerCount,
+        emaMsPerTrial,
+      );
       nextDispatchOffset += count;
       uncommitted++;
       const worker = workers[workerIdx];
       const hasCachedProgram = cachedWorkers.has(worker);
+      const chunkStarted = performance.now();
       try {
         const res = await sendWorkerRequest<ChunkResult>(
           worker,
@@ -243,17 +241,33 @@ export async function executeParallelNte(options: {
           throw new Error('Worker returned an invalid trial chunk');
         }
 
+        if (offset > 0 && res.samples.length > 0 && !res.failure) {
+          const perTrial = (performance.now() - chunkStarted) / res.samples.length;
+          emaMsPerTrial = emaMsPerTrial === null ? perTrial : emaMsPerTrial * 0.6 + perTrial * 0.4;
+        }
+
         if (res.first_execution) {
           first = res.first_execution;
         }
 
-        // Keep earlier dispatched seeds running so the reported failure has
-        // the same seed regardless of which Worker answers first.
         if (res.failure) {
           failureQueued = true;
           releaseCapacity();
+        } else {
+          computedCount += res.samples.length;
+          const now = performance.now();
+          if (
+            computedCount < totalTrials &&
+            (res.first_execution || now - lastProgress >= PROGRESS_INTERVAL_MS)
+          ) {
+            lastProgress = now;
+            callbacks.onProgress?.(
+              Math.min(99, Math.floor((100 * computedCount) / totalTrials)),
+              `Running ${computedCount} / ${totalTrials}`,
+            );
+          }
         }
-        completedChunks.set(offset, res);
+        readyQueue.push({ offset, res });
         commitCompleted();
       } catch (err) {
         fail(err);
@@ -263,7 +277,7 @@ export async function executeParallelNte(options: {
   };
 
   const workerPromises: Promise<void>[] = [];
-  // Reserve worker 0 for ordered commits when the pool has compute workers.
+  // Reserve worker 0 for commits/aggregation when the pool has compute workers.
   for (let i = computeWorkersStart; i < workers.length; i++) {
     workerPromises.push(dispatchNext(i));
   }
@@ -273,10 +287,12 @@ export async function executeParallelNte(options: {
 
   if (!isAlive()) return;
 
-  if (nextCommitOffset < totalTrials) {
-    fail(new Error(`Incomplete trials: ${nextCommitOffset} / ${totalTrials}`));
+  if (committedCount < totalTrials) {
+    fail(new Error(`Incomplete trials: ${committedCount} / ${totalTrials}`));
     return;
   }
+
+  allSamples.sort((a, b) => a.seed - b.seed);
 
   const elapsed = performance.now() - started;
   let finalAggregate = lastSnapshot;

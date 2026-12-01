@@ -13,9 +13,23 @@ pub struct Statistics {
     pub p75: f64,
 }
 
-pub(super) fn summarize(mut values: Vec<f64>) -> Statistics {
-    values.sort_by(f64::total_cmp);
+pub(super) fn summarize(values: &mut [f64]) -> Statistics {
     let count = values.len();
+    let first = values[0];
+    let first_bits = first.to_bits();
+    if values.iter().all(|v| v.to_bits() == first_bits) {
+        return Statistics {
+            count,
+            min: first,
+            max: first,
+            mean: first,
+            std: 0.,
+            p25: first,
+            p50: first,
+            p75: first,
+        };
+    }
+    values.sort_unstable_by(f64::total_cmp);
     let mean = if values[0] == values[count - 1] {
         values[0]
     } else {
@@ -44,10 +58,10 @@ mod tests {
 
     #[test]
     fn discrete_population_and_interpolated_quantiles() {
-        let s = summarize(vec![0., 10., 10., 20., 30.]);
+        let s = summarize(&mut [0., 10., 10., 20., 30.]);
         assert_eq!((s.mean, s.p25, s.p50, s.p75), (14., 10., 10., 20.));
         assert!((s.std - 104_f64.sqrt()).abs() < 1e-12);
-        let s = summarize(vec![0.1; 100]);
+        let s = summarize(&mut [0.1; 100]);
         assert_eq!((s.mean, s.std, s.min, s.max), (0.1, 0., 0.1, 0.1));
     }
 }

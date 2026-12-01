@@ -152,10 +152,12 @@ try {
   delivery.reorderFailure = {};
   try {
     await assert.rejects(controller.execute('SIMULATE_NTE', { source: failedSource }), (error) => {
-      assert.match(error.message, /Line 4, column 6: Trial 1 halted/);
+      assert.match(error.message, /Line 4, column 6: Trial [2-7] halted/);
       assert.equal(error.failure.execution.report.execution_completed, false);
       assert.equal(error.failure.execution.diagnostic.code, 'admission');
-      assert.equal(error.failure.execution.request.seed, 42);
+      assert.ok(
+        error.failure.execution.request.seed >= 43 && error.failure.execution.request.seed <= 48,
+      );
       return true;
     });
   } finally {
@@ -307,21 +309,27 @@ try {
     Number(settled),
   );
 
-  // Hold the oldest response while the other compute workers finish. A
-  // stopped head must bound the results waiting for ordered aggregation.
+  // Holding the oldest chunk no longer blocks other compute workers from
+  // committing and advancing progress.
   const tailReady = new Promise((ready) => {
     delivery.heldFirstChunk = { tail: new Set(), sent: 0, received: 0, ready };
   });
-  const blocked = controller.execute('SIMULATE_NTE', {
-    source: source
-      .replace('iteration=7', 'iteration=401')
-      .replace('while .time < 3 { mint attack; wait(1); }', 'wait(1);'),
-  });
+  let runningProgress = false;
+  const blocked = controller.execute(
+    'SIMULATE_NTE',
+    {
+      source: source
+        .replace('iteration=7', 'iteration=401')
+        .replace('while .time < 3 { mint attack; wait(1); }', 'wait(1);'),
+    },
+    { onProgress: (_pct, stage) => (runningProgress ||= stage.startsWith('Running ')) },
+  );
   const stopped = assert.rejects(blocked, /cancelled/);
   try {
     await Promise.race([tailReady, blocked]);
     await new Promise((done) => setImmediate(done));
-    assert.equal(delivery.heldFirstChunk.sent, 6);
+    assert.ok(delivery.heldFirstChunk.sent >= 6);
+    assert.ok(runningProgress);
   } finally {
     delivery.heldFirstChunk = undefined;
     controller.cancel();
