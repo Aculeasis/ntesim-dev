@@ -28,16 +28,11 @@ export class WorkerPool {
   private workers: WorkerTransport[] = [];
   private workerCount: number;
   private readonly defaultCount: number;
-  private factory: (script: string) => WorkerTransport;
-  private script: string;
 
   constructor(
-    script: string,
-    factory: (script: string) => WorkerTransport,
+    private readonly createWorker: () => WorkerTransport,
     workerCount = defaultWorkerCount(),
   ) {
-    this.script = script;
-    this.factory = factory;
     this.defaultCount = Math.max(1, workerCount);
     this.workerCount = this.defaultCount;
   }
@@ -53,7 +48,7 @@ export class WorkerPool {
 
   public ensure(count = this.workerCount): WorkerTransport[] {
     while (this.workers.length < count) {
-      this.workers.push(this.factory(this.script));
+      this.workers.push(this.createWorker());
     }
     return this.workers;
   }

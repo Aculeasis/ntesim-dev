@@ -816,7 +816,7 @@ try {
     await page.locator("#stop-btn").waitFor();
     const stopStarted = performance.now();
     await page.locator("#result-meta").waitFor({ state: "visible" });
-    await page.locator("#stop-btn").click();
+    await page.locator("#stop-btn").press("Enter");
     await page.waitForFunction(() =>
       document
         .querySelector("#run-status")

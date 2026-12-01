@@ -58,6 +58,7 @@ export async function serve(root, prefix = "/studio/") {
 export async function instrument(context) {
   await context.addInitScript(() => {
     const NativeWorker = window.Worker;
+    const observationCounts = new WeakMap();
     window.__browserAudit = {
       workers: 0,
       messages: 0,
@@ -80,6 +81,15 @@ export async function instrument(context) {
           a.bytes += new TextEncoder().encode(JSON.stringify(data)).length;
           a.encode_ms += performance.now() - start;
           a.messages++;
+          if (
+            data.type === "SUCCESS" &&
+            data.result?.observations_bin instanceof Uint8Array
+          ) {
+            observationCounts.set(
+              data.result.observations_bin,
+              data.result.samples.length,
+            );
+          }
           if (data.type === "UPDATE")
             a.updates.push({
               offset: data.result.sample_offset,
@@ -103,8 +113,17 @@ export async function instrument(context) {
       postMessage(message, ...args) {
         if (message.type === "SIMULATE_NTE" || message.type === "SOURCE_SAMPLE")
           window.__browserAudit.executionRequests++;
-        if (message.type === "ADD_SOURCE_OBSERVATIONS")
-          this.commits.set(message.id, message.payload.observations.length);
+        if (message.type === "ADD_SOURCE_OBSERVATIONS") {
+          const { observations, observations_bin } = message.payload;
+          // The controller forwards the same view to the aggregation Worker.
+          const count =
+            observations_bin instanceof Uint8Array
+              ? observationCounts.get(observations_bin)
+              : observations.length;
+          if (count === undefined)
+            throw new Error("Missing sample count for observation commit");
+          this.commits.set(message.id, count);
+        }
         if (
           message.type === "SIMULATE_NTE" ||
           (message.type === "INVOKE" &&

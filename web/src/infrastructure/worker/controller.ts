@@ -38,31 +38,26 @@ export class SimulationController {
   currentTaskId = 0;
   activeTask: RunTask | null = null;
   isBusy = false;
-  workerScript: string;
   wasmSource: BufferSource | string;
   timeoutMs: number;
   constructor(
     options: {
-      workerScript?: string;
       wasmSource?: BufferSource | string;
       timeoutMs?: number;
       workerCount?: number;
-      workerFactory?: (script: string) => WorkerTransport;
+      workerFactory?: () => WorkerTransport;
     } = {},
   ) {
-    this.workerScript = options.workerScript ?? new URL('./worker.ts', import.meta.url).href;
     this.wasmSource =
       options.wasmSource ??
       new URL('../../../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url).href;
     this.timeoutMs = options.timeoutMs ?? 0;
-    this.factory =
+    // Vite bundles the TypeScript entry when the URL is inside the Worker constructor.
+    const createWorker =
       options.workerFactory ??
-      (options.workerScript
-        ? (script) => new Worker(script, { type: 'module' })
-        : () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
-    this.pool = new WorkerPool(this.workerScript, this.factory, options.workerCount);
+      (() => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+    this.pool = new WorkerPool(createWorker, options.workerCount);
   }
-  private factory: (script: string) => WorkerTransport;
   get workerCount(): number {
     return this.pool.count;
   }

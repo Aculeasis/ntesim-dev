@@ -33,11 +33,11 @@ export async function verifyEquipmentSourceParity(tiers) {
       import.meta.url,
     ),
   );
+  const script = new URL('../../src/infrastructure/worker/worker.ts', import.meta.url).href;
   const controller = new SimulationController({
     wasmSource: bytes,
     timeoutMs: 15000,
-    workerScript: new URL('../../src/infrastructure/worker/worker.ts', import.meta.url).href,
-    workerFactory: (script) => {
+    workerFactory: () => {
       const worker = new Worker(new URL('../node_worker_bridge.mjs', import.meta.url), {
         workerData: { script },
       });

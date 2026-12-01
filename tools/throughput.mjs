@@ -6,7 +6,7 @@ import { performance } from "node:perf_hooks";
 import { Session } from "node:inspector/promises";
 import path from "node:path";
 import { SimulationController } from "../web/src/infrastructure/worker/controller.ts";
-import { sendWorkerRequest } from "../web/src/infrastructure/worker/parallel.ts";
+import { sendWorkerRequest } from "../web/src/infrastructure/worker/parallel_transport.ts";
 const [
   mode,
   sourceFile,
@@ -209,18 +209,22 @@ if (mode === "chunks") {
 } else if (mode === "workers") {
   const records = [],
     adapters = [];
+  const workerScript = new URL(
+    "../web/src/infrastructure/worker/worker.ts",
+    import.meta.url,
+  ).href;
   let id = 0;
   const controller = new SimulationController({
     wasmSource: bytes,
     workerCount: workers,
-    workerFactory(script) {
+    workerFactory() {
       const workerId = id++;
       const worker = new Worker(
         new URL("./throughput_worker.mjs", import.meta.url),
         {
           workerData: {
             bindings: path.join(gluePath, "bindings.js"),
-            script: String(script),
+            script: workerScript,
             profilePath: inspector ? profilePath + "-" + workerId : null,
           },
         },
