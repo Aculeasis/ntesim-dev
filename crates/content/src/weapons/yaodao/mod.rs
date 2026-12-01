@@ -157,7 +157,7 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 denominator: parry_damage_ratio.denominator,
             },
             scaling_stat: NativeScalingStat::Atk,
-            metadata: Box::new(metadata),
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     Ok(())

@@ -536,7 +536,7 @@ pub(crate) fn coefficient(
     packet: &str,
     index: usize,
 ) -> Result<(crate::formula::Ratio, crate::simulation::NativeScalingStat), String> {
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &request.content_id,
@@ -548,9 +548,5 @@ pub(crate) fn coefficient(
             model_assumptions: &request.model_assumptions,
         },
     )?;
-    let rate = serde_json::from_value(projection["compiled_rate"].clone())
-        .map_err(|error| error.to_string())?;
-    let stat = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-        .map_err(|error| error.to_string())?;
-    Ok((rate, stat))
+    Ok((coeff.rate, coeff.scaling_stat))
 }

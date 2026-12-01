@@ -162,4 +162,15 @@ export class NtesimWasm {
   invoke(action: string, payload: unknown) {
     return this.call('ntesim_wasm_invoke', { action, payload });
   }
+  runSourceChunkBin(payload: {
+    compiled?: unknown;
+    program_key?: string;
+    start_offset: number;
+    count: number;
+  }) {
+    return this.runtime.runSourceChunkBin(payload);
+  }
+  addSourceObservationsBin(observationsBin: Uint8Array, elapsedMs: number, snapshot = false) {
+    return this.runtime.addSourceObservationsBin(observationsBin, elapsedMs, snapshot);
+  }
 }

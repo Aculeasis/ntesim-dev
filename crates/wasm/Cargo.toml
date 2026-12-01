@@ -15,7 +15,7 @@ crate-type = ["cdylib", "rlib"]
 ntesim-contracts.workspace = true
 ntesim-core.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 wasm-bindgen = "=0.2.128"
 
 ntesim-data.workspace = true

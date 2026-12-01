@@ -68,15 +68,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if let Some(previous) = clock.action.take() {
         remove_action_events(ctx.queue, &previous, &clock.tracker, ctx.time_us)?;
     }
-    let mut carried = HitlagTracker::default();
-    for window in clock.tracker.windows() {
-        if window.start_real_us.saturating_add(window.duration_real_us) > ctx.time_us {
-            carried
-                .add_window(window.clone())
-                .map_err(|e| format!("Blackbird clock: {e:?}"))?;
-        }
-    }
-    clock.tracker = carried;
+    clock.tracker.retain_after(ctx.time_us);
     clock.contacts.clear();
     let hold_us = ctx
         .request
@@ -117,7 +109,7 @@ fn capture(
     profile: &profile::Profile,
 ) -> Result<(Vec<(u64, u64)>, Option<SpawnPulses>), String> {
     let mut groups = BTreeMap::<String, Vec<u64>>::new();
-    for event in ctx.queue.iter() {
+    for (_, event) in ctx.queue.raw_iter() {
         if let GameEventData::HitDelivery {
             command_index,
             actor_index,
@@ -167,7 +159,7 @@ fn capture(
             (montage, None)
         }
     };
-    for event in ctx.queue.iter() {
+    for (_, event) in ctx.queue.raw_iter() {
         if let GameEventData::Content(crate::callbacks::ContentEvent::Blackbird(event_data)) =
             &event.data
             && let Some(offset) = event_data.clock_anchor(ctx.actor_index, ctx.command_index)
@@ -201,21 +193,16 @@ fn remove_action_events(
             .copied()
             .collect::<BTreeSet<_>>()
     });
-    let events = queue.drain().collect::<Vec<_>>();
-    let mut kept = Vec::with_capacity(events.len());
-    for event in events {
+    queue.retain_raw(|_, event| {
         let montage_bound = action
             .montage
             .iter()
             .any(|(sequence, _)| *sequence == event.seq);
-        let spawn_bound = spawn_bound
+        let is_spawn_bound = spawn_bound
             .as_ref()
             .is_some_and(|sequences| sequences.contains(&event.seq));
-        if !montage_bound && !spawn_bound {
-            kept.push(event);
-        }
-    }
-    queue.replace(kept);
+        !montage_bound && !is_spawn_bound
+    });
     Ok(())
 }
 
@@ -264,21 +251,12 @@ fn project(
             entry.insert(resolve(offset)?);
         }
     }
-    let mut events = queue.drain().collect::<Vec<_>>();
-    let indices: BTreeMap<_, _> = events
-        .iter()
-        .enumerate()
-        .map(|(index, event)| (event.seq, index))
-        .collect();
+    let mut seq_times = BTreeMap::new();
     action
         .montage
-        .retain(|(sequence, _)| indices.contains_key(sequence));
+        .retain(|(sequence, _)| queue.contains_seq(*sequence));
     for &(sequence, offset) in &action.montage {
-        let event = &mut events[indices[&sequence]];
-        // Other recipients of an already emitted simultaneous packet keep its time.
-        if event.time_us > now || now == action.start_us {
-            event.time_us = deadlines[&offset];
-        }
+        seq_times.insert(sequence, deadlines[&offset]);
     }
     if let Some(spawn) = &mut action.spawn
         && !spawn.spawned
@@ -294,15 +272,24 @@ fn project(
                     .checked_mul(index as u64)
                     .and_then(|offset| deadline.checked_add(offset))
                     .ok_or("Blackbird actor pulse deadline overflow")?;
-                for sequence in group {
-                    if let Some(&event) = indices.get(sequence)
-                        && (events[event].time_us > now || now == action.start_us)
-                    {
-                        events[event].time_us = time;
-                    }
+                for &sequence in group {
+                    seq_times.insert(sequence, time);
                 }
             }
         }
+    }
+    let start_us = action.start_us;
+    if !seq_times.is_empty() {
+        queue.update_events_in_place(
+            |event| seq_times.contains_key(&event.seq),
+            |projected, event| {
+                if projected > now || now == start_us {
+                    Ok(seq_times.get(&event.seq).copied())
+                } else {
+                    Ok(None)
+                }
+            },
+        )?;
     }
     actor.locked_until_us = resolve(action.recovery)?;
     if let Some(offset) = action.switch_lock {
@@ -316,7 +303,6 @@ fn project(
         state.normal_started_us = Some(actor.locked_until_us);
         state.evolve_melee_started_us = Some(actor.locked_until_us);
     }
-    queue.replace(events);
     Ok(())
 }
 

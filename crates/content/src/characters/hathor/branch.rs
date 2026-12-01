@@ -478,7 +478,7 @@ fn deliver(
                 damage_effect_id: packet.effect.into(),
                 atk_rate: rate,
                 scaling_stat: scaling,
-                metadata: Box::new(metadata.clone()),
+                metadata: std::sync::Arc::new(metadata.clone()),
             },
         });
     }

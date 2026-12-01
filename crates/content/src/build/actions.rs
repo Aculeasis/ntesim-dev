@@ -1,5 +1,7 @@
 use super::*;
-use crate::simulation::ResearchActionMetadata;
+use crate::simulation::{NativeScalingStat, ResearchActionMetadata};
+use std::hash::BuildHasher;
+use std::sync::{Arc, LazyLock, RwLock};
 
 pub(crate) struct PacketCoefficientRequest<'a> {
     pub content_id: &'a str,
@@ -10,6 +12,61 @@ pub(crate) struct PacketCoefficientRequest<'a> {
     pub research_metadata: Option<&'a ResearchActionMetadata>,
     pub model_assumptions: &'a BTreeMap<String, String>,
 }
+
+#[derive(Clone, Copy)]
+pub(crate) struct ResolvedPacketCoefficient {
+    pub atk_rate: Ratio,
+    pub rate: Ratio,
+    pub scaling_stat: NativeScalingStat,
+}
+
+struct CoeffCacheKey {
+    content_id: String,
+    character_id: String,
+    ability_id: String,
+    damage_effect_id: String,
+    array_index: u32,
+    model_assumptions: BTreeMap<String, String>,
+}
+
+impl CoeffCacheKey {
+    fn coords(&self) -> (&str, &str, &str, &str, u32) {
+        (
+            &self.content_id,
+            &self.character_id,
+            &self.ability_id,
+            &self.damage_effect_id,
+            self.array_index,
+        )
+    }
+}
+
+struct CoeffCacheEntry {
+    value: Value,
+    resolved: ResolvedPacketCoefficient,
+}
+
+#[derive(Default)]
+struct CoeffCache {
+    entries: ntesim_core::FastHashMap<u64, Vec<(CoeffCacheKey, Arc<CoeffCacheEntry>)>>,
+    count: usize,
+}
+
+impl CoeffCache {
+    fn get(
+        &self,
+        hash: u64,
+        coords: (&str, &str, &str, &str, u32),
+        assumptions: &BTreeMap<String, String>,
+    ) -> Option<&Arc<CoeffCacheEntry>> {
+        self.entries.get(&hash)?.iter().find_map(|(k, v)| {
+            (k.coords() == coords && &k.model_assumptions == assumptions).then_some(v)
+        })
+    }
+}
+
+static PACKET_COEFFICIENT_CACHE: LazyLock<RwLock<CoeffCache>> = LazyLock::new(RwLock::default);
+const MAX_CACHED_COEFFICIENTS: usize = 4_096;
 
 pub(crate) fn supports_hp_packet(character_id: &str, ability_id: &str, effect_id: &str) -> bool {
     character_id == "character:1039"
@@ -46,6 +103,71 @@ pub(crate) fn project_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
 ) -> Result<Value, String> {
+    Ok(resolve_or_compile_packet_coefficient(tables, projection)?.0)
+}
+
+pub(crate) fn resolve_native_packet_coefficient(
+    tables: &BTreeMap<String, Value>,
+    projection: &PacketCoefficientRequest<'_>,
+) -> Result<ResolvedPacketCoefficient, String> {
+    Ok(resolve_or_compile_packet_coefficient(tables, projection)?.1)
+}
+
+fn resolve_or_compile_packet_coefficient(
+    tables: &BTreeMap<String, Value>,
+    projection: &PacketCoefficientRequest<'_>,
+) -> Result<(Value, ResolvedPacketCoefficient), String> {
+    if projection.research_metadata.is_none()
+        && std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables())
+    {
+        let coords = (
+            projection.content_id,
+            projection.character_id,
+            projection.ability_id,
+            projection.damage_effect_id,
+            projection.array_index,
+        );
+        let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
+        if let Some(cached) = PACKET_COEFFICIENT_CACHE.read().ok().and_then(|cache| {
+            cache
+                .get(hash, coords, projection.model_assumptions)
+                .cloned()
+        }) {
+            return Ok((cached.value.clone(), cached.resolved));
+        }
+        let (value, resolved) = compile_native_packet_coefficient(tables, projection)?;
+        let entry = Arc::new(CoeffCacheEntry {
+            value: value.clone(),
+            resolved,
+        });
+        if let Ok(mut cache) = PACKET_COEFFICIENT_CACHE.write() {
+            if let Some(existing) = cache.get(hash, coords, projection.model_assumptions) {
+                return Ok((existing.value.clone(), existing.resolved));
+            }
+            if cache.count < MAX_CACHED_COEFFICIENTS {
+                cache.entries.entry(hash).or_default().push((
+                    CoeffCacheKey {
+                        content_id: projection.content_id.to_owned(),
+                        character_id: projection.character_id.to_owned(),
+                        ability_id: projection.ability_id.to_owned(),
+                        damage_effect_id: projection.damage_effect_id.to_owned(),
+                        array_index: projection.array_index,
+                        model_assumptions: projection.model_assumptions.clone(),
+                    },
+                    entry,
+                ));
+                cache.count += 1;
+            }
+        }
+        return Ok((value, resolved));
+    }
+    compile_native_packet_coefficient(tables, projection)
+}
+
+fn compile_native_packet_coefficient(
+    tables: &BTreeMap<String, Value>,
+    projection: &PacketCoefficientRequest<'_>,
+) -> Result<(Value, ResolvedPacketCoefficient), String> {
     let native_action = ntesim_data::native_action_metadata::resolve_ability(
         projection.content_id,
         tables,
@@ -161,8 +283,9 @@ pub(crate) fn project_native_packet_coefficient(
     {
         return Err("resolved action/packet binding changed the selected native row".into());
     }
-    Ok(json!({
-        "compiled_atk_rate": ratio(atk_rate.unwrap_or(zero))?,
+    let compiled_atk_rate = ratio(atk_rate.unwrap_or(zero))?;
+    let value = json!({
+        "compiled_atk_rate": compiled_atk_rate,
         "compiled_scaling_stat": scaling_stat,
         "compiled_rate": compiled_rate,
         "array_index": projection.array_index,
@@ -170,7 +293,15 @@ pub(crate) fn project_native_packet_coefficient(
         "packet_metadata": action_packet_metadata.packet,
         "action_metadata": action_packet_metadata.action,
         "binding": action_packet_metadata.binding,
-    }))
+    });
+    Ok((
+        value,
+        ResolvedPacketCoefficient {
+            atk_rate: compiled_atk_rate,
+            rate: compiled_rate,
+            scaling_stat,
+        },
+    ))
 }
 
 #[cfg(test)]

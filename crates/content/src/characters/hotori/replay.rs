@@ -310,7 +310,7 @@ fn dispatch_finite(
             damage_effect_id: record.damage_effect_id.clone(),
             atk_rate: record.atk_rate,
             scaling_stat: record.scaling_stat,
-            metadata: Box::new(metadata),
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     let control = ReplayControl::suspend(&mut ctx.state.actors[owner]);

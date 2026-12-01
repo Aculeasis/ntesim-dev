@@ -115,36 +115,41 @@ fn project(
     let Some(action) = &clock.active else {
         return Ok(());
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if (!fresh && event.time_us <= now) || !belongs(event, action) {
-            continue;
-        }
-        if let GameEventData::HitDelivery { metadata, .. } = &event.data
-            && let Some(progress) = metadata
-                .binding
-                .energy_group_id
-                .as_ref()
-                .and_then(|g| action.groups.get(g))
-        {
-            event.time_us = clock
-                .lag
-                .resolve_real_deadline(action.owner, action.start, *progress)
-                .map_err(|e| format!("Fadia packet clock: {e}"))?;
-        } else if let GameEventData::Content(crate::callbacks::ContentEvent::Fadia(e)) = &event.data
-        {
-            event.time_us = clock
-                .lag
-                .resolve_real_deadline(action.owner, action.start, e.boundary.offset())
-                .map_err(|e| format!("Fadia notify clock: {e}"))?;
-        }
-    }
+    queue.update_events_in_place(
+        |event| belongs(event, action),
+        |projected, event| {
+            if !fresh && projected <= now {
+                return Ok(None);
+            }
+            if let GameEventData::HitDelivery { metadata, .. } = &event.data
+                && let Some(progress) = metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|g| action.groups.get(g))
+            {
+                return clock
+                    .lag
+                    .resolve_real_deadline(action.owner, action.start, *progress)
+                    .map(Some)
+                    .map_err(|e| format!("Fadia packet clock: {e}"));
+            } else if let GameEventData::Content(crate::callbacks::ContentEvent::Fadia(e)) =
+                &event.data
+            {
+                return clock
+                    .lag
+                    .resolve_real_deadline(action.owner, action.start, e.boundary.offset())
+                    .map(Some)
+                    .map_err(|e| format!("Fadia notify clock: {e}"));
+            }
+            Ok(None)
+        },
+    )?;
     actor.locked_until_us = clock
         .lag
         .resolve_real_deadline(action.owner, action.start, action.recovery)
         .map_err(|e| format!("Fadia recovery clock: {e}"))?;
     actor.character.fadia_mut()?.normal_started_us = Some(actor.locked_until_us);
-    queue.replace(events);
     Ok(())
 }
 pub(crate) fn stop(actor: &mut ActorRuntime, queue: &mut BinaryHeap) -> Result<(), String> {
@@ -205,28 +210,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .clock
         .take()
         .ok_or("Fadia ordinary clock not initialized")?;
-    let mut retained = HitlagTracker::default();
-    for window in clock
-        .lag
-        .windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > ctx.time_us)
-    {
-        retained
-            .add_window(window.clone())
-            .map_err(|e| format!("Fadia inherited pause: {e}"))?;
-    }
-    for window in clock
-        .lag
-        .curve_windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > ctx.time_us)
-    {
-        retained
-            .add_curve_window(window.clone())
-            .map_err(|e| format!("Fadia inherited curve: {e}"))?;
-    }
-    clock.lag = retained;
+    clock.lag.retain_after(ctx.time_us);
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command: ctx.command_index,

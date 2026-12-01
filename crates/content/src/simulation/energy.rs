@@ -432,22 +432,17 @@ pub(crate) fn ordinary_hit_grants(
         .unwrap_or(owner.hypothesis_id);
     crate::runtime_api::record_hypothesis_id(request, hit_assumptions, hypothesis_id)?;
 
-    let row = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let native_charge = ntesim_data::native_damage::charge_add(
         &request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         &metadata.packet.damage_effect_id,
-    )?;
-    let charge_value = row
-        .raw_row
-        .as_ref()
-        .and_then(|row| row.get("ChargeAdd"))
-        .ok_or_else(|| {
-            format!(
-                "native {} packet {} has no ChargeAdd scalar",
-                owner.display_name, metadata.packet.damage_effect_id
-            )
-        })?;
-    let native_charge = ntesim_data::native::parse_native_scalar(charge_value)?;
+    )?
+    .ok_or_else(|| {
+        format!(
+            "native {} packet {} has no ChargeAdd scalar",
+            owner.display_name, metadata.packet.damage_effect_id
+        )
+    })?;
     let mut base = ExactFraction::new(native_charge.numerator(), native_charge.denominator())?;
     if base.is_zero() {
         return Ok(false);
@@ -463,7 +458,10 @@ pub(crate) fn ordinary_hit_grants(
         owner.event_kind
     };
     let mut active_gained = false;
-    let mut grants = Vec::new();
+    let mut stack_grants: [Option<GameEnergyGrantReceipt>; 4] = [None, None, None, None];
+    let mut heap_grants: Vec<GameEnergyGrantReceipt> = Vec::new();
+    let use_stack = actors.len() <= stack_grants.len();
+    let mut grant_count = 0usize;
     for recipient_index in 0..actors.len() {
         if actors[recipient_index].hp == 0
             || actor_configs[recipient_index].character_id == "character:1076"
@@ -494,11 +492,20 @@ pub(crate) fn ordinary_hit_grants(
                 base,
                 distribution: coefficient,
             });
-            grants.push(grant);
+            if use_stack {
+                stack_grants[grant_count] = Some(grant);
+            } else {
+                heap_grants.push(grant);
+            }
+            grant_count += 1;
         }
     }
-    if grants.len() == 1 {
-        let grant = grants.into_iter().next().expect("single grant");
+    if grant_count == 1 {
+        let grant = if use_stack {
+            stack_grants[0].take().expect("single grant")
+        } else {
+            heap_grants.into_iter().next().expect("single grant")
+        };
         trace.push(GameEventReceipt {
             time_us,
             phase: "HitDelivery".into(),
@@ -511,10 +518,11 @@ pub(crate) fn ordinary_hit_grants(
             energy_fanout: None,
             data: None,
         });
-    } else if !grants.is_empty() {
-        let recipients = grants
-            .into_iter()
-            .map(|grant| GameEnergyFanoutRecipient {
+    } else if grant_count > 1 {
+        let mut recipients = Vec::with_capacity(grant_count);
+        let push_grant = |recipients: &mut Vec<GameEnergyFanoutRecipient>,
+                          grant: GameEnergyGrantReceipt| {
+            recipients.push(GameEnergyFanoutRecipient {
                 recipient_actor_index: grant.recipient_actor_index,
                 distribution: grant.hit_basis.map(|basis| basis.distribution),
                 energy_before: grant.energy_before,
@@ -525,8 +533,17 @@ pub(crate) fn ordinary_hit_grants(
                 charge_remainder_before: grant.charge_remainder_before,
                 charge_remainder_after: grant.charge_remainder_after,
                 charge_basis: grant.charge_basis,
-            })
-            .collect();
+            });
+        };
+        if use_stack {
+            for slot in &mut stack_grants[..grant_count] {
+                push_grant(&mut recipients, slot.take().expect("stack grant"));
+            }
+        } else {
+            for grant in heap_grants {
+                push_grant(&mut recipients, grant);
+            }
+        }
         trace.push(GameEventReceipt {
             time_us,
             phase: "HitDelivery".into(),

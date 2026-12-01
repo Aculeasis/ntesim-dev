@@ -341,7 +341,7 @@ fn transfer(
             damage_effect_id: PACKET.into(),
             atk_rate: crate::formula::Ratio::zero(),
             scaling_stat: crate::simulation::NativeScalingStat::Hp,
-            metadata: Box::new(metadata),
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     Ok(())

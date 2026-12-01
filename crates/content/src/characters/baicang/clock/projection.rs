@@ -165,15 +165,10 @@ pub(super) fn project(
             .ok_or("Baicang Skill emitter missing")?;
         action.first_emission = Some(resolve(offset)?);
     }
-    let mut events = queue.drain().collect::<Vec<_>>();
-    let indices: std::collections::BTreeMap<_, _> = events
-        .iter()
-        .enumerate()
-        .map(|(index, event)| (event.seq, index))
-        .collect();
     action
         .anchors
-        .retain(|anchor| indices.contains_key(&anchor.seq));
+        .retain(|anchor| queue.contains_seq(anchor.seq));
+    let mut seq_times = Vec::with_capacity(action.anchors.len());
     for anchor in &mut action.anchors {
         if anchor.emitted_at <= now {
             anchor.committed = true;
@@ -182,13 +177,11 @@ pub(super) fn project(
             continue;
         }
         anchor.emitted_at = resolve(anchor.offset)?;
-        if let Some(&index) = indices.get(&anchor.seq) {
-            let event = &mut events[index];
-            event.time_us = anchor
-                .emitted_at
-                .checked_add(anchor.travel)
-                .ok_or("Baicang arrival overflow")?;
-        }
+        let time = anchor
+            .emitted_at
+            .checked_add(anchor.travel)
+            .ok_or("Baicang arrival overflow")?;
+        seq_times.push((anchor.seq, time));
     }
     if let Some(window) = &mut state.cancel_window {
         window.skill_at_us = action.skill.map(resolve).transpose()?;
@@ -202,28 +195,52 @@ pub(super) fn project(
             .checked_add(2_000_000)
             .ok_or("Baicang derived deadline overflow")?;
     }
-    if action.field_generation == Some(state.domain_generation) && state.domain_start_us > now {
+    let update_domain =
+        action.field_generation == Some(state.domain_generation) && state.domain_start_us > now;
+    if update_domain {
         let field_start = resolve(2_664_744)?;
         let duration = state.domain_until_us - state.domain_start_us;
         state.domain_start_us = field_start;
         state.domain_until_us = field_start
             .checked_add(duration)
             .ok_or("Baicang field deadline overflow")?;
-        for event in &mut events {
-            if let GameEventData::Content(ContentEvent::BaicangDomainTick {
-                actor_index: source,
-                generation,
-                end_time_us,
-                ..
-            }) = &mut event.data
-                && *source == actor_index
-                && *generation == state.domain_generation
-            {
-                *end_time_us = state.domain_until_us;
-            }
-        }
+    }
+    let domain_gen = state.domain_generation;
+    let domain_until_us = state.domain_until_us;
+    if !seq_times.is_empty() || update_domain {
+        queue.update_events_in_place(
+            |event| {
+                seq_times.iter().any(|(s, _)| *s == event.seq)
+                    || (update_domain
+                        && matches!(
+                            &event.data,
+                            GameEventData::Content(ContentEvent::BaicangDomainTick {
+                                actor_index: source,
+                                generation,
+                                ..
+                            }) if *source == actor_index && *generation == domain_gen
+                        ))
+            },
+            |_, event| {
+                if update_domain
+                    && let GameEventData::Content(ContentEvent::BaicangDomainTick {
+                        actor_index: source,
+                        generation,
+                        end_time_us,
+                        ..
+                    }) = &mut event.data
+                    && *source == actor_index
+                    && *generation == domain_gen
+                {
+                    *end_time_us = domain_until_us;
+                }
+                Ok(seq_times
+                    .iter()
+                    .find(|(s, _)| *s == event.seq)
+                    .map(|(_, t)| *t))
+            },
+        )?;
     }
     actor.locked_until_us = recovery;
-    queue.replace(events);
     Ok(())
 }

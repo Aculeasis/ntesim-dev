@@ -8,6 +8,9 @@ register({
 });
 
 globalThis.self = globalThis;
-self.postMessage = (message) => parentPort.postMessage(message);
+self.postMessage = (message, transfer) =>
+  transfer && transfer.length > 0
+    ? parentPort.postMessage(message, transfer)
+    : parentPort.postMessage(message);
 await import(workerData.script);
 parentPort.on('message', (data) => self.onmessage({ data }));

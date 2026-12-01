@@ -268,38 +268,55 @@ fn project(
         .actions
         .get(&command)
         .ok_or("Chiz pressed cast missing")?;
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if event.time_us <= now && now != action.start {
-            continue;
-        }
-        if let GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
-            super::events::Event::HeldPhase {
-                command: source,
-                progress,
-                ..
-            },
-        )) = &event.data
-            && *source == command
-            && *progress > 0
-        {
-            event.time_us = deadline(action, owner, *progress)?;
-        } else if let GameEventData::HitDelivery { metadata, .. } = &event.data
-            && let Some(progress) = metadata
+    let action_start = action.start;
+    queue.update_events_in_place(
+        |event| match &event.data {
+            GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
+                super::events::Event::HeldPhase {
+                    command: source,
+                    progress,
+                    ..
+                },
+            )) => *source == command && *progress > 0,
+            GameEventData::HitDelivery { metadata, .. } => metadata
                 .binding
                 .energy_group_id
                 .as_ref()
-                .and_then(|group| action.groups.get(group))
-        {
-            event.time_us = deadline(action, owner, *progress)?;
-        }
-    }
+                .is_some_and(|group| action.groups.contains_key(group)),
+            _ => false,
+        },
+        |projected, event| {
+            if projected <= now && now != action_start {
+                return Ok(None);
+            }
+            if let GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
+                super::events::Event::HeldPhase {
+                    command: source,
+                    progress,
+                    ..
+                },
+            )) = &event.data
+                && *source == command
+                && *progress > 0
+            {
+                return deadline(action, owner, *progress).map(Some);
+            } else if let GameEventData::HitDelivery { metadata, .. } = &event.data
+                && let Some(progress) = metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|group| action.groups.get(group))
+            {
+                return deadline(action, owner, *progress).map(Some);
+            }
+            Ok(None)
+        },
+    )?;
     let ready = deadline(action, owner, action.recovery)?;
     if state.active == Some(command) {
         state.combo_ready = Some(ready);
         actor.locked_until_us = ready;
     }
-    queue.replace(events);
     Ok(())
 }
 
@@ -571,24 +588,31 @@ pub(crate) fn settle(
     action.coin_market = market.map(|(_, _, generation)| generation);
     action.coin_force = market.is_some_and(|(_, force, _)| force);
     if action.coin_force {
-        let mut events = ctx.queue.drain().collect::<Vec<_>>();
-        for event in &mut events {
-            if let GameEventData::HitDelivery { metadata, .. } = &mut event.data
-                && metadata.binding.energy_group_id.as_ref() == Some(&action.coin_group)
-            {
-                metadata.packet.fixed_crit_rate = Some(ExactFraction::new(1, 1)?);
-                metadata.packet.fixed_crit_rate_provenance = Some(
-                    crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-                        id: super::market::MODEL.into(),
-                        description: super::market::MODEL.description().into(),
-                    },
-                );
-            }
-        }
-        ctx.queue.replace(events);
+        let coin_group = &action.coin_group;
+        let provenance = Some(
+            crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
+                id: super::market::MODEL.into(),
+                description: super::market::MODEL.description().into(),
+            },
+        );
+        let one = ExactFraction::new(1, 1)?;
+        ctx.queue.update_events_in_place(
+            |event| {
+                matches!(&event.data, GameEventData::HitDelivery { metadata, .. }
+                    if metadata.binding.energy_group_id.as_ref() == Some(coin_group))
+            },
+            |_, event| {
+                if let GameEventData::HitDelivery { metadata, .. } = &mut event.data {
+                    let meta = std::sync::Arc::make_mut(metadata);
+                    meta.packet.fixed_crit_rate = Some(one);
+                    meta.packet.fixed_crit_rate_provenance = provenance.clone();
+                }
+                Ok(None)
+            },
+        )?;
     }
     if amount == 0 {
-        ctx.queue.retain(|event| !matches!(&event.data, GameEventData::HitDelivery {metadata,..} if metadata.binding.energy_group_id.as_ref() == Some(&action.coin_group)));
+        ctx.queue.retain_raw(|_, event| !matches!(&event.data, GameEventData::HitDelivery {metadata,..} if metadata.binding.energy_group_id.as_ref() == Some(&action.coin_group)));
     }
     ctx.trace.push(crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,

@@ -781,7 +781,7 @@ impl PreparedExecution {
             hit.damage_effect_id,
             hit.atk_rate,
             hit.scaling_stat,
-            *hit.metadata,
+            hit.metadata,
         )
     }
 
@@ -1166,7 +1166,7 @@ impl PreparedExecution {
                         damage_effect_id: effect.into(),
                         atk_rate: ntesim_core::formula::Ratio::one(),
                         scaling_stat: crate::simulation::NativeScalingStat::BaseAtk,
-                        metadata: Box::new(metadata.clone()),
+                        metadata: std::sync::Arc::new(metadata.clone()),
                     },
                 });
         }

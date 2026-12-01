@@ -34,8 +34,16 @@ pub(super) fn select(
     else {
         return Ok(None);
     };
-    let mut accepted = request.model_assumptions.clone();
-    crate::runtime_api::record_hypothesis_id(request, &mut accepted, model)?;
+    let model_id = model.as_str();
+    let model_desc = model.description();
+    let accepted: std::borrow::Cow<'_, std::collections::BTreeMap<String, String>> =
+        if request.model_assumptions.get(model_id).map(String::as_str) == Some(model_desc) {
+            std::borrow::Cow::Borrowed(&request.model_assumptions)
+        } else {
+            let mut owned = request.model_assumptions.clone();
+            crate::runtime_api::record_hypothesis_id(request, &mut owned, model)?;
+            std::borrow::Cow::Owned(owned)
+        };
     let (rate, scaling) =
         super::super::inputs::coefficient(request, config, ability, packet, coordinate)?;
     let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(

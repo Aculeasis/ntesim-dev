@@ -72,32 +72,51 @@ fn project(
         .iter()
         .map(|(group, progress)| Ok((group.clone(), deadline(clock, action, *progress)?)))
         .collect::<Result<BTreeMap<_, _>, String>>()?;
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if fresh || event.time_us > now {
-            match &event.data {
-                GameEventData::HitDelivery { metadata, .. } => {
-                    if let Some(time) = metadata
-                        .binding
-                        .energy_group_id
-                        .as_ref()
-                        .and_then(|group| times.get(group))
-                    {
-                        event.time_us = *time;
-                    }
-                }
-                GameEventData::Content(crate::callbacks::ContentEvent::NanallyClock(marker))
-                    if marker.owner == action.owner && marker.command == action.command =>
-                {
-                    event.time_us = deadline(clock, action, marker.progress())?;
-                }
-                _ => {}
-            }
+    let mut notifies = Vec::new();
+    for (_, event) in queue.raw_iter() {
+        if let GameEventData::Content(crate::callbacks::ContentEvent::NanallyClock(marker)) =
+            &event.data
+            && marker.owner == action.owner
+            && marker.command == action.command
+        {
+            notifies.push((event.seq, deadline(clock, action, marker.progress())?));
         }
     }
+    queue.update_events_in_place(
+        |event| match &event.data {
+            GameEventData::HitDelivery { metadata, .. } => metadata
+                .binding
+                .energy_group_id
+                .as_ref()
+                .is_some_and(|group| times.contains_key(group)),
+            GameEventData::Content(crate::callbacks::ContentEvent::NanallyClock(marker)) => {
+                marker.owner == action.owner && marker.command == action.command
+            }
+            _ => false,
+        },
+        |projected, event| {
+            if !fresh && projected <= now {
+                return Ok(None);
+            }
+            match &event.data {
+                GameEventData::HitDelivery { metadata, .. } => Ok(metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|group| times.get(group))
+                    .copied()),
+                GameEventData::Content(crate::callbacks::ContentEvent::NanallyClock(_)) => {
+                    Ok(notifies
+                        .iter()
+                        .find(|(s, _)| *s == event.seq)
+                        .map(|(_, t)| *t))
+                }
+                _ => Ok(None),
+            }
+        },
+    )?;
     actor.locked_until_us =
         deadline(clock, action, action.recovery)?.max(action.held_until.unwrap_or(0));
-    queue.replace(events);
     Ok(())
 }
 
@@ -175,15 +194,7 @@ fn cast_phase(
         .transpose()?;
     let mut clock = std::mem::take(&mut ctx.actor.character.nanally_mut()?.clock);
     // Only an unexpired contact interval can affect progress from this new input.
-    let mut carried = HitlagTracker::default();
-    for window in clock.lag.windows() {
-        if window.start_real_us.saturating_add(window.duration_real_us) > ctx.time_us {
-            carried
-                .add_window(window.clone())
-                .map_err(|error| format!("Nanally carried contact pause: {error}"))?;
-        }
-    }
-    clock.lag = carried;
+    clock.lag.retain_after(ctx.time_us);
     clock.action = Some(Box::new(Action {
         kind,
         owner: ctx.actor_index,

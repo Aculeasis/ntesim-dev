@@ -65,33 +65,47 @@ pub(super) fn project(
     state.dream_release_us = release;
     state.dream_end_us = end;
     let generation = state.dream_generation;
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        match &event.data {
+    let mut err: Option<String> = None;
+    queue.update_events_in_place(
+        |event| match &event.data {
             GameEventData::Content(ContentEvent::IroiDreamRelease {
                 actor_index,
                 generation: g,
                 ..
-            }) if *g == generation && *actor_index == owner => event.time_us = release,
-            GameEventData::Content(ContentEvent::IroiDreamEnd {
+            })
+            | GameEventData::Content(ContentEvent::IroiDreamEnd {
                 actor_index,
                 generation: g,
-            }) if *g == generation && *actor_index == owner => event.time_us = end,
-            GameEventData::Content(ContentEvent::IroiDreamTick {
+            })
+            | GameEventData::Content(ContentEvent::IroiDreamTick {
                 actor_index,
                 generation: g,
-                tick_index,
                 ..
-            }) if *g == generation && *actor_index == owner => {
-                event.time_us = tick_index
+            }) => *g == generation && *actor_index == owner,
+            _ => false,
+        },
+        |_, event| match &event.data {
+            GameEventData::Content(ContentEvent::IroiDreamRelease { .. }) => Ok(Some(release)),
+            GameEventData::Content(ContentEvent::IroiDreamEnd { .. }) => Ok(Some(end)),
+            GameEventData::Content(ContentEvent::IroiDreamTick { tick_index, .. }) => {
+                match tick_index
                     .checked_mul(1_000_000)
                     .and_then(|offset| release.checked_add(offset))
-                    .ok_or("Iroi native Dream tick overflow")?;
+                {
+                    Some(t) => Ok(Some(t)),
+                    None => {
+                        let msg = "Iroi native Dream tick overflow".to_owned();
+                        err = Some(msg.clone());
+                        Err(msg)
+                    }
+                }
             }
-            _ => {}
-        }
+            _ => Ok(None),
+        },
+    )?;
+    if let Some(e) = err {
+        return Err(e);
     }
-    queue.replace(events);
     Ok(())
 }
 pub(super) fn cancel(

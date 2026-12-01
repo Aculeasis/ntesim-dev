@@ -31,7 +31,7 @@ pub(crate) struct VileAshTrain {
     pub(crate) deadline_us: u64,
     pub(crate) k_native: Ratio,
     pub(crate) scaling_stat: NativeScalingStat,
-    metadata: Box<ActionPacketMetadata>,
+    metadata: std::sync::Arc<ActionPacketMetadata>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub(crate) struct VileAshApplication {
     kind: DotKind,
     pub(crate) actor_index: usize,
     pub(crate) command_index: usize,
-    metadata: Box<ActionPacketMetadata>,
+    metadata: std::sync::Arc<ActionPacketMetadata>,
     k_native: Ratio,
     scaling_stat: NativeScalingStat,
     stacks: u32,
@@ -70,7 +70,7 @@ fn native_dot_rate(
     array_index: u32,
     kind: DotKind,
 ) -> Result<(Ratio, NativeScalingStat), String> {
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &request.content_id,
@@ -82,12 +82,7 @@ fn native_dot_rate(
             model_assumptions: &request.model_assumptions,
         },
     )?;
-    let k_native: Ratio = serde_json::from_value(projection["compiled_rate"].clone())
-        .map_err(|error| format!("Vile Ash native coefficient invalid: {error}"))?;
-    let scaling_stat: NativeScalingStat =
-        serde_json::from_value(projection["compiled_scaling_stat"].clone())
-            .map_err(|error| format!("Vile Ash native scaling stat invalid: {error}"))?;
-    Ok((k_native, scaling_stat))
+    Ok((coeff.rate, coeff.scaling_stat))
 }
 
 fn schedule_tick(
@@ -174,7 +169,7 @@ fn prepare_application(
     let (k_native, scaling_stat) = native_dot_rate(ctx.request, ctx.config, array_index, kind)?;
     // Resolve reached packet assumptions during admission, before any costs
     // or primary hits commit; subsequent ticks retain these frozen bytes.
-    let metadata = Box::new(crate::simulation::metadata::resolve_packet_for_action(
+    let metadata = std::sync::Arc::new(crate::simulation::metadata::resolve_packet_for_action(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         &ctx.config.character_id,

@@ -82,7 +82,7 @@ pub(super) fn enqueue(
                 damage_effect_id: PACKET.into(),
                 atk_rate: prepared.rate,
                 scaling_stat: prepared.scaling,
-                metadata: Box::new(prepared.metadata.clone()),
+                metadata: std::sync::Arc::new(prepared.metadata.clone()),
             },
         });
     }

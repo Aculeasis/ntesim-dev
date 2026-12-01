@@ -22,12 +22,16 @@ export function installControlledTrialWorker() {
       });
       this.worker.on('error', (error) => this.onerror?.(error));
     }
-    postMessage(message) {
+    postMessage(message, transfer) {
+      const deliver = () =>
+        transfer && transfer.length > 0
+          ? this.worker.postMessage(message, transfer)
+          : this.worker.postMessage(message);
       if (message.type === 'RUN_SOURCE_CHUNK') {
         const isFirst = message.payload.start_offset === 0;
         const { reorderFailure, heldFirstChunk } = delivery;
         if (reorderFailure && isFirst) {
-          reorderFailure.postFirstChunk = () => this.worker.postMessage(message);
+          reorderFailure.postFirstChunk = deliver;
           return;
         }
         if (heldFirstChunk) {
@@ -36,7 +40,7 @@ export function installControlledTrialWorker() {
           heldFirstChunk.tail.add(message.id);
         }
       }
-      this.worker.postMessage(message);
+      deliver();
     }
     terminate() {
       return this.worker.terminate();

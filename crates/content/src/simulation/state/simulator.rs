@@ -299,24 +299,58 @@ impl GameSimulatorState {
         index
     }
 
+    pub(crate) fn record_receipt_assumption_pairs(
+        &mut self,
+        assumptions: &[(&str, &str)],
+    ) -> Result<Vec<String>, String> {
+        let mut ids = Vec::with_capacity(assumptions.len());
+        for &(id, description) in assumptions {
+            match self.receipt_model_assumptions.get(id) {
+                Some(previous) => {
+                    if previous != description {
+                        return Err(format!(
+                            "resolved model assumption has conflicting descriptions: {id}"
+                        ));
+                    }
+                }
+                None => {
+                    self.receipt_model_assumptions
+                        .insert(id.to_owned(), description.to_owned());
+                }
+            }
+            if !ids.iter().any(|existing: &String| existing == id) {
+                ids.push(id.to_owned());
+            }
+        }
+        ids.sort();
+        Ok(ids)
+    }
+
     pub(crate) fn record_receipt_assumptions(
         &mut self,
         assumptions: impl IntoIterator<Item = (String, String)>,
     ) -> Result<Vec<String>, String> {
-        let mut ids = std::collections::BTreeSet::new();
+        let mut ids = Vec::new();
         for (id, description) in assumptions {
-            if self
-                .receipt_model_assumptions
-                .insert(id.clone(), description.clone())
-                .is_some_and(|previous| previous != description)
-            {
-                return Err(format!(
-                    "resolved model assumption has conflicting descriptions: {id}"
-                ));
+            match self.receipt_model_assumptions.get(&id) {
+                Some(previous) => {
+                    if previous != &description {
+                        return Err(format!(
+                            "resolved model assumption has conflicting descriptions: {id}"
+                        ));
+                    }
+                }
+                None => {
+                    self.receipt_model_assumptions
+                        .insert(id.clone(), description);
+                }
             }
-            ids.insert(id);
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
         }
-        Ok(ids.into_iter().collect())
+        ids.sort();
+        Ok(ids)
     }
 
     pub(crate) fn intern_provenance(

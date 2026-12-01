@@ -260,7 +260,7 @@ pub(crate) fn on_lamb_ai_tick(
                     damage_effect_id: effect.into(),
                     atk_rate: ntesim_core::formula::Ratio::one(),
                     scaling_stat: crate::simulation::NativeScalingStat::BaseAtk,
-                    metadata: Box::new(metadata.clone()),
+                    metadata: std::sync::Arc::new(metadata.clone()),
                 },
             });
         }

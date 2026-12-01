@@ -270,7 +270,7 @@ fn emit_proc(
             damage_effect_id: PACKET.into(),
             atk_rate: rate,
             scaling_stat,
-            metadata: Box::new(metadata),
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     crate::runtime_api::increment_sequence(ctx.sequence)?;

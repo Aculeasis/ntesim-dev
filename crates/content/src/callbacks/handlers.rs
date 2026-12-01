@@ -222,7 +222,7 @@ pub(super) fn apply_periodic_callback(
             damage_effect_id,
             atk_rate,
             scaling_stat,
-            *metadata,
+            metadata,
         ),
         ContentEvent::AdlerSkillTick(tick) => {
             crate::characters::adler::skill::skill_tick(ctx, tick)

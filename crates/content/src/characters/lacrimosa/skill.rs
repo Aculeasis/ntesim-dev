@@ -289,13 +289,10 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
             ctx.execution_assumptions,
             hypothesis,
         )?;
-        let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+        let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
             &ctx.request.content_id,
             ntesim_data::skill_levels::frozen::tables(),
             "GE_Player_Lacrimosa_B_Melee3_Explode_Damage",
-        )?;
-        let mut packet = crate::simulation::metadata::resolve_packet_metadata(
-            &native,
             &ctx.request.model_assumptions,
         )?;
         packet.semantic_tags.insert("shatter".into());
@@ -306,14 +303,14 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
             },
         );
         packet.semantic_provenance = provenance.clone();
-        let metadata = Box::new(crate::simulation::metadata::ActionPacketMetadata {
+        let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
             action: ctx.action_metadata.clone(),
             packet,
             binding: crate::simulation::metadata::ActionPacketBinding {
                 energy_group_id: None,
                 kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
                 initiating_ability_id: ctx.ability_id.to_owned(),
-                packet_ga_name: native.ga_name.clone(),
+                packet_ga_name: ga_name,
                 provenance,
             },
         });
@@ -371,12 +368,12 @@ fn schedule_an_hun_zhou_two(
     time_us: u64,
     parent_hit_index: Option<usize>,
 ) -> Result<(), String> {
-    let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let (packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         content_id,
         ntesim_data::skill_levels::frozen::tables(),
         "GE_Player_Lacrimosa_AnHunZhouTwo_Damage",
+        model_assumptions,
     )?;
-    let packet = crate::simulation::metadata::resolve_packet_metadata(&native, model_assumptions)?;
     let provenance = packet.provenance.clone();
     let action_meta = crate::simulation::metadata::ActionMetadata {
         categories: std::collections::BTreeSet::from([
@@ -392,14 +389,14 @@ fn schedule_an_hun_zhou_two(
         identity_evidence: None,
         provenance,
     };
-    let metadata = Box::new(crate::simulation::metadata::ActionPacketMetadata {
+    let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
         action: action_meta,
         packet,
         binding: crate::simulation::metadata::ActionPacketBinding {
             energy_group_id: None,
             kind: crate::simulation::metadata::ActionPacketBindingKind::NativeDirect,
             initiating_ability_id: "GA_lacrimosa_Passive_1".into(),
-            packet_ga_name: native.ga_name.clone(),
+            packet_ga_name: ga_name,
             provenance: None,
         },
     });

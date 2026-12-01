@@ -1,4 +1,80 @@
 use super::*;
+use std::hash::BuildHasher;
+use std::sync::{LazyLock, RwLock};
+
+type PacketByIdCoords<'a> = (&'a str, &'a str);
+
+struct PacketByIdKey {
+    content_id: String,
+    damage_effect_id: String,
+    accepted_assumptions: BTreeMap<String, String>,
+}
+
+#[derive(Default)]
+struct PacketByIdCache {
+    entries: ntesim_core::FastHashMap<u64, Vec<(PacketByIdKey, (PacketMetadata, Option<String>))>>,
+    count: usize,
+}
+
+impl PacketByIdCache {
+    fn get(
+        &self,
+        hash: u64,
+        coords: PacketByIdCoords<'_>,
+        assumptions: &BTreeMap<String, String>,
+    ) -> Option<&(PacketMetadata, Option<String>)> {
+        self.entries.get(&hash)?.iter().find_map(|(k, v)| {
+            ((k.content_id.as_str(), k.damage_effect_id.as_str()) == coords
+                && &k.accepted_assumptions == assumptions)
+                .then_some(v)
+        })
+    }
+}
+
+static PACKET_BY_ID_CACHE: LazyLock<RwLock<PacketByIdCache>> = LazyLock::new(RwLock::default);
+
+type PacketForActionCoords<'a> = (&'a str, &'a str, &'a str, &'a str);
+
+struct PacketForActionKey {
+    content_id: String,
+    character_id: String,
+    ability_id: String,
+    damage_effect_id: String,
+    accepted_assumptions: BTreeMap<String, String>,
+}
+
+#[derive(Default)]
+struct PacketForActionCache {
+    entries: ntesim_core::FastHashMap<
+        u64,
+        Vec<(PacketForActionKey, (PacketMetadata, ActionPacketBinding))>,
+    >,
+    count: usize,
+}
+
+impl PacketForActionCache {
+    fn get(
+        &self,
+        hash: u64,
+        coords: PacketForActionCoords<'_>,
+        assumptions: &BTreeMap<String, String>,
+    ) -> Option<&(PacketMetadata, ActionPacketBinding)> {
+        self.entries.get(&hash)?.iter().find_map(|(k, v)| {
+            ((
+                k.content_id.as_str(),
+                k.character_id.as_str(),
+                k.ability_id.as_str(),
+                k.damage_effect_id.as_str(),
+            ) == coords
+                && &k.accepted_assumptions == assumptions)
+                .then_some(v)
+        })
+    }
+}
+
+static PACKET_FOR_ACTION_CACHE: LazyLock<RwLock<PacketForActionCache>> =
+    LazyLock::new(RwLock::default);
+const MAX_PACKET_CACHE_ENTRIES: usize = 4_096;
 
 pub(crate) fn native_input_role(
     native: &NativeAbilityMetadata,
@@ -323,6 +399,56 @@ pub(crate) fn resolve_native_action_packet(
     })
 }
 
+pub(crate) fn cached_packet_by_id(
+    content_id: &str,
+    tables: &BTreeMap<String, serde_json::Value>,
+    damage_effect_id: &str,
+    accepted_assumptions: &BTreeMap<String, String>,
+) -> Result<(PacketMetadata, Option<String>), String> {
+    if std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables()) {
+        let coords = (content_id, damage_effect_id);
+        let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
+        if let Some(cached) = PACKET_BY_ID_CACHE
+            .read()
+            .ok()
+            .and_then(|cache| cache.get(hash, coords, accepted_assumptions).cloned())
+        {
+            return Ok(cached);
+        }
+        let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+            content_id,
+            tables,
+            damage_effect_id,
+        )?;
+        let packet = resolve_packet_metadata(&native, accepted_assumptions)?;
+        let computed = (packet, native.ga_name);
+        if let Ok(mut cache) = PACKET_BY_ID_CACHE.write() {
+            if let Some(existing) = cache.get(hash, coords, accepted_assumptions) {
+                return Ok(existing.clone());
+            }
+            if cache.count < MAX_PACKET_CACHE_ENTRIES {
+                cache.entries.entry(hash).or_default().push((
+                    PacketByIdKey {
+                        content_id: content_id.to_owned(),
+                        damage_effect_id: damage_effect_id.to_owned(),
+                        accepted_assumptions: accepted_assumptions.clone(),
+                    },
+                    computed.clone(),
+                ));
+                cache.count += 1;
+            }
+        }
+        return Ok(computed);
+    }
+    let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+        content_id,
+        tables,
+        damage_effect_id,
+    )?;
+    let packet = resolve_packet_metadata(&native, accepted_assumptions)?;
+    Ok((packet, native.ga_name))
+}
+
 pub(crate) fn resolve_packet_for_action(
     content_id: &str,
     tables: &BTreeMap<String, serde_json::Value>,
@@ -331,6 +457,68 @@ pub(crate) fn resolve_packet_for_action(
     damage_effect_id: &str,
     accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<ActionPacketMetadata, String> {
+    if std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables()) {
+        let coords = (
+            content_id,
+            character_id,
+            action.ability_id.as_str(),
+            damage_effect_id,
+        );
+        let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
+        if let Some((packet, binding)) = PACKET_FOR_ACTION_CACHE
+            .read()
+            .ok()
+            .and_then(|cache| cache.get(hash, coords, accepted_assumptions).cloned())
+        {
+            return Ok(ActionPacketMetadata {
+                action: action.clone(),
+                packet,
+                binding,
+            });
+        }
+        let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+            content_id,
+            tables,
+            damage_effect_id,
+        )?;
+        let packet = resolve_packet_metadata(&native, accepted_assumptions)?;
+        let binding = resolve_action_packet_binding(
+            character_id,
+            &action.ability_id,
+            damage_effect_id,
+            &native,
+            None,
+        )?;
+        if let Ok(mut cache) = PACKET_FOR_ACTION_CACHE.write() {
+            if let Some((existing_packet, existing_binding)) =
+                cache.get(hash, coords, accepted_assumptions)
+            {
+                return Ok(ActionPacketMetadata {
+                    action: action.clone(),
+                    packet: existing_packet.clone(),
+                    binding: existing_binding.clone(),
+                });
+            }
+            if cache.count < MAX_PACKET_CACHE_ENTRIES {
+                cache.entries.entry(hash).or_default().push((
+                    PacketForActionKey {
+                        content_id: content_id.to_owned(),
+                        character_id: character_id.to_owned(),
+                        ability_id: action.ability_id.clone(),
+                        damage_effect_id: damage_effect_id.to_owned(),
+                        accepted_assumptions: accepted_assumptions.clone(),
+                    },
+                    (packet.clone(), binding.clone()),
+                ));
+                cache.count += 1;
+            }
+        }
+        return Ok(ActionPacketMetadata {
+            action: action.clone(),
+            packet,
+            binding,
+        });
+    }
     let native = ntesim_data::native_action_metadata::resolve_damage_effect(
         content_id,
         tables,

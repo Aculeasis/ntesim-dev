@@ -4,6 +4,8 @@ import { SourceTrialError } from './controller';
 import { throwDiagnostics } from '../wasm/script';
 import { cancelParallelRequests, sendWorkerRequest } from './parallel_transport';
 
+let nextRunKeyId = 1;
+
 export async function executeParallelNte(options: {
   payload: { source: string };
   callbacks: RunCallbacks;
@@ -94,6 +96,8 @@ export async function executeParallelNte(options: {
   callbacks.onProgress?.(10, `Simulating across ${workers.length} workers...`);
 
   const CHUNK_SIZE = 50;
+  const runKey = `source-run-${nextRunKeyId++}`;
+  const cachedWorkers = new WeakSet<object>();
   const computeWorkersStart = workers.length > 1 ? 1 : 0;
   const capacity = PIPELINE_DEPTH * (workers.length - computeWorkersStart);
   let nextDispatchOffset = 0;
@@ -104,7 +108,8 @@ export async function executeParallelNte(options: {
     first_execution?: any;
     failure?: any;
     samples: any[];
-    observations: any[];
+    observations?: any[];
+    observations_bin?: Uint8Array;
   }
   let first: any = null;
   let nextCommitOffset = 0;
@@ -135,17 +140,22 @@ export async function executeParallelNte(options: {
       const isDue = endOffset === 1 || isLast || now - lastUpdate >= 200;
       const elapsed = now - started;
 
+      const obsBin = ready.observations_bin;
+      const transfer = obsBin instanceof Uint8Array ? [obsBin.buffer] : undefined;
       const aggRaw: any = await sendWorkerRequest(
         workers[0],
         {
           type: 'ADD_SOURCE_OBSERVATIONS',
           payload: {
-            observations: ready.observations,
+            ...(obsBin instanceof Uint8Array
+              ? { observations_bin: obsBin }
+              : { observations: ready.observations }),
             elapsed_ms: elapsed,
             snapshot: isDue,
           },
         },
         wasmSource,
+        transfer,
       );
       if (!isAlive()) return;
       nextCommitOffset = endOffset;
@@ -200,13 +210,16 @@ export async function executeParallelNte(options: {
       const count = offset === 0 ? 1 : Math.min(CHUNK_SIZE, totalTrials - offset);
       nextDispatchOffset += count;
       uncommitted++;
+      const worker = workers[workerIdx];
+      const hasCachedProgram = cachedWorkers.has(worker);
       try {
         const res = await sendWorkerRequest<ChunkResult>(
-          workers[workerIdx],
+          worker,
           {
             type: 'RUN_SOURCE_CHUNK',
             payload: {
-              compiled,
+              ...(hasCachedProgram ? {} : { compiled }),
+              program_key: runKey,
               start_offset: offset,
               count,
             },
@@ -215,9 +228,16 @@ export async function executeParallelNte(options: {
         );
 
         if (!isAlive()) return;
+        if (!hasCachedProgram) {
+          cachedWorkers.add(worker);
+        }
 
+        const validObs =
+          res.observations_bin instanceof Uint8Array
+            ? res.observations_bin.byteLength >= 16
+            : Array.isArray(res.observations) && res.observations.length === res.samples.length;
         if (
-          res.observations.length !== res.samples.length ||
+          !validObs ||
           (res.failure ? res.samples.length >= count : res.samples.length !== count)
         ) {
           throw new Error('Worker returned an invalid trial chunk');

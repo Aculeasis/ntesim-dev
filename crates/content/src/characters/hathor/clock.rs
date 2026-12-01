@@ -166,33 +166,48 @@ fn project(
     let Some(action) = clock.active.as_ref() else {
         return Ok(());
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if !fresh && event.time_us <= now {
-            continue;
-        }
-        if let GameEventData::HitDelivery { metadata, .. } = &event.data
-            && let Some(progress) = metadata
+    queue.update_events_in_place(
+        |event| match &event.data {
+            GameEventData::HitDelivery { metadata, .. } => metadata
                 .binding
                 .energy_group_id
                 .as_ref()
-                .and_then(|g| action.groups.get(g))
-        {
-            event.time_us = clock
-                .lag
-                .resolve_real_deadline(action.owner, action.start, *progress)
-                .map_err(|e| format!("Hathor contact clock: {e}"))?;
-        } else if let GameEventData::Content(crate::callbacks::ContentEvent::HathorClock(e)) =
-            &event.data
-            && e.owner == action.owner
-            && e.command == action.command
-        {
-            event.time_us = clock
-                .lag
-                .resolve_real_deadline(action.owner, action.start, e.progress)
-                .map_err(|e| format!("Hathor notify clock: {e}"))?;
-        }
-    }
+                .is_some_and(|g| action.groups.contains_key(g)),
+            GameEventData::Content(crate::callbacks::ContentEvent::HathorClock(e)) => {
+                e.owner == action.owner && e.command == action.command
+            }
+            _ => false,
+        },
+        |projected, event| {
+            if !fresh && projected <= now {
+                return Ok(None);
+            }
+            if let GameEventData::HitDelivery { metadata, .. } = &event.data
+                && let Some(progress) = metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|g| action.groups.get(g))
+            {
+                return clock
+                    .lag
+                    .resolve_real_deadline(action.owner, action.start, *progress)
+                    .map(Some)
+                    .map_err(|e| format!("Hathor contact clock: {e}"));
+            } else if let GameEventData::Content(crate::callbacks::ContentEvent::HathorClock(e)) =
+                &event.data
+                && e.owner == action.owner
+                && e.command == action.command
+            {
+                return clock
+                    .lag
+                    .resolve_real_deadline(action.owner, action.start, e.progress)
+                    .map(Some)
+                    .map_err(|e| format!("Hathor notify clock: {e}"));
+            }
+            Ok(None)
+        },
+    )?;
     let mut deadline = clock
         .lag
         .resolve_real_deadline(action.owner, action.start, action.recovery)
@@ -211,7 +226,6 @@ fn project(
     actor.locked_until_us = deadline;
     actor.character.hathor_mut()?.normal_started_us =
         matches!(action.kind, Kind::Normal(_) | Kind::Entry).then_some(deadline);
-    queue.replace(events);
     Ok(())
 }
 /// Convert the pending held Normal into Branch at its causal gate. Returns the
@@ -361,6 +375,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .clock
         .take()
         .ok_or("Hathor clock missing")?;
+    clock.lag.retain_after(ctx.time_us);
     let plan = profile::select(ctx, stage, cyclone)?;
     let branch = super::branch::opened(ctx, &plan)?;
     if plan.kind == Kind::Burst {

@@ -18,6 +18,69 @@ pub struct PreviewActionRequest<'a> {
     pub model_assumptions: &'a BTreeMap<String, String>,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct SkillArrayIndexKey {
+    character_id: String,
+    ability_id: String,
+    purchased_level: u32,
+    breakthrough: u32,
+    awakening: ntesim_data::AwakeningSelection,
+}
+
+static SKILL_ARRAY_INDEX_CACHE: std::sync::OnceLock<
+    std::sync::RwLock<Vec<(SkillArrayIndexKey, u32)>>,
+> = std::sync::OnceLock::new();
+
+pub(crate) fn effective_skill_array_index(
+    tables: &BTreeMap<String, Value>,
+    character_id: &str,
+    ability_id: &str,
+    purchased_level: u32,
+    breakthrough: u32,
+    awakening: &ntesim_data::AwakeningSelection,
+) -> Result<u32, String> {
+    let is_frozen = std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables());
+    let key = is_frozen.then(|| SkillArrayIndexKey {
+        character_id: character_id.to_owned(),
+        ability_id: ability_id.to_owned(),
+        purchased_level,
+        breakthrough,
+        awakening: awakening.clone(),
+    });
+    if let Some(ref key) = key {
+        let cache = SKILL_ARRAY_INDEX_CACHE.get_or_init(Default::default);
+        if let Ok(guard) = cache.read()
+            && let Some((_, cached)) = guard.iter().find(|(entry, _)| entry == key)
+        {
+            return Ok(*cached);
+        }
+    }
+    let level = effective_skill_level(
+        tables,
+        character_id,
+        ability_id,
+        purchased_level,
+        breakthrough,
+        awakening,
+    )?;
+    let array_index = u32::try_from(
+        level["array_index"]
+            .as_u64()
+            .ok_or("effective skill array_index missing")?,
+    )
+    .map_err(|_| "effective skill array_index exceeds u32")?;
+    if let Some(key) = key {
+        let cache = SKILL_ARRAY_INDEX_CACHE.get_or_init(Default::default);
+        if let Ok(mut guard) = cache.write()
+            && guard.len() < 256
+            && !guard.iter().any(|(entry, _)| entry == &key)
+        {
+            guard.push((key, array_index));
+        }
+    }
+    Ok(array_index)
+}
+
 pub(crate) fn effective_skill_level(
     tables: &BTreeMap<String, Value>,
     character_id: &str,

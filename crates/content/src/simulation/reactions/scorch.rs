@@ -360,10 +360,11 @@ pub(in crate::simulation) fn settle_scorch_tick(
     // regardless of the owner's ordinary crit rate.
     let sample = ctx.state.reactions.sample_scorch(snapshot.owner_index)?;
     let critical = sample.value < 1;
-    let damage_type_ex = format!(
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_{}",
-        snapshot.element_key
-    );
+    let damage_type_ex: std::borrow::Cow<'static, str> = match snapshot.element_key.as_str() {
+        "INCANTATION" => "EExecutionDamageTypeEX::DAMAGE_TYPE_INCANTATION".into(),
+        "CHAOS" => "EExecutionDamageTypeEX::DAMAGE_TYPE_CHAOS".into(),
+        other => format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{other}").into(),
+    };
     let element = element_from_key(&snapshot.element_key).map(|element| match element {
         ntesim_data::constants::character::Element::Cosmos => DamageElement::Cosmos,
         ntesim_data::constants::character::Element::Nature => DamageElement::Nature,
@@ -372,19 +373,19 @@ pub(in crate::simulation) fn settle_scorch_tick(
         ntesim_data::constants::character::Element::Psyche => DamageElement::Psyche,
         ntesim_data::constants::character::Element::Lakshana => DamageElement::Lakshana,
     });
-    let mut metadata = reaction_metadata(
+    let metadata = cached_reaction_metadata(
         "ntesim.reaction.scorch",
         DamageKind::Elemental,
         element,
         &damage_type_ex,
+        Some(ExactFraction::new(1, 2)?),
     )?;
-    metadata.packet.fixed_crit_rate = Some(ExactFraction::new(1, 2)?);
     settle_damage(
         ctx,
         event.target_index,
         &snapshot,
         damage,
-        metadata,
+        &metadata,
         GameEventPayload {
             target_index: Some(event.target_index),
             scorch_generation: Some(event.generation),

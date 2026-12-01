@@ -171,7 +171,7 @@ fn emit(
         .ok_or("Nanally follow-up has no Authority source command")?;
     let config = &ctx.request.actors[owner];
     let coordinate = crate::simulation::inputs::normal_coordinate(config, "GA_Nanally_Melee")?;
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &ctx.request.content_id,
@@ -185,13 +185,10 @@ fn emit(
             model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
-    let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let (packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         effect,
-    )?;
-    let packet = crate::simulation::metadata::resolve_packet_metadata(
-        &native,
         &ctx.request.model_assumptions,
     )?;
     record(ctx, model)?;
@@ -216,7 +213,7 @@ fn emit(
         binding: ActionPacketBinding {
             kind: ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: ability.into(),
-            packet_ga_name: native.ga_name.clone(),
+            packet_ga_name: ga_name,
             provenance: Some(provenance),
             energy_group_id: None,
         },
@@ -247,11 +244,9 @@ fn emit(
             target_index: target,
             ability_id: ability.into(),
             damage_effect_id: effect.into(),
-            atk_rate: serde_json::from_value(projection["compiled_rate"].clone())
-                .map_err(|error| format!("Nanally follow-up coefficient: {error}"))?,
-            scaling_stat: serde_json::from_value(projection["compiled_scaling_stat"].clone())
-                .map_err(|error| format!("Nanally follow-up scaling: {error}"))?,
-            metadata: Box::new(metadata),
+            atk_rate: coeff.rate,
+            scaling_stat: coeff.scaling_stat,
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     Ok(true)

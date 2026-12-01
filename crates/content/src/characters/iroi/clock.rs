@@ -210,24 +210,25 @@ fn project(
     let Some(action) = &clock.active else {
         return Ok(());
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if (!fresh && event.time_us <= now) || !belongs(event, action) {
-            continue;
-        }
-        if let GameEventData::Content(crate::callbacks::ContentEvent::IroiClock(Event::Montage {
-            progress,
-            ..
-        })) = &event.data
-        {
-            event.time_us = due(clock, action, *progress)?;
-        }
-    }
+    queue.update_events_in_place(
+        |event| belongs(event, action),
+        |projected, event| {
+            if !fresh && projected <= now {
+                return Ok(None);
+            }
+            if let GameEventData::Content(crate::callbacks::ContentEvent::IroiClock(
+                Event::Montage { progress, .. },
+            )) = &event.data
+            {
+                return due(clock, action, *progress).map(Some);
+            }
+            Ok(None)
+        },
+    )?;
     actor.locked_until_us = due(clock, action, profile::recovery(action.kind))?;
     if matches!(action.kind, Kind::Normal(_)) {
         actor.character.iroi_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
-    queue.replace(events);
     if action.kind == Kind::Burst {
         burst::project(
             actor,

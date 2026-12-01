@@ -955,6 +955,9 @@ impl CharacterKit for BlackbirdKit {
 
 pub(super) struct ChaosKit;
 impl CharacterKit for ChaosKit {
+    fn reads_owned_status_counts(&self) -> bool {
+        true
+    }
     fn skill_gear_trigger_on_finish(&self, request: &GameScenarioRequest) -> bool {
         crate::characters::chaos::clock::accepted(request)
     }
@@ -2750,6 +2753,9 @@ impl CharacterKit for IroiKit {
 
 pub(super) struct JiuyuanKit;
 impl CharacterKit for JiuyuanKit {
+    fn reads_owned_status_counts(&self) -> bool {
+        true
+    }
     fn recovery_lock_override(
         &self,
         _request: &GameScenarioRequest,
@@ -3763,6 +3769,9 @@ impl CharacterKit for ShinkuKit {
 
 pub(super) struct SkiaKit;
 impl CharacterKit for SkiaKit {
+    fn reads_owned_status_counts(&self) -> bool {
+        true
+    }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::skia::SUPPORT)
     }

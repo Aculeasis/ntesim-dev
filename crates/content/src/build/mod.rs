@@ -26,8 +26,10 @@ mod actions;
 #[cfg(test)]
 use actions::project_actions;
 pub(crate) use actions::project_actions_with_levels;
+#[cfg(test)]
+pub(crate) use actions::project_native_packet_coefficient;
 pub(crate) use actions::supports_hp_packet;
-pub(crate) use actions::{PacketCoefficientRequest, project_native_packet_coefficient};
+pub(crate) use actions::{PacketCoefficientRequest, resolve_native_packet_coefficient};
 mod gear;
 mod weapon_projection;
 pub(crate) use gear::project_gear;

@@ -57,6 +57,9 @@ pub(crate) trait CharacterKit: Sync {
     fn skill_gear_trigger_on_finish(&self, _request: &GameScenarioRequest) -> bool {
         false
     }
+    fn reads_owned_status_counts(&self) -> bool {
+        false
+    }
     fn validate_player_input_state(
         &self,
         _request: &GameScenarioRequest,

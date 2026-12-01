@@ -270,7 +270,7 @@ fn settle_test_parent(
                 denominator: 1,
             },
             NativeScalingStat::Atk,
-            metadata,
+            std::sync::Arc::new(metadata),
         )
     };
     (state, queue, hits, result)
@@ -333,7 +333,7 @@ fn settle_test_child(
             damage_effect_id,
             atk_rate,
             scaling_stat,
-            *metadata,
+            metadata,
         )
         .unwrap();
     }

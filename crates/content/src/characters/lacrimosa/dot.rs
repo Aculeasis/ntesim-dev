@@ -24,7 +24,7 @@ use crate::simulation::ExactFraction;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use ntesim_core::execution::CausalPriority;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub(crate) const BLOOD_DAMAGE_PACKET: &str = "GE_Player_Lacrimosa_Blood_Damage";
 pub(crate) const BLOOD_STACKS_PER_CAST: u32 = 5;
@@ -144,7 +144,7 @@ pub(crate) fn apply_nightmare(ctx: &mut CastContext<'_>) -> Result<(), String> {
         duration_us,
         per_stack_ratio,
         scaling_stat,
-        metadata: Box::new(blood_metadata(ctx)?),
+        metadata: std::sync::Arc::new(blood_metadata(ctx)?),
     };
     if all_targets {
         if ctx.ability_id == "GA_Lacrimosa_Skill" {
@@ -191,32 +191,23 @@ pub(crate) fn apply_nightmare(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<usize, String> {
-    let progression = ntesim_data::skill_levels::progression(
+    let (breakthrough, _) = ntesim_data::skill_levels::breakthrough_stage(
         &config.character_id,
         config.character_level,
         config.character_max_level,
     )?;
-    let breakthrough = progression["breakthrough"]
-        .as_u64()
-        .ok_or("Nightmare talent breakthrough missing")?;
     let purchased = config
         .talent_levels
         .map_or(config.purchased_skill_level, |levels| levels[0]);
-    let level = crate::build::preview_projection::effective_skill_level(
+    let array_index = crate::build::preview_projection::effective_skill_array_index(
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
         "GA_Lacrimosa_Melee",
         purchased,
-        breakthrough
-            .try_into()
-            .map_err(|_| "Nightmare breakthrough exceeds u32")?,
+        breakthrough,
         &config.awakening,
     )?;
-    level["array_index"]
-        .as_u64()
-        .ok_or("Nightmare Normal coordinate missing")?
-        .try_into()
-        .map_err(|_| "Nightmare Normal coordinate exceeds usize".into())
+    usize::try_from(array_index).map_err(|_| "Nightmare Normal coordinate exceeds usize".into())
 }
 
 fn project_blood(
@@ -232,7 +223,7 @@ fn project_blood(
     // The Blood row is filed under GA_Lacrimosa_Melee in DT_SkillDamageData;
     // the all-target model resolves its independent Normal coordinate, while
     // the legacy target-zero declaration retains its applying-cast coordinate.
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &ctx.request.content_id,
@@ -246,25 +237,16 @@ fn project_blood(
             model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
-    let per_stack_ratio: ntesim_core::formula::Ratio =
-        serde_json::from_value(projection["compiled_rate"].clone())
-            .map_err(|error| format!("Lacrimosa Nightmare DoT coefficient invalid: {error}"))?;
-    let scaling_stat: crate::simulation::NativeScalingStat =
-        serde_json::from_value(projection["compiled_scaling_stat"].clone())
-            .map_err(|error| format!("Lacrimosa Nightmare DoT scaling stat invalid: {error}"))?;
-    Ok((per_stack_ratio, scaling_stat))
+    Ok((coeff.rate, coeff.scaling_stat))
 }
 
 fn blood_metadata(
     ctx: &CastContext<'_>,
 ) -> Result<crate::simulation::metadata::ActionPacketMetadata, String> {
-    let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         BLOOD_DAMAGE_PACKET,
-    )?;
-    let mut packet = crate::simulation::metadata::resolve_packet_metadata(
-        &native,
         &ctx.request.model_assumptions,
     )?;
     packet
@@ -284,7 +266,7 @@ fn blood_metadata(
             energy_group_id: None,
             kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: ctx.ability_id.to_owned(),
-            packet_ga_name: native.ga_name.clone(),
+            packet_ga_name: ga_name,
             provenance,
         },
     })
@@ -297,49 +279,71 @@ fn replace_target(
     duration_us: u64,
     per_stack_ratio: ntesim_core::formula::Ratio,
     added_stacks: u32,
-) -> Result<(BTreeSet<u64>, Vec<u64>), String> {
-    let stale: BTreeSet<u64> = character
-        .nightmare
-        .get(&target_index)
-        .map(|entry| entry.pending_tick_seqs.iter().copied().collect())
-        .unwrap_or_default();
-    let live = character
-        .nightmare
-        .get(&target_index)
-        .map(|entry| effective_stacks(entry, apply_us))
-        .unwrap_or(0);
-    let stacks = live.saturating_add(added_stacks).min(BLOOD_STACK_CAP);
-    let grid_origin_us = match character.nightmare.get(&target_index) {
-        Some(entry) if live > 0 => entry.grid_origin_us,
-        _ => apply_us,
+) -> Result<(Vec<u64>, Vec<u64>), String> {
+    let previous = character.nightmare.remove(&target_index);
+    let (stale, live, prev_grid_origin_us) = match previous {
+        Some(entry) => {
+            let live = effective_stacks(&entry, apply_us);
+            (entry.pending_tick_seqs, live, Some(entry.grid_origin_us))
+        }
+        None => (Vec::new(), 0, None),
     };
+    let stacks = live.saturating_add(added_stacks).min(BLOOD_STACK_CAP);
+    let grid_origin_us = if live > 0 {
+        prev_grid_origin_us.unwrap_or(apply_us)
+    } else {
+        apply_us
+    };
+    let entry_deadline_us = apply_us
+        .checked_add(duration_us)
+        .ok_or("Lacrimosa Nightmare DoT deadline overflow")?;
+    let mut plan = Vec::with_capacity(
+        usize::try_from(stacks).unwrap_or(0)
+            * usize::try_from(duration_us / BLOOD_TICK_PERIOD_US + 1).unwrap_or(4),
+    );
+    if stacks > 0 && duration_us > 0 {
+        let mut tick_us = if apply_us < grid_origin_us {
+            grid_origin_us
+                .checked_add(BLOOD_TICK_PERIOD_US)
+                .ok_or("Lacrimosa Nightmare DoT first tick overflow")?
+        } else {
+            let steps = (apply_us - grid_origin_us) / BLOOD_TICK_PERIOD_US + 1;
+            let offset = steps
+                .checked_mul(BLOOD_TICK_PERIOD_US)
+                .ok_or("Lacrimosa Nightmare DoT first tick overflow")?;
+            grid_origin_us
+                .checked_add(offset)
+                .ok_or("Lacrimosa Nightmare DoT first tick overflow")?
+        };
+        let mut rem_stacks = stacks;
+        let mut deadline = entry_deadline_us;
+        loop {
+            while rem_stacks > 0 && deadline <= tick_us {
+                rem_stacks -= 1;
+                match deadline.checked_add(duration_us) {
+                    Some(next) => deadline = next,
+                    None => break,
+                }
+            }
+            if rem_stacks == 0 {
+                break;
+            }
+            plan.push(tick_us);
+            tick_us = match tick_us.checked_add(BLOOD_TICK_PERIOD_US) {
+                Some(next) => next,
+                None => break,
+            };
+        }
+    }
     let entry = NightmareTargetState {
         carrier: None,
         stacks,
-        deadline_us: apply_us
-            .checked_add(duration_us)
-            .ok_or("Lacrimosa Nightmare DoT deadline overflow")?,
+        deadline_us: entry_deadline_us,
         duration_us,
         grid_origin_us,
         per_stack_ratio,
         pending_tick_seqs: Vec::new(),
     };
-    let mut plan = Vec::new();
-    let mut tick_us = grid_origin_us
-        .checked_add(BLOOD_TICK_PERIOD_US)
-        .ok_or("Lacrimosa Nightmare DoT first tick overflow")?;
-    loop {
-        if tick_us > apply_us {
-            if effective_stacks(&entry, tick_us) == 0 {
-                break;
-            }
-            plan.push(tick_us);
-        }
-        tick_us = match tick_us.checked_add(BLOOD_TICK_PERIOD_US) {
-            Some(next) => next,
-            None => break,
-        };
-    }
     character.nightmare.insert(target_index, entry);
     Ok((stale, plan))
 }
@@ -351,7 +355,7 @@ pub(crate) struct NightmareApplication {
     duration_us: u64,
     per_stack_ratio: ntesim_core::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
-    metadata: Box<crate::simulation::metadata::ActionPacketMetadata>,
+    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
 }
 
 impl NightmareApplication {
@@ -372,7 +376,9 @@ impl NightmareApplication {
             self.per_stack_ratio,
             added_stacks,
         )?;
-        queue.retain(|event| !stale_seqs.contains(&event.seq));
+        if !stale_seqs.is_empty() {
+            queue.retain_raw(|_, event| !stale_seqs.contains(&event.seq));
+        }
 
         let mut pending_tick_seqs = Vec::with_capacity(tick_plan.len());
         for tick_us in tick_plan {
@@ -394,16 +400,12 @@ impl NightmareApplication {
             });
             pending_tick_seqs.push(*sequence);
         }
-        character
+        let target_state = character
             .nightmare
             .get_mut(&target_index)
-            .ok_or("Lacrimosa Nightmare DoT state missing after apply")?
-            .pending_tick_seqs = pending_tick_seqs;
-        character
-            .nightmare
-            .get_mut(&target_index)
-            .ok_or("Nightmare carrier missing")?
-            .carrier = Some(Box::new(self.clone()));
+            .ok_or("Lacrimosa Nightmare DoT state missing after apply")?;
+        target_state.pending_tick_seqs = pending_tick_seqs;
+        target_state.carrier = Some(Box::new(self.clone()));
         Ok(())
     }
 }

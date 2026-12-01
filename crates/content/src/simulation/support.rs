@@ -57,7 +57,7 @@ fn prepare_packet(
     String,
 > {
     let tables = ntesim_data::skill_levels::frozen::tables();
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         tables,
         &crate::build::PacketCoefficientRequest {
             content_id: &request.content_id,
@@ -69,10 +69,8 @@ fn prepare_packet(
             model_assumptions: &request.model_assumptions,
         },
     )?;
-    let atk_rate = serde_json::from_value(projection["compiled_atk_rate"].clone())
-        .map_err(|error| format!("Support compiled coefficient invalid: {error}"))?;
-    let scaling_stat = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-        .map_err(|error| format!("Support compiled scaling stat invalid: {error}"))?;
+    let atk_rate = coeff.atk_rate;
+    let scaling_stat = coeff.scaling_stat;
     let metadata = super::metadata::resolve_requested_action_packet(
         &request.content_id,
         tables,

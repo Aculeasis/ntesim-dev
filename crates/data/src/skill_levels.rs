@@ -5,26 +5,34 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub mod frozen;
 
-pub fn progression(
+pub fn breakthrough_stage(
     character_id: &str,
     level: u32,
     max_level: Option<u32>,
-) -> Result<Value, String> {
+) -> Result<(u32, u32), String> {
     if !(1..=80).contains(&level) || max_level.is_some_and(|cap| level > cap) {
         return Err("character level exceeds declared talent progression limit".into());
     }
-    let character = crate::character::definition(character_id)?;
+    let _ = crate::character::definition(character_id)?;
     for (stage, cap) in crate::character::progression::LEVEL_CAPS
         .into_iter()
         .enumerate()
     {
         if max_level.map_or(level <= cap, |declared| declared == cap) {
-            return Ok(
-                json!({"breakthrough":stage,"max_level":cap,"evidence":[character.evidence()]}),
-            );
+            return Ok((stage as u32, cap));
         }
     }
     Err("unsupported character maximum level for talent progression".into())
+}
+
+pub fn progression(
+    character_id: &str,
+    level: u32,
+    max_level: Option<u32>,
+) -> Result<Value, String> {
+    let (stage, cap) = breakthrough_stage(character_id, level, max_level)?;
+    let character = crate::character::definition(character_id)?;
+    Ok(json!({"breakthrough":stage,"max_level":cap,"evidence":[character.evidence()]}))
 }
 
 pub fn compile(

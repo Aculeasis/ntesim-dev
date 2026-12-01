@@ -137,27 +137,38 @@ fn project(
             .resolve_real_deadline(action.owner, action.start, offset)
             .map_err(|error| format!("Elyms caster deadline: {error:?}"))
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if event.time_us <= now && now != action.input_start {
-            continue;
-        }
-        let offset = match &event.data {
+    let input_start = action.input_start;
+    queue.update_events_in_place(
+        |event| match &event.data {
             GameEventData::HitDelivery { metadata, .. } => metadata
                 .binding
                 .energy_group_id
                 .as_ref()
-                .and_then(|id| action.groups.get(id))
-                .copied(),
-            GameEventData::Content(crate::callbacks::ContentEvent::Elyms(event)) => {
-                event.anchor(action.owner, action.command)
+                .is_some_and(|id| action.groups.contains_key(id)),
+            GameEventData::Content(crate::callbacks::ContentEvent::Elyms(e)) => {
+                e.anchor(action.owner, action.command).is_some()
             }
-            _ => None,
-        };
-        if let Some(offset) = offset {
-            event.time_us = deadline(offset)?;
-        }
-    }
+            _ => false,
+        },
+        |projected, event| {
+            if projected <= now && now != input_start {
+                return Ok(None);
+            }
+            let offset = match &event.data {
+                GameEventData::HitDelivery { metadata, .. } => metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|id| action.groups.get(id))
+                    .copied(),
+                GameEventData::Content(crate::callbacks::ContentEvent::Elyms(e)) => {
+                    e.anchor(action.owner, action.command)
+                }
+                _ => None,
+            };
+            offset.map(deadline).transpose()
+        },
+    )?;
     actor.locked_until_us = deadline(action.recovery)?;
     if matches!(action.kind, Kind::Normal(..) | Kind::Crosstalk(..)) {
         actor.character.elyms_mut()?.normal_started_us = Some(actor.locked_until_us);
@@ -180,7 +191,6 @@ fn project(
         }
         _ => {}
     }
-    queue.replace(events);
     Ok(())
 }
 

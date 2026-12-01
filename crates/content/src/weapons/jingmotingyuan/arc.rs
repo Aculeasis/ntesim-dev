@@ -189,7 +189,7 @@ fn schedule_packets(
                     damage_effect_id: effect.into(),
                     atk_rate: rate,
                     scaling_stat: crate::simulation::NativeScalingStat::Atk,
-                    metadata: Box::new(metadata(effect)),
+                    metadata: std::sync::Arc::new(metadata(effect)),
                 },
             });
         }

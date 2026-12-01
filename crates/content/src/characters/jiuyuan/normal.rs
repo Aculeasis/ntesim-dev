@@ -191,13 +191,15 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let command = action.command;
     action.pause(onset, duration)?;
     crate::simulation::timer_state::future(&mut ctx.actor.locked_until_us, onset, duration)?;
-    let mut events = ctx.queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if belongs(&event.data, ctx.actor_index, command) {
-            crate::simulation::timer_state::future(&mut event.time_us, onset, duration)?;
-        }
-    }
-    ctx.queue.replace(events);
+    let actor_index = ctx.actor_index;
+    ctx.queue.update_events_in_place(
+        |event| belongs(&event.data, actor_index, command),
+        |projected, _| {
+            let mut time = projected;
+            crate::simulation::timer_state::future(&mut time, onset, duration)?;
+            Ok(Some(time))
+        },
+    )?;
     Ok(())
 }
 

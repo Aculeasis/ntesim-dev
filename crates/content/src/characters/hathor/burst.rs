@@ -343,15 +343,13 @@ pub(super) fn project_pending(
     }
     d.atk_until = until;
     let generation = d.generation;
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for e in &mut events {
-        if matches!(&e.data,crate::simulation::events::GameEventData::Content(
-            crate::callbacks::ContentEvent::HathorEmergency(x)) if x.owner==owner && x.generation==generation && x.atk_only)
-        {
-            e.time_us = until;
-        }
-    }
-    queue.replace(events);
+    queue.update_events_in_place(
+        |e| {
+            matches!(&e.data, crate::simulation::events::GameEventData::Content(
+                crate::callbacks::ContentEvent::HathorEmergency(x)) if x.owner == owner && x.generation == generation && x.atk_only)
+        },
+        |_, _| Ok(Some(until)),
+    )?;
     Ok(())
 }
 pub(super) fn finish_cyclone(

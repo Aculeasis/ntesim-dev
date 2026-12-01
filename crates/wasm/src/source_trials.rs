@@ -50,6 +50,7 @@ thread_local! {
 }
 
 struct PreparedSourceCache {
+    key: Option<String>,
     identity: Vec<u8>,
     program: std::rc::Rc<PreparedSourceScenario>,
 }
@@ -69,6 +70,7 @@ pub(super) fn compile_source(request: &SourceRequest) -> Result<Value, String> {
         let identity = serde_json::to_vec(artifact).map_err(|error| error.to_string())?;
         CACHED_SOURCE_SCENARIO.with(|cell| {
             *cell.borrow_mut() = Some(PreparedSourceCache {
+                key: None,
                 identity,
                 program: std::rc::Rc::new(program),
             });
@@ -78,40 +80,63 @@ pub(super) fn compile_source(request: &SourceRequest) -> Result<Value, String> {
 }
 
 fn get_or_prepare_source_scenario(
-    artifact: &CompiledSourceProgram,
+    compiled: Option<&CompiledSourceProgram>,
+    program_key: Option<&str>,
 ) -> Result<std::rc::Rc<PreparedSourceScenario>, String> {
-    if artifact.schema_version != 1
-        || artifact.engine_version != ntesim_contracts::ENGINE_VERSION
-        || artifact.engine_source_sha256 != ntesim_contracts::ENGINE_SOURCE_SHA256
-    {
-        return Err("Compiled source engine/schema identity mismatch.".into());
+    if let Some(artifact) = compiled {
+        if artifact.schema_version != 1
+            || artifact.engine_version != ntesim_contracts::ENGINE_VERSION
+            || artifact.engine_source_sha256 != ntesim_contracts::ENGINE_SOURCE_SHA256
+        {
+            return Err("Compiled source engine/schema identity mismatch.".into());
+        }
+        // Canonical typed encoding includes source limits, request, engine and
+        // trial range. An edited/tampered artifact must pass the import path.
+        let identity = serde_json::to_vec(artifact).map_err(|error| error.to_string())?;
+        return CACHED_SOURCE_SCENARIO.with(|cell| {
+            let mut cache = cell.borrow_mut();
+            if let Some(entry) = cache.as_mut()
+                && entry.identity == identity
+            {
+                if let Some(key) = program_key.filter(|k| !k.is_empty()) {
+                    entry.key = Some(key.to_string());
+                }
+                return Ok(std::rc::Rc::clone(&entry.program));
+            }
+            let program = std::rc::Rc::new(PreparedSourceScenario::from_export(
+                artifact,
+                &Default::default(),
+            )?);
+            *cache = Some(PreparedSourceCache {
+                key: program_key.filter(|k| !k.is_empty()).map(str::to_string),
+                identity,
+                program: std::rc::Rc::clone(&program),
+            });
+            Ok(program)
+        });
     }
-    // Canonical typed encoding includes source limits, request, engine and
-    // trial range. An edited/tampered artifact must pass the import path.
-    let identity = serde_json::to_vec(artifact).map_err(|error| error.to_string())?;
+
+    let key = program_key
+        .filter(|k| !k.is_empty())
+        .ok_or("missing compiled source program or program_key")?;
     CACHED_SOURCE_SCENARIO.with(|cell| {
-        let mut cache = cell.borrow_mut();
+        let cache = cell.borrow();
         if let Some(entry) = cache.as_ref()
-            && entry.identity == identity
+            && entry.key.as_deref() == Some(key)
         {
             return Ok(std::rc::Rc::clone(&entry.program));
         }
-        let program = std::rc::Rc::new(PreparedSourceScenario::from_export(
-            artifact,
-            &Default::default(),
-        )?);
-        *cache = Some(PreparedSourceCache {
-            identity,
-            program: std::rc::Rc::clone(&program),
-        });
-        Ok(program)
+        Err("source program cache miss for program_key".into())
     })
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChunkRequest {
-    compiled: CompiledSourceProgram,
+    #[serde(default)]
+    compiled: Option<CompiledSourceProgram>,
+    #[serde(default)]
+    program_key: Option<String>,
     start_offset: u64,
     count: u32,
 }
@@ -122,6 +147,13 @@ struct ChunkResponse {
     failure: Option<Box<SourceScenarioReport>>,
     samples: Vec<Sample>,
     observations: Vec<Observation>,
+}
+
+#[derive(Serialize)]
+struct ChunkMetaResponse {
+    first_execution: Option<Box<SourceScenarioReport>>,
+    failure: Option<Box<SourceScenarioReport>>,
+    samples: Vec<Sample>,
 }
 
 #[derive(Deserialize)]
@@ -173,7 +205,59 @@ struct Resume {
     elapsed_ms: f64,
 }
 
+#[derive(Serialize)]
+struct StartResponse {
+    trials: u64,
+}
+
+#[derive(Serialize)]
+struct AggregateResponse {
+    aggregate: Aggregate,
+    samples: Vec<Sample>,
+}
+
+fn start_source_trials_artifact(artifact: CompiledSourceProgram) -> Result<u64, String> {
+    // A rejected replacement cannot leave the old run available.
+    SESSION.with(|session| *session.borrow_mut() = None);
+    const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+    let last = artifact
+        .request
+        .seed
+        .checked_add(artifact.trials.saturating_sub(1))
+        .ok_or("seed overflow")?;
+    if artifact.trials == 0 || artifact.trials > MAX_SAFE_INTEGER || last > MAX_SAFE_INTEGER {
+        return Err("trial count and seed range must be JavaScript safe integers".into());
+    }
+    let program = get_or_prepare_source_scenario(Some(&artifact), None)?;
+    let collector = Collector::new(artifact.request.clone(), artifact.trials)?;
+    let total = artifact.trials;
+    SESSION.with(|session| {
+        *session.borrow_mut() = Some(Session {
+            program,
+            collector,
+            total,
+            failed: false,
+        })
+    });
+    Ok(total)
+}
+
+#[cfg(test)]
 pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
+    struct JsonValueSink;
+    impl super::dispatch::InvokeSink<Value> for JsonValueSink {
+        fn emit<T: Serialize + ?Sized>(&mut self, action: &str, data: &T) -> Result<Value, String> {
+            serde_json::to_value(data).map_err(|e| format!("failed to serialize {action}: {e}"))
+        }
+    }
+    dispatch_with(action, payload, &mut JsonValueSink)
+}
+
+pub(super) fn dispatch_with<R>(
+    action: &str,
+    payload: &[u8],
+    sink: &mut impl super::dispatch::InvokeSink<R>,
+) -> Result<R, String> {
     match action {
         "resume_source_trials" => {
             SESSION.with(|session| *session.borrow_mut() = None);
@@ -185,11 +269,8 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
             {
                 return Err("resume requires an incomplete prefix and finite elapsed time".into());
             }
-            dispatch(
-                "start_source_trials",
-                &serde_json::to_vec(&input.compiled).map_err(|e| e.to_string())?,
-            )?;
-            SESSION.with(|cell| {
+            start_source_trials_artifact(input.compiled)?;
+            let update = SESSION.with(|cell| {
                 // Publish only after every retained sample has been independently reproduced.
                 let mut session = cell
                     .borrow_mut()
@@ -212,25 +293,25 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
                 if session.collector.samples() != input.samples {
                     return Err("retained sample mismatch".into());
                 }
-                let update = serde_json::to_value(Update {
+                let update = Update {
                     first_execution,
                     samples_delta: session.collector.samples(),
                     aggregate: Some(session.collector.snapshot(input.elapsed_ms)?),
                     failure: None,
-                })
-                .map_err(|e| e.to_string())?;
+                };
                 *cell.borrow_mut() = Some(session);
-                Ok(update)
-            })
+                Ok::<_, String>(update)
+            })?;
+            sink.emit(action, &update)
         }
         "snapshot_source_trials" => {
             let elapsed_ms: f64 = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
-            SESSION.with(|session| {
+            let aggregate = SESSION.with(|session| {
                 let session = session.borrow();
                 let session = session.as_ref().ok_or("no prepared source trials")?;
-                serde_json::to_value(session.collector.snapshot(elapsed_ms)?)
-                    .map_err(|e| e.to_string())
-            })
+                session.collector.snapshot(elapsed_ms)
+            })?;
+            sink.emit(action, &aggregate)
         }
         "run_source_sample" => {
             let input: SampleRequest =
@@ -238,56 +319,48 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
             if input.seed > 9_007_199_254_740_991 {
                 return Err("sample seed must be a JavaScript safe integer".into());
             }
-            let program = get_or_prepare_source_scenario(&input.compiled)?;
-            serde_json::to_value(program.run(input.seed)?).map_err(|e| e.to_string())
+            let program = get_or_prepare_source_scenario(Some(&input.compiled), None)?;
+            let report = program.run(input.seed)?;
+            sink.emit(action, &report)
         }
         "start_source_trials" => {
-            // A rejected replacement cannot leave the old run available.
-            SESSION.with(|session| *session.borrow_mut() = None);
             let artifact: CompiledSourceProgram =
                 serde_json::from_slice(payload).map_err(|e| e.to_string())?;
-            const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
-            let last = artifact
-                .request
-                .seed
-                .checked_add(artifact.trials.saturating_sub(1))
-                .ok_or("seed overflow")?;
-            if artifact.trials == 0 || artifact.trials > MAX_SAFE_INTEGER || last > MAX_SAFE_INTEGER
-            {
-                return Err("trial count and seed range must be JavaScript safe integers".into());
-            }
-            let program = get_or_prepare_source_scenario(&artifact)?;
-            let collector = Collector::new(artifact.request.clone(), artifact.trials)?;
-            SESSION.with(|session| {
-                *session.borrow_mut() = Some(Session {
-                    program,
-                    collector,
-                    total: artifact.trials,
-                    failed: false,
-                })
-            });
-            Ok(serde_json::json!({"trials": artifact.trials}))
+            let trials = start_source_trials_artifact(artifact)?;
+            sink.emit(action, &StartResponse { trials })
         }
-        "step_source_trials" => step_source_trials(payload),
+        "step_source_trials" => {
+            let update = step_source_trials(payload)?;
+            sink.emit(action, &update)
+        }
         "aggregate_trials" => {
             let input: Reports = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
             let mut collector = Collector::new(input.request, input.total)?;
             for report in &input.reports {
                 collector.add(report)?;
             }
-            serde_json::to_value(serde_json::json!({
-                "aggregate": collector.snapshot(input.elapsed_ms)?,
-                "samples": collector.samples(),
-            }))
-            .map_err(|e| e.to_string())
+            let response = AggregateResponse {
+                aggregate: collector.snapshot(input.elapsed_ms)?,
+                samples: collector.samples(),
+            };
+            sink.emit(action, &response)
         }
-        "run_source_chunk" => run_source_chunk(payload),
-        "add_source_observations" => add_source_observations(payload),
+        "run_source_chunk" => {
+            let chunk = execute_chunk_from_json(payload)?;
+            sink.emit(action, &chunk)
+        }
+        "add_source_observations" => {
+            let input: AddObservationsRequest =
+                serde_json::from_slice(payload).map_err(|e| e.to_string())?;
+            let aggregate =
+                apply_observations(input.observations, input.elapsed_ms, input.snapshot)?;
+            sink.emit(action, &aggregate)
+        }
         _ => Err(format!("unsupported source trial action: {action}")),
     }
 }
 
-fn step_source_trials(payload: &[u8]) -> Result<Value, String> {
+fn step_source_trials(payload: &[u8]) -> Result<Update, String> {
     let step: Step = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
     SESSION.with(|session| {
         let mut session = session.borrow_mut();
@@ -328,7 +401,7 @@ fn step_source_trials(payload: &[u8]) -> Result<Value, String> {
                 break;
             }
         }
-        serde_json::to_value(Update {
+        Ok(Update {
             first_execution,
             failure,
             samples_delta: session
@@ -343,13 +416,13 @@ fn step_source_trials(payload: &[u8]) -> Result<Value, String> {
                 None
             },
         })
-        .map_err(|e| e.to_string())
     })
 }
 
-fn run_source_chunk(payload: &[u8]) -> Result<Value, String> {
+fn execute_chunk_from_json(payload: &[u8]) -> Result<ChunkResponse, String> {
     let input: ChunkRequest = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
-    let program = get_or_prepare_source_scenario(&input.compiled)?;
+    let program =
+        get_or_prepare_source_scenario(input.compiled.as_ref(), input.program_key.as_deref())?;
     let mut first_execution = None;
     let mut failure = None;
     let mut samples = Vec::with_capacity(input.count as usize);
@@ -375,29 +448,63 @@ fn run_source_chunk(payload: &[u8]) -> Result<Value, String> {
         samples.push(row.sample.clone());
         observations.push(row);
     }
-    serde_json::to_value(ChunkResponse {
+    Ok(ChunkResponse {
         first_execution,
         failure,
         samples,
         observations,
     })
-    .map_err(|e| e.to_string())
 }
 
-fn add_source_observations(payload: &[u8]) -> Result<Value, String> {
-    let input: AddObservationsRequest =
-        serde_json::from_slice(payload).map_err(|e| e.to_string())?;
+pub(super) fn run_source_chunk_bin(input: &[u8], json: bool) -> Result<Vec<u8>, String> {
+    let chunk = execute_chunk_from_json(input)?;
+    let meta = ChunkMetaResponse {
+        first_execution: chunk.first_execution,
+        failure: chunk.failure,
+        samples: chunk.samples,
+    };
+    let meta_bytes = super::dispatch::encode_invoke_ok("run_source_chunk", &meta, json)?;
+    let obs_bytes = super::obs_bin::encode(&chunk.observations)?;
+    let meta_len =
+        u32::try_from(meta_bytes.len()).map_err(|_| "chunk metadata exceeds u32 frame")?;
+    let mut framed = Vec::with_capacity(1 + 4 + meta_bytes.len() + obs_bytes.len());
+    framed.push(1u8);
+    framed.extend_from_slice(&meta_len.to_le_bytes());
+    framed.extend_from_slice(&meta_bytes);
+    framed.extend_from_slice(&obs_bytes);
+    Ok(framed)
+}
+
+fn apply_observations(
+    observations: Vec<Observation>,
+    elapsed_ms: f64,
+    snapshot: bool,
+) -> Result<Option<Aggregate>, String> {
     SESSION.with(|session| {
         let mut session = session.borrow_mut();
         let session = session.as_mut().ok_or("no prepared source trials")?;
-        for row in input.observations {
+        for row in observations {
             session.collector.add_observation(row)?;
         }
-        if input.snapshot {
-            serde_json::to_value(Some(session.collector.snapshot(input.elapsed_ms)?))
+        if snapshot {
+            Ok(Some(session.collector.snapshot(elapsed_ms)?))
         } else {
-            serde_json::to_value(None::<ntesim_research::trials::studio::Aggregate>)
+            Ok(None)
         }
-        .map_err(|e| e.to_string())
     })
+}
+
+pub(super) fn add_source_observations_bin(input: &[u8], json: bool) -> Result<Vec<u8>, String> {
+    if input.len() < 9 {
+        return Err("binary observations request header too short".into());
+    }
+    let elapsed_ms = f64::from_le_bytes(
+        input[0..8]
+            .try_into()
+            .map_err(|_| "invalid elapsed_ms bytes".to_string())?,
+    );
+    let snapshot = input[8] != 0;
+    let observations = super::obs_bin::decode(&input[9..])?;
+    let aggregate = apply_observations(observations, elapsed_ms, snapshot)?;
+    super::dispatch::encode_invoke_ok("add_source_observations", &aggregate, json)
 }

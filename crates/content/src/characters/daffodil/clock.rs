@@ -125,35 +125,38 @@ fn project(
     } else {
         SUPPORT_STEP_TRANSITION_US
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if (!fresh && event.time_us <= now) || !belongs(event, action) {
-            continue;
-        }
-        let progress = match &event.data {
-            GameEventData::HitDelivery { metadata, .. } => metadata
-                .binding
-                .energy_group_id
-                .as_ref()
-                .and_then(|group| action.groups.get(group))
-                .copied(),
-            GameEventData::Content(crate::callbacks::ContentEvent::Daffodil(
-                Event::SkillCooldown { .. },
-            )) => Some(if action.kind == Kind::Skill(true) {
-                110_328
-            } else {
-                182_290
-            }),
-            GameEventData::Content(crate::callbacks::ContentEvent::Daffodil(
-                Event::FinisherCheck { .. },
-            )) => Some(super::phantom::FINISHER_US),
-            GameEventData::DaffodilStepAfterSupport { .. } => Some(transition),
-            _ => None,
-        };
-        if let Some(progress) = progress {
-            event.time_us = due(clock, action, progress)?;
-        }
-    }
+    queue.update_events_in_place(
+        |event| belongs(event, action),
+        |time_us, event| {
+            if !fresh && time_us <= now {
+                return Ok(None);
+            }
+            let progress = match &event.data {
+                GameEventData::HitDelivery { metadata, .. } => metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|group| action.groups.get(group))
+                    .copied(),
+                GameEventData::Content(crate::callbacks::ContentEvent::Daffodil(
+                    Event::SkillCooldown { .. },
+                )) => Some(if action.kind == Kind::Skill(true) {
+                    110_328
+                } else {
+                    182_290
+                }),
+                GameEventData::Content(crate::callbacks::ContentEvent::Daffodil(
+                    Event::FinisherCheck { .. },
+                )) => Some(super::phantom::FINISHER_US),
+                GameEventData::DaffodilStepAfterSupport { .. } => Some(transition),
+                _ => None,
+            };
+            Ok(match progress {
+                Some(progress) => Some(due(clock, action, progress)?),
+                None => None,
+            })
+        },
+    )?;
     let recovery = if chained_step {
         transition
     } else {
@@ -163,7 +166,6 @@ fn project(
     if matches!(action.kind, Kind::Normal(_)) {
         actor.character.daffodil_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
-    queue.replace(events);
     if chained_step {
         crate::runtime_api::defer_current_admissions(queue, actor.locked_until_us);
     }
@@ -180,21 +182,12 @@ pub(crate) fn stop(
             return Ok(());
         };
         if let Some((start, end)) = clock.displaced.take() {
-            let mut retained = HitlagTracker::default();
-            for window in clock
-                .lag
-                .windows()
-                .iter()
-                .filter(|w| !(w.start_real_us == start && w.duration_real_us == end - start))
-            {
-                retained
-                    .add_window(window.clone())
-                    .map_err(|e| format!("Daffodil cancelled suspension: {e:?}"))?;
-            }
-            clock.lag = retained;
+            clock.lag.retain_windows(|w| {
+                !(w.start_real_us == start && w.duration_real_us == end - start)
+            });
         }
         if let Some(action) = clock.active.take() {
-            queue.retain(|event| !belongs(event, &action));
+            queue.retain_raw(|_, event| !belongs(event, &action));
             if matches!(action.kind, Kind::Step | Kind::SupportParry) {
                 cancel_phantom = Some(action.command);
             }
@@ -238,53 +231,59 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     ctx.record_hypothesis(MODEL)?;
     stop(ctx.actor, ctx.queue, ctx.time_us)?;
-    let (kind, hits, landing) = if let Some(plan) = phantom {
-        match plan {
-            super::phantom::Plan::Step(hits) => (Kind::Step, hits, 0),
-            super::phantom::Plan::QualifiedSupportParry(hits) => (Kind::SupportParry, hits, 0),
-        }
-    } else if let Some((kind, hits, landing)) = secondary {
-        (kind, hits.to_vec(), landing)
-    } else {
-        let (kind, hits) = match ctx.ability_id {
-            "GA_Daffodill_Melee" => {
-                ctx.record_hypothesis(super::skill::CHAIN_HYPOTHESIS_ID)?;
-                let state = ctx.actor.character.daffodil_mut()?;
-                state.normal_stage = crate::characters::normal::after_gap(
-                    state.normal_stage,
-                    state.normal_started_us,
-                    ctx.time_us,
-                );
-                let stage = state.normal_stage;
-                state.normal_stage = (stage + 1) % 5;
-                (Kind::Normal(stage), profile::NORMAL[stage].to_vec())
+    let (kind, hits, landing): (Kind, std::borrow::Cow<'static, [(&'static str, u64)]>, u64) =
+        if let Some(plan) = phantom {
+            match plan {
+                super::phantom::Plan::Step(hits) => (Kind::Step, std::borrow::Cow::Owned(hits), 0),
+                super::phantom::Plan::QualifiedSupportParry(hits) => {
+                    (Kind::SupportParry, std::borrow::Cow::Owned(hits), 0)
+                }
             }
-            SKILL => {
-                let echo = super::resonance::capture(ctx)? == 2;
-                (
-                    Kind::Skill(echo),
-                    if echo {
-                        profile::ECHOES.to_vec()
-                    } else {
-                        profile::SKILL.to_vec()
-                    },
-                )
-            }
-            "GA_Daffodill_UltraSkill" => {
-                super::insight::on_burst(ctx)?;
-                super::phantom::burst(ctx)?;
-                ctx.actor.ability_cooldowns.insert(
-                    ctx.ability_id.into(),
-                    ctx.time_us
-                        .checked_add(20_000_000)
-                        .ok_or("Daffodil Finale cooldown overflow")?,
-                );
-                (Kind::Burst, profile::BURST.to_vec())
-            }
-            _ => return Err("Daffodil ordinary clock has no selected action".into()),
+        } else if let Some((kind, hits, landing)) = secondary {
+            (kind, std::borrow::Cow::Borrowed(hits), landing)
+        } else {
+            let (kind, hits) = match ctx.ability_id {
+                "GA_Daffodill_Melee" => {
+                    ctx.record_hypothesis(super::skill::CHAIN_HYPOTHESIS_ID)?;
+                    let state = ctx.actor.character.daffodil_mut()?;
+                    state.normal_stage = crate::characters::normal::after_gap(
+                        state.normal_stage,
+                        state.normal_started_us,
+                        ctx.time_us,
+                    );
+                    let stage = state.normal_stage;
+                    state.normal_stage = (stage + 1) % 5;
+                    (
+                        Kind::Normal(stage),
+                        std::borrow::Cow::Borrowed(profile::NORMAL[stage]),
+                    )
+                }
+                SKILL => {
+                    let echo = super::resonance::capture(ctx)? == 2;
+                    (
+                        Kind::Skill(echo),
+                        std::borrow::Cow::Borrowed(if echo {
+                            profile::ECHOES
+                        } else {
+                            profile::SKILL
+                        }),
+                    )
+                }
+                "GA_Daffodill_UltraSkill" => {
+                    super::insight::on_burst(ctx)?;
+                    super::phantom::burst(ctx)?;
+                    ctx.actor.ability_cooldowns.insert(
+                        ctx.ability_id.into(),
+                        ctx.time_us
+                            .checked_add(20_000_000)
+                            .ok_or("Daffodil Finale cooldown overflow")?,
+                    );
+                    (Kind::Burst, std::borrow::Cow::Borrowed(profile::BURST))
+                }
+                _ => return Err("Daffodil ordinary clock has no selected action".into()),
+            };
+            (kind, hits, 0)
         };
-        (kind, hits, 0)
-    };
     if !matches!(kind, Kind::Normal(_)) {
         let state = ctx.actor.character.daffodil_mut()?;
         state.normal_stage = 0;
@@ -314,18 +313,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .clock
         .take()
         .ok_or("Daffodil clock not initialized")?;
-    let mut inherited = HitlagTracker::default();
-    for window in clock
-        .lag
-        .windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > ctx.time_us)
-    {
-        inherited
-            .add_window(window.clone())
-            .map_err(|e| format!("Daffodil inherited pause: {e:?}"))?;
-    }
-    clock.lag = inherited;
+    clock.lag.retain_after(ctx.time_us);
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command: ctx.command_index,

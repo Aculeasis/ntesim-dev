@@ -5,13 +5,26 @@ import type { WorkerRequest, WorkerResponse } from './protocol';
 import type { ScenarioProgramRequest } from '../../domain/contracts/scenario';
 const ctx = globalThis as unknown as Pick<DedicatedWorkerGlobalScope, 'postMessage' | 'onmessage'>;
 let wasm: NtesimWasm | null = null;
-const post = (message: WorkerResponse) => ctx.postMessage(message);
+let loadPromise: Promise<NtesimWasm> | null = null;
+const post = (message: WorkerResponse, transfer?: Transferable[]) =>
+  transfer && transfer.length > 0 ? ctx.postMessage(message, transfer) : ctx.postMessage(message);
 async function load(source?: BufferSource | string) {
   if (wasm) return wasm;
+  if (loadPromise) return loadPromise;
   if (!source) throw new Error('An explicit WASM URL or byte buffer is required.');
-  wasm =
-    typeof source === 'string' ? await NtesimWasm.fromUrl(source) : await NtesimWasm.create(source);
-  return wasm;
+  loadPromise = (
+    typeof source === 'string' ? NtesimWasm.fromUrl(source) : NtesimWasm.create(source)
+  ).then(
+    (instance) => {
+      wasm = instance;
+      return instance;
+    },
+    (error) => {
+      loadPromise = null;
+      throw error;
+    },
+  );
+  return loadPromise;
 }
 ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data,
@@ -24,6 +37,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     if (!wasm) post({ id, type: 'PROGRESS', progress: 10, stage: 'Loading WebAssembly engine' });
     const engine = await load(message.wasmSource);
     let result: unknown;
+    let transfer: Transferable[] | undefined;
     switch (message.type) {
       case 'SIMULATE_NTE':
         await runScript(engine, message, post);
@@ -70,12 +84,25 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       case 'ENUMERATE_COMPOSITIONS':
         result = engine.enumerateCompositions(message.payload.variantsCsv);
         break;
-      case 'RUN_SOURCE_CHUNK':
-        result = (engine.invoke('run_source_chunk', message.payload) as { data: unknown }).data;
+      case 'RUN_SOURCE_CHUNK': {
+        const chunk = engine.runSourceChunkBin(message.payload);
+        result = chunk;
+        if (chunk.observations_bin instanceof Uint8Array) {
+          transfer = [chunk.observations_bin.buffer];
+        }
         break;
+      }
       case 'ADD_SOURCE_OBSERVATIONS':
-        result = (engine.invoke('add_source_observations', message.payload) as { data: unknown })
-          .data;
+        if (message.payload.observations_bin instanceof Uint8Array) {
+          result = engine.addSourceObservationsBin(
+            message.payload.observations_bin,
+            message.payload.elapsed_ms,
+            message.payload.snapshot,
+          );
+        } else {
+          result = (engine.invoke('add_source_observations', message.payload) as { data: unknown })
+            .data;
+        }
         break;
       case 'INVOKE':
         result = engine.invoke(message.payload.action, message.payload.payload);
@@ -84,7 +111,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         throw new Error(`Unsupported worker request type: ${type}`);
     }
     post({ id, type: 'PROGRESS', progress: 100, stage: 'Complete' });
-    post({ id, type: 'SUCCESS', result });
+    post({ id, type: 'SUCCESS', result }, transfer);
   } catch (error) {
     post({
       id,

@@ -3,7 +3,10 @@
 //! Unbound source candidates and destruction/localization fields are cache-only.
 use crate::native::Table;
 use serde_json::{Map, Value, json};
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::OnceLock,
+};
 
 mod adler;
 mod akane;
@@ -207,6 +210,70 @@ pub fn lookup<'a>(
     table(tables)?.lookup(id)
 }
 
+static TYPED_PACKET_INDEX: OnceLock<Result<HashMap<String, &'static Packet>, String>> =
+    OnceLock::new();
+
+fn lookup_typed_packet(id: &str) -> Result<Option<&'static Packet>, String> {
+    if !id.is_ascii() {
+        return Err("non-ASCII native metadata row IDs are unsupported".into());
+    }
+    let index = TYPED_PACKET_INDEX
+        .get_or_init(|| {
+            let mut map = HashMap::with_capacity(700);
+            for group in PACKET_GROUPS {
+                for packet in *group {
+                    let key = packet.native_id.to_ascii_lowercase();
+                    if map.insert(key, packet).is_some() {
+                        return Err(format!(
+                            "ambiguous native metadata row ID: {}",
+                            packet.native_id
+                        ));
+                    }
+                }
+            }
+            Ok(map)
+        })
+        .as_ref()
+        .map_err(Clone::clone)?;
+    let mut stack = [0u8; 128];
+    if id.len() <= stack.len() {
+        for (dst, src) in stack[..id.len()].iter_mut().zip(id.as_bytes()) {
+            *dst = src.to_ascii_lowercase();
+        }
+        let lower = std::str::from_utf8(&stack[..id.len()]).expect("ASCII verified");
+        Ok(index.get(lower).copied())
+    } else {
+        Ok(index.get(&id.to_ascii_lowercase()).copied())
+    }
+}
+
+pub fn charge_add(
+    content_id: &str,
+    tables: &BTreeMap<String, Value>,
+    id: &str,
+) -> Result<Option<crate::native::NativeScalar>, String> {
+    if content_id.trim().is_empty() {
+        return Err("native metadata content_id must be explicit".into());
+    }
+    if content_id != "ntesim-current" && !tables.contains_key(OVERLAY_TABLE) {
+        return Err("explicit native damage table required outside the baseline package".into());
+    }
+    if !tables.contains_key(OVERLAY_TABLE) && !tables.contains_key(TABLE_NAME) {
+        let Some(packet) = lookup_typed_packet(id)? else {
+            return Ok(None);
+        };
+        let amount = u128::try_from(packet.charge)
+            .map_err(|_| "negative native constant requires a separate contract".to_owned())?;
+        return Ok(Some(crate::native::NativeScalar::from_millionths(amount)));
+    }
+    let row = crate::native_action_metadata::resolve_damage_effect(content_id, tables, id)?;
+    row.raw_row
+        .as_ref()
+        .and_then(|raw| raw.get("ChargeAdd"))
+        .map(crate::native::parse_native_scalar)
+        .transpose()
+}
+
 /// Only reached, owner-bound Heterochrome rows are retained. Explicit overlays
 /// must provide the field themselves, including an explicit zero.
 pub fn cycle_add(
@@ -216,16 +283,16 @@ pub fn cycle_add(
     let Some(milli) = cycle_milli(id) else {
         return Ok(None);
     };
-    let value = if tables.contains_key(OVERLAY_TABLE) || tables.contains_key(TABLE_NAME) {
-        lookup(tables, id)?
+    if tables.contains_key(OVERLAY_TABLE) || tables.contains_key(TABLE_NAME) {
+        let value = lookup(tables, id)?
             .1
             .get("HeterochromeAdd")
-            .cloned()
-            .ok_or_else(|| format!("explicit damage overlay {id} has no HeterochromeAdd"))?
-    } else {
-        decimal((milli * 1000) as i64)
-    };
-    crate::native::parse_native_scalar(&value).map(Some)
+            .ok_or_else(|| format!("explicit damage overlay {id} has no HeterochromeAdd"))?;
+        return crate::native::parse_native_scalar(value).map(Some);
+    }
+    Ok(Some(crate::native::NativeScalar::from_millionths(
+        u128::from(milli) * 1_000,
+    )))
 }
 
 /// Explicit overlay for research/tests; missing rows and fields never merge.

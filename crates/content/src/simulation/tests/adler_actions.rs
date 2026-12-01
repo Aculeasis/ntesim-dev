@@ -517,7 +517,7 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
             denominator: 1000,
         },
         crate::simulation::NativeScalingStat::Atk,
-        atk_metadata,
+        std::sync::Arc::new(atk_metadata),
     )
     .unwrap();
     assert_eq!(ctx.hits.last().unwrap().rounded_damage, 201);
@@ -538,7 +538,7 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
             denominator: 5,
         },
         crate::simulation::NativeScalingStat::Def,
-        def_metadata,
+        std::sync::Arc::new(def_metadata),
     )
     .unwrap_err();
     assert_eq!(error, "DEF percent requires a native base-DEF projection");
@@ -769,7 +769,7 @@ fn adler_def_scaling_reads_live_base_percent_and_flat_buffs_until_expiry() {
                 denominator: 5,
             },
             crate::simulation::NativeScalingStat::Def,
-            metadata.clone(),
+            std::sync::Arc::new(metadata.clone()),
         )
         .unwrap();
         assert_eq!(ctx.hits.last().unwrap().rounded_damage, expected_damage);

@@ -88,7 +88,7 @@ fn handle_domain_cast(
         }
         _ => return Err("Baicang domain requires an admitted native Burst coordinate".into()),
     };
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &ctx.request.content_id,
@@ -100,10 +100,8 @@ fn handle_domain_cast(
             model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
-    let atk_rate = serde_json::from_value(projection["compiled_rate"].clone())
-        .map_err(|error| format!("Baicang domain coefficient invalid: {error}"))?;
-    let scaling_stat = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-        .map_err(|error| format!("Baicang domain scaling stat invalid: {error}"))?;
+    let atk_rate = coeff.rate;
+    let scaling_stat = coeff.scaling_stat;
     let metadata = ctx.child_packet_metadata("GE_Player_Cang_UltraSkill_Damage")?;
     let first_tick_us = field_start
         .checked_add(interval_us)
@@ -125,7 +123,7 @@ fn handle_domain_cast(
                 damage_effect_id: "GE_Player_Cang_UltraSkill_Damage".into(),
                 atk_rate,
                 scaling_stat,
-                metadata: Box::new(metadata),
+                metadata: std::sync::Arc::new(metadata),
             }),
         });
     }
@@ -499,7 +497,7 @@ pub(crate) fn domain_tick(
     damage_effect_id: String,
     atk_rate: ntesim_core::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
-    metadata: crate::simulation::metadata::ActionPacketMetadata,
+    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
 ) -> Result<(), String> {
     let end_time_us = match &ctx.state.actors[actor_index].character {
         crate::characters::RuntimeState::Baicang(state) => state.domain_until_us,
@@ -585,7 +583,7 @@ pub(crate) fn domain_tick(
                 damage_effect_id: damage_effect_id.clone(),
                 atk_rate,
                 scaling_stat,
-                metadata: Box::new(metadata.clone()),
+                metadata: metadata.clone(),
             },
         });
     }
@@ -611,7 +609,7 @@ pub(crate) fn domain_tick(
                 damage_effect_id,
                 atk_rate,
                 scaling_stat,
-                metadata: Box::new(metadata),
+                metadata,
             }),
         });
     }

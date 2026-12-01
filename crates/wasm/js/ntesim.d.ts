@@ -46,6 +46,22 @@ export declare class NtesimWasm {
   verifyTabular(cases?: any[]): any;
   enumerateCompositions(variantsCsv?: string): any;
   invoke<T = any>(action: string, payload: any): WasmInvokeSuccessResponse<T>;
+  runSourceChunkBin(payload: {
+    compiled?: any;
+    program_key?: string;
+    start_offset: number;
+    count: number;
+  }): {
+    first_execution: any;
+    failure: any;
+    samples: any[];
+    observations_bin: Uint8Array;
+  };
+  addSourceObservationsBin(
+    observationsBin: Uint8Array,
+    elapsedMs: number,
+    snapshot?: boolean,
+  ): any;
 }
 
 export declare function stringifyWasmInput(value: unknown): string;

@@ -164,7 +164,7 @@ pub(crate) enum ContentEvent {
         damage_effect_id: String,
         atk_rate: ntesim_core::formula::Ratio,
         scaling_stat: crate::simulation::NativeScalingStat,
-        metadata: Box<crate::simulation::metadata::ActionPacketMetadata>,
+        metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
     },
     BaicangHitstop {
         command_index: usize,

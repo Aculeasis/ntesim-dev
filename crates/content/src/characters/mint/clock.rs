@@ -215,30 +215,28 @@ fn project(
     let Some(action) = &clock.active else {
         return Ok(());
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if (!fresh && event.time_us <= now) || !belongs(event, action) {
-            continue;
-        }
-        let progress = match &event.data {
-            GameEventData::HitDelivery { metadata, .. } => metadata
-                .binding
-                .energy_group_id
-                .as_ref()
-                .and_then(|g| action.groups.get(g))
-                .copied(),
-            GameEventData::Content(crate::callbacks::ContentEvent::MintClock(e)) => {
-                if let Some(time) = marker_due(clock, action, e)? {
-                    event.time_us = time;
-                }
-                None
+    queue.update_events_in_place(
+        |event| belongs(event, action),
+        |projected, event| {
+            if !fresh && projected <= now {
+                return Ok(None);
             }
-            _ => None,
-        };
-        if let Some(progress) = progress {
-            event.time_us = due(clock, action, progress)?;
-        }
-    }
+            match &event.data {
+                GameEventData::HitDelivery { metadata, .. } => metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|g| action.groups.get(g))
+                    .copied()
+                    .map(|p| due(clock, action, p))
+                    .transpose(),
+                GameEventData::Content(crate::callbacks::ContentEvent::MintClock(e)) => {
+                    marker_due(clock, action, e)
+                }
+                _ => Ok(None),
+            }
+        },
+    )?;
     actor.locked_until_us = if action.kind == Kind::Hold {
         marker_due(
             clock,
@@ -261,7 +259,6 @@ fn project(
     if let Some((_, begin)) = held::pending_begin(clock, action)? {
         actor.locked_until_us = actor.locked_until_us.max(begin);
     }
-    queue.replace(events);
     Ok(())
 }
 pub(crate) fn stop(

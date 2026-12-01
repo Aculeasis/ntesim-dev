@@ -1,5 +1,6 @@
 mod dispatch;
 mod model;
+mod obs_bin;
 mod source_api;
 mod source_reports;
 mod source_trials;

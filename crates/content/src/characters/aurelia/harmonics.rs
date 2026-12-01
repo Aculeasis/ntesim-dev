@@ -90,13 +90,10 @@ pub(crate) fn deliver_harmonics_hit(
         HYPOTHESIS_ID,
     )?;
 
-    let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let (packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         PACKET,
-    )?;
-    let packet = crate::simulation::metadata::resolve_packet_metadata(
-        &native,
         &ctx.request.model_assumptions,
     )?;
     let provenance = crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
@@ -123,7 +120,7 @@ pub(crate) fn deliver_harmonics_hit(
         binding: crate::simulation::metadata::ActionPacketBinding {
             kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: "GA_Mitsuki070_Passive_1".into(),
-            packet_ga_name: native.ga_name.clone(),
+            packet_ga_name: ga_name,
             provenance: Some(provenance),
             energy_group_id: None,
         },
@@ -145,7 +142,7 @@ pub(crate) fn deliver_harmonics_hit(
                 denominator: 2,
             },
             scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            metadata: Box::new(metadata),
+            metadata: std::sync::Arc::new(metadata),
         },
     });
 

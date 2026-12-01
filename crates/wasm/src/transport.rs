@@ -10,15 +10,38 @@ use super::wire;
 pub fn transport(action: &str, input: &str, json: bool) -> Vec<u8> {
     match dispatch_transport(action, input.as_bytes(), json) {
         Ok(bytes) => bytes,
-        Err(error) => serialize_transport_error(
-            &WasmErrorResponse {
-                status: "error".into(),
-                action: Some(action.into()),
-                error,
-            },
-            json,
-        ),
+        Err(error) => serialize_wasm_error(action, error, json),
     }
+}
+
+/// Binary-input WASM entrypoint avoiding UTF-8 decode and JSON roundtrips for hot chunk paths.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn transport_bytes(action: &str, input: &[u8], json: bool) -> Vec<u8> {
+    match dispatch_transport_bytes(action, input, json) {
+        Ok(bytes) => bytes,
+        Err(error) => serialize_wasm_error(action, error, json),
+    }
+}
+
+fn dispatch_transport_bytes(action: &str, input: &[u8], json: bool) -> Result<Vec<u8>, String> {
+    match action {
+        "run_source_chunk_bin" => super::source_trials::run_source_chunk_bin(input, json),
+        "add_source_observations_bin" => {
+            super::source_trials::add_source_observations_bin(input, json)
+        }
+        _ => dispatch_transport(action, input, json),
+    }
+}
+
+fn serialize_wasm_error(action: &str, error: String, json: bool) -> Vec<u8> {
+    serialize_transport_error(
+        &WasmErrorResponse {
+            status: "error".into(),
+            action: Some(action.into()),
+            error,
+        },
+        json,
+    )
 }
 
 pub fn serialize_transport_error<T: Serialize + ?Sized>(value: &T, json: bool) -> Vec<u8> {
@@ -69,7 +92,7 @@ pub fn dispatch_transport(action: &str, input: &[u8], json: bool) -> Result<Vec<
         "enumerate_compositions" => {
             serialize_transport(&dispatch_enumerate_compositions(input)?, json)
         }
-        "invoke" => serialize_transport(&dispatch_invoke(input)?, json),
+        "invoke" => dispatch_invoke_encoded(input, json),
         other => Err(format!("unsupported action: {other}")),
     }
 }

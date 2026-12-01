@@ -176,18 +176,95 @@ pub fn dispatch_enumerate_compositions(input: &[u8]) -> Result<CompositionReport
     composition::enumerate_compositions(&coverage_val, variants_csv)
 }
 
-pub fn dispatch_invoke(input: &[u8]) -> Result<WasmInvokeSuccessResponse, String> {
-    let envelope: WasmInvokeEnvelope =
-        serde_json::from_slice(input).map_err(|e| format!("invalid invoke envelope: {e}"))?;
-    let payload_bytes = serde_json::to_vec(&envelope.payload)
-        .map_err(|e| format!("failed to serialize payload: {e}"))?;
+pub(super) trait InvokeSink<R> {
+    fn emit<T: serde::Serialize + ?Sized>(&mut self, action: &str, data: &T) -> Result<R, String>;
+}
 
-    let data_val = match envelope.action.as_str() {
+struct EncodedInvokeSink {
+    json: bool,
+}
+
+impl InvokeSink<Vec<u8>> for EncodedInvokeSink {
+    fn emit<T: serde::Serialize + ?Sized>(
+        &mut self,
+        action: &str,
+        data: &T,
+    ) -> Result<Vec<u8>, String> {
+        encode_invoke_ok(action, data, self.json)
+    }
+}
+
+struct ValueInvokeSink;
+
+impl InvokeSink<WasmInvokeSuccessResponse> for ValueInvokeSink {
+    fn emit<T: serde::Serialize + ?Sized>(
+        &mut self,
+        action: &str,
+        data: &T,
+    ) -> Result<WasmInvokeSuccessResponse, String> {
+        let value =
+            serde_json::to_value(data).map_err(|e| format!("failed to serialize {action}: {e}"))?;
+        Ok(WasmInvokeSuccessResponse {
+            status: "ok".to_string(),
+            action: action.to_string(),
+            environment: default_environment_metadata(),
+            data: value,
+        })
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct RawInvokeEnvelope<'a> {
+    action: String,
+    #[serde(borrow)]
+    payload: &'a serde_json::value::RawValue,
+}
+
+#[derive(serde::Serialize)]
+struct TypedInvokeSuccessResponse<'a, T: serde::Serialize + ?Sized> {
+    status: &'static str,
+    action: &'a str,
+    environment: WasmEnvironmentMetadata,
+    data: &'a T,
+}
+
+pub(super) fn encode_invoke_ok<T: serde::Serialize + ?Sized>(
+    action: &str,
+    data: &T,
+    json: bool,
+) -> Result<Vec<u8>, String> {
+    super::transport::serialize_transport(
+        &TypedInvokeSuccessResponse {
+            status: "ok",
+            action,
+            environment: default_environment_metadata(),
+            data,
+        },
+        json,
+    )
+}
+
+pub(super) fn dispatch_invoke_encoded(input: &[u8], json: bool) -> Result<Vec<u8>, String> {
+    dispatch_invoke_with(input, &mut EncodedInvokeSink { json })
+}
+
+pub fn dispatch_invoke(input: &[u8]) -> Result<WasmInvokeSuccessResponse, String> {
+    dispatch_invoke_with(input, &mut ValueInvokeSink)
+}
+
+fn dispatch_invoke_with<R>(input: &[u8], sink: &mut impl InvokeSink<R>) -> Result<R, String> {
+    let envelope: RawInvokeEnvelope<'_> =
+        serde_json::from_slice(input).map_err(|e| format!("invalid invoke envelope: {e}"))?;
+    let action = envelope.action.as_str();
+    let payload_bytes = envelope.payload.get().as_bytes();
+
+    match action {
         "export_source_report"
         | "replay_source_report"
         | "compare_source_reports"
         | "search_source_reports" => {
-            super::source_reports::dispatch(&envelope.action, &payload_bytes)?
+            let value = super::source_reports::dispatch(action, payload_bytes)?;
+            sink.emit(action, &value)
         }
         "start_source_trials"
         | "resume_source_trials"
@@ -197,7 +274,7 @@ pub fn dispatch_invoke(input: &[u8]) -> Result<WasmInvokeSuccessResponse, String
         | "run_source_chunk"
         | "add_source_observations"
         | "snapshot_source_trials" => {
-            super::source_trials::dispatch(&envelope.action, &payload_bytes)?
+            super::source_trials::dispatch_with(action, payload_bytes, sink)
         }
         "inspect_script"
         | "compile_script"
@@ -208,62 +285,52 @@ pub fn dispatch_invoke(input: &[u8]) -> Result<WasmInvokeSuccessResponse, String
         | "run_compiled_source"
         | "edit_script_options"
         | "parse_option_input"
-        | "model_assumption" => source_api::dispatch(&envelope.action, &payload_bytes)?,
+        | "model_assumption" => {
+            let value = source_api::dispatch(action, payload_bytes)?;
+            sink.emit(action, &value)
+        }
         "actor_projection" => {
             let request: ntesim_content::build::studio_projection::Request =
-                serde_json::from_slice(&payload_bytes)
+                serde_json::from_slice(payload_bytes)
                     .map_err(|e| format!("invalid actor projection request: {e}"))?;
             let tables = ntesim_data::stat_projection::frozen_tables();
             let result = ntesim_content::build::studio_projection::project(tables, &request)?;
-            serde_json::to_value(result)
-                .map_err(|e| format!("failed to serialize actor projection: {e}"))?
+            sink.emit(action, &result)
         }
-        "version" => serde_json::to_value(version_info())
-            .map_err(|e| format!("failed to serialize version: {e}"))?,
-        "build_started_at" => serde_json::to_value(WASM_BUILD_STARTED_AT)
-            .map_err(|e| format!("failed to serialize build_started_at: {e}"))?,
+        "version" => sink.emit(action, &version_info()),
+        "build_started_at" => sink.emit(action, WASM_BUILD_STARTED_AT),
         "simulate_rotation" => {
-            let res = dispatch_simulate_rotation(&payload_bytes)?;
-            serde_json::to_value(res).map_err(|e| format!("failed to serialize rotation: {e}"))?
+            let res = dispatch_simulate_rotation(payload_bytes)?;
+            sink.emit(action, &res)
         }
         "simulate_game" => {
-            let res = dispatch_simulate_game(&payload_bytes)?;
-            serde_json::to_value(res).map_err(|e| format!("failed to serialize game: {e}"))?
+            let res = dispatch_simulate_game(payload_bytes)?;
+            sink.emit(action, &res)
         }
         "simulate_game_batch" => {
-            let res = dispatch_simulate_game_batch(&payload_bytes)?;
-            serde_json::to_value(res).map_err(|e| format!("failed to serialize game batch: {e}"))?
+            let res = dispatch_simulate_game_batch(payload_bytes)?;
+            sink.emit(action, &res)
         }
         "simulate_game_program" => {
-            let res = dispatch_simulate_game_program(&payload_bytes)?;
-            serde_json::to_value(res)
-                .map_err(|e| format!("failed to serialize game program: {e}"))?
+            let res = dispatch_simulate_game_program(payload_bytes)?;
+            sink.emit(action, &res)
         }
         "simulate_game_program_batch" => {
-            let res = dispatch_simulate_game_program_batch(&payload_bytes)?;
-            serde_json::to_value(res)
-                .map_err(|e| format!("failed to serialize game program batch: {e}"))?
+            let res = dispatch_simulate_game_program_batch(payload_bytes)?;
+            sink.emit(action, &res)
         }
         "run_batch" => {
-            let res = dispatch_run_batch(&payload_bytes)?;
-            serde_json::to_value(res).map_err(|e| format!("failed to serialize batch: {e}"))?
+            let res = dispatch_run_batch(payload_bytes)?;
+            sink.emit(action, &res)
         }
         "verify_tabular" => {
-            let res = dispatch_verify_tabular(&payload_bytes)?;
-            serde_json::to_value(res).map_err(|e| format!("failed to serialize tabular: {e}"))?
+            let res = dispatch_verify_tabular(payload_bytes)?;
+            sink.emit(action, &res)
         }
         "enumerate_compositions" => {
-            let res = dispatch_enumerate_compositions(&payload_bytes)?;
-            serde_json::to_value(res)
-                .map_err(|e| format!("failed to serialize compositions: {e}"))?
+            let res = dispatch_enumerate_compositions(payload_bytes)?;
+            sink.emit(action, &res)
         }
-        other => return Err(format!("unsupported action: {other}")),
-    };
-
-    Ok(WasmInvokeSuccessResponse {
-        status: "ok".to_string(),
-        action: envelope.action,
-        environment: default_environment_metadata(),
-        data: data_val,
-    })
+        other => Err(format!("unsupported action: {other}")),
+    }
 }

@@ -270,7 +270,7 @@ fn schedule_word_hit(
     hit_time_us: u64,
     array_index: u32,
 ) -> Result<(), String> {
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &ctx.request.content_id,
@@ -282,11 +282,8 @@ fn schedule_word_hit(
             model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
-    let atk_rate: ntesim_core::formula::Ratio =
-        serde_json::from_value(projection["compiled_rate"].clone())
-            .map_err(|e| format!("rate error: {e}"))?;
-    let scaling_stat = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-        .map_err(|e| format!("stat error: {e}"))?;
+    let atk_rate = coeff.rate;
+    let scaling_stat = coeff.scaling_stat;
     let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
@@ -320,7 +317,7 @@ fn schedule_word_hit(
                 damage_effect_id: packet_id.into(),
                 atk_rate,
                 scaling_stat,
-                metadata: Box::new(metadata),
+                metadata: std::sync::Arc::new(metadata),
             },
         });
     Ok(())

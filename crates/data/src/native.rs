@@ -20,6 +20,14 @@ pub struct NativeScalar {
 }
 
 impl NativeScalar {
+    pub fn from_millionths(value: u128) -> Self {
+        let scalar = Scalar::new(value, 1_000_000);
+        Self {
+            numerator: scalar.n,
+            denominator: scalar.d,
+        }
+    }
+
     pub fn numerator(self) -> u128 {
         self.numerator
     }

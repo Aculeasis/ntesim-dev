@@ -145,7 +145,7 @@ fn schedule_packets(ctx: &mut CastContext<'_>, selected: &[&str]) -> Result<bool
     })?;
     let mut packets = Vec::with_capacity(selected.len());
     for effect in selected {
-        let projection = crate::build::project_native_packet_coefficient(
+        let coeff = crate::build::resolve_native_packet_coefficient(
             ntesim_data::skill_levels::frozen::tables(),
             &crate::build::PacketCoefficientRequest {
                 content_id: &ctx.request.content_id,
@@ -159,10 +159,8 @@ fn schedule_packets(ctx: &mut CastContext<'_>, selected: &[&str]) -> Result<bool
         )?;
         packets.push(Packet {
             effect: (*effect).into(),
-            rate: serde_json::from_value(projection["compiled_rate"].clone())
-                .map_err(|error| format!("Nanally coordinated rate invalid: {error}"))?,
-            scaling: serde_json::from_value(projection["compiled_scaling_stat"].clone())
-                .map_err(|error| format!("Nanally coordinated scaling invalid: {error}"))?,
+            rate: coeff.rate,
+            scaling: coeff.scaling_stat,
             metadata: ctx.child_packet_metadata(effect)?,
         });
     }
@@ -233,7 +231,7 @@ pub(crate) fn deliver(
                     damage_effect_id: packet.effect.clone(),
                     atk_rate: packet.rate,
                     scaling_stat: packet.scaling,
-                    metadata: Box::new(packet.metadata.clone()),
+                    metadata: std::sync::Arc::new(packet.metadata.clone()),
                 },
             });
         }

@@ -265,7 +265,7 @@ fn deliver_pulse_damage(ctx: &mut CallbackContext<'_>, actor_index: usize) -> Re
                 damage_effect_id: PULSE_PACKET.into(),
                 atk_rate: ntesim_core::formula::Ratio::one(),
                 scaling_stat: crate::simulation::NativeScalingStat::Atk,
-                metadata: Box::new(metadata.clone()),
+                metadata: std::sync::Arc::new(metadata.clone()),
             },
         });
     }

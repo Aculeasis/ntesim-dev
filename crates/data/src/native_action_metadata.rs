@@ -162,16 +162,16 @@ fn lookup<'a>(
     if !key.is_ascii() {
         return Err("non-ASCII native metadata row IDs are unsupported".into());
     }
-    let matching = rows
-        .iter()
-        .filter(|(candidate, _)| candidate.eq_ignore_ascii_case(key))
-        .collect::<Vec<_>>();
-    if matching.len() > 1 {
-        return Err(format!("ambiguous native metadata row ID: {key}"));
+    let mut found = None;
+    for (candidate, value) in rows {
+        if candidate.eq_ignore_ascii_case(key) {
+            if found.is_some() {
+                return Err(format!("ambiguous native metadata row ID: {key}"));
+            }
+            found = Some((candidate.as_str(), value));
+        }
     }
-    Ok(matching
-        .first()
-        .map(|(candidate, value)| (candidate.as_str(), *value)))
+    Ok(found)
 }
 
 fn evidence(

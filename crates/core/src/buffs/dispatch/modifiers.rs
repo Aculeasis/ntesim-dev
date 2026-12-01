@@ -667,6 +667,63 @@ impl BuffManager {
         })
     }
 
+    pub fn get_stat_modifier_for_target_index(
+        &self,
+        target_index: usize,
+        now_us: u64,
+        stat: &str,
+    ) -> Result<Ratio, DispatchError> {
+        let mut entry = Ratio::zero();
+        for buff in &self.active_buffs {
+            let stacks = buff.effective_stacks_at(now_us);
+            if stacks == 0 || !buff.recipient.matches_target_index(target_index) {
+                continue;
+            }
+            if let Some(ratio) = buff.stat_modifiers.get(stat) {
+                let stacks = stacks as u128;
+                let added_num = ratio.numerator as u128 * stacks;
+                let added_denom = ratio.denominator as u128;
+                if entry.numerator == 0 {
+                    let g = if added_denom == 1 {
+                        1
+                    } else {
+                        gcd_u128(added_num, added_denom)
+                    };
+                    let g = if g == 0 { 1 } else { g };
+                    entry = Ratio {
+                        numerator: u64::try_from(added_num / g)
+                            .map_err(|_| DispatchError::ArithmeticOverflow)?,
+                        denominator: u64::try_from(added_denom / g)
+                            .map_err(|_| DispatchError::ArithmeticOverflow)?,
+                    };
+                } else {
+                    let new_num = (entry.numerator as u128)
+                        .checked_mul(added_denom)
+                        .and_then(|left| {
+                            added_num
+                                .checked_mul(entry.denominator as u128)
+                                .and_then(|right| left.checked_add(right))
+                        })
+                        .ok_or(DispatchError::ArithmeticOverflow)?;
+                    let new_denom = (entry.denominator as u128)
+                        .checked_mul(added_denom)
+                        .ok_or(DispatchError::ArithmeticOverflow)?;
+                    let g = if new_denom == 1 {
+                        1
+                    } else {
+                        gcd_u128(new_num, new_denom)
+                    };
+                    let g = if g == 0 { 1 } else { g };
+                    entry.numerator = u64::try_from(new_num / g)
+                        .map_err(|_| DispatchError::ArithmeticOverflow)?;
+                    entry.denominator = u64::try_from(new_denom / g)
+                        .map_err(|_| DispatchError::ArithmeticOverflow)?;
+                }
+            }
+        }
+        Ok(entry)
+    }
+
     /// Sum active stacks carrying an exact caller-defined tag on one target.
     /// The manager treats tags as opaque labels; domain policy belongs to the
     /// caller. Expired instances are excluded at the supplied simulation time.

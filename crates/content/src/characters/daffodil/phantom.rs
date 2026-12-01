@@ -418,7 +418,7 @@ pub(crate) fn finish_check(
         false
     };
     if !allow_finisher {
-        ctx.queue.retain(|event| {
+        ctx.queue.retain_raw(|_, event| {
             !matches!(
                 &event.data,
                 crate::simulation::events::GameEventData::HitDelivery {

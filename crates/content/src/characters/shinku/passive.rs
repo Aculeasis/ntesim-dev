@@ -374,7 +374,7 @@ pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<()
                         atk_rate: rate,
                         scaling_stat,
                         resource_multiplier: stacks,
-                        metadata: Box::new(metadata),
+                        metadata: std::sync::Arc::new(metadata),
                     }),
                 },
             });
@@ -568,7 +568,7 @@ pub(crate) fn on_charge_reaction(
                 damage_effect_id: "GE_Player_Shinku_ReactionAOE_Damage".into(),
                 atk_rate: rate,
                 scaling_stat,
-                metadata: Box::new(metadata.clone()),
+                metadata: std::sync::Arc::new(metadata.clone()),
             },
         });
     }

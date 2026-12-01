@@ -56,7 +56,7 @@ fn critical_parameters(
     Ok((total_crit_bonus, proposed_cr))
 }
 
-fn live_buff_stats<'a>(
+pub(in crate::simulation) fn live_buff_stats<'a>(
     state: &crate::simulation::state::GameSimulatorState,
     actor_index: usize,
     buffs: &'a ntesim_core::buffs::dispatch::BuffManager,
@@ -250,11 +250,20 @@ pub(super) fn evaluate(
     let actor_config = &request.actors[actor_index];
     let actor = &state.actors[actor_index];
     let target_count = state.targets.iter().filter(|t| t.hp_current > 0).count();
-    let owned_status_counts = crate::simulation::state::owned_status_counts(
-        speculative_buffs,
-        &state.targets,
-        actor_index,
-    );
+    let needs_owned_counts = crate::registry::reads_owned_status_counts(&actor_config.character_id);
+    let owned_status_counts_storage;
+    let owned_status_counts = if needs_owned_counts {
+        owned_status_counts_storage = crate::simulation::state::owned_status_counts(
+            speculative_buffs,
+            &state.targets,
+            actor_index,
+        );
+        &owned_status_counts_storage
+    } else {
+        static EMPTY_STATUS_COUNTS: std::collections::BTreeMap<String, usize> =
+            std::collections::BTreeMap::new();
+        &EMPTY_STATUS_COUNTS
+    };
     let target = &state.targets[target_index];
 
     let buff_stats = live_buff_stats(state, actor_index, speculative_buffs)?;
@@ -341,7 +350,7 @@ pub(super) fn evaluate(
         target_index,
         buffs: speculative_buffs,
         buff_stats: crate::runtime_api::BuffStats::new(&buff_stats),
-        owned_status_counts: &owned_status_counts,
+        owned_status_counts,
         team_has_three_elements,
     };
     modifiers = crate::registry::damage_bonus(&damage_ctx, modifiers)?;

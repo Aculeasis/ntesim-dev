@@ -304,7 +304,7 @@ fn enqueue_extra(
                 damage_effect_id: pending.metadata.packet.damage_effect_id.clone(),
                 atk_rate: pending.coefficient,
                 scaling_stat: crate::simulation::NativeScalingStat::Atk,
-                metadata: Box::new(pending.metadata.clone()),
+                metadata: std::sync::Arc::new(pending.metadata.clone()),
             },
         });
     Ok(())

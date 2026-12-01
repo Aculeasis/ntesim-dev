@@ -19,11 +19,16 @@ export type WorkerCommand =
   | { type: 'ENUMERATE_COMPOSITIONS'; payload: { variantsCsv?: string } }
   | {
       type: 'RUN_SOURCE_CHUNK';
-      payload: { compiled: unknown; start_offset: number; count: number };
+      payload: { compiled?: unknown; program_key?: string; start_offset: number; count: number };
     }
   | {
       type: 'ADD_SOURCE_OBSERVATIONS';
-      payload: { observations: unknown[]; elapsed_ms: number; snapshot?: boolean };
+      payload: {
+        observations?: unknown[];
+        observations_bin?: Uint8Array;
+        elapsed_ms: number;
+        snapshot?: boolean;
+      };
     }
   | { type: 'INVOKE'; payload: { action: string; payload: unknown } }
   | { type: 'INIT' | 'VERSION' | 'CANCEL'; payload?: unknown };
@@ -54,7 +59,7 @@ export interface RunCallbacks {
 export interface WorkerTransport {
   onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
-  postMessage(message: WorkerRequest): void;
+  postMessage(message: WorkerRequest, transfer?: Transferable[]): void;
   terminate(): void;
 }
 export interface RunTask {

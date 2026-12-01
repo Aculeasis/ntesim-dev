@@ -190,6 +190,10 @@ pub(crate) fn cooldown_override(
     }
 }
 
+pub(crate) fn reads_owned_status_counts(character_id: &str) -> bool {
+    lookup_kit(character_id).is_some_and(CharacterKit::reads_owned_status_counts)
+}
+
 pub(crate) fn preserves_cooldown(
     config: &GameActorConfig,
     ability_id: &str,

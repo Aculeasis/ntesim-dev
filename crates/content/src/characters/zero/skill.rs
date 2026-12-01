@@ -300,7 +300,7 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
                 denominator: 1,
             },
             scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            metadata: Box::new(metadata),
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     Ok(())

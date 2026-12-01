@@ -23,6 +23,19 @@ function stringifyWasmInput(value) {
   return "null";
 }
 
+const utf8Encoder = new TextEncoder();
+
+function decodeResponse(bytes, json, fnName) {
+  const parsed = json
+    ? losslessJson.parseLosslessJson(new TextDecoder().decode(bytes))
+    : wire.decodeWire(bytes);
+  if (parsed && parsed.status === "error")
+    throw new Error(
+      `ntesim wasm error (${parsed.action || fnName}): ${parsed.error}`,
+    );
+  return parsed;
+}
+
 class NtesimWasm {
   constructor(bindings) {
     this.bindings = bindings;
@@ -74,14 +87,52 @@ class NtesimWasm {
   /** Diagnostic JSON mode is for exports and paired transport benchmarks. */
   call(fnName, payload = null, json = false) {
     const bytes = this.responseBytes(fnName, payload, json);
-    const parsed = json
-      ? losslessJson.parseLosslessJson(new TextDecoder().decode(bytes))
-      : wire.decodeWire(bytes);
-    if (parsed && parsed.status === "error")
-      throw new Error(
-        `ntesim wasm error (${parsed.action || fnName}): ${parsed.error}`,
-      );
-    return parsed;
+    return decodeResponse(bytes, json, fnName);
+  }
+
+  runSourceChunkBin(payload, json = false) {
+    const encoded = utf8Encoder.encode(stringifyWasmInput(payload));
+    const framed = this.bindings.transport_bytes(
+      "run_source_chunk_bin",
+      encoded,
+      json,
+    );
+    if (framed.length >= 5 && framed[0] === 1) {
+      const metaLen = new DataView(
+        framed.buffer,
+        framed.byteOffset,
+        framed.byteLength,
+      ).getUint32(1, true);
+      const metaEnd = 5 + metaLen;
+      if (metaEnd <= framed.length) {
+        const meta = decodeResponse(
+          framed.subarray(5, metaEnd),
+          json,
+          "run_source_chunk",
+        );
+        const observations_bin = framed.slice(metaEnd);
+        return { ...meta.data, observations_bin };
+      }
+    }
+    return decodeResponse(framed, json, "run_source_chunk_bin");
+  }
+
+  addSourceObservationsBin(
+    observationsBin,
+    elapsedMs,
+    snapshot = false,
+    json = false,
+  ) {
+    const request = new Uint8Array(9 + observationsBin.byteLength);
+    new DataView(request.buffer).setFloat64(0, elapsedMs, true);
+    request[8] = snapshot ? 1 : 0;
+    request.set(observationsBin, 9);
+    const bytes = this.bindings.transport_bytes(
+      "add_source_observations_bin",
+      request,
+      json,
+    );
+    return decodeResponse(bytes, json, "add_source_observations").data;
   }
 
   version() {

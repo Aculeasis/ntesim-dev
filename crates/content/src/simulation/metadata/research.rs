@@ -1,5 +1,51 @@
 use super::native::native_unbal_value;
 use super::*;
+use std::hash::BuildHasher;
+use std::sync::{LazyLock, RwLock};
+
+type ActionPacketCoords<'a> = (&'a str, &'a str, &'a str, &'a str);
+
+struct ActionPacketCacheKey {
+    content_id: String,
+    character_id: String,
+    ability_id: String,
+    damage_effect_id: String,
+    accepted_assumptions: BTreeMap<String, String>,
+}
+
+impl ActionPacketCacheKey {
+    fn coordinates(&self) -> ActionPacketCoords<'_> {
+        (
+            &self.content_id,
+            &self.character_id,
+            &self.ability_id,
+            &self.damage_effect_id,
+        )
+    }
+}
+
+#[derive(Default)]
+struct ActionPacketCache {
+    entries: ntesim_core::FastHashMap<u64, Vec<(ActionPacketCacheKey, ActionPacketMetadata)>>,
+    count: usize,
+}
+
+impl ActionPacketCache {
+    fn get(
+        &self,
+        hash: u64,
+        coords: ActionPacketCoords<'_>,
+        assumptions: &BTreeMap<String, String>,
+    ) -> Option<&ActionPacketMetadata> {
+        self.entries.get(&hash)?.iter().find_map(|(key, value)| {
+            (key.coordinates() == coords && &key.accepted_assumptions == assumptions)
+                .then_some(value)
+        })
+    }
+}
+
+static ACTION_PACKET_CACHE: LazyLock<RwLock<ActionPacketCache>> = LazyLock::new(RwLock::default);
+const MAX_CACHED_ACTION_PACKETS: usize = 4_096;
 
 const CALLER_DECLARED_ACTION_SEMANTIC_TAGS: &[&str] = &[
     "ntesim.trigger.parry_attack",
@@ -37,6 +83,65 @@ fn accepted_declaration<'a>(
 /// Resolve a caller action and packet. Research declarations are accepted only for missing
 /// native metadata and only when the request repeats the exact hypothesis description.
 pub(crate) fn resolve_requested_action_packet(
+    content_id: &str,
+    tables: &BTreeMap<String, serde_json::Value>,
+    character_id: &str,
+    ability_id: &str,
+    damage_effect_id: &str,
+    research: Option<&crate::simulation::ResearchActionMetadata>,
+    accepted_assumptions: &BTreeMap<String, String>,
+) -> Result<ActionPacketMetadata, String> {
+    if research.is_none() && std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables()) {
+        let coords = (content_id, character_id, ability_id, damage_effect_id);
+        let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
+        if let Some(cached) = ACTION_PACKET_CACHE
+            .read()
+            .ok()
+            .and_then(|cache| cache.get(hash, coords, accepted_assumptions).cloned())
+        {
+            return Ok(cached);
+        }
+        let computed = resolve_requested_action_packet_uncached(
+            content_id,
+            tables,
+            character_id,
+            ability_id,
+            damage_effect_id,
+            research,
+            accepted_assumptions,
+        )?;
+        if let Ok(mut cache) = ACTION_PACKET_CACHE.write() {
+            if let Some(existing) = cache.get(hash, coords, accepted_assumptions) {
+                return Ok(existing.clone());
+            }
+            if cache.count < MAX_CACHED_ACTION_PACKETS {
+                cache.entries.entry(hash).or_default().push((
+                    ActionPacketCacheKey {
+                        content_id: content_id.to_owned(),
+                        character_id: character_id.to_owned(),
+                        ability_id: ability_id.to_owned(),
+                        damage_effect_id: damage_effect_id.to_owned(),
+                        accepted_assumptions: accepted_assumptions.clone(),
+                    },
+                    computed.clone(),
+                ));
+                cache.count += 1;
+            }
+        }
+        return Ok(computed);
+    }
+    resolve_requested_action_packet_uncached(
+        content_id,
+        tables,
+        character_id,
+        ability_id,
+        damage_effect_id,
+        research,
+        accepted_assumptions,
+    )
+}
+
+fn resolve_requested_action_packet_uncached(
     content_id: &str,
     tables: &BTreeMap<String, serde_json::Value>,
     character_id: &str,

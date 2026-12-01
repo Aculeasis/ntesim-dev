@@ -129,7 +129,7 @@ pub(crate) fn expire_bud(
     } else {
         ctx.state.reactions.buds.retain(|bud| bud.id != bud_id);
     }
-    ctx.queue.retain(|event| !matches!(&event.data,
+    ctx.queue.retain_raw(|_, event| !matches!(&event.data,
         GameEventData::ReactionPistil(pistil) if pistil.bud_id == bud_id && pistil.is_copy == is_copy));
     Ok(())
 }
@@ -163,6 +163,13 @@ pub(in crate::simulation) fn settle_pistil(
     }
     let target_count = ctx.state.targets.len();
     let mut charge_eligible = false;
+    let metadata = cached_reaction_metadata(
+        "ntesim.reaction.blossom",
+        DamageKind::Elemental,
+        Some(DamageElement::Nature),
+        "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE",
+        None,
+    )?;
     for target_index in 0..target_count {
         if ctx.state.targets[target_index].hp_current == 0 {
             continue;
@@ -184,12 +191,6 @@ pub(in crate::simulation) fn settle_pistil(
             .mul(intensity_factor(&snapshot)?)?
             .mul(defense)?
             .mul(resistance)?;
-        let metadata = reaction_metadata(
-            "ntesim.reaction.blossom",
-            DamageKind::Elemental,
-            Some(DamageElement::Nature),
-            "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE",
-        )?;
         let trace_data = GameEventPayload {
             target_index: Some(target_index),
             bud_id: Some(event.bud_id),
@@ -202,7 +203,7 @@ pub(in crate::simulation) fn settle_pistil(
             target_index,
             &snapshot,
             damage,
-            metadata,
+            &metadata,
             trace_data,
             false,
             None,

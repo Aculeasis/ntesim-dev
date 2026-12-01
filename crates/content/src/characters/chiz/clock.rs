@@ -106,42 +106,58 @@ fn project(
     let Some(action) = &clock.action else {
         return Ok(());
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if event.time_us <= now && !fresh {
-            continue;
-        }
-        if let GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
-            super::events::Event::Market(super::market::Event::Enter { owner, command }),
-        )) = &event.data
-            && *owner == action.owner
-            && *command == action.command
-        {
-            event.time_us = deadline(clock, action, 3_420_264)?;
-        }
-        if let GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
-            super::events::Event::Barren(anchor),
-        )) = &event.data
-            && anchor.owner == action.owner
-            && anchor.command == action.command
-        {
-            event.time_us = deadline(clock, action, anchor.progress)?;
-        }
-        if let GameEventData::HitDelivery { metadata, .. } = &event.data
-            && let Some((progress, delay)) = metadata
+    queue.update_events_in_place(
+        |event| match &event.data {
+            GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
+                super::events::Event::Market(super::market::Event::Enter { owner, command }),
+            )) => *owner == action.owner && *command == action.command,
+            GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
+                super::events::Event::Barren(anchor),
+            )) => anchor.owner == action.owner && anchor.command == action.command,
+            GameEventData::HitDelivery { metadata, .. } => metadata
                 .binding
                 .energy_group_id
                 .as_ref()
-                .and_then(|group| action.groups.get(group))
-        {
-            event.time_us = deadline(clock, action, *progress)?
-                .checked_add(*delay)
-                .ok_or("Chiz producer deadline overflow")?;
-        }
-    }
+                .is_some_and(|group| action.groups.contains_key(group)),
+            _ => false,
+        },
+        |projected, event| {
+            if projected <= now && !fresh {
+                return Ok(None);
+            }
+            if let GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
+                super::events::Event::Market(super::market::Event::Enter { owner, command }),
+            )) = &event.data
+                && *owner == action.owner
+                && *command == action.command
+            {
+                return deadline(clock, action, 3_420_264).map(Some);
+            }
+            if let GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
+                super::events::Event::Barren(anchor),
+            )) = &event.data
+                && anchor.owner == action.owner
+                && anchor.command == action.command
+            {
+                return deadline(clock, action, anchor.progress).map(Some);
+            }
+            if let GameEventData::HitDelivery { metadata, .. } = &event.data
+                && let Some((progress, delay)) = metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|group| action.groups.get(group))
+            {
+                return deadline(clock, action, *progress)?
+                    .checked_add(*delay)
+                    .map(Some)
+                    .ok_or_else(|| "Chiz producer deadline overflow".to_owned());
+            }
+            Ok(None)
+        },
+    )?;
     actor.locked_until_us = deadline(clock, action, profile::recovery(action.kind))?;
     actor.character.chiz_mut()?.normal_started_us = Some(actor.locked_until_us);
-    queue.replace(events);
     Ok(())
 }
 
@@ -251,17 +267,7 @@ pub(crate) fn start(
         .clock
         .take()
         .ok_or("Chiz ordinary clock missing")?;
-    let mut tracker = HitlagTracker::default();
-    for window in
-        clock.tracker.windows().iter().filter(|window| {
-            window.start_real_us.saturating_add(window.duration_real_us) > ctx.time_us
-        })
-    {
-        tracker
-            .add_window(window.clone())
-            .map_err(|error| format!("Chiz inherited pause: {error:?}"))?;
-    }
-    clock.tracker = tracker;
+    clock.tracker.retain_after(ctx.time_us);
     clock.connected.clear();
     clock.action = Some(Action {
         command: ctx.command_index,

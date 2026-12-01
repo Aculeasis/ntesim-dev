@@ -6,15 +6,10 @@ pub(crate) fn target_stat_modifier(
     now_us: u64,
     stat: &str,
 ) -> Result<ExactFraction, String> {
-    let stats = buffs
-        .get_stat_modifiers_for_target(&target_index.to_string(), now_us)
+    let ratio = buffs
+        .get_stat_modifier_for_target_index(target_index, now_us, stat)
         .map_err(|e| format!("target stat query failed: {e:?}"))?;
-    ExactFraction::from_ratio(
-        stats
-            .get(stat)
-            .copied()
-            .unwrap_or(crate::formula::Ratio::zero()),
-    )
+    ExactFraction::from_ratio(ratio)
 }
 
 pub(crate) fn target_defense(

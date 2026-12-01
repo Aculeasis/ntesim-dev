@@ -60,18 +60,20 @@ pub(crate) struct PlungeInputContext<'a> {
 /// recovery or spending resources. Its two-phase callback uses this barrier
 /// once, then commits in ProcCallback before these ordinary inputs resume.
 pub(crate) fn defer_current_admissions(queue: &mut BinaryHeap, now: u64) {
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if event.time_us == now
-            && matches!(
+    let _ = queue.update_events_in_place(
+        |event| {
+            matches!(
                 event.data,
                 GameEventData::ActionAdmission { .. } | GameEventData::SwitchActor { .. }
             )
-        {
-            event.priority = ntesim_core::execution::CausalPriority::Observation;
-        }
-    }
-    queue.replace(events);
+        },
+        |projected, event| {
+            if projected == now {
+                event.priority = ntesim_core::execution::CausalPriority::Observation;
+            }
+            Ok(None)
+        },
+    );
 }
 
 pub(crate) enum OwnerEntryAction {

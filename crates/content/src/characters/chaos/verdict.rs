@@ -314,7 +314,7 @@ fn launch(ctx: &mut CallbackContext<'_>, owner: usize, pending: Pending) -> Resu
                     damage_effect_id: effect.into(),
                     atk_rate,
                     scaling_stat,
-                    metadata: Box::new(metadata.clone()),
+                    metadata: std::sync::Arc::new(metadata.clone()),
                 },
             });
         }

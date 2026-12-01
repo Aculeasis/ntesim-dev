@@ -40,7 +40,7 @@ pub(crate) struct HitPacket {
     pub(crate) scaling_stat: super::NativeScalingStat,
     // A single damage packet can represent several resource grants, as with Menacing Gaze.
     pub(crate) resource_multiplier: u32,
-    pub(crate) metadata: Box<super::metadata::ActionPacketMetadata>,
+    pub(crate) metadata: std::sync::Arc<super::metadata::ActionPacketMetadata>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +66,7 @@ pub(crate) enum GameEventData {
         damage_effect_id: String,
         atk_rate: Ratio,
         scaling_stat: super::NativeScalingStat,
-        metadata: Box<super::metadata::ActionPacketMetadata>,
+        metadata: std::sync::Arc<super::metadata::ActionPacketMetadata>,
     },
     TargetUnbalance {
         command_index: usize,

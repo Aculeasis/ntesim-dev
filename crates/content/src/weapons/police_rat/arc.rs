@@ -197,7 +197,7 @@ pub(crate) fn whisker_tick(
             damage_effect_id: DAMAGE_EFFECT_ID.into(),
             atk_rate: damage_ratio,
             scaling_stat: NativeScalingStat::Atk,
-            metadata: Box::new(metadata(DAMAGE_EFFECT_ID)),
+            metadata: std::sync::Arc::new(metadata(DAMAGE_EFFECT_ID)),
         },
     });
 

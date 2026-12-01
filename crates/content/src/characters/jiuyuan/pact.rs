@@ -31,7 +31,7 @@ pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool
 pub(crate) struct Packet {
     pub(crate) ratio: Ratio,
     pub(crate) scaling: NativeScalingStat,
-    pub(crate) metadata: Box<ActionPacketMetadata>,
+    pub(crate) metadata: std::sync::Arc<ActionPacketMetadata>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -168,7 +168,7 @@ fn project(
     coordinate: u32,
 ) -> Result<Packet, String> {
     let tables = ntesim_data::skill_levels::frozen::tables();
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         tables,
         &crate::build::PacketCoefficientRequest {
             content_id: &request.content_id,
@@ -180,17 +180,15 @@ fn project(
             model_assumptions: &request.model_assumptions,
         },
     )?;
-    let mut ratio: Ratio = serde_json::from_value(projection["compiled_rate"].clone())
-        .map_err(|e| format!("Pact coefficient invalid: {e}"))?;
+    let mut ratio = coeff.rate;
     if effect == SEED && config.awakening.has_effect(2) {
         ratio.numerator = ratio
             .numerator
             .checked_mul(2)
             .ok_or("Pact A2 coefficient overflow")?;
     }
-    let scaling = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-        .map_err(|e| format!("Pact scaling invalid: {e}"))?;
-    let metadata = Box::new(if let Some(action) = action {
+    let scaling = coeff.scaling_stat;
+    let metadata = std::sync::Arc::new(if let Some(action) = action {
         crate::simulation::metadata::resolve_packet_for_action(
             &request.content_id,
             tables,
@@ -477,22 +475,17 @@ pub(crate) fn consume_bud(
     } else {
         "GA_Kuhara_Melee"
     };
-    let native = ntesim_data::native_action_metadata::resolve_ability(
+    let metadata = crate::simulation::metadata::resolve_requested_action_packet(
         &request.content_id,
         tables,
         "character:1055",
         ability_id,
-    )?;
-    let action = crate::simulation::metadata::resolve_action_metadata(&native)?;
-    let metadata = crate::simulation::metadata::resolve_packet_for_action(
-        &request.content_id,
-        tables,
-        "character:1055",
-        &action,
         BOOM,
+        None,
         &request.model_assumptions,
     )?;
-    *bud_boom.metadata = metadata;
+    let boom_meta = std::sync::Arc::make_mut(&mut bud_boom.metadata);
+    *boom_meta = metadata;
     bud_boom.ratio.numerator = bud_boom
         .ratio
         .numerator
@@ -504,9 +497,8 @@ pub(crate) fn consume_bud(
         .checked_mul(multiplier_den as u64)
         .ok_or("BudBoom ratio denominator overflow")?;
     if is_burst && awakening.has_effect(3) {
-        bud_boom.metadata.packet.unbal_value = Some(ExactFraction::new(4, 1)?);
-        bud_boom.metadata.packet.unbal_value_provenance =
-            bud_boom.metadata.packet.semantic_provenance.clone();
+        boom_meta.packet.unbal_value = Some(ExactFraction::new(4, 1)?);
+        boom_meta.packet.unbal_value_provenance = boom_meta.packet.semantic_provenance.clone();
     }
 
     let mut app = pact.application.clone();

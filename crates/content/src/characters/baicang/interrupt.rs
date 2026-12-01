@@ -26,7 +26,7 @@ fn cancelled_deliveries(
     window: Window,
 ) -> Result<std::collections::BTreeSet<u64>, String> {
     let mut cancelled = std::collections::BTreeSet::new();
-    for event in ctx.queue.iter() {
+    for (_, event) in ctx.queue.raw_iter() {
         if let GameEventData::HitDelivery {
             command_index,
             actor_index: source,
@@ -124,9 +124,8 @@ pub(crate) fn apply(
         .checked_add(u64::from(field_cancelled))
         .ok_or("Baicang field generation overflow")?;
     // Preflight all fallible projection/deadline work before changing the actor or queue.
-    let mut events = ctx.queue.drain().collect::<Vec<_>>();
-    events.retain(|event| !cancelled.contains(&event.seq));
-    ctx.queue.replace(events);
+    ctx.queue
+        .retain_raw(|_, event| !cancelled.contains(&event.seq));
     let actor = &mut ctx.state.actors[actor_index];
     if window.ability_id == "GA_Cang_Skill" {
         receipt.skill_cooldown_before_us = actor.ability_cooldowns.get("GA_Cang_Skill").copied();

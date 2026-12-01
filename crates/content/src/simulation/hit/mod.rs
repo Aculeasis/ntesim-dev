@@ -8,6 +8,7 @@ mod execute;
 mod scaling;
 
 pub(crate) use calculation::PreparedDamageBonuses;
+pub(in crate::simulation) use calculation::live_buff_stats;
 
 pub(crate) fn effective_def(
     actor_config: &crate::simulation::GameActorConfig,
@@ -31,7 +32,7 @@ struct HitDelivery {
     damage_effect_id: String,
     atk_rate: crate::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
-    metadata: crate::simulation::metadata::ActionPacketMetadata,
+    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
 }
 
 pub(super) fn settle(
@@ -41,7 +42,7 @@ pub(super) fn settle(
     damage_effect_id: String,
     atk_rate: crate::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
-    metadata: crate::simulation::metadata::ActionPacketMetadata,
+    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
 ) -> Result<(), String> {
     let delivery = HitDelivery {
         identity,

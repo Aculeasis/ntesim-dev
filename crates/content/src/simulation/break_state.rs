@@ -231,32 +231,18 @@ pub(crate) fn apply_unbalance(
 
     // Sample the outgoing multiplier at ReactionOrBreak settlement. The buff
     // service owns stacking, expiry, recipients and living-source eligibility.
-    let living_sources = state
-        .actors
+    let modifiers = super::hit::live_buff_stats(state, actor_index, &state.buffs)
+        .map_err(|error| format!("Break efficiency buff query failed: {error}"))?;
+    let break_efficiency = modifiers
         .iter()
-        .enumerate()
-        .filter_map(|(index, actor)| (actor.hp > 0).then_some(index))
-        .collect();
-    let modifiers = state
-        .buffs
-        .get_stat_modifiers_for_actor_with_living_sources(
-            actor_index,
-            state.active_actor_index,
-            state.mode_clock.relative_us(),
-            &living_sources,
-        )
-        .map_err(|error| format!("Break efficiency buff query failed: {error:?}"))?;
+        .find_map(|(key, value)| (*key == "break_efficiency").then_some(*value))
+        .unwrap_or(crate::formula::Ratio::zero());
     let multiplier = ExactFraction::from_ratio(
         request.actors[actor_index]
             .static_stats
             .break_efficiency_multiplier,
     )?
-    .add(ExactFraction::from_ratio(
-        modifiers
-            .get("break_efficiency")
-            .copied()
-            .unwrap_or(crate::formula::Ratio::zero()),
-    )?)?;
+    .add(ExactFraction::from_ratio(break_efficiency)?)?;
     let multiplier = multiplier.add(owner_efficiency_bonus)?;
     let incoming_multiplier = break_state.incoming_efficiency_multiplier.add(
         crate::runtime_api::target_stat_modifier(

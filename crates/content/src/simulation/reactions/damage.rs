@@ -41,10 +41,20 @@ pub(in crate::simulation) fn element_resistance(
         .get(element_key)
         .copied()
         .unwrap_or(target.resistance);
+    let element_tag: std::borrow::Cow<'static, str> = match element_key {
+        "COSMOS" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS".into(),
+        "NATURE" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_NATURE".into(),
+        "INCANTATION" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_INCANTATION".into(),
+        "CHAOS" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_CHAOS".into(),
+        "PSYCHE" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_PSYCHE".into(),
+        "LAKSHANA" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA".into(),
+        "MENTAL" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_MENTAL".into(),
+        other => format!("ECharacterElementType::CHARACTER_ELEMENT_TYPE_{other}").into(),
+    };
     let reduction = super::super::state::target_resistance_reduction(
         &ctx.state.buffs,
         target_index,
-        &format!("ECharacterElementType::CHARACTER_ELEMENT_TYPE_{element_key}"),
+        &element_tag,
     )?;
     resistance_factor(
         ExactFraction::from_ratio(resistance)?,
@@ -61,6 +71,87 @@ pub(in crate::simulation) fn intensity_factor(
         .add(snapshot.cycle_intensity)?
         .try_div(ExactFraction::new(600, 1)?)
         .map_err(|error| format!("Cycle Intensity zone overflow: {error:?}"))
+}
+
+struct ReactionMetadataCacheEntry {
+    effect_id: String,
+    damage_kind: DamageKind,
+    element: Option<DamageElement>,
+    damage_type_ex: String,
+    fixed_crit_rate: Option<ExactFraction>,
+    metadata: std::sync::Arc<ActionPacketMetadata>,
+}
+
+impl ReactionMetadataCacheEntry {
+    fn matches(
+        &self,
+        effect_id: &str,
+        damage_kind: DamageKind,
+        element: &Option<DamageElement>,
+        damage_type_ex: &str,
+        fixed_crit_rate: Option<ExactFraction>,
+    ) -> bool {
+        self.effect_id == effect_id
+            && self.damage_kind == damage_kind
+            && self.element == *element
+            && self.damage_type_ex == damage_type_ex
+            && self.fixed_crit_rate == fixed_crit_rate
+    }
+}
+
+static REACTION_METADATA_CACHE: std::sync::LazyLock<
+    std::sync::RwLock<Vec<ReactionMetadataCacheEntry>>,
+> = std::sync::LazyLock::new(std::sync::RwLock::default);
+
+pub(in crate::simulation) fn cached_reaction_metadata(
+    effect_id: &str,
+    damage_kind: DamageKind,
+    element: Option<DamageElement>,
+    damage_type_ex: &str,
+    fixed_crit_rate: Option<ExactFraction>,
+) -> Result<std::sync::Arc<ActionPacketMetadata>, String> {
+    if let Ok(cache) = REACTION_METADATA_CACHE.read()
+        && let Some(entry) = cache.iter().find(|entry| {
+            entry.matches(
+                effect_id,
+                damage_kind,
+                &element,
+                damage_type_ex,
+                fixed_crit_rate,
+            )
+        })
+    {
+        return Ok(entry.metadata.clone());
+    }
+    let mut meta = reaction_metadata(effect_id, damage_kind, element.clone(), damage_type_ex)?;
+    if let Some(fixed) = fixed_crit_rate {
+        meta.packet.fixed_crit_rate = Some(fixed);
+    }
+    let built = std::sync::Arc::new(meta);
+    if let Ok(mut cache) = REACTION_METADATA_CACHE.write() {
+        if let Some(existing) = cache.iter().find(|entry| {
+            entry.matches(
+                effect_id,
+                damage_kind,
+                &element,
+                damage_type_ex,
+                fixed_crit_rate,
+            )
+        }) {
+            return Ok(existing.metadata.clone());
+        }
+        if cache.len() < 64 {
+            cache.push(ReactionMetadataCacheEntry {
+                effect_id: effect_id.to_owned(),
+                damage_kind,
+                element,
+                damage_type_ex: damage_type_ex.to_owned(),
+                fixed_crit_rate,
+                metadata: built.clone(),
+            });
+        }
+    }
+    Ok(built)
 }
 
 pub(in crate::simulation) fn reaction_metadata(
@@ -144,7 +235,7 @@ pub(in crate::simulation) fn settle_damage(
     target_index: usize,
     snapshot: &ReactionSnapshot,
     non_crit_damage: ExactFraction,
-    metadata: ActionPacketMetadata,
+    metadata: &ActionPacketMetadata,
     trace_data: GameEventPayload,
     critical: bool,
     crit_sample: Option<crate::rng::Sample>,
@@ -154,6 +245,7 @@ pub(in crate::simulation) fn settle_damage(
     if target.hp_current == 0 {
         return Ok(());
     }
+    let (target_hp_current, target_hp_max) = (target.hp_current, target.hp_max);
     let crit_damage = if crit_rate.numerator == 0 {
         non_crit_damage
     } else {
@@ -164,20 +256,23 @@ pub(in crate::simulation) fn settle_damage(
     } else {
         non_crit_damage
     };
-    let effect_id = metadata.packet.damage_effect_id.clone();
-    let ability_id = metadata.action.ability_id.clone();
-    let mut assumptions = BTreeMap::from([(
-        HYPOTHESIS_ID.as_str().into(),
-        HYPOTHESIS_ID.description().into(),
-    )]);
-    if let MetadataProvenance::AcceptedModelHypothesis { id, description } =
-        &metadata.packet.provenance
-    {
-        assumptions.insert(id.clone(), description.clone());
-    }
+    let execution_model_assumption_ids =
+        if let MetadataProvenance::AcceptedModelHypothesis { id, description } =
+            &metadata.packet.provenance
+        {
+            ctx.state.record_receipt_assumption_pairs(&[
+                (HYPOTHESIS_ID.as_str(), HYPOTHESIS_ID.description()),
+                (id.as_str(), description.as_str()),
+            ])?
+        } else {
+            ctx.state.record_receipt_assumption_pairs(&[(
+                HYPOTHESIS_ID.as_str(),
+                HYPOTHESIS_ID.description(),
+            )])?
+        };
     let mut vitals = ntesim_core::state::VitalState::new(
-        target.hp_current,
-        target.hp_max,
+        target_hp_current,
+        target_hp_max,
         ntesim_core::state::ShieldOrder::OldestFirst,
     )
     .map_err(|error| format!("reaction target vitals: {error:?}"))?;
@@ -192,7 +287,7 @@ pub(in crate::simulation) fn settle_damage(
         snapshot.owner_index,
         target_index,
         snapshot.command_index,
-        &metadata,
+        metadata,
         outcome.hp_lost,
     )?;
     ctx.state.hits_settled = ctx
@@ -205,8 +300,7 @@ pub(in crate::simulation) fn settle_damage(
         .state
         .origins
         .identify(ctx.request, snapshot.command_index)?;
-    let execution_model_assumption_ids = ctx.state.record_receipt_assumptions(assumptions)?;
-    let (metadata_id, energy_group_id) = ctx.state.intern_action_packet_metadata(&metadata)?;
+    let (metadata_id, energy_group_id) = ctx.state.intern_action_packet_metadata(metadata)?;
     let parent_hit_index = ctx.hits.len();
     ctx.hits.push(GameHitReceipt {
         active_actor_index: ctx.state.active_actor_index,
@@ -221,8 +315,8 @@ pub(in crate::simulation) fn settle_damage(
         time_us: ctx.state.current_time_us,
         actor_index: snapshot.owner_index,
         target_index,
-        ability_id: ability_id.clone(),
-        damage_effect_id: effect_id.clone(),
+        ability_id: metadata.action.ability_id.clone(),
+        damage_effect_id: metadata.packet.damage_effect_id.clone(),
         scaling_stat: super::super::NativeScalingStat::Atk,
         scaling_rate: crate::formula::Ratio::zero(),
         metadata_id,

@@ -53,7 +53,7 @@ impl Source {
             cast.record_hypothesis(super::cannon::MODEL)?;
             let group = cast.schedule_native_aoe_group(super::cannon::PACKET, cast.time_us)?;
             if let Some(primary) = primary {
-                cast.queue.retain(|event| !matches!(&event.data,
+                cast.queue.retain_raw(|_, event| !matches!(&event.data,
                     crate::simulation::events::GameEventData::HitDelivery { target_index, metadata, .. }
                         if metadata.binding.energy_group_id.as_deref() == Some(group.as_str()) && *target_index != primary));
             }

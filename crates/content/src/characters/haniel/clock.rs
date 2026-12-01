@@ -183,9 +183,9 @@ pub(crate) fn stop(
         return Ok(());
     };
     if let Some(action) = clock.active.take() {
-        queue.retain(|event| {
+        queue.retain_raw(|time_us, event| {
             // A projectile that already impacted owns its same-time spawn callback.
-            let emitted = event.time_us <= now
+            let emitted = time_us <= now
                 && matches!(
                     &event.data,
                     GameEventData::Content(crate::callbacks::ContentEvent::Haniel(
@@ -255,21 +255,34 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             progress,
         );
     }
-    let mut events = ctx.queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if let GameEventData::HitDelivery { metadata, .. } = &event.data
-            && let Some(progress) = metadata
-                .binding
-                .energy_group_id
-                .as_ref()
-                .and_then(|g| groups.get(g))
-        {
-            event.time_us = start
-                .checked_add(*progress)
-                .ok_or("Haniel impact deadline overflow")?;
-        }
-    }
-    ctx.queue.replace(events);
+    ctx.queue.update_events_in_place(
+        |event| {
+            matches!(
+                &event.data,
+                GameEventData::HitDelivery { metadata, .. }
+                    if metadata
+                        .binding
+                        .energy_group_id
+                        .as_ref()
+                        .is_some_and(|g| groups.contains_key(g))
+            )
+        },
+        |_, event| {
+            if let GameEventData::HitDelivery { metadata, .. } = &event.data
+                && let Some(progress) = metadata
+                    .binding
+                    .energy_group_id
+                    .as_ref()
+                    .and_then(|g| groups.get(g))
+            {
+                return start
+                    .checked_add(*progress)
+                    .map(Some)
+                    .ok_or_else(|| "Haniel impact deadline overflow".to_owned());
+            }
+            Ok(None)
+        },
+    )?;
     ctx.actor.locked_until_us = start
         .checked_add(recovery)
         .ok_or("Haniel recovery overflow")?;

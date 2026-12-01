@@ -292,12 +292,23 @@ pub(crate) fn target_resistance_reduction(
     target_index: usize,
     element: &str,
 ) -> Result<ExactFraction, String> {
-    let key = format!("resistance_reduction:{element}");
+    const PREFIX: &[u8] = b"resistance_reduction:";
+    let mut stack = [0u8; 128];
+    let key_owned: String;
+    let key: &str = if PREFIX.len() + element.len() <= stack.len() {
+        stack[..PREFIX.len()].copy_from_slice(PREFIX);
+        stack[PREFIX.len()..PREFIX.len() + element.len()].copy_from_slice(element.as_bytes());
+        std::str::from_utf8(&stack[..PREFIX.len() + element.len()])
+            .expect("UTF-8 prefix plus UTF-8 element")
+    } else {
+        key_owned = format!("resistance_reduction:{element}");
+        &key_owned
+    };
     buffs
         .instances()
         .iter()
         .filter(|buff| buff.recipient.matches_target_index(target_index))
-        .filter_map(|buff| buff.stat_modifiers.get(&key))
+        .filter_map(|buff| buff.stat_modifiers.get(key))
         .try_fold(ExactFraction::new(0, 1)?, |sum, value| {
             sum.add(ExactFraction::from_ratio(*value)?)
         })

@@ -512,13 +512,12 @@ fn schedule_hexed_reaction_damage(
     target_index: usize,
     time_us: u64,
 ) -> Result<(), String> {
-    let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         content_id,
         ntesim_data::skill_levels::frozen::tables(),
         "GE_Player_Radio072_LingZhou_Damage",
+        model_assumptions,
     )?;
-    let mut packet =
-        crate::simulation::metadata::resolve_packet_metadata(&native, model_assumptions)?;
     packet.semantic_tags.insert("hexed_reaction".into());
     packet.semantic_provenance = Some(packet.provenance.clone());
     let provenance = packet.provenance.clone();
@@ -534,14 +533,14 @@ fn schedule_hexed_reaction_damage(
         identity_evidence: packet.source_evidence.clone(),
         provenance,
     };
-    let metadata = Box::new(crate::simulation::metadata::ActionPacketMetadata {
+    let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
         action: action_meta,
         packet,
         binding: crate::simulation::metadata::ActionPacketBinding {
             energy_group_id: None,
             kind: crate::simulation::metadata::ActionPacketBindingKind::NativeDirect,
             initiating_ability_id: "GA_Radio072_Passive_1".into(),
-            packet_ga_name: native.ga_name.clone(),
+            packet_ga_name: ga_name,
             provenance: None,
         },
     });
@@ -611,7 +610,7 @@ fn schedule_xiaozhen_pulse(
             damage_effect_id: "GE_Xiaozhen_Skill1_Damage".into(),
             atk_rate,
             scaling_stat,
-            metadata: Box::new(metadata),
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     Ok(())

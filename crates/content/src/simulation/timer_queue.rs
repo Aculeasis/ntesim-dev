@@ -352,6 +352,158 @@ impl EventQueue {
                 .map(move |event| self.projected(queue, event))
         })
     }
+    pub(crate) fn raw_iter(&self) -> impl Iterator<Item = (u64, &ScheduledGameEvent)> + '_ {
+        let now_us = self.now_us;
+        self.domains.values().flat_map(move |queue| {
+            let elapsed_us = queue.elapsed_us;
+            queue.events.iter().map(move |timed| {
+                (
+                    projected_time(now_us, elapsed_us, timed.event.time_us),
+                    &timed.event,
+                )
+            })
+        })
+    }
+    pub(crate) fn contains_seq(&self, seq: u64) -> bool {
+        self.domains
+            .values()
+            .any(|queue| queue.events.iter().any(|timed| timed.event.seq == seq))
+    }
+    pub(crate) fn mutate_by_seq(
+        &mut self,
+        seq: u64,
+        f: impl FnOnce(&mut ScheduledGameEvent) -> Result<(), String>,
+    ) -> Result<bool, String> {
+        let now_us = self.now_us;
+        let mut f = Some(f);
+        for queue in self.domains.values_mut() {
+            if !queue.events.iter().any(|timed| timed.event.seq == seq) {
+                continue;
+            }
+            let elapsed_us = queue.elapsed_us;
+            let mut vec = std::mem::take(&mut queue.events).into_vec();
+            let mut res = Ok(());
+            for timed in &mut vec {
+                if timed.event.seq == seq {
+                    let paused = now_us - elapsed_us - timed.payload_pause_offset;
+                    super::timer_policy::project_payload(&mut timed.event.data, paused);
+                    timed.event.time_us = projected_time(now_us, elapsed_us, timed.event.time_us);
+                    if let Some(func) = f.take() {
+                        res = func(&mut timed.event);
+                    }
+                    timed.event.time_us = elapsed_us
+                        .checked_add(timed.event.time_us.saturating_sub(now_us))
+                        .expect("semantic deadline is bounded by its absolute input");
+                    timed.payload_pause_offset = now_us - elapsed_us;
+                    break;
+                }
+            }
+            queue.events = BinaryHeap::from(vec);
+            self.next_head.set(None);
+            res?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+    pub(crate) fn mutate_by_seq_and_clone(
+        &mut self,
+        seq: u64,
+        f: impl FnOnce(&mut ScheduledGameEvent) -> Result<(), String>,
+        clone_needed: bool,
+    ) -> Result<Option<ScheduledGameEvent>, String> {
+        let now_us = self.now_us;
+        for queue in self.domains.values_mut() {
+            if !queue.events.iter().any(|timed| timed.event.seq == seq) {
+                continue;
+            }
+            let elapsed_us = queue.elapsed_us;
+            let mut vec = std::mem::take(&mut queue.events).into_vec();
+            let mut cloned = None;
+            let mut res = Ok(());
+            let mut f = Some(f);
+            for timed in &mut vec {
+                if timed.event.seq == seq {
+                    let paused = now_us - elapsed_us - timed.payload_pause_offset;
+                    super::timer_policy::project_payload(&mut timed.event.data, paused);
+                    timed.event.time_us = projected_time(now_us, elapsed_us, timed.event.time_us);
+                    if let Some(func) = f.take() {
+                        res = func(&mut timed.event);
+                    }
+                    if clone_needed && res.is_ok() {
+                        cloned = Some(timed.event.clone());
+                    }
+                    timed.event.time_us = elapsed_us
+                        .checked_add(timed.event.time_us.saturating_sub(now_us))
+                        .expect("semantic deadline is bounded by its absolute input");
+                    timed.payload_pause_offset = now_us - elapsed_us;
+                    break;
+                }
+            }
+            queue.events = BinaryHeap::from(vec);
+            self.next_head.set(None);
+            res?;
+            return Ok(cloned);
+        }
+        Err("target sequence missing from queue".into())
+    }
+    pub(crate) fn update_events_in_place(
+        &mut self,
+        mut matches: impl FnMut(&ScheduledGameEvent) -> bool,
+        mut updater: impl FnMut(u64, &mut ScheduledGameEvent) -> Result<Option<u64>, String>,
+    ) -> Result<(), String> {
+        let now_us = self.now_us;
+        let mut any_changed = false;
+        for queue in self.domains.values_mut() {
+            if !queue.events.iter().any(|timed| matches(&timed.event)) {
+                continue;
+            }
+            let elapsed_us = queue.elapsed_us;
+            let mut vec = std::mem::take(&mut queue.events).into_vec();
+            let mut res = Ok(());
+            for timed in &mut vec {
+                if !matches(&timed.event) {
+                    continue;
+                }
+                let paused = now_us - elapsed_us - timed.payload_pause_offset;
+                super::timer_policy::project_payload(&mut timed.event.data, paused);
+                let projected = projected_time(now_us, elapsed_us, timed.event.time_us);
+                timed.event.time_us = projected;
+                timed.payload_pause_offset = now_us - elapsed_us;
+                match updater(projected, &mut timed.event) {
+                    Ok(Some(new_abs)) => timed.event.time_us = new_abs,
+                    Ok(None) => {}
+                    Err(err) => {
+                        res = Err(err);
+                        timed.event.time_us = elapsed_us
+                            .checked_add(timed.event.time_us.saturating_sub(now_us))
+                            .expect("semantic deadline is bounded by its absolute input");
+                        break;
+                    }
+                }
+                timed.event.time_us = elapsed_us
+                    .checked_add(timed.event.time_us.saturating_sub(now_us))
+                    .expect("semantic deadline is bounded by its absolute input");
+                any_changed = true;
+            }
+            queue.events = BinaryHeap::from(vec);
+            res?;
+        }
+        if any_changed {
+            self.next_head.set(None);
+        }
+        Ok(())
+    }
+    pub(crate) fn retain_raw(&mut self, mut keep: impl FnMut(u64, &ScheduledGameEvent) -> bool) {
+        self.next_head.set(None);
+        let now = self.now_us;
+        for queue in self.domains.values_mut() {
+            let elapsed = queue.elapsed_us;
+            queue.events.retain(|timed| {
+                let time_us = projected_time(now, elapsed, timed.event.time_us);
+                keep(time_us, &timed.event)
+            });
+        }
+    }
     pub(crate) fn drain(&mut self) -> std::vec::IntoIter<ScheduledGameEvent> {
         self.next_head.set(None);
         for (&domain, queue) in &self.domains {

@@ -157,24 +157,13 @@ pub(in crate::simulation) fn on_hp_damage(
     if target_index >= ctx.state.targets.len() || ctx.state.targets[target_index].hp_current == 0 {
         return Ok(());
     }
-    let living_sources: BTreeSet<usize> = ctx
-        .state
-        .actors
-        .iter()
-        .enumerate()
-        .filter_map(|(index, actor)| (actor.hp > 0).then_some(index))
-        .collect();
-    let live_ci = ctx
-        .state
-        .buffs
-        .get_stat_modifiers_for_actor_with_living_sources(
-            actor_index,
-            ctx.state.active_actor_index,
-            ctx.state.mode_clock.relative_us(),
-            &living_sources,
-        )
+    let live_ci = crate::simulation::hit::live_buff_stats(ctx.state, actor_index, &ctx.state.buffs)
         .ok()
-        .and_then(|m| m.get("cycle_intensity").copied())
+        .and_then(|modifiers| {
+            modifiers
+                .into_iter()
+                .find_map(|(k, v)| (k == "cycle_intensity").then_some(v))
+        })
         .unwrap_or(crate::formula::Ratio::zero());
     let ci =
         ExactFraction::from_ratio(ctx.request.actors[actor_index].static_stats.cycle_intensity)?
@@ -221,9 +210,9 @@ pub(in crate::simulation) fn on_hp_damage(
         .ok_or("Hexed damage parent receipt missing")?
         .switch_origin
         .clone();
-    let execution_model_assumption_ids = ctx.state.record_receipt_assumptions([(
-        super::HYPOTHESIS_ID.as_str().into(),
-        super::HYPOTHESIS_ID.description().into(),
+    let execution_model_assumption_ids = ctx.state.record_receipt_assumption_pairs(&[(
+        super::HYPOTHESIS_ID.as_str(),
+        super::HYPOTHESIS_ID.description(),
     )])?;
     let (metadata_id, energy_group_id) = ctx.state.intern_action_packet_metadata(&metadata)?;
     ctx.hits.push(GameHitReceipt {

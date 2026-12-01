@@ -147,7 +147,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
             .map_err(|_| "coordinate exceeds usize")?
     };
 
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &ctx.request.content_id,
@@ -161,19 +161,13 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
             model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
-    let atk_rate: ntesim_core::formula::Ratio =
-        serde_json::from_value(projection["compiled_rate"].clone())
-            .map_err(|e| format!("rate error: {e}"))?;
-    let scaling_stat = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-        .map_err(|e| format!("stat error: {e}"))?;
+    let atk_rate = coeff.rate;
+    let scaling_stat = coeff.scaling_stat;
 
-    let native = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let (packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         bullet_packet,
-    )?;
-    let packet = crate::simulation::metadata::resolve_packet_metadata(
-        &native,
         &ctx.request.model_assumptions,
     )?;
     let provenance = crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
@@ -200,7 +194,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
         binding: crate::simulation::metadata::ActionPacketBinding {
             kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: "GA_Mitsuki_Melee".into(),
-            packet_ga_name: native.ga_name.clone(),
+            packet_ga_name: ga_name,
             provenance: Some(provenance),
             energy_group_id: None,
         },
@@ -226,7 +220,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
                         damage_effect_id: bullet_packet.into(),
                         atk_rate,
                         scaling_stat,
-                        metadata: Box::new(metadata.clone()),
+                        metadata: std::sync::Arc::new(metadata.clone()),
                     },
                 });
         }

@@ -91,14 +91,10 @@ pub(crate) fn damage_multiplier(
         ci.mul(ExactFraction::new(1, 5)?)?
             .div(ci.add(ExactFraction::new(180, 1)?)?)?,
     )?;
-    let target_stats = ctx
+    let bonus = ctx
         .buffs
-        .get_stat_modifiers_for_target(&ctx.target_index.to_string(), ctx.world_time_us)
+        .get_stat_modifier_for_target_index(ctx.target_index, ctx.world_time_us, BASE_BONUS_STAT)
         .map_err(|error| format!("Stain target modifier query failed: {error:?}"))?;
-    let bonus = target_stats
-        .get(BASE_BONUS_STAT)
-        .copied()
-        .unwrap_or(crate::formula::Ratio::zero());
     ExactFraction::new(6, 5)?
         .add(ExactFraction::from_ratio(bonus)?)?
         .mul(efficiency)

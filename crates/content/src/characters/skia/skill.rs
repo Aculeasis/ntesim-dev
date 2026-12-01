@@ -230,7 +230,7 @@ fn shadow_packet(
         atk_rate,
         scaling_stat,
         resource_multiplier: 1,
-        metadata: Box::new(metadata),
+        metadata: std::sync::Arc::new(metadata),
     })
 }
 

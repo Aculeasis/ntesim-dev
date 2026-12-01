@@ -92,7 +92,8 @@ pub(crate) use blossom::{BLOSSOM_PARTY_BUD_CAP, BudGeneration, PistilEvent};
 pub(super) use blossom::{create_blossom, settle_pistil};
 pub(crate) use damage::{ReactionSnapshot, element_from_key};
 pub(super) use damage::{
-    element_resistance, fraction_greater, intensity_factor, reaction_metadata, settle_damage,
+    cached_reaction_metadata, element_resistance, fraction_greater, intensity_factor,
+    reaction_metadata, settle_damage,
 };
 #[allow(unused_imports)]
 pub(crate) use hexed::STATUS_TAG as HEXED_STATUS_TAG;

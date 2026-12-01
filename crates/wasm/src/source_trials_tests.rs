@@ -268,3 +268,100 @@ fn source_report_transport_preserves_native_exports_replay_and_rejected_comparis
         .is_err()
     );
 }
+
+#[test]
+fn binary_chunk_and_program_key_match_json_aggregation_parity() {
+    let artifact = compiled("mint attack; wait(0.5);");
+
+    let chunk_json_0 = call(
+        "run_source_chunk",
+        json!({"compiled": artifact.clone(), "start_offset": 0, "count": 2}),
+    )
+    .unwrap();
+    let chunk_json_1 = call(
+        "run_source_chunk",
+        json!({"compiled": artifact.clone(), "start_offset": 2, "count": 1}),
+    )
+    .unwrap();
+    call("start_source_trials", artifact.clone()).unwrap();
+    call(
+        "add_source_observations",
+        json!({
+            "observations": chunk_json_0["observations"],
+            "elapsed_ms": 5.0,
+            "snapshot": false,
+        }),
+    )
+    .unwrap();
+    let expected_agg = call(
+        "add_source_observations",
+        json!({
+            "observations": chunk_json_1["observations"],
+            "elapsed_ms": 12.5,
+            "snapshot": true,
+        }),
+    )
+    .unwrap();
+
+    let run_bin_chunk = |req: Value| {
+        let framed =
+            super::source_trials::run_source_chunk_bin(&serde_json::to_vec(&req).unwrap(), true)
+                .unwrap();
+        assert_eq!(framed[0], 1);
+        let meta_len = u32::from_le_bytes(framed[1..5].try_into().unwrap()) as usize;
+        let meta: Value = serde_json::from_slice(&framed[5..5 + meta_len]).unwrap();
+        let obs_bin = framed[5 + meta_len..].to_vec();
+        (meta, obs_bin)
+    };
+
+    let (meta0, obs_bin0) = run_bin_chunk(json!({
+        "compiled": artifact.clone(),
+        "program_key": "run-key-1",
+        "start_offset": 0,
+        "count": 2,
+    }));
+    let (meta1, obs_bin1) = run_bin_chunk(json!({
+        "program_key": "run-key-1",
+        "start_offset": 2,
+        "count": 1,
+    }));
+    assert_eq!(
+        meta0["data"]["first_execution"],
+        chunk_json_0["first_execution"]
+    );
+    assert_eq!(meta0["data"]["samples"], chunk_json_0["samples"]);
+    assert!(meta1["data"]["first_execution"].is_null());
+    assert_eq!(meta1["data"]["samples"], chunk_json_1["samples"]);
+
+    assert!(
+        super::source_trials::run_source_chunk_bin(
+            &serde_json::to_vec(
+                &json!({"program_key": "wrong-key", "start_offset": 0, "count": 1})
+            )
+            .unwrap(),
+            true,
+        )
+        .is_err()
+    );
+    assert!(
+        super::source_trials::run_source_chunk_bin(
+            &serde_json::to_vec(&json!({"start_offset": 0, "count": 1})).unwrap(),
+            true,
+        )
+        .is_err()
+    );
+
+    call("start_source_trials", artifact).unwrap();
+    let feed_bin = |obs_bin: Vec<u8>, elapsed_ms: f64, snapshot: bool| -> Value {
+        let mut buf = Vec::with_capacity(9 + obs_bin.len());
+        buf.extend_from_slice(&elapsed_ms.to_le_bytes());
+        buf.push(u8::from(snapshot));
+        buf.extend_from_slice(&obs_bin);
+        let bytes = super::source_trials::add_source_observations_bin(&buf, true).unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    let mid = feed_bin(obs_bin0, 5.0, false);
+    assert!(mid["data"].is_null());
+    let final_resp = feed_bin(obs_bin1, 12.5, true);
+    assert_eq!(final_resp["data"], expected_agg);
+}

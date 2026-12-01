@@ -156,7 +156,7 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
                     "character:1020",
                     owner,
                 );
-                ctx.queue.retain(|event| !matches!(&event.data, GameEventData::Content(crate::callbacks::ContentEvent::Haniel(
+                ctx.queue.retain_raw(|_, event| !matches!(&event.data, GameEventData::Content(crate::callbacks::ContentEvent::Haniel(
                     Event::Ensemble { owner: source, .. })) if *source == owner));
             }
         }
@@ -182,14 +182,12 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
             let now = ctx.state.current_time_us;
             let config = &ctx.request.actors[owner];
             let bond = !super::secondary::accepted(ctx.request)
-                || ntesim_data::skill_levels::progression(
+                || ntesim_data::skill_levels::breakthrough_stage(
                     &config.character_id,
                     config.character_level,
                     config.character_max_level,
-                )?["breakthrough"]
-                    .as_u64()
-                    .unwrap_or(0)
-                    >= 4;
+                )?
+                .0 >= 4;
             let state = ctx.state.actors[owner].character.haniel_mut()?;
             let ace = state
                 .paranormal_ace_until_us

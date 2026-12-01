@@ -257,7 +257,7 @@ fn enqueue_hit_delivery(
     command_index: usize,
     cmd: &AdmittedInvocation,
     target_index: usize,
-    metadata: Box<super::metadata::ActionPacketMetadata>,
+    metadata: std::sync::Arc<super::metadata::ActionPacketMetadata>,
 ) -> Result<u64, String> {
     let hit_time_us = time_us
         .checked_add(cmd.hit_delay_us)
@@ -435,7 +435,7 @@ pub(super) fn admit_ability(
         command_index,
         &cmd,
         request.aim_target(command_index),
-        Box::new(metadata.clone()),
+        std::sync::Arc::new(metadata.clone()),
     )?;
 
     let actor_config = &request.actors[cmd.actor_idx];

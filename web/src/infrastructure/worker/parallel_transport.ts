@@ -52,6 +52,7 @@ export function sendWorkerRequest<T>(
   worker: WorkerTransport,
   command: WorkerCommand,
   wasmSource: BufferSource | string,
+  transfer?: Transferable[],
 ): Promise<T> {
   const taskId = nextRequestId--;
   const queue = ensureWorkerQueue(worker);
@@ -61,11 +62,16 @@ export function sendWorkerRequest<T>(
       reject,
     });
     try {
-      worker.postMessage({
+      const request = {
         ...command,
         id: taskId,
         wasmSource,
-      } as WorkerRequest);
+      } as WorkerRequest;
+      if (transfer && transfer.length > 0) {
+        worker.postMessage(request, transfer);
+      } else {
+        worker.postMessage(request);
+      }
     } catch (error) {
       queue.delete(taskId);
       reject(error);

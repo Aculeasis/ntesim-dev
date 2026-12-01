@@ -151,7 +151,7 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
         _ => return Err("Adler Skill requires an admitted native coordinate".into()),
     };
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &ctx.request.content_id,
@@ -165,10 +165,8 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
-    let atk_rate = serde_json::from_value(projection["compiled_rate"].clone())
-        .map_err(|error| format!("Adler Skill tick coefficient invalid: {error}"))?;
-    let scaling_stat = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-        .map_err(|error| format!("Adler Skill tick scaling stat invalid: {error}"))?;
+    let atk_rate = coeff.rate;
+    let scaling_stat = coeff.scaling_stat;
     let metadata = ctx.child_packet_metadata("GE_Player_Adler_Skill_Damage")?;
     for target_index in targets {
         ctx.actor
@@ -193,7 +191,7 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     damage_effect_id: "GE_Player_Adler_Skill_Damage".into(),
                     atk_rate,
                     scaling_stat,
-                    metadata: Box::new(metadata.clone()),
+                    metadata: std::sync::Arc::new(metadata.clone()),
                 },
             )),
         });
@@ -709,7 +707,7 @@ pub(crate) struct SkillTick {
     damage_effect_id: String,
     atk_rate: ntesim_core::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
-    metadata: Box<crate::simulation::metadata::ActionPacketMetadata>,
+    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
 }
 
 pub(crate) fn skill_tick(

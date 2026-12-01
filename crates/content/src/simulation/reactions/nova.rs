@@ -119,18 +119,19 @@ pub(in crate::simulation) fn settle(
     let damage = ExactFraction::new(base.into(), 1)?
         .mul(intensity_factor(&snapshot)?)?
         .mul(resistance)?;
-    let metadata = reaction_metadata(
+    let metadata = cached_reaction_metadata(
         "ntesim.reaction.nova",
         DamageKind::Mental,
         None,
         "EExecutionDamageTypeEX::DAMAGE_TYPE_MENTAL",
+        None,
     )?;
     settle_damage(
         ctx,
         event.target_index,
         &snapshot,
         damage,
-        metadata,
+        &metadata,
         GameEventPayload {
             target_index: Some(event.target_index),
             nova_generation: Some(event.generation),
@@ -252,7 +253,7 @@ fn settle_extension(
         event.target_index,
         &snapshot,
         effect.pending_damage,
-        metadata,
+        &metadata,
         GameEventPayload {
             target_index: Some(event.target_index),
             nova_generation: Some(event.generation),

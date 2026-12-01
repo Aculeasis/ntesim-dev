@@ -78,28 +78,28 @@ fn project(
     let Some(action) = &clock.active else {
         return Ok(());
     };
-    let mut events = queue.drain().collect::<Vec<_>>();
-    for event in &mut events {
-        if (!fresh && event.time_us <= now) || !belongs(event, action) {
-            continue;
-        }
-        let progress = action
-            .notifies
-            .get(&event.seq)
-            .copied()
-            .or_else(|| match &event.data {
-                GameEventData::HitDelivery { metadata, .. } => metadata
-                    .binding
-                    .energy_group_id
-                    .as_ref()
-                    .and_then(|g| action.groups.get(g))
-                    .copied(),
-                _ => None,
-            });
-        if let Some(progress) = progress {
-            event.time_us = due(clock, action, progress)?;
-        }
-    }
+    queue.update_events_in_place(
+        |event| belongs(event, action),
+        |projected, event| {
+            if !fresh && projected <= now {
+                return Ok(None);
+            }
+            let progress = action
+                .notifies
+                .get(&event.seq)
+                .copied()
+                .or_else(|| match &event.data {
+                    GameEventData::HitDelivery { metadata, .. } => metadata
+                        .binding
+                        .energy_group_id
+                        .as_ref()
+                        .and_then(|g| action.groups.get(g))
+                        .copied(),
+                    _ => None,
+                });
+            progress.map(|p| due(clock, action, p)).transpose()
+        },
+    )?;
     actor.locked_until_us = due(clock, action, super::profile::recovery(action.kind))?;
     let switch = match action.kind {
         Kind::Support => Some(1_015_890),
@@ -115,7 +115,6 @@ fn project(
     if matches!(action.kind, Kind::Normal(..)) {
         actor.character.zankou_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
-    queue.replace(events);
     super::modifiers::action(
         actor,
         action.owner,
@@ -135,9 +134,9 @@ pub(crate) fn start(
     ctx.record_hypothesis(super::modifiers::MODEL)?;
     let notifies = ctx
         .queue
-        .iter()
-        .filter(|e| e.seq > first_seq && matches!(e.data, GameEventData::Content(_)))
-        .map(|e| (e.seq, e.time_us - ctx.time_us))
+        .raw_iter()
+        .filter(|(_, e)| e.seq > first_seq && matches!(e.data, GameEventData::Content(_)))
+        .map(|(time_us, e)| (e.seq, time_us - ctx.time_us))
         .collect();
     let mut clock = ctx
         .actor
@@ -146,6 +145,7 @@ pub(crate) fn start(
         .clock
         .take()
         .unwrap_or_default();
+    clock.lag.retain_after(ctx.time_us);
     ctx.actor.character.zankou_mut()?.armor_pressure_halves = None;
     clock.active = Some(Action {
         command: ctx.command_index,
@@ -181,6 +181,7 @@ pub(crate) fn dodge(
         .clock
         .take()
         .unwrap_or_default();
+    clock.lag.retain_after(now);
     let back = ctx.request.dash_directions.get(&command)
         == Some(&crate::simulation::GameDashDirection::Back);
     clock.active = Some(Action {

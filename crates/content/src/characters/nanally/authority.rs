@@ -51,7 +51,7 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .ok_or("Nanally A3 deadline overflow")?;
     ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let coordinate = crate::simulation::inputs::normal_coordinate(ctx.config, "GA_Nanally_Melee")?;
-    let projection = crate::build::project_native_packet_coefficient(
+    let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
             content_id: &ctx.request.content_id,
@@ -77,11 +77,9 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
             target_index: ctx.target_index,
             ability_id: ctx.ability_id.to_owned(),
             damage_effect_id: PACKET.into(),
-            atk_rate: serde_json::from_value(projection["compiled_rate"].clone())
-                .map_err(|error| format!("Nanally A3 coefficient invalid: {error}"))?,
-            scaling_stat: serde_json::from_value(projection["compiled_scaling_stat"].clone())
-                .map_err(|error| format!("Nanally A3 scaling invalid: {error}"))?,
-            metadata: Box::new(metadata),
+            atk_rate: coeff.rate,
+            scaling_stat: coeff.scaling_stat,
+            metadata: std::sync::Arc::new(metadata),
         },
     });
     Ok(())

@@ -121,7 +121,7 @@ fn resolve_child_packet(
 
     let compute = || -> Result<ChildPacketCacheEntry, String> {
         let tables = ntesim_data::skill_levels::frozen::tables();
-        let projection = crate::build::project_native_packet_coefficient(
+        let coeff = crate::build::resolve_native_packet_coefficient(
             tables,
             &crate::build::PacketCoefficientRequest {
                 content_id,
@@ -133,11 +133,8 @@ fn resolve_child_packet(
                 model_assumptions,
             },
         )?;
-        let base_atk_rate: ntesim_core::formula::Ratio =
-            serde_json::from_value(projection["compiled_rate"].clone())
-                .map_err(|error| format!("native child coefficient invalid: {error}"))?;
-        let scaling_stat = serde_json::from_value(projection["compiled_scaling_stat"].clone())
-            .map_err(|error| format!("native child scaling stat invalid: {error}"))?;
+        let base_atk_rate = coeff.rate;
+        let scaling_stat = coeff.scaling_stat;
 
         let packet_meta = crate::simulation::metadata::resolve_packet_for_action(
             content_id,
@@ -191,18 +188,20 @@ impl CastContext<'_> {
             .time_us
             .checked_add(recovery)
             .ok_or("primary recovery overflow")?;
-        let sequence = self.queue.iter().find(|event| {
-            matches!(&event.data, GameEventData::HitDelivery { command_index, actor_index, target_index, .. }
-                if *command_index == self.command_index && *actor_index == self.actor_index && *target_index == self.target_index)
-        }).ok_or("admitted primary delivery missing")?.seq;
-        let mut events = self.queue.drain().collect::<Vec<_>>();
-        for event in &mut events {
-            if event.seq == sequence {
-                event.time_us = impact;
-                break;
-            }
-        }
-        self.queue.replace(events);
+        let sequence = self
+            .queue
+            .raw_iter()
+            .find(|(_, event)| {
+                matches!(&event.data, GameEventData::HitDelivery { command_index, actor_index, target_index, .. }
+                    if *command_index == self.command_index && *actor_index == self.actor_index && *target_index == self.target_index)
+            })
+            .ok_or("admitted primary delivery missing")?
+            .1
+            .seq;
+        self.queue.mutate_by_seq(sequence, |event| {
+            event.time_us = impact;
+            Ok(())
+        })?;
         self.hit_time_us = impact;
         self.actor.locked_until_us = ready;
         Ok(())
@@ -215,8 +214,8 @@ impl CastContext<'_> {
     ) -> Result<(), String> {
         let (sequence, rate) = self
             .queue
-            .iter()
-            .find_map(|event| match &event.data {
+            .raw_iter()
+            .find_map(|(_, event)| match &event.data {
                 GameEventData::HitDelivery {
                     command_index,
                     actor_index,
@@ -245,15 +244,12 @@ impl CastContext<'_> {
                 .try_into()
                 .map_err(|_| "primary coefficient denominator overflow")?,
         };
-        let mut events = self.queue.drain().collect::<Vec<_>>();
-        for event in &mut events {
-            if event.seq == sequence
-                && let GameEventData::HitDelivery { atk_rate, .. } = &mut event.data
-            {
+        self.queue.mutate_by_seq(sequence, |event| {
+            if let GameEventData::HitDelivery { atk_rate, .. } = &mut event.data {
                 *atk_rate = replacement;
             }
-        }
-        self.queue.replace(events);
+            Ok(())
+        })?;
         Ok(())
     }
     /// Replace the admitted primary with an owner-selected native chain packet.
@@ -264,8 +260,8 @@ impl CastContext<'_> {
     ) -> Result<(), String> {
         let old_sequence = self
             .queue
-            .iter()
-            .find_map(|event| match &event.data {
+            .raw_iter()
+            .find_map(|(_, event)| match &event.data {
                 crate::simulation::events::GameEventData::HitDelivery {
                     command_index,
                     actor_index,
@@ -284,22 +280,58 @@ impl CastContext<'_> {
                 _ => None,
             })
             .ok_or("admitted primary delivery missing")?;
-        self.schedule_native_child_packet(damage_effect_id, self.target_index, self.hit_time_us)?;
-        let replacement_sequence = *self.sequence;
-        let mut events = self.queue.drain().collect::<Vec<_>>();
-        events.retain(|event| event.seq != old_sequence);
-        let replacement = events
-            .iter_mut()
-            .find(|event| event.seq == replacement_sequence)
-            .ok_or("replacement primary delivery missing")?;
-        replacement.seq = old_sequence;
-        self.queue.replace(events);
+        let array_index = self
+            .native_array_index
+            .ok_or("native child requires an admitted native coordinate")?;
+        if self.target_index >= self.request.targets.len() {
+            return Err("native child target/time is outside the admitted scope".into());
+        }
+        let array_index_u32 = array_index
+            .try_into()
+            .map_err(|_| "native child coordinate exceeds u32")?;
+        let entry = resolve_child_packet(
+            &self.request.content_id,
+            &self.config.character_id,
+            self.action_metadata,
+            damage_effect_id,
+            array_index_u32,
+            &self.request.model_assumptions,
+        )?;
+        let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
+            action: self.action_metadata.clone(),
+            packet: entry.packet.clone(),
+            binding: entry.binding.clone(),
+        });
+        increment_sequence(self.sequence)?;
+        let new_data = crate::simulation::events::GameEventData::HitDelivery {
+            command_index: self.command_index,
+            actor_index: self.actor_index,
+            target_index: self.target_index,
+            ability_id: self.ability_id.to_owned(),
+            damage_effect_id: damage_effect_id.to_owned(),
+            atk_rate: entry.base_atk_rate,
+            scaling_stat: entry.scaling_stat,
+            metadata,
+        };
+        let hit_time_us = self.hit_time_us;
+        if !self.queue.mutate_by_seq(old_sequence, |event| {
+            event.time_us = hit_time_us;
+            event.data = new_data;
+            Ok(())
+        })? {
+            return Err("replacement primary delivery missing".into());
+        }
         Ok(())
     }
 
     pub(crate) fn cancel_primary_delivery(&mut self) -> Result<(), String> {
-        let mut events = self.queue.drain().collect::<Vec<_>>();
-        events.retain(|event| {
+        let command_idx = self.command_index;
+        let actor_idx = self.actor_index;
+        let target_idx = self.target_index;
+        let packet_id = self
+            .packet_metadata
+            .map(|packet| packet.damage_effect_id.as_str());
+        self.queue.retain_raw(|_, event| {
             !matches!(&event.data,
                 crate::simulation::events::GameEventData::HitDelivery {
                     command_index,
@@ -307,15 +339,12 @@ impl CastContext<'_> {
                     target_index,
                     damage_effect_id,
                     ..
-                } if *command_index == self.command_index
-                    && *actor_index == self.actor_index
-                    && *target_index == self.target_index
-                    && self
-                        .packet_metadata
-                        .is_some_and(|packet| packet.damage_effect_id == *damage_effect_id)
+                } if *command_index == command_idx
+                    && *actor_index == actor_idx
+                    && *target_index == target_idx
+                    && packet_id == Some(damage_effect_id.as_str())
             )
         });
-        self.queue.replace(events);
         Ok(())
     }
 
@@ -392,7 +421,7 @@ impl CastContext<'_> {
                 damage_effect_id: damage_effect_id.to_owned(),
                 atk_rate,
                 scaling_stat,
-                metadata: Box::new(metadata),
+                metadata: std::sync::Arc::new(metadata),
             },
         });
         Ok(())
@@ -512,8 +541,8 @@ impl CastContext<'_> {
     ) -> Result<String, String> {
         let sequence = self
             .queue
-            .iter()
-            .find_map(|event| match &event.data {
+            .raw_iter()
+            .find_map(|(_, event)| match &event.data {
                 GameEventData::HitDelivery {
                     command_index,
                     actor_index,
@@ -532,37 +561,46 @@ impl CastContext<'_> {
             .ok_or("native AoE primary delivery missing")?;
         increment_sequence(self.sequence)?;
         let group = self.next_packet_group()?;
-        let mut events = self.queue.drain().collect::<Vec<_>>();
-        let primary = events
-            .iter_mut()
-            .find(|event| event.seq == sequence)
-            .ok_or("native AoE primary delivery missing")?;
-        if let GameEventData::HitDelivery { metadata, .. } = &mut primary.data {
-            metadata.binding.energy_group_id = Some(group.clone());
-        }
-        let primary = primary.clone();
-        self.queue.replace(events);
         let other_targets = max_targets.saturating_sub(1);
-        for (target_index, _) in self
-            .targets
-            .iter()
-            .enumerate()
-            .filter(|(index, target)| *index != self.target_index && target.hp_current > 0)
-            .take(other_targets)
-        {
-            // Expand this packet's recipients without compiling a different
-            // coefficient from baseline tables or replacing captured metadata.
-            increment_sequence(self.sequence)?;
-            let mut recipient = primary.clone();
-            recipient.seq = *self.sequence;
-            if let GameEventData::HitDelivery {
-                target_index: target,
-                ..
-            } = &mut recipient.data
+        let has_other_targets = other_targets > 0
+            && self
+                .targets
+                .iter()
+                .enumerate()
+                .any(|(index, target)| index != self.target_index && target.hp_current > 0);
+        let primary = self.queue.mutate_by_seq_and_clone(
+            sequence,
+            |primary| {
+                if let GameEventData::HitDelivery { metadata, .. } = &mut primary.data {
+                    std::sync::Arc::make_mut(metadata).binding.energy_group_id =
+                        Some(group.clone());
+                }
+                Ok(())
+            },
+            has_other_targets,
+        )?;
+        if let Some(primary) = primary {
+            for (target_index, _) in self
+                .targets
+                .iter()
+                .enumerate()
+                .filter(|(index, target)| *index != self.target_index && target.hp_current > 0)
+                .take(other_targets)
             {
-                *target = target_index;
+                // Expand this packet's recipients without compiling a different
+                // coefficient from baseline tables or replacing captured metadata.
+                increment_sequence(self.sequence)?;
+                let mut recipient = primary.clone();
+                recipient.seq = *self.sequence;
+                if let GameEventData::HitDelivery {
+                    target_index: target,
+                    ..
+                } = &mut recipient.data
+                {
+                    *target = target_index;
+                }
+                self.queue.push(recipient);
             }
-            self.queue.push(recipient);
         }
         Ok(group)
     }

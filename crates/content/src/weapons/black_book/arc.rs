@@ -443,7 +443,7 @@ pub(crate) fn on_target_break_damage(
                 damage_effect_id: ATTACK_EFFECT_ID.into(),
                 atk_rate,
                 scaling_stat: NativeScalingStat::Atk,
-                metadata: Box::new(metadata(ATTACK_EFFECT_ID)),
+                metadata: std::sync::Arc::new(metadata(ATTACK_EFFECT_ID)),
             },
         });
     }

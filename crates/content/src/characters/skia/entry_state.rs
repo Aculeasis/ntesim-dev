@@ -43,12 +43,10 @@ pub(crate) fn before_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.skia_mut()?;
         state.gnaw_until_us = 0;
         let actor = ctx.actor_index;
-        let mut events = ctx.queue.drain().collect::<Vec<_>>();
-        events.retain(|event| {
+        ctx.queue.retain_raw(|_, event| {
             !matches!(&event.data, GameEventData::Content(
                 crate::callbacks::ContentEvent::SkiaEntryState { actor_index, .. }) if *actor_index == actor)
         });
-        ctx.queue.replace(events);
     }
     Ok(())
 }
@@ -59,11 +57,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let (recovery_us, cooldown_us, primary_us) = public_skill_timing();
-    let mut events = ctx.queue.drain().collect::<Vec<_>>();
-    let mut selected: Vec<_> = events
-        .iter()
-        .enumerate()
-        .filter_map(|(index, event)| match &event.data {
+    let mut selected: Vec<u64> = ctx
+        .queue
+        .raw_iter()
+        .filter_map(|(_, event)| match &event.data {
             GameEventData::HitDelivery {
                 command_index,
                 actor_index,
@@ -78,7 +75,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                         | "GE_Player_Skia_Skill3_Damage"
                 ) =>
             {
-                Some((event.seq, index))
+                Some(event.seq)
             }
             _ => None,
         })
@@ -87,16 +84,21 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if selected.len() != 6 {
         return Err("Skia entry state requires the six native Skill packets".into());
     }
-    for ((_, index), offset) in selected
-        .into_iter()
-        .zip([primary_us, 216_117, 296_382, 369_313, 871_421, 913_168])
-    {
-        events[index].time_us = ctx
-            .time_us
-            .checked_add(offset)
-            .ok_or("Skia Skill impact overflow")?;
-    }
-    ctx.queue.replace(events);
+    let offsets = [primary_us, 216_117, 296_382, 369_313, 871_421, 913_168];
+    let time_us = ctx.time_us;
+    ctx.queue.update_events_in_place(
+        |event| selected.contains(&event.seq),
+        |_, event| {
+            let pos = selected
+                .iter()
+                .position(|&s| s == event.seq)
+                .expect("selected matched seq");
+            time_us
+                .checked_add(offsets[pos])
+                .map(Some)
+                .ok_or_else(|| "Skia Skill impact overflow".to_owned())
+        },
+    )?;
     ctx.actor.locked_until_us = ctx
         .time_us
         .checked_add(recovery_us)

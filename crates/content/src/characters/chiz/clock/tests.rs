@@ -48,7 +48,7 @@ fn reached_normal4_actor_survives_montage_exit_but_not_later_source_death() {
                     damage_effect_id: "GE_Player_Chiichan073_Melee4_Damage".into(),
                     atk_rate: Ratio::one(),
                     scaling_stat: NativeScalingStat::Atk,
-                    metadata: Box::new(metadata),
+                    metadata: std::sync::Arc::new(metadata),
                 },
             });
         }
