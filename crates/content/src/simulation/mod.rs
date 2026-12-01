@@ -40,8 +40,9 @@ mod support;
 mod talents;
 mod timeline;
 pub use model::{
-    ActiveBuffRef, BuffTimelineDiff, GameActorStateDelta, GameBuffCatalogEntry, GameHealingReceipt,
-    GameStaminaState, GameStateBoundary, GameStateFrame, GameTimerDefinition, GameTimerRef,
+    ActiveBuffRef, BuffTimelineDiff, GameActorStateDelta, GameBuffCatalogEntry, GameCyclePool,
+    GameHealingReceipt, GameStaminaState, GameStateBoundary, GameStateFrame, GameTimerDefinition,
+    GameTimerRef,
 };
 pub(crate) use talents::project as project_talent_inputs;
 pub(crate) use talents::qte_coordinate;

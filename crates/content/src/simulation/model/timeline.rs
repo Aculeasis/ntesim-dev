@@ -411,6 +411,9 @@ pub struct GameStateFrame {
     pub active_actor_index: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actors: Vec<GameActorStateDelta>,
+    /// Per-slot Cycle pools at the initial boundary, including untouched pools.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub initial_cycle: Vec<GameCyclePool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<GameTargetStateSummary>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -426,6 +429,12 @@ pub struct GameStateFrame {
     pub hits_end: usize,
     pub healing_end: usize,
     pub trace_end: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameCyclePool {
+    pub current: u64,
+    pub capacity: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

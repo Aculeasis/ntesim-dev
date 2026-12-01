@@ -60,7 +60,8 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
       <div className="replay-arena">
         <div className="replay-actors">
           {s.actors.map((a, i) => {
-            const c = CATALOG.characters.find((c) => c.id === a.character_id),
+            const { cycle } = a,
+              c = CATALOG.characters.find((c) => c.id === a.character_id),
               recent = m.events
                 .slice(0, s.count)
                 .filter((e) => e.owner === a.slot && e.hit && s.time - e.time < 650000),
@@ -101,6 +102,24 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
                   </div>
                   <div className="energy-track">
                     <i style={{ width: `${a.capacity ? (a.energy / a.capacity) * 100 : 0}%` }} />
+                  </div>
+                  <div className="replay-cycle">
+                    <span>Cycle</span>
+                    <div
+                      className="energy-track"
+                      role={cycle ? 'meter' : undefined}
+                      aria-label={cycle ? 'Cycle' : undefined}
+                      aria-valuemin={cycle ? 0 : undefined}
+                      aria-valuemax={cycle?.capacity}
+                      aria-valuenow={cycle?.current}
+                    >
+                      <i
+                        style={{
+                          transform: `scaleX(${cycle ? cycle.current / cycle.capacity : 0})`,
+                        }}
+                      />
+                    </div>
+                    <b>{cycle ? `${cycle.current} / ${cycle.capacity}` : '—'}</b>
                   </div>
                   <span className="replay-actor-damage">
                     {format(a.damage, 2)} damage · {a.hits} hits

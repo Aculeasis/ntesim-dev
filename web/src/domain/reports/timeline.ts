@@ -156,6 +156,22 @@ export function validateStateTimeline(report: ScenarioReport) {
     last.trace_end !== report.trace.length
   )
     throw new Error('State timeline does not reconcile native boundary states or receipts.');
+  if (
+    first.initial_cycle !== undefined &&
+    (!Array.isArray(first.initial_cycle) ||
+      first.initial_cycle.length !== nActors ||
+      initialActors.some((actor, slot) => {
+        const pool = first.initial_cycle?.[slot];
+        if (!pool) return true;
+        const current = assertTimelineInt(pool.current, 'initial Cycle');
+        const capacity = assertTimelineInt(pool.capacity, 'Cycle capacity', 1);
+        return (
+          current > capacity ||
+          (actor.cycle && (actor.cycle.current !== current || actor.cycle.capacity !== capacity))
+        );
+      }))
+  )
+    throw new Error('State timeline contains invalid initial Cycle pools.');
   validateUniqueBuffs(first.buffs, catalog, nActors);
   validateUniqueBuffs(last.buffs, catalog, nActors);
 
@@ -171,6 +187,8 @@ export function validateStateTimeline(report: ScenarioReport) {
 
   for (let idx = 0; idx < frames.length; idx++) {
     const frame = frames[idx];
+    if (idx !== 0 && frame.initial_cycle !== undefined)
+      throw new Error('Initial Cycle pools belong to the initial state frame.');
     if (frame.timers !== undefined && frame.timers !== null) {
       if (!Array.isArray(frame.timers)) throw new Error('Invalid native timer state.');
       let previous = -1;

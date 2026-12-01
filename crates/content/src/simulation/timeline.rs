@@ -1,4 +1,4 @@
-use super::model::GameTargetStatusSummary;
+use super::model::{GameCyclePool, GameTargetStatusSummary};
 use super::state::GameSimulatorState;
 use super::{
     ActiveBuffRef, BuffTimelineDiff, ExactFraction, GameActorStateDelta, GameActorStateSummary,
@@ -190,6 +190,18 @@ impl Recorder {
             GameStateBoundary::Initial | GameStateBoundary::Final
         ) || self.frames.is_empty()
         {
+            let initial_cycle = if matches!(boundary, GameStateBoundary::Initial) {
+                state
+                    .actors
+                    .iter()
+                    .map(|actor| GameCyclePool {
+                        current: actor.cycle.current(),
+                        capacity: actor.cycle.capacity(),
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let frame = GameStateFrame {
                 time_us: state.current_time_us,
                 boundary,
@@ -198,6 +210,7 @@ impl Recorder {
                     .iter()
                     .map(GameActorStateDelta::from_summary)
                     .collect(),
+                initial_cycle,
                 targets: targets.clone(),
                 buffs: Some(buffs.clone()),
                 buff_diff: None,
@@ -264,6 +277,7 @@ impl Recorder {
             boundary,
             active_actor_index: state.active_actor_index,
             actors: actor_deltas,
+            initial_cycle: Vec::new(),
             targets: target_deltas,
             buffs: None,
             buff_diff,
@@ -634,6 +648,22 @@ impl super::GameScenarioReport {
         {
             return Err("state timeline does not reconcile native boundary states/receipts".into());
         }
+        if !first.initial_cycle.is_empty()
+            && (first.initial_cycle.len() != n_actors
+                || first
+                    .initial_cycle
+                    .iter()
+                    .zip(&initial_actors)
+                    .any(|(pool, actor)| {
+                        pool.capacity == 0
+                            || pool.current > pool.capacity
+                            || actor.cycle.as_ref().is_some_and(|cycle| {
+                                pool.current != cycle.current || pool.capacity != cycle.capacity
+                            })
+                    }))
+        {
+            return Err("state timeline contains invalid initial Cycle pools".into());
+        }
         validate_unique_buff_ids(initial_buffs)?;
         for buff in initial_buffs {
             validate_buff_ref(buff, &self.buff_catalog, n_actors)?;
@@ -821,6 +851,7 @@ impl super::GameScenarioReport {
                 || frame.active_actor_index >= n_actors
                 || frame.actors.iter().any(|a| a.slot >= n_actors)
                 || frame.targets.iter().any(|t| t.target_index >= n_targets)
+                || (idx != 0 && !frame.initial_cycle.is_empty())
             {
                 return Err("state timeline order/identity/receipt prefix is invalid".into());
             }

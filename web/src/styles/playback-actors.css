@@ -100,7 +100,8 @@
   color: var(--muted);
 }
 
-.energy-heading b {
+.energy-heading b,
+.replay-cycle b {
   color: #e8ddf3;
   font-weight: normal;
 }
@@ -117,6 +118,30 @@
   height: 100%;
   background: var(--actor);
   transition: width 0.1s;
+}
+
+.replay-cycle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font: 10px var(--mono);
+  color: var(--muted);
+}
+
+.replay-cycle b {
+  min-width: 9ch;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.replay-cycle .energy-track {
+  height: 4px;
+}
+
+.replay-cycle .energy-track i {
+  background: color-mix(in oklab, var(--actor) 65%, white);
+  transform-origin: left center;
 }
 
 .replay-actor-damage {

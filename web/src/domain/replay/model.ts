@@ -71,6 +71,7 @@ export function createReplay(
       character_id: a.character_id,
       energy: a.energy,
       capacity: a.energy_capacity,
+      cycle: a.cycle ?? initial.initial_cycle?.[a.slot],
       damage: 0,
       hits: 0,
       spent: a.spent_energy,

@@ -68,6 +68,7 @@ export interface StateFrame {
   boundary: { kind: 'initial' | 'final' } | { kind: 'event'; ordinal: number };
   active_actor_index: number;
   actors?: ActorStateDelta[];
+  initial_cycle?: { current: number; capacity: number }[];
   targets?: ScenarioReport['final_target_states'];
   buffs?: ActiveBuffRef[] | null;
   buff_diff?: BuffTimelineDiff | null;

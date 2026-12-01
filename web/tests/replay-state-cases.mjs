@@ -1,6 +1,49 @@
 import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { applyActorDelta } from '../src/domain/reports/timeline-fold.ts';
+import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
+
+export function checkReplayCycle(wasm, compileNte) {
+  const { request } = compileNte(`options iteration=1 duration=6 crit=fixed;
+    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=37;
+    zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    target hp=100000000 def=0 resist%=0; active zero; wait(1);`);
+  request.actions = [
+    { kind: 'switch_actor', timestamp_us: 1000000, target_actor_index: 1, cooldown_us: 0 },
+    { kind: 'set_cycle_energy', timestamp_us: 2500000, actor_index: 1, energy: 73 },
+  ];
+  const report = wasm.simulateGame(request);
+  assert.ok(report.execution_completed, report.halt_diagnostic);
+  const model = createReplay(request, report);
+  const balances = (time) => model.stateAt(time).actors.map((actor) => actor.cycle.current);
+  assert.deepEqual(balances(999999), [100, 37, 100, 0]);
+  assert.equal(balances(1000000)[0], 0);
+  assert.equal(balances(2500000)[1], 73);
+  assert.deepEqual(balances(0), [100, 37, 100, 0]);
+
+  const noop = () => {};
+  const markup = renderToStaticMarkup(
+    createElement(ReplayStage, {
+      playback: {
+        model,
+        state: model.stateAt(0),
+        playing: false,
+        speed: 1,
+        setSpeed: noop,
+        seek: noop,
+        step: noop,
+        toggle: noop,
+      },
+    }),
+  );
+  assert.equal((markup.match(/role="meter" aria-label="Cycle"/g) ?? []).length, 4);
+  assert.match(markup, /aria-valuemax="100" aria-valuenow="37"/);
+  assert.match(markup, /transform:scaleX\(0\.37\)/);
+}
 
 export function checkReplayStateValidation(request, report) {
   assert.ok((report.buff_catalog?.length ?? 0) > 0);

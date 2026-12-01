@@ -633,6 +633,7 @@ fn make_frame(
         boundary,
         active_actor_index: active_actor,
         actors,
+        initial_cycle: vec![],
         targets: vec![],
         buffs: None,
         buff_diff: None,
