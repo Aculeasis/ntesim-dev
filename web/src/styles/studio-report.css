@@ -24,14 +24,6 @@
   margin: 0;
 }
 
-.editor-actions:not([data-view='config']) {
-  position: static;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0;
-  flex-shrink: 0;
-}
-
 .result-team {
   margin-bottom: 8px;
 }

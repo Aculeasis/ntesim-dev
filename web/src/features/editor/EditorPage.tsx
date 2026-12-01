@@ -29,33 +29,26 @@ export function EditorPage({
   };
   return (
     <>
-      <div className="section-title">
-        <span>Team</span>
-      </div>
       <div className="team-grid" id="team-cards" aria-live="polite">
         {c.party && (
           <TeamCards party={c.party} onNavigate={(loc) => editorRef.current?.reveal(loc)} />
         )}
       </div>
-      <div className="section-title">
-        <span>Name Search</span>
-      </div>
-      <div className="name-search">
-        {[
-          ['characters', '♧ Characters'],
-          ['weapons', '⚔ Weapons'],
-          ['cartridges', '◇ Cartridges'],
-          ['targets', '♙ Targets'],
-          ['actions', '♧ Actions'],
-          ['stats', '▥ Stats'],
-        ].map(([category, label]) => (
-          <button key={category} data-search={category} onClick={() => onSearch(category)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="section-title">
-        <span>Action List</span>
+      <div className="search-panel">
+        <div className="name-search" role="group" aria-label="Name search">
+          {[
+            ['characters', '♧ Characters'],
+            ['weapons', '⚔ Weapons'],
+            ['cartridges', '◇ Cartridges'],
+            ['targets', '♙ Targets'],
+            ['actions', '♧ Actions'],
+            ['stats', '▥ Stats'],
+          ].map(([category, label]) => (
+            <button key={category} data-search={category} onClick={() => onSearch(category)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="editor-toolbar">
         <span id="save-status">
@@ -91,7 +84,7 @@ export function EditorPage({
         </button>
       </div>
       <CodeEditor ref={editorRef} source={c.source} onChange={c.setSource} editor={editor} />
-      <div className="editor-status">
+      <div className="editor-status editor-status-footer">
         <span id="syntax-status" role="status">
           {c.compiled
             ? `✓ ${c.compiled.request.actors.length} characters · ${c.compiled.trials} iterations`

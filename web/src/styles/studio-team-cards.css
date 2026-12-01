@@ -7,6 +7,8 @@
 .character-card {
   position: relative;
   border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
   padding: 9px;
   background: #302933;
   min-width: 0;

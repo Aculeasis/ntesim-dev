@@ -251,21 +251,3 @@ main {
   padding: 0;
   color: var(--accent);
 }
-
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: bold;
-  font-size: 18px;
-  margin: 22px 0 20px;
-  scroll-margin-top: 16px;
-}
-
-.section-title:before,
-.section-title:after {
-  content: '';
-  height: 1px;
-  background: var(--border);
-  flex: 1;
-}

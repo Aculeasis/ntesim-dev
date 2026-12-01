@@ -1,3 +1,11 @@
+.search-panel {
+  margin: 8px 0;
+  padding: 7px;
+  background: #302a33;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
 .name-search {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -6,6 +14,7 @@
 
 .name-search button {
   border: 0;
+  border-radius: 4px;
   font-weight: bold;
   font-size: 16px;
   padding: 12px;
@@ -42,6 +51,7 @@
   overflow: hidden;
   background: #1d1f21;
   border: 1px solid #3d3545;
+  border-radius: 5px 5px 0 0;
 }
 
 .editor-shell pre,
@@ -172,6 +182,10 @@
   background: #302c34;
   color: var(--muted);
   font: 11px var(--mono);
+}
+
+.editor-status-footer {
+  border-radius: 0 0 5px 5px;
 }
 
 #diagnostics {

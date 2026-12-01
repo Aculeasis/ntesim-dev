@@ -22,17 +22,20 @@ import { useSharedScenario } from './useSharedScenario';
 export function App() {
   const config = useConfig(),
     run = useSimulation(),
-    editor = useRef<EditorHandle>(null);
+    editor = useRef<EditorHandle>(null),
+    actionsHeader = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>('config'),
     [dialog, setDialog] = useState<StudioDialog>(null),
     [toolsPlacement, setToolsPlacement] = useState<'bottom' | 'top'>('bottom'),
-    [sampling, setSampling] = useState(false);
+    [sampling, setSampling] = useState(false),
+    [floatingActions, setFloatingActions] = useState(false);
   const [teamFilters, setTeamFilters] = useState(emptyTeamFilters);
   const share = useShareCopy();
   const available = !!run.result,
     busy = run.status === 'running' || sampling;
   const show = (view: View) => {
     setView(view);
+    setFloatingActions(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const sharedScenario = useSharedScenario(config, busy, () => {
@@ -66,6 +69,19 @@ export function App() {
     document.addEventListener('keydown', handle);
     return () => document.removeEventListener('keydown', handle);
   }, [start]);
+  useEffect(() => {
+    // Keep the actions in the header until it scrolls away, then float them.
+    const header = actionsHeader.current;
+    if (!header || view !== 'config') {
+      setFloatingActions(false);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) =>
+      setFloatingActions(!entry.isIntersecting),
+    );
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [view]);
   const exportFile = (file: ExportFile) => setDialog({ kind: 'export', file });
   return (
     <>
@@ -90,7 +106,7 @@ export function App() {
             Team list
           </button>
         </div>
-        <div className="view-header">
+        <div className="view-header" ref={actionsHeader}>
           <div className="view-header-title">
             <div className="view-heading">
               <h1 id="view-title">
@@ -112,7 +128,7 @@ export function App() {
               </button>
             </p>
           </div>
-          <div className="editor-actions" data-view={view}>
+          <div className="editor-actions" data-floating={view === 'config' && floatingActions}>
             <button
               id="settings-btn"
               disabled={!config.options}
