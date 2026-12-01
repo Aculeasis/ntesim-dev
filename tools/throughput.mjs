@@ -55,7 +55,6 @@ if (mode === "chunks") {
   const chunkSize = Number(chunkText);
   const records = [],
     adapters = [];
-  let nextId = 0;
   const createWorker = (workerId) => {
     const worker = new Worker(
       new URL("./throughput_worker.mjs", import.meta.url),
@@ -76,9 +75,9 @@ if (mode === "chunks") {
       worker,
       measurements: [],
       pending: new Map(),
-      postMessage(message) {
+      postMessage(message, transfer) {
         const start = performance.now();
-        worker.postMessage(message);
+        worker.postMessage(message, transfer);
         adapter.pending.set(message.id, start);
         records.push({
           worker: workerId,
@@ -119,8 +118,8 @@ if (mode === "chunks") {
     createWorker(index),
   );
   const aggregator = dedicatedAggregator ?? computes[0];
-  const request = (worker, command) =>
-    sendWorkerRequest(worker, command, bytes, ++nextId);
+  const request = (worker, command, transfer) =>
+    sendWorkerRequest(worker, command, bytes, transfer);
   const invoke = async (worker, action, payload) =>
     (await request(worker, { type: "INVOKE", payload: { action, payload } }))
       .data;
@@ -152,8 +151,7 @@ if (mode === "chunks") {
     );
     const warmup_ms = performance.now() - warmupStart;
     const executionStart = performance.now();
-    const samples = [],
-      observations = [];
+    const chunks = [];
     let offset = 0;
     await Promise.all(
       computes.map(async (worker) => {
@@ -167,21 +165,48 @@ if (mode === "chunks") {
           });
           if (chunk.failure || chunk.samples.length !== size)
             throw new Error("failed or incomplete chunk");
-          samples.push(...chunk.samples);
-          observations.push(...chunk.observations);
+          if (!(chunk.observations_bin instanceof Uint8Array))
+            throw new Error("Worker returned no binary observations");
+          chunks.push({
+            start_offset: current,
+            count: size,
+            samples: chunk.samples,
+            observations_bin: chunk.observations_bin,
+          });
         }
       }),
     );
     const execution_ms = performance.now() - executionStart;
     // Scheduling may finish out of order; statistics commit in authored order.
-    samples.sort((a, b) => a.seed - b.seed);
-    observations.sort((a, b) => a.sample.seed - b.sample.seed);
+    chunks.sort((a, b) => a.start_offset - b.start_offset);
+    const samples = chunks.flatMap((chunk) => chunk.samples);
+    // Archive the bytes before their buffers are detached by the transfer.
+    const archiveStart = performance.now();
+    const observation_chunks = chunks.map(
+      ({ start_offset, count, observations_bin }) => ({
+        start_offset,
+        count,
+        bytes_base64: Buffer.from(
+          observations_bin.buffer,
+          observations_bin.byteOffset,
+          observations_bin.byteLength,
+        ).toString("base64"),
+      }),
+    );
+    const observation_archive_ms = performance.now() - archiveStart;
     const aggregateStart = performance.now();
-    await invoke(aggregator, "add_source_observations", {
-      observations,
-      elapsed_ms: 0,
-      snapshot: false,
-    });
+    await Promise.all(
+      chunks.map(({ observations_bin }) =>
+        request(
+          aggregator,
+          {
+            type: "ADD_SOURCE_OBSERVATIONS",
+            payload: { observations_bin, elapsed_ms: 0, snapshot: false },
+          },
+          [observations_bin.buffer],
+        ),
+      ),
+    );
     const aggregate = await invoke(aggregator, "snapshot_source_trials", 0);
     result = {
       engine_source_sha256: compiled.engine_source_sha256,
@@ -192,9 +217,10 @@ if (mode === "chunks") {
       warmup_ms,
       execution_ms,
       aggregate_ms: performance.now() - aggregateStart,
+      observation_archive_ms,
       wall_ms: performance.now() - started,
       samples,
-      observations,
+      observation_chunks,
       aggregate,
       records,
       memory: process.memoryUsage(),

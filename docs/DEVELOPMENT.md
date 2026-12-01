@@ -228,6 +228,13 @@ one compute Worker. The single-Worker production path uses the session API.
 Keep these distinct when comparing scaling. All processes/threads share the
 normal four-logical-CPU cap; run only one measurement or validator at a time.
 
+After the compute phase, `chunks` transfers binary observation blocks to the
+aggregator in authored offset order and takes the final Rust snapshot.
+The raw repetition keeps those blocks in `observation_chunks`, with each
+block's `start_offset`, `count` and `bytes_base64`. The cost of encoding
+the raw blocks is recorded in `observation_archive_ms` outside
+`execution_ms` and `aggregate_ms`.
+
 Native `--diagnostics --build` enables phase/count and allocation measurements
 through a non-default development feature. Compare headline timings without
 that flag. `--oracle` separately retains detailed per-seed mechanics hashes and
@@ -243,7 +250,9 @@ The driver verifies every archived file, binds the manifest hash, and checks
 the executed engine identity. This development-only boundary cannot build or
 select diagnostics/profiling artifacts; current application import contracts
 are unchanged. Preserve old receipts and create new output directories for
-reruns rather than changing the historical policy labels.
+reruns rather than changing the historical policy labels. Running `chunks`
+against a reference requires WASM bindings that support the binary
+observation protocol.
 
 `--profile profiling --build` inherits release optimization, thin LTO, one
 codegen unit and abort behavior while retaining symbols. Native outputs go to
