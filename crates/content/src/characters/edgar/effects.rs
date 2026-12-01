@@ -15,14 +15,11 @@ pub(super) fn unlocked(
     config: &crate::simulation::GameActorConfig,
     breakthrough: u64,
 ) -> Result<bool, String> {
-    Ok(ntesim_data::skill_levels::progression(
+    Ok(u64::from(ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?["breakthrough"]
-        .as_u64()
-        .unwrap_or(0)
-        >= breakthrough)
+    )?) >= breakthrough)
 }
 pub(crate) fn observe_support(
     request: &GameScenarioRequest,

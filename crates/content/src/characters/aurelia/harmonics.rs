@@ -26,16 +26,12 @@ pub(crate) fn schedule_harmonics_if_eligible(
 
     let config = &request.actors[actor_index];
 
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
     )?;
-    if progression["breakthrough"]
-        .as_u64()
-        .ok_or("Aurelia breakthrough missing")?
-        < 2
-    {
+    if breakthrough < 2 {
         return Ok(());
     }
 

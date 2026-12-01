@@ -256,13 +256,11 @@ pub(crate) fn on_field_entry(
     if actor_config.character_id != "character:1019" || !passive2_accepted(ctx.request) {
         return Ok(());
     }
-    let breakthrough = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &actor_config.character_id,
         actor_config.character_level,
         actor_config.character_max_level,
     )
-    .ok()
-    .and_then(|p| p["breakthrough"].as_u64())
     .unwrap_or(0);
 
     if breakthrough >= 4 {

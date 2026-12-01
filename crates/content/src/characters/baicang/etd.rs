@@ -14,14 +14,12 @@ fn accepted(request: &GameScenarioRequest) -> bool {
 }
 
 pub(super) fn has_passive(config: &crate::simulation::GameActorConfig) -> bool {
-    ntesim_data::skill_levels::progression(
+    ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
     )
-    .ok()
-    .and_then(|value| value["breakthrough"].as_u64())
-    .is_some_and(|level| level >= 4)
+    .is_ok_and(|level| level >= 4)
 }
 
 pub(crate) fn entry_action(

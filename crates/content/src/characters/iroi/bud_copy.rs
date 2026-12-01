@@ -18,13 +18,11 @@ pub(crate) fn iroi_has_b2(request: &crate::simulation::GameScenarioRequest) -> O
     }
     for (index, actor_config) in request.actors.iter().enumerate() {
         if actor_config.character_id == "character:1075" {
-            let breakthrough = ntesim_data::skill_levels::progression(
+            let breakthrough = ntesim_data::skill_levels::breakthrough(
                 &actor_config.character_id,
                 actor_config.character_level,
                 actor_config.character_max_level,
             )
-            .ok()
-            .and_then(|p| p["breakthrough"].as_u64())
             .unwrap_or(0);
             if breakthrough >= 2 {
                 return Some(index);

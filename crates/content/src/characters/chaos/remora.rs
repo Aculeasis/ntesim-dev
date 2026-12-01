@@ -21,15 +21,12 @@ fn eligible(config: &GameActorConfig, hp: u64) -> Result<bool, String> {
     if config.character_id != "character:1071" || hp == 0 {
         return Ok(false);
     }
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
     )?;
-    Ok(progression["breakthrough"]
-        .as_u64()
-        .ok_or("Chaos breakthrough missing")?
-        >= 2)
+    Ok(breakthrough >= 2)
 }
 pub(crate) fn validate(
     request: &GameScenarioRequest,

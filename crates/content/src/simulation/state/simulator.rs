@@ -349,7 +349,9 @@ impl GameSimulatorState {
                 ids.push(id);
             }
         }
-        ids.sort();
+        if !ids.is_sorted() {
+            ids.sort();
+        }
         Ok(ids)
     }
 

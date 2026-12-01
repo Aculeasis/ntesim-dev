@@ -3,22 +3,16 @@ use crate::simulation::ExactFraction;
 pub(super) fn warrant_bonus(
     config: &crate::simulation::GameActorConfig,
 ) -> Result<ExactFraction, String> {
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
     )?;
-    Ok(
-        if progression["breakthrough"]
-            .as_u64()
-            .ok_or("Chaos breakthrough missing")?
-            >= 4
-        {
-            PARAMETERS.b4_warrant_damage_bonus
-        } else {
-            PARAMETERS.warrant_damage_bonus
-        },
-    )
+    Ok(if breakthrough >= 4 {
+        PARAMETERS.b4_warrant_damage_bonus
+    } else {
+        PARAMETERS.warrant_damage_bonus
+    })
 }
 
 pub(super) struct Parameters {

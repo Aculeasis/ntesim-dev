@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::metadata::{AssumptionDeps, TrackedAssumptions};
 use crate::simulation::{NativeScalingStat, ResearchActionMetadata};
 use std::hash::BuildHasher;
 use std::sync::{Arc, LazyLock, RwLock};
@@ -26,7 +27,7 @@ struct CoeffCacheKey {
     ability_id: String,
     damage_effect_id: String,
     array_index: u32,
-    model_assumptions: BTreeMap<String, String>,
+    assumptions: AssumptionDeps,
 }
 
 impl CoeffCacheKey {
@@ -42,7 +43,7 @@ impl CoeffCacheKey {
 }
 
 struct CoeffCacheEntry {
-    value: Value,
+    value: Option<Value>,
     resolved: ResolvedPacketCoefficient,
 }
 
@@ -58,9 +59,10 @@ impl CoeffCache {
         hash: u64,
         coords: (&str, &str, &str, &str, u32),
         assumptions: &BTreeMap<String, String>,
-    ) -> Option<&Arc<CoeffCacheEntry>> {
+    ) -> Option<(&Arc<CoeffCacheEntry>, &AssumptionDeps)> {
         self.entries.get(&hash)?.iter().find_map(|(k, v)| {
-            (k.coords() == coords && &k.model_assumptions == assumptions).then_some(v)
+            (k.coords() == coords && k.assumptions.matches(assumptions))
+                .then_some((v, &k.assumptions))
         })
     }
 }
@@ -103,20 +105,36 @@ pub(crate) fn project_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
 ) -> Result<Value, String> {
-    Ok(resolve_or_compile_packet_coefficient(tables, projection)?.0)
+    let mut tracked = TrackedAssumptions::new(projection.model_assumptions);
+    Ok(
+        resolve_or_compile_packet_coefficient(tables, projection, true, &mut tracked)?
+            .0
+            .expect("projection builds native packet coefficient value"),
+    )
 }
 
 pub(crate) fn resolve_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
 ) -> Result<ResolvedPacketCoefficient, String> {
-    Ok(resolve_or_compile_packet_coefficient(tables, projection)?.1)
+    let mut tracked = TrackedAssumptions::new(projection.model_assumptions);
+    resolve_native_packet_coefficient_tracked(tables, projection, &mut tracked)
+}
+
+pub(crate) fn resolve_native_packet_coefficient_tracked(
+    tables: &BTreeMap<String, Value>,
+    projection: &PacketCoefficientRequest<'_>,
+    tracked: &mut TrackedAssumptions<'_>,
+) -> Result<ResolvedPacketCoefficient, String> {
+    Ok(resolve_or_compile_packet_coefficient(tables, projection, false, tracked)?.1)
 }
 
 fn resolve_or_compile_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
-) -> Result<(Value, ResolvedPacketCoefficient), String> {
+    include_value: bool,
+    tracked: &mut TrackedAssumptions<'_>,
+) -> Result<(Option<Value>, ResolvedPacketCoefficient), String> {
     if projection.research_metadata.is_none()
         && std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables())
     {
@@ -128,21 +146,45 @@ fn resolve_or_compile_packet_coefficient(
             projection.array_index,
         );
         let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
-        if let Some(cached) = PACKET_COEFFICIENT_CACHE.read().ok().and_then(|cache| {
+        if let Some((cached, deps)) = PACKET_COEFFICIENT_CACHE.read().ok().and_then(|cache| {
             cache
                 .get(hash, coords, projection.model_assumptions)
-                .cloned()
-        }) {
-            return Ok((cached.value.clone(), cached.resolved));
+                .map(|(entry, deps)| (entry.clone(), deps.clone()))
+        }) && (!include_value || cached.value.is_some())
+        {
+            tracked.record_deps(&deps);
+            return Ok((
+                include_value.then(|| cached.value.as_ref().unwrap().clone()),
+                cached.resolved,
+            ));
         }
-        let (value, resolved) = compile_native_packet_coefficient(tables, projection)?;
+        let mut local_tracked = TrackedAssumptions::new(projection.model_assumptions);
+        let (value, resolved) = compile_native_packet_coefficient(
+            tables,
+            projection,
+            include_value,
+            &mut local_tracked,
+        )?;
+        let deps = local_tracked.into_deps();
+        tracked.record_deps(&deps);
         let entry = Arc::new(CoeffCacheEntry {
             value: value.clone(),
             resolved,
         });
         if let Ok(mut cache) = PACKET_COEFFICIENT_CACHE.write() {
-            if let Some(existing) = cache.get(hash, coords, projection.model_assumptions) {
-                return Ok((existing.value.clone(), existing.resolved));
+            if let Some(entries) = cache.entries.get_mut(&hash)
+                && let Some((_, existing)) = entries.iter_mut().find(|(k, _)| {
+                    k.coords() == coords && k.assumptions.matches(projection.model_assumptions)
+                })
+            {
+                if existing.value.is_none() && entry.value.is_some() {
+                    *existing = entry;
+                    return Ok((value, resolved));
+                }
+                return Ok((
+                    include_value.then(|| existing.value.as_ref().unwrap().clone()),
+                    existing.resolved,
+                ));
             }
             if cache.count < MAX_CACHED_COEFFICIENTS {
                 cache.entries.entry(hash).or_default().push((
@@ -152,7 +194,7 @@ fn resolve_or_compile_packet_coefficient(
                         ability_id: projection.ability_id.to_owned(),
                         damage_effect_id: projection.damage_effect_id.to_owned(),
                         array_index: projection.array_index,
-                        model_assumptions: projection.model_assumptions.clone(),
+                        assumptions: deps,
                     },
                     entry,
                 ));
@@ -161,13 +203,15 @@ fn resolve_or_compile_packet_coefficient(
         }
         return Ok((value, resolved));
     }
-    compile_native_packet_coefficient(tables, projection)
+    compile_native_packet_coefficient(tables, projection, include_value, tracked)
 }
 
 fn compile_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
-) -> Result<(Value, ResolvedPacketCoefficient), String> {
+    include_value: bool,
+    tracked: &mut TrackedAssumptions<'_>,
+) -> Result<(Option<Value>, ResolvedPacketCoefficient), String> {
     let native_action = ntesim_data::native_action_metadata::resolve_ability(
         projection.content_id,
         tables,
@@ -222,8 +266,7 @@ fn compile_native_packet_coefficient(
         "GE_Player_Fadia_UltraSkill1_Damage"
             | "GE_Player_Fadia_UltraSkill2_Damage"
             | "GE_Player_Fadia_UltraSkill3_Damage"
-    ) || projection
-        .model_assumptions
+    ) || tracked
         .get(crate::characters::fadia::effects::MODEL.as_str())
         .map(String::as_str)
         == Some(crate::characters::fadia::effects::MODEL.description()));
@@ -267,15 +310,16 @@ fn compile_native_packet_coefficient(
             "native action projection packet type disagrees with its frozen source row".into(),
         );
     }
-    let action_packet_metadata = crate::simulation::metadata::resolve_requested_action_packet(
-        projection.content_id,
-        tables,
-        projection.character_id,
-        projection.ability_id,
-        projection.damage_effect_id,
-        projection.research_metadata,
-        projection.model_assumptions,
-    )?;
+    let action_packet_metadata =
+        crate::simulation::metadata::resolve_requested_action_packet_tracked(
+            projection.content_id,
+            tables,
+            projection.character_id,
+            projection.ability_id,
+            projection.damage_effect_id,
+            projection.research_metadata,
+            tracked,
+        )?;
     if !action_packet_metadata
         .packet
         .damage_effect_id
@@ -284,15 +328,17 @@ fn compile_native_packet_coefficient(
         return Err("resolved action/packet binding changed the selected native row".into());
     }
     let compiled_atk_rate = ratio(atk_rate.unwrap_or(zero))?;
-    let value = json!({
-        "compiled_atk_rate": compiled_atk_rate,
-        "compiled_scaling_stat": scaling_stat,
-        "compiled_rate": compiled_rate,
-        "array_index": projection.array_index,
-        "native_damage_report": report,
-        "packet_metadata": action_packet_metadata.packet,
-        "action_metadata": action_packet_metadata.action,
-        "binding": action_packet_metadata.binding,
+    let value = include_value.then(|| {
+        json!({
+            "compiled_atk_rate": compiled_atk_rate,
+            "compiled_scaling_stat": scaling_stat,
+            "compiled_rate": compiled_rate,
+            "array_index": projection.array_index,
+            "native_damage_report": report,
+            "packet_metadata": action_packet_metadata.packet,
+            "action_metadata": action_packet_metadata.action,
+            "binding": action_packet_metadata.binding,
+        })
     });
     Ok((
         value,

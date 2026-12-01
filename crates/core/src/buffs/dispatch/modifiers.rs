@@ -278,29 +278,79 @@ impl ActiveBuffInstance {
     }
 }
 
+use std::hash::BuildHasher;
+
+#[derive(Clone, Copy, Debug, Default, Eq)]
+struct BuffIdBloom(u64);
+
+impl PartialEq for BuffIdBloom {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl BuffIdBloom {
+    fn mask(id: &str) -> u64 {
+        let hash = crate::fast_hash::FxBuildHasher.hash_one(id);
+        (1u64 << (hash & 63)) | (1u64 << ((hash >> 6) & 63))
+    }
+
+    fn insert(&mut self, id: &str) {
+        self.0 |= Self::mask(id);
+    }
+
+    fn may_contain(self, id: &str) -> bool {
+        let m = Self::mask(id);
+        (self.0 & m) == m
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct BuffManager {
     pub(super) next_instance_id: u64,
     pub(super) active_buffs: Vec<ActiveBuffInstance>,
+    #[serde(skip)]
+    id_bloom: BuffIdBloom,
 }
 
 impl BuffManager {
     pub fn instances(&self) -> &[ActiveBuffInstance] {
         &self.active_buffs
     }
+
+    pub fn may_have_id(&self, id: &str) -> bool {
+        self.id_bloom.may_contain(id)
+    }
+
+    fn rebuild_id_bloom(&mut self) {
+        let mut bloom = BuffIdBloom::default();
+        for buff in &self.active_buffs {
+            bloom.insert(&buff.id);
+        }
+        self.id_bloom = bloom;
+    }
+
     pub fn remove_owned_buff(&mut self, id: &str, source: &str, owner_actor: usize) -> usize {
         let before = self.active_buffs.len();
         self.active_buffs.retain(|buff| {
             buff.id != id || buff.source != source || buff.owner_actor != owner_actor
         });
-        before - self.active_buffs.len()
+        let removed = before - self.active_buffs.len();
+        if removed > 0 {
+            self.rebuild_id_bloom();
+        }
+        removed
     }
     pub fn remove_target_buff(&mut self, id: &str, source: &str, target: &str) -> usize {
         let before = self.active_buffs.len();
         let recipient = BuffRecipient::SpecificTarget(target.into());
         self.active_buffs
             .retain(|buff| buff.id != id || buff.source != source || buff.recipient != recipient);
-        before - self.active_buffs.len()
+        let removed = before - self.active_buffs.len();
+        if removed > 0 {
+            self.rebuild_id_bloom();
+        }
+        removed
     }
     pub fn remove_owned_target_buff(
         &mut self,
@@ -316,7 +366,11 @@ impl BuffManager {
                 || buff.owner_actor != owner_actor
                 || !buff.recipient.matches_target_index(target_index)
         });
-        before - self.active_buffs.len()
+        let removed = before - self.active_buffs.len();
+        if removed > 0 {
+            self.rebuild_id_bloom();
+        }
+        removed
     }
     /// Application is atomic, including expiry and checked extension. Reset and
     /// Extend capture the new application's values; Disallow retains its snapshot.
@@ -528,6 +582,7 @@ impl BuffManager {
                 .next_instance_id
                 .checked_add(1)
                 .ok_or(DispatchError::ArithmeticOverflow)?;
+            self.id_bloom.insert(&def.id);
             self.active_buffs.push(ActiveBuffInstance {
                 instance_id: self.next_instance_id,
                 stacking_scope: def.stacking_scope,
@@ -550,6 +605,7 @@ impl BuffManager {
 
     pub fn advance_time(&mut self, now_us: u64) {
         let mut i = 0;
+        let mut removed_any = false;
         while i < self.active_buffs.len() {
             let mut expired = false;
             let mut one_stack_decay = false;
@@ -578,6 +634,7 @@ impl BuffManager {
 
             if expired {
                 self.active_buffs.remove(i);
+                removed_any = true;
             } else if one_stack_decay {
                 let old_expiry = match self.active_buffs[i].duration {
                     BuffDuration::Timed { expires_at_us, .. } => expires_at_us,
@@ -594,6 +651,9 @@ impl BuffManager {
             } else {
                 i += 1;
             }
+        }
+        if removed_any {
+            self.rebuild_id_bloom();
         }
     }
 }

@@ -47,13 +47,11 @@ pub(crate) fn initialize(
     config: &crate::simulation::GameActorConfig,
     actor: &mut crate::simulation::state::ActorRuntime,
 ) -> Result<(), String> {
-    let tier = ntesim_data::skill_levels::progression(
+    let tier = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?["breakthrough"]
-        .as_u64()
-        .unwrap_or(0);
+    )?;
     let state = actor.character.shinku_mut()?;
     state.breakthrough =
         u8::try_from(tier).map_err(|_| "Shinku breakthrough tier exceeds the modeled range")?;

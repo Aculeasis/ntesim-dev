@@ -14,12 +14,12 @@ pub(crate) fn policy(
         if config.character_id != "character:1025" || state.actors[owner].hp == 0 {
             continue;
         }
-        let progression = ntesim_data::skill_levels::progression(
+        let breakthrough = ntesim_data::skill_levels::breakthrough(
             &config.character_id,
             config.character_level,
             config.character_max_level,
         )?;
-        if progression["breakthrough"].as_u64().unwrap_or(0) < 2 {
+        if breakthrough < 2 {
             continue;
         }
         crate::runtime_api::record_hypothesis_id(request, assumptions, MODEL)?;

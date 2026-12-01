@@ -25,14 +25,11 @@ pub(crate) fn owner(
     else {
         return Ok(None);
     };
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         SOURCE,
         config.character_level,
         config.character_max_level,
     )?;
-    let breakthrough = progression["breakthrough"]
-        .as_u64()
-        .ok_or("Adler breakthrough missing")?;
     Ok((breakthrough >= 2).then_some(owner))
 }
 

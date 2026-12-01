@@ -25,14 +25,11 @@ pub(crate) fn qte_coordinate(actor: &GameActorConfig) -> Result<u32, String> {
     })?;
     let ability = qte_ability(&actor.character_id)?;
     let tables = ntesim_data::skill_levels::frozen::tables();
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &actor.character_id,
         actor.character_level,
         actor.character_max_level,
     )?;
-    let breakthrough = progression["breakthrough"]
-        .as_u64()
-        .ok_or("Support breakthrough missing")? as u32;
     ntesim_data::skill_levels::compile(
         tables,
         &actor.character_id,

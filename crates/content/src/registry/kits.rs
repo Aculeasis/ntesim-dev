@@ -3305,13 +3305,11 @@ impl CharacterKit for NanallyKit {
         config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
-        let breakthrough = ntesim_data::skill_levels::progression(
+        let breakthrough = ntesim_data::skill_levels::breakthrough(
             &config.character_id,
             config.character_level,
             config.character_max_level,
-        )?["breakthrough"]
-            .as_u64()
-            .ok_or("Nanally progression lacks breakthrough")?;
+        )?;
         let state = actor.character.nanally_mut()?;
         state.fair_duel_unlocked = breakthrough >= 4;
         state.blossom_enhancement_unlocked = breakthrough >= 2;

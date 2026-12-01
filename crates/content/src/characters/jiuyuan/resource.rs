@@ -22,14 +22,11 @@ pub(crate) fn initial_value(initial: Option<crate::formula::Ratio>) -> Result<u8
 pub(crate) fn initialize(config: &GameActorConfig, actor: &mut ActorRuntime) -> Result<(), String> {
     let state = actor.character.jiuyuan_mut()?;
     state.bullets = initial_value(config.initial_resources.bullets)?;
-    let progression = ntesim_data::skill_levels::progression(
+    state.breakthrough = u64::from(ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?;
-    state.breakthrough = progression["breakthrough"]
-        .as_u64()
-        .ok_or("Jiuyuan breakthrough missing")?;
+    )?);
     Ok(())
 }
 

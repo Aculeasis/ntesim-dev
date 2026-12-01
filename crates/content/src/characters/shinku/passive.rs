@@ -25,14 +25,12 @@ pub(crate) const A5_DEF_BUFF_ID: &str = "shinku.a5_def";
 pub(crate) fn passive1_unlocked(
     config: &crate::simulation::GameActorConfig,
 ) -> Result<bool, String> {
-    let tier = ntesim_data::skill_levels::progression(
+    let tier = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?["breakthrough"]
-        .as_u64()
-        .unwrap_or(0);
-    Ok(tier >= u64::from(PARAMETERS.passive1_min_breakthrough))
+    )?;
+    Ok(tier >= u32::from(PARAMETERS.passive1_min_breakthrough))
 }
 
 fn watch_stack_cap(config: &crate::simulation::GameActorConfig) -> u32 {

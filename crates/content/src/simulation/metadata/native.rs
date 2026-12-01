@@ -7,7 +7,7 @@ type PacketByIdCoords<'a> = (&'a str, &'a str);
 struct PacketByIdKey {
     content_id: String,
     damage_effect_id: String,
-    accepted_assumptions: BTreeMap<String, String>,
+    assumptions: AssumptionDeps,
 }
 
 #[derive(Default)]
@@ -25,8 +25,8 @@ impl PacketByIdCache {
     ) -> Option<&(PacketMetadata, Option<String>)> {
         self.entries.get(&hash)?.iter().find_map(|(k, v)| {
             ((k.content_id.as_str(), k.damage_effect_id.as_str()) == coords
-                && &k.accepted_assumptions == assumptions)
-                .then_some(v)
+                && k.assumptions.matches(assumptions))
+            .then_some(v)
         })
     }
 }
@@ -40,7 +40,7 @@ struct PacketForActionKey {
     character_id: String,
     ability_id: String,
     damage_effect_id: String,
-    accepted_assumptions: BTreeMap<String, String>,
+    assumptions: AssumptionDeps,
 }
 
 #[derive(Default)]
@@ -58,7 +58,7 @@ impl PacketForActionCache {
         hash: u64,
         coords: PacketForActionCoords<'_>,
         assumptions: &BTreeMap<String, String>,
-    ) -> Option<&(PacketMetadata, ActionPacketBinding)> {
+    ) -> Option<(&(PacketMetadata, ActionPacketBinding), &AssumptionDeps)> {
         self.entries.get(&hash)?.iter().find_map(|(k, v)| {
             ((
                 k.content_id.as_str(),
@@ -66,8 +66,8 @@ impl PacketForActionCache {
                 k.ability_id.as_str(),
                 k.damage_effect_id.as_str(),
             ) == coords
-                && &k.accepted_assumptions == assumptions)
-                .then_some(v)
+                && k.assumptions.matches(assumptions))
+            .then_some((v, &k.assumptions))
         })
     }
 }
@@ -172,6 +172,14 @@ pub(crate) fn resolve_packet_metadata(
     native: &NativeDamageEffectMetadata,
     accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<PacketMetadata, String> {
+    let mut tracked = TrackedAssumptions::new(accepted_assumptions);
+    resolve_packet_metadata_tracked(native, &mut tracked)
+}
+
+pub(crate) fn resolve_packet_metadata_tracked(
+    native: &NativeDamageEffectMetadata,
+    accepted_assumptions: &mut TrackedAssumptions<'_>,
+) -> Result<PacketMetadata, String> {
     if native.row_state != RowState::Present {
         return Err(format!(
             "unsupported packet metadata: {} has no DT_SkillDamageData row",
@@ -185,7 +193,7 @@ pub(crate) fn resolve_packet_metadata(
         )
     })?;
     let (fixed_crit_rate, fixed_crit_rate_provenance) =
-        native_fixed_crit_rate(native, accepted_assumptions)?;
+        native_fixed_crit_rate_tracked(native, accepted_assumptions)?;
     let (unbal_value, unbal_value_provenance) = native_unbal_value(native)?;
     let (damage_kind, element, provenance) = match raw {
         "EExecutionDamageTypeEX::DAMAGE_TYPE_COSMOS" => (
@@ -251,7 +259,7 @@ pub(crate) fn resolve_packet_metadata(
         }
     };
     let (semantic_tags, semantic_provenance) =
-        owner_packet_semantics(&native.effect_id, accepted_assumptions)?;
+        owner_packet_semantics_tracked(&native.effect_id, accepted_assumptions)?;
     Ok(PacketMetadata {
         damage_effect_id: native.effect_id.clone(),
         native_ga_name: native.ga_name.clone(),
@@ -291,9 +299,9 @@ pub(super) fn native_unbal_value(
     Ok((Some(value), Some(native_provenance(native)?)))
 }
 
-pub(super) fn native_fixed_crit_rate(
+pub(super) fn native_fixed_crit_rate_tracked(
     native: &NativeDamageEffectMetadata,
-    accepted_assumptions: &BTreeMap<String, String>,
+    accepted_assumptions: &mut TrackedAssumptions<'_>,
 ) -> Result<(Option<ExactFraction>, Option<MetadataProvenance>), String> {
     let row = native
         .raw_row
@@ -420,7 +428,9 @@ pub(crate) fn cached_packet_by_id(
             tables,
             damage_effect_id,
         )?;
-        let packet = resolve_packet_metadata(&native, accepted_assumptions)?;
+        let mut tracked = TrackedAssumptions::new(accepted_assumptions);
+        let packet = resolve_packet_metadata_tracked(&native, &mut tracked)?;
+        let deps = tracked.into_deps();
         let computed = (packet, native.ga_name);
         if let Ok(mut cache) = PACKET_BY_ID_CACHE.write() {
             if let Some(existing) = cache.get(hash, coords, accepted_assumptions) {
@@ -431,7 +441,7 @@ pub(crate) fn cached_packet_by_id(
                     PacketByIdKey {
                         content_id: content_id.to_owned(),
                         damage_effect_id: damage_effect_id.to_owned(),
-                        accepted_assumptions: accepted_assumptions.clone(),
+                        assumptions: deps,
                     },
                     computed.clone(),
                 ));
@@ -457,6 +467,26 @@ pub(crate) fn resolve_packet_for_action(
     damage_effect_id: &str,
     accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<ActionPacketMetadata, String> {
+    let mut tracked = TrackedAssumptions::new(accepted_assumptions);
+    resolve_packet_for_action_tracked(
+        content_id,
+        tables,
+        character_id,
+        action,
+        damage_effect_id,
+        &mut tracked,
+    )
+}
+
+pub(crate) fn resolve_packet_for_action_tracked(
+    content_id: &str,
+    tables: &BTreeMap<String, serde_json::Value>,
+    character_id: &str,
+    action: &ActionMetadata,
+    damage_effect_id: &str,
+    tracked: &mut TrackedAssumptions<'_>,
+) -> Result<ActionPacketMetadata, String> {
+    let accepted_assumptions = tracked.map();
     if std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables()) {
         let coords = (
             content_id,
@@ -465,11 +495,14 @@ pub(crate) fn resolve_packet_for_action(
             damage_effect_id,
         );
         let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
-        if let Some((packet, binding)) = PACKET_FOR_ACTION_CACHE
-            .read()
-            .ok()
-            .and_then(|cache| cache.get(hash, coords, accepted_assumptions).cloned())
+        if let Some(((packet, binding), deps)) =
+            PACKET_FOR_ACTION_CACHE.read().ok().and_then(|cache| {
+                cache
+                    .get(hash, coords, accepted_assumptions)
+                    .map(|(entry, deps)| (entry.clone(), deps.clone()))
+            })
         {
+            tracked.record_deps(&deps);
             return Ok(ActionPacketMetadata {
                 action: action.clone(),
                 packet,
@@ -481,7 +514,10 @@ pub(crate) fn resolve_packet_for_action(
             tables,
             damage_effect_id,
         )?;
-        let packet = resolve_packet_metadata(&native, accepted_assumptions)?;
+        let mut local_tracked = TrackedAssumptions::new(accepted_assumptions);
+        let packet = resolve_packet_metadata_tracked(&native, &mut local_tracked)?;
+        let deps = local_tracked.into_deps();
+        tracked.record_deps(&deps);
         let binding = resolve_action_packet_binding(
             character_id,
             &action.ability_id,
@@ -490,9 +526,10 @@ pub(crate) fn resolve_packet_for_action(
             None,
         )?;
         if let Ok(mut cache) = PACKET_FOR_ACTION_CACHE.write() {
-            if let Some((existing_packet, existing_binding)) =
+            if let Some(((existing_packet, existing_binding), existing_deps)) =
                 cache.get(hash, coords, accepted_assumptions)
             {
+                tracked.record_deps(existing_deps);
                 return Ok(ActionPacketMetadata {
                     action: action.clone(),
                     packet: existing_packet.clone(),
@@ -506,7 +543,7 @@ pub(crate) fn resolve_packet_for_action(
                         character_id: character_id.to_owned(),
                         ability_id: action.ability_id.clone(),
                         damage_effect_id: damage_effect_id.to_owned(),
-                        accepted_assumptions: accepted_assumptions.clone(),
+                        assumptions: deps,
                     },
                     (packet.clone(), binding.clone()),
                 ));
@@ -524,7 +561,7 @@ pub(crate) fn resolve_packet_for_action(
         tables,
         damage_effect_id,
     )?;
-    let packet = resolve_packet_metadata(&native, accepted_assumptions)?;
+    let packet = resolve_packet_metadata_tracked(&native, tracked)?;
     let binding = resolve_action_packet_binding(
         character_id,
         &action.ability_id,

@@ -263,6 +263,9 @@ pub(crate) fn effective_hp_max(
     actor_index: usize,
     current_hp_max: u64,
 ) -> Result<u64, String> {
+    if !buffs.may_have_id(crate::sets::hp_suit::BUFF_ID) {
+        return Ok(current_hp_max);
+    }
     let mut bonus = *static_bonus;
     let mut has_dynamic = false;
     for buff in buffs.instances() {

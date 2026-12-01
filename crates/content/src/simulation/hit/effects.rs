@@ -179,9 +179,13 @@ pub(super) fn after_damage(
     let arc_packet = metadata.packet.is_arc_chain();
     let mut execution_assumptions = calculated.assumptions.clone();
     execution_assumptions.extend(packet_assumptions(request, metadata)?);
-    ctx.state
-        .execution_model_assumptions
-        .extend(execution_assumptions.clone());
+    for (id, description) in &execution_assumptions {
+        if ctx.state.execution_model_assumptions.get(id) != Some(description) {
+            ctx.state
+                .execution_model_assumptions
+                .insert(id.clone(), description.clone());
+        }
+    }
     observe_positive_direct(ctx, delivery, outcome, separate_parry_packet, arc_packet)?;
     let state = &mut *ctx.state;
     let queue = &mut *ctx.queue;

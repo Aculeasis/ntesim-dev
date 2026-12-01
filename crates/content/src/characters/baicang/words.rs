@@ -235,16 +235,11 @@ fn resolve_burst_array_index(ctx: &CastContext<'_>) -> Result<u32, String> {
     {
         return idx.try_into().map_err(|_| "index exceeds u32".into());
     }
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &ctx.config.character_id,
         ctx.config.character_level,
         ctx.config.character_max_level,
     )?;
-    let breakthrough: u32 = progression["breakthrough"]
-        .as_u64()
-        .ok_or("breakthrough missing")?
-        .try_into()
-        .map_err(|_| "breakthrough exceeds u32")?;
     let level = crate::build::preview_projection::effective_skill_level(
         ntesim_data::skill_levels::frozen::tables(),
         &ctx.config.character_id,

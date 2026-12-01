@@ -7,9 +7,17 @@ export const elementColors: Record<string, string> = {
   Lakshana: '#ecdb68',
   Psyche: '#64c4e5',
 };
+const numberFormatters = new Map<number, Intl.NumberFormat>();
+function formatter(digits: number) {
+  let cached = numberFormatters.get(digits);
+  if (!cached) {
+    cached = new Intl.NumberFormat('en', { maximumFractionDigits: digits });
+    numberFormatters.set(digits, cached);
+  }
+  return cached;
+}
+
 export const format = (value: number | null | undefined, digits = 0) =>
-  value === null || value === undefined
-    ? '—'
-    : value.toLocaleString('en', { maximumFractionDigits: digits });
+  value === null || value === undefined ? '—' : formatter(digits).format(value);
 export const errorMessage = (value: unknown) =>
   value instanceof Error ? value.message : String(value);

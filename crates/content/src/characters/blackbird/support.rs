@@ -104,16 +104,12 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if evolved {
         return Ok(());
     }
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &ctx.config.character_id,
         ctx.config.character_level,
         ctx.config.character_max_level,
     )?;
-    if progression["breakthrough"]
-        .as_u64()
-        .ok_or("Blackbird breakthrough selection missing")?
-        >= 4
-    {
+    if breakthrough >= 4 {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue.push(ScheduledGameEvent {
             time_us: ctx

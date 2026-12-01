@@ -47,7 +47,7 @@ struct ChildPacketCacheKey {
     ability_id: String,
     damage_effect_id: String,
     array_index: u32,
-    model_assumptions: std::collections::BTreeMap<String, String>,
+    assumptions: crate::simulation::metadata::AssumptionDeps,
 }
 
 impl ChildPacketCacheKey {
@@ -73,7 +73,8 @@ type CachedChild = Result<Arc<ChildPacketCacheEntry>, String>;
 
 #[derive(Default)]
 struct ChildPackets {
-    candidates: ntesim_core::FastHashMap<u64, Vec<(ChildPacketCacheKey, CachedChild)>>,
+    candidates:
+        ntesim_core::FastHashMap<u64, Vec<(ChildPacketCacheKey, Arc<ChildPacketCacheEntry>)>>,
     count: usize,
 }
 
@@ -83,9 +84,9 @@ impl ChildPackets {
         hash: u64,
         coordinates: ChildPacketCoordinates<'_>,
         assumptions: &std::collections::BTreeMap<String, String>,
-    ) -> Option<&CachedChild> {
+    ) -> Option<&Arc<ChildPacketCacheEntry>> {
         self.candidates.get(&hash)?.iter().find_map(|(key, value)| {
-            (key.coordinates() == coordinates && &key.model_assumptions == assumptions)
+            (key.coordinates() == coordinates && key.assumptions.matches(assumptions))
                 .then_some(value)
         })
     }
@@ -116,12 +117,13 @@ fn resolve_child_packet(
         .ok()
         .and_then(|cache| cache.get(hash, coordinates, model_assumptions).cloned())
     {
-        return res;
+        return Ok(res);
     }
 
-    let compute = || -> Result<ChildPacketCacheEntry, String> {
+    let mut tracked = crate::simulation::metadata::TrackedAssumptions::new(model_assumptions);
+    let compute = |tracked: &mut crate::simulation::metadata::TrackedAssumptions<'_>| -> Result<ChildPacketCacheEntry, String> {
         let tables = ntesim_data::skill_levels::frozen::tables();
-        let coeff = crate::build::resolve_native_packet_coefficient(
+        let coeff = crate::build::resolve_native_packet_coefficient_tracked(
             tables,
             &crate::build::PacketCoefficientRequest {
                 content_id,
@@ -132,17 +134,18 @@ fn resolve_child_packet(
                 research_metadata: None,
                 model_assumptions,
             },
+            tracked,
         )?;
         let base_atk_rate = coeff.rate;
         let scaling_stat = coeff.scaling_stat;
 
-        let packet_meta = crate::simulation::metadata::resolve_packet_for_action(
+        let packet_meta = crate::simulation::metadata::resolve_packet_for_action_tracked(
             content_id,
             tables,
             character_id,
             action_metadata,
             damage_effect_id,
-            model_assumptions,
+            tracked,
         )?;
 
         Ok(ChildPacketCacheEntry {
@@ -153,10 +156,11 @@ fn resolve_child_packet(
         })
     };
 
-    let result = compute().map(Arc::new);
+    let entry = Arc::new(compute(&mut tracked)?);
+    let deps = tracked.into_deps();
     if let Ok(mut cache) = CHILD_PACKET_CACHE.write() {
         if let Some(existing) = cache.get(hash, coordinates, model_assumptions) {
-            return existing.clone();
+            return Ok(existing.clone());
         }
         if cache.count < MAX_CACHED_CHILD_PACKETS {
             let key = ChildPacketCacheKey {
@@ -165,17 +169,17 @@ fn resolve_child_packet(
                 ability_id: action_metadata.ability_id.clone(),
                 damage_effect_id: damage_effect_id.to_owned(),
                 array_index,
-                model_assumptions: model_assumptions.clone(),
+                assumptions: deps,
             };
             cache
                 .candidates
                 .entry(hash)
                 .or_default()
-                .push((key, result.clone()));
+                .push((key, entry.clone()));
             cache.count += 1;
         }
     }
-    result
+    Ok(entry)
 }
 
 impl CastContext<'_> {
@@ -609,7 +613,10 @@ impl CastContext<'_> {
         next_packet_group(self.actor_index, self.actor)
     }
 
-    pub(crate) fn record_hypothesis(&mut self, id: impl AsRef<str>) -> Result<(), String> {
+    pub(crate) fn record_hypothesis(
+        &mut self,
+        id: impl super::hypotheses::HypothesisRef,
+    ) -> Result<(), String> {
         record_hypothesis_id(self.request, self.execution_assumptions, id)
     }
 

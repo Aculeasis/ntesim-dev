@@ -15,14 +15,11 @@ pub(crate) struct Membership {
 }
 fn unlocked(ctx: &CallbackContext<'_>, owner: usize, tier: u64) -> Result<bool, String> {
     let config = &ctx.request.actors[owner];
-    Ok(ntesim_data::skill_levels::progression(
+    Ok(u64::from(ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?["breakthrough"]
-        .as_u64()
-        .unwrap_or(0)
-        >= tier)
+    )?) >= tier)
 }
 fn min(a: F, b: F) -> Result<F, String> {
     Ok(if a.try_cmp(b).map_err(String::from)?.is_lt() {

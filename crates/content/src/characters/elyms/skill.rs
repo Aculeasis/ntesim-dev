@@ -80,13 +80,11 @@ pub(crate) fn initialize_actor(
     config: &crate::simulation::GameActorConfig,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    let breakthrough = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?["breakthrough"]
-        .as_u64()
-        .unwrap_or(0);
+    )?;
     if config.awakening.has_effect(5) {
         actor.cycle_ledger.fill(&mut actor.cycle)?;
     }

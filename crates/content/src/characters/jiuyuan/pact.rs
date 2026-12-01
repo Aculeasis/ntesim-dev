@@ -134,7 +134,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32, String> {
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
@@ -146,11 +146,7 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32,
         config
             .talent_levels
             .map_or(config.purchased_skill_level, |levels| levels[0]),
-        progression["breakthrough"]
-            .as_u64()
-            .ok_or("Pact breakthrough missing")?
-            .try_into()
-            .map_err(|_| "Pact breakthrough exceeds u32")?,
+        breakthrough,
         &config.awakening,
     )?;
     level["array_index"]

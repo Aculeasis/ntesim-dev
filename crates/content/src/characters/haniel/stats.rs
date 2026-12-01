@@ -55,13 +55,11 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         return Ok(());
     }
     let config = &ctx.request.actors[owner];
-    let tier = ntesim_data::skill_levels::progression(
+    let tier = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?["breakthrough"]
-        .as_u64()
-        .unwrap_or(0);
+    )?;
     if tier < 2 {
         return Ok(());
     }

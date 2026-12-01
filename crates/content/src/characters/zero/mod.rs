@@ -11,14 +11,12 @@ pub(crate) const SKILL_COOLDOWN_US: u64 = 16_000_000;
 pub(crate) const BURST_COOLDOWN_US: u64 = 15_000_000;
 
 fn breakthrough(config: &crate::simulation::GameActorConfig) -> Result<u64, String> {
-    let progression = ntesim_data::skill_levels::progression(
+    ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?;
-    progression["breakthrough"]
-        .as_u64()
-        .ok_or_else(|| "Zero breakthrough is missing from character progression".into())
+    )
+    .map(u64::from)
 }
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {

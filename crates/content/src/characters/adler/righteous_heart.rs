@@ -26,16 +26,12 @@ pub(crate) fn initialize_team(
     if config.character_id != "character:1033" || !accepted(request) {
         return Ok(());
     }
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
     )?;
-    if progression["breakthrough"]
-        .as_u64()
-        .ok_or("Adler breakthrough missing")?
-        < 4
-    {
+    if breakthrough < 4 {
         return Ok(());
     }
     crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;

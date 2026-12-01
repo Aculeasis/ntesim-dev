@@ -10,7 +10,7 @@ struct ActionPacketCacheKey {
     character_id: String,
     ability_id: String,
     damage_effect_id: String,
-    accepted_assumptions: BTreeMap<String, String>,
+    assumptions: AssumptionDeps,
 }
 
 impl ActionPacketCacheKey {
@@ -36,10 +36,10 @@ impl ActionPacketCache {
         hash: u64,
         coords: ActionPacketCoords<'_>,
         assumptions: &BTreeMap<String, String>,
-    ) -> Option<&ActionPacketMetadata> {
+    ) -> Option<(&ActionPacketMetadata, &AssumptionDeps)> {
         self.entries.get(&hash)?.iter().find_map(|(key, value)| {
-            (key.coordinates() == coords && &key.accepted_assumptions == assumptions)
-                .then_some(value)
+            (key.coordinates() == coords && key.assumptions.matches(assumptions))
+                .then_some((value, &key.assumptions))
         })
     }
 }
@@ -91,16 +91,40 @@ pub(crate) fn resolve_requested_action_packet(
     research: Option<&crate::simulation::ResearchActionMetadata>,
     accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<ActionPacketMetadata, String> {
+    let mut tracked = TrackedAssumptions::new(accepted_assumptions);
+    resolve_requested_action_packet_tracked(
+        content_id,
+        tables,
+        character_id,
+        ability_id,
+        damage_effect_id,
+        research,
+        &mut tracked,
+    )
+}
+
+pub(crate) fn resolve_requested_action_packet_tracked(
+    content_id: &str,
+    tables: &BTreeMap<String, serde_json::Value>,
+    character_id: &str,
+    ability_id: &str,
+    damage_effect_id: &str,
+    research: Option<&crate::simulation::ResearchActionMetadata>,
+    tracked: &mut TrackedAssumptions<'_>,
+) -> Result<ActionPacketMetadata, String> {
+    let accepted_assumptions = tracked.map();
     if research.is_none() && std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables()) {
         let coords = (content_id, character_id, ability_id, damage_effect_id);
         let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
-        if let Some(cached) = ACTION_PACKET_CACHE
-            .read()
-            .ok()
-            .and_then(|cache| cache.get(hash, coords, accepted_assumptions).cloned())
-        {
+        if let Some((cached, deps)) = ACTION_PACKET_CACHE.read().ok().and_then(|cache| {
+            cache
+                .get(hash, coords, accepted_assumptions)
+                .map(|(value, deps)| (value.clone(), deps.clone()))
+        }) {
+            tracked.record_deps(&deps);
             return Ok(cached);
         }
+        let mut local_tracked = TrackedAssumptions::new(accepted_assumptions);
         let computed = resolve_requested_action_packet_uncached(
             content_id,
             tables,
@@ -108,10 +132,13 @@ pub(crate) fn resolve_requested_action_packet(
             ability_id,
             damage_effect_id,
             research,
-            accepted_assumptions,
+            &mut local_tracked,
         )?;
+        let deps = local_tracked.into_deps();
+        tracked.record_deps(&deps);
         if let Ok(mut cache) = ACTION_PACKET_CACHE.write() {
-            if let Some(existing) = cache.get(hash, coords, accepted_assumptions) {
+            if let Some((existing, existing_deps)) = cache.get(hash, coords, accepted_assumptions) {
+                tracked.record_deps(existing_deps);
                 return Ok(existing.clone());
             }
             if cache.count < MAX_CACHED_ACTION_PACKETS {
@@ -121,7 +148,7 @@ pub(crate) fn resolve_requested_action_packet(
                         character_id: character_id.to_owned(),
                         ability_id: ability_id.to_owned(),
                         damage_effect_id: damage_effect_id.to_owned(),
-                        accepted_assumptions: accepted_assumptions.clone(),
+                        assumptions: deps,
                     },
                     computed.clone(),
                 ));
@@ -137,7 +164,7 @@ pub(crate) fn resolve_requested_action_packet(
         ability_id,
         damage_effect_id,
         research,
-        accepted_assumptions,
+        tracked,
     )
 }
 
@@ -148,8 +175,9 @@ fn resolve_requested_action_packet_uncached(
     ability_id: &str,
     damage_effect_id: &str,
     research: Option<&crate::simulation::ResearchActionMetadata>,
-    accepted_assumptions: &BTreeMap<String, String>,
+    tracked: &mut TrackedAssumptions<'_>,
 ) -> Result<ActionPacketMetadata, String> {
+    let accepted_assumptions = tracked.map();
     let explicit =
         accepted_declaration(research, ability_id, damage_effect_id, accepted_assumptions)?;
     let mut relationship_declaration_used = false;
@@ -258,7 +286,7 @@ fn resolve_requested_action_packet_uncached(
         return Err("research packet fields cannot override native damage metadata".into());
     }
     let packet = if !packet_declaration_used {
-        resolve_packet_metadata(&native_packet, accepted_assumptions)?
+        resolve_packet_metadata_tracked(&native_packet, tracked)?
     } else {
         let (metadata, description) = explicit.as_ref().ok_or_else(|| {
             if native_packet.row_state == RowState::MissingNativeRow {
@@ -274,7 +302,7 @@ fn resolve_requested_action_packet_uncached(
             .as_deref()
             .ok_or("research damage_type_ex required for a packet without native type")?;
         let fixed_crit = if native_packet.row_state == RowState::Present {
-            native_fixed_crit_rate(&native_packet, accepted_assumptions)?
+            native_fixed_crit_rate_tracked(&native_packet, tracked)?
         } else {
             research_fixed_crit_rate(
                 metadata.fixed_crit_rate.as_ref(),

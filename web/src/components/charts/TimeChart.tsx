@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { TimelinePoint } from '../../domain/contracts/trials';
 import type { Statistics } from '../../domain/reports/statistics';
 import { format } from '../ui/format';
@@ -37,7 +37,15 @@ export function TimeChart({
     if (container.current) observer.observe(container.current);
     return () => observer.disconnect();
   }, []);
-  const stats = points.map((p) => p[statKey]);
+  const stats = useMemo(() => points.map((p) => p[statKey]), [points, statKey]);
+  const tips = useMemo(
+    () =>
+      points.map((p, i) => {
+        const s = stats[i];
+        return `${format(p.time, 3)}s · ${label}\nmean ${format(s.mean, 2)}\nmin ${format(s.min, 2)} · max ${format(s.max, 2)}\nstd ${format(s.std, 2)}\np25 ${format(s.p25, 2)} · p50 ${format(s.p50, 2)} · p75 ${format(s.p75, 2)}`;
+      }),
+    [points, stats, label],
+  );
   if (!points.length || horizon <= 0)
     return (
       <div ref={container}>
@@ -117,7 +125,7 @@ export function TimeChart({
           ))}
           {points.map((p, i) => {
             const s = stats[i];
-            const tip = `${format(p.time, 3)}s · ${label}\nmean ${format(s.mean, 2)}\nmin ${format(s.min, 2)} · max ${format(s.max, 2)}\nstd ${format(s.std, 2)}\np25 ${format(s.p25, 2)} · p50 ${format(s.p50, 2)} · p75 ${format(s.p75, 2)}`;
+            const tip = tips[i];
             return (
               <circle
                 className="chart-point"

@@ -57,8 +57,12 @@ impl HitModifiers {
         if let Some(req) = request {
             crate::runtime_api::record_hypothesis_id(req, &mut self.assumptions, id)
         } else {
-            self.assumptions
-                .insert(id.as_str().to_string(), id.description().to_string());
+            let key = id.as_str();
+            let desc = id.description();
+            if self.assumptions.get(key).is_some_and(|v| v == desc) {
+                return Ok(());
+            }
+            self.assumptions.insert(key.to_string(), desc.to_string());
             Ok(())
         }
     }

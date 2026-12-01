@@ -55,6 +55,14 @@ pub(super) fn owner_packet_semantics(
     effect_id: &str,
     accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<(BTreeSet<String>, Option<MetadataProvenance>), String> {
+    let mut tracked = super::TrackedAssumptions::new(accepted_assumptions);
+    owner_packet_semantics_tracked(effect_id, &mut tracked)
+}
+
+pub(super) fn owner_packet_semantics_tracked(
+    effect_id: &str,
+    accepted_assumptions: &mut super::TrackedAssumptions<'_>,
+) -> Result<(BTreeSet<String>, Option<MetadataProvenance>), String> {
     let Some(semantics) = crate::characters::packet_semantics::resolve(effect_id) else {
         return Ok((BTreeSet::new(), None));
     };

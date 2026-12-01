@@ -25,6 +25,10 @@ pub fn breakthrough_stage(
     Err("unsupported character maximum level for talent progression".into())
 }
 
+pub fn breakthrough(character_id: &str, level: u32, max_level: Option<u32>) -> Result<u32, String> {
+    breakthrough_stage(character_id, level, max_level).map(|(stage, _)| stage)
+}
+
 pub fn progression(
     character_id: &str,
     level: u32,

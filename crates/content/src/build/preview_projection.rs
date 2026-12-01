@@ -140,12 +140,7 @@ pub fn project_preview_action(
             "unsupported preview package identity: {content_id}"
         ));
     }
-    let progression = ntesim_data::skill_levels::progression(character_id, 80, Some(80))?;
-    let breakthrough: u32 = progression["breakthrough"]
-        .as_u64()
-        .ok_or("native level-80 breakthrough missing")?
-        .try_into()
-        .map_err(|_| "native breakthrough overflow")?;
+    let breakthrough = ntesim_data::skill_levels::breakthrough(character_id, 80, Some(80))?;
     let skill_level = effective_skill_level(
         tables,
         character_id,

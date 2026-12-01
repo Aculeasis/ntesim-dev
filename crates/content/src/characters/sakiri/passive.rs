@@ -8,21 +8,22 @@ const PASSIVE1_MIN_BREAKTHROUGH: u64 = 2;
 const PASSIVE2_MIN_BREAKTHROUGH: u64 = 4;
 const SCORCH_DOT_MAX_HANDLES: usize = 4;
 
-fn breakthrough(config: &GameActorConfig) -> Result<u64, String> {
-    let progression = ntesim_data::skill_levels::progression(
+fn breakthrough(config: &GameActorConfig) -> Result<u32, String> {
+    ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
         config.character_max_level,
-    )?;
-    Ok(progression["breakthrough"].as_u64().unwrap_or(0))
+    )
 }
 
 pub(crate) fn passive1_unlocked(config: &GameActorConfig) -> Result<bool, String> {
-    Ok(config.character_id == SOURCE && breakthrough(config)? >= PASSIVE1_MIN_BREAKTHROUGH)
+    Ok(config.character_id == SOURCE
+        && u64::from(breakthrough(config)?) >= PASSIVE1_MIN_BREAKTHROUGH)
 }
 
 pub(crate) fn passive2_unlocked(config: &GameActorConfig) -> Result<bool, String> {
-    Ok(config.character_id == SOURCE && breakthrough(config)? >= PASSIVE2_MIN_BREAKTHROUGH)
+    Ok(config.character_id == SOURCE
+        && u64::from(breakthrough(config)?) >= PASSIVE2_MIN_BREAKTHROUGH)
 }
 
 pub(crate) fn scorch_extension_eligible(

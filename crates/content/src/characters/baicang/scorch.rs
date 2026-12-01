@@ -6,12 +6,12 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangModerateMischiefV1;
 
 pub(crate) fn on_word(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let progression = ntesim_data::skill_levels::progression(
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
         &ctx.config.character_id,
         ctx.config.character_level,
         ctx.config.character_max_level,
     )?;
-    if progression["breakthrough"].as_u64().unwrap_or(0) < 2 {
+    if breakthrough < 2 {
         return Ok(());
     }
     // Refresh the authored aim target. The marked Word recipient may differ
