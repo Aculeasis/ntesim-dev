@@ -36,6 +36,15 @@
   overflow: hidden;
 }
 
+.character-header:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(95deg, #24202ccc 0%, #24202c70 36%, transparent 60%);
+}
+
 .character-header:after {
   content: '';
   position: absolute;
@@ -48,10 +57,10 @@
 
 .character-portrait {
   position: absolute;
-  right: 12px;
+  right: 8px;
   bottom: 0;
-  width: 58%;
-  height: calc(100% - 3px);
+  width: 64%;
+  height: calc(100% - 4px);
   object-fit: contain;
   object-position: right bottom;
   z-index: -1;
@@ -63,23 +72,32 @@
 }
 
 .character-title {
+  position: relative;
+  z-index: 1;
   font-size: 15px;
   margin-bottom: 8px;
   width: 58%;
-  text-shadow: 0 1px 3px #000;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 8px #18131d99;
 }
 
 .character-level,
 .character-talent {
+  position: relative;
+  z-index: 1;
   font-size: 13px;
   line-height: 1.75;
-  text-shadow: 0 1px 3px #000;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 8px #18131d99;
 }
 
 .card-controls {
   position: absolute;
   top: 5px;
   right: 5px;
+  z-index: 2;
   display: flex;
   gap: 4px;
   flex-direction: column;
@@ -95,6 +113,8 @@
 }
 
 .character-equipment {
+  position: relative;
+  z-index: 1;
   display: flex;
   gap: 8px;
   margin-top: 8px;

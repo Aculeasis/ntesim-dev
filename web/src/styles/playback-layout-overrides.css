@@ -91,16 +91,16 @@ main {
 }
 
 .character-header {
-  height: 145px;
+  height: 156px;
   margin: -7px -7px 7px;
   padding: 17px 15px;
 }
 
 .character-portrait {
-  height: calc(100% - 3px);
-  width: 62%;
+  height: calc(100% - 4px);
+  width: 64%;
   bottom: 0;
-  right: 12px;
+  right: 8px;
 }
 
 .character-title {

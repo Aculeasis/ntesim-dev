@@ -41,7 +41,8 @@
 .replay-portrait > img {
   position: absolute;
   height: calc(100% - 4px);
-  width: 100%;
+  width: calc(100% - 12px);
+  left: 6px;
   object-fit: contain;
   object-position: center bottom;
   bottom: 0;

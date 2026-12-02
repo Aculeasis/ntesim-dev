@@ -16,10 +16,10 @@
 .compact-portrait {
   position: absolute;
   z-index: -1;
-  right: 0;
+  right: 4px;
   bottom: 0;
-  height: 100%;
-  width: 64%;
+  height: calc(100% - 2px);
+  width: 66%;
   object-fit: contain;
   object-position: right bottom;
   opacity: 0.85;
