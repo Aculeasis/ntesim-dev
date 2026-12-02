@@ -125,6 +125,19 @@ impl Origins {
             .ok_or_else(|| "unknown autonomous event index".into())
     }
 
+    pub(crate) fn triggering_action(&self, key: usize) -> Option<usize> {
+        key.checked_sub(AUTONOMOUS_START)
+            .and_then(|index| self.events.get(index))
+            .and_then(|event| match event.trigger {
+                GameCausalTrigger::Action { command_index } => Some(command_index),
+                _ => None,
+            })
+    }
+
+    pub(crate) fn aim_target(&self, request: &GameScenarioRequest, key: usize) -> usize {
+        request.aim_target(self.triggering_action(key).unwrap_or(key))
+    }
+
     pub(crate) fn healing(
         &mut self,
         index: usize,

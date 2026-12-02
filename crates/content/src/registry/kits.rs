@@ -3,9 +3,11 @@ use crate::runtime_api::{
     ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitContext,
     HitModifiers, RecipientContext,
 };
-use crate::simulation::metadata::PacketMetadata;
+use crate::simulation::metadata::{ActionPacketMetadata, PacketMetadata};
 use crate::simulation::state::{ActorRuntime, TargetRuntime};
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
+use ntesim_data::reaction_values::ReactionResult;
+use std::sync::Arc;
 pub(super) struct AdlerKit;
 impl CharacterKit for AdlerKit {
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
@@ -174,6 +176,7 @@ impl CharacterKit for AkaneKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -322,6 +325,7 @@ impl CharacterKit for ElymsKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -614,6 +618,7 @@ impl CharacterKit for BaicangKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !crate::characters::baicang::words::accepted(request) {
             return Ok(None);
@@ -904,6 +909,7 @@ impl CharacterKit for BlackbirdKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !effect.starts_with("GE_Player_BlackBird_") {
             return Ok(None);
@@ -1105,6 +1111,7 @@ impl CharacterKit for ChaosKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         crate::characters::chaos::resources::cycle(request, effect)
     }
@@ -1284,6 +1291,7 @@ impl CharacterKit for ChizKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !crate::characters::chiz::clock::accepted(request) {
             return Ok(None);
@@ -1481,6 +1489,7 @@ impl CharacterKit for DaffodilKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !crate::characters::daffodil::clock::accepted(request) {
             return Ok(None);
@@ -1659,6 +1668,7 @@ impl CharacterKit for EdgarKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !crate::characters::edgar::clock::accepted(request) {
             return Ok(None);
@@ -1982,6 +1992,7 @@ impl CharacterKit for FadiaKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !crate::characters::fadia::clock::accepted(request) {
             return Ok(None);
@@ -2164,6 +2175,7 @@ impl CharacterKit for HanielKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         crate::characters::haniel::clock::cycle(request, effect)
     }
@@ -2417,6 +2429,7 @@ impl CharacterKit for HathorKit {
         &self,
         req: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         crate::characters::hathor::clock::cycle(req, effect)
     }
@@ -2534,6 +2547,7 @@ impl CharacterKit for HotoriKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -2705,6 +2719,7 @@ impl CharacterKit for IroiKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -2881,6 +2896,7 @@ impl CharacterKit for JiuyuanKit {
         &self,
         request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !crate::characters::jiuyuan::pact::accepted(request) {
             return Ok(None);
@@ -2909,6 +2925,7 @@ impl CharacterKit for LacrimosaKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -2966,23 +2983,140 @@ impl CharacterKit for LacrimosaKit {
 
 pub(super) struct LinkoKit;
 impl CharacterKit for LinkoKit {
+    fn classify_ally_support(
+        &self,
+        owner: &ActorRuntime,
+        world_time_us: u64,
+        metadata: &mut Arc<ActionPacketMetadata>,
+    ) {
+        crate::characters::linko::synced::classify_ally_support(owner, world_time_us, metadata);
+    }
+    fn hit_reaction(
+        &self,
+        request: &GameScenarioRequest,
+        actor: usize,
+        runtime: &ActorRuntime,
+        command: usize,
+        effect: &str,
+    ) -> Result<Option<(usize, ReactionResult)>, String> {
+        crate::characters::linko::synced::reaction_for_hit(request, actor, runtime, command, effect)
+    }
+    fn hexed_modifiers(&self) -> Option<crate::runtime_api::HexedModifiers> {
+        Some(crate::characters::linko::awakenings::WEAKNESS_RADAR)
+    }
+    fn support_charge_actor(
+        &self,
+        config: &GameActorConfig,
+        actors: &[ActorRuntime],
+        actor: usize,
+        command: usize,
+        packet: &PacketMetadata,
+    ) -> Result<Option<usize>, String> {
+        crate::characters::linko::synced::support_charge_actor(
+            config, actors, actor, command, packet,
+        )
+    }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::linko::SUPPORT)
+    }
+    fn on_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        let state = actor.character.linko_mut()?;
+        state.riposte_ready = false;
+        state.airborne = input == crate::simulation::PlayerInput::Jump;
+        Ok(())
+    }
+    fn recovery_lock_override(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        _now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        (ability == "jump" && actor.character.linko().is_ok_and(|state| !state.airborne)).then_some(
+            (
+                actor.locked_until_us,
+                crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID,
+            ),
+        )
+    }
+    fn critical_dodge_model(&self, _request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
+        Some(crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID)
+    }
+    fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
+        ctx.actor.character.linko_mut()?.riposte_ready = true;
+        Ok(())
+    }
+    fn normal_action_override(
+        &self,
+        actor: &ActorRuntime,
+    ) -> Option<crate::runtime_api::NormalActionOverride> {
+        actor.character.linko().ok()?.riposte_ready.then_some(
+            crate::runtime_api::NormalActionOverride {
+                packet: crate::characters::linko::skill::RIPOSTE_PACKET,
+                role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
+                timing: Some((1_333_560, 165_839)),
+                model: crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID,
+            },
+        )
+    }
+    fn validate_packet_admission(
+        &self,
+        _config: &GameActorConfig,
+        actor: &ActorRuntime,
+        _ability: &str,
+        packet: &str,
+        _time: u64,
+    ) -> Result<(), String> {
+        use crate::characters::linko::skill;
+        let state = actor.character.linko()?;
+        if packet == skill::RIPOSTE_PACKET && !state.riposte_ready {
+            return Err("Linko Critical Riposte requires a successful Critical Dodge.".into());
+        }
+        if packet == skill::PLUNGE && !state.airborne {
+            return Err("Linko plunge requires a new Jump.".into());
+        }
+        Ok(())
+    }
+    fn validate_plunge(
+        &self,
+        ctx: &crate::runtime_api::PlungeInputContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::linko::skill::validate_plunge(ctx)
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         crate::characters::linko::skill::on_defeat(actor);
     }
-    fn resource_admission_failure(
+    fn on_party_entry(
         &self,
-        request: &GameScenarioRequest,
-        command: usize,
-        actor: &ActorRuntime,
-        ability: &str,
-        now: u64,
-    ) -> Option<crate::simulation::rejection::AdmissionFailure> {
-        crate::characters::linko::skill::resource_admission_failure(
-            request, command, actor, ability, now,
-        )
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+        entering: usize,
+        trigger: crate::simulation::GameCausalTrigger,
+    ) -> Result<(), String> {
+        crate::characters::linko::synced::on_party_entry(ctx, owner, entering, trigger)
+    }
+    fn packet_cycle_grant(
+        &self,
+        _request: &GameScenarioRequest,
+        effect: &str,
+        group: Option<&str>,
+    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
+        if !crate::characters::linko::synced::grants_cycle(effect, group) {
+            return Ok(None);
+        }
+        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+            .map(|raw| {
+                Ok(crate::runtime_api::PacketCycleGrant {
+                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
+                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
+                })
+            })
+            .transpose()
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::linko::skill::on_cast(ctx)
@@ -2997,7 +3131,7 @@ impl CharacterKit for LinkoKit {
         hit_index: usize,
         hits: &[crate::simulation::GameHitReceipt],
     ) -> Result<(), String> {
-        crate::characters::linko::skill::observe_party_hit(ctx, owner, hit_index, hits)
+        crate::characters::linko::synced::observe_party_hit(ctx, owner, hit_index, hits)
     }
     fn damage_bonus(
         &self,
@@ -3006,14 +3140,12 @@ impl CharacterKit for LinkoKit {
     ) -> Result<HitModifiers, String> {
         crate::characters::linko::awakenings::damage_bonus(ctx, bonus)
     }
-    fn crit_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        crate::characters::linko::awakenings::crit_bonus(ctx)
-    }
-    fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        crate::characters::linko::awakenings::crit_rate_bonus(ctx)
-    }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        crate::characters::linko::awakenings::defense_ignore(ctx)
+    fn recipient_modifiers(
+        &self,
+        ctx: &crate::runtime_api::RecipientContext<'_>,
+        value: HitModifiers,
+    ) -> Result<HitModifiers, String> {
+        crate::characters::linko::awakenings::recipient_modifiers(ctx, value)
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         crate::characters::linko::buff_duration(&config.awakening, ability)
@@ -3231,6 +3363,7 @@ impl CharacterKit for MintKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if effect == "GE_Player_Mint_Skill1_Damage_New" {
             return Ok(Some(crate::runtime_api::PacketCycleGrant {
@@ -3269,6 +3402,7 @@ impl CharacterKit for NanallyKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -3519,6 +3653,7 @@ impl CharacterKit for SakiriKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -3723,6 +3858,7 @@ impl CharacterKit for ShinkuKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -3989,6 +4125,7 @@ impl CharacterKit for ZankouKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
@@ -4109,6 +4246,7 @@ impl CharacterKit for ZeroKit {
         &self,
         _request: &GameScenarioRequest,
         effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {

@@ -1,98 +1,83 @@
 use super::parameters::PARAMETERS;
-use crate::runtime_api::DamageContext;
+use crate::runtime_api::{DamageContext, HexedModifiers, HitModifiers, RecipientContext};
 use crate::simulation::ExactFraction;
+use std::collections::BTreeMap;
+
+pub(crate) const WEAKNESS_RADAR: HexedModifiers = HexedModifiers {
+    base_multiplier: ExactFraction {
+        numerator: 13,
+        denominator: 10,
+    },
+    followup_damage_bonus: ExactFraction {
+        numerator: 1,
+        denominator: 10,
+    },
+};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) normal_stage: usize,
+    pub(crate) riposte_ready: bool,
+    pub(crate) airborne: bool,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) pet_active: bool,
     pub(crate) pulse_generation: u64,
-    pub(crate) pulse_array_index: usize,
-    pub(crate) pulse_command_index: Option<usize>,
-    pub(crate) next_pulse_us: Option<u64>,
+    pub(crate) pulse_trigger: Option<usize>,
+    pub(crate) mark: Option<(usize, u64)>,
+    pub(crate) modulation: u16,
     pub(crate) oversync_until_us: Option<u64>,
-    pub(crate) hexed_targets: std::collections::BTreeMap<usize, u64>,
+    pub(crate) field_talent: usize,
+    pub(crate) skill_sync_command: Option<usize>,
+    pub(crate) skill_partner: Option<usize>,
+    pub(crate) skill_sync_damage_milli: u64,
+    pub(crate) charged_partner: Option<(usize, usize)>,
+    pub(crate) last_field_support: BTreeMap<usize, (Option<usize>, Option<usize>)>,
+}
+
+impl State {
+    pub(super) fn gain_modulation(&mut self, amount: u16) {
+        self.modulation = self.modulation.saturating_add(amount).min(100);
+    }
 }
 
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
-    mut dmg_bonus: crate::runtime_api::HitModifiers,
-) -> Result<crate::runtime_api::HitModifiers, String> {
-    let actor_config = ctx.config;
-
-    if actor_config.character_id != "character:1072" {
-        return Ok(dmg_bonus);
-    }
-
-    let is_ultra = ctx
-        .action_metadata
-        .categories
-        .contains(&crate::simulation::metadata::ActionCategory::UltraSkill);
-    let is_skill = ctx
-        .action_metadata
-        .categories
-        .contains(&crate::simulation::metadata::ActionCategory::Skill);
-
-    // Individual node Effect2: 1072AwakenEffect.json Effect2
-    if actor_config.awakening.has_effect(2) && is_ultra {
-        dmg_bonus = dmg_bonus.add_ratio(PARAMETERS.a2_burst_ratio_add)?;
-    }
-
-    // Individual node Effect5: 1072AwakenEffect.json / DT_LinkoEffectFigure.json LinkoLevel3_DamageUpGeneralBase = 0.50
-    if actor_config.awakening.has_effect(5) && is_skill && !is_ultra {
-        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.a5_skill_damage_bonus)?;
-    }
-
-    // Milestone resonance_3 (Linko_Extra1_AtkUp = 0.20): activates at 3 total selected awakenings
-    if actor_config.awakening.has_resonance_3() {
-        dmg_bonus = dmg_bonus.add_atk_percent(PARAMETERS.resonance_atk_percent)?;
-    }
-
-    Ok(dmg_bonus)
-}
-
-pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1072" {
-        return ExactFraction::new(0, 1);
-    }
-    ExactFraction::new(0, 1)
-}
-
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1072" {
-        return ExactFraction::new(0, 1);
-    }
-
-    let is_skill = ctx
-        .action_metadata
-        .categories
-        .contains(&crate::simulation::metadata::ActionCategory::Skill);
-    let is_ultra = ctx
-        .action_metadata
-        .categories
-        .contains(&crate::simulation::metadata::ActionCategory::UltraSkill);
-
-    let is_lte_or_xiaozhen = matches!(
+    mut value: HitModifiers,
+) -> Result<HitModifiers, String> {
+    let owner = ctx.actor.character.linko()?;
+    if matches!(
         ctx.damage_effect_id,
-        "GE_Player_Radio072_LTE_Damage"
-            | "GE_Player_Radio072_LTE_Xiaozhen_Damage"
-            | "GE_Player_Radio072_Skill1_ThrowXiaozhen_Damage"
-            | "GE_Player_Radio072_Skill1_ThrowXiaozhen_Damage2"
-            | "GE_Xiaozhen_Skill1_Damage"
-    );
-
-    // per 1072AwakenEffect.json / DT_LinkoEffectFigure.json LinkoLevel6_CritBase = 0.25
-    if ctx.config.awakening.has_effect(6) && ((is_skill && !is_ultra) || is_lte_or_xiaozhen) {
-        Ok(PARAMETERS.a6_skill_crit_rate)
-    } else {
-        ExactFraction::new(0, 1)
+        super::skill::FINISHER | super::skill::FINISHER_A2
+    ) {
+        value = value.add_damage(ExactFraction::new(
+            4 * ctx.debuff_count.min(5) as u128,
+            100,
+        )?)?;
     }
+    if super::synced::is_strike(ctx.damage_effect_id)
+        && owner.skill_sync_command == Some(ctx.command_index)
+    {
+        value = value.add_damage(ExactFraction::new(
+            owner.skill_sync_damage_milli.into(),
+            1000,
+        )?)?;
+    }
+    if ctx.config.awakening.has_resonance_3() {
+        value = value.add_atk_percent(PARAMETERS.resonance_atk_percent)?;
+    }
+    Ok(value)
 }
 
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1072" {
-        return ExactFraction::new(0, 1);
+pub(crate) fn recipient_modifiers(
+    ctx: &RecipientContext<'_>,
+    mut value: HitModifiers,
+) -> Result<HitModifiers, String> {
+    if ctx.source_config.awakening.has_effect(6)
+        && ctx
+            .packet
+            .is_some_and(|packet| packet.semantic_tags.contains(super::skill::SYNC_TAG))
+    {
+        value.crit_rate_bonus = value.crit_rate_bonus.add(PARAMETERS.a6_skill_crit_rate)?;
     }
-    ExactFraction::new(0, 1)
+    Ok(value)
 }

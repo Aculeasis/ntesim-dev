@@ -133,7 +133,7 @@ Return on a compatible reached producer/consumer graph or a reviewed explicit so
 
 ## Custom charge mutation parameter boundary
 
-Read-only function metadata identifies **ModifyLogicCustomChargeValue(ModifyChargeValue, GEClassName)**, a float and FName with no separate ReturnValue. Linko's joined **GC_Linko_SkillDam:OnRemove** calls the main character's LinkoLogicObj with **ModifyChargeValue=0, GEClassName=Clean**. The source supplies a zero modification input and named discriminator; it does not by itself establish an absolute-set operation, a successful reset, the special Clean branch, Sync Frequency ownership/cap or an Ultimate Charge write. Preserve the main-character recipient rather than substituting party1072. The cue is warning-free; the native logic implementation remains the return condition.
+Linko's `ModifyLogicCustomChargeValue(0, Clean)` call belongs to the separate Modulation meter. Its native mutation logic is unresolved. The [Linko model](../characters/linko/action-damage.md#resources-and-progression) spends stored points on Full-Frequency Pulse.
 
 ## Complete energy and resource handoff
 

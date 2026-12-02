@@ -2,9 +2,11 @@ use crate::runtime_api::{
     ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitContext,
     HitModifiers, RecipientContext,
 };
-use crate::simulation::metadata::PacketMetadata;
+use crate::simulation::metadata::{ActionPacketMetadata, PacketMetadata};
 use crate::simulation::state::{ActorRuntime, TargetRuntime};
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
+use ntesim_data::reaction_values::ReactionResult;
+use std::sync::Arc;
 
 pub(crate) trait CharacterKit: Sync {
     /// Live attached carriers outside the shared buff stack manager.
@@ -89,6 +91,38 @@ pub(crate) trait CharacterKit: Sync {
         _hits: &[crate::simulation::GameHitReceipt],
     ) -> Result<(), String> {
         Ok(())
+    }
+    fn classify_ally_support(
+        &self,
+        _owner: &ActorRuntime,
+        _world_time_us: u64,
+        _metadata: &mut Arc<ActionPacketMetadata>,
+    ) {
+    }
+    /// A reaction to settle before the triggering hit checks for Hexed follow-up damage.
+    fn hit_reaction(
+        &self,
+        _request: &GameScenarioRequest,
+        _actor: usize,
+        _runtime: &ActorRuntime,
+        _command: usize,
+        _effect: &str,
+    ) -> Result<Option<(usize, ReactionResult)>, String> {
+        Ok(None)
+    }
+    fn hexed_modifiers(&self) -> Option<crate::runtime_api::HexedModifiers> {
+        None
+    }
+    /// Redirect this hit's ordinary charge to a teammate's native Support packet.
+    fn support_charge_actor(
+        &self,
+        _config: &GameActorConfig,
+        _actors: &[ActorRuntime],
+        _actor: usize,
+        _command: usize,
+        _packet: &PacketMetadata,
+    ) -> Result<Option<usize>, String> {
+        Ok(None)
     }
     /// Settled positive Esper Cycle damage, separate from ordinary packet hits.
     fn observe_cycle_hit(
@@ -202,6 +236,7 @@ pub(crate) trait CharacterKit: Sync {
         &self,
         _request: &GameScenarioRequest,
         _effect: &str,
+        _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         Ok(None)
     }

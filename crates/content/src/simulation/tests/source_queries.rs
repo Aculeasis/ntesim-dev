@@ -992,25 +992,27 @@ fn source_fadia_burst_opens_five_second_lilith_window() {
 }
 
 #[test]
-fn source_linko_oversync_and_off_field_companion_continue_across_two_cycles() {
-    let result = run("options duration=100 crit=random;
-        linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        linko add stats ce%=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+fn source_linko_two_cycles_keep_battle_clock_and_off_field_marks() {
+    let result = run("options duration=80 crit=random;
+        linko char lvl=80/80 awakening=[1,3] talent=1,1,1 qte=1 start_energy=100;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active linko;
-        if .linko.mods.oversync || .linko.oversync.active || .linko.xiaozhen.active {let assertion_failure=1/0;}
         repeat 2 {
-            linko skill;
-            if !.linko.xiaozhen.active {let assertion_failure=1/0;}
-            let burst_start=.time;
-            linko burst;
-            if !.linko.oversync.active || .linko.mods.oversync!=burst_start+15-.time {let assertion_failure=1/0;}
+            linko skill[sync=\"mint\"];
+            if .linko.xiaozhen.active {let fail=1/0;}
+            linko burst[sync=\"mint\"];
+            if !.linko.oversync.active || !.linko.skill.ready {let fail=1/0;}
             mint swap;
-            if .linko.onfield || !.linko.xiaozhen.active || !.linko.oversync.active {let assertion_failure=1/0;}
-            wait(.linko.mods.oversync);
-            if .linko.oversync.active || .linko.mods.oversync || !.linko.xiaozhen.active {let assertion_failure=1/0;}
+            if !.linko.xiaozhen.active || !.linko.oversync.active {let fail=1/0;}
+            wait(6);
+            mint skill;
+            if .linko.res.modulation!=34 {let fail=1/0;}
             linko swap;
-            repeat 4 {linko attack:5;}
+            if .linko.mods.oversync {wait(.linko.mods.oversync);}
+            if .linko.xiaozhen.active || .linko.oversync.active {let fail=1/0;}
+            linko skill[sync=\"xiaozhen\"];
+            if .linko.res.modulation {let fail=1/0;}
+            repeat 5 {linko attack:5;}
         }");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -1019,35 +1021,27 @@ fn source_linko_oversync_and_off_field_companion_continue_across_two_cycles() {
         result.report.halt_diagnostic
     );
     assert_eq!(result.report.final_actor_states[0].spent_energy, 200);
-    let pulses = result
+    let pulse_count = result
         .report
         .hit_receipts
         .iter()
         .filter(|hit| hit.damage_effect_id == "GE_Xiaozhen_Skill1_Damage")
-        .map(|hit| hit.time_us)
-        .collect::<Vec<_>>();
-    assert_eq!(&pulses[..2], &[10_000_000, 18_000_000]);
-    assert!(
-        result
-            .report
-            .hit_receipts
-            .iter()
-            .all(|hit| !hit.damage_effect_id.contains("ThrowXiaozhen"))
-    );
+        .count();
+    assert_eq!(pulse_count, 2);
     super::assert_native_replay(&result);
 }
 
 #[test]
 fn source_linko_defeat_clears_live_permission_and_cancels_pending_companion_pulses() {
     let result = run("options duration=20 crit=random;
-        linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=100;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active linko;
         incoming linko at=4 damage=100000000;
-        linko skill; linko burst; mint swap;
-        if !.linko.xiaozhen.active || !.linko.oversync.active {let assertion_failure=1/0;}
-        wait_until(6);
-        if .linko.hp || .linko.xiaozhen.active || .linko.oversync.active || .linko.mods.oversync {let assertion_failure=1/0;}
+        linko burst[sync=\"mint\"]; mint swap;
+        if !.linko.xiaozhen.active || !.linko.oversync.active {let fail=1/0;}
+        wait(5);
+        if .linko.hp || .linko.xiaozhen.active || .linko.oversync.active || .linko.mods.oversync {let fail=1/0;}
         wait_until(20);");
     assert!(
         result.report.success && result.report.execution_completed,

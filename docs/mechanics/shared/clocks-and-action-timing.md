@@ -153,7 +153,7 @@ The retrieved ability pause components cover all 23 supported owners. The table 
 | [Iroi](../characters/iroi/action-damage.md#relative-combat-timer-binding) | `Oneiroi_UltraSkill` Common.EndAbilitySkill at 4.004747 montage seconds |
 | [Jiuyuan](../characters/jiuyuan/action-damage.md#relative-combat-timer-binding) | `Kuhara_UltraSkill` Common.EndAbilitySkill at 5.599441 montage seconds |
 | [Lacrimosa](../characters/lacrimosa/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
-| [Linko](../characters/linko/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
+| [Linko](../characters/linko/action-damage.md#relative-combat-timer-binding) | Native final-montage pause release after the Oversync opening and scripted selections |
 | [Mint](../characters/mint/action-damage.md#relative-combat-timer-binding) | `Mint_UltraSkill` Common.EndAbilitySkill at 3.903489 montage seconds |
 | [Nanally](../characters/nanally/action-damage.md#relative-combat-timer-binding) | `Nanally_UltralSkill` Common.EndAbilitySkill at 3.584608 montage seconds |
 | [Sakiri](../characters/sakiri/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |

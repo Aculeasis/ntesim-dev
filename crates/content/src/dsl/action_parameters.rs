@@ -110,3 +110,45 @@ pub(crate) fn branch(
         height_bonus: height.unwrap_or_else(crate::formula::Ratio::zero),
     }))
 }
+
+pub(crate) fn linko_sync(
+    config: &super::configuration::CompiledConfiguration,
+    owner: usize,
+    action: &str,
+    value: &super::evaluate::Value,
+) -> Result<Vec<Option<usize>>, String> {
+    if config.actors[owner].actor.character_id != "character:1072"
+        || !matches!(action, "skill" | "burst")
+    {
+        return Err("sync is only supported by Linko's skill and burst.".into());
+    }
+    let super::evaluate::Value::Text(names) = value else {
+        return Err("sync requires a quoted selection.".into());
+    };
+    if names.is_empty() && action == "burst" {
+        return Ok(Vec::new());
+    }
+    let mut selections = Vec::new();
+    for name in names.split(',').map(str::trim) {
+        let selection = if name == "xiaozhen" && action == "skill" {
+            None
+        } else {
+            Some(
+                config
+                    .actors
+                    .iter()
+                    .position(|actor| actor.name == name)
+                    .filter(|&index| index != owner)
+                    .ok_or_else(|| format!("Unknown or ineligible Linko sync partner '{name}'."))?,
+            )
+        };
+        if selections.contains(&selection) {
+            return Err("Linko cannot select the same sync partner twice.".into());
+        }
+        selections.push(selection);
+    }
+    if selections.len() > if action == "skill" { 1 } else { 3 } {
+        return Err("Linko's skill takes one selection and her burst takes up to three.".into());
+    }
+    Ok(selections)
+}

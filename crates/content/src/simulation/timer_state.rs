@@ -262,19 +262,6 @@ pub(crate) fn owner_timers(
                 form.pause_world(delta)?;
             }
         }
-        RuntimeState::Linko(state) => {
-            if world && let Some(deadline) = &mut state.oversync_until_us {
-                future(deadline, from, delta)?;
-            }
-            if world {
-                for deadline in state.hexed_targets.values_mut() {
-                    future(deadline, from, delta)?;
-                }
-                if let Some(deadline) = &mut state.next_pulse_us {
-                    future(deadline, from, delta)?;
-                }
-            }
-        }
         RuntimeState::Chiz(state) => {
             if world && let Some(finance) = &mut state.finance {
                 finance.pause_world(from, delta)?;

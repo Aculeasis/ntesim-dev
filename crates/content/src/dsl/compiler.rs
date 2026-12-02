@@ -230,6 +230,7 @@ pub(crate) fn scenario_request(config: &CompiledConfiguration) -> GameScenarioRe
         approach_inputs: Default::default(),
         hold_inputs: Default::default(),
         branch_inputs: Default::default(),
+        linko_sync_inputs: Default::default(),
         dash_directions: Default::default(),
         aim_targets: Default::default(),
         actions: Vec::new(),

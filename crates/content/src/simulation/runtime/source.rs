@@ -98,6 +98,7 @@ pub(crate) struct ActionCacheKey {
     pub(crate) direction: Option<crate::simulation::GameDashDirection>,
     pub(crate) hold: Option<crate::simulation::GameHoldInput>,
     pub(crate) branch: Option<crate::simulation::GameBranchInput>,
+    pub(crate) linko_sync: Option<Vec<Option<usize>>>,
     pub(crate) critical: bool,
     pub(crate) parry: bool,
 }
@@ -235,6 +236,7 @@ impl PreparedSourceScenario {
                     direction: params.direction,
                     hold: params.hold,
                     branch: params.branch,
+                    linko_sync: params.linko_sync.clone(),
                     critical: params.critical,
                     parry: params.parry,
                 };
@@ -285,6 +287,7 @@ impl PreparedSourceScenario {
             direction: params.direction,
             hold: params.hold,
             branch: params.branch,
+            linko_sync: params.linko_sync.clone(),
             critical: params.critical,
             parry: params.parry,
         };
@@ -362,6 +365,9 @@ impl PreparedSourceScenario {
         }
         if let Some(branch) = params.branch {
             selected.branch_inputs.insert(0, branch);
+        }
+        if let Some(sync) = &params.linko_sync {
+            selected.linko_sync_inputs.insert(0, sync.clone());
         }
         selected.actions.push(command.clone());
         if params.parry {

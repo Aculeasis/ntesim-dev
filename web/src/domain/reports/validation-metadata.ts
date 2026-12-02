@@ -26,6 +26,7 @@ export function createMetadataValidator(
   const validateActionMetadata = (
     actionMetadata: ActionMetadataReceipt,
     requireCategories: boolean,
+    autonomousHit: boolean,
   ) => {
     validateProvenance(
       actionMetadata.provenance,
@@ -67,6 +68,7 @@ export function createMetadataValidator(
       throw new Error('Invalid owner input role receipt.');
     if (
       actionMetadata.input_role &&
+      (!autonomousHit || actionMetadata.primary_slot != null) &&
       (actionMetadata.primary_slot ?? null) !== primarySlotForInputRole(actionMetadata.input_role)
     )
       throw new Error('Owner primary slot differs from its input-role declaration.');
@@ -198,7 +200,11 @@ export function createMetadataValidator(
         throw new Error('Owner child action/packet binding is not an accepted exact relationship.');
     }
   };
-  return (metadataId: number, requireCategories: boolean): ActionPacketMetadataReceipt => {
+  return (
+    metadataId: number,
+    requireCategories: boolean,
+    autonomousHit = false,
+  ): ActionPacketMetadataReceipt => {
     if (
       !Number.isSafeInteger(metadataId) ||
       metadataId < 0 ||
@@ -207,7 +213,7 @@ export function createMetadataValidator(
     )
       throw new Error('Invalid or missing action/packet metadata catalog reference.');
     const metadata = metadataCatalog[metadataId];
-    validateActionMetadata(metadata.action, requireCategories);
+    validateActionMetadata(metadata.action, requireCategories, autonomousHit);
     validateProvenance(
       metadata.packet.provenance,
       metadata.packet.source_evidence_id ?? null,

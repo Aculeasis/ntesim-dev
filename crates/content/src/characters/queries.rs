@@ -56,12 +56,19 @@ impl crate::simulation::state::GameSimulatorState {
                 .max()
                 .unwrap_or(0));
         }
-        actor.character.live_modifier_us(name, self.current_time_us)
+        let now = if matches!(actor.character, RuntimeState::Linko(_)) && name == "oversync" {
+            self.mode_clock.relative_us()
+        } else {
+            self.current_time_us
+        };
+        actor.character.live_modifier_us(name, now)
     }
 
     pub(crate) fn live_owner_state_active(&self, index: usize, name: &str) -> Result<bool, String> {
         let actor = &self.actors[index];
-        if actor.character.managed_modifier(name).is_some() {
+        if actor.character.managed_modifier(name).is_some()
+            || matches!(actor.character, RuntimeState::Linko(_)) && name == "oversync"
+        {
             return Ok(self.live_owner_modifier_us(index, name)? > 0);
         }
         if matches!(actor.character, RuntimeState::Adler(_)) && name == "blessing" {
@@ -121,6 +128,9 @@ impl RuntimeState {
 
     pub(crate) fn live_resource(&self, name: &str, now: u64) -> Result<BigRational, String> {
         match self {
+            Self::Linko(state) if name == "modulation" => wide_fraction(
+                crate::simulation::ExactFraction::new(u128::from(state.modulation), 1)?,
+            ),
             Self::Zankou(state) if name == "kindling" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.kindling_stacks), 1)?,
             ),
@@ -231,6 +241,9 @@ impl RuntimeState {
                 .ok_or("Chiz Loans require the financial model")?
                 .current()
                 .clone()),
+            Self::Linko(_) if name == "modulation" => {
+                wide_fraction(crate::simulation::ExactFraction::new(100, 1)?)
+            }
             Self::Zankou(state) if name == "kindling" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.kindling_stacks), 1)?,
             ),

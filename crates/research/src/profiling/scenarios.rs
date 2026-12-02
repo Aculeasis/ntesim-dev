@@ -289,6 +289,7 @@ pub fn build_pilot_scenario(
         approach_inputs: Default::default(),
         hold_inputs: BTreeMap::new(),
         branch_inputs: BTreeMap::new(),
+        linko_sync_inputs: BTreeMap::new(),
         dash_directions: BTreeMap::new(),
         aim_targets: BTreeMap::new(),
         actors,

@@ -15,6 +15,7 @@ pub(crate) struct Parameters {
     pub(crate) plunge: Option<GamePlungeInput>,
     pub(crate) hold: Option<crate::simulation::GameHoldInput>,
     pub(crate) branch: Option<crate::simulation::GameBranchInput>,
+    pub(crate) linko_sync: Option<Vec<Option<usize>>>,
 }
 
 /// Owner clocks can depend on a declared model before the first cast. Bind
@@ -52,6 +53,24 @@ pub(super) fn declare_assumptions<'a>(
                             crate::characters::source_choices::approach(
                                 &owner.actor.character_id,
                                 &action.action,
+                            )
+                            .map_err(|message| failure(message, &expression.loc))?;
+                        }
+                        if let Some((_, expression)) =
+                            action.params.iter().find(|(key, _)| key == "sync")
+                        {
+                            let crate::dsl::ExpressionKind::StringLiteral(text) = &expression.kind
+                            else {
+                                return Err(failure(
+                                    "sync requires a string literal.".into(),
+                                    &expression.loc,
+                                ));
+                            };
+                            crate::dsl::action_parameters::linko_sync(
+                                config,
+                                actor_index,
+                                &action.action,
+                                &Value::Text(text.clone()),
                             )
                             .map_err(|message| failure(message, &expression.loc))?;
                         }
@@ -153,11 +172,6 @@ impl Trial<'_> {
         params: &[(&str, Value)],
         loc: &SourceLocation,
     ) -> Result<(), String> {
-        let params = parameters(action, params, self.request.targets.len())?;
-        self.occurrences
-            .last_mut()
-            .expect("current occurrence")
-            .action_window = params.window;
         let actor_index = self
             .program
             .config
@@ -165,6 +179,17 @@ impl Trial<'_> {
             .iter()
             .position(|config| config.name == actor)
             .ok_or_else(|| format!("Unknown actor '{actor}'."))?;
+        let params = parameters(
+            action,
+            params,
+            self.request.targets.len(),
+            actor_index,
+            &self.program.config,
+        )?;
+        self.occurrences
+            .last_mut()
+            .expect("current occurrence")
+            .action_window = params.window;
         let descriptors = &self.program.config.actors[actor_index]
             .projection
             .public_actions;
@@ -310,6 +335,9 @@ impl Trial<'_> {
         if let Some(branch) = params.branch {
             self.request.branch_inputs.insert(index, branch);
         }
+        if let Some(sync) = &params.linko_sync {
+            self.request.linko_sync_inputs.insert(index, sync.clone());
+        }
         if self.execution.state.record_detail {
             for receipt in &resolved.talent_receipts {
                 crate::simulation::talents::push_receipt(
@@ -361,6 +389,8 @@ fn parameters(
     action: &str,
     params: &[(&str, Value)],
     target_count: usize,
+    actor: usize,
+    config: &CompiledConfiguration,
 ) -> Result<Parameters, String> {
     let window = params
         .iter()
@@ -413,6 +443,12 @@ fn parameters(
     let mut moving = None;
     let mut stocks = None;
     for (key, value) in params {
+        if *key == "sync" {
+            result.linko_sync = Some(crate::dsl::action_parameters::linko_sync(
+                config, actor, action, value,
+            )?);
+            continue;
+        }
         if *key == "approach" {
             result.approach = crate::dsl::action_parameters::boolean(value, "approach")?;
             continue;

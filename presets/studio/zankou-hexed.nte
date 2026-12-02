@@ -28,14 +28,15 @@ linko add stats hp=5600 atk=420 cr%=0.60 cd%=1.16 dmg%=0.1;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active zankou;
-# Refresh short support windows, then preserve a sustained damage window.
 let next_support = 0;
-let last_burst = -20;
 while 1 {
-  if .time >= next_support {
+  if .linko.burst.ready || .linko.skill.ready {
     linko swap;
-    if .linko.skill.ready { linko skill; }
-    if .linko.burst.ready { linko burst; }
+    if .linko.burst.ready { linko burst[sync="zankou,sakiri,iroi"]; }
+    if .linko.skill.ready { linko skill[sync="zankou"]; }
+    zankou swap;
+  }
+  if .time >= next_support {
     iroi swap;
     if .iroi.skill.ready { iroi skill; }
     if .iroi.burst.ready { iroi burst; }
@@ -43,9 +44,20 @@ while 1 {
     if .sakiri.burst.ready { sakiri burst; }
     if .sakiri.skill.ready { sakiri skill; }
     zankou swap;
-    next_support = .time + 12;
+    next_support = .time + 14;
+  }
+  zankou attack; zankou attack[hold=200ms];
+  if .zankou.skill.ready {
+    zankou skill;
+    while !.zankou.enhanced_soulcross.active { zankou attack; }
+    zankou skill;
   }
   if .zankou.burst.ready { zankou burst; }
-  if .zankou.skill.ready { zankou skill; }
-  zankou attack;
+  if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
+  # A second Illusion chain spreads newly produced Vile Ash at A0.
+  if .zankou.skill.ready {
+    zankou attack; zankou attack[hold=200ms]; zankou skill;
+    while !.zankou.enhanced_soulcross.active { zankou attack; }
+    zankou skill;
+  }
 }

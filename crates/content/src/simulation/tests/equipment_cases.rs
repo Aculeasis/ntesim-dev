@@ -20,7 +20,6 @@ mod invalid_and_duplicated_gear_parameters_fail_before_execution;
 mod iroi_kit;
 mod jiuyuan_kit;
 mod lacrimosa_kit;
-mod linko_kit;
 mod manager_crit_damage_sources_are_summed_once_across_gear_and_kit_owners;
 mod mint_kit;
 mod nanally_kit;

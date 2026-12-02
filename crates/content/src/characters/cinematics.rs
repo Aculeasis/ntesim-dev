@@ -8,6 +8,10 @@ pub(crate) enum Release {
         montage: &'static str,
     },
     ActionCompletion,
+    BeforeRecoveryEnd {
+        tail_us: u64,
+        montage: &'static str,
+    },
     TimeStop,
 }
 
@@ -47,7 +51,10 @@ pub(crate) fn binding(character: &str, ability: &str) -> Result<Release, String>
         "character:1055" => super::jiuyuan::CINEMATIC_RELEASE,
         "character:1057" => super::akane::CINEMATIC_RELEASE,
         "character:1004" => super::lacrimosa::CINEMATIC_RELEASE,
-        "character:1072" => super::linko::CINEMATIC_RELEASE,
+        "character:1072" if ability == super::linko::skill::BURST => {
+            super::linko::CINEMATIC_RELEASE
+        }
+        "character:1072" => Release::ActionCompletion,
         "character:1019" => super::mint::CINEMATIC_RELEASE,
         "character:1010" => super::nanally::CINEMATIC_RELEASE,
         "character:1003" => super::sakiri::CINEMATIC_RELEASE,

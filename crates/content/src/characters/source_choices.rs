@@ -15,6 +15,15 @@ pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
             BTreeMap::from([(id.into(), id.description().into())])
         }
         "character:1075" => super::iroi::source_assumptions(),
+        "character:1072" => [
+            super::linko::skill::PET_HYPOTHESIS_ID,
+            super::linko::skill::CHAIN_HYPOTHESIS_ID,
+            crate::simulation::energy::LINKO_HIT_ENERGY_HYPOTHESIS_ID,
+            HypothesisId::CombatPacketCycleAccrualV1,
+        ]
+        .into_iter()
+        .map(|id| (id.into(), id.description().into()))
+        .collect(),
         _ => BTreeMap::new(),
     }
 }
@@ -218,6 +227,7 @@ pub(crate) fn plunge(
         "character:1020" => haniel::secondary::PLUNGE,
         "character:1025" => hathor::air::PACKET,
         "character:1090" => super::elyms::secondary::PLUNGE,
+        "character:1072" => super::linko::skill::PLUNGE,
         _ => return Ok(None),
     };
     let mut action = normal.clone();

@@ -22,6 +22,7 @@ struct ActionOptions {
     hold: Option<crate::simulation::GameHoldInput>,
     plunge: Option<crate::simulation::GamePlungeInput>,
     branch: Option<crate::simulation::GameBranchInput>,
+    linko_sync: Option<Vec<Option<usize>>>,
 }
 
 #[derive(Clone)]
@@ -423,6 +424,7 @@ impl<'a> RotationCompiler<'a> {
         &mut self,
         action: &ActionInvocation,
         descriptor: &crate::build::PublicAction,
+        actor: usize,
     ) -> Result<ActionOptions, Diagnostic> {
         let loc = &action.loc;
         let mut critical = false;
@@ -431,6 +433,7 @@ impl<'a> RotationCompiler<'a> {
         let mut stocks = None;
         let mut hold = None;
         let mut target = None;
+        let mut linko_sync = None;
         let plunge = self.plunge_input(action)?;
         let branch = if plunge.is_none() {
             let values = action
@@ -461,6 +464,18 @@ impl<'a> RotationCompiler<'a> {
                     "Input windows require native live source execution.".into(),
                     &expression.loc,
                 ));
+            }
+            if key == "sync" {
+                linko_sync = Some(
+                    super::action_parameters::linko_sync(
+                        self.config,
+                        actor,
+                        &action.action,
+                        &self.eval(expression)?,
+                    )
+                    .map_err(|message| failure(message, &expression.loc))?,
+                );
+                continue;
             }
             if key == "target" {
                 target = Some(
@@ -545,6 +560,7 @@ impl<'a> RotationCompiler<'a> {
             hold,
             plunge,
             branch,
+            linko_sync,
         })
     }
 
@@ -574,7 +590,8 @@ impl<'a> RotationCompiler<'a> {
             hold,
             plunge,
             branch,
-        } = self.action_options(action, &descriptor)?;
+            linko_sync,
+        } = self.action_options(action, &descriptor, index)?;
         descriptor
             .model_assumptions
             .extend(crate::characters::source_choices::assumptions(
@@ -586,6 +603,14 @@ impl<'a> RotationCompiler<'a> {
             descriptor
                 .model_assumptions
                 .extend(crate::characters::hathor::branch::source_assumptions());
+        }
+        if action.action == "burst"
+            && self.config.actors[index].actor.character_id == "character:1072"
+        {
+            let party_size = self.config.actors.len().saturating_sub(1).min(3);
+            let strikes = linko_sync.as_ref().map_or(party_size, Vec::len);
+            descriptor.advance_us +=
+                strikes as u64 * crate::characters::linko::skill::ALLY_STRIKE_RELEASE_US;
         }
         if let Some(input) = hold {
             descriptor.advance_us = descriptor.advance_us.max(input.duration_us);
@@ -622,6 +647,11 @@ impl<'a> RotationCompiler<'a> {
                 emitted = true;
             }
             if emitted {
+                if let Some(sync) = &linko_sync {
+                    self.request
+                        .linko_sync_inputs
+                        .insert(self.request.actions.len() - 1, sync.clone());
+                }
                 if let Some(target) = target {
                     self.request
                         .aim_targets

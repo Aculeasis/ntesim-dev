@@ -177,7 +177,12 @@ pub(crate) const ORDINARY_HIT_ENERGY_OWNERS: &[OrdinaryHitEnergyOwner] = &[
     OrdinaryHitEnergyOwner {
         character_id: "character:1072",
         display_name: "Linko",
-        abilities: &["GA_Radio072_Melee", "GA_Radio072_Skill"],
+        abilities: &[
+            "GA_Radio072_Melee",
+            "GA_Radio072_Skill",
+            "GA_Radio072_AirAttack",
+            "GA_Radio072_PerfectEvade",
+        ],
         hypothesis_id: LINKO_HIT_ENERGY_HYPOTHESIS_ID,
         source: GameEnergySource::LinkoHit,
         event_kind: "linko_ordinary_hit_energy_grant",
@@ -383,6 +388,7 @@ pub(crate) fn ordinary_hit_grants(
     hit_index: usize,
     actor_index: usize,
     target_index: usize,
+    aim_target: usize,
     applied_hp_loss: u64,
     resource_multiplier: u32,
     metadata: &ActionPacketMetadata,
@@ -397,6 +403,13 @@ pub(crate) fn ordinary_hit_grants(
         Some(owner) => owner,
         None => return Ok(false),
     };
+    let charged_partner = crate::registry::support_charge_actor(
+        &actor_configs[actor_index],
+        actors,
+        actor_index,
+        command_index,
+        &metadata.packet,
+    )?;
     let direct_packet_policy = direct_packet_energy_policy(
         request,
         &actor_configs[actor_index].character_id,
@@ -404,7 +417,7 @@ pub(crate) fn ordinary_hit_grants(
         &metadata.packet.damage_effect_id,
     );
     let energy_group = metadata.binding.energy_group_id.as_deref();
-    if (target_index != request.aim_target(command_index) && energy_group.is_none())
+    if (target_index != aim_target && energy_group.is_none())
         || energy_group.is_some_and(|id| actors[actor_index].packet_energy_groups.contains(id))
         || (applied_hp_loss == 0
             && !direct_packet_policy.is_some_and(|policy| {
@@ -418,7 +431,8 @@ pub(crate) fn ordinary_hit_grants(
         || (!owner
             .abilities
             .contains(&metadata.action.ability_id.as_str())
-            && direct_packet_policy.is_none())
+            && direct_packet_policy.is_none()
+            && charged_partner.is_none())
         || !matches!(
             metadata.binding.kind,
             super::metadata::ActionPacketBindingKind::NativeDirect
@@ -432,10 +446,20 @@ pub(crate) fn ordinary_hit_grants(
         .unwrap_or(owner.hypothesis_id);
     crate::runtime_api::record_hypothesis_id(request, hit_assumptions, hypothesis_id)?;
 
+    let charge_owner = charged_partner.unwrap_or(actor_index);
+    let charge_effect = if let Some(partner) = charged_partner {
+        let character = &actor_configs[partner].character_id;
+        let support = super::talents::qte_ability(character)?;
+        crate::registry::primary_packet(character, support)
+            .or_else(|| ntesim_data::native_damage::first_charging_support_packet(support))
+            .ok_or_else(|| format!("{character} has no native Support charge packet"))?
+    } else {
+        &metadata.packet.damage_effect_id
+    };
     let native_charge = ntesim_data::native_damage::charge_add(
         &request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
-        &metadata.packet.damage_effect_id,
+        charge_effect,
     )?
     .ok_or_else(|| {
         format!(
@@ -451,7 +475,7 @@ pub(crate) fn ordinary_hit_grants(
         base = base.mul(ExactFraction::new(resource_multiplier.into(), 1)?)?;
     }
 
-    let source_element = actor_element(&actor_configs[actor_index].character_id)?;
+    let source_element = actor_element(&actor_configs[charge_owner].character_id)?;
     let event_kind = if let Some(policy) = direct_packet_policy {
         policy.event_kind
     } else {
@@ -469,7 +493,7 @@ pub(crate) fn ordinary_hit_grants(
         {
             continue;
         }
-        let coefficient = if recipient_index == actor_index {
+        let coefficient = if recipient_index == charge_owner {
             relations::DISTRIBUTION.owner
         } else {
             let recipient_element = actor_element(&actor_configs[recipient_index].character_id)?;
@@ -484,7 +508,7 @@ pub(crate) fn ordinary_hit_grants(
         let receipt = snapshot.receipt(
             &actors[recipient_index],
             owner.source,
-            actor_index,
+            charge_owner,
             recipient_index,
             Some(gross),
         )?;
@@ -513,7 +537,7 @@ pub(crate) fn ordinary_hit_grants(
             event_kind: event_kind.into(),
             active_actor: active_actor_index,
             hit_index: Some(hit_index),
-            from_actor: Some(actor_index),
+            from_actor: Some(charge_owner),
             to_actor: Some(grant.recipient_actor_index),
             energy_change: Some(GameEnergyReceipt::Grant(grant)),
             energy_fanout: None,
@@ -551,12 +575,12 @@ pub(crate) fn ordinary_hit_grants(
             event_kind: event_kind.into(),
             active_actor: active_actor_index,
             hit_index: Some(hit_index),
-            from_actor: Some(actor_index),
+            from_actor: Some(charge_owner),
             to_actor: None,
             energy_change: None,
             energy_fanout: Some(GameEnergyFanoutReceipt {
                 source: owner.source,
-                source_actor_index: actor_index,
+                source_actor_index: charge_owner,
                 base: Some(base),
                 recipients,
             }),

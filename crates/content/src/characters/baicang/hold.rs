@@ -57,6 +57,7 @@ pub(crate) fn validate_inputs(
                 | "character:1019"
                 | "character:1075"
                 | "character:1090"
+                | "character:1072"
         ) {
             continue;
         }

@@ -354,6 +354,12 @@ pub(crate) enum ContentEvent {
     LinkoXiaozhenPulse {
         actor_index: usize,
         generation: u64,
-        pulse_index: u64,
+    },
+    LinkoSync {
+        actor_index: usize,
+        command_index: usize,
+        target_index: usize,
+        selected: Option<usize>,
+        from_skill: bool,
     },
 }

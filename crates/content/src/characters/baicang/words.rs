@@ -482,3 +482,56 @@ fn schedule_word_heal(
         });
     Ok(())
 }
+
+/// A connected Linko selection executes Baicang's Support word rider.
+pub(crate) fn on_linko_sync(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    actor_index: usize,
+    command_index: usize,
+    target_index: usize,
+) -> Result<(), String> {
+    if !accepted(ctx.request) || ctx.state.actors[actor_index].hp == 0 {
+        return Ok(());
+    }
+    let config = &ctx.request.actors[actor_index];
+    let ability_id = "GA_Cang_UltraSkill";
+    let metadata = crate::simulation::metadata::resolve_requested_action_packet(
+        &ctx.request.content_id,
+        ntesim_data::skill_levels::frozen::tables(),
+        &config.character_id,
+        ability_id,
+        WORD_A_PACKET,
+        None,
+        &ctx.request.model_assumptions,
+    )?;
+    let now = ctx.state.current_time_us;
+    let mut cast = CastContext {
+        origins: &mut ctx.state.origins,
+        command_index,
+        native_array_index: None,
+        execution_assumptions: &mut ctx.state.execution_model_assumptions,
+        config,
+        request: ctx.request,
+        actor_index,
+        active_actor_index: ctx.state.active_actor_index,
+        target_index,
+        ability_id,
+        action_metadata: &metadata.action,
+        packet_metadata: None,
+        hit_time_us: now,
+        time_us: now,
+        world_time_us: ctx.state.mode_clock.relative_us(),
+        buffs: &mut ctx.state.buffs,
+        actor: &mut ctx.state.actors[actor_index],
+        stamina: None,
+        team_hp_snapshot: &[],
+        targets: &ctx.state.targets,
+        queue: ctx.queue,
+        sequence: ctx.sequence,
+    };
+    generate_word(
+        &mut cast,
+        super::awakenings::WordType::Silence,
+        target_index,
+    )
+}

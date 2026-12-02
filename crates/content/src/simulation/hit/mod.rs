@@ -42,8 +42,14 @@ pub(super) fn settle(
     damage_effect_id: String,
     atk_rate: crate::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
-    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
+    mut metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
 ) -> Result<(), String> {
+    crate::registry::classify_party_support(
+        ctx.request,
+        ctx.state,
+        identity.actor_index,
+        &mut metadata,
+    );
     let delivery = HitDelivery {
         identity,
         ability_id,
@@ -109,6 +115,23 @@ pub(super) fn settle(
     }
     execute::after_hit(ctx, &delivery, outcome.applied_hp_loss)?;
     if outcome.applied_hp_loss > 0 {
+        if ctx.state.targets[identity.target_index].hp_current > 0
+            && let Some((partner, reaction)) = crate::registry::hit_reaction(
+                ctx.request,
+                ctx.state,
+                identity.actor_index,
+                identity.command_index,
+                &delivery.damage_effect_id,
+            )?
+        {
+            super::reactions::execute_hit_anima_reaction(
+                ctx,
+                identity.command_index,
+                identity.actor_index,
+                partner,
+                reaction,
+            )?;
+        }
         super::reactions::hexed_on_hp_damage(
             ctx,
             identity.target_index,

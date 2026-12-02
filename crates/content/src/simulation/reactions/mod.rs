@@ -783,22 +783,59 @@ pub(in crate::simulation) fn execute_sheep_switch_reaction(
     target_actor: usize,
     result: ntesim_data::reaction_values::ReactionResult,
 ) -> Result<(), String> {
+    direct_anima_reaction(
+        ctx,
+        command_index,
+        old_actor,
+        Some(GameSwitchOrigin::EsperCycle {
+            outgoing_actor_index: old_actor,
+            incoming_actor_index: target_actor,
+        }),
+        result,
+    )
+}
+
+pub(in crate::simulation) fn execute_hit_anima_reaction(
+    ctx: &mut EventContext<'_>,
+    command_index: usize,
+    owner: usize,
+    partner: usize,
+    result: ntesim_data::reaction_values::ReactionResult,
+) -> Result<(), String> {
+    crate::gear::on_reaction_participation(
+        &mut crate::runtime_api::CallbackContext {
+            state: ctx.state,
+            request: ctx.request,
+            queue: ctx.queue,
+            sequence: ctx.sequence,
+            trace: ctx.trace,
+        },
+        [owner, partner],
+        &result,
+    )?;
+    direct_anima_reaction(ctx, command_index, owner, None, result)
+}
+
+fn direct_anima_reaction(
+    ctx: &mut EventContext<'_>,
+    command_index: usize,
+    old_actor: usize,
+    switch_origin: Option<GameSwitchOrigin>,
+    result: ntesim_data::reaction_values::ReactionResult,
+) -> Result<(), String> {
     let request = ctx.request;
     let mut assumptions = BTreeMap::new();
     record_switch_models(
         request,
         ctx.state,
         result,
-        request.aim_target(command_index),
+        ctx.state.origins.aim_target(request, command_index),
         &mut assumptions,
     )?;
     let old_ci = cycle_intensity(ctx, old_actor)?;
     let snapshot = ReactionSnapshot {
         command_index,
-        switch_origin: Some(GameSwitchOrigin::EsperCycle {
-            outgoing_actor_index: old_actor,
-            incoming_actor_index: target_actor,
-        }),
+        switch_origin,
         owner_index: old_actor,
         level: request.actors[old_actor].character_level,
         cycle_intensity: old_ci,

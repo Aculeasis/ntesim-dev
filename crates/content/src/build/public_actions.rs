@@ -113,9 +113,17 @@ fn assumptions(character: &str, kind: &str) -> BTreeMap<String, String> {
             crate::characters::skia::entry_state::HYPOTHESIS_ID,
             crate::characters::skia::entry_state::HYPOTHESIS_ID.description(),
         )],
+        ("character:1072", "attack") => &[(
+            HypothesisId::LinkoNormalChainV1,
+            HypothesisId::LinkoNormalChainV1.description(),
+        )],
         ("character:1072", "skill") => &[(
-            crate::characters::linko::skill::PET_HYPOTHESIS_ID,
-            crate::characters::linko::skill::PET_HYPOTHESIS_ID.description(),
+            HypothesisId::LinkoSkillFourHitsV1,
+            HypothesisId::LinkoSkillFourHitsV1.description(),
+        )],
+        ("character:1072", "burst") => &[(
+            HypothesisId::LinkoAoeAllInRangeDummyV1,
+            HypothesisId::LinkoAoeAllInRangeDummyV1.description(),
         )],
         ("character:1070", "attack") => &[
             (
@@ -276,6 +284,11 @@ pub(super) fn project(
             _ => return Err(format!("unsupported native primary input role {kind}")),
         };
         let mut hit_delay_us = 0;
+        if character == "character:1072"
+            && let Some(timing) = crate::characters::linko::skill::timing(kind)
+        {
+            (recovery_us, cooldown_us, hit_delay_us) = timing;
+        }
         if character == "character:1055"
             && let Some(timing) = crate::characters::jiuyuan::skill::public_timing(kind)
         {

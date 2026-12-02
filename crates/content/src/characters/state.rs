@@ -195,6 +195,8 @@ impl RuntimeState {
                 s.normal_started_us = None;
             }
             Self::Linko(s) => {
+                s.airborne = false;
+                s.riposte_ready = false;
                 s.normal_stage = 0;
                 s.normal_started_us = None;
             }

@@ -124,7 +124,23 @@ export function hasInitiatingOccurrence(
       JSON.stringify(occurrenceMetadata.action) === JSON.stringify(hitMetadata.action) &&
       (occurrence.damage_effect_id !== hit.damage_effect_id ||
         occurrence.metadata_id === hit.metadata_id ||
-        JSON.stringify(occurrenceMetadata) === JSON.stringify(hitMetadata))
+        samePacketIdentity(occurrenceMetadata, hitMetadata))
     );
   });
+}
+
+function samePacketIdentity(
+  occurrence: ActionPacketMetadataReceipt,
+  hit: ActionPacketMetadataReceipt,
+) {
+  // Semantic tags can be resolved at impact. Their provenance is validated separately.
+  const identity = (packet: ActionPacketMetadataReceipt['packet']) => ({
+    ...packet,
+    semantic_tags: undefined,
+    semantic_provenance: undefined,
+  });
+  return (
+    JSON.stringify(occurrence.binding) === JSON.stringify(hit.binding) &&
+    JSON.stringify(identity(occurrence.packet)) === JSON.stringify(identity(hit.packet))
+  );
 }

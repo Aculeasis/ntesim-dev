@@ -118,7 +118,11 @@ export function validateObservations(
       !hasAutonomousOrigin(hit, report.autonomous_events ?? [])
     )
       throw new Error('Hit receipt has no matching autonomous event.');
-    const metadata = resolveCatalogMetadata(hit.metadata_id, false);
+    const metadata = resolveCatalogMetadata(
+      hit.metadata_id,
+      false,
+      hit.autonomous_event_index !== undefined,
+    );
     if (
       metadata.action.ability_id !== hit.ability_id ||
       metadata.packet.damage_effect_id !== hit.damage_effect_id

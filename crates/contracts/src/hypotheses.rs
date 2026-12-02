@@ -1165,7 +1165,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "daffodil.branch_entry_direct_packet_inputs_v1",
-        description: "When the caller explicitly selects GE_Player_Daffodill_Branch1_Damage through Branch7 or GE_Player_Daffodill_EntryAttack1_Damage, EntryAttack2_Damage or EntryAttack4_Damage as the damage_effect_id of GA_Daffodill_Melee, execute that one native packet at the selected effective Normal coordinate and impact time. These rows name GA_Daffodill_Melee; the public attack tips bind Branch1–5 and EntryAttack1/2/4, while Branch6/7 are present only in the frozen damage rows. Single-packet delivery to target zero, no natural branch/entry dispatch, no chain transition, no additional packets, no extra energy grant and no native timing/target rule are bounded API-input assumptions. If an explicit target break_profile is supplied, the separate shared combat.unbal_value_as_target_gauge_v1 hypothesis may consume the packet's native UnbalValue; this does not establish Daffodil-specific Break eligibility or effects. AirAttack, EntryAttack3, natural Phantom Step/Parry admission, native Daffodil Break rules and packet multiplicities remain unsupported.",
+        description: "When the caller explicitly selects GE_Player_Daffodill_Branch1_Damage through Branch7 or GE_Player_Daffodill_EntryAttack1_Damage, EntryAttack2_Damage or EntryAttack4_Damage as the damage_effect_id of GA_Daffodill_Melee, execute that one native packet at the selected effective Normal coordinate and impact time. These rows name GA_Daffodill_Melee; the public attack tips bind Branch1â€“5 and EntryAttack1/2/4, while Branch6/7 are present only in the frozen damage rows. Single-packet delivery to target zero, no natural branch/entry dispatch, no chain transition, no additional packets, no extra energy grant and no native timing/target rule are bounded API-input assumptions. If an explicit target break_profile is supplied, the separate shared combat.unbal_value_as_target_gauge_v1 hypothesis may consume the packet's native UnbalValue; this does not establish Daffodil-specific Break eligibility or effects. AirAttack, EntryAttack3, natural Phantom Step/Parry admission, native Daffodil Break rules and packet multiplicities remain unsupported.",
     },
     Hypothesis {
         id: "daffodil.normal_chain_v1",
@@ -1421,7 +1421,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "linko.aoe_all_in_range_dummy_v1",
-        description: "Under the all-in-range dummy contract, declared scenario dummies receive Linko's direct Burst packet (1x GE_Player_Radio072_UltralSkillLTE_AOE_Level4_Damage) across all living dummies in ascending target_index order at the primary impact time. Spatial geometry, recipient caps, distribution and falloff remain unresolved.",
+        description: "Oversync waves, its finishing explosion and its field pulses hit all living dummies. The opening montage and finisher use their native notify coordinates. The authored ally selections resolve in order between the opening and finisher, using Linko Support timing as a proxy on the paused battle clock.",
     },
     Hypothesis {
         id: "linko.normal_chain_v1",
@@ -1429,11 +1429,11 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "linko.ordinary_hit_energy_v1",
-        description: "For Linko character:1072 only, an ordinary Normal or Skill native packet grants its exact nonnegative DT_SkillDamageData.ChargeAdd once after positive actual HP loss against target zero. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. The living source owner receives 1x; each other living configured recipient receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Linko NATURE are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. Burst, enhanced/alternate forms, summons, Branch, AirAttack, QTE, non-native branches, additional targets and callbacks outside the modeled packet train remain unsupported. Eligibility, cadence, recipient and off-field rules are tested hypotheses because native caller evidence is unavailable; ChargeAdd and relation coefficients are frozen native rows.",
+        description: "Linko’s positive HP-loss Normal, Skill, plunge and Critical Riposte hits grant exact native ChargeAdd through the standard owner/party distribution, Charge Efficiency, carry and cap. Multi-target attacks grant once per packet. Awakening 6 ally Synced Strike charge uses the selected ally’s primary Support ChargeAdd and element.",
     },
     Hypothesis {
         id: "linko.skill_four_hits_v1",
-        description: "One admitted GA_Radio072_Skill delivers the native Skill1 primary followed by Skill2, Skill3, and Skill4 once each on target zero, using the admitted effective Skill talent coordinate and sampling live modifiers per packet. Ordered coincident delivery at the primary impact timestamp is a timing hypothesis; animation intervals, travel, AoE, and summon behavior remain unresolved.",
+        description: "Full-Frequency Pulse delivers four native rockets to its aimed target. Ordered Synced Strike selection follows the fourth release. The selection waits no time. The Xiaozhen finish uses its native montage and an ally strike uses Linko Support timing as a proxy.",
     },
     Hypothesis {
         id: "mint.a3_reaction_trigger_v1",
@@ -1969,7 +1969,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "zero.burst_a4_damage_bonus_v1",
-        description: "Zero A4 Undecided Factors adds min(compiled base ATK × DT_Female051EffectFigure Female051_LV4_2, Female051_LV4_3) to the ordinary damage-bonus zone for native Burst packets. The 1046AwakenEffect Effect4 text and Female051_LV4_1/2/3 figures bind the formula; assignment to the additive damage-bonus zone is an explicit tested hypothesis.",
+        description: "Zero A4 Undecided Factors adds min(compiled base ATK Ã— DT_Female051EffectFigure Female051_LV4_2, Female051_LV4_3) to the ordinary damage-bonus zone for native Burst packets. The 1046AwakenEffect Effect4 text and Female051_LV4_1/2/3 figures bind the formula; assignment to the additive damage-bonus zone is an explicit tested hypothesis.",
     },
     Hypothesis {
         id: "zero.burst_all_in_range_v1",
@@ -2673,7 +2673,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "linko.xiaozhen_pet_v1",
-        description: "Linko's canonical Skill retains its four bombardment packets and deploys Xiaozhen once; companion deployment does not also instantiate the separate two-packet Throw route. An explicitly selected Throw primary keeps that two-packet route. The first autonomous pulse is eight World seconds after the admitted primary delivery, six with A1, and continuing pulses use the same interval without an extra energy pool. Pulses inherit the deploying Skill's effective native talent coordinate. Recasting replaces the generation without duplicating old pulses; field exit preserves the companion, while owner defeat clears permission and invalidates its generation. Source uses existing bounded caller action timing rather than measured native montage playback. This revisable selection separates ordinary and alternate Skill packets and retains the existing pulse resource policy.",
+        description: "Spectral Rush uses one living dummy and begins after eight battle seconds off field, six with awakening 1. It applies a ten-second mark. Entry stops the cadence, leaving rearms it, and defeat cancels it. The next eligible Redirect hit consumes the mark.",
     },
     Hypothesis {
         id: "lacrimosa.sleep_in_v1",

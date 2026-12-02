@@ -50,6 +50,7 @@ fn critical_parameters(
         Some(rate) => rate,
         None => base_cr
             .add(kit_cr)?
+            .add(modifiers.crit_rate_bonus)?
             .add(gear_cr)?
             .add(super::super::reactions::remora_crit_rate_bonus(ctx)?)?,
     };
@@ -367,6 +368,19 @@ pub(super) fn evaluate(
         });
     }
     modifiers = crate::gear::damage_bonus(&damage_ctx, &metadata.packet, modifiers)?;
+    if metadata
+        .packet
+        .semantic_tags
+        .contains(crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG)
+        && super::super::reactions::hexed::is_hexed_active(
+            speculative_buffs,
+            target_index,
+            state.mode_clock.relative_us(),
+        )
+        && let Some(hexed) = crate::registry::hexed_modifiers(request, state)
+    {
+        modifiers = modifiers.add_damage(hexed.followup_damage_bonus)?;
+    }
     if metadata
         .packet
         .semantic_tags

@@ -28,6 +28,7 @@ pub struct HitModifiers {
     pub(crate) ratio_modify: ExactFraction,
     pub(crate) final_bonus: ExactFraction,
     pub(crate) crit_damage_bonus: ExactFraction,
+    pub(crate) crit_rate_bonus: ExactFraction,
     pub(crate) resistance_reduction: ExactFraction,
     pub(crate) assumptions: std::collections::BTreeMap<String, String>,
 }
@@ -45,6 +46,7 @@ impl HitModifiers {
             ratio_modify: zero,
             final_bonus: zero,
             crit_damage_bonus: zero,
+            crit_rate_bonus: zero,
             resistance_reduction: zero,
             assumptions: std::collections::BTreeMap::new(),
         })
@@ -158,6 +160,11 @@ pub(crate) struct DirectPacketEnergyPolicy {
 pub(crate) enum PacketEnergyTrigger {
     AppliedHpLoss,
     EffectApplication,
+}
+
+pub(crate) struct HexedModifiers {
+    pub base_multiplier: ExactFraction,
+    pub followup_damage_bonus: ExactFraction,
 }
 
 pub(crate) struct PacketCycleGrant {

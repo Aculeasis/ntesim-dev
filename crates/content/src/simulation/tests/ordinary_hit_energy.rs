@@ -874,7 +874,11 @@ fn ordinary_delayed_grants_keep_source_after_switch_and_include_fatal_damage() {
         req.targets[0].hp_current = 1;
         if matches!(
             case.owner,
-            "character:1010" | "character:1036" | "character:1057" | "character:1090"
+            "character:1010"
+                | "character:1036"
+                | "character:1057"
+                | "character:1072"
+                | "character:1090"
         ) {
             // These finite Normals cannot switch before their owner recovery gate.
             let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();

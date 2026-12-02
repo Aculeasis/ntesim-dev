@@ -286,7 +286,7 @@ fn blackbird_cycle_binding_does_not_adopt_other_owners_or_unimplemented_form_row
         "GE_Player_BlackBird_Evolve_Skill_Damage",
     ] {
         assert!(
-            crate::registry::packet_cycle_grant(&req, &req.actors[0], packet)
+            crate::registry::packet_cycle_grant(&req, &req.actors[0], packet, None)
                 .unwrap()
                 .is_none()
         );

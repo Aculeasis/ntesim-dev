@@ -17,7 +17,10 @@ pub(crate) const NATIVE_STATUS_TAG: &str = "Ability.Player.Buff.Reaction.LingZho
 pub(crate) const FOLLOWUP_EFFECT_ID: &str = "ntesim.reaction.hexed_followup";
 
 pub(super) fn apply(ctx: &mut EventContext<'_>, snapshot: ReactionSnapshot) -> Result<(), String> {
-    let target = ctx.request.aim_target(snapshot.command_index);
+    let target = ctx
+        .state
+        .origins
+        .aim_target(ctx.request, snapshot.command_index);
     ctx.state
         .buffs
         .apply_buff(
@@ -68,12 +71,16 @@ pub(crate) fn is_hexed_active(buffs: &BuffManager, target_index: usize, now_us: 
 
 /// Calculate Hexed follow-up multiplier h(CI) = 1.2 * (1 + 0.2 * CI / (CI + 180)) - 1.
 pub(crate) fn hexed_factor(ci: ExactFraction) -> Result<ExactFraction, String> {
+    hexed_factor_with_base(ci, ExactFraction::new(6, 5)?)
+}
+
+fn hexed_factor_with_base(ci: ExactFraction, base: ExactFraction) -> Result<ExactFraction, String> {
     let one = ExactFraction::new(1, 1)?;
     let efficiency = one.add(
         ci.mul(ExactFraction::new(1, 5)?)?
             .div(ci.add(ExactFraction::new(180, 1)?)?)?,
     )?;
-    ExactFraction::new(6, 5)?.mul(efficiency)?.sub(one)
+    base.mul(efficiency)?.sub(one)
 }
 
 pub(crate) fn hexed_metadata(
@@ -111,6 +118,7 @@ pub(crate) fn hexed_metadata(
             semantic_tags: BTreeSet::from([
                 "State.Damage.Reaction".into(),
                 "hexed_followup".into(),
+                crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG.into(),
             ]),
             semantic_provenance: Some(provenance.clone()),
             source_evidence: None,
@@ -151,7 +159,11 @@ pub(in crate::simulation) fn on_hp_damage(
         return Ok(());
     }
     let now_us = ctx.state.current_time_us;
-    if !is_hexed_active(&ctx.state.buffs, target_index, now_us) {
+    if !is_hexed_active(
+        &ctx.state.buffs,
+        target_index,
+        ctx.state.mode_clock.relative_us(),
+    ) {
         return Ok(());
     }
     if target_index >= ctx.state.targets.len() || ctx.state.targets[target_index].hp_current == 0 {
@@ -168,7 +180,12 @@ pub(in crate::simulation) fn on_hp_damage(
     let ci =
         ExactFraction::from_ratio(ctx.request.actors[actor_index].static_stats.cycle_intensity)?
             .add(ExactFraction::from_ratio(live_ci)?)?;
-    let h_ci = hexed_factor(ci)?;
+    let h_ci = if let Some(hexed) = crate::registry::hexed_modifiers(ctx.request, ctx.state) {
+        hexed_factor_with_base(ci, hexed.base_multiplier)?
+            .mul(ExactFraction::new(1, 1)?.add(hexed.followup_damage_bonus)?)?
+    } else {
+        hexed_factor(ci)?
+    };
     let damage_exact = ExactFraction::new(u128::from(applied_hp_loss), 1)?.mul(h_ci)?;
     let rounded = damage_exact.round_u64()?;
     if rounded == 0 {

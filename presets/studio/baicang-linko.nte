@@ -28,9 +28,7 @@ daffodil add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 chaos%=0.4;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active baicang;
-# Refresh short support windows, then preserve a sustained damage window.
 let next_support = 0;
-let last_burst = -20;
 while 1 {
   if .time >= next_support {
     daffodil swap;
@@ -39,13 +37,16 @@ while 1 {
     sakiri swap;
     if .sakiri.burst.ready { sakiri burst; }
     if .sakiri.skill.ready { sakiri skill; }
-    linko swap;
-    if .linko.skill.ready { linko skill; }
-    if .linko.burst.ready { linko burst; }
     baicang swap;
-    next_support = .time + 12;
+    next_support = .time + 14;
   }
   if .baicang.burst.ready { baicang burst; }
+  if .linko.skill.ready || (.linko.burst.ready && .baicang.domain.active) {
+    linko swap;
+    if .linko.burst.ready && .baicang.domain.active { linko burst[sync="baicang,sakiri,daffodil"]; }
+    if .linko.skill.ready { linko skill[sync="baicang"]; }
+    baicang swap;
+  }
   if .baicang.skill.ready { baicang skill; }
   baicang attack;
 }

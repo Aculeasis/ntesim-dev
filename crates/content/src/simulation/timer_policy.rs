@@ -194,7 +194,12 @@ fn content_domain(event: &crate::callbacks::ContentEvent) -> ClockDomain {
         JiuyuanPactApply(application) => {
             action(application.actor_index, application.command_index, false)
         }
-        JiuyuanForceGrow {
+        LinkoSync {
+            actor_index,
+            command_index,
+            ..
+        }
+        | JiuyuanForceGrow {
             actor_index,
             command_index,
         }

@@ -154,6 +154,7 @@ pub(super) fn on_packet(
         ctx.request,
         config,
         &metadata.packet.damage_effect_id,
+        group,
     )?
     else {
         return Ok(());

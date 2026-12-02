@@ -462,6 +462,9 @@ pub struct GameScenarioRequest {
     /// authored action index that starts the held Normal.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub branch_inputs: BTreeMap<usize, GameBranchInput>,
+    /// Ordered Linko attack selections. None denotes Xiaozhen.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub linko_sync_inputs: BTreeMap<usize, Vec<Option<usize>>>,
     /// Explicit movement intent for a Dash command; absence preserves front Dodge.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dash_directions: BTreeMap<usize, GameDashDirection>,

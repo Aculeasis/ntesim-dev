@@ -15,7 +15,7 @@ active linko;
 repeat 2 {
     let period=.time;
     repeat 12 {linko attack:5;}
-    linko skill, burst, attack:5; zero swap;
+    linko skill[sync="zero"], burst[sync="zero"], attack:5; zero swap;
     wait(16); linko swap; linko attack:5;
     wait_until(period+150);
 }

@@ -129,6 +129,29 @@ pub(crate) fn resolve(
             hypothesis_id: super::fadia::effects::MODEL,
         });
     }
+    if character_id == "character:1072"
+        && ability_id == super::linko::skill::BURST
+        && matches!(
+            damage_effect_id,
+            super::linko::skill::BURST_WAVE
+                | super::linko::skill::FINISHER
+                | super::linko::skill::FINISHER_A2
+        )
+    {
+        return Some(OwnerChildPacketBinding {
+            packet_ga_name: "GA_Radio072_SubUltraSkill",
+            hypothesis_id: super::linko::skill::ALL_IN_RANGE_HYPOTHESIS_ID,
+        });
+    }
+    if character_id == "character:1072"
+        && ability_id == "GA_Radio072_Melee"
+        && let Some(packet_ga_name) = super::linko::skill::riposte_binding(damage_effect_id)
+    {
+        return Some(OwnerChildPacketBinding {
+            packet_ga_name,
+            hypothesis_id: super::linko::skill::CHAIN_HYPOTHESIS_ID,
+        });
+    }
     legacy(character_id, ability_id, damage_effect_id)
 }
 

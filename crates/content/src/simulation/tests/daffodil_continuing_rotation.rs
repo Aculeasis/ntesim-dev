@@ -66,7 +66,7 @@ fn daffodil_zero_start_skill_burst_and_normal_continuation() {
     req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
 
-    for (slot, character_id) in [(1, "character:1019"), (2, "character:1072")] {
+    for (slot, character_id) in [(1, "character:1019"), (2, "character:1010")] {
         let mut ally = req.actors[0].clone();
         ally.slot = slot;
         ally.character_id = character_id.into();

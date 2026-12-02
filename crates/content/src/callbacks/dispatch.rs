@@ -254,7 +254,20 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::LinkoXiaozhenPulse {
             actor_index,
             generation,
-            pulse_index,
-        } => crate::characters::linko::skill::on_pulse(ctx, actor_index, generation, pulse_index),
+        } => crate::characters::linko::synced::on_pulse(ctx, actor_index, generation),
+        ContentEvent::LinkoSync {
+            actor_index,
+            command_index,
+            target_index,
+            selected,
+            from_skill,
+        } => crate::characters::linko::skill::on_sync(
+            ctx,
+            actor_index,
+            command_index,
+            target_index,
+            selected,
+            from_skill,
+        ),
     }
 }

@@ -15,6 +15,10 @@ const effects: Record<string, string> = {
   GE_Player_Lacrimosa_B_Melee3_Explode_Damage: 'Shatter',
   GE_Player_Lacrimosa_Pan_Damage: 'Pan Strike',
 
+  // Elyms coordinated attacks
+  GE_Player_Elyms_XieTongSkillA1_Damage: 'Remembrance (AoE)',
+  GE_Player_Elyms_XieTongSkillB1_Damage: 'Remembrance (Single Target)',
+
   // Zankou DoTs
   GE_Player_Zankou_DotDamage: 'Heartwrench (DoT)',
   GE_Player_Zankou_DotUltraDamage: 'Vile Ash (DoT)',
@@ -135,6 +139,8 @@ const singlePacketEffects = new Set([
   'GE_Player_Oneiroi_PerfectEvadeAttack_Damage',
   'GE_Player_Oneiroi_QTE_Damage',
   'GE_Player_Radio072_AirAttack_Damage',
+  'GE_Player_Radio072_LTE_Damage',
+  'GE_Player_Radio072_LTE_Xiaozhen_Damage',
   'GE_Player_Radio072_LingZhou_Damage',
   'GE_Player_Radio072_QTE_Damage',
   'GE_Player_Sagiri_PerfectEvadeAttack_Damage',
@@ -153,6 +159,8 @@ const abilityTitles: Record<string, string> = {
   GA_Chaos_Passive_1: 'Justice in Time',
   GA_Akane_Passive_1: 'Perfect Pitch',
   GA_Cang_WorldPas_Fadia: 'Fadia Assist',
+  GA_Radio072_QTE_BackToLTE: 'Synced Strike',
+  GA_Radio072_QTE_FrontToLTE: 'Synced Strike (Xiaozhen)',
   'passive:nanally.fair_duel': 'Fair Duel',
   'passive:nanally.authority_a3': 'Authority (A3)',
   'weapon:fork_BlackBook:arc': 'Arc: Black Tome',

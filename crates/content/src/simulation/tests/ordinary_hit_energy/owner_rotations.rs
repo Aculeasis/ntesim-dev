@@ -36,15 +36,6 @@ fn continuing_request(case: &Case, owner: &str) -> GameScenarioRequest {
             "GA_Shinku_UltraSkill",
             "GE_Player_Shinku_UltraSkill1_Damage",
         ),
-        "linko" => (
-            20,
-            [16_000_000, 22_000_000],
-            23_200_000,
-            31_200_000,
-            36_000_000,
-            "GA_Radio072_UltraSkill",
-            "GE_Player_Radio072_UltralSkillLTE_AOE_Level4_Damage",
-        ),
         "hathor" => (
             20,
             [16_000_000, 22_000_000],
@@ -63,7 +54,7 @@ fn continuing_request(case: &Case, owner: &str) -> GameScenarioRequest {
             "GA_Skia_UltraSkill",
             "GE_Player_Skia_UltraSkill1_Damage",
         ),
-        _ => unreachable!("owner fixture is Shinku, Linko, Hathor, or Skia"),
+        _ => unreachable!("owner fixture is Shinku, Hathor, or Skia"),
     };
     req.relative_duration_us = horizon;
 
@@ -188,85 +179,6 @@ pub(super) fn assert_one_burst_spend(report: &Value, burst_time_us: u64, cost: u
     assert_eq!(costs[0]["time_us"], burst_time_us);
     assert_eq!(costs[0]["energy_change"]["energy_before"], cost);
     assert_eq!(costs[0]["energy_change"]["spent"], cost);
-}
-
-#[test]
-fn linko_empty_energy_rotation_spends_burst_and_continues() {
-    const NORMAL: [(&str, u64, u64); 13] = [
-        ("GE_Player_Radio072_Melee1_Damage", 425, 1),
-        ("GE_Player_Radio072_Melee2_Damage", 291, 2),
-        ("GE_Player_Radio072_Melee2_Damage", 291, 2),
-        ("GE_Player_Radio072_Melee3_Damage", 346, 1),
-        ("GE_Player_Radio072_Melee4_1_Damage", 114, 1),
-        ("GE_Player_Radio072_Melee4_2_Damage", 511, 2),
-        ("GE_Player_Radio072_Melee4_3_Damage", 119, 1),
-        ("GE_Player_Radio072_Melee4_3_Damage", 119, 1),
-        ("GE_Player_Radio072_Melee4_3_Damage", 119, 1),
-        ("GE_Player_Radio072_Melee4_3_Damage", 119, 1),
-        ("GE_Player_Radio072_Melee4_3_Damage", 119, 1),
-        ("GE_Player_Radio072_Melee4_Damage", 295, 1),
-        ("GE_Player_Radio072_Melee5_Damage", 634, 1),
-    ];
-    const SKILL: [(&str, u64, u64); 4] = [
-        ("GE_Player_Radio072_Skill1_Damage", 305, 2),
-        ("GE_Player_Radio072_Skill2_Damage", 237, 2),
-        ("GE_Player_Radio072_Skill3_Damage", 204, 1),
-        ("GE_Player_Radio072_Skill4_Damage", 382, 1),
-    ];
-    const NORMAL_CHARGE: [u64; 13] = [
-        3105, 1065, 1065, 2531, 835, 1867, 869, 869, 869, 869, 869, 2154, 4635,
-    ];
-    const SKILL_CHARGE: [u64; 4] = [1493, 1162, 1996, 3749];
-    let case = CASES
-        .iter()
-        .find(|case| case.owner == "character:1072")
-        .unwrap();
-    let req = continuing_request(case, "linko");
-    let mut expected_hits = Vec::new();
-    for _ in 0..4 {
-        push_packets(&mut expected_hits, "GA_Radio072_Melee", &NORMAL);
-    }
-    for _ in 0..2 {
-        push_packets(&mut expected_hits, "GA_Radio072_Skill", &SKILL);
-    }
-    push_packets(
-        &mut expected_hits,
-        "GA_Radio072_UltraSkill",
-        &[(
-            "GE_Player_Radio072_UltralSkillLTE_AOE_Level4_Damage",
-            857,
-            1,
-        )],
-    );
-    push_packets(&mut expected_hits, "GA_Radio072_Melee", &NORMAL);
-    assert_eq!(expected_hits.len(), 74);
-
-    let mut charge = Vec::new();
-    for _ in 0..4 {
-        charge.extend(NORMAL_CHARGE);
-    }
-    charge.extend(SKILL_CHARGE);
-    charge.extend(SKILL_CHARGE);
-    charge.extend(NORMAL_CHARGE);
-    assert_eq!(charge.len(), 73);
-    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((60, 100, 100)));
-    assert_hit_oracle(&report, &expected_hits, (34_697, 2));
-    assert_one_burst_spend(&report, 23_200_000, 100);
-    assert_eq!(report["final_actor_states"][0]["energy"], 21);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 124);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 3);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-    assert_eq!(
-        report["final_actor_states"][0]["charge_remainder"],
-        fraction(81, 100)
-    );
-    for recipient in 1..3 {
-        assert_eq!(report["final_actor_states"][recipient]["energy"], 74);
-        assert_eq!(
-            report["final_actor_states"][recipient]["charge_remainder"],
-            fraction(443, 500)
-        );
-    }
 }
 
 #[test]

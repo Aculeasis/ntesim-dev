@@ -25,6 +25,22 @@ assert.equal(
 );
 assert.equal(sourceLabel({ ability_id: 'ntesim.break', effect_id: '' }), 'Break');
 
+// Elyms coordinated attacks
+assert.equal(
+  sourceLabel({
+    ability_id: 'GA_Elyms_UltraSkill',
+    effect_id: 'GE_Player_Elyms_XieTongSkillA1_Damage',
+  }),
+  'Do You Get Deja Vu · Remembrance (AoE)',
+);
+assert.equal(
+  sourceLabel({
+    ability_id: 'GA_Elyms_UltraSkill',
+    effect_id: 'GE_Player_Elyms_XieTongSkillB1_Damage',
+  }),
+  'Do You Get Deja Vu · Remembrance (Single Target)',
+);
+
 // Zankou DoTs
 assert.equal(
   sourceLabel({ ability_id: 'GA_Zankou_Melee', effect_id: 'GE_Player_Zankou_DotDamage' }),
@@ -230,6 +246,17 @@ assert.equal(
 );
 
 // Secondary actions
+for (const [ability_id, effect_id, title] of [
+  ['GA_Radio072_QTE_BackToLTE', 'GE_Player_Radio072_LTE_Damage', 'Synced Strike'],
+  [
+    'GA_Radio072_QTE_FrontToLTE',
+    'GE_Player_Radio072_LTE_Xiaozhen_Damage',
+    'Synced Strike (Xiaozhen)',
+  ],
+]) {
+  assert.equal(resolveAbilityTitle(ability_id), title);
+  assert.equal(sourceLabel({ ability_id, effect_id }), title);
+}
 assert.equal(
   sourceLabel({
     ability_id: 'GA_Zankou_PerfectEvade',

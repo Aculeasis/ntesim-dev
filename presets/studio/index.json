@@ -134,6 +134,12 @@
       "selectable": true
     },
     {
+      "id": "akane-stain",
+      "label": "Akane Rin · Stain / Blackbird / Elyms / Linko",
+      "file": "akane-stain.nte",
+      "selectable": true
+    },
+    {
       "id": "chaos-remora",
       "label": "Chaos · Remora / Stain",
       "file": "chaos-remora.nte",

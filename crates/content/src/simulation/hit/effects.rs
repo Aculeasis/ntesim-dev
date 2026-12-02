@@ -201,6 +201,7 @@ pub(super) fn after_damage(
             outcome.hit_index,
             actor_index,
             target_index,
+            state.origins.aim_target(request, command_index),
             applied_hp_loss,
             delivery.identity.resource_multiplier,
             metadata,

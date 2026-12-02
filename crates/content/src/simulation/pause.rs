@@ -105,6 +105,11 @@ pub(crate) fn committed(
             now.checked_add(progress_us).ok_or("cinematic release deadline overflow")?,
             format!("Retrieved {montage}: Common.EndAbilitySkill at {progress_us} montage microseconds; selected mode-timer release"),
         ),
+        Release::BeforeRecoveryEnd { tail_us, montage } => (
+            state.actors[actor].locked_until_us.checked_sub(tail_us)
+                .ok_or("cinematic release precedes commitment")?,
+            format!("Retrieved {montage}: Common.EndAbilitySkill {tail_us} microseconds before recovery"),
+        ),
         Release::ActionCompletion => (
             {
                 let completion = crate::characters::source_choices::completion_deadline(&state.actors[actor], now);
@@ -121,6 +126,19 @@ pub(crate) fn committed(
             "supported Ultimate requires a positive owner cinematic release binding".into(),
         );
     }
+    start_finite_cinematic(state, queue, sequence, context, release_us, provenance)
+}
+
+pub(crate) fn start_finite_cinematic(
+    state: &mut GameSimulatorState,
+    queue: &mut BinaryHeap,
+    sequence: &mut u64,
+    context: PauseOwner,
+    release_us: u64,
+    provenance: String,
+) -> Result<(), String> {
+    let actor = context.owner;
+    let now = state.current_time_us;
     state
         .mode_clock
         .start_pause(context, ModePauseKind::Cinematic, now)

@@ -88,6 +88,7 @@ fn cycle_milli(id: &str) -> Option<u64> {
         .or_else(|| lacrimosa::cycle_milli(id))
         .or_else(|| nanally::cycle_milli(id))
         .or_else(|| oneiroi::cycle_milli(id))
+        .or_else(|| radio072::cycle_milli(id))
         .or_else(|| sagiri::cycle_milli(id))
         .or_else(|| shinku::cycle_milli(id))
         .or_else(|| zankou::cycle_milli(id))
@@ -247,6 +248,18 @@ fn lookup_typed_packet(id: &str) -> Result<Option<&'static Packet>, String> {
     }
 }
 
+pub fn first_charging_support_packet(ability: &str) -> Option<&'static str> {
+    PACKET_GROUPS
+        .iter()
+        .flat_map(|group| group.iter())
+        .find(|packet| {
+            packet.ability_id == ability
+                && matches!(packet.source_category, SourceCategory::H)
+                && packet.charge > 0
+        })
+        .map(|packet| packet.native_id)
+}
+
 pub fn charge_add(
     content_id: &str,
     tables: &BTreeMap<String, Value>,
@@ -309,7 +322,7 @@ mod tests {
     #[test]
     fn only_consumed_packet_fields_and_exact_coordinates_are_retained() {
         let rows = transport()["rows"].as_object().unwrap();
-        assert_eq!(rows.len(), 675);
+        assert_eq!(rows.len(), 679);
         for (id, row) in rows {
             let expected = if id.starts_with("GE_Player_Cang_")
                 || id.starts_with("GE_Player_BlackBird_")
@@ -328,6 +341,7 @@ mod tests {
                 || lacrimosa::cycle_milli(id).is_some()
                 || nanally::cycle_milli(id).is_some()
                 || oneiroi::cycle_milli(id).is_some()
+                || radio072::cycle_milli(id).is_some()
                 || sagiri::cycle_milli(id).is_some()
                 || shinku::cycle_milli(id).is_some()
                 || zankou::cycle_milli(id).is_some()

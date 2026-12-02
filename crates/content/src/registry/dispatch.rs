@@ -4,9 +4,11 @@ use crate::runtime_api::{
     ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitContext,
     HitModifiers, RecipientContext,
 };
-use crate::simulation::metadata::PacketMetadata;
-use crate::simulation::state::{ActorRuntime, TargetRuntime};
+use crate::simulation::metadata::{ActionCategory, ActionPacketMetadata, PacketMetadata};
+use crate::simulation::state::{ActorRuntime, GameSimulatorState, TargetRuntime};
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
+use ntesim_data::reaction_values::ReactionResult;
+use std::sync::Arc;
 pub(crate) fn lookup_weapon_passive(weapon_id: &str) -> Option<&'static dyn WeaponPassive> {
     let _ = weapon_id;
     None
@@ -287,6 +289,7 @@ pub(crate) fn held_normal_override(
             crate::characters::RuntimeState::Edgar(_)
             | crate::characters::RuntimeState::Mint(_)
             | crate::characters::RuntimeState::Haniel(_)
+            | crate::characters::RuntimeState::Linko(_)
             | crate::characters::RuntimeState::Hathor(_)
             | crate::characters::RuntimeState::Iroi(_)
             | crate::characters::RuntimeState::Akane(_) => Ok(None),
@@ -922,8 +925,67 @@ pub(crate) fn packet_cycle_grant(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     effect: &str,
+    group: Option<&str>,
 ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    lookup_kit(&config.character_id).map_or(Ok(None), |kit| kit.packet_cycle_grant(request, effect))
+    lookup_kit(&config.character_id).map_or(Ok(None), |kit| {
+        kit.packet_cycle_grant(request, effect, group)
+    })
+}
+
+pub(crate) fn classify_party_support(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+    source: usize,
+    metadata: &mut Arc<ActionPacketMetadata>,
+) {
+    if !metadata.action.categories.contains(&ActionCategory::Qte) {
+        return;
+    }
+    let world_time_us = state.mode_clock.relative_us();
+    for (owner, (config, runtime)) in request.actors.iter().zip(&state.actors).enumerate() {
+        if owner != source
+            && runtime.hp > 0
+            && let Some(kit) = lookup_kit(&config.character_id)
+        {
+            kit.classify_ally_support(runtime, world_time_us, metadata);
+        }
+    }
+}
+
+pub(crate) fn hit_reaction(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+    actor: usize,
+    command: usize,
+    effect: &str,
+) -> Result<Option<(usize, ReactionResult)>, String> {
+    lookup_kit(&request.actors[actor].character_id).map_or(Ok(None), |kit| {
+        kit.hit_reaction(request, actor, &state.actors[actor], command, effect)
+    })
+}
+
+pub(crate) fn hexed_modifiers(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+) -> Option<crate::runtime_api::HexedModifiers> {
+    request
+        .actors
+        .iter()
+        .zip(&state.actors)
+        .filter(|(_, actor)| actor.hp > 0)
+        .find_map(|(config, _)| lookup_kit(&config.character_id)?.hexed_modifiers())
+}
+
+pub(crate) fn support_charge_actor(
+    config: &GameActorConfig,
+    actors: &[ActorRuntime],
+    actor: usize,
+    command: usize,
+    packet: &PacketMetadata,
+) -> Result<Option<usize>, String> {
+    lookup_kit(&config.character_id).map_or(Ok(None), |kit| {
+        kit.support_charge_actor(config, actors, actor, command, packet)
+    })
 }
 
 pub(crate) fn validate_player_input(
@@ -1003,6 +1065,7 @@ pub(crate) fn validate_action_inputs(
     crate::characters::hathor::gaze::validate(request)?;
     crate::characters::hathor::held::validate(request)?;
     crate::characters::hathor::branch::validate(request)?;
+    crate::characters::linko::skill::validate_inputs(request)?;
     crate::characters::hathor::burst::validate(request)?;
     crate::characters::hathor::cyclone::validate(request)?;
     crate::characters::hathor::combat::validate(request)?;
@@ -1111,6 +1174,9 @@ pub(crate) fn owned_direct_packet_energy(
 }
 
 pub(crate) fn cancel_owned_packet_after_defeat(config: &GameActorConfig, effect_id: &str) -> bool {
+    if config.character_id == "character:1072" {
+        return true;
+    }
     if config.character_id == "character:1025" && effect_id.starts_with("GE_Player_Hathor_Melee") {
         return true;
     }
@@ -1749,6 +1815,10 @@ pub(crate) fn resource_summaries(
     actor: &crate::simulation::state::ActorRuntime,
 ) -> std::collections::BTreeMap<String, ntesim_core::kernel::state::Pool> {
     match &actor.character {
+        crate::characters::RuntimeState::Linko(state) => std::collections::BTreeMap::from([(
+            "linko.modulation".into(),
+            ntesim_core::kernel::state::Pool::new(u64::from(state.modulation), 100).unwrap(),
+        )]),
         crate::characters::RuntimeState::Adler(state) => std::collections::BTreeMap::from([(
             "adler.karma".into(),
             ntesim_core::kernel::state::Pool::new(state.karma_stacks.into(), 20)
@@ -1970,6 +2040,8 @@ pub(crate) fn initialize_combat(
     for owner in 0..ctx.request.actors.len() {
         if ctx.request.actors[owner].character_id == "character:1073" {
             crate::characters::chiz::pressed::initialize_combat(ctx, owner)?;
+        } else if ctx.request.actors[owner].character_id == "character:1072" {
+            crate::characters::linko::synced::initialize(ctx, owner)?;
         } else if ctx.request.actors[owner].character_id == "character:1076" {
             crate::characters::shinku::passive::initialize_combat(ctx, owner)?;
         }
