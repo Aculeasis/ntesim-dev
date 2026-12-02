@@ -103,7 +103,7 @@ The [reaction-result classification](cycle-source-findings.md#reaction-result-cl
 
 The [global Break-base candidate](cycle-source-findings.md#global-break-base-curve-source) is located in the already frozen table with all 80 values available. Native use of that row, its lookup coordinate and contributor capture remain unresolved; the explicit arithmetic example does not certify a native Break policy. Do not repeat broad extraction to recover those curve values.
 
-Fadia's [Nova MaxHP extension](../characters/fadia/action-damage.md#nova-maxhp-extraction-source-chain) has a separate target carrier and native attribute-extraction component. Its admission, effective defaults, cap/base ownership, periodic-versus-end timing and MaxHP/current-HP reconciliation remain open in that owner. Keep it separate from the ordinary Nova Mental packet and avoid treating a MaxHP delta as established direct damage.
+Fadia's Nova enhancement changes MaxHP at Nova end through a separate structural stat transfer. The ordinary Nova Mental packet settles independently. [Fadia's extraction model](../characters/fadia/action-damage.md#nova-maxhp-extraction).
 
 Under [ADR 0009](../../decisions/0009-anonymous-targets-and-typed-content.md), monster profile/pack lookups and Abyss spawn-entry overrides were removed. [Anonymous dummy targets](dummy-targets.md#break-and-incoming-damage) take an explicit Break profile (`break_gauge`, `max_break_gauge`, `broken_duration`) authored in the simulation script. Break capacity, depletion, and recovery units remain governed by that explicit model; do not infer or derive target Break parameters from game mob tables.
 

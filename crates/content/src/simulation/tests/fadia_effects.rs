@@ -106,6 +106,42 @@ fn fadia_lilith_keeps_all_thirteen_packets_and_captured_final_section_past_form_
         "GE_Player_Fadia_Melee1_Damage"
     );
 }
+
+#[test]
+fn fadia_a5_gives_live_lilith_crit_rate_to_arc_packets() {
+    let mut req = request(1);
+    req.actors[0].initial_energy = 120;
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
+    req.actors[0].weapon_id = "weapon:fork_jingmotingyuan".into();
+    req.actors[0].weapon_tier = 1;
+    req.actors[0].gear_procs = vec![GearProcConfig::JingmotingyuanCrit {
+        crit_damage_bonus: Ratio {
+            numerator: 3,
+            denominator: 25,
+        },
+        duration_us: 5_000_000,
+    }];
+    let model = crate::simulation::hp_cost::HYPOTHESIS_ID;
+    req.model_assumptions
+        .insert(model.into(), model.description().into());
+    req.actions = vec![burst(0)];
+    for (timestamp_us, crit_rate) in [(5_000_000, "1/2"), (15_000_000, "0/1")] {
+        req.actions.truncate(1);
+        req.actions.push(GameActionCommand::PlayerInput {
+            timestamp_us,
+            actor_index: 0,
+            input: PlayerInput::Arc,
+            critical_success: false,
+        });
+        let report = super::edgar_full::run(&req);
+        let hits = report["hit_receipts"].as_array().unwrap();
+        assert!(hits.len() > 6);
+        for hit in &hits[6..] {
+            assert_eq!(hit["crit_rate"], crit_rate);
+        }
+    }
+}
+
 #[test]
 fn fadia_skill_notifies_mark_highest_max_hp_and_transfer_bypasses_ordinary_zones() {
     let mut req = request(3);

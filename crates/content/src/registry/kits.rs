@@ -1898,10 +1898,7 @@ impl CharacterKit for FadiaKit {
         Ok(())
     }
     fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        ExactFraction::new(
-            u128::from(crate::characters::fadia::clock::flags(ctx.actor, ctx.command_index).1),
-            2,
-        )
+        crate::characters::fadia::effects::crit_rate_bonus(ctx)
     }
     fn direct_packet_energy(
         &self,

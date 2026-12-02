@@ -54,8 +54,8 @@ Damage and paid HP-cost primitives also record each actual applied loss and its
 loss-time MaxHP. The existing vitals observer drains those records independently
 of net HP/MaxHP changes: healing in the same event cannot erase an actual loss,
 and structural MaxHP clamps create no loss-triggered resource/reflection event.
-Edgar's normalized R6 ledger consumes those records. Fadia's remaining threshold,
-mark and structural stat-transfer consumers remain in her open owner task.
+Edgar's R6 ledger and Fadia's threshold and mark handlers consume those records.
+See [Fadia's sharing and mark rules](../characters/fadia/action-damage.md#sharing-and-destructive-experience).
 
 ## Explicit dummy combat observations
 

@@ -509,6 +509,20 @@ pub(crate) fn damage(
     )?);
     Ok(modifiers)
 }
+
+pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<F, String> {
+    let active = matches!(
+        &ctx.actor.character,
+        crate::characters::RuntimeState::Fadia(state)
+            if state.full_kit && state.lilith_until_us.is_some_and(|until| ctx.time_us < until)
+    );
+    let captured = super::clock::flags(ctx.actor, ctx.command_index).1;
+    F::new(
+        u128::from(ctx.config.awakening.has_effect(5) && (active || captured)),
+        2,
+    )
+}
+
 pub(crate) fn connected(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if ctx.damage_effect_id != PACKET {
         return Ok(());

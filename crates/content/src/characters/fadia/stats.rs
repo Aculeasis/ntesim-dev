@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 pub(crate) struct Membership {
     base_before: F,
     combat_base: F,
-    b4: bool,
+    party_hp_bonus: F,
     gain: F,
     reductions: BTreeMap<usize, F>,
 }
@@ -100,6 +100,7 @@ fn percent(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     actor: usize,
+    bonus: F,
     remove: bool,
 ) -> Result<(), String> {
     change_actor(
@@ -113,9 +114,9 @@ fn percent(
         },
         |runtime| {
             runtime.hp_max_static_bonus = if remove {
-                runtime.hp_max_static_bonus.sub(F::new(1, 10)?)?
+                runtime.hp_max_static_bonus.sub(bonus)?
             } else {
-                runtime.hp_max_static_bonus.add(F::new(1, 10)?)?
+                runtime.hp_max_static_bonus.add(bonus)?
             };
             Ok(())
         },
@@ -168,47 +169,23 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         base(ctx, owner, before.mul(F::new(13, 10)?)?, Cause::BaseHp)?;
     }
     let combat_base = ctx.state.actors[owner].hp_max_base;
-    let b4 = unlocked(ctx, owner, 4)?;
+    // The breakthrough and resonance carriers each add 10% to HPMaxUp.
+    let party_hp_bonus = F::new(
+        u128::from(unlocked(ctx, owner, 4)?)
+            + u128::from(ctx.request.actors[owner].awakening.has_resonance_6()),
+        10,
+    )?;
     ctx.state.actors[owner].character.fadia_mut()?.membership = Some(Box::new(Membership {
         base_before: before,
         combat_base,
-        b4,
+        party_hp_bonus,
         gain: F::new(0, 1)?,
         reductions: BTreeMap::new(),
     }));
-    if b4 {
+    if !party_hp_bonus.is_zero() {
         for actor in 0..ctx.state.actors.len() {
-            percent(ctx, owner, actor, false)?;
+            percent(ctx, owner, actor, party_hp_bonus, false)?;
         }
-    }
-    if ctx.request.actors[owner].awakening.has_resonance_6() {
-        use ntesim_core::buffs::dispatch::*;
-        ctx.state
-            .buffs
-            .apply_buff(
-                BuffDefinition {
-                    id: "fadia.r6_party_atk".into(),
-                    source: "character:1039".into(),
-                    recipient: BuffRecipient::TeamAll,
-                    source_lifetime: BuffSourceLifetime::Snapshot,
-                    stacking_scope: BuffStackingScope::PerSource,
-                    duration_us: None,
-                    max_stacks: 1,
-                    refresh_policy: RefreshPolicy::Disallow,
-                    decay_policy: DecayPolicy::AllAtOnce,
-                    semantic_tags: Default::default(),
-                    stat_modifiers: BTreeMap::from([(
-                        "atk_percent".into(),
-                        crate::formula::Ratio {
-                            numerator: 1,
-                            denominator: 10,
-                        },
-                    )]),
-                },
-                owner,
-                ctx.state.mode_clock.relative_us(),
-            )
-            .map_err(|e| format!("Fadia R6 membership: {e:?}"))?;
     }
     Ok(())
 }
@@ -318,8 +295,8 @@ pub(crate) fn leave(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         if !member.gain.is_zero() {
             add_flat(ctx, owner, actor, member.gain, true)?;
         }
-        if member.b4 {
-            percent(ctx, owner, actor, true)?;
+        if !member.party_hp_bonus.is_zero() {
+            percent(ctx, owner, actor, member.party_hp_bonus, true)?;
         }
     }
     ctx.state.actors[owner].character.fadia_mut()?.membership = None;
@@ -329,9 +306,6 @@ pub(crate) fn leave(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
     if ctx.state.actors[owner].hp_max_base != member.base_before {
         base(ctx, owner, member.base_before, Cause::CombatExit)?;
     }
-    ctx.state
-        .buffs
-        .remove_owned_buff("fadia.r6_party_atk", "character:1039", owner);
     Ok(())
 }
 pub(crate) fn transition(

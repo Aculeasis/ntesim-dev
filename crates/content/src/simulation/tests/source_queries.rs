@@ -943,7 +943,7 @@ fn source_fadia_lilith_permission_expires_and_clears_on_field_exit_across_cycles
             fadia skill;
             let burst_start=.time;
             fadia burst;
-            if !.fadia.lilith.active || .fadia.mods.lilith!=burst_start+9.42-.time {let assertion_failure=1/0;}
+            if !.fadia.lilith.active || .fadia.mods.lilith!=burst_start+5-.time {let assertion_failure=1/0;}
             if cycle==0 {while .fadia.mods.lilith>0 {wait(.fadia.mods.lilith);}}
             else {mint swap; fadia swap;}
             if .fadia.lilith.active || .fadia.mods.lilith {let assertion_failure=1/0;}
@@ -960,18 +960,33 @@ fn source_fadia_lilith_permission_expires_and_clears_on_field_exit_across_cycles
 }
 
 #[test]
-fn source_fadia_burst_only_uses_the_same_native_form_permission() {
-    let result = run("options duration=15 crit=random;
+fn source_fadia_burst_opens_five_second_lilith_window() {
+    let source = "options duration=15 crit=random;
         fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active fadia;
         fadia burst;
-        if !.fadia.lilith.active || .fadia.mods.lilith!=9.42-.time {let assertion_failure=1/0;}
-        while .fadia.mods.lilith>0 {wait(.fadia.mods.lilith);}
-        if .fadia.lilith.active || .fadia.mods.lilith {let assertion_failure=1/0;}");
+        if !.fadia.lilith.active || .fadia.mods.lilith!=5 {let assertion_failure=1/0;}
+        wait_until(9417365us);
+        if !.fadia.lilith.active || .fadia.mods.lilith!=1us {let assertion_failure=1/0;}
+        wait(1us);
+        if .fadia.lilith.active || .fadia.mods.lilith {let assertion_failure=1/0;}";
+    let result = run(source);
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
         result.diagnostic
+    );
+    super::assert_native_replay(&result);
+
+    let result = run(&format!("{source} fadia attack;"));
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    assert_eq!(
+        result.report.hit_receipts.last().unwrap().damage_effect_id,
+        "GE_Player_Fadia_Melee1_Damage"
     );
     super::assert_native_replay(&result);
 }

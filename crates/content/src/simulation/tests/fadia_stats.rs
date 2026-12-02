@@ -131,6 +131,42 @@ fn fadia_selected_a3_changes_base_before_percent_keeps_flat_and_reenters_once() 
 }
 
 #[test]
+fn fadia_r6_adds_party_hp_to_the_breakthrough_bonus_and_leaves_attack_unchanged() {
+    let mut req = request();
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(5);
+    req.actions = vec![super::edgar_actions::make_action(
+        0,
+        0,
+        "GA_Fadia_Melee",
+        "GE_Player_Fadia_Melee1_Damage",
+        0,
+        0,
+    )];
+    let without_r6 = super::edgar_full::run(&req);
+    assert_eq!(without_r6["final_actor_states"][1]["hp_max"], 13500);
+
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
+    let with_r6 = super::edgar_full::run(&req);
+    assert_eq!(with_r6["final_actor_states"][0]["hp_max"], 18700);
+    assert_eq!(with_r6["final_actor_states"][1]["hp_max"], 14500);
+    assert_eq!(with_r6["final_actor_states"][1]["hp"], 12500);
+    assert_eq!(
+        with_r6["hit_receipts"][0]["non_crit_damage"],
+        without_r6["hit_receipts"][0]["non_crit_damage"]
+    );
+
+    req.combat_transition_events = vec![GameActorCombatTransitionEvent {
+        timestamp_us: 2_000_000,
+        actor_index: 0,
+        leaving: true,
+    }];
+    let after_exit = super::edgar_full::run(&req);
+    for actor in after_exit["final_actor_states"].as_array().unwrap() {
+        assert_eq!(actor["hp_max"], 12500);
+    }
+}
+
+#[test]
 fn fadia_a6_target_selection_is_separate_from_execution_work_budget() {
     let mut req = super::fadia_clock::request(12);
     req.actions.clear();

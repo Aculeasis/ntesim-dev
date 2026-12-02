@@ -112,7 +112,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
         enhanced: false,
         a5: a5 && packet == RIPOSTE,
         jump,
-        skill_gate: recovery,
+        skill_gate: if packet == RIPOSTE { 0 } else { recovery },
         landing,
     }))
 }

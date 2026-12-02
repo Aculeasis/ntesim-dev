@@ -49,14 +49,27 @@ pub(crate) fn committed(
     if input == PlayerInput::Dash {
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
+        let critical = matches!(
+            ctx.request.actions.get(command),
+            Some(GameActionCommand::PlayerInput {
+                critical_success: true,
+                ..
+            })
+        );
+        let (recovery, jump, skill_gate) = match (critical, back) {
+            (false, false) => (333716, 82544, 0),
+            (false, true) => (383060, 164091, 0),
+            (true, false) => (1006571, 82544, 333754),
+            (true, true) => (1007017, 0, 494283),
+        };
         let mut clock = state.clock.take().ok_or("Fadia Dodge clock missing")?;
         clock.active = Some(Action {
             owner,
             command,
             start: now,
-            recovery: if back { 1007017 } else { 1006571 },
-            jump: if back { 0 } else { 82544 },
-            skill_gate: if back { 494283 } else { 333754 },
+            recovery,
+            jump,
+            skill_gate,
             skill: false,
             enhanced: false,
             a5: false,

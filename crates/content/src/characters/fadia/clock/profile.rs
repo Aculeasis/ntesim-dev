@@ -266,7 +266,7 @@ pub(super) fn select(
             state.lilith_stage = 0;
             state.lilith_until_us = Some(
                 ctx.time_us
-                    .checked_add(9420000)
+                    .checked_add(5_000_000)
                     .ok_or("Fadia Lilith deadline overflow")?,
             );
             state.high_q = enhanced_burst;

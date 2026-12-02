@@ -186,15 +186,27 @@ fn fadia_riposte_preserves_form_permission_and_only_mental_followups_keep_high_q
 }
 
 #[test]
-fn fadia_back_dodge_has_its_own_skill_gate_and_does_not_infer_critical_success() {
+fn fadia_back_dodge_distinguishes_ordinary_and_critical_montages() {
     let mut req = request(1);
     super::blackbird_secondary::stamina(&mut req, 100);
     let model = crate::HypothesisId::InputsDashDirectionsV1;
     req.model_assumptions
         .insert(model.into(), model.description().into());
     req.dash_directions.insert(0, GameDashDirection::Back);
+    req.actions = vec![super::blackbird_secondary::dash(0, false), normal(383060)];
+    let r = super::edgar_full::run(&req);
+    assert_eq!(r["hit_receipts"][0]["time_us"], 699727);
+    assert_eq!(
+        r["hit_receipts"][0]["damage_effect_id"],
+        "GE_Player_Fadia_Melee1_Damage"
+    );
+
+    req.actions[1] = super::fadia_effects::skill(1);
+    let r = super::edgar_full::run(&req);
+    assert_eq!(r["hit_receipts"][0]["time_us"], 215664);
+
     req.actions = vec![
-        super::blackbird_secondary::dash(0, false),
+        super::blackbird_secondary::dash(0, true),
         super::fadia_effects::skill(494283),
     ];
     let r = super::edgar_full::run(&req);
@@ -204,4 +216,22 @@ fn fadia_back_dodge_has_its_own_skill_gate_and_does_not_infer_critical_success()
     let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(r["execution_completed"], false);
     assert_eq!(r["rejected_action"]["reason"]["until_us"], 494283);
+}
+
+#[test]
+fn fadia_skill_can_cancel_riposte_before_its_hit() {
+    let mut req = request(1);
+    super::blackbird_secondary::stamina(&mut req, 100);
+    req.actions = vec![
+        super::blackbird_secondary::dash(0, true),
+        normal(1006571),
+        super::fadia_effects::skill(1006572),
+    ];
+    let r = super::edgar_full::run(&req);
+    assert_eq!(r["hits_settled"], 3);
+    assert_eq!(r["hit_receipts"][0]["time_us"], 1222235);
+    assert_eq!(
+        r["hit_receipts"][0]["damage_effect_id"],
+        "GE_Player_Fadia_Skill3_Damage"
+    );
 }
