@@ -8,7 +8,7 @@ import {
   decompress,
 } from '../../cache/web/node_modules/@bokuweb/zstd-wasm/dist/common/index.node.js';
 import { SCRIPT_PRESETS } from '../src/domain/presets.ts';
-import { copyShareLink } from '../src/features/import-export/ShareLinkNotice.tsx';
+import { copyShareLink, ShareLinkNotice } from '../src/features/import-export/ShareLinkNotice.tsx';
 import { ToolsDialog } from '../src/features/import-export/ToolsDialog.tsx';
 import { makeScriptLink, openScriptPayload } from '../src/features/import-export/script-share.ts';
 import {
@@ -71,14 +71,13 @@ test('copying waits for clipboard confirmation and offers manual fallback', asyn
   await assert.rejects(copyShareLink(Promise.reject(new Error('too long')), null), /too long/);
 });
 
-test('Tools places script link copying immediately below script export', () => {
+test('Menu places script link copying immediately below script export without Language reference', () => {
   const noop = () => {};
   const tools = renderToStaticMarkup(
     createElement(ToolsDialog, {
       onExport: noop,
       onCopyScript: noop,
       onParameters: noop,
-      onLanguage: noop,
       onClose: noop,
     }),
   );
@@ -86,6 +85,15 @@ test('Tools places script link copying immediately below script export', () => {
     tools,
     /id="export-script"[^>]*>Export script<\/button><button id="copy-script-link"[^>]*>Copy script link<\/button>/,
   );
+  assert.doesNotMatch(tools, /language-tool|Language reference/);
+  const notice = renderToStaticMarkup(
+    createElement(ShareLinkNotice, {
+      feedback: { message: 'Import failed', tone: 'error' },
+      onDismiss: noop,
+    }),
+  );
+  assert.match(notice, /data-tone="error"/);
+  assert.match(notice, /role="alert">Import failed<\/p>/);
 });
 
 test('a script link preserves editorial text and accepts an empty source', async () => {

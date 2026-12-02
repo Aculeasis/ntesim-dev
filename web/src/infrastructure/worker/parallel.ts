@@ -87,6 +87,7 @@ export async function executeParallelNte(options: {
   const allSamples: any[] = [];
   let lastUpdate = started;
   let lastProgress = started;
+  let reportedProgress = false;
   let flushInterval = MIN_FLUSH_INTERVAL;
   let lastSnapshot: any = null;
   let pendingCommit: Promise<void> | undefined;
@@ -258,8 +259,9 @@ export async function executeParallelNte(options: {
           const now = performance.now();
           if (
             computedCount < totalTrials &&
-            (res.first_execution || now - lastProgress >= PROGRESS_INTERVAL_MS)
+            (!reportedProgress || res.first_execution || now - lastProgress >= PROGRESS_INTERVAL_MS)
           ) {
+            reportedProgress = true;
             lastProgress = now;
             callbacks.onProgress?.(
               Math.min(99, Math.floor((100 * computedCount) / totalTrials)),

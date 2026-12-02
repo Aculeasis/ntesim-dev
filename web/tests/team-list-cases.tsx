@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { TEAM_CATALOG, filterTeams, emptyTeamFilters } from '../src/domain/team-list';
+import {
+  TEAM_CATALOG,
+  filterTeams,
+  emptyTeamFilters,
+  teamCharacterCounts,
+} from '../src/domain/team-list';
 import { CATALOG } from '../src/domain/catalog';
 import { TeamListRow } from '../src/features/team/TeamListRow';
 import { RosterPicker } from '../src/features/team/RosterPicker';
@@ -70,8 +75,39 @@ const missing = renderToStaticMarkup(
 );
 assert.match(missing, /Unavailable/);
 assert.match(missing, /&lt;bad&gt;/);
+const counts = teamCharacterCounts(entries);
 const picker = renderToStaticMarkup(
-  <RosterPicker mode="include" selected={[id('Mint')]} onChange={() => {}} />,
+  <RosterPicker mode="include" selected={[id('Mint')]} counts={counts} onChange={() => {}} />,
 );
 assert.match(picker, /Clear All/);
 assert.equal((picker.match(/aria-pressed="true"/g) ?? []).length, 1);
+const mintCount = counts.get(id('Mint')) ?? 0;
+assert.ok(mintCount > 0);
+assert.match(
+  picker,
+  new RegExp(
+    `aria-label="Mint"[^>]*>(?:(?!<\\/button>).)*?<span class="roster-count" aria-hidden="true">${mintCount}</span>`,
+  ),
+);
+const absent = CATALOG.characters.filter((c) => !counts.has(c.id));
+assert.ok(absent.length > 0);
+assert.equal((picker.match(/class="roster-count"/g) ?? []).length, counts.size);
+for (const c of absent) {
+  assert.doesNotMatch(
+    picker,
+    new RegExp(`aria-label="${c.name}"[^>]*>(?:(?!<\\/button>).)*?roster-count`),
+  );
+}
+const filteredCounts = teamCharacterCounts(
+  filterTeams(entries, { query: '', include: [id('Mint')], exclude: [] }),
+);
+const filteredPicker = renderToStaticMarkup(
+  <RosterPicker
+    mode="include"
+    selected={[id('Mint')]}
+    counts={filteredCounts}
+    onChange={() => {}}
+  />,
+);
+assert.equal((filteredPicker.match(/class="roster-count"/g) ?? []).length, filteredCounts.size);
+assert.ok(filteredCounts.size < counts.size);

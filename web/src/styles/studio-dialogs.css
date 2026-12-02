@@ -242,7 +242,3 @@ dialog pre {
     animation: none;
   }
 }
-.share-link-error {
-  margin-block: 4px 8px;
-  color: var(--accent);
-}

@@ -43,7 +43,7 @@ export function LanguageReference() {
         <code>set mint.res.cycle = 100;</code>. Break a dummy with a Break profile using{' '}
         <code>set target.t0.break_gauge = 0;</code>.
       </p>
-      <p>Ctrl+Enter runs, Ctrl+K opens action search, and Tab indents.</p>
+      <p>Ctrl+Enter runs, Ctrl+K opens action search, Ctrl+/ toggles comments, and Tab indents.</p>
     </>
   );
 }

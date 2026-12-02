@@ -23,8 +23,11 @@ async function importReport(page, payload, success = true) {
   await page
     .locator("#import-report-input")
     .setInputFiles({ ...payload, mimeType: "application/octet-stream" });
-  if (success) await page.locator("#tools-dialog").waitFor({ state: "hidden" });
-  else await page.locator('#tools-dialog [role="alert"]').waitFor();
+  await page.locator("#tools-dialog").waitFor({ state: "hidden" });
+  if (!success)
+    await page
+      .locator('.share-link-notice[data-tone="error"] [role="alert"]')
+      .waitFor();
   assert.equal(
     await page.evaluate(() => window.__browserAudit.executionRequests),
     executions,
@@ -338,7 +341,7 @@ export async function portableReportAcceptance(page, root, output) {
   ]) {
     await importReport(page, payload, false);
     const error = await page
-      .locator('#tools-dialog [role="alert"]')
+      .locator('.share-link-notice[data-tone="error"] [role="alert"]')
       .innerText();
     assert.match(
       error,
@@ -352,7 +355,7 @@ export async function portableReportAcceptance(page, root, output) {
       await page.locator("#script-input").inputValue(),
       beforeSource,
     );
-    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Dismiss notification" }).click();
     assert.deepEqual(await exported(page), expected);
   }
   // Change the run while capture awaits fonts. The saved DOM cannot be paired

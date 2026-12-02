@@ -1049,7 +1049,7 @@ try {
       true,
     );
     await page.locator("#tab-config").click();
-    await page.locator("#team-cards .weapon-card").first().focus();
+    await page.locator("#team-cards .element-item").first().focus();
     await page.getByRole("tooltip").filter({ visible: true }).first().waitFor();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Control+k");
@@ -1094,19 +1094,22 @@ try {
       mimeType: "text/plain",
       buffer: Buffer.alloc(50000001, 32),
     });
-    assert.match(
-      await page.locator("#tools-dialog [role=alert]").textContent(),
-      /50 MB/,
+    const importError = page.locator(
+      '.share-link-notice[data-tone="error"] [role="alert"]',
     );
+    await importError.waitFor();
+    assert.match(await importError.textContent(), /50 MB/);
+    await page.getByRole("button", { name: "Dismiss notification" }).click();
+    await page.locator("#tools-btn").click();
     await page.locator("#import-input").setInputFiles({
       name: "bad.json",
       mimeType: "application/json",
       buffer: Buffer.from('{"source":false}'),
     });
-    assert.match(
-      await page.locator("#tools-dialog [role=alert]").textContent(),
-      /source/,
-    );
+    await importError.waitFor();
+    assert.match(await importError.textContent(), /source/);
+    await page.getByRole("button", { name: "Dismiss notification" }).click();
+    await page.locator("#tools-btn").click();
     await page.locator("#import-input").setInputFiles({
       name: "valid.json",
       mimeType: "application/json",

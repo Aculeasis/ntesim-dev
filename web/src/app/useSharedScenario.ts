@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { errorMessage } from '../components/ui/format';
 import type { ConfigState } from '../features/editor/useConfig';
 import { openScriptPayload } from '../features/import-export/script-share';
@@ -6,11 +6,16 @@ import { readShareLink } from '../features/import-export/share-url';
 
 const busyMessage = 'Finish or stop the current execution, then open the share link again.';
 
-export function useSharedScenario(config: ConfigState, busy: boolean, onOpen: () => void) {
-  const [error, setError] = useState('');
-  const latest = useRef({ config, busy, onOpen });
+export function useSharedScenario(
+  config: ConfigState,
+  busy: boolean,
+  onOpen: () => void,
+  onError: (message: string) => void,
+  onClear?: () => void,
+) {
+  const latest = useRef({ config, busy, onOpen, onError, onClear });
   useLayoutEffect(() => {
-    latest.current = { config, busy, onOpen };
+    latest.current = { config, busy, onOpen, onError, onClear };
   });
 
   useEffect(() => {
@@ -23,28 +28,30 @@ export function useSharedScenario(config: ConfigState, busy: boolean, onOpen: ()
       const draft = latest.current.config.draft;
       const isCurrent = () =>
         !signal.aborted && href === window.location.href && draft === latest.current.config.draft;
-      setError('');
       try {
         const share = readShareLink(href);
         if (!share) {
-          if (!window.location.hash) latest.current.config.leaveSharedDraft();
+          if (!window.location.hash) {
+            latest.current.config.leaveSharedDraft();
+            latest.current.onClear?.();
+          }
           return;
         }
         if (latest.current.busy) {
-          setError(busyMessage);
+          latest.current.onError(busyMessage);
           return;
         }
         const source =
           share.kind === 'team' ? share.source : await openScriptPayload(share.payload, signal);
         if (!isCurrent()) return;
         if (latest.current.busy) {
-          setError(busyMessage);
+          latest.current.onError(busyMessage);
           return;
         }
         latest.current.config.openSharedDraft(source, share.kind === 'team' ? share.id : undefined);
         latest.current.onOpen();
       } catch (error) {
-        if (isCurrent()) setError(errorMessage(error));
+        if (isCurrent()) latest.current.onError(errorMessage(error));
       }
     };
     const navigate = () => void open();
@@ -62,8 +69,8 @@ export function useSharedScenario(config: ConfigState, busy: boolean, onOpen: ()
       url.hash = '';
       window.history.replaceState(window.history.state, '', url);
     }
-    setError('');
+    latest.current.onClear?.();
   };
 
-  return { error, clear };
+  return { clear };
 }

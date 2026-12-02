@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../components/ui/format';
 
-type CopyFeedback = { message: string; tone: 'pending' | 'success' | 'error'; link?: string };
+export type CopyFeedback = {
+  message: string;
+  tone: 'pending' | 'success' | 'error';
+  link?: string;
+};
 
 export async function copyShareLink(
   link: string | Promise<string>,
@@ -41,7 +45,7 @@ export function useShareCopy() {
     return () => window.clearTimeout(timer);
   }, [feedback]);
 
-  async function copy(link: string | Promise<string>) {
+  const copy = useCallback(async (link: string | Promise<string>) => {
     const current = ++attempt.current;
     setFeedback(
       typeof link === 'string' ? null : { message: 'Preparing script link…', tone: 'pending' },
@@ -61,9 +65,19 @@ export function useShareCopy() {
     } catch (error) {
       if (current === attempt.current) setFeedback({ message: errorMessage(error), tone: 'error' });
     }
-  }
+  }, []);
 
-  return { feedback, copy, dismiss: () => setFeedback(null) };
+  const showError = useCallback((message: string) => {
+    ++attempt.current;
+    setFeedback({ message, tone: 'error' });
+  }, []);
+
+  const dismiss = useCallback(() => {
+    ++attempt.current;
+    setFeedback(null);
+  }, []);
+
+  return { feedback, copy, showError, dismiss };
 }
 
 export function ShareLinkNotice({
@@ -80,7 +94,7 @@ export function ShareLinkNotice({
           {feedback.tone === 'success' ? '✓' : feedback.tone === 'error' ? '!' : '…'}
         </span>
       )}
-      <p role="status">{feedback?.message}</p>
+      <p role={feedback?.tone === 'error' ? 'alert' : 'status'}>{feedback?.message}</p>
       {feedback?.tone === 'error' && (
         <button type="button" onClick={onDismiss} aria-label="Dismiss notification">
           ×

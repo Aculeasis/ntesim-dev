@@ -168,13 +168,13 @@ export async function shareLinksAcceptance(browser, base, root) {
 
     await to.goto(`${base}#s/broken%`);
     await to
-      .locator(".share-link-error")
+      .locator('.share-link-notice[data-tone="error"] [role="alert"]')
       .getByText(/invalid Base64URL/)
       .waitFor();
     assert.equal(await to.locator("#script-input").inputValue(), newer);
     await to.goto(`${base}#t/unknown-team`);
     await to
-      .locator(".share-link-error")
+      .locator('.share-link-notice[data-tone="error"] [role="alert"]')
       .getByText(/does not match/)
       .waitFor();
     assert.equal(await to.locator("#script-input").inputValue(), newer);

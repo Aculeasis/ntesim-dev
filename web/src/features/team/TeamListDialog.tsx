@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
-import { TEAM_CATALOG, filterTeams, type TeamFilters } from '../../domain/team-list';
+import {
+  TEAM_CATALOG,
+  filterTeams,
+  teamCharacterCounts,
+  type TeamFilters,
+} from '../../domain/team-list';
 import { TeamListRow } from './TeamListRow';
 import { RosterPicker } from './RosterPicker';
 import { ShareLinkNotice, useShareCopy } from '../import-export/ShareLinkNotice';
@@ -30,6 +35,7 @@ export function TeamListDialog({
     return () => document.removeEventListener('pointerdown', outside);
   }, []);
   const entries = filterTeams(TEAM_CATALOG.entries, filters);
+  const counts = teamCharacterCounts(entries);
   return (
     <Dialog id="team-list-dialog" title="Team list" onClose={onClose} customHeading>
       <div
@@ -69,6 +75,7 @@ export function TeamListDialog({
               <RosterPicker
                 mode={picker}
                 selected={filters[picker]}
+                counts={counts}
                 onChange={(ids) => onFilters({ ...filters, [picker]: ids })}
               />
             )}

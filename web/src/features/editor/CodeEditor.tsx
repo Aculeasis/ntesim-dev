@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { DisplayConfig } from '../../domain/contracts/display';
 import type { SourceLocation } from '../../domain/contracts/script';
+import { toggleLineComments } from './comments';
 import { highlightTokens } from './highlight';
 export interface EditorHandle {
   reveal: (location: SourceLocation) => void;
@@ -37,6 +38,16 @@ export const CodeEditor = forwardRef<
   const insert = (text: string) => {
     const area = input.current!;
     area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
+    onChange(area.value);
+    area.focus();
+    updateCursor();
+  };
+  const toggleComment = () => {
+    const area = input.current!;
+    const direction = area.selectionDirection;
+    const edit = toggleLineComments(area.value, area.selectionStart, area.selectionEnd);
+    area.setRangeText(edit.replacement, edit.blockStart, edit.blockEnd);
+    area.setSelectionRange(edit.selectionStart, edit.selectionEnd, direction);
     onChange(area.value);
     area.focus();
     updateCursor();
@@ -108,6 +119,13 @@ export const CodeEditor = forwardRef<
               if (e.key === 'Tab') {
                 e.preventDefault();
                 insert('  ');
+              } else if (
+                (e.ctrlKey || e.metaKey) &&
+                !e.altKey &&
+                (e.key === '/' || (!e.shiftKey && e.code === 'Slash'))
+              ) {
+                e.preventDefault();
+                toggleComment();
               }
             }}
             onScroll={() => {

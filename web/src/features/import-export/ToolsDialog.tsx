@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   importFile,
   importReportFile,
@@ -12,7 +12,7 @@ export function ToolsDialog({
   onExport,
   onCopyScript,
   onParameters,
-  onLanguage,
+  onError,
   onClose,
   onPlacementChange,
 }: {
@@ -22,15 +22,14 @@ export function ToolsDialog({
   onExport: () => void;
   onCopyScript: () => void;
   onParameters: () => void;
-  onLanguage: () => void;
+  onError?: (message: string) => void;
   onClose: () => void;
   onPlacementChange?: (placement: 'bottom' | 'top') => void;
 }) {
   const container = useRef<HTMLDivElement>(null),
     scriptInput = useRef<HTMLInputElement>(null),
     reportInput = useRef<HTMLInputElement>(null),
-    [placement, setPlacement] = useState<'bottom' | 'top'>('bottom'),
-    [error, setError] = useState('');
+    [placement, setPlacement] = useState<'bottom' | 'top'>('bottom');
 
   const importScriptHandler = onImportScript ?? onImport;
 
@@ -73,31 +72,19 @@ export function ToolsDialog({
     };
   }, [onClose]);
 
-  const loadScript = async (file?: File) => {
+  const runImport = async (
+    file: File | undefined,
+    input: RefObject<HTMLInputElement | null>,
+    load: (file: File) => Promise<void>,
+  ) => {
     if (!file) return;
     try {
-      if (importScriptHandler) {
-        importScriptHandler(await importFile(file));
-      }
-      onClose();
+      await load(file);
     } catch (error) {
-      setError(errorMessage(error));
+      onError?.(errorMessage(error));
     } finally {
-      if (scriptInput.current) scriptInput.current.value = '';
-    }
-  };
-
-  const loadReport = async (file?: File) => {
-    if (!file) return;
-    try {
-      if (onImportReport) {
-        onImportReport(await importReportFile(file));
-      }
+      if (input.current) input.current.value = '';
       onClose();
-    } catch (error) {
-      setError(errorMessage(error));
-    } finally {
-      if (reportInput.current) reportInput.current.value = '';
     }
   };
 
@@ -124,16 +111,17 @@ export function ToolsDialog({
       <button id="expand-config" role="menuitem" onClick={onParameters}>
         Inspect compiled model
       </button>
-      <button id="language-tool" role="menuitem" onClick={onLanguage}>
-        Language reference
-      </button>
       <input
         ref={scriptInput}
         id="import-input"
         type="file"
         accept=".txt,.nte,.json"
         hidden
-        onChange={(e) => loadScript(e.target.files?.[0])}
+        onChange={(e) =>
+          void runImport(e.target.files?.[0], scriptInput, async (file) => {
+            if (importScriptHandler) importScriptHandler(await importFile(file));
+          })
+        }
       />
       <input
         ref={reportInput}
@@ -141,9 +129,12 @@ export function ToolsDialog({
         type="file"
         accept=".json,.nter,.png"
         hidden
-        onChange={(e) => loadReport(e.target.files?.[0])}
+        onChange={(e) =>
+          void runImport(e.target.files?.[0], reportInput, async (file) => {
+            if (onImportReport) onImportReport(await importReportFile(file));
+          })
+        }
       />
-      {error && <p role="alert">{error}</p>}
     </div>
   );
 }

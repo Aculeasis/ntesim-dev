@@ -9,6 +9,15 @@ export interface TeamFilters {
   exclude: string[];
 }
 export const emptyTeamFilters: TeamFilters = { query: '', include: [], exclude: [] };
+export function teamCharacterCounts(entries: TeamEntry[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    for (const id of new Set(entry.actors.map((actor) => actor.character_id))) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
 export function filterTeams(entries: TeamEntry[], filters: TeamFilters): TeamEntry[] {
   const terms = filters.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return entries

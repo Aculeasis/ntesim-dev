@@ -77,6 +77,7 @@ independent.actors[0].talent_levels = [1, 2, 3];
 assert.match(renderToStaticMarkup(<TeamCards party={independent} />), /Skills 1 \/ 2 \/ 3/);
 const cards = renderToStaticMarkup(<TeamCards party={inspection} initialExpanded />);
 assert.equal((cards.match(/class="character-card"/g) || []).length, 4);
+assert.doesNotMatch(cards, /class="weapon-card hint"/);
 for (const name of ['Mint', 'Sakiri', 'Zero', 'Iroi', 'Mind Royale', 'Fireflies and the Forest'])
   assert.ok(cards.includes(name));
 const hostile = structuredClone(inspection);

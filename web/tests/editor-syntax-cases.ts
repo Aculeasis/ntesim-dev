@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { toggleLineComments } from '../src/features/editor/comments';
 import { highlightTokens } from '../src/features/editor/highlight';
 import { SearchDialog } from '../src/features/editor/SearchDialog';
 import { buildSearchItems } from '../src/features/editor/snippets';
@@ -71,3 +72,44 @@ assert.equal(
   rangeRun.report.trace.filter((event) => event.event_kind === 'invoke_ability').length,
   6,
 );
+
+const applyCommentEdit = (text: string, start: number, end: number) => {
+  const edit = toggleLineComments(text, start, end);
+  return {
+    text: text.slice(0, edit.blockStart) + edit.replacement + text.slice(edit.blockEnd),
+    start: edit.selectionStart,
+    end: edit.selectionEnd,
+  };
+};
+{
+  const commented = applyCommentEdit('mint attack;', 0, 0);
+  assert.deepEqual(commented, { text: '# mint attack;', start: 2, end: 2 });
+  assert.deepEqual(applyCommentEdit(commented.text, commented.start, commented.end), {
+    text: 'mint attack;',
+    start: 0,
+    end: 0,
+  });
+}
+{
+  const sample = '  if x {\n\n    y;\n  }\nnext;';
+  const commented = applyCommentEdit(sample, 2, 19);
+  assert.equal(commented.text, '  # if x {\n\n  #   y;\n  # }\nnext;');
+  assert.deepEqual(applyCommentEdit(commented.text, commented.start, commented.end), {
+    text: sample,
+    start: 2,
+    end: 19,
+  });
+}
+{
+  const slash = applyCommentEdit('  // a\n  //b', 0, 12);
+  assert.deepEqual(slash, { text: '  a\n  b', start: 0, end: 7 });
+}
+{
+  const blank = applyCommentEdit('', 0, 0);
+  assert.deepEqual(blank, { text: '# ', start: 2, end: 2 });
+  assert.deepEqual(applyCommentEdit(blank.text, blank.start, blank.end), {
+    text: '',
+    start: 0,
+    end: 0,
+  });
+}

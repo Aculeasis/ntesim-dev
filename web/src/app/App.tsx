@@ -38,10 +38,17 @@ export function App() {
     setFloatingActions(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
-  const sharedScenario = useSharedScenario(config, busy, () => {
-    show('config');
-    setDialog(null);
-  });
+  const sharedScenario = useSharedScenario(
+    config,
+    busy,
+    () => {
+      show('config');
+      setDialog(null);
+      share.dismiss();
+    },
+    share.showError,
+    share.dismiss,
+  );
   const saveSharedDraft = () => {
     sharedScenario.clear();
     config.saveSharedDraft();
@@ -143,7 +150,7 @@ export function App() {
                 aria-expanded={dialog?.kind === 'tools'}
                 onClick={() => setDialog((d) => (d?.kind === 'tools' ? null : { kind: 'tools' }))}
               >
-                Tools{' '}
+                Menu{' '}
                 <span className="dropdown-caret" aria-hidden="true">
                   {toolsPlacement === 'top' && dialog?.kind === 'tools' ? '▴' : '▾'}
                 </span>
@@ -179,7 +186,7 @@ export function App() {
                     setDialog(null);
                   }}
                   onParameters={() => setDialog({ kind: 'parameters' })}
-                  onLanguage={() => setDialog({ kind: 'language' })}
+                  onError={share.showError}
                   onClose={() => setDialog(null)}
                 />
               )}
@@ -204,11 +211,6 @@ export function App() {
           </div>
         </div>
         <ShareLinkNotice feedback={share.feedback} onDismiss={share.dismiss} />
-        {sharedScenario.error && (
-          <p className="share-link-error" role="alert">
-            {sharedScenario.error}
-          </p>
-        )}
         <RunProgress run={run} />
         {run.failedTrial && (
           <FailureReport

@@ -96,7 +96,7 @@ export function CharacterCard({
           )}
         </div>
       </div>
-      <div className="weapon-card hint" tabIndex={0}>
+      <div className="weapon-card">
         <Artwork category="weapons" id={weaponId} alt={weapon || 'No weapon'} />
         <div>
           <span>{weapon ? `${weapon} T${a.weapon!.refinement}` : 'No weapon equipped'}</span>
@@ -104,7 +104,6 @@ export function CharacterCard({
             {a.weapon ? `Lvl ${a.weapon.level} / ${a.weapon.max_level}` : 'Unequipped build'}
           </small>
         </div>
-        <Tooltip label={weapon || 'No weapon'} />
       </div>
       <div className="card-details" hidden={!expanded}>
         <CharacterStats actor={a} mode={statsMode} />
