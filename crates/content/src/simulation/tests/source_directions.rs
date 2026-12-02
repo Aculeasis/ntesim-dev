@@ -88,7 +88,7 @@ fn source_hathor_ordinary_inputs_use_two_native_continuing_five_stage_clocks() {
 
 #[test]
 fn source_dash_direction_uses_live_booleans_actual_command_indices_and_paid_ripostes() {
-    let result = run(SOURCE);
+    let result = run(&SOURCE.replace("!=70", "!=100"));
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}; {:?}",
@@ -189,8 +189,10 @@ fn source_directions_declare_remaining_owner_clocks_before_implicit_entry() {
 #[test]
 fn source_direction_roundtrip_and_scheduled_export_preserve_explicit_front_and_back() {
     for owner in ["edgar", "blackbird", "chaos", "chiz", "daffodil", "haniel"] {
+        let expected_stamina = if owner == "edgar" { "100" } else { "70" };
         let source = SOURCE
             .replace("edgar", owner)
+            .replace("!=70", &format!("!={expected_stamina}"))
             .replace("duration=14", "duration=25");
         let artifact = crate::dsl::source::compile_response(&crate::dsl::compiler::SourceRequest {
             source: source.clone(),
@@ -216,7 +218,10 @@ fn source_direction_roundtrip_and_scheduled_export_preserve_explicit_front_and_b
             serde_json::to_value(run(&source).report).unwrap()
         );
         let scheduled = crate::dsl::compiler::compile_scenario(
-            &source.replace("if .team.stamina!=70 {let assertion_failure=1/0;}", ""),
+            &source.replace(
+                &format!("if .team.stamina!={expected_stamina} {{let assertion_failure=1/0;}}"),
+                "",
+            ),
             Default::default(),
         )
         .unwrap()

@@ -23,7 +23,7 @@ pub(super) enum Kind {
     Plunge,
     Riposte,
     Support,
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
@@ -158,7 +158,7 @@ fn project(
     if matches!(action.kind, Kind::Normal(_)) {
         actor.character.edgar_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
-    if action.kind == Kind::Riposte && !action.contacts.is_empty() {
+    if action.kind == Kind::Riposte {
         let state = actor.character.edgar_mut()?;
         state.normal_stage = 4;
         state.normal_started_us = Some(actor.locked_until_us);
@@ -182,13 +182,18 @@ pub(crate) fn stop(
     };
     if let Some(action) = clock.active.take() {
         queue.retain(|e| !belongs(e, &action));
-        if matches!(action.kind, Kind::Skill(_)) && !action.cooldown_started {
+        if let Kind::Skill(release) = action.kind
+            && !action.cooldown_started
+        {
             let duration = if action.loop_entered {
-                16_000_000
-                    + additional(
-                        now.saturating_sub(action.start).saturating_sub(800_000),
-                        action.a2,
-                    )?
+                let elapsed = clock
+                    .lag
+                    .elapsed_actor_time_us(action.owner, action.start, now)
+                    .map_err(|error| format!("Edgar interrupted channel time: {error:?}"))?;
+                let loop_time = elapsed
+                    .min(release.ok_or("Edgar loop missing its release time")?)
+                    .saturating_sub(profile::LOOP_START_US);
+                16_000_000 + additional(loop_time, action.a2)?
             } else {
                 3_000_000
             };
@@ -503,12 +508,50 @@ pub(crate) fn recovery(
     let Some(action) = &clock.active else {
         return (input == "jump").then_some((now, MODEL));
     };
+    if input == "GA_Edgar_Melee"
+        && let Some(start) = riposte_gate(actor, now)
+    {
+        return Some((start, MODEL));
+    }
     let progress = profile::gate(action.kind, input)?;
     Some((due(clock, action, progress).ok()?, MODEL))
 }
 
+pub(super) fn riposte_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
+    let crate::characters::RuntimeState::Edgar(state) = &actor.character else {
+        return None;
+    };
+    let clock = state.clock.as_ref()?;
+    let action = clock.active.as_ref()?;
+    let Kind::Dodge {
+        back,
+        critical: true,
+    } = action.kind
+    else {
+        return None;
+    };
+    if !state.riposte_ready || now > due(clock, action, profile::recovery(action.kind)).ok()? {
+        return None;
+    }
+    // BP_JumpSection's trigger delay, with acceptance through the queued recovery boundary.
+    due(clock, action, if back { 10_000 } else { 33_000 }).ok()
+}
+
 pub(crate) fn immune(actor: &ActorRuntime, now: u64) -> bool {
-    matches!(&actor.character,crate::characters::RuntimeState::Edgar(s) if s.clock.as_ref().and_then(|c|c.active.as_ref()).is_some_and(|a|matches!(a.kind,Kind::Dodge(_)))&&now<actor.locked_until_us)
+    matches!(&actor.character, crate::characters::RuntimeState::Edgar(state)
+        if now < state.dodge_immune_until_us)
+}
+
+pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if !accepted(ctx.request) {
+        return Ok(());
+    }
+    ctx.stamina
+        .as_deref_mut()
+        .ok_or("Edgar Critical Dodge requires paid stamina")?
+        .restore(crate::simulation::ExactFraction::new(15, 1)?)?;
+    ctx.actor.character.edgar_mut()?.riposte_ready = true;
+    Ok(())
 }
 pub(crate) fn committed(
     ctx: &mut CallbackContext<'_>,
@@ -527,12 +570,23 @@ pub(crate) fn committed(
     if input == crate::simulation::PlayerInput::Dash {
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
+        let critical = matches!(
+            ctx.request.actions.get(command),
+            Some(crate::simulation::GameActionCommand::PlayerInput {
+                critical_success: true,
+                ..
+            })
+        );
+        // Buff_CommonEvade_Property and Buff_ExtremeEvade_Property use World time.
+        state.dodge_immune_until_us = now
+            .checked_add(if critical { 800_000 } else { 350_000 })
+            .ok_or("Edgar dodge immunity deadline overflow")?;
         let mut clock = state.clock.take().ok_or("Edgar Dodge clock missing")?;
         clock.active = Some(Action {
             owner,
             command,
             start: now,
-            kind: Kind::Dodge(back),
+            kind: Kind::Dodge { back, critical },
             groups: Default::default(),
             contacts: Default::default(),
             cooldown_started: false,
@@ -570,7 +624,7 @@ pub(crate) fn interrupt(
     if command.is_some() {
         stop(actor, ctx.queue, now)?;
         actor.locked_until_us = now;
-        actor.character.edgar_mut()?.normal_stage = 0;
+        actor.character.reset_normal_chain();
     }
     Ok(crate::simulation::GameActorInterruptReceipt {
         event_index,

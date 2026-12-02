@@ -18,7 +18,11 @@ fn incoming(req: &mut GameScenarioRequest) {
 }
 #[test]
 fn edgar_channel_interrupt_settles_only_live_elapsed_and_a2_caps_only_extra_cd() {
-    for (at, hits, ready) in [(500000, 0, 3500000), (1000000, 1, 17335200)] {
+    for (at, hits, ready) in [
+        (500_000, 0, 3_500_000),
+        (1_000_000, 1, 17_335_200),
+        (4_950_000, 7, 27_821_600),
+    ] {
         let mut req = request(1);
         req.actions = vec![skill(0), skill(ready - 1)];
         hold(&mut req, 0, 4900000);
@@ -152,8 +156,21 @@ fn edgar_paid_critical_dodge_grants_one_riposte_and_can_queue_normal_five() {
     super::blackbird_secondary::stamina(&mut req, 100);
     req.actions = vec![
         super::blackbird_secondary::dash(0, true),
-        normal(1004912),
-        normal(2203793),
+        normal(33_000),
+        normal(1_231_881),
+    ];
+    incoming(&mut req);
+    req.incoming_damage_events = vec![
+        GameActorDamageEvent {
+            timestamp_us: 799_999,
+            actor_index: 0,
+            delivered_damage: 100,
+        },
+        GameActorDamageEvent {
+            timestamp_us: 800_000,
+            actor_index: 0,
+            delivered_damage: 200,
+        },
     ];
     let r = run(&req);
     let hits = r["hit_receipts"].as_array().unwrap();
@@ -162,9 +179,49 @@ fn edgar_paid_critical_dodge_grants_one_riposte_and_can_queue_normal_five() {
         hits[0]["damage_effect_id"],
         "GE_Player_Edgar_PerfectEvadeAttack_Damage"
     );
-    assert_eq!(hits[0]["time_us"], 1522643);
+    assert_eq!(hits[0]["time_us"], 550_731);
     assert_eq!(hits[2]["damage_effect_id"], "GE_Player_Edgar_Melee5_Damage");
-    assert_eq!(r["combat_stamina"]["spends"].as_array().unwrap().len(), 1);
+    assert_eq!(r["final_actor_states"][0]["hp"], 800);
+    let stamina = &r["combat_stamina"];
+    assert_eq!(stamina["spends"].as_array().unwrap().len(), 1);
+    assert_eq!(stamina["total_spent"], json!("15/1"));
+    assert_eq!(stamina["total_recovered"], json!("15/1"));
+    assert_eq!(stamina["current"], json!("100/1"));
+    req.actions.truncate(2);
+    req.actions[1] = normal(1_004_913);
+    let late = run(&req);
+    assert_eq!(
+        late["hit_receipts"][0]["damage_effect_id"],
+        "GE_Player_Edgar_Melee1_Damage"
+    );
+}
+
+#[test]
+fn edgar_ordinary_dodge_uses_directional_windows_and_common_damage_immunity() {
+    for (back, ready) in [(false, 382_994), (true, 382_437)] {
+        let mut req = request(1);
+        super::blackbird_secondary::stamina(&mut req, 100);
+        req.actions = vec![super::blackbird_secondary::dash(0, false), normal(ready)];
+        if back {
+            req.dash_directions.insert(0, GameDashDirection::Back);
+        }
+        incoming(&mut req);
+        req.incoming_damage_events = vec![
+            GameActorDamageEvent {
+                timestamp_us: 349_999,
+                actor_index: 0,
+                delivered_damage: 100,
+            },
+            GameActorDamageEvent {
+                timestamp_us: 350_000,
+                actor_index: 0,
+                delivered_damage: 200,
+            },
+        ];
+        let report = run(&req);
+        assert_eq!(report["hit_receipts"][0]["time_us"], ready + 183_333);
+        assert_eq!(report["final_actor_states"][0]["hp"], 800);
+    }
 }
 #[test]
 fn edgar_plunge_uses_landing_height_and_one_packet_resource_group() {
@@ -266,7 +323,18 @@ fn edgar_charge_replaces_chiz_fourteen_then_suppresses_the_guarded_recipient() {
         crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),
         Some(120)
     );
-    state.advance_unpaused_test_clock(29_999_999);
+    use ntesim_core::kernel::timing::{ModePauseKind, PauseOwner};
+    let pause = PauseOwner {
+        owner: 0,
+        generation: 1,
+    };
+    state
+        .mode_clock
+        .start_pause(pause, ModePauseKind::Cinematic, 5_000_000)
+        .unwrap();
+    state.mode_clock.end_pause(pause, 7_000_000).unwrap();
+    state.mode_clock.advance_to(31_999_999).unwrap();
+    state.current_time_us = 31_999_999;
     assert_eq!(
         crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),
         Some(0)
@@ -276,7 +344,8 @@ fn edgar_charge_replaces_chiz_fourteen_then_suppresses_the_guarded_recipient() {
         crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),
         Some(120)
     );
-    state.advance_unpaused_test_clock(30_000_000);
+    state.mode_clock.advance_to(32_000_000).unwrap();
+    state.current_time_us = 32_000_000;
     state.active_actor_index = 2;
     assert_eq!(
         crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),

@@ -98,11 +98,12 @@ pub(crate) fn initial_keys(initial: Option<crate::formula::Ratio>) -> Result<u32
 pub(crate) struct State {
     pub(crate) clock: Option<Box<super::clock::Clock>>,
     pub(crate) riposte_ready: bool,
+    pub(crate) dodge_immune_until_us: u64,
     pub(crate) out_of_combat: bool,
     pub(crate) key_ready_us: u64,
     pub(crate) field: Option<super::effects::Field>,
     pub(crate) pending_charge: Option<ntesim_core::kernel::state::ExactPool>,
-    pub(crate) charge_guards: std::collections::BTreeMap<usize, u64>,
+    pub(crate) charge_guards_world_us: std::collections::BTreeMap<usize, u64>,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) keys_of_truth: u32,

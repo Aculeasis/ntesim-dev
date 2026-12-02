@@ -58,7 +58,7 @@ accepts the same script.
 
 Supply all four stamina fields together. The optional `combat.stamina_v1`
 model makes `dash` spend 15 times the declared `stamina_use_efficiency%` fraction (15 at `1.0`) from one party account pool,
-with a 0.9-second actor dodge cooldown and existing modeled 0.5-second recovery.
+with a 0.9-second actor dodge cooldown. Character models can override recovery.
 Each accepted spend refreshes a two-second recovery pause. Recovery integrates
 exactly on the combat clock, continues off field and clamps to capacity;
 rejected inputs do not spend or postpone it. The report records the profile,
@@ -191,7 +191,7 @@ For example, `target hp=10000000 def=1080 resist%=0.2 break_gauge=1/3 max_break_
 | character swap | Switch to that character; same-character swap is a no-op |
 | character special | Press the special/Aim button (G); the character model owns its effect |
 | character arc | Activate the equipped weapon's supported Arc (Silent Garden, Eclipse, Justice Executioner or Black Tome); the Rust owner supplies costs, cooldown, packets or field lifecycle |
-| character dash | Dash input with the modeled 500ms research recovery; `dash[critical=true]` explicitly assumes Critical Dodge success for reached owner effects |
+| character dash | Dash input using the character's timing model or a 500 ms fallback. `dash[critical=true]` declares Critical Dodge success |
 | character plunge | Owners with a plunge model require explicit `airtime` and `height_bonus%`; other owners remain unsupported |
 | character jump | Native grounded Jump/cancel for Akane Rin, Baicang, Blackbird, Chaos, Chiz, Daffodil, Edgar, Elyms, Fadia, Haniel, Hathor, Nanally and Zankou; requires the owner's current input gate and preserves costs/pending effects |
 
@@ -199,7 +199,7 @@ Comma-separated actions run left to right. :N repeats an input N times; N is a p
 
 `special` currently executes for Adler, Elyms, Nanally, Jiuyuan and Lacrimosa; other owners fail explicitly. For the first four, `special` enters persistent aiming and each `attack` fires one native aimed shot. A second `special` exits aiming. Admitted `dash`, `skill`, `burst` and field exit also exit aiming; waits and same-character swaps preserve it. These mode transitions are disclosed hypotheses pending native transition evidence.
 
-`dash` is a non-damaging input, admitted with zero energy cost and a modeled 500ms recovery. `dash[critical=true]` records an explicit assumed-success Critical Dodge and dispatches reached owner effects; it does not invent dodge timing windows, Riposte packets or dash damage. The Critical Dodge and input timing assumptions remain runner policies, not native behavior.
+`dash` deals no damage and costs no Ultimate Energy. A successful Critical Dodge can dispatch character-specific effects, such as a follow-up attack or [Edgar's stamina restore](mechanics/characters/edgar/action-damage.md#action-timing).
 
 Lacrimosa starts in the existing ranged Tomato Percussion model. Each `special` deals Flavor Variation damage and toggles between ranged and melee forms. `attack` selects the current form's five-stage chain, and `burst` selects the car or truck packet train. Dash resets the chain but preserves form; skill, burst and field exit preserve form. The melee chain models one stage-two projectile explosion on uninterrupted grounded stage three, under an explicit nearby-target hypothesis. Model timings and initial form remain disclosed hypotheses.
 
@@ -360,18 +360,11 @@ The optional `critical=true` dash flag defaults to false. It supplies the missin
 `moving`, `back`, `critical` and `parry` accept boolean literals or exact numeric0/1, including
 logical expressions and numeric variables. Other numeric values and text fail.
 Closed invalid flags diagnose at their literal/operator UTF-16 range during
-compilation; dynamic invalid flags fail at the reached input without leaving a
-command or orphaned direction entry. Live execution evaluates flags for each
-actual repetition. The saved native source artifact and explicit scheduled export
-both preserve explicit Front/Back choices, keyed to the actual command after an
-implicit switch. [Rust source checks](../crates/content/src/simulation/tests/source_directions.rs)
-exercise two paid Critical Dodge/Riposte cycles for Edgar, Hathor, Fadia,
-Blackbird, Chaos, Chiz, Daffodil and Haniel, a live direction change, native
-replay, saved-source roundtrip, rejected owners and source ranges. Authored dash
-inputs select these supported native secondary clocks before initialization;
-the default Front direction uses the same model and requires the same explicit
-stamina profile as an explicit direction. A direction flag does not supply an
-initial resource or an assumed successful Critical Dodge.
+compilation. Dynamic invalid flags fail at the reached input. Each repetition
+evaluates its own flags, and replay preserves the selected direction. Native
+directional dodges require an explicit stamina profile, including when
+`back` is omitted and Front is selected. Set `critical=true` separately to
+declare a successful Critical Dodge.
 
 Chaos's party projection initializes native ordinary/form clocks, Crime,
 Verdict, secondary actions, qualified Support, Warrant transfer and B2 Remora

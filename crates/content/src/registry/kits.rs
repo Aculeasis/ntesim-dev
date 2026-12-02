@@ -1623,11 +1623,10 @@ impl CharacterKit for EdgarKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
     ) -> Result<(), String> {
-        crate::characters::edgar::clock::stop(
-            &mut ctx.state.actors[owner],
-            ctx.queue,
-            ctx.state.current_time_us,
-        )
+        let actor = &mut ctx.state.actors[owner];
+        actor.character.edgar_mut()?.dodge_immune_until_us = 0;
+        actor.character.reset_normal_chain();
+        crate::characters::edgar::clock::stop(actor, ctx.queue, ctx.state.current_time_us)
     }
     fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
         if crate::characters::edgar::clock::accepted(request) {
@@ -1707,19 +1706,12 @@ impl CharacterKit for EdgarKit {
             .ok_or("Edgar plunge deadline overflow")?;
         Ok(())
     }
-    fn normal_action_override(
-        &self,
-        actor: &ActorRuntime,
-    ) -> Option<crate::runtime_api::NormalActionOverride> {
-        crate::characters::edgar::secondary::replacement(actor)
-    }
     fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
         crate::characters::edgar::clock::accepted(request)
             .then_some(crate::characters::edgar::clock::MODEL)
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.actor.character.edgar_mut()?.riposte_ready = true;
-        Ok(())
+        crate::characters::edgar::clock::critical_dodge(ctx)
     }
     fn on_player_input(
         &self,

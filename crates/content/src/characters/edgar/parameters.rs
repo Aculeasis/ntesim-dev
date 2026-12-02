@@ -1,5 +1,7 @@
 use crate::simulation::ExactFraction;
 
+pub(super) const FIELD_HEAL_INTERVAL_US: u64 = 1_000_000;
+
 pub(super) struct HealingParameters {
     pub(super) base_duration_us: u64,
     pub(super) per_key_duration_us: u64,
@@ -100,7 +102,7 @@ pub(super) fn healing(coordinate: u32) -> Result<HealingParameters, String> {
         // GA_UltraSkill_Treat_Period and Buff_Edgar_Star6_DefUP are constant on 1..=13.
         base_duration_us: 10_000_000,
         per_key_duration_us: 1_000_000,
-        interval_us: 1_000_000,
+        interval_us: FIELD_HEAL_INTERVAL_US,
         flat: ExactFraction::new(u128::from(row.flat), 1)?,
         max_hp_ratio: ExactFraction::new(u128::from(row.hp_ten_thousandths), 10_000)?,
         a6_def_ratio: ExactFraction::new(3, 20)?,

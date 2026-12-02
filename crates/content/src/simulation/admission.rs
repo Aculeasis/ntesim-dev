@@ -158,7 +158,7 @@ fn resolve_action_selection(
         request,
         command_index,
         config,
-        held.or_else(|| crate::registry::normal_action_override(config, actor)),
+        held.or_else(|| crate::registry::normal_action_override(config, actor, time_us)),
         &cmd.ability_id,
         cmd.arr_idx,
         prepared,

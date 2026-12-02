@@ -84,6 +84,7 @@ pub(crate) fn owner_timers(
         RuntimeState::Edgar(state) => {
             if world {
                 future(&mut state.key_ready_us, from, delta)?;
+                future(&mut state.dodge_immune_until_us, from, delta)?;
             }
             if object {
                 future(&mut state.finnegan_wake_until_us, from, delta)?;

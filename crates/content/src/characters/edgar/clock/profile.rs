@@ -1,6 +1,7 @@
 //! Selected source seconds rounded to microseconds at event boundaries.
 use super::*;
 pub(crate) type Hit = (&'static str, u64);
+pub(super) const LOOP_START_US: u64 = 800_000;
 const NORMAL: [&[Hit]; 5] = [
     &[("GE_Player_Edgar_Melee1_Damage", 183_333)],
     &[("GE_Player_Edgar_Melee2_Damage", 283_333)],
@@ -46,7 +47,7 @@ pub(super) fn plan(
                 .hold_inputs
                 .get(&ctx.command_index)
                 .map(|h| h.duration_us.min(4_900_000))
-                .filter(|t| *t >= 800_000);
+                .filter(|t| *t >= LOOP_START_US);
             let hits = if let Some(release) = release {
                 (0..7)
                     .map(|k| (SKILL_PACKET, 821_980 + k * 600_000))
@@ -85,13 +86,22 @@ pub(super) fn recovery(kind: Kind) -> u64 {
         Kind::Plunge => 198_548,
         Kind::Riposte => 901_881,
         Kind::Support => 1_393_653,
-        Kind::Dodge(back) => {
-            if back {
-                1_000_811
-            } else {
-                1_004_912
-            }
-        }
+        Kind::Dodge {
+            back: false,
+            critical: false,
+        } => 382_994,
+        Kind::Dodge {
+            back: true,
+            critical: false,
+        } => 382_437,
+        Kind::Dodge {
+            back: false,
+            critical: true,
+        } => 1_004_912,
+        Kind::Dodge {
+            back: true,
+            critical: true,
+        } => 1_000_811,
     }
 }
 pub(super) fn pause(effect: &str) -> (u64, u64) {
@@ -111,21 +121,42 @@ pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
         (Kind::Skill(None), "jump") => 928_624,
         (Kind::Skill(Some(release)), "jump") => release,
         (Kind::Plunge, "jump") => 82_917,
-        (Kind::Riposte, "jump") => 0,
-        (Kind::Dodge(back), "jump") => {
-            if back {
-                0
-            } else {
-                82_544
-            }
-        }
-        (Kind::Dodge(back), SKILL) => {
-            if back {
-                428_208
-            } else {
-                328_189
-            }
-        }
+        (Kind::Riposte, "jump" | SKILL) => 0,
+        (Kind::Dodge { back: false, .. }, "jump") => 82_544,
+        (
+            Kind::Dodge {
+                back: true,
+                critical: false,
+            },
+            "jump",
+        ) => 164_091,
+        (
+            Kind::Dodge {
+                back: true,
+                critical: true,
+            },
+            "jump",
+        ) => 0,
+        (
+            Kind::Dodge {
+                critical: false, ..
+            },
+            SKILL,
+        ) => 0,
+        (
+            Kind::Dodge {
+                back: false,
+                critical: true,
+            },
+            SKILL,
+        ) => 328_189,
+        (
+            Kind::Dodge {
+                back: true,
+                critical: true,
+            },
+            SKILL,
+        ) => 428_208,
         (_, "jump" | "dash" | "GA_Edgar_Melee" | SKILL | BURST) => recovery(kind),
         _ => return None,
     })
@@ -147,14 +178,15 @@ pub(super) fn schedule_controls(
                 schedule(ctx, progress, ActionEvent::Pulse { group })?;
             }
             if let Some(release) = release {
-                schedule(ctx, 800_000, ActionEvent::LoopEntered)?;
+                schedule(ctx, LOOP_START_US, ActionEvent::LoopEntered)?;
                 for k in 0..7 {
                     let progress = 821_711 + k * 600_000;
                     if progress < release {
                         schedule(ctx, progress, ActionEvent::Heal { coordinate })?;
                     }
                 }
-                let extra = additional(release - 800_000, ctx.config.awakening.has_effect(2))?;
+                let extra =
+                    additional(release - LOOP_START_US, ctx.config.awakening.has_effect(2))?;
                 schedule(
                     ctx,
                     release + 96_741,

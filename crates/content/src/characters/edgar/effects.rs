@@ -4,6 +4,8 @@ use crate::simulation::state::GameSimulatorState;
 use crate::simulation::{ExactFraction, GameEventReceipt, GameScenarioRequest};
 use std::collections::BTreeMap;
 
+const FIELD_DEF_BUFF: &str = "edgar.a6_wake_team_def";
+
 #[derive(Clone, Debug)]
 pub(crate) struct Field {
     pub(crate) generation: u64,
@@ -58,7 +60,9 @@ fn grant_key(
 ) -> Result<(), String> {
     let keys = &mut state.actors[owner].character.edgar_mut()?.keys_of_truth;
     let before = *keys;
-    *keys = before.saturating_add(1).min(3);
+    *keys = before
+        .saturating_add(1)
+        .min(super::awakenings::KEYS_CAPACITY);
     trace.push(GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
@@ -73,7 +77,7 @@ fn grant_key(
             reason: Some(reason.into()),
             stacks_before: Some(before),
             stacks: Some(*keys),
-            max_stacks: Some(3),
+            max_stacks: Some(super::awakenings::KEYS_CAPACITY),
             ..Default::default()
         }),
     });
@@ -184,15 +188,21 @@ pub(crate) fn spawn(
         return Ok(());
     }
     let now = ctx.state.current_time_us;
+    let params = super::parameters::healing(
+        coordinate
+            .try_into()
+            .map_err(|_| "Edgar healing coordinate overflow")?,
+    )?;
     let keys = if unlocked(&ctx.request.actors[owner], 4)? {
         ctx.state.actors[owner].character.edgar_mut()?.keys_of_truth
     } else {
         0
     };
-    let duration = 10_000_000 + u64::from(keys) * 1_000_000;
+    let duration = params.base_duration_us + u64::from(keys) * params.per_key_duration_us;
     let until = now
         .checked_add(duration)
         .ok_or("Edgar field deadline overflow")?;
+    clear_field(ctx, owner)?;
     let state = ctx.state.actors[owner].character.edgar_mut()?;
     state.healing_generation = state
         .healing_generation
@@ -224,12 +234,12 @@ pub(crate) fn spawn(
     if ctx.request.actors[owner].awakening.has_effect(6) {
         use ntesim_core::buffs::dispatch::{BuffRecipient, BuffSourceLifetime, BuffStackingScope};
         let declaration = crate::simulation::state::TimedBuffDeclaration::reset(
-            "edgar.a6_wake_team_def",
+            FIELD_DEF_BUFF,
             "character:1021",
             BuffRecipient::TeamAll,
             duration,
             BuffStackingScope::PerSource,
-            BTreeMap::from([("def_percent".into(), ExactFraction::new(3, 20)?)]),
+            BTreeMap::from([("def_percent".into(), params.a6_def_ratio)]),
         );
         crate::simulation::state::apply_timed_buff_with_lifecycle(
             &mut ctx.state.buffs,
@@ -258,7 +268,7 @@ pub(crate) fn spawn(
     });
     super::clock::enqueue(
         ctx,
-        now.checked_add(1_000_000)
+        now.checked_add(params.interval_us)
             .ok_or("Edgar field tick overflow")?,
         super::clock::Event::FieldTick { owner, generation },
     )
@@ -279,19 +289,16 @@ pub(crate) fn tick(
     };
     let now = ctx.state.current_time_us;
     if ctx.state.actors[owner].hp == 0 || now > field.until {
-        ctx.state.actors[owner].character.edgar_mut()?.field = None;
         return Ok(());
     }
     let recipient = ctx.state.active_actor_index;
     if ctx.state.actors[recipient].hp > 0 {
         heal(ctx, owner, recipient, field.coordinate, false)?;
     }
-    if now == field.until {
-        ctx.state.actors[owner].character.edgar_mut()?.field = None;
-    } else {
+    if now < field.until {
         super::clock::enqueue(
             ctx,
-            now.checked_add(1_000_000)
+            now.checked_add(super::parameters::FIELD_HEAL_INTERVAL_US)
                 .ok_or("Edgar field tick overflow")?,
             super::clock::Event::FieldTick { owner, generation },
         )?;
@@ -304,20 +311,36 @@ pub(crate) fn expire(
     owner: usize,
     generation: u64,
 ) -> Result<(), String> {
-    let state = ctx.state.actors[owner].character.edgar_mut()?;
-    if state
+    if ctx.state.actors[owner]
+        .character
+        .edgar_mut()?
         .field
         .as_ref()
         .is_some_and(|field| field.generation == generation)
     {
-        state.field = None;
-        ctx.queue.retain(|event| !matches!(&event.data, crate::simulation::events::GameEventData::Content(
-            crate::callbacks::ContentEvent::Edgar(super::clock::Event::FieldTick { owner: source, generation: live }))
-            if *source == owner && *live == generation));
-        ctx.state
-            .buffs
-            .remove_owned_buff("edgar.a6_wake_team_def", "character:1021", owner);
+        clear_field(ctx, owner)?;
     }
+    Ok(())
+}
+
+fn clear_field(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+    let state = ctx.state.actors[owner].character.edgar_mut()?;
+    let Some(field) = state.field.take() else {
+        return Ok(());
+    };
+    state.finnegan_wake_until_us = 0;
+    ctx.queue.retain(|event| {
+        !matches!(
+            &event.data,
+            crate::simulation::events::GameEventData::Content(crate::callbacks::ContentEvent::Edgar(
+                super::clock::Event::FieldTick { owner: source, generation }
+                | super::clock::Event::FieldExpiry { owner: source, generation },
+            )) if *source == owner && *generation == field.generation
+        )
+    });
+    ctx.state
+        .buffs
+        .remove_owned_buff(FIELD_DEF_BUFF, "character:1021", owner);
     Ok(())
 }
 
@@ -330,12 +353,13 @@ pub(crate) fn on_vitals(
         return Ok(());
     }
     if ctx.state.actors[owner].hp == 0 {
+        clear_field(ctx, owner)?;
         let state = ctx.state.actors[owner].character.edgar_mut()?;
         state.keys_of_truth = 0;
+        state.dodge_immune_until_us = 0;
         if let Some(pool) = &mut state.pending_charge {
             pool.spend_up_to(ExactFraction::new(20, 1)?)?;
         }
-        state.field = None;
         return super::clock::stop(
             &mut ctx.state.actors[owner],
             ctx.queue,
@@ -401,7 +425,7 @@ pub(crate) fn charge(
         return Ok(None);
     }
     let recipient = state.active_actor_index;
-    let now = state.current_time_us;
+    let now = state.mode_clock.relative_us();
     let mut source = None;
     for owner in 0..request.actors.len() {
         if request.actors[owner].character_id != "character:1021" {
@@ -410,7 +434,7 @@ pub(crate) fn charge(
         let guarded = state.actors[owner]
             .character
             .edgar_mut()?
-            .charge_guards
+            .charge_guards_world_us
             .get(&recipient)
             .is_some_and(|until| *until > now);
         if guarded {
@@ -433,7 +457,7 @@ pub(crate) fn charge(
     state.actors[owner]
         .character
         .edgar_mut()?
-        .charge_guards
+        .charge_guards_world_us
         .insert(recipient, until);
     Ok(Some(120))
 }
@@ -456,19 +480,16 @@ pub(crate) fn transition(
     )?;
     ctx.state.actors[owner].character.edgar_mut()?.out_of_combat = leaving;
     if leaving {
+        clear_field(ctx, owner)?;
         super::clock::stop(
             &mut ctx.state.actors[owner],
             ctx.queue,
             ctx.state.current_time_us,
         )?;
         let state = ctx.state.actors[owner].character.edgar_mut()?;
-        state.field = None;
-        state.charge_guards.clear();
-        state.riposte_ready = false;
-        state.normal_stage = 0;
-        ctx.state
-            .buffs
-            .remove_owned_buff("edgar.a6_wake_team_def", "character:1021", owner);
+        state.charge_guards_world_us.clear();
+        state.dodge_immune_until_us = 0;
+        ctx.state.actors[owner].character.reset_normal_chain();
         ctx.state.actors[owner].locked_until_us = ctx.state.current_time_us;
     }
     Ok(crate::simulation::GameActorCombatTransitionReceipt {

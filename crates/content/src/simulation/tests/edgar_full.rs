@@ -111,6 +111,21 @@ fn edgar_full_normal_chain_uses_causal_delayed_hitpause_and_exact_channels() {
 fn edgar_held_skill_emits_seven_single_target_pulses_and_independent_heals() {
     let mut req = request(3);
     req.actors[0].initial_energy = 0;
+    let break_model = crate::HypothesisId::CombatUnbalValueAsTargetGaugeV1;
+    req.model_assumptions
+        .insert(break_model.into(), break_model.description().into());
+    let full_gauge = Ratio {
+        numerator: 10,
+        denominator: 1,
+    };
+    for target in &mut req.targets {
+        target.break_profile = Some(GameTargetBreakProfileConfig {
+            capacity: full_gauge,
+            current_gauge: full_gauge,
+            broken_duration_us: 5_000_000,
+            discord_fraction: None,
+        });
+    }
     req.actions = vec![skill(0)];
     hold(&mut req, 0, 4_900_000);
     let r = run(&req);
@@ -132,6 +147,17 @@ fn edgar_held_skill_emits_seven_single_target_pulses_and_independent_heals() {
             .all(|h| h["target_index"] == 0)
     );
     assert_eq!(r["final_actor_states"][0]["hp"], 4080);
+    let owner = &r["final_actor_states"][0];
+    assert_eq!(owner["energy"], 22);
+    assert_eq!(owner["charge_remainder"], json!("2/5"));
+    assert_eq!(owner["cycle"]["current"], 37);
+    assert_eq!(owner["cycle"]["carry"], json!("303/1000"));
+    for (target, gauge) in ["5499/1000", "10/1", "10/1"].into_iter().enumerate() {
+        assert_eq!(
+            r["final_target_states"][target]["break_state"]["gauge"],
+            json!(gauge)
+        );
+    }
     assert_eq!(
         r["final_actor_states"][0]["resources"]["edgar.keys_of_truth"]["current"],
         1

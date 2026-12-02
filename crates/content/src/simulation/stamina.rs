@@ -102,6 +102,12 @@ impl CombatStaminaReport {
         };
         let recovery = ExactFraction::from_ratio(self.profile.recovery_rate)?
             .mul(ExactFraction::new(elapsed.into(), 1_000_000)?)?;
+        self.restore(recovery)?;
+        self.updated_at_us = time_us;
+        Ok(())
+    }
+
+    pub(crate) fn restore(&mut self, recovery: ExactFraction) -> Result<(), String> {
         let capacity = ExactFraction::from_ratio(self.profile.capacity)?;
         let room = capacity.sub(self.current)?;
         let applied = if less(room, recovery)? {
@@ -113,7 +119,6 @@ impl CombatStaminaReport {
         let total = self.total_recovered.add(applied)?;
         self.current = current;
         self.total_recovered = total;
-        self.updated_at_us = time_us;
         Ok(())
     }
 

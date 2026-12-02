@@ -46,14 +46,14 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     }
     Ok(())
 }
-pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
-    matches!(&actor.character,crate::characters::RuntimeState::Edgar(s) if s.riposte_ready)
-        .then_some(NormalActionOverride {
-            packet: RIPOSTE,
-            role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: clock::MODEL,
-            timing: Some((901_881, 517_731)),
-        })
+pub(crate) fn replacement(actor: &ActorRuntime, now: u64) -> Option<NormalActionOverride> {
+    clock::riposte_gate(actor, now)?;
+    Some(NormalActionOverride {
+        packet: RIPOSTE,
+        role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
+        model: clock::MODEL,
+        timing: Some((901_881, 517_731)),
+    })
 }
 pub(super) fn select_cast(
     ctx: &mut CastContext<'_>,
@@ -78,7 +78,7 @@ pub(super) fn select_cast(
             Some((Kind::Plunge, vec![(PLUNGE, 49_876)], input.landing_delay_us))
         }
         RIPOSTE => {
-            if !ctx.actor.character.edgar_mut()?.riposte_ready {
+            if clock::riposte_gate(ctx.actor, ctx.time_us).is_none() {
                 return Err("Edgar Riposte requires successful paid Critical Dodge".into());
             }
             Some((Kind::Riposte, vec![(RIPOSTE, 517_731)], 0))

@@ -246,7 +246,11 @@ pub(crate) fn entry_action(
 pub(crate) fn normal_action_override(
     config: &GameActorConfig,
     actor: &ActorRuntime,
+    now: u64,
 ) -> Option<crate::runtime_api::NormalActionOverride> {
+    if config.character_id == "character:1021" {
+        return crate::characters::edgar::secondary::replacement(actor, now);
+    }
     if let Some(value) =
         lookup_kit(&config.character_id).and_then(|kit| kit.normal_action_override(actor))
     {
