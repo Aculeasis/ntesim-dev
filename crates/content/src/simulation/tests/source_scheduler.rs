@@ -510,7 +510,7 @@ fn source_clock_object_expires_during_active_stop_without_a_healing_backlog() {
 #[test]
 fn source_clock_hotori_defeat_clips_setup_and_retires_stale_entry_and_deadline() {
     let request = crate::dsl::compiler::compile_scenario(
-        "options duration=40 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;",
+        "options duration=40 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;",
         Default::default()).unwrap().request;
     let packets =
         crate::simulation::validation::validate_and_resolve(&request, &Default::default()).unwrap();

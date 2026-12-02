@@ -110,9 +110,8 @@ Optional character +params initial state:
 | --- | --- | --- |
 | start_hp | Full HP | Positive and at most projected max HP |
 | start_hp% | Full HP | Fraction in (0,1]; mutually exclusive with start_hp; exact decimal conversion then floor against projected max HP |
-| start_energy | Full energy | Whole units from 0 through the model-derived capacity. Shinku's Defiant Spirit capacity is 60. |
+| start_energy | Full Energy | From 0 through the character's capacity. Shinku caps at 60 and Hotori caps at 120. Hotori accepts exact decimals. Other characters take whole units. |
 | start_cycle | 0 | 0 through the nominal 100 Esper Cycle capacity; spent by qualified adjacent-element switches |
-| start_timepiece | 0 for Hotori | Exact Timepiece units in 0..120; Hotori only, separate from Ultimate energy |
 | start_grains, start_loans | 0 before combat-entry grants | Chiz exact savings/drawn principal within level/A1 capacities; separate from Fons |
 | start_malice | 0 before entry | Blackbird exact Malice in 0..60; the living entry grant20 applies afterward |
 | start_crime | 0 | Chaos exact Crime in 0..1000 |
@@ -231,7 +230,7 @@ Action parameters (owner support is required):
 | Parameter | Meaning |
 | --- | --- |
 | target=tN | Select the aim target, default t0; modeled area hits still cover eligible targets |
-| window=attack/hold/jump/dash/skill | Static input-kind identifier on attack/skill/burst/dash/plunge. Yield the producer at its native input gate; omission uses full recovery. This neither cancels the producer nor admits the following input |
+| window=attack/hold/jump/dash/skill/swap | Static input-kind identifier on attack/skill/burst/dash/plunge. Yield the producer at its native input gate; omission uses full recovery. This neither cancels the producer nor admits the following input |
 | plunge[airtime=expression,height_bonus%=expression] | Supported owners: positive time in seconds to landing and exact height bonus from 0 to 1; both required. Mint additionally requires a new admitted `jump` before each flight. No geometry or guessed jump velocity is supplied |
 | hold=expression | Exact nonnegative hold/channel duration in seconds on an ability or owner-supported entry switch; `hold=1.2s` is a duration, not a flag, stage or frame count. Omission/zero is tap where supported; the owner validates duration bounds and derives stages, costs, hits and cooldown. Native live execution retains the typed duration on each actual command and observes owner recovery. Nanally's continuous held Normal is covered; unsupported reached owner bindings diagnose |
 | moving=expression | Movement intent for a held ability, requiring an explicit `hold`; boolean or exact0/1. Native owner admission selects the branch and checks its prerequisites. This does not model distance or geometry |
@@ -586,11 +585,17 @@ Vitals use effective Max HP, including live set stacks. Support readiness
 checks whether a switch on the default dummy `t0` can dispatch the incoming
 Support Skill. An explicit targeted switch checks its authored dummy.
 `.normal` follows native timing, form and field-exit resets. For example,
-Hotori's Katana finisher is input six.
+Hotori's Katana finisher is input six. Use `hotori attack[window=swap]` on
+the finisher to advance to her modeled switch window.
 
-Use the character identifier to complete owner-specific paths. For example,
-read `.hotori.res.timepiece` for the Timepiece pool, `.hotori.time_stop.active`
-for the state flag and `.hotori.mods.momentary_gaze` for the modifier timer.
+For Hotori, `.hotori.energy` reads the exact
+Energy balance. `.actor.energy` reads the same balance while she is
+active. `wait_for_energy` follows its passive recovery, including world pauses.
+Read `.hotori.time_stop.active` for the mode and `.hotori.mods.momentary_gaze`
+for the A3 refund timer. During Time Stop, `hotori attack[hold=0.6s]` uses the
+next Katana step and keeps the declared hold as a minimum input interval.
+`hotori plunge[airtime=0.2s,height_bonus%=0.5]` selects the landing attack for
+the current form and preserves the Katana count.
 
 ### Character-specific fields
 
@@ -609,7 +614,7 @@ for the state flag and `.hotori.mods.momentary_gaze` for the modifier timer.
 | Fadia | | `lilith`, `out_of_combat` | `lilith` |
 | Haniel | `plot`, `harmony` | `hootie`, `paranormal_ace`, `symphony_token`, `out_of_combat` | `hootie`, `paranormal_ace`, `symphony_token` |
 | Hathor | `power` | `emergency_delivery`, `out_of_combat` | |
-| Hotori | `timepiece` | `rewind`, `time_stop` | `momentary_gaze` |
+| Hotori | | `rewind`, `time_stop` | `momentary_gaze` |
 | Iroi | `moon` | `dream`, `ivory_dream`, `horn_dream` | `dream` |
 | Jiuyuan | `bullets` | `aiming` | |
 | Lacrimosa | | `ranged`, `melee` | |

@@ -28,25 +28,26 @@ zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active mint;
-# Refresh short support windows, then preserve a sustained damage window.
+# Capture Zero's opening Skill and Jiuyuan's Blossom entry.
+hotori skill;
 let next_support = 0;
-let last_burst = -20;
 while 1 {
   if .time >= next_support {
     zero swap;
-    if .zero.burst.ready { zero burst; }
     if .zero.skill.ready { zero skill; }
+    if .zero.burst.ready { zero burst; }
     jiuyuan swap;
-    if .jiuyuan.burst.ready { jiuyuan burst; }
     if .jiuyuan.skill.ready { jiuyuan skill; }
-    hotori swap;
-    if .hotori.burst.ready {
-      hotori burst;
-      while .hotori.time_stop.active { hotori attack[window=attack]; }
-      wait(0.1);
+    if .jiuyuan.burst.ready { jiuyuan burst; }
+    next_support = .time + 12;
+  }
+  if .hotori.burst.ready {
+    hotori burst;
+    while .hotori.time_stop.active {
+      if .hotori.normal == 6 { hotori attack[window=swap]; }
+      else { hotori attack[window=attack]; }
     }
     mint swap;
-    next_support = .time + 12;
   }
   if .mint.burst.ready { mint burst; }
   if .mint.skill.ready { mint skill; }

@@ -51,9 +51,9 @@ fn source_hotori_readiness_uses_exact_owner_resource_prerequisites_off_field() {
         wait_until(10.000001);
         if !.hotori.skill.ready || .hotori.burst.ready {let assertion_failure=1/0;}
         wait_until(20);
-        if !.hotori.burst.ready || .hotori.energy!=0 {let assertion_failure=1/0;}");
+        if !.hotori.burst.ready || .hotori.energy!=120 {let assertion_failure=1/0;}");
     // Native Timepiece grows at6/s: exactly60 rejects Skill, >60 permits it,
-    // and exactly120 permits Burst despite zero conventional Ultimate energy.
+    // and exactly120 permits Burst.
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",

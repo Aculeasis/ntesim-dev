@@ -300,6 +300,16 @@ impl BatchReceipts {
             return Err("missing actor states or positive execution duration".into());
         }
         let final_energy = execution.state.actors.iter().enumerate().map(|(slot, actor)| {
+            if actor.timepiece().is_some() {
+                let energy = actor.energy_totals(execution.state.current_time_us)?;
+                if energy.granted > 0 {
+                    self.energy.entry((slot, GameEnergySource::HotoriTimepiece)).or_default().insert(
+                        "hotori_timepiece_recovery".into(),
+                        (energy.granted as f64, (energy.granted - energy.overflow) as f64, energy.overflow as f64),
+                    );
+                }
+                return Ok(energy.current);
+            }
             let sums = self.energy.iter().filter(|((owner, _), _)| *owner == slot)
                 .flat_map(|(_, kinds)| kinds.values())
                 .fold((0., 0., 0.), |totals, energy| (totals.0 + energy.0, totals.1 + energy.1, totals.2 + energy.2));

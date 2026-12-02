@@ -27,6 +27,7 @@ pub(crate) fn validate(character: &str, input: PlayerInput) -> Result<(), String
                 | "character:1042"
                 | "character:1046"
                 | "character:1054"
+                | "character:1052"
                 | "character:1057"
                 | "character:1071"
                 | "character:1073"

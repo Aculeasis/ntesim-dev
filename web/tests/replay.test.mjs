@@ -13,13 +13,13 @@ import {
 import { engine } from './native-compiler.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
-import { checkReplayCycle, checkReplayStateValidation } from './replay-state-cases.mjs';
+import { checkReplayMeters, checkReplayStateValidation } from './replay-state-cases.mjs';
 const { NtesimWasm } = createRequire(import.meta.url)('../../crates/wasm/js/ntesim.js');
 const wasm = await NtesimWasm.create(
   fs.readFileSync(new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url)),
 );
 
-checkReplayCycle(wasm, compileNte);
+checkReplayMeters(wasm, compileNte, engine);
 
 let reports = 0;
 for (const preset of ['s1', 's2', 's3'])

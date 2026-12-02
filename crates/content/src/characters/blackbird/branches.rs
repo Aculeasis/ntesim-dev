@@ -76,6 +76,7 @@ pub(crate) fn validate_inputs(
                 | "character:1071"
                 | "character:1073"
                 | "character:1054"
+                | crate::characters::hotori::CHARACTER_ID
                 | "character:1057"
                 | "character:1036"
                 | "character:1021"

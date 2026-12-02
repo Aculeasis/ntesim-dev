@@ -45,6 +45,7 @@ const sources: Record<EnergyGrant['source'], EnergySourceDetails> = {
     kind: 'hotori_hit_energy',
     label: 'Hotori ordinary hit',
   },
+  hotori_timepiece: { kind: 'hotori_timepiece_recovery', label: 'Hotori energy recovery' },
   daffodil_hit: {
     kind: 'daffodil_hit_energy',
     label: 'Daffodil ordinary hit',

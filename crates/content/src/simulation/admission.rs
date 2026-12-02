@@ -154,11 +154,20 @@ fn resolve_action_selection(
             }));
         }
     };
+    let replacement = if config.character_id == crate::characters::hotori::CHARACTER_ID
+        && let Some(input) = request.plunge_inputs.get(&command_index)
+    {
+        Some(crate::characters::hotori::plunge::replacement(
+            actor, *input, time_us,
+        )?)
+    } else {
+        held.or_else(|| crate::registry::normal_action_override(config, actor, time_us))
+    };
     let selected = normal_input::select(
         request,
         command_index,
         config,
-        held.or_else(|| crate::registry::normal_action_override(config, actor, time_us)),
+        replacement,
         &cmd.ability_id,
         cmd.arr_idx,
         prepared,
@@ -193,7 +202,7 @@ fn apply_actor_admission_lock(
     ) {
         actor.aiming = false;
     }
-    let energy_before = actor.energy.current();
+    let energy_before = actor.combat_energy_whole(time_us)?;
     let charge_remainder = actor.charge_remainder;
     actor.spend_energy(energy_cost)?;
     actor.locked_until_us = timing.locked_until_us;
@@ -355,17 +364,35 @@ pub(super) fn admit_ability(
         command_index,
         state.current_time_us,
     )?
-    .or(crate::registry::recovery_lock_override(
-        request,
-        config,
-        &state.actors[cmd.actor_idx],
-        &cmd.ability_id,
-        state.current_time_us,
-    )?);
+    .or(
+        if matches!(
+            cmd.damage_effect_id.as_str(),
+            crate::characters::hotori::plunge::NORMAL
+                | crate::characters::hotori::plunge::TIME_STOP
+        ) {
+            None
+        } else {
+            crate::registry::recovery_lock_override(
+                request,
+                config,
+                &state.actors[cmd.actor_idx],
+                &cmd.ability_id,
+                state.current_time_us,
+            )?
+        },
+    );
+    let timepiece_cost = state.actors[cmd.actor_idx]
+        .timepiece()
+        .map(|_| crate::characters::hotori::timepiece::ability_cost(&cmd.ability_id));
+    let ordinary_cost = if timepiece_cost.is_some() {
+        0
+    } else {
+        cmd.energy_cost
+    };
     let timing = match state.prepare_ability_with_timing(
         cmd.actor_idx,
         &cmd.ability_id,
-        cmd.energy_cost,
+        ordinary_cost,
         cmd.recovery_us,
         cmd.cooldown_us,
         super::state::AbilityTimingOverrides {
@@ -404,13 +431,14 @@ pub(super) fn admit_ability(
         actor,
         &cmd.ability_id,
         metadata.action.primary_slot,
-        cmd.energy_cost,
+        ordinary_cost,
         timing,
         state.current_time_us,
         cmd.utility.is_some()
             || crate::registry::preserves_cooldown(config, &cmd.ability_id, &cmd.damage_effect_id),
     )?;
 
+    let cost = timepiece_cost.unwrap_or(cmd.energy_cost);
     record_admission_trace(
         trace,
         state.current_time_us,
@@ -419,9 +447,11 @@ pub(super) fn admit_ability(
             actor_idx: cmd.actor_idx,
             command_index,
             ability_id: &cmd.ability_id,
-            cost: cmd.energy_cost,
+            cost,
             energy_before,
-            energy_after: actor.energy.current(),
+            energy_after: energy_before
+                .checked_sub(cost)
+                .ok_or("admitted energy cost exceeds balance")?,
             charge_before: charge_remainder,
             charge_after: actor.charge_remainder,
             utility_id: cmd.utility.map(|action| action.ability_id),

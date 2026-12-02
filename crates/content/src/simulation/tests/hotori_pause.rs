@@ -228,7 +228,7 @@ fn hotori_time_stop_pauses_vita_buds_only_without_b2() {
 fn hotori_pause_b2_buds_cannot_farm_charge_or_defer_energy() {
     let source = "options duration=25 iteration=1 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_timepiece=120;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=120;
         hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0; active mint;
         hotori swap; wait(1); hathor swap; wait(1); hotori burst;";
@@ -254,22 +254,15 @@ fn hotori_pause_b2_buds_cannot_farm_charge_or_defer_energy() {
             .iter()
             .any(|hit| hit.damage_effect_id == "ntesim.reaction.blossom" && inside(hit.time_us))
     );
-    assert!(
-        !result
-            .report
-            .trace
-            .iter()
-            .any(|event| event.event_kind == "reaction_charge_energy" && inside(event.time_us))
-    );
+    assert!(!result.report.trace.iter().any(|event| matches!(
+        event.event_kind.as_str(),
+        "reaction_charge_energy" | "hotori_timepiece_charge"
+    ) && inside(event.time_us)));
     // The bud expires before release; frozen ordinary carriers cannot create
     // a deferred grant on release or rebuild suppressed fractional carry.
-    assert!(
-        !result
-            .report
-            .trace
-            .iter()
-            .any(|event| event.event_kind == "reaction_charge_energy"
-                && event.time_us >= stop.end_absolute_us)
-    );
+    assert!(!result.report.trace.iter().any(|event| matches!(
+        event.event_kind.as_str(),
+        "reaction_charge_energy" | "hotori_timepiece_charge"
+    ) && event.time_us >= stop.end_absolute_us));
     assert_native_replay(&result);
 }

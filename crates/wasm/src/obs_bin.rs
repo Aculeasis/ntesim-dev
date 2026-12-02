@@ -387,6 +387,7 @@ fn encode_energy_source(source: GameEnergySource) -> u8 {
         GameEnergySource::AdlerA5 => 33,
         GameEnergySource::RishiEclipse => 34,
         GameEnergySource::ReactionCharge => 35,
+        GameEnergySource::HotoriTimepiece => 36,
     }
 }
 
@@ -428,6 +429,7 @@ fn decode_energy_source(tag: u8) -> Result<GameEnergySource, String> {
         33 => Ok(GameEnergySource::AdlerA5),
         34 => Ok(GameEnergySource::RishiEclipse),
         35 => Ok(GameEnergySource::ReactionCharge),
+        36 => Ok(GameEnergySource::HotoriTimepiece),
         _ => Err(format!("invalid observation energy source tag: {tag}")),
     }
 }

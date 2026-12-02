@@ -941,6 +941,8 @@ pub enum HypothesisId {
     ZeroSecondaryActionsV1 = 468,
     /// `jiuyuan.normal_clock_v1`
     JiuyuanNormalClockV1 = 469,
+    /// `hotori.plunge_v1`
+    HotoriPlungeV1 = 470,
 }
 
 struct Hypothesis {
@@ -948,7 +950,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 470] = [
+static HYPOTHESES: [Hypothesis; 471] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -1323,7 +1325,7 @@ static HYPOTHESES: [Hypothesis; 470] = [
     },
     Hypothesis {
         id: "hotori.ordinary_hit_energy_v1",
-        description: "For Hotori character:1052 only, any reachable ordinary Normal, Skill, Burst or Katana native packet grants its exact nonnegative DT_SkillDamageData.ChargeAdd (an explicit zero for the Q rows) once after positive actual HP loss against target zero. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. The living source owner receives 1x; each other living configured recipient receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Hotori COSMOS are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. Branch, AirAttack, PerfectEvadeAttack, QTE, non-native branches, additional targets and callbacks outside the modeled packet trains remain unsupported. Eligibility, cadence, recipient and off-field rules are tested hypotheses because native caller evidence is unavailable; ChargeAdd and relation coefficients are frozen native rows.",
+        description: "For Hotori character:1052 only, any reachable ordinary Normal, Skill, Burst or Katana native packet grants its exact nonnegative DT_SkillDamageData.ChargeAdd (an explicit zero for the Q rows) once after positive actual HP loss across eligible targets. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. Hotori receives no ordinary energy. Each eligible living ally receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Hotori COSMOS are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. Support Skill shares energy under combat.single_packet_support_v1. The two airborne rows use the normal ally grant under hotori.plunge_v1. Held Branch and PerfectEvadeAttack remain outside these packet bindings. Eligibility, cadence, recipient and off-field rules are tested hypotheses because native caller evidence is unavailable; ChargeAdd and relation coefficients are frozen native rows.",
     },
     Hypothesis {
         id: "hotori.skill_burst_packets_v1",
@@ -2647,7 +2649,7 @@ static HYPOTHESES: [Hypothesis; 470] = [
     },
     Hypothesis {
         id: "hotori.timepiece_v1",
-        description: "Hotori character:1052 maintains one exact Timepiece account in[0,120] separate from conventional Ultimate Energy, Cycle, Charge and stamina. It starts at combat entry at 0; rotation boundaries never restore an initial value, and switching preserves it together with records, completed recording and paused-world cooldowns. Living Hotori recovers exactly 6 units per paused-world second whether on or off field, except while rewinding or during Burst setup and Time Stop; recovery clamps at 120 and reports the wasted overflow with no sixth-second polling. Present Replay requires living on field, ordinary permission, no active rewind or Time Stop, available_time strictly greater than 60 and paused-world Skill cooldown ready; at commit it spends exactly 60 once, suspends passive recovery, invalidates previous records and any pending A3 refund, and opens a fixed five-second recording interval at Skill+0.16747499 whose 60-unit rewind reservation settles at Skill+5.16747499 without a second deduction, resuming passive recovery with the post-payment remainder. World's Tide requires living Hotori on field, ordinary permission, no rewind or Time Stop, available_time equal to 120 and cooldown ready; at commit it atomically reserves all 120, stops passive and A3, freezes the record count for A1, and resets A4 and Katana counts; the reserved budget drains from setup entry at 10 per second, a finisher ends the mode early discarding the remainder, and interrupt or death before entry spends the committed 120 and cancels pending entry and replay. A3 selected starts an additional 6 per second refund of exactly 60 after a completed recording and full rewind settlement when its 60-second ICD from refund start is ready; any new Timepiece expenditure cancels the outstanding remainder while ordinary hits and switches do not. A4 grants 10 Timepiece per credited team kill while living and not rewinding, not during Burst reservation, setup or Time Stop, up to 3 accepted callbacks since the last actual World's Tide commit, counting the callback at cap with overflow lost and resetting only on World's Tide; kills during rewind do not consume an opportunity. Death cancels recording and Time Stop, discards reservations and disables passive recovery until revive, which keeps the retained pool. Held branch control, native-body deduction timing, copy-cooldown branches and any geometry interaction remain outside this model.",
+        description: "Hotori character:1052 uses an exact Timepiece account in [0,120] as her energy. Ordinary hit, skill and gear energy grants do not fill it. When Hotori is the active recipient of an eligible Charge reaction, its raw amount goes straight to Timepiece without Charge Efficiency. Charge remains suppressed in active Time Stop. By default she starts combat at the energy cap; rotation boundaries never restore an initial value, and switching preserves it together with records, completed recording and paused-world cooldowns. Living Hotori recovers exactly 6 units per paused-world second whether on or off field, except while rewinding or during Burst setup and Time Stop; recovery clamps at 120 and reports the wasted overflow with no sixth-second polling. Present Replay requires living on field, ordinary permission, no active rewind or Time Stop, available_time strictly greater than 60 and paused-world Skill cooldown ready; at commit it spends exactly 60 once, suspends passive recovery, invalidates previous records and any pending A3 refund, and opens a fixed five-second recording interval at Skill+0.16747499 whose 60-unit rewind reservation settles at Skill+5.16747499 without a second deduction, resuming passive recovery with the post-payment remainder. Cancellation before the recording window retains the paid cost and rewind, but prevents recording and A3. World's Tide requires living Hotori on field, ordinary permission, no rewind or Time Stop, available_time equal to 120 and cooldown ready; at commit it atomically reserves all 120, stops passive and A3, freezes the record count for A1, and resets A4 and Katana counts; the reserved budget drains from setup entry at 10 per second, a finisher ends the mode early discarding the remainder, and interrupt or death before entry spends the committed 120 and cancels pending entry and replay. A3 selected starts an additional 6 per second refund of exactly 60 after a completed recording and full rewind settlement when its 60-second ICD from refund start is ready; any new Timepiece expenditure cancels the outstanding remainder while ordinary hits and switches do not. A4 grants 10 Timepiece per credited team kill while living and not rewinding, not during Burst reservation, setup or Time Stop, up to 3 accepted callbacks since the last actual World's Tide commit, counting the callback at cap with overflow lost and resetting only on World's Tide; kills during rewind do not consume an opportunity. Death cancels recording and Time Stop, discards reservations and disables passive recovery until revive, which keeps the retained pool. Held branch control, native-body deduction timing, copy-cooldown branches and any geometry interaction remain outside this model.",
     },
     Hypothesis {
         id: "nanally.cycle_followups_v1",
@@ -2829,9 +2831,13 @@ static HYPOTHESES: [Hypothesis; 470] = [
         id: "jiuyuan.normal_clock_v1",
         description: "Jiuyuan ordinary attacks use separate montage markers for all eleven hits, both bullet awards, and the next attack. Queued-input delays combine their source marker and frame delay at 60 FPS. Positive HP contact on Normal4's last two hits and Normal5 adds the configured delayed full stops. Unissued attack events are removed on interruption or departure, and settled damage and resources persist. Normal retains the selected target, native packet coefficients and the two-second chain reset rule. Skill and Burst use the Normal stage's AnySkill gate, and dash uses its Move gate. Montage projection and gate admission are simulation rules.",
     },
+    Hypothesis {
+        id: "hotori.plunge_v1",
+        description: "Authored airtime and height select a single Cosmos category-X landing at airtime plus 32851us. Hotori uses the umbrella or Time Stop katana airborne row selected at admission, at Normal talent (including R3), multiplied by 1 plus the authored height fraction. Landing recovery includes the source hitlag estimate. Each living eligible dummy takes damage and Break, and Cycle and ally ChargeAdd settle once per landing. A plunge neither adds nor clears Time Stop combo markers and never refills Timepiece from its own damage.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 470] = [
+static PARSE_TABLE: [(&str, HypothesisId); 471] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -3584,6 +3590,7 @@ static PARSE_TABLE: [(&str, HypothesisId); 470] = [
         "hotori.ordinary_hit_energy_v1",
         HypothesisId::HotoriOrdinaryHitEnergyV1,
     ),
+    ("hotori.plunge_v1", HypothesisId::HotoriPlungeV1),
     (
         "hotori.recorded_replay_v1",
         HypothesisId::HotoriRecordedReplayV1,

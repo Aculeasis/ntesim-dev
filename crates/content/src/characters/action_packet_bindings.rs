@@ -41,6 +41,15 @@ pub(crate) fn resolve(
     ability_id: &str,
     damage_effect_id: &str,
 ) -> Option<OwnerChildPacketBinding> {
+    if character_id == super::hotori::CHARACTER_ID
+        && ability_id == "GA_Jin_Melee"
+        && damage_effect_id == super::hotori::plunge::TIME_STOP
+    {
+        return Some(OwnerChildPacketBinding {
+            packet_ga_name: HOTORI_KATANA_CHILD.packet_ga_name,
+            hypothesis_id: super::hotori::plunge::MODEL,
+        });
+    }
     if character_id == "character:1025"
         && ability_id == "GA_Hathor_Melee"
         && matches!(

@@ -42,6 +42,11 @@ function assertIdleGapReconciliation(
       'cycle',
       'resources',
     ] as const) {
+      if (
+        final.fractional_resources?.['hotori.timepiece'] &&
+        ['energy', 'granted_energy', 'overflow_energy'].includes(key)
+      )
+        continue;
       if (!sameObservation(folded[key], final[key]))
         throw new Error('Folded timeline actor non-expiry state differs from final state.');
     }

@@ -533,7 +533,11 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
     Ok(Response {
         decomposition,
         static_stats,
-        energy_capacity: integer(&attributes["ChargeMax"], "energy capacity")?,
+        energy_capacity: if request.character_id == crate::characters::hotori::CHARACTER_ID {
+            crate::characters::hotori::timepiece::CAPACITY
+        } else {
+            integer(&attributes["ChargeMax"], "energy capacity")?
+        },
         charge_efficiency,
         model_assumptions,
         base,

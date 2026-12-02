@@ -27,7 +27,7 @@ export function LanguageReference() {
       <p>
         Use the lowercase catalog identifier for each character, weapon and cartridge. Repeated add
         stats rows sum contributions. Percentage keys end in %, and cr%=0.3 adds 30 percentage
-        points to critical rate. HP and energy start full. The declaration parameter
+        points to critical rate. HP and Energy start full. The declaration parameter
         +params=[start_hp=1000,start_energy=20] changes those starting values. Use start_hp%=0.5 for
         half of final projected Max HP; the exact decimal ratio is multiplied once and floored, and
         a result below 1 HP is rejected. start_hp and start_hp% cannot be combined. awakening=3

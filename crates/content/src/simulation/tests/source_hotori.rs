@@ -4,7 +4,7 @@ fn run(rotation: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(
         &format!(
             "options duration=80 iteration=1 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
+            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active hotori; {rotation}"
         ),
@@ -36,10 +36,45 @@ fn completed(result: &SourceScenarioReport) {
 }
 
 #[test]
+fn source_hotori_plunge_and_held_input_preserve_katana_count_and_finisher() {
+    let result = run("hotori plunge[airtime=0.25s,height_bonus%=0.5];
+        hotori burst;
+        hotori attack[window=attack,hold=1.1s];
+        if .hotori.normal!=2 {let assertion_failure=1/0;}
+        hotori plunge[airtime=0.2s,height_bonus%=0.5];
+        if .hotori.normal!=2 || .hotori.energy!=0 {let assertion_failure=1/0;}
+        while .hotori.time_stop.active {hotori attack[window=attack];}");
+    completed(&result);
+    assert_eq!(times(&result, "hotori_katana_count").len(), 10);
+    assert_eq!(times(&result, "hotori_time_stop_finisher").len(), 1);
+    assert!(times(&result, "hotori_time_stop_expired").is_empty());
+    let hits: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.damage_effect_id.contains("AirAttack_Damage"))
+        .collect();
+    assert_eq!(hits.len(), 2);
+    assert!(hits.iter().all(|hit| hit.scaling_rate
+        == Ratio {
+            numerator: 18,
+            denominator: 25
+        }));
+    assert_eq!(hits[0].damage_effect_id, "GE_Player_Jin_AirAttack_Damage");
+    assert_eq!(hits[0].time_us, 282_851);
+    assert_eq!(
+        hits[1].damage_effect_id,
+        "GE_Player_Jin_UltraAirAttack_Damage"
+    );
+    let cycle = result.report.final_actor_states[0].cycle.as_ref().unwrap();
+    assert_eq!(cycle.current, 10);
+}
+
+#[test]
 fn source_hotori_guarded_two_cycles_keep_katana_finisher_and_timepiece_carry() {
     let result = run("repeat 2 {
         let start=.time;
-        if .hotori.res.timepiece!=120 {let assertion_failure=1/0;}
+        if .hotori.energy!=120 {let assertion_failure=1/0;}
         hotori burst;
         while .hotori.time_stop.active {hotori attack[window=attack];}
         if .hotori.normal!=1 {let assertion_failure=1/0;}
@@ -65,6 +100,23 @@ fn source_hotori_guarded_two_cycles_keep_katana_finisher_and_timepiece_carry() {
 
 #[test]
 fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
+    let clean_switch = run("hotori burst;
+        while .hotori.time_stop.active {
+            if .hotori.normal==6 {hotori attack[window=swap];}
+            else {hotori attack[window=attack];}
+        }
+        mint swap;");
+    completed(&clean_switch);
+    assert_eq!(
+        times(&clean_switch, "hotori_time_stop_finisher"),
+        [11_834_793]
+    );
+    assert_eq!(
+        clean_switch.occurrences.last().unwrap().started_us,
+        12_537_037
+    );
+    assert_eq!(clean_switch.report.final_buff_state.active_actor_index, 1);
+
     let result = run("hotori burst; repeat 12 {hotori attack[window=attack];} mint swap;");
     completed(&result);
     assert_eq!(times(&result, "hotori_time_stop_finisher"), [11_834_793]);
@@ -117,7 +169,7 @@ fn source_hotori_switch_failure_is_immediate_and_an_explicit_wait_reaches_timeou
     let result = run("incoming hotori at=3 damage=100;
         incoming hotori at=16 damage=100;
         hotori burst; wait_until(14.183333);
-        if .hotori.time_stop.active || .hotori.res.timepiece!=0 {let assertion_failure=1/0;}
+        if .hotori.time_stop.active || .hotori.energy!=0 {let assertion_failure=1/0;}
         mint swap; wait_until(28);");
     completed(&result);
     assert_eq!(times(&result, "hotori_time_stop_expired"), [14_183_333]);
@@ -159,7 +211,7 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
         let source = format!(
             "options duration=30 iteration=1 crit=fixed;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            hotori char lvl={level}/{level} awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
+            hotori char lvl={level}/{level} awakening=0 talent=1,1,1 qte=1 start_energy=120;
             target hp=100000000 def=0 resist%=0; active mint;
             hotori swap; hotori burst;"
         );
@@ -193,7 +245,7 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
 fn source_hotori_object_lifetime_pauses_in_setup_and_progresses_in_active_stop() {
     let source = "options duration=30 iteration=1 crit=fixed;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active haniel;
         haniel skill; let speaker_remaining=.haniel.mods.hootie;
         hotori burst;

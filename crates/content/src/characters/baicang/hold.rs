@@ -25,6 +25,23 @@ pub(crate) fn validate_inputs(
                 "hold_inputs index {index} must identify an InvokeAbility"
             ));
         };
+        if request.actors[*actor_index].character_id == crate::characters::hotori::CHARACTER_ID {
+            let metadata = packets[index]
+                .as_ref()
+                .ok_or("hold packet metadata missing")?;
+            if metadata.action.ability_id != "GA_Jin_Melee"
+                || metadata.packet.damage_effect_id != "GE_Player_Jin_Melee1_Damage"
+                || request.plunge_inputs.contains_key(&index)
+                || input.moving
+                || input.reserved_stocks.is_some()
+            {
+                return Err("Hotori hold requires an ordinary stationary attack input".into());
+            }
+            timestamp_us
+                .checked_add(input.duration_us)
+                .ok_or("Hotori hold deadline overflow")?;
+            continue;
+        }
         if matches!(
             request.actors[*actor_index].character_id.as_str(),
             "character:1042"

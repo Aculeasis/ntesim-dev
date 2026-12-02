@@ -9,7 +9,7 @@ fn game_batch_completion_uses_stop_outcome_instead_of_pending_effect_counts() {
     ] {
         let source = format!(
             "options {options} iteration=1 crit=random;
-            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
+            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
             target hp={hp} def=0 resist%=0; active hotori; hotori burst;"
         );
         let trial = crate::simulation::PreparedSourceScenario::new(

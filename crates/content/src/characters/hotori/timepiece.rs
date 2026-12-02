@@ -13,6 +13,7 @@ pub(crate) const MODEL: HypothesisId = HypothesisId::HotoriTimepieceV1;
 pub(crate) const CLOCK_MODEL: HypothesisId = HypothesisId::HotoriTimeStopClockV1;
 
 pub(crate) const PASSIVE_PER_SEC: u128 = 6;
+pub(crate) const CAPACITY: u64 = 120;
 
 pub(crate) const REWIND_US: u64 = 5_167_475;
 
@@ -34,17 +35,28 @@ const SKILL_COST: F = F {
 };
 
 const BURST_COST: F = F {
-    numerator: 120,
+    numerator: CAPACITY as u128,
     denominator: 1,
 };
 
-pub(crate) fn initial_pool(initial: Option<crate::formula::Ratio>) -> Result<ExactPool, String> {
+pub(crate) fn ability_cost(ability: &str) -> u64 {
+    match ability {
+        "GA_Jin_Skill" => SKILL_COST.numerator as u64,
+        "GA_Jin_UltraSkill" => CAPACITY,
+        _ => 0,
+    }
+}
+
+pub(crate) fn initial_pool(
+    initial: Option<crate::formula::Ratio>,
+    whole_energy: u64,
+) -> Result<ExactPool, String> {
     let value = initial
         .map(F::from_ratio)
         .transpose()?
-        .unwrap_or(F::new(0, 1)?);
+        .unwrap_or(F::new(whole_energy.into(), 1)?);
     if value.try_cmp(BURST_COST)?.is_gt() {
-        return Err("start_timepiece exceeds Hotori's 120 Timepiece capacity.".into());
+        return Err("start_energy exceeds Hotori's 120 energy capacity.".into());
     }
     ExactPool::new(BURST_COST, value)
 }
@@ -83,6 +95,7 @@ pub(crate) struct Timepiece {
     pub(crate) settled_until_us: u64,
     pub(crate) passive: bool,
     pub(crate) rewind_until_us: Option<u64>,
+    pub(crate) recording_command: Option<usize>,
     pub(crate) rewind_generation: u64,
     pub(crate) a3_until_us: Option<u64>,
     pub(crate) a3_icd_until_us: u64,
@@ -100,10 +113,11 @@ pub(crate) struct Timepiece {
 impl Default for Timepiece {
     fn default() -> Self {
         Self {
-            pool: initial_pool(None).expect("default Timepiece balance is valid"),
+            pool: initial_pool(None, 0).expect("default Timepiece balance is valid"),
             settled_until_us: 0,
             passive: true,
             rewind_until_us: None,
+            recording_command: None,
             rewind_generation: 0,
             a3_until_us: None,
             a3_icd_until_us: 0,
@@ -198,6 +212,82 @@ impl Timepiece {
     pub(crate) fn summary(&self, now_us: u64) -> Result<ExactPoolSummary, String> {
         self.projected(now_us)?.pool.summary()
     }
+
+    /// Earliest threshold before the next change of recovery rate. Callers
+    /// also advance to queued events and recompute after each one.
+    pub(crate) fn energy_threshold_us(
+        &self,
+        now_us: u64,
+        threshold: u64,
+    ) -> Result<Option<u64>, String> {
+        let projected = self.projected(now_us)?;
+        if !projected.passive {
+            return Ok(None);
+        }
+        let current = projected.pool.current();
+        let target = F::new(threshold.into(), 1)?;
+        if !target.try_cmp(current)?.is_gt() {
+            return Ok(Some(now_us));
+        }
+        let rate = if projected.a3_until_us.is_some() {
+            PASSIVE_PER_SEC * 2
+        } else {
+            PASSIVE_PER_SEC
+        };
+        let remaining = target.sub(current)?.mul(F::new(1_000_000, rate)?)?;
+        let elapsed = u64::try_from(remaining.numerator.div_ceil(remaining.denominator))
+            .map_err(|_| "Timepiece threshold exceeds clock range")?;
+        let deadline = now_us
+            .checked_add(elapsed)
+            .ok_or("Timepiece threshold clock overflow")?;
+        Ok(Some(
+            deadline.min(projected.a3_until_us.unwrap_or(deadline)),
+        ))
+    }
+}
+
+pub(crate) fn grant_charge(
+    ctx: &mut CallbackContext<'_>,
+    recipient: usize,
+    source: usize,
+    raw: u64,
+    bud_id: Option<u64>,
+) -> Result<(), String> {
+    crate::runtime_api::record_hypothesis_id(
+        ctx.request,
+        &mut ctx.state.execution_model_assumptions,
+        MODEL,
+    )?;
+    let now = ctx.state.current_time_us;
+    let timepiece = &mut ctx.state.actors[recipient]
+        .character
+        .hotori_mut()?
+        .timepiece;
+    timepiece.settle_to(now)?;
+    let before = timepiece.pool.current();
+    let raw = F::new(raw.into(), 1)?;
+    let (applied, overflow) = timepiece.pool.grant(raw)?;
+    ctx.trace.push(crate::simulation::GameEventReceipt {
+        time_us: now,
+        phase: "ReactionOrBreak".into(),
+        event_kind: "hotori_timepiece_charge".into(),
+        active_actor: ctx.state.active_actor_index,
+        hit_index: None,
+        from_actor: Some(source),
+        to_actor: Some(recipient),
+        energy_change: None,
+        energy_fanout: None,
+        data: Some(crate::simulation::GameEventPayload {
+            bud_id,
+            exact_before: Some(before),
+            exact_after: Some(timepiece.pool.current()),
+            exact_raw: Some(raw),
+            exact_delta: Some(applied),
+            exact_overflow: Some(overflow),
+            ..Default::default()
+        }),
+    });
+    Ok(())
 }
 
 fn schedule_content(
@@ -331,6 +421,7 @@ pub(crate) fn commit_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         timepiece.pool.spend_up_to(SKILL_COST)?;
         timepiece.passive = false;
         timepiece.rewind_until_us = Some(deadline_us);
+        timepiece.recording_command = Some(ctx.command_index);
         timepiece.rewind_generation = timepiece.rewind_generation.saturating_add(1);
         timepiece.records.clear();
         timepiece.rewind_generation
@@ -461,10 +552,11 @@ fn rewind_settled(
         }
         timepiece.settle_to(now_us)?;
         timepiece.rewind_until_us = None;
+        let recording_completed = timepiece.recording_command.take().is_some();
         timepiece.rewind_generation = timepiece.rewind_generation.saturating_add(1);
         timepiece.passive = true;
         let mut started = None;
-        if a3_selected && timepiece.a3_icd_until_us <= now_us {
+        if a3_selected && recording_completed && timepiece.a3_icd_until_us <= now_us {
             let a3_end = now_us
                 .checked_add(A3_DURATION_US)
                 .ok_or("Momentary Gaze deadline overflow")?;
@@ -679,6 +771,15 @@ pub(crate) fn interrupt(
         .mode
         .as_ref()
         .map(|mode| (state.timepiece.mode_generation, mode.root_command_index));
+    let interrupted_skill = if state
+        .timepiece
+        .rewind_until_us
+        .is_some_and(|end| now < end.saturating_sub(super::replay::RECORD_WINDOW_US))
+    {
+        state.timepiece.recording_command.take()
+    } else {
+        None
+    };
     let mut cancelled = 0;
     if let Some((generation, command)) = setup {
         end_mode(
@@ -700,12 +801,20 @@ pub(crate) fn interrupt(
             .hotori_mut()?
             .timepiece
             .switch_locked_until_us = now;
+    } else if let Some(command) = interrupted_skill {
+        cancelled = ctx
+            .queue
+            .cancel_action(ntesim_core::kernel::timing::PauseOwner {
+                owner,
+                generation: command as u64,
+            });
+        ctx.state.actors[owner].locked_until_us = now;
     }
     Ok(crate::simulation::GameActorInterruptReceipt {
         time_us: now,
         actor_index: owner,
         event_index,
-        interrupted_command_index: setup.map(|(_, command)| command),
+        interrupted_command_index: setup.map(|(_, command)| command).or(interrupted_skill),
         cancelled_hit_deliveries: cancelled,
         field_cancelled: false,
         recovery_before_us: before,
@@ -759,6 +868,7 @@ pub(crate) fn defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), 
         timepiece.a3_until_us = None;
         timepiece.a3_generation = timepiece.a3_generation.saturating_add(1);
         timepiece.rewind_until_us = None;
+        timepiece.recording_command = None;
         timepiece.rewind_generation = timepiece.rewind_generation.saturating_add(1);
         let entry_us = timepiece.mode.as_ref().map(|mode| mode.entry_us);
         let root_command_index = timepiece.mode.as_ref().map(|mode| mode.root_command_index);

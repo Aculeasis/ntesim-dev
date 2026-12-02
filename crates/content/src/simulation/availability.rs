@@ -34,7 +34,7 @@ pub(super) fn ability(
     let ready = utility.is_none_or(|action| action.validate(request).is_ok())
         && actor.hp > 0
         && cooldown_us == 0
-        && actor.energy.current() >= energy_cost
+        && (actor.timepiece().is_some() || actor.energy.current() >= energy_cost)
         && crate::registry::validate_ability_admission(
             request,
             config,

@@ -28,7 +28,7 @@ fn request() -> GameScenarioRequest {
     };
     req.actors[0].static_stats.elemental_bonus = Ratio::zero();
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.actors[0].initial_energy = 120;
+    req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].level = 80;

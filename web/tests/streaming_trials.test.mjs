@@ -229,7 +229,7 @@ try {
     const pausedSource = `options duration=30 iteration=3 crit=fixed seed=42;
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120;
+      hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=1000000000 def=0 resist%=0; active ${rotation.startsWith('hotori') ? 'hotori' : 'mint'};
       ${rotation}`;
     const paused = await controller.execute('SIMULATE_NTE', { source: pausedSource });
@@ -251,6 +251,8 @@ try {
       assert.equal(row.absolute_elapsed_us, regenerated.report.absolute_elapsed_us);
       createReplay(regenerated.request, regenerated.report);
     }
+    const recovery = paused.aggregate.energy_sources.find((s) => s.source === 'hotori_timepiece');
+    if (rotation.startsWith('hotori')) assert.ok(recovery?.energy.mean > 0);
     let pausedPrefix;
     await assert.rejects(
       controller.execute(

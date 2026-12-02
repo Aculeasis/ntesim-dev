@@ -156,6 +156,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     if ability_id == "GA_Jin_Melee" {
+        if let Some(packet) = ctx
+            .packet_metadata
+            .map(|packet| packet.damage_effect_id.as_str())
+            && matches!(packet, super::plunge::NORMAL | super::plunge::TIME_STOP)
+        {
+            return super::plunge::cast(ctx, packet);
+        }
         if ctx
             .packet_metadata
             .is_some_and(|packet| super::katana::is_katana_packet(&packet.damage_effect_id))

@@ -12,14 +12,14 @@ export function usePlayback(
     () => createReplay(request, report, liveProgram),
     [request, report, liveProgram],
   );
-  const [cursor, setCursor] = useState({ time: 0, limit: Infinity }),
+  const [cursor, setCursor] = useState({ time: 0, limit: 0 }),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1);
   const timeRef = useRef(0);
   useEffect(() => {
     setPlaying(false);
     timeRef.current = 0;
-    setCursor({ time: 0, limit: Infinity });
+    setCursor({ time: 0, limit: 0 });
   }, [model]);
   useEffect(() => {
     if (!visible) setPlaying(false);
@@ -49,7 +49,7 @@ export function usePlayback(
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [playing, speed, model]);
-  const seek = (time: number, limit = Infinity) => {
+  const seek = (time: number, limit = time === 0 ? 0 : Infinity) => {
     setPlaying(false);
     timeRef.current = Math.max(0, Math.min(model.horizon, time));
     setCursor({ time: timeRef.current, limit });
@@ -62,7 +62,7 @@ export function usePlayback(
   const toggle = () => {
     if (!playing && cursor.time >= model.horizon) {
       timeRef.current = 0;
-      setCursor({ time: 0, limit: Infinity });
+      setCursor({ time: 0, limit: 0 });
     }
     setPlaying((v) => !v);
   };

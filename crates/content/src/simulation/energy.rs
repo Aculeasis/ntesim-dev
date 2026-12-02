@@ -465,6 +465,7 @@ pub(crate) fn ordinary_hit_grants(
     for recipient_index in 0..actors.len() {
         if actors[recipient_index].hp == 0
             || actor_configs[recipient_index].character_id == "character:1076"
+            || actors[recipient_index].timepiece().is_some()
         {
             continue;
         }

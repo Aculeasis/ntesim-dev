@@ -40,7 +40,7 @@ pub(super) fn request() -> GameScenarioRequest {
         denominator: 1,
     };
     req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].initial_energy = 120;
+    req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].level = 80;
@@ -430,8 +430,7 @@ fn hotori_two_skill_one_burst_rotation_hit_count_and_energy() {
     // leaving18.015858 world seconds after the second rewind.
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 8]);
-    req.actors[0].initial_energy = 100;
-    req.actors[0].energy_capacity = 100;
+    req.actors[0].initial_energy = 0;
     req.relative_duration_us = 70_000_000;
     req.actions = vec![
         make_action(
@@ -466,7 +465,8 @@ fn hotori_two_skill_one_burst_rotation_hit_count_and_energy() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hits_settled"], 24);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 0);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
+    assert_eq!(report["final_actor_states"][0]["energy"], 112);
     let timepiece = &report["final_actor_states"][0]["fractional_resources"]["hotori.timepiece"];
     assert_eq!(timepiece["current"], json!("2259903/20000"));
     assert_eq!(timepiece["spent"], json!("240/1"));
@@ -715,6 +715,18 @@ fn hotori_normal_chain_strict_hypothesis_and_off_field_four_hit_delivery() {
 #[test]
 fn hotori_multi_target_all_in_range_skill_and_burst() {
     let mut req = request();
+    req.targets[0].break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+        capacity: Ratio {
+            numerator: 30,
+            denominator: 1,
+        },
+        current_gauge: Ratio {
+            numerator: 30,
+            denominator: 1,
+        },
+        broken_duration_us: 10_000_000,
+        discord_fraction: None,
+    });
     let mut target2 = req.targets[0].clone();
     target2.target_index = 1;
     req.targets.push(target2);
@@ -736,6 +748,12 @@ fn hotori_multi_target_all_in_range_skill_and_burst() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hits_settled"], 14);
+    let cycle = &report["final_actor_states"][0]["cycle"];
+    assert_eq!(cycle["current"], 11);
+    assert_eq!(cycle["carry"], "401/500");
+    for target in report["final_target_states"].as_array().unwrap() {
+        assert_eq!(target["break_state"]["gauge"], "143/5");
+    }
     let receipts = report["hit_receipts"].as_array().unwrap();
     for pair in receipts.chunks(2) {
         assert_eq!(pair[0]["target_index"], 0);
@@ -745,6 +763,7 @@ fn hotori_multi_target_all_in_range_skill_and_burst() {
 
     // Burst across 2 targets: 10 packets x 2 recipients = 20 hits.
     let mut req_burst = request();
+    req_burst.targets[0].break_profile = req.targets[0].break_profile.clone();
     let mut target2 = req_burst.targets[0].clone();
     target2.target_index = 1;
     req_burst.targets.push(target2);
@@ -760,6 +779,10 @@ fn hotori_multi_target_all_in_range_skill_and_burst() {
     let report_burst = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_burst["execution_completed"], true);
     assert_eq!(report_burst["hits_settled"], 20);
+    assert!(report_burst["final_actor_states"][0]["cycle"].is_null());
+    for target in report_burst["final_target_states"].as_array().unwrap() {
+        assert_eq!(target["break_state"]["gauge"], "28501/1000");
+    }
     let receipts_burst = report_burst["hit_receipts"].as_array().unwrap();
     for pair in receipts_burst.chunks(2) {
         assert_eq!(pair[0]["target_index"], 0);

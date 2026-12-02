@@ -28,9 +28,9 @@ jiuyuan add stats hp=5600 atk=420 cr%=0.40 cd%=1.16 dmg%=0.1;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active nanally;
-# Use natural off-field Timepiece recovery; never preload Hotori's special resource.
+# Capture Zero's opening Skill and Jiuyuan's Blossom entry.
+hotori skill;
 let next_support = 0;
-let recorded = 0;
 while 1 {
   if .time >= next_support && !.nanally.underboss.active {
     zero swap;
@@ -39,25 +39,14 @@ while 1 {
     jiuyuan swap;
     if .jiuyuan.burst.ready { jiuyuan burst; }
     if .jiuyuan.skill.ready { jiuyuan skill; }
-    nanally swap;
     next_support = .time + 20;
   }
-  # Record one paid Zero Skill and optional Jiuyuan Skill for the next Time Stop.
-  if !recorded && !.nanally.underboss.active
-      && .hotori.skill.ready && .hotori.res.timepiece < 120 && .zero.skill.ready {
-    hotori skill;
-    zero skill;
-    if .jiuyuan.skill.ready { jiuyuan skill; }
-    nanally swap;
-    recorded = 1;
-  }
-  if .hotori.burst.ready {
+  if .hotori.burst.ready && !.nanally.underboss.active {
     hotori burst;
-    recorded = 0;
     while .hotori.time_stop.active {
-      hotori attack[window=attack];
+      if .hotori.normal == 6 { hotori attack[window=swap]; }
+      else { hotori attack[window=attack]; }
     }
-    wait(0.1);
     nanally swap;
   }
   if .nanally.burst.ready {

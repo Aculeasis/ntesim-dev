@@ -1,11 +1,14 @@
 pub(crate) mod awakenings;
 pub(crate) mod katana;
 mod parameters;
+pub(crate) mod plunge;
 pub(crate) mod preview;
 pub(crate) mod replay;
 pub(crate) mod skill;
 pub(crate) mod timepiece;
 pub mod timing;
+
+pub(crate) const CHARACTER_ID: &str = "character:1052";
 
 pub(crate) fn initialize(
     config: &crate::simulation::GameActorConfig,
@@ -19,7 +22,7 @@ pub(crate) fn initialize(
     actor.character.hotori_mut()?.timepiece.breakthrough =
         u8::try_from(tier).map_err(|_| "Hotori breakthrough tier exceeds the modeled range")?;
     actor.character.hotori_mut()?.timepiece.pool =
-        timepiece::initial_pool(config.initial_resources.timepiece)?;
+        timepiece::initial_pool(config.initial_resources.timepiece, config.initial_energy)?;
     Ok(())
 }
 

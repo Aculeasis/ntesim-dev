@@ -40,6 +40,7 @@ pub enum GameEnergySource {
     AdlerA5,
     RishiEclipse,
     ReactionCharge,
+    HotoriTimepiece,
 }
 
 /// Whole pool units after efficiency/carry, excluding starting energy.

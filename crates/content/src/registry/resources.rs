@@ -8,9 +8,9 @@ pub(crate) fn validate_initial_resources(
 ) -> Result<(), String> {
     if initial.timepiece.is_some() {
         if character != "character:1052" {
-            return Err("start_timepiece is only supported by Hotori.".into());
+            return Err("Fractional initial energy is only supported by Hotori.".into());
         }
-        crate::characters::hotori::timepiece::initial_pool(initial.timepiece)?;
+        crate::characters::hotori::timepiece::initial_pool(initial.timepiece, 0)?;
     }
     if initial.grains.is_some() || initial.loans.is_some() {
         if character != "character:1073" {

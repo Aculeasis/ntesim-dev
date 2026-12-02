@@ -15,7 +15,7 @@ fn hotori_continuing_request(case: &Case) -> GameScenarioRequest {
     req.actors[0].static_stats.elemental_bonuses.clear();
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.actors[0].initial_energy = 0;
-    req.actors[0].energy_capacity = 100;
+    req.actors[0].energy_capacity = 120;
     req.targets[0].hp_max = 100_000_000;
     req.targets[0].hp_current = 100_000_000;
     req.targets[0].defense = 1080;
@@ -172,15 +172,13 @@ fn hotori_zero_start_skill_burst_and_continuation_rotation() {
     assert_eq!(report["hits_settled"], 99);
     assert_hit_oracle(&report, &expected_hits, (54_601, 2));
 
-    // Burst packets carry no ordinary-hit charge and World's Tide spends
-    // Timepiece rather than conventional energy.
-    assert_eq!(report["final_actor_states"][0]["energy"], 100);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 125);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 25);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 0);
+    let hotori = &report["final_actor_states"][0];
+    assert_eq!(hotori["energy"], 120);
+    assert_eq!(hotori["spent_energy"], 240);
+    assert!(hotori["charge_remainder"].is_null());
     assert_eq!(
-        report["final_actor_states"][0]["charge_remainder"],
-        fraction(697, 1000)
+        hotori["fractional_resources"]["hotori.timepiece"]["overflow"],
+        fraction(99_903, 10_000)
     );
 
     for recipient in 1..3 {

@@ -929,11 +929,22 @@ impl Trial<'_> {
     fn energy_wait(&mut self, value: &Value) -> Result<(), String> {
         let threshold = value.number()?.to_safe_integer()?;
         let actor = self.execution.state.active_actor_index;
-        if threshold > self.request.actors[actor].energy_capacity {
+        if threshold > self.execution.state.actors[actor].combat_energy_capacity() {
             return Err("Energy threshold exceeds the active actor capacity.".into());
         }
-        while self.execution.state.actors[actor].energy.current() < threshold {
-            let next = self.execution.queue.peek().map(|event| event.time_us);
+        while self.execution.state.actors[actor]
+            .combat_energy_whole(self.execution.state.current_time_us)?
+            < threshold
+        {
+            let threshold_time = self.execution.state.energy_threshold_us(actor, threshold)?;
+            let next = self
+                .execution
+                .queue
+                .peek()
+                .map(|event| event.time_us)
+                .into_iter()
+                .chain(threshold_time)
+                .min();
             let deadline = next
                 .unwrap_or(self.request.absolute_limit_us)
                 .min(self.execution.stop_deadline(&self.request)?);
@@ -941,7 +952,10 @@ impl Trial<'_> {
             if !self.execution.success || self.victory() {
                 break;
             }
-            if self.execution.state.actors[actor].energy.current() >= threshold {
+            if self.execution.state.actors[actor]
+                .combat_energy_whole(self.execution.state.current_time_us)?
+                >= threshold
+            {
                 break;
             }
             if deadline == self.execution.stop_deadline(&self.request)? {

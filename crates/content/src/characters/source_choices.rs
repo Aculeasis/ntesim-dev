@@ -21,6 +21,8 @@ pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
 
 pub(crate) fn assumptions(character: &str, action: &str, held: bool) -> BTreeMap<String, String> {
     let models: &[HypothesisId] = match (character, action, held) {
+        (super::hotori::CHARACTER_ID, "plunge", _) => &[super::hotori::plunge::MODEL],
+        (super::hotori::CHARACTER_ID, "attack", true) => &[super::hotori::katana::MODEL],
         ("character:1046", "dash" | "jump" | "plunge", _) => &[super::zero::secondary::MODEL],
         ("character:1036", "attack" | "dash" | "plunge" | "jump", _) => {
             &[super::zankou::forms::MODEL]
@@ -149,15 +151,19 @@ pub(crate) fn window_assumptions(
     {
         return Ok(initial_assumptions(character));
     }
-    if window == crate::simulation::SourceActionWindow::Attack {
-        return if character == "character:1052" {
-            Ok(BTreeMap::from([(
-                super::hotori::katana::MODEL.as_str().into(),
-                super::hotori::katana::MODEL.description().into(),
-            )]))
-        } else {
-            Err(format!("Unsupported attack input window for {character}."))
-        };
+    if character == super::hotori::CHARACTER_ID
+        && matches!(
+            window,
+            SourceActionWindow::Attack | SourceActionWindow::Swap
+        )
+    {
+        return Ok(BTreeMap::from([(
+            super::hotori::katana::MODEL.as_str().into(),
+            super::hotori::katana::MODEL.description().into(),
+        )]));
+    }
+    if window == SourceActionWindow::Attack {
+        return Err(format!("Unsupported attack input window for {character}."));
     }
     if window == crate::simulation::SourceActionWindow::Hold {
         return if matches!(
@@ -199,6 +205,7 @@ pub(crate) fn plunge(
     normal: &crate::build::PublicAction,
 ) -> Result<Option<crate::build::PublicAction>, String> {
     let packet = match character {
+        super::hotori::CHARACTER_ID => super::hotori::plunge::NORMAL,
         "character:1019" => super::mint::plunge::PACKET,
         "character:1036" => super::zankou::secondary::PLUNGE,
         "character:1075" => super::iroi::plunge::PACKET,

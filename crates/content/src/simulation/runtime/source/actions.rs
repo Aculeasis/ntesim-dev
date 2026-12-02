@@ -126,14 +126,16 @@ fn declare_window(
         let window = crate::dsl::action_parameters::window(expression)
             .map_err(|message| failure(message, &expression.loc))?;
         if window == crate::simulation::SourceActionWindow::Swap {
-            return if character == "character:1004" && action.action == "dash" {
-                Ok(())
-            } else {
-                Err(failure(
-                    "The swap window requires Lacrimosa's dash.".into(),
-                    &expression.loc,
-                ))
-            };
+            match (character, action.action.as_str()) {
+                ("character:1004", "dash") => return Ok(()),
+                (crate::characters::hotori::CHARACTER_ID, "attack") => {}
+                _ => {
+                    return Err(failure(
+                        "The swap window requires Lacrimosa's dash or Hotori's attack.".into(),
+                        &expression.loc,
+                    ));
+                }
+            }
         }
         let assumptions = crate::characters::source_choices::window_assumptions(character, window)
             .map_err(|message| failure(message, &expression.loc))?;

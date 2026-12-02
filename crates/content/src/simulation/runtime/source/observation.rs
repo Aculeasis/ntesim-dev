@@ -34,9 +34,7 @@ impl ExpressionContext for Observation<'_> {
                     },
                 );
             }
-            ["actor", "energy"] => self.state.actors[self.state.active_actor_index]
-                .energy
-                .current(),
+            ["actor", "energy"] => return self.energy(self.state.active_actor_index),
             ["target", "hp"] => self.state.targets[0].hp_current,
             ["team", "fons"] => self
                 .request
@@ -168,13 +166,20 @@ impl Observation<'_> {
                     .divide(&number(self.hp_max(index)?)?)
                     .map(Value::Number);
             }
-            "energy" => actor.energy.current(),
-            "energymax" => actor.energy.capacity(),
+            "energy" => return self.energy(index),
+            "energymax" => actor.combat_energy_capacity(),
             "onfield" => u64::from(index == self.state.active_actor_index),
             "normal" => actor.character.next_normal(self.state.current_time_us)?,
             _ => return Err(format!("Unsupported live field .{name}.{field}.")),
         };
         number(value).map(Value::Number)
+    }
+
+    fn energy(&self, index: usize) -> Result<Value, String> {
+        let energy = self.state.actors[index].combat_energy(self.state.current_time_us)?;
+        ntesim_core::kernel::state::wide_fraction(energy)
+            .and_then(ExactNumber::from_rational)
+            .map(Value::Number)
     }
 
     fn hp_max(&self, index: usize) -> Result<u64, String> {

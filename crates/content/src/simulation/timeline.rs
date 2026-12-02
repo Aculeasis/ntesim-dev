@@ -747,16 +747,20 @@ impl super::GameScenarioReport {
         hp_max_changed_actors: &BTreeSet<usize>,
     ) -> Result<(), String> {
         for (folded_actor, final_actor) in fold.actors.iter().zip(&self.final_actor_states) {
+            let timepiece = final_actor
+                .fractional_resources
+                .contains_key("hotori.timepiece");
             if folded_actor.slot != final_actor.slot
                 || folded_actor.character_id != final_actor.character_id
                 || folded_actor.attack_mode != final_actor.attack_mode
-                || folded_actor.energy != final_actor.energy
+                || (!timepiece
+                    && (folded_actor.energy != final_actor.energy
+                        || folded_actor.granted_energy != final_actor.granted_energy
+                        || folded_actor.overflow_energy != final_actor.overflow_energy))
                 || folded_actor.energy_capacity != final_actor.energy_capacity
                 || folded_actor.energy_conserved != final_actor.energy_conserved
                 || folded_actor.initial_energy != final_actor.initial_energy
-                || folded_actor.granted_energy != final_actor.granted_energy
                 || folded_actor.spent_energy != final_actor.spent_energy
-                || folded_actor.overflow_energy != final_actor.overflow_energy
                 || folded_actor.charge_remainder != final_actor.charge_remainder
                 || folded_actor.cycle != final_actor.cycle
                 || folded_actor.resources != final_actor.resources

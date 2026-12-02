@@ -184,9 +184,6 @@ impl RuntimeState {
                     .pool
                     .current(),
             ),
-            Self::Hotori(state) if name == "timepiece" => {
-                wide_fraction(state.timepiece.projected(now)?.pool.current())
-            }
             Self::Blackbird(state) if name == "malice" => wide_fraction(
                 state
                     .malice

@@ -509,7 +509,11 @@ fn assert_flow_with_spend(
     assert_eq!(report["execution_completed"], true, "{}", case.source);
     let events = grants(report, case);
     assert_eq!(events.len(), packets.len(), "{}", case.source);
+    let timepiece_owner = case.owner == "character:1052";
     for (recipient, actor) in req.actors.iter().enumerate() {
+        if recipient == 0 && timepiece_owner {
+            continue;
+        }
         let (distribution_n, distribution_d) = if recipient == 0 { (1, 1) } else { (3, 5) };
         let (efficiency_n, efficiency_d) = efficiencies[recipient];
         let denominator = 1000 * distribution_d * efficiency_d * 5;
@@ -530,7 +534,8 @@ fn assert_flow_with_spend(
             assert_eq!(fanout["source_actor_index"], 0);
             assert_eq!(fanout["base"], fraction(*base, 1000));
             let recipients = fanout["recipients"].as_array().unwrap();
-            assert_eq!(recipients.len(), req.actors.len());
+            let recipient_count = req.actors.len() - usize::from(timepiece_owner);
+            assert_eq!(recipients.len(), recipient_count);
             // The Lv80/80 Chiz fixture has B4: add .20 only while the
             // receiver is on field, including delivery after a real switch.
             let hoarding = recipient == 0
@@ -544,7 +549,7 @@ fn assert_flow_with_spend(
             let next_granted = cumulative / denominator;
             let gross = next_granted - granted;
             let retained = gross.min(actor.energy_capacity - energy);
-            let entry = &recipients[recipient];
+            let entry = &recipients[recipient - usize::from(timepiece_owner)];
             let mut expected = json!({
                 "recipient_actor_index": recipient,
                 "distribution": fraction(distribution_n, distribution_d),
@@ -572,7 +577,7 @@ fn assert_flow_with_spend(
             );
             let typed: crate::simulation::model::GameEnergyFanoutReceipt =
                 serde_json::from_value(fanout.clone()).unwrap();
-            assert_eq!(typed.grants().count(), req.actors.len());
+            assert_eq!(typed.grants().count(), recipient_count);
             granted = next_granted;
             energy += retained;
             overflow += gross - retained;
@@ -824,10 +829,15 @@ fn ordinary_grants_skip_dead_recipients_dead_targets_and_zero_hp_loss() {
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         let events = grants(&report, case);
         assert_eq!(events.len(), case.melee.2.len(), "{}", case.source);
-        let recipients = events[0]["energy_fanout"]["recipients"].as_array().unwrap();
-        assert_eq!(recipients.len(), 2, "{}", case.source);
-        assert_eq!(recipients[0]["recipient_actor_index"], 0);
-        assert_eq!(recipients[1]["recipient_actor_index"], 2);
+        if case.owner == "character:1052" {
+            assert_eq!(events[0]["energy_change"]["recipient_actor_index"], 2);
+            assert!(events[0]["energy_fanout"].is_null());
+        } else {
+            let recipients = events[0]["energy_fanout"]["recipients"].as_array().unwrap();
+            assert_eq!(recipients.len(), 2, "{}", case.source);
+            assert_eq!(recipients[0]["recipient_actor_index"], 0);
+            assert_eq!(recipients[1]["recipient_actor_index"], 2);
+        }
         for dead in [true, false] {
             let mut req = request(case, false);
             if dead {

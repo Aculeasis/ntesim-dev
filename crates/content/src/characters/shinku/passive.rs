@@ -417,6 +417,16 @@ pub(crate) fn on_charge_reaction(
             {
                 continue;
             }
+            if ctx.state.actors[teammate].timepiece().is_some() {
+                crate::characters::hotori::timepiece::grant_charge(
+                    ctx,
+                    teammate,
+                    shinku_owner,
+                    raw,
+                    None,
+                )?;
+                continue;
+            }
             let actor = &mut ctx.state.actors[teammate];
             let before = EnergySnapshot::capture(actor);
             let gross = actor.grant_energy(raw)?;

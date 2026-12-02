@@ -147,9 +147,23 @@ impl ActorDraft {
             let value = evaluate(expression, scope, evaluator)?;
             let result = match key.as_str() {
                 "start_hp" => integer(&value).map(|v| draft.start_hp = Some(v)),
+                "start_energy"
+                    if draft.request.character_id == crate::characters::hotori::CHARACTER_ID =>
+                {
+                    value.number().and_then(|v| {
+                        let (numerator, denominator) = v.to_safe_ratio()?;
+                        let exact = Ratio {
+                            numerator,
+                            denominator,
+                        };
+                        crate::characters::hotori::timepiece::initial_pool(Some(exact), 0)?;
+                        draft.start_energy = Some(numerator / denominator);
+                        draft.initial_resources.timepiece = (denominator != 1).then_some(exact);
+                        Ok(())
+                    })
+                }
                 "start_energy" => integer(&value).map(|v| draft.start_energy = Some(v)),
-                "start_timepiece"
-                | "start_grains"
+                "start_grains"
                 | "start_loans"
                 | "start_malice"
                 | "start_crime"
@@ -169,7 +183,6 @@ impl ActorDraft {
                         denominator,
                     });
                     match key.as_str() {
-                        "start_timepiece" => draft.initial_resources.timepiece = initial,
                         "start_grains" => draft.initial_resources.grains = initial,
                         "start_loans" => draft.initial_resources.loans = initial,
                         "start_malice" => draft.initial_resources.malice = initial,

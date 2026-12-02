@@ -139,6 +139,9 @@ pub(crate) fn observe_admission(
                 continue;
             };
             let timepiece = &mut state.timepiece;
+            if timepiece.recording_command.is_none() {
+                continue;
+            }
             let Some(window_end) = timepiece.rewind_until_us else {
                 continue;
             };

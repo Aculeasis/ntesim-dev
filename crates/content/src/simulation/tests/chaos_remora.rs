@@ -117,6 +117,11 @@ fn chaos_remora_end_preserves_native_eight_atk_and_separate_exact_elapsed_factor
         {
             // Qualified entry's 6.4 ChargeAdd is credited once across both
             // dummies; the later Remora-end packet adds nothing.
+            if index == 0 {
+                assert_eq!(actor["energy"], 120);
+                assert!(actor["charge_remainder"].is_null());
+                continue;
+            }
             assert_eq!(actor["energy"], if index == 1 { 6 } else { 3 });
             assert_eq!(
                 actor["charge_remainder"],

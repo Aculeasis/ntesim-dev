@@ -166,6 +166,27 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
     }
 }
 
+pub(crate) fn held_replacement(
+    actor: &ActorRuntime,
+    input: crate::simulation::GameHoldInput,
+    now: u64,
+) -> Result<Option<NormalActionOverride>, String> {
+    if input.duration_us == 0 {
+        return Ok(None);
+    }
+    if !actor
+        .timepiece()
+        .is_some_and(|timepiece| timepiece.mode_active(now))
+    {
+        return Err("Hotori held attacks are supported only during World's Tide".into());
+    }
+    let mut selected = replacement(actor).ok_or("No available Hotori Katana stage")?;
+    selected.timing = selected
+        .timing
+        .map(|(recovery, hit)| (recovery.max(input.duration_us), hit));
+    Ok(Some(selected))
+}
+
 /// The next queued Katana input may start at its native next-Basic window even
 /// though the previous input's Any recovery has not elapsed.
 pub(crate) fn recovery_lock(
@@ -269,8 +290,13 @@ fn cast_stage(ctx: &mut CastContext<'_>, index: usize, mode_generation: u64) -> 
             mode_generation,
         },
     )?;
+    let held_us = ctx
+        .request
+        .hold_inputs
+        .get(&ctx.command_index)
+        .map_or(0, |input| input.duration_us);
     let next_input_us = now_us
-        .checked_add(stage.next_window_us)
+        .checked_add(stage.next_window_us.max(held_us))
         .ok_or("Hotori Katana next input overflow")?;
     ctx.actor
         .character

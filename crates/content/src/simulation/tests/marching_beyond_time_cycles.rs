@@ -142,9 +142,8 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
                 "the second one-stack consumption cannot renew DEF ignore: T{tier} at {time}"
             );
         }
-        // World's Tide spends Timepiece, not the conventional energy pool.
-        assert_eq!(report["final_actor_states"][0]["spent_energy"], 0);
-        assert_eq!(report["final_actor_states"][0]["energy"], 100);
+        assert_eq!(report["final_actor_states"][0]["spent_energy"], 360);
+        assert_eq!(report["final_actor_states"][0]["energy"], 120);
         assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);
         assert!(
             crate::simulation::tests::support::final_buffs(&report)

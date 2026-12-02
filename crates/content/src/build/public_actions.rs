@@ -329,11 +329,12 @@ pub(super) fn project(
                 "skill" => {
                     (recovery_us, cooldown_us, hit_delay_us) =
                         crate::characters::hotori::skill::public_skill_timing();
+                    energy_cost = crate::characters::hotori::timepiece::ability_cost(ability);
                 }
                 "burst" => {
                     (recovery_us, cooldown_us, hit_delay_us) =
                         crate::characters::hotori::skill::public_burst_timing();
-                    energy_cost = 0;
+                    energy_cost = crate::characters::hotori::timepiece::ability_cost(ability);
                 }
                 _ => {}
             }
@@ -589,7 +590,7 @@ mod tests {
             ("character:1025", 100), // Hathor
             ("character:1042", 100), // Blackbird
             ("character:1046", 100), // Zero
-            ("character:1052", 100), // Hotori (capacity 100, burst cost 0 via Timepiece units)
+            ("character:1052", 120), // Hotori (Timepiece)
             ("character:1055", 100), // Jiuyuan
             ("character:1057", 100), // Akane Rin
             ("character:1071", 100), // Chaos
@@ -607,11 +608,6 @@ mod tests {
             let projection =
                 studio_projection::project(ntesim_data::stat_projection::frozen_tables(), &request)
                     .unwrap();
-            let expected_burst_cost = if id == "character:1052" {
-                0
-            } else {
-                expected_energy
-            };
             assert_eq!(
                 projection.energy_capacity, expected_energy,
                 "capacity for {id}"
@@ -625,7 +621,7 @@ mod tests {
                 else {
                     panic!("expected ability command for burst");
                 };
-                assert_eq!(*energy_cost, expected_burst_cost, "burst cost for {id}");
+                assert_eq!(*energy_cost, expected_energy, "burst cost for {id}");
                 if id == "character:1046" {
                     assert_eq!(*cooldown_us, 15_000_000);
                     let GameActionCommand::InvokeAbility { cooldown_us, .. } =

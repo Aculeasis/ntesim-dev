@@ -1,5 +1,7 @@
 use super::model::{Observation, Sample, Values};
-use ntesim_content::simulation::{CompletedSourceTrial, GameScenarioReport, GameScenarioRequest};
+use ntesim_content::simulation::{
+    CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest,
+};
 use std::collections::BTreeMap;
 #[cfg(test)]
 use {ntesim_content::simulation::GameActorShieldSummary, std::collections::BTreeSet};
@@ -497,7 +499,8 @@ fn settle_energy(
             .granted_energy
             .checked_sub(state.overflow_energy)
             .ok_or("energy overflow exceeds granted energy")?;
-        if state.initial_energy != request.actors[slot].initial_energy
+        let timepiece = state.fractional_resources.contains_key("hotori.timepiece");
+        if (!timepiece && state.initial_energy != request.actors[slot].initial_energy)
             || state.energy > state.energy_capacity
             || u128::from(state.initial_energy) + u128::from(state.granted_energy)
                 != u128::from(state.spent_energy)
@@ -511,20 +514,35 @@ fn settle_energy(
             .iter()
             .filter(|((actor, _, _), _)| *actor == slot)
             .fold((0., 0., 0.), |s, (_, e)| (s.0 + e.0, s.1 + e.1, s.2 + e.2));
-        if sums.0 != state.granted_energy as f64
-            || sums.2 != state.overflow_energy as f64
-            || sums.1 != retained as f64
+        if !timepiece
+            && (sums.0 != state.granted_energy as f64
+                || sums.2 != state.overflow_energy as f64
+                || sums.1 != retained as f64)
         {
             return Err(
                 "Energy source trace does not reconcile with gross/retained/overflow ledger."
                     .into(),
             );
         }
+        if timepiece && state.granted_energy > 0 {
+            row.energy.insert(
+                (
+                    slot,
+                    GameEnergySource::HotoriTimepiece,
+                    "hotori_timepiece_recovery".into(),
+                ),
+                (
+                    state.granted_energy as f64,
+                    retained as f64,
+                    state.overflow_energy as f64,
+                ),
+            );
+        }
         row.actors[slot].insert("energy".into(), state.energy as f64);
-        row.actors[slot].insert("granted".into(), sums.0);
-        row.actors[slot].insert("effective".into(), sums.1);
-        total_granted += sums.0;
-        total_retained += sums.1;
+        row.actors[slot].insert("granted".into(), state.granted_energy as f64);
+        row.actors[slot].insert("effective".into(), retained as f64);
+        total_granted += state.granted_energy as f64;
+        total_retained += retained as f64;
     }
     row.sample.granted_eps = ntesim_contracts::TimeBasisPair {
         relative: (report.relative_elapsed_us > 0).then(|| total_granted / relative_duration),

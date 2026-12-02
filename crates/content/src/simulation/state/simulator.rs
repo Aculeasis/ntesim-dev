@@ -517,6 +517,12 @@ impl GameSimulatorState {
         for a in &request.actors {
             let (hp_max_base, hp_max_static_bonus) = super::actor::initial_hp_projection(a)
                 .expect("validated actor HP projection must remain representable");
+            let (ordinary_energy, ordinary_capacity) =
+                if a.character_id == crate::characters::hotori::CHARACTER_ID {
+                    (0, 0)
+                } else {
+                    (a.initial_energy, a.energy_capacity)
+                };
             actors.push(ActorRuntime {
                 combat_hp_losses: crate::registry::observes_vitals(request).then(Vec::new),
                 aiming: false,
@@ -525,7 +531,7 @@ impl GameSimulatorState {
                 hp_max_base,
                 hp_max_static_bonus,
                 shields: Vec::new(),
-                energy: ntesim_core::kernel::state::Pool::new(a.initial_energy, a.energy_capacity)
+                energy: ntesim_core::kernel::state::Pool::new(ordinary_energy, ordinary_capacity)
                     .expect("scenario validation requires a legal initial energy pool"),
                 cycle: ntesim_core::kernel::state::Pool::new(
                     a.initial_cycle,
@@ -545,7 +551,7 @@ impl GameSimulatorState {
                 character: crate::characters::RuntimeState::new(&a.character_id),
                 equipment: crate::gear::initialize_runtime(a, actors.len(), seed)
                     .expect("validated equipment runtime initialization must succeed"),
-                initial_energy: a.initial_energy,
+                initial_energy: ordinary_energy,
                 packet_energy_groups: Default::default(),
                 single_support_contact: None,
                 single_support_start_us: None,
@@ -737,12 +743,29 @@ impl GameSimulatorState {
         }
     }
 
+    pub(crate) fn energy_threshold_us(
+        &self,
+        index: usize,
+        threshold: u64,
+    ) -> Result<Option<u64>, String> {
+        if self.mode_clock.is_paused() {
+            return Ok(None);
+        }
+        match self.actors[index].timepiece() {
+            Some(timepiece) => timepiece.energy_threshold_us(self.current_time_us, threshold),
+            None => Ok(None),
+        }
+    }
+
     pub(crate) fn actor_summaries(
         &self,
         request: &GameScenarioRequest,
     ) -> Result<Vec<GameActorStateSummary>, String> {
         let mut actor_summaries = Vec::with_capacity(self.actors.len());
         for (i, a) in self.actors.iter().enumerate() {
+            let fractional_resources =
+                crate::registry::fractional_resource_summaries(a, self.current_time_us)?;
+            let energy = a.energy_totals(self.current_time_us)?;
             actor_summaries.push(GameActorStateSummary {
                 slot: i,
                 character_id: request.actors[i].character_id.clone(),
@@ -756,8 +779,8 @@ impl GameSimulatorState {
                     a.hp_max,
                 )
                 .unwrap_or(a.hp_max),
-                energy: a.energy.current(),
-                energy_capacity: a.energy.capacity(),
+                energy: energy.current,
+                energy_capacity: a.combat_energy_capacity(),
                 active_shields: a
                     .shields
                     .iter()
@@ -773,18 +796,15 @@ impl GameSimulatorState {
                     .collect(),
                 fireflies_stacks: crate::gear::active_stacks(&self.buffs, i),
                 active_fireflies_stacks: crate::gear::stacks(&self.buffs, i)?,
-                energy_conserved: a.energy_conserved(),
-                initial_energy: a.initial_energy,
-                granted_energy: a.granted_energy,
-                spent_energy: a.spent_energy,
-                overflow_energy: a.overflow_energy,
+                energy_conserved: energy.conserved,
+                initial_energy: energy.initial,
+                granted_energy: energy.granted,
+                spent_energy: energy.spent,
+                overflow_energy: energy.overflow,
                 charge_remainder: (!a.charge_remainder.is_zero()).then_some(a.charge_remainder),
                 cycle: a.cycle_ledger.summary(&a.cycle),
                 resources: crate::registry::resource_summaries(a),
-                fractional_resources: crate::registry::fractional_resource_summaries(
-                    a,
-                    self.current_time_us,
-                )?,
+                fractional_resources,
             });
         }
         Ok(actor_summaries)

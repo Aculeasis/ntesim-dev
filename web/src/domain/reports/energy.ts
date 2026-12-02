@@ -2,29 +2,12 @@ import type { EnergyGrant, ScenarioReport } from '../contracts/report';
 import type { ScenarioRequest } from '../contracts/scenario';
 import { exactFraction, equalExact, expectedActionTime } from './validation-support';
 import { energySourceDetails } from './energy-sources';
-
-const zeroCarry = { numerator: 0n, denominator: 1n };
-
-interface EnergyPoolState {
-  energy: number;
-  capacity: number;
-  initial: number;
-  granted: number;
-  overflow: number;
-  spent: number;
-  chargeRemainder: { numerator: bigint; denominator: bigint };
-}
-
-function chargeRemainder(value: EnergyGrant['charge_remainder_before'] | undefined) {
-  try {
-    const parsed = value ? exactFraction(value) : zeroCarry;
-    if (parsed.numerator < 0n || parsed.numerator >= parsed.denominator)
-      throw new Error('outside [0, 1)');
-    return parsed;
-  } catch {
-    throw new Error('Invalid exact energy charge remainder.');
-  }
-}
+import {
+  chargeRemainder,
+  validateFinalEnergy,
+  zeroCarry,
+  type EnergyPoolState,
+} from './energy-balance';
 
 function nonnegativeExact(value: EnergyGrant['charge_basis'], message: string) {
   if (value === undefined) return;
@@ -64,6 +47,7 @@ function applyGrantReceipt(
     ].every((value) => Number.isSafeInteger(value) && value >= 0)
   )
     throw new Error('Invalid typed energy ownership or units.');
+  if (actor.timepiece) throw new Error('Ordinary energy grant targeted Hotori.');
   nonnegativeExact(grant.charge_basis, 'Invalid packet energy basis.');
   if (grant.hit_basis) {
     nonnegativeExact(grant.hit_basis.base, 'Invalid packet energy basis.');
@@ -88,6 +72,7 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
     request.actors.map((actor) => [
       actor.slot,
       {
+        timepiece: actor.character_id === 'character:1052',
         energy: actor.initial_energy,
         capacity: actor.energy_capacity,
         initial: actor.initial_energy,
@@ -150,7 +135,7 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         throw new Error('Live branch receipt differs from its observation trace.');
       if (receipt.condition.kind === 'active_actor_energy_below') {
         const actor = pools.get(event.active_actor);
-        if (!actor || receipt.observed_value !== actor.energy)
+        if (!actor || (!actor.timepiece && receipt.observed_value !== actor.energy))
           throw new Error('Live energy branch observation differs from the typed energy ledger.');
       } else {
         const hp = targetHp?.get(receipt.condition.target_index);
@@ -168,7 +153,7 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         hasEnergyReceipt ||
         event.time_us !== receipt.started_time_us ||
         !actor ||
-        receipt.energy_at_start !== actor.energy
+        receipt.energy_at_start !== (actor.timepiece ? event.data?.energy : actor.energy)
       )
         throw new Error('Live energy wait start receipt differs from its trace observation.');
       pendingEnergyWait = receipt;
@@ -183,7 +168,7 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         hasEnergyReceipt ||
         event.time_us !== receipt.resumed_time_us ||
         !actor ||
-        receipt.energy_at_resume !== actor.energy
+        receipt.energy_at_resume !== (actor.timepiece ? event.data?.energy : actor.energy)
       )
         throw new Error('Live energy wait resume receipt differs from its trace observation.');
       pendingEnergyWait = undefined;
@@ -215,6 +200,8 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
           : command && 'actor_index' in command
             ? command.actor_index
             : undefined;
+      const before = actor?.timepiece ? change.energy_before : actor?.energy;
+      const requestCost = command?.kind === 'invoke_ability' ? command.energy_cost : 0;
       if (
         !actor ||
         ![
@@ -232,18 +219,20 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         change.source_actor_index !== change.recipient_actor_index ||
         event.active_actor !== change.recipient_actor_index ||
         (command.kind === 'invoke_ability' && command.ability_id !== change.ability_id) ||
-        (command.kind === 'invoke_ability' ? command.energy_cost : 0) !== change.spent ||
+        (!actor.timepiece && requestCost !== change.spent) ||
         event.time_us !==
           ((supportSwitch ? entryTimes.get(key) : undefined) ??
             expectedActionTime(request, report, change.command_index)) ||
         !occurrence ||
         occurrence.actor_index !== change.recipient_actor_index ||
         occurrence.ability_id !== change.ability_id ||
-        change.energy_before !== actor.energy ||
+        change.energy_before !== before ||
         !equalExact(carryBefore, actor.chargeRemainder) ||
         !equalExact(carryAfter, actor.chargeRemainder) ||
-        change.spent > actor.energy ||
-        change.energy_after !== actor.energy - change.spent
+        before === undefined ||
+        before > actor.capacity ||
+        change.spent > before ||
+        change.energy_after !== before - change.spent
       )
         throw new Error('Invalid admitted energy cost receipt.');
       admittedCommands.add(key);
@@ -303,26 +292,5 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
     )
   )
     throw new Error('Missing admitted energy cost observation.');
-  for (const state of report.final_actor_states) {
-    const actor = pools.get(state.slot)!;
-    const finalCarry = chargeRemainder(state.charge_remainder);
-    for (const value of [
-      state.energy,
-      state.granted_energy,
-      state.overflow_energy,
-      state.spent_energy,
-    ])
-      if (!Number.isSafeInteger(value) || value < 0)
-        throw new Error('Invalid energy ledger units.');
-    if (
-      actor.initial !== state.initial_energy ||
-      actor.capacity !== state.energy_capacity ||
-      actor.energy !== state.energy ||
-      actor.granted !== state.granted_energy ||
-      actor.overflow !== state.overflow_energy ||
-      actor.spent !== state.spent_energy ||
-      !equalExact(actor.chargeRemainder, finalCarry)
-    )
-      throw new Error('Typed energy receipts do not reconcile with the final ledger.');
-  }
+  validateFinalEnergy(report.final_actor_states, pools);
 }

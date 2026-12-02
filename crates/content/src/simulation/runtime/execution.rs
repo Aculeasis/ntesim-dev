@@ -614,7 +614,7 @@ impl PreparedExecution {
             self.execution_completed = false;
             return Ok(false);
         }
-        self.queue_energy_resume();
+        self.queue_energy_resume()?;
         Ok(true)
     }
 
@@ -1220,24 +1220,36 @@ impl PreparedExecution {
         Ok(true)
     }
 
-    fn queue_energy_resume(&mut self) {
+    fn queue_energy_resume(&mut self) -> Result<(), String> {
         if let Some(wait) = self.pending_energy_wait.as_mut()
             && !wait.resume_queued
-            && self.state.actors[wait.instruction.actor_index]
-                .energy
-                .current()
-                >= wait.instruction.energy_at_least
         {
+            let now = self.state.current_time_us;
+            let actor = wait.instruction.actor_index;
+            let threshold = wait.instruction.energy_at_least;
+            let deadline = if self.state.actors[actor].combat_energy_whole(now)? >= threshold {
+                now
+            } else if let Some(deadline) = self.state.energy_threshold_us(actor, threshold)?
+                && self
+                    .queue
+                    .peek()
+                    .is_none_or(|event| deadline <= event.time_us)
+            {
+                deadline
+            } else {
+                return Ok(());
+            };
             self.seq += 1;
             self.queue
                 .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: self.state.current_time_us,
+                    time_us: deadline,
                     priority: crate::execution::CausalPriority::Observation,
                     seq: self.seq,
                     data: GameEventData::ResumeLiveEnergyWait,
                 });
             wait.resume_queued = true;
         }
+        Ok(())
     }
 
     fn begin_live_energy_wait(
@@ -1250,7 +1262,8 @@ impl PreparedExecution {
         if self.pending_energy_wait.is_some() {
             return Err("a live energy wait started before the previous wait completed".into());
         }
-        let energy_at_start = self.state.actors[instruction.actor_index].energy.current();
+        let energy_at_start = self.state.actors[instruction.actor_index]
+            .combat_energy_whole(self.state.current_time_us)?;
         let receipt_index = self.live_energy_wait_receipts.len();
         self.live_energy_wait_receipts
             .push(crate::simulation::GameLiveEnergyWaitReceipt {
@@ -1306,8 +1319,7 @@ impl PreparedExecution {
                 .ok_or("live energy wait resumed without a pending wait")?;
             wait.resume_queued = false;
             self.state.actors[wait.instruction.actor_index]
-                .energy
-                .current()
+                .combat_energy_whole(self.state.current_time_us)?
                 >= wait.instruction.energy_at_least
         };
         if should_resume {
@@ -1326,8 +1338,7 @@ impl PreparedExecution {
             .take()
             .ok_or("live energy wait completed without a pending wait")?;
         let energy_at_resume = self.state.actors[wait.instruction.actor_index]
-            .energy
-            .current();
+            .combat_energy_whole(self.state.current_time_us)?;
         if energy_at_resume < wait.instruction.energy_at_least {
             self.pending_energy_wait = Some(wait);
             return Err("live energy wait completed below its threshold".into());

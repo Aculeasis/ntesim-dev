@@ -2449,6 +2449,12 @@ impl CharacterKit for HathorKit {
 
 pub(super) struct HotoriKit;
 impl CharacterKit for HotoriKit {
+    fn validate_plunge(
+        &self,
+        ctx: &crate::runtime_api::PlungeInputContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::hotori::plunge::validate(ctx)
+    }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::hotori::SUPPORT)
     }

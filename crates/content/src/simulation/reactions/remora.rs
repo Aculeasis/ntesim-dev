@@ -326,14 +326,30 @@ pub(super) fn charge(
         .reactions
         .record_reaction(super::ReactionKind::Charge);
     ctx.state.execution_model_assumptions.extend(assumptions);
-    let gross = if is_shinku {
-        0
+    let mut cb = crate::runtime_api::CallbackContext {
+        request: ctx.request,
+        state: ctx.state,
+        queue: ctx.queue,
+        sequence: ctx.sequence,
+        trace: ctx.trace,
+    };
+    let positive_grant = if cb.state.actors[recipient].timepiece().is_some() {
+        crate::characters::hotori::timepiece::grant_charge(
+            &mut cb,
+            recipient,
+            snapshot.owner_index,
+            raw,
+            Some(bud_id),
+        )?;
+        raw > 0
+    } else if is_shinku {
+        false
     } else {
-        let actor = &mut ctx.state.actors[recipient];
+        let actor = &mut cb.state.actors[recipient];
         let before = crate::simulation::energy::EnergySnapshot::capture(actor);
         let gross = actor.grant_energy(raw)?;
-        ctx.trace.push(GameEventReceipt {
-            time_us: ctx.state.current_time_us,
+        cb.trace.push(GameEventReceipt {
+            time_us: cb.state.current_time_us,
             phase: "ReactionOrBreak".into(),
             event_kind: "reaction_charge_energy".into(),
             active_actor: recipient,
@@ -354,17 +370,10 @@ pub(super) fn charge(
                 ..Default::default()
             }),
         });
-        gross
-    };
-    let mut cb = crate::runtime_api::CallbackContext {
-        request: ctx.request,
-        state: ctx.state,
-        queue: ctx.queue,
-        sequence: ctx.sequence,
-        trace: ctx.trace,
+        gross > 0
     };
     crate::registry::on_charge_grant(&mut cb, recipient)?;
     crate::registry::on_charge_reaction(&mut cb, recipient, snapshot.command_index, raw)?;
-    crate::simulation::energy::notify_active_actor_energy_gain(&mut cb, recipient, gross > 0)?;
+    crate::simulation::energy::notify_active_actor_energy_gain(&mut cb, recipient, positive_grant)?;
     Ok(())
 }

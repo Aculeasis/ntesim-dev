@@ -309,7 +309,7 @@ mod tests {
     #[test]
     fn only_consumed_packet_fields_and_exact_coordinates_are_retained() {
         let rows = transport()["rows"].as_object().unwrap();
-        assert_eq!(rows.len(), 673);
+        assert_eq!(rows.len(), 675);
         for (id, row) in rows {
             let expected = if id.starts_with("GE_Player_Cang_")
                 || id.starts_with("GE_Player_BlackBird_")

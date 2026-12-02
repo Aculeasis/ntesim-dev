@@ -110,13 +110,13 @@ fn remora_charge_observes_half_open_five_seconds_and_the_fifth_pistil() {
             report["final_actor_states"][2]["charge_remainder"],
             json!("9/10")
         );
-        for (peer, energy, remainder) in [(0, 10, "31/50"), (1, 14, "21/50")] {
-            assert_eq!(report["final_actor_states"][peer]["granted_energy"], energy);
-            assert_eq!(
-                report["final_actor_states"][peer]["charge_remainder"],
-                json!(remainder)
-            );
-        }
+        assert_eq!(report["final_actor_states"][0]["granted_energy"], 10);
+        assert_eq!(
+            report["final_actor_states"][0]["charge_remainder"],
+            json!("31/50")
+        );
+        assert_eq!(report["final_actor_states"][1]["energy"], 72);
+        assert!(report["final_actor_states"][1]["charge_remainder"].is_null());
         for grant in grants {
             assert_eq!(grant["energy_change"]["source"], "reaction_charge");
             assert_eq!(
@@ -180,6 +180,41 @@ fn charge_uses_live_active_recipient_skips_dead_and_retains_an_independent_bud()
     assert_eq!(grants[0]["energy_change"]["recipient_actor_index"], 2);
     assert_eq!(grants[1]["energy_change"]["recipient_actor_index"], 0);
     assert_eq!(grants[2]["energy_change"]["recipient_actor_index"], 0);
+    let mut hotori_active = req.clone();
+    let Some(GameActionCommand::SwitchActor {
+        target_actor_index, ..
+    }) = hotori_active.actions.last_mut()
+    else {
+        unreachable!()
+    };
+    *target_actor_index = 1;
+    hotori_active.actors[1].initial_energy = 95;
+    hotori_active.actors[1]
+        .gear_procs
+        .push(crate::simulation::GearProcConfig::ChargeEfficiency {
+            multiplier: crate::formula::Ratio {
+                numerator: 3,
+                denominator: 2,
+            },
+        });
+    let report = run(&hotori_active, false);
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    let event = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|event| event["event_kind"] == "hotori_timepiece_charge")
+        .unwrap();
+    assert_eq!(event["time_us"], 4_000_000);
+    assert_eq!(event["to_actor"], 1);
+    assert_eq!(event["data"]["exact_before"], "119/1");
+    assert_eq!(event["data"]["exact_raw"], "10/1");
+    assert_eq!(event["data"]["exact_after"], "120/1");
+    assert_eq!(event["data"]["exact_overflow"], "9/1");
     req.actions.pop();
     let hypothesis = crate::HypothesisId::CombatIncomingDamageFixtureV1;
     req.model_assumptions

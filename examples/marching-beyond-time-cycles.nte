@@ -1,6 +1,6 @@
 options iteration=1 duration=110 seed=42;
 
-hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100 start_cycle=100;
+hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
 hotori add weapon=fork_time refine=1;
 hotori add stats cr%=0.71;
 hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
@@ -9,7 +9,7 @@ mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=10
 target hp=100000000 def=1080 resist%=0;
 active hotori;
 
-# Present Replay needs more than 60 Timepiece, so the wearer opens Wastelab
+# Present Replay needs more than 60 Energy, so the wearer opens Wastelab
 # only after the passive has funded the spend.
 wait_until(11); hotori skill;
 

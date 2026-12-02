@@ -28,26 +28,33 @@ zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active hotori;
-# Refresh short support windows, then preserve a sustained damage window.
+# Record the Blossom setup before spending Energy on Time Stop.
 let next_support = 0;
-let last_burst = -20;
+let recorded = 0;
 while 1 {
   if .time >= next_support {
+    if !recorded && .hotori.skill.ready && .jiuyuan.skill.ready {
+      hotori skill;
+      recorded = 1;
+    }
     jiuyuan swap;
-    if .jiuyuan.burst.ready { jiuyuan burst; }
     if .jiuyuan.skill.ready { jiuyuan skill; }
+    if .jiuyuan.burst.ready { jiuyuan burst; }
     zero swap;
-    if .zero.burst.ready { zero burst; }
     if .zero.skill.ready { zero skill; }
+    if .zero.burst.ready { zero burst; }
     iroi swap;
     if .iroi.skill.ready { iroi skill; }
     if .iroi.burst.ready { iroi burst; }
-    hotori swap;
     next_support = .time + 12;
   }
   if .hotori.burst.ready {
     hotori burst;
-    while .hotori.time_stop.active { hotori attack[window=attack]; }
-    wait(0.1);
-  } else { hotori attack; }
+    recorded = 0;
+    while .hotori.time_stop.active {
+      if .hotori.normal == 6 { hotori attack[window=swap]; }
+      else { hotori attack[window=attack]; }
+    }
+  }
+  hotori attack;
 }

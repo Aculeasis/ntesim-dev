@@ -281,6 +281,9 @@ pub(crate) fn held_normal_override(
             crate::characters::RuntimeState::Zankou(_) => {
                 crate::characters::zankou::normal::held(actor, *input, time_us)
             }
+            crate::characters::RuntimeState::Hotori(_) => {
+                crate::characters::hotori::katana::held_replacement(actor, *input, time_us)
+            }
             crate::characters::RuntimeState::Edgar(_)
             | crate::characters::RuntimeState::Mint(_)
             | crate::characters::RuntimeState::Haniel(_)

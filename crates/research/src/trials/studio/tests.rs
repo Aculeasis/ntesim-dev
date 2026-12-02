@@ -126,7 +126,7 @@ fn live_observations_reconcile_damage_energy_actions_time_and_transactional_fail
 
 #[test]
 fn relative_damage_rates_keep_absolute_support_and_undefined_seeds_unavailable() {
-    let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_timepiece=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;";
+    let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let first = program.run_sample(42).unwrap();

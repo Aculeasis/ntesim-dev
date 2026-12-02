@@ -41,7 +41,8 @@ export type EnergySource =
   | 'sakiri_a5'
   | 'adler_a5'
   | 'rishi_eclipse'
-  | 'reaction_charge';
+  | 'reaction_charge'
+  | 'hotori_timepiece';
 
 export interface EnergyGrant {
   source: EnergySource;

@@ -224,7 +224,7 @@ pub(crate) fn process_live_branch(
             state.targets[*target_index].hp_current
         }
         crate::simulation::GameLiveBranchCondition::ActiveActorEnergyBelow { .. } => {
-            state.actors[state.active_actor_index].energy.current()
+            state.actors[state.active_actor_index].combat_energy_whole(state.current_time_us)?
         }
     };
     let threshold = match &branch.condition {

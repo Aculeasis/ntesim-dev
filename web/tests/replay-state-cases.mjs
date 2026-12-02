@@ -4,8 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { applyActorDelta } from '../src/domain/reports/timeline-fold.ts';
 import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
+import { usePlayback } from '../src/features/playback/usePlayback.ts';
 
-export function checkReplayCycle(wasm, compileNte) {
+export function checkReplayMeters(wasm, compileNte, engine) {
   const { request } = compileNte(`options iteration=1 duration=6 crit=fixed;
     zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=37;
@@ -43,6 +44,39 @@ export function checkReplayCycle(wasm, compileNte) {
   assert.equal((markup.match(/role="meter" aria-label="Cycle"/g) ?? []).length, 4);
   assert.match(markup, /aria-valuemax="100" aria-valuenow="37"/);
   assert.match(markup, /transform:scaleX\(0\.37\)/);
+  checkReplayInitialEnergy(engine);
+}
+
+function checkReplayInitialEnergy(engine) {
+  const encounter = `options duration=30 crit=fixed;
+    jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    target hp=1000000000 def=0 resist%=0;`;
+  const sample = (rotation) => {
+    const { compiled } = engine.compileSource(`${encounter} ${rotation}`);
+    const execution = engine.runSourceSample({ compiled, seed: 42 });
+    assert.ok(execution.report.execution_completed, execution.report.halt_diagnostic);
+    return execution;
+  };
+  const { request, report } = sample('active jiuyuan; jiuyuan burst;');
+  const model = createReplay(request, report);
+  assert.equal(model.stateAt(0).actors[0].energy, 0);
+
+  function InitialPlayback() {
+    const playback = usePlayback(request, report, true);
+    return createElement(ReplayStage, { playback });
+  }
+  const markup = renderToStaticMarkup(createElement(InitialPlayback));
+  assert.equal((markup.match(/<span>Energy<\/span>/g) ?? []).length, 2);
+  assert.match(markup, /class="replay-energy-value">100 \/ 100</);
+  assert.match(markup, /class="replay-energy-value">120 \/ 120</);
+
+  const hotori = sample('active hotori; hotori burst;');
+  const hotoriModel = createReplay(hotori.request, hotori.report);
+  const stop = hotori.report.timer_pauses.find((pause) => pause.kind === 'active_stop');
+  const activeHotori = hotoriModel.stateAt(stop.start_absolute_us + 1).actors[1];
+  assert.equal(activeHotori.energy, 0);
+  assert.equal(activeHotori.spent, 120);
 }
 
 export function checkReplayStateValidation(request, report) {

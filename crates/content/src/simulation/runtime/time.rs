@@ -229,7 +229,7 @@ impl PreparedExecution {
         }
         let mut now = self.state.current_time_us;
         while now < end_us {
-            let mut interval = self.time_interval(request, now, end_us);
+            let mut interval = self.time_interval(request, now, end_us)?;
             interval.duration_us = interval.end_us - now;
             now = interval.end_us;
             if let Some(batch) = &mut self.batch {
@@ -243,7 +243,12 @@ impl PreparedExecution {
         Ok(())
     }
 
-    fn time_interval(&self, request: &GameScenarioRequest, now: u64, end: u64) -> GameTimeInterval {
+    fn time_interval(
+        &self,
+        request: &GameScenarioRequest,
+        now: u64,
+        end: u64,
+    ) -> Result<GameTimeInterval, String> {
         let actor_index = self.state.active_actor_index;
         let mut interval = GameTimeInterval {
             start_us: now,
@@ -300,7 +305,8 @@ impl PreparedExecution {
                     interval.cause = GameTimeCause::EnergyGate;
                     interval.energy = Some(GameTimeEnergy {
                         required,
-                        available: self.state.actors[context.actor_index].energy.current(),
+                        available: self.state.actors[context.actor_index]
+                            .combat_energy_whole(now)?,
                     });
                 }
             }
@@ -310,13 +316,12 @@ impl PreparedExecution {
             interval.energy = Some(GameTimeEnergy {
                 required: wait.instruction.energy_at_least,
                 available: self.state.actors[wait.instruction.actor_index]
-                    .energy
-                    .current(),
+                    .combat_energy_whole(now)?,
             });
         } else {
             self.scheduled_gap(request, now, &mut interval);
         }
-        interval
+        Ok(interval)
     }
 
     fn scheduled_gap(

@@ -547,6 +547,13 @@ fn validate_actors(request: &GameScenarioRequest, limits: &ExecutionLimits) -> R
         if a.initial_energy > a.energy_capacity {
             return Err(format!("actor {i} initial_energy exceeds energy_capacity"));
         }
+        if a.character_id == crate::characters::hotori::CHARACTER_ID {
+            crate::characters::hotori::timepiece::initial_pool(
+                a.initial_resources.timepiece,
+                a.initial_energy,
+            )
+            .map_err(|error| format!("actor {i}: {error}"))?;
+        }
         crate::registry::validate_initial_resources(
             &a.character_id,
             a.character_level,

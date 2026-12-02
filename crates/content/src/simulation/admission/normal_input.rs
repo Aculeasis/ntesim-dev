@@ -21,7 +21,8 @@ pub(super) fn select(
     prepared: &ActionPacketMetadata,
 ) -> Result<Option<SelectedNormal>, String> {
     if prepared.action.primary_slot != Some(PrimaryActionSlot::Normal)
-        || request.plunge_inputs.contains_key(&command_index)
+        || (request.plunge_inputs.contains_key(&command_index)
+            && config.character_id != crate::characters::hotori::CHARACTER_ID)
     {
         return Ok(None);
     }

@@ -17,9 +17,8 @@ duration 10 seconds and Discord reduction fraction 0.1. Control susceptibility
 is an explicit scenario assumption, independent of Boss eligibility. There are
 no incoming attacks, movement, forced successful parries or Critical Dodges.
 Shared starting Fons is explicitly 250000, including Chiz's Arc dependency.
-Ordinary Ultimate energy starts full; special resources retain owner defaults.
-All resources and cooldowns continue between rotation rounds. Hotori starts
-with zero Timepiece. Absolute playback continues during Time Stop; the
+Energy starts at each character's cap. Resources and cooldowns continue
+between rotation rounds. Absolute playback continues during Time Stop; the
 relative duration and ordinary World timers pause under the current timer policy.
 
 S5 remains a separate historical control. Its duplicate support
@@ -120,20 +119,18 @@ engine identities; no separate hand-authored score table is used.
 
 ## Composition and rotation choices
 
-Each linked source declares all four builds. A timed support pass uses available
-Skills/Bursts, then leaves the main actor on field for the authored window.
-Readiness guards preserve continuing energy and cooldowns. The final seconds
-use a shorter Normal-attack tail and wait to the exact 120-second horizon.
+Each source declares all four builds and a continuing rotation. The simulator
+ends the run at 120 relative seconds.
 
 | Source / roster | Equipment roles and repeating plan |
 | --- | --- |
-| [Nanally Blossom](nanally-blossom.nte): Nanally / Hotori / Zero / Jiuyuan | Zero carries CI and Hedgehog. Zero Skill → Jiuyuan funds Buds; Jiuyuan/Nanally use Fireflies for personal damage. Record a paid Zero Skill with Hotori once per Time Stop; preserve Nanally's Underboss window, five Normals and a held attack. Exit Time Stop after its real-time recovery boundary. |
+| [Nanally Blossom](nanally-blossom.nte): Nanally / Hotori / Zero / Jiuyuan | Record Zero's opening Skill and Jiuyuan's Blossom entry. Use Time Stop between Underboss windows. Zero carries CI and Hedgehog, and Jiuyuan/Nanally use Fireflies. |
 | [Zankou Insight](zankou-insight.nte): Zankou / Iroi / Sakiri / Daffodill | Zankou's real entry Cycle enables the Daffodill Scorch opener. Daffodill `[3,4,5]` spends earned Phantom Step returns around Sakiri `[4]` and Iroi's Burst-before-Skill setup. Held-enhanced entry leads through uninterrupted Illusion to enhanced Soulcross, Bloodfeast and the free Inferno; another Illusion chain spreads Vile Ash to ten stacks. Only observed Support entries remove Black Tome seals. Iroi owns Hedgehog; builds and the comparison profile are unchanged. |
 | [Zankou Blackbird](zankou-blackbird.nte): Zankou / Blackbird / Sakiri / Daffodill | Replace Iroi with Blackbird. Cycle 1 casts Blackbird Skill and activates transformation Burst. Subsequent cycles switch to Blackbird when energy suffices for finisher -> skill -> Burst reactivation, granting team ATK buff and coordinated bird attacks. Sakiri owns Hedgehog; Daffodill A3 `[3,4,5]` BI and Zankou crit build. |
 | [Nanally Hexed](nanally-hexed.nte): Nanally / Sakiri / Linko / Zero | Sakiri enables Hexed, Linko supplies persistent follow-ups, CI Zero funds Blossom. Keep Nanally on field during Underboss; Zero owns Hedgehog and Linko uses personal Fireflies. |
 | [Nanally Dream](nanally-dream.nte): Nanally / Sakiri / Iroi / Zero | Replace Linko with Iroi's Dream support; use Shadow Creed on Iroi because Zero already owns Hedgehog. Preserve the same earned Blossom/Hexed windows. |
-| [Hotori Blossom](hotori-blossom.nte): Hotori / Iroi / Jiuyuan / Zero | Jiuyuan → Zero → Iroi creates Buds before Hotori's Time Stop. Lost Radiance supports Hotori's damage, Zero supplies CI/Hedgehog, Iroi uses Shadow Creed. No prepaid Timepiece. |
-| [Mint Blossom](mint-blossom.nte): Mint / Hotori / Jiuyuan / Zero | Accessible A6 Mint is the normal-field driver. CI Zero → Jiuyuan creates Buds; use Hotori's available Time Stop between Mint windows. Zero alone holds Hedgehog. |
+| [Hotori Blossom](hotori-blossom.nte): Hotori / Iroi / Jiuyuan / Zero | Record Jiuyuan and Zero's Skills and Iroi's Blossom entry in the opener. Reopen recording on a support pass when Hotori and Jiuyuan's Skills are ready and the previous recording has been spent. Zero supplies CI/Hedgehog and Iroi uses Shadow Creed. |
+| [Mint Blossom](mint-blossom.nte): Mint / Hotori / Jiuyuan / Zero | Record Zero's opening Skill and Jiuyuan's Blossom entry, then use Time Stop when Energy is full. A6 Mint drives between Time Stops. Zero carries CI and Hedgehog. |
 | [Zankou Break](zankou-break.nte): Zankou / Daffodill / Adler / Sakiri | BI Zankou `[5]` and BI Daffodill `[3,5]` are explicit low-awakening investment exceptions. Adler uses BI/Kingdom's Guard; Sakiri carries Hedgehog. Prioritize the Daffodill setup before the Break-damage window. |
 | [Zankou Hexed](zankou-hexed.nte): Zankou / Sakiri / Iroi / Linko | Switch Zankou's earned Cycle into Anima Linko for Hexed, then Iroi/Sakiri buffs and sustained Zankou damage. Linko keeps Fireflies; Iroi owns Hedgehog. |
 | [Lacrimosa Quickswap](lacrimosa-quickswap.nte): Lacrimosa / Haniel / Sakiri / Daffodill | Lacrimosa's naturally earned Chaos Cycle → Haniel enables Nova. Haniel's Shadow Creed and Sakiri's Hedgehog support Lacrimosa/Daffodill Diabolos damage. No assumed Phantom Step counter. |
