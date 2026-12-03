@@ -15,7 +15,7 @@ const CRIT_STAT: &str = "reaction_remora_crit_rate";
 #[derive(Clone, Debug)]
 pub(super) struct Generation {
     id: u64,
-    applied_us: u64,
+    applied_rel_us: u64,
     pub(super) expires_us: u64,
     command: usize,
 }
@@ -78,11 +78,12 @@ fn apply_to_target(
         policy.crit_rate_bonus
     });
     let now = ctx.state.current_time_us;
+    let rel_now = ctx.state.mode_clock.relative_us();
     let existing_remaining_us = if crate::simulation::state::target_tagged_status_stacks(
         &ctx.state.buffs,
         target,
         STATUS_TAG,
-        ctx.state.mode_clock.relative_us(),
+        rel_now,
     )? > 0
     {
         ctx.state
@@ -105,7 +106,7 @@ fn apply_to_target(
         target,
         Generation {
             id: generation,
-            applied_us: now,
+            applied_rel_us: rel_now,
             expires_us,
             command: command_index,
         },
@@ -200,14 +201,7 @@ pub(in crate::simulation) fn remove(
     ctx: &mut EventContext<'_>,
     target: usize,
 ) -> Result<(), String> {
-    let Some(current) = ctx.state.reactions.remora.remove(&target) else {
-        return Ok(());
-    };
-    ctx.queue.retain(|event| !matches!(event.data,
-        crate::simulation::events::GameEventData::ReactionRemoraEnd { target_index, .. } if target_index == target));
-    clear_target(&mut ctx.state.buffs, target);
-    let elapsed = ctx.state.current_time_us.saturating_sub(current.applied_us);
-    crate::registry::on_remora_removed(
+    cancel_target(
         &mut crate::runtime_api::CallbackContext {
             state: ctx.state,
             request: ctx.request,
@@ -216,9 +210,6 @@ pub(in crate::simulation) fn remove(
             trace: ctx.trace,
         },
         target,
-        current.id,
-        elapsed,
-        current.command,
     )
 }
 
@@ -242,13 +233,12 @@ pub(crate) fn cancel_target(
     clear_target(&mut ctx.state.buffs, target);
     ctx.queue.retain(|event| !matches!(event.data,
         crate::simulation::events::GameEventData::ReactionRemoraEnd { target_index, .. } if target_index == target));
-    crate::registry::on_remora_removed(
-        ctx,
-        target,
-        current.id,
-        ctx.state.current_time_us.saturating_sub(current.applied_us),
-        current.command,
-    )
+    let elapsed = ctx
+        .state
+        .mode_clock
+        .relative_us()
+        .saturating_sub(current.applied_rel_us);
+    crate::registry::on_remora_removed(ctx, target, current.id, elapsed, current.command)
 }
 
 pub(crate) fn crit_rate_bonus(

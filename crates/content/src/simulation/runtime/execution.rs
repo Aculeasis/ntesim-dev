@@ -836,6 +836,7 @@ impl PreparedExecution {
                 crate::characters::iroi::regression::revive_regression(
                     request,
                     &mut self.state,
+                    &mut self.queue,
                     old_actor,
                     target_actor_index,
                 )?;
@@ -1138,7 +1139,7 @@ impl PreparedExecution {
 
         let effect = sheep_qte_effect(lamb_type, is_cosmos);
 
-        let metadata = crate::simulation::metadata::resolve_requested_action_packet(
+        let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
             &request.content_id,
             ntesim_data::skill_levels::frozen::tables(),
             &request.actors[old_actor].character_id,
@@ -1147,6 +1148,22 @@ impl PreparedExecution {
             None,
             &self.state.execution_model_assumptions,
         )?;
+        let index = crate::characters::resonance::skill_coordinate(
+            &request.actors[old_actor],
+            "GA_Oneiroi_Skill",
+        )?;
+        let (atk_rate, _) = crate::simulation::inputs::coefficient(
+            request,
+            &request.actors[old_actor],
+            "GA_Oneiroi_Skill",
+            effect,
+            index,
+        )?;
+        metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
+            old_actor,
+            &mut self.state.actors[old_actor],
+        )?);
+        let metadata = std::sync::Arc::new(metadata);
 
         for target_index in 0..request.targets.len() {
             if self.state.targets[target_index].hp_current == 0 {
@@ -1164,9 +1181,9 @@ impl PreparedExecution {
                         target_index,
                         ability_id: "GA_Oneiroi_Skill".into(),
                         damage_effect_id: effect.into(),
-                        atk_rate: ntesim_core::formula::Ratio::one(),
+                        atk_rate,
                         scaling_stat: crate::simulation::NativeScalingStat::BaseAtk,
-                        metadata: std::sync::Arc::new(metadata.clone()),
+                        metadata: std::sync::Arc::clone(&metadata),
                     },
                 });
         }

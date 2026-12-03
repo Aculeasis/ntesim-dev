@@ -205,6 +205,12 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
             "GE_Player_Sagiri_Skill1_Damage" | "GE_Player_Sagiri_Skill4_Damage"
         ))
         || !ctx.target_airborne
+        || !ctx
+            .actor
+            .character
+            .sakiri_mut()?
+            .a5_reset_commands
+            .insert(ctx.command_index)
     {
         return Ok(());
     }

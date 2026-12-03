@@ -317,6 +317,6 @@ export interface ScenarioProgramRequest extends LiveProgramDeclarations {
 }
 export interface ActorDamageEvent {
   timestamp_us: number;
-  actor_index: number;
+  actor_index: number | 'active';
   delivered_damage: number;
 }

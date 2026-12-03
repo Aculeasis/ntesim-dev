@@ -3,7 +3,7 @@ use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{
-    ExactFraction,
+    ExactFraction, GameAutonomousEventReceipt, GameCausalTrigger,
     events::{GameEventData, ScheduledGameEvent},
 };
 use ntesim_core::execution::CausalPriority;
@@ -70,6 +70,7 @@ pub(crate) fn start_dream(ctx: &mut CastContext<'_>, coordinate: u32) -> Result<
         seq: *seq,
         data: GameEventData::Content(ContentEvent::IroiDreamEnd {
             actor_index: ctx.actor_index,
+            command_index: ctx.command_index,
             generation: generation_id,
         }),
     });
@@ -129,6 +130,7 @@ pub(crate) fn release(
             GameEventData::Content(ContentEvent::IroiDreamEnd {
                 actor_index,
                 generation: live,
+                ..
             }) if *actor_index == owner && *live == generation => {
                 event.time_us = end;
                 ctx.queue.push_on(
@@ -275,6 +277,7 @@ fn deliver_pulse_damage(ctx: &mut CallbackContext<'_>, actor_index: usize) -> Re
 pub(crate) fn on_dream_end(
     ctx: &mut CallbackContext<'_>,
     actor_index: usize,
+    command_index: usize,
     generation: u64,
 ) -> Result<(), String> {
     let revived_ally = {
@@ -288,13 +291,38 @@ pub(crate) fn on_dream_end(
                 ContentEvent::IroiDreamTick { actor_index: owner, generation: live, .. })
                 if *owner == actor_index && *live == generation)
             });
-            state.revived_ally.take()
+            state
+                .revived_ally
+                .take()
+                .filter(|ally| !state.regressed_allies.contains_key(ally))
         } else {
             None
         }
     };
     if let Some(ally_idx) = revived_ally {
-        super::regression::re_regress_ally(ctx, actor_index, ally_idx)?;
+        let key = ctx.state.origins.register(
+            ctx.request,
+            GameAutonomousEventReceipt {
+                actor_index,
+                active_actor_index: ctx.state.active_actor_index,
+                ability_id: super::clock::burst::ABILITY.into(),
+                time_us: ctx.state.current_time_us,
+                trigger: GameCausalTrigger::Action { command_index },
+                recipient_healing: None,
+            },
+        )?;
+        let (_, Some(autonomous_event_index)) = ctx.state.origins.identify(ctx.request, key)?
+        else {
+            return Err("Iroi Dream deadline has no autonomous event".into());
+        };
+        super::regression::re_regress_ally(
+            ctx,
+            actor_index,
+            ally_idx,
+            GameCausalTrigger::OwnerDeadline {
+                autonomous_event_index,
+            },
+        )?;
     }
     Ok(())
 }

@@ -483,3 +483,45 @@ fn source_idle_warnings_use_contiguous_time_and_coalesce_source_occurrences() {
         crate::simulation::tests::assert_native_replay(&result);
     }
 }
+
+#[test]
+fn compile_rejects_invalid_constant_hold_and_tracks_reseeded_incoming_locations() {
+    for bad in [
+        "options duration=1; aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; active aurelia; aurelia attack[hold=-1];",
+        "options duration=1; aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; active aurelia; aurelia attack[hold=true];",
+    ] {
+        assert!(
+            crate::simulation::PreparedSourceScenario::new(
+                bad,
+                Default::default(),
+                &Default::default()
+            )
+            .is_err()
+        );
+    }
+
+    let source = "options duration=1 seed=1;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=10000000 def=0 resist%=0;
+        active mint;
+        incoming mint at=500ms damage=10;
+        hurt every interval=200ms,800ms amount=1;
+        wait(1);";
+    let program = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
+    for seed in [1, 2, 7, 42] {
+        let rep = program.run(seed).unwrap();
+        assert_eq!(
+            rep.incoming_damage_locations.len(),
+            rep.request.incoming_damage_events.len()
+        );
+        for (i, ev) in rep.request.incoming_damage_events.iter().enumerate() {
+            let expected_line = if ev.delivered_damage == 10 { 5 } else { 6 };
+            assert_eq!(rep.incoming_damage_locations[i].line, expected_line);
+        }
+    }
+}

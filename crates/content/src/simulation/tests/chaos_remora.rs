@@ -290,3 +290,42 @@ fn chaos_remora_samples_live_atk_after_its_real_listener_was_armed() {
     // Live2500 ATK = compiled2000 + base1000*.5;32*2500*.5 =40000.
     assert_eq!(hits(&report)[0]["non_crit_damage"], json!("40000/1"));
 }
+
+#[test]
+fn chaos_remora_uses_relative_combat_time_during_cinematic_pause() {
+    let mut req = crate::dsl::compiler::compile_scenario(
+        "options duration=30 crit=fixed;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        target hp=100000000 def=1080 resist%=0;
+        active hotori;
+        chaos swap;
+        wait(1.5);
+        mint swap;
+        mint burst;",
+        Default::default(),
+    )
+    .unwrap()
+    .request;
+    req.actors[1].static_stats.atk = crate::formula::Ratio {
+        numerator: 2000,
+        denominator: 1,
+    };
+    req.actors[1].static_stats.crit_rate = crate::formula::Ratio::zero();
+    req.actors[1].static_stats.damage_bonus = crate::formula::Ratio::zero();
+    req.actors[1].static_stats.elemental_bonus = crate::formula::Ratio::zero();
+    req.actors[1].static_stats.elemental_bonuses.clear();
+    let report = crate::simulation::run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{} {}",
+        report["halt_diagnostic"], report["rejected_action"]
+    );
+    let packets = hits(&report);
+    assert_eq!(packets.len(), 1);
+    // Mint's Burst pause extends Remora's absolute expiry past 5s, while relative combat time
+    // remains 5s -> Chaos B2 factor stays 1x (8 * 2000 * 0.5 = 8000), not inflated by pause time.
+    assert!(packets[0]["time_us"].as_u64().unwrap() > 5_000_000);
+    assert_eq!(packets[0]["non_crit_damage"], json!("8000/1"));
+}

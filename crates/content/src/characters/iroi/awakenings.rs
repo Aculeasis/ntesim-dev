@@ -22,6 +22,9 @@ pub(crate) struct State {
     pub(crate) revived_ally: Option<usize>,
     pub(crate) last_off_field_us: Option<u64>,
     pub(crate) regressed_allies: std::collections::BTreeMap<usize, super::regression::LambType>,
+    pub(crate) regressed_triggers:
+        std::collections::BTreeMap<usize, crate::simulation::GameCausalTrigger>,
+    pub(crate) moon_packets: std::collections::BTreeSet<String>,
     pub(crate) lamb_cooldowns: std::collections::BTreeMap<(usize, u8), u64>,
     pub(crate) bud_copy_ids: std::collections::VecDeque<u64>,
 }

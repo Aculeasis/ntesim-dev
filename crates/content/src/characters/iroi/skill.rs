@@ -400,6 +400,19 @@ pub(super) fn grant_moon(
     Ok(())
 }
 
+pub(crate) fn is_ai_moon_effect(effect: &str) -> bool {
+    super::awakenings::is_lamb_ai_skill(effect)
+        || matches!(
+            effect,
+            "GE_Player_Oneiroi_GunAI_QTE_Guang_Damage"
+                | "GE_Player_Oneiroi_GunAI_QTE_Zhou_Damage"
+                | "GE_Player_Oneiroi_SyringeAI_QTE_Guang_Damage"
+                | "GE_Player_Oneiroi_SyringeAI_QTE_Zhou_Damage"
+                | "GE_Player_Oneiroi_TrumpetAI_QTE_Guang_Damage"
+                | "GE_Player_Oneiroi_TrumpetAI_QTE_Zhou_Damage"
+        )
+}
+
 pub(crate) fn on_hp_loss_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.config.character_id != "character:1075" {
         return Ok(());
@@ -407,8 +420,9 @@ pub(crate) fn on_hp_loss_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let Some(packet) = ctx.packet_metadata else {
         return Ok(());
     };
-    if (packet.damage_effect_id == super::clock::QTE_PACKET
-        && super::clock::active_support(ctx.actor, ctx.command_index)?)
+    if is_ai_moon_effect(&packet.damage_effect_id)
+        || (packet.damage_effect_id == super::clock::QTE_PACKET
+            && super::clock::active_support(ctx.actor, ctx.command_index)?)
         || (super::clock::accepted(ctx.request)
             && super::clock::normal_effect(&packet.damage_effect_id))
         || ctx.target_index != ctx.request.aim_target(ctx.command_index)

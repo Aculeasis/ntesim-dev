@@ -32,6 +32,14 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if ctx.config.character_id != "character:1070" {
         return Ok(());
     }
+    let breakthrough = ntesim_data::skill_levels::breakthrough(
+        &ctx.config.character_id,
+        ctx.config.character_level,
+        ctx.config.character_max_level,
+    )?;
+    if breakthrough < 4 {
+        return Ok(());
+    }
 
     let has_a6 = ctx.config.awakening.has_effect(6);
     let max_stacks = if has_a6 { 20 } else { 10 };
@@ -40,6 +48,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let state = ctx.actor.character.aurelia_mut()?;
     if state.crescendo_expires_at_us <= now_us {
         state.crescendo_stacks = 0;
+        state.crescendo_extended_once = false;
     }
 
     let old_stacks = state.crescendo_stacks;

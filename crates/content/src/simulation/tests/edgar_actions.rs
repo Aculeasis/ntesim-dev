@@ -1790,3 +1790,45 @@ fn healing_modifier_hypothesis_is_known_and_exact_text_is_required() {
     .unwrap_err();
     assert!(error.contains("conflicting reached model hypothesis"));
 }
+
+#[test]
+fn edgar_a5_burst_succeeds_with_fadia_b4_r6_team_max_hp_bonus() {
+    let mut req = request();
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(5);
+    set_a5_vitals(&mut req.actors[0], 10_000);
+    let mut fadia = req.actors[0].clone();
+    fadia.slot = 1;
+    fadia.character_id = "character:1039".into();
+    fadia.energy_capacity = 120;
+    fadia.purchased_qte_level = None;
+    fadia.awakening = ntesim_data::AwakeningSelection::prefix(6);
+    fadia.static_stats.base_hp = Some(10_000);
+    fadia.static_stats.hp_percent = Ratio::zero();
+    fadia.static_stats.hp = 10_000;
+    fadia.initial_hp = 10_000;
+    fadia.initial_hp_max = 10_000;
+    req.actors.push(fadia);
+    req.model_assumptions.insert(
+        crate::characters::fadia::effects::MODEL.as_str().into(),
+        crate::characters::fadia::effects::MODEL
+            .description()
+            .into(),
+    );
+    req.relative_duration_us = 2_000_000;
+    req.actions = vec![make_action(
+        0,
+        0,
+        "GA_Edgar_UltraSkill",
+        "GE_Player_Edgar_UltraSkill_Damage",
+        100,
+        20_000_000,
+    )];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{} {}",
+        report["halt_diagnostic"], report["rejected_action"]
+    );
+    // Edgar base 10_000 * (1 + 0.20 A5 + 0.10 Fadia B4 + 0.10 Fadia R6) = 14_000 MaxHP.
+    assert_eq!(report["final_actor_states"][0]["hp_max"], 14_000);
+}

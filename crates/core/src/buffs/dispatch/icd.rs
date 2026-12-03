@@ -111,9 +111,11 @@ pub struct IcdTracker {
 impl IcdTracker {
     pub(crate) fn key(callback_id: &str, scope: &IcdScope) -> String {
         match scope {
-            IcdScope::Global => format!("{callback_id}:g"),
-            IcdScope::PerTarget(target) => format!("{callback_id}:t:{target}"),
-            IcdScope::SharedGroup(group) => format!(":s:{group}"),
+            IcdScope::Global => format!("g:{callback_id}"),
+            IcdScope::PerTarget(target) => {
+                format!("t:{}:{callback_id}:{target}", callback_id.len())
+            }
+            IcdScope::SharedGroup(group) => format!("s:{group}"),
         }
     }
 

@@ -420,11 +420,11 @@ Malice, coordinated bird, transformation and qualified Support models before
 initialization. Native source `attack`, `skill`, `burst` and `plunge` select the
 current form's native ability and packet through the owner registry. Skill and
 Burst readiness/cooldown queries use that same selection, including earned
-Evolve Skill permission and the paid finishing Burst. Ordinary Skill retains
-the selected16s cooldown. The executed native request saves each actual input
+Evolve Skill permission and the zero-cost finishing Burst. Ordinary Skill retains
+the selected 16s cooldown. The executed native request saves each actual input
 identity for replay; authors keep ordinary action names. The live Studio Worker uses the same source execution path. [Source form checks](../crates/content/src/simulation/tests/source_forms.rs)
 retain two continuing transformation/finisher periods, two full evolved Normal
-chains per period, evolved Skill/Plunge,400 total paid energy and native replay. The existing
+chains per period, evolved Skill/Plunge, 200 total paid energy (100 per transformation plus 0 per finisher) and native replay. The existing
 five-stage query/timeout check also runs directly from source without internal
 request or descriptor edits.
 
@@ -502,7 +502,7 @@ Character-specific choices use documented typed bracket parameters with defaults
 
 Damage-relevant shield, summon and reaction effects trigger automatically when their owning adapters exist; unsupported dependencies reject. Irrelevant omissions retain scoped model notes. Any needed manual trigger must bind to an existing owner model and a documented player/scenario choice; no universal fake-effect command.
 
-## Scenario damage (fixed incoming implemented; periodic hurt pending)
+## Scenario damage (fixed `incoming` and periodic `hurt every`)
 
 These declarations precede rotation and schedule independently of the interpreter's blocked input:
 
@@ -522,8 +522,9 @@ which are retained by report/replay receipts. The existing explicit incoming
 settlement hypothesis is included in the compiled request. No damage is
 inserted as an ordinary action or inferred from a dummy's behavior.
 
-Periodic `hurt every` remains unsupported by the compiler; its contract below
-specifies the later binding.
+Periodic `hurt every` declarations are executable through the same incoming schedule:
+all declared events are pre-sampled and merged with fixed `incoming` declarations
+in sorted timestamp order over the scenario horizon.
 
 `hurt every` requires `interval` and `amount`, each a fixed value or inclusive two-value range. Intervals are positive whole microseconds expressed in seconds/time literals; amounts are nonnegative exact integers. `actor` defaults to `active`, resolved at delivery, or names a declared actor. Draw bounded uniform interval/amount values from a seeded scenario-owned stream, with the next interval measured from the preceding event; fixed values need no draw. `incoming` names a declared actor and requires a nonnegative representable absolute `at` and integer `damage`. Both supply delivered damage before shared shield/effect absorption and HP loss; enemy mitigation/AI is not inferred. Event ordering, deaths, thresholds and proc recipients use the existing incoming-damage owner model. Periodic damage does not guarantee a parry/dodge window; use explicit action flags for an assumed successful trigger. Retain the declarations, sampled events and seed provenance for replay.
 

@@ -647,7 +647,7 @@ pub(super) fn admit_on_switch(
     )?;
     let old_ci = cycle_intensity(ctx, old_actor)?;
     let new_ci = cycle_intensity(ctx, new_actor)?;
-    let owner_index = if fraction_greater(&new_ci, &old_ci) {
+    let owner_index = if fraction_greater(&new_ci, &old_ci)? {
         new_actor
     } else {
         old_actor

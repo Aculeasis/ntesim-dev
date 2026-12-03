@@ -41,7 +41,7 @@ pub(crate) fn validate_max_hp(
     hp_flat: crate::formula::Ratio,
     static_hp: u64,
     initial_hp_max: u64,
-    runtime_hp_max: u64,
+    actor: &crate::simulation::state::ActorRuntime,
     awakening: &ntesim_data::AwakeningSelection,
 ) -> Result<(), String> {
     if max_hp_bonus(awakening).numerator == 0 {
@@ -54,9 +54,15 @@ pub(crate) fn validate_max_hp(
             |_| "Edgar A5 MaxHP provenance mismatch: HP percent pool omits the A5 contribution",
         )?;
     let expected = project_max_hp(base_hp, hp_percent, hp_flat)?;
-    if static_hp != expected || initial_hp_max != expected || runtime_hp_max != expected {
+    let expected_runtime = actor
+        .hp_max_base
+        .mul(ExactFraction::new(1, 1)?.add(actor.hp_max_static_bonus)?)?
+        .round_u64()?
+        .max(1);
+    if static_hp != expected || initial_hp_max != expected || actor.hp_max != expected_runtime {
         return Err(format!(
-            "Edgar A5 MaxHP provenance mismatch: expected {expected}, static HP {static_hp}, initial MaxHP {initial_hp_max}, runtime MaxHP {runtime_hp_max}"
+            "Edgar A5 MaxHP provenance mismatch: expected {expected} (runtime {expected_runtime}), static HP {static_hp}, initial MaxHP {initial_hp_max}, runtime MaxHP {}",
+            actor.hp_max
         ));
     }
     Ok(())
@@ -74,7 +80,7 @@ pub(crate) fn validate_burst_admission(
             config.static_stats.hp_flat,
             config.static_stats.hp,
             config.initial_hp_max,
-            actor.hp_max,
+            actor,
             &config.awakening,
         )?;
     }

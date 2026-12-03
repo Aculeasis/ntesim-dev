@@ -51,7 +51,7 @@ pub(crate) fn damage_bonus(
         return Ok(modifiers);
     }
     let state = ctx.actor.character.akane()?;
-    let now = ctx.world_time_us;
+    let now = ctx.time_us;
     let effect = ctx.damage_effect_id;
 
     modifiers = super::passive::damage_bonus(ctx, modifiers)?;

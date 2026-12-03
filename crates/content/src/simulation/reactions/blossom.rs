@@ -48,7 +48,21 @@ pub(in crate::simulation) fn create_blossom(
                 .min_by_key(|(index, bud)| (bud.id, *index))
                 .map(|(index, _)| index)
         {
-            ctx.state.reactions.buds.remove(oldest);
+            let removed = ctx.state.reactions.buds.remove(oldest);
+            ctx.queue.retain_raw(|_, event| {
+                !matches!(
+                    &event.data,
+                    GameEventData::ReactionPistil(pistil) if pistil.bud_id == removed.id && !pistil.is_copy
+                ) && !matches!(
+                    &event.data,
+                    GameEventData::Content(
+                        crate::callbacks::ContentEvent::BlossomBudExpiry {
+                            bud_id,
+                            is_copy: false,
+                        } | crate::callbacks::ContentEvent::IroiBudCopyCheck { bud_id, .. }
+                    ) if *bud_id == removed.id
+                )
+            });
         }
         let bud_id = ctx.state.reactions.next_id;
         ctx.state.reactions.next_id += 1;

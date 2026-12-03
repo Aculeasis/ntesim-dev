@@ -1389,3 +1389,155 @@ fn aurelia_two_continuing_cycles_preserve_resources_and_state() {
         json!("88/125")
     );
 }
+
+#[test]
+fn aurelia_crescendo_requires_b4_and_resets_7s_extension_after_expiry() {
+    // Before B4 (level 40), Bullet hits must not grant Crescendo stacks.
+    let mut pre_b4 = request();
+    pre_b4.model_assumptions.insert(
+        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
+            .as_str()
+            .into(),
+        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
+            .description()
+            .into(),
+    );
+    pre_b4.actors[0].character_level = 40;
+    pre_b4.actors[0].character_max_level = Some(40);
+    pre_b4.actors[0].purchased_skill_level = 1;
+    pre_b4.actors[0].purchased_qte_level = Some(1);
+    pre_b4.actors[0].talent_levels = Some([1, 1, 1]);
+    pre_b4.actors[0].static_stats.base_atk = 1000;
+    pre_b4.actors[0].static_stats.atk = Ratio {
+        numerator: 1000,
+        denominator: 1,
+    };
+    pre_b4.targets[0].defense = 0;
+    pre_b4.targets[0].resistance = Ratio::zero();
+    pre_b4.actions = vec![
+        make_action(
+            0,
+            0,
+            "GA_Mitsuki_Melee",
+            "GE_Player_Mitsuki_Melee1_Damage",
+            0,
+            0,
+        ),
+        make_action(
+            500_000,
+            0,
+            "GA_Mitsuki_Melee",
+            "GE_Player_Mitsuki_Melee1_Damage",
+            0,
+            0,
+        ),
+        make_action(
+            1_000_000,
+            0,
+            "GA_Mitsuki_Melee",
+            "GE_Player_Mitsuki_Melee1_Damage",
+            0,
+            0,
+        ),
+    ];
+    let pre_report = run_game_scenario(&pre_b4, &ExecutionLimits::default()).unwrap();
+    let pre_hits = pre_report["hit_receipts"].as_array().unwrap();
+    // Lv1 Melee3_Damage coefficient is 0.300 * 1000 = 300; without Crescendo all 3 hits stay 300.
+    assert_eq!(pre_hits[2]["non_crit_damage"], json!("300/1"));
+    assert_eq!(pre_hits[3]["non_crit_damage"], json!("300/1"));
+    assert_eq!(pre_hits[4]["non_crit_damage"], json!("300/1"));
+
+    // After B4, reaching 10 stacks grants 7s; after full expiry, reaching 10 again grants 7s again.
+    let mut b4 = request();
+    b4.model_assumptions.insert(
+        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
+            .as_str()
+            .into(),
+        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
+            .description()
+            .into(),
+    );
+    b4.model_assumptions.insert(
+        crate::HypothesisId::AureliaDirectPacketInputsV1
+            .as_str()
+            .into(),
+        crate::HypothesisId::AureliaDirectPacketInputsV1
+            .description()
+            .into(),
+    );
+    b4.actors[0].static_stats.base_atk = 1000;
+    b4.actors[0].static_stats.atk = Ratio {
+        numerator: 1000,
+        denominator: 1,
+    };
+    b4.targets[0].defense = 0;
+    b4.targets[0].resistance = Ratio::zero();
+    b4.relative_duration_us = 20_000_000;
+    b4.actions.clear();
+    for i in 0..10u64 {
+        b4.actions.push(make_action(
+            i * 100_000,
+            0,
+            "GA_Mitsuki_Melee",
+            "GE_Player_Mitsuki_EvadeBranch_Damage",
+            0,
+            0,
+        ));
+    }
+    // 10th bullet at 900_000us extends Crescendo to 7_900_000us (7s). Probe at 7_500_000us (still active: 1100 ATK)
+    // and at 8_000_000us (expired: 1000 ATK).
+    b4.actions.push(make_action(
+        7_500_000,
+        0,
+        "GA_Mitsuki_Melee",
+        "GE_Player_Mitsuki_AirAttack_Damage",
+        0,
+        0,
+    ));
+    b4.actions.push(make_action(
+        8_000_000,
+        0,
+        "GA_Mitsuki_Melee",
+        "GE_Player_Mitsuki_AirAttack_Damage",
+        0,
+        0,
+    ));
+    for i in 0..10u64 {
+        b4.actions.push(make_action(
+            8_100_000 + i * 100_000,
+            0,
+            "GA_Mitsuki_Melee",
+            "GE_Player_Mitsuki_EvadeBranch_Damage",
+            0,
+            0,
+        ));
+    }
+    // Second 10th bullet at 9_000_000us must also extend for 7s (to 16_000_000us); probe at 15_500_000us.
+    b4.actions.push(make_action(
+        15_500_000,
+        0,
+        "GA_Mitsuki_Melee",
+        "GE_Player_Mitsuki_AirAttack_Damage",
+        0,
+        0,
+    ));
+    let b4_report = run_game_scenario(&b4, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        b4_report["execution_completed"], true,
+        "{} {}",
+        b4_report["halt_diagnostic"], b4_report["rejected_action"]
+    );
+    let probes: Vec<crate::simulation::ExactFraction> = b4_report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["damage_effect_id"] == "GE_Player_Mitsuki_AirAttack_Damage")
+        .map(|h| serde_json::from_value(h["non_crit_damage"].clone()).unwrap())
+        .collect();
+    assert_eq!(probes.len(), 3);
+    assert_eq!(
+        probes[0] * crate::simulation::ExactFraction::new(10, 1).unwrap(),
+        probes[1] * crate::simulation::ExactFraction::new(11, 1).unwrap()
+    );
+    assert_eq!(probes[2], probes[0]);
+}

@@ -18,7 +18,7 @@ Combat simulation maintains distinct, causal clock domains to avoid conflating e
 - **Game mode clock (`game_mode_horizon_us`)**:
   - The challenge countdown timer (e.g. 120-second domain/challenge time limit).
   - Ticks at 1.0x during active combat.
-  - Pauses during supported Ultimate cinematics and Hotori's actual active Time Stop. Other camera/menu systems are outside the executable model.
+  - Pauses during supported Ultimate cinematics, Hotori's actual active Time Stop, and supported non-Ultimate cinematics (such as Elyms `Skill2`/`Skill3`). Other camera/menu systems are outside the executable model.
 - **Actor clocks (`actor_clocks_at_horizon_us`)**:
   - Per-character local clocks that govern action animation playback and phase deadlines.
   - Advance at 1.0x (1,000,000 PPM) under normal conditions.
@@ -132,13 +132,14 @@ Independent verification is enforced by `tools/verify_timing_cli.py`:
 - Validates byte-identical replay and relocation invariance.
 - Checks frozen package file SHA-256 hashes and caches proof in `target/verification/timing-state.json`.
 
-## Consumed Ultimate release bindings
+## Consumed Ultimate and non-Ultimate cinematic release bindings
 
-The retrieved ability pause components cover all 23 supported owners. The table separates concrete notify offsets from consumed owner-completion fallbacks. Offsets describe montage progress; the runtime composes finite action progression and local delay before releasing an actual pause. Continuing effect lifetime never supplies a cinematic endpoint.
+The retrieved ability pause components cover all 25 supported owners (including non-Ultimate cinematics such as Elyms `Skill2`/`Skill3` at `1.719655` montage seconds). The table separates concrete notify offsets from consumed owner-completion fallbacks. Offsets describe montage progress; the runtime composes finite action progression and local delay before releasing an actual pause. Continuing effect lifetime never supplies a cinematic endpoint.
 
 | Owner | Selected endpoint |
 | --- | --- |
 | [Adler](../characters/adler/action-damage.md#relative-combat-timer-binding) | `Adler_UltralSkill` Common.EndAbilitySkill at 3.025935 montage seconds |
+| [Akane Rin](../characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) | `char_Akane_skill_ultraskill_Montage` Stage 1 Common.EndAbilitySkill at 4.012833 montage seconds (Stage 2 admits no cinematic pause) |
 | [Aurelia](../characters/aurelia/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
 | [Baicang](../characters/baicang/action-damage.md#relative-combat-timer-binding) | `Cang_UltralSkill` Common.EndAbilitySkill at 2.854959 montage seconds |
 | [Blackbird](../characters/blackbird/action-damage.md#relative-combat-timer-binding) | Evolved: `Blackbird_Evolve_UltraSkill` Common.EndAbilitySkill at 5.021767 montage seconds; ordinary transformation: owner action-completion fallback |
@@ -146,6 +147,7 @@ The retrieved ability pause components cover all 23 supported owners. The table 
 | [Chiz](../characters/chiz/action-damage.md#relative-combat-timer-binding) | `char_rabbit_ultraskill_1_Montage` Common.EndAbilitySkill at 4.250937 montage seconds |
 | [Daffodil](../characters/daffodil/action-damage.md#relative-combat-timer-binding) | `Daffodill_UltraSkill` Common.EndAbilitySkill at 5.099006 montage seconds |
 | [Edgar](../characters/edgar/action-damage.md#relative-combat-timer-binding) | `Edgar_UltraSkill` Common.EndAbilitySkill at 3.402224 montage seconds |
+| [Elyms](../characters/elyms/action-damage.md#41-timer-pause-architecture-htgacomponent_abilitygamepaused) | `Elyms_UltraSkill` / `Elyms_UltraSkill2` Common.EndAbilitySkill at 5.499266 montage seconds; non-Ultimate `Elyms_Skill2` / `Elyms_Skill3` at 1.719655 montage seconds |
 | [Fadia](../characters/fadia/action-damage.md#relative-combat-timer-binding) | `Fadia_UltraSkill` Common.EndAbilitySkill at 4.417366 montage seconds |
 | [Haniel](../characters/haniel/action-damage.md#relative-combat-timer-binding) | `char_Haniel_skill_ultraskill_Montage` Common.EndAbilitySkill at 4.237614 montage seconds |
 | [Hathor](../characters/hathor/action-damage.md#relative-combat-timer-binding) | `Hathor_UltraSkill` Common.EndAbilitySkill at 4.518597 montage seconds |

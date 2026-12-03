@@ -204,19 +204,26 @@ pub fn batch(source: &str, request: &Request) -> Result<Batch, String> {
     result.complete =
         result.runs.len() == request.seeds.len() && result.eligible_runs == request.seeds.len();
     if result.complete {
-        let mut damage = ExactFraction::new(0, 1)?;
+        let mut damage = Some(ExactFraction::new(0, 1)?);
         let mut rate = damage;
         for row in &result.runs {
             let execution = row
                 .execution
                 .as_ref()
                 .ok_or("eligible run missing execution")?;
-            damage = damage.add(execution.report.total_damage_exact)?;
-            rate = rate.add(dps(execution)?)?;
+            let row_dps = dps(execution)?;
+            damage = damage.and_then(|acc| acc.add(execution.report.total_damage_exact).ok());
+            rate = rate.and_then(|acc| acc.add(row_dps).ok());
         }
         let count = ExactFraction::new(result.runs.len() as u128, 1)?;
-        result.mean_damage = Some(damage.div(count)?);
-        result.mean_dps = Some(rate.div(count)?);
+        result.mean_damage = damage.and_then(|acc| acc.div(count).ok());
+        result.mean_dps = rate.and_then(|acc| acc.div(count).ok());
+        if (result.mean_damage.is_none() || result.mean_dps.is_none())
+            && result.halt_diagnostic.is_none()
+        {
+            result.halt_diagnostic =
+                Some("exact batch mean exceeded u128 rational representation".into());
+        }
     }
     Ok(result)
 }

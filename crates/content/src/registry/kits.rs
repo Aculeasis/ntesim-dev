@@ -2627,7 +2627,7 @@ impl CharacterKit for IroiKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
         changes: &[crate::simulation::vitals::HpChange],
-        _trigger: crate::simulation::GameCausalTrigger,
+        trigger: crate::simulation::GameCausalTrigger,
     ) -> Result<(), String> {
         if ctx.state.actors[owner].hp == 0 {
             crate::characters::iroi::clock::stop(
@@ -2642,6 +2642,7 @@ impl CharacterKit for IroiKit {
                     ctx,
                     owner,
                     change.actor_index,
+                    trigger,
                 )?;
             }
         }

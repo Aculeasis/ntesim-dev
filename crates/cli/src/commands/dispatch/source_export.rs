@@ -1,26 +1,14 @@
+use super::{MAX_JSON_BYTES, MAX_SOURCE_BYTES, read_bounded, read_bounded_utf8};
 use crate::commands::definition::CliCommand;
 use ntesim_content::simulation::export::SourceReportExport;
 use ntesim_contracts::sha256;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
-    fs::{self, File, OpenOptions},
-    io::{Read, Write},
+    fs::{self, OpenOptions},
+    io::Write,
     path::Path,
 };
-
-fn read(path: &str, limit: u64) -> Result<Vec<u8>, String> {
-    let mut bytes = Vec::new();
-    File::open(path)
-        .map_err(|e| format!("{path}: {e}"))?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > limit {
-        return Err(format!("{path} exceeds its input size limit"));
-    }
-    Ok(bytes)
-}
 
 fn write_bundle(output: &str, export: &SourceReportExport) -> Result<Value, String> {
     let report = serde_json::to_vec_pretty(export).map_err(|e| e.to_string())?;
@@ -66,8 +54,7 @@ fn write_bundle(output: &str, export: &SourceReportExport) -> Result<Value, Stri
 pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>, String> {
     match command {
         CliCommand::ExportScript { source, output } => {
-            let source =
-                String::from_utf8(read(source, 4 * 1024 * 1024)?).map_err(|e| e.to_string())?;
+            let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;
             let response = ntesim_content::simulation::run_source(
                 &ntesim_content::dsl::compiler::SourceRequest {
                     source,
@@ -87,7 +74,7 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
         }
         CliCommand::ReplayScript { input } => {
             let export: SourceReportExport =
-                serde_json::from_slice(&read(input, 64 * 1024 * 1024)?)
+                serde_json::from_slice(&read_bounded(input, MAX_JSON_BYTES)?)
                     .map_err(|e| format!("invalid source report export: {e}"))?;
             Ok(Some((
                 serde_json::to_value(export.replay_verification()?).map_err(|e| e.to_string())?,

@@ -461,6 +461,21 @@ pub fn compile(
             scenario.absolute_limit_us,
             request.gear_projection.as_ref(),
         )?;
+        let set_count = report["set_count"]
+            .as_u64()
+            .ok_or("declared set count missing")?;
+        if set_count < 4
+            && actor.gear_procs.iter().any(|proc| {
+                matches!(
+                    proc,
+                    crate::simulation::GearProcConfig::ShadowCreedAtk { .. }
+                        | crate::simulation::GearProcConfig::LostRadianceDefIgnore { .. }
+                        | crate::simulation::GearProcConfig::SpeedyHedgehogTeamAtk { .. }
+                )
+            })
+        {
+            return Err("four-piece proc requires declared set count 4".into());
+        }
         receipts.push(json!({
             "slot": actor.slot, "native_element": native_element,
             "element_bonus_attribute": property,

@@ -341,3 +341,16 @@ fn time_stop_policies_classify_and_shift_incoming_and_dummy_schedules() {
     assert_eq!(queue.pop().unwrap().time_us, 4_000_000); // 3s + 1s shifted
     assert_eq!(queue.pop().unwrap().time_us, 4_500_000); // 3.5s + 1s shifted
 }
+
+#[test]
+fn incoming_damage_active_target_serializes_portably() {
+    let event = crate::simulation::GameActorDamageEvent {
+        timestamp_us: 250_000,
+        actor_index: usize::MAX,
+        delivered_damage: 100,
+    };
+    let json = serde_json::to_value(&event).unwrap();
+    assert_eq!(json["actor_index"], serde_json::json!("active"));
+    let roundtrip: crate::simulation::GameActorDamageEvent = serde_json::from_value(json).unwrap();
+    assert_eq!(roundtrip.actor_index, usize::MAX);
+}

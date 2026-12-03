@@ -149,23 +149,7 @@ pub(crate) fn skill_coordinate(
     config: &crate::simulation::GameActorConfig,
     ability: &str,
 ) -> Result<usize, String> {
-    let purchased = config
-        .talent_levels
-        .map(|levels| levels[1])
-        .unwrap_or(config.purchased_skill_level);
-    let (bonus, _) = crate::characters::resonance::bonus(
-        ntesim_data::skill_levels::frozen::tables(),
-        &config.character_id,
-        ability,
-        &config.awakening,
-    )?;
-    usize::try_from(
-        purchased
-            .checked_add(bonus)
-            .and_then(|level| level.checked_sub(1))
-            .ok_or("input talent coordinate overflow")?,
-    )
-    .map_err(|_| "input talent coordinate overflow".into())
+    crate::characters::resonance::skill_coordinate(config, ability)
 }
 
 pub(crate) fn schedule_shadow_atk(

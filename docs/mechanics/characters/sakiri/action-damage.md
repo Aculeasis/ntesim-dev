@@ -58,7 +58,7 @@ Native identity: `character:1003`.
 - **A3 (Feast Stacks on Defeat):** When an enemy is defeated while Sakiri is active or by her team, grants +6% Skill and Burst DMG (`Sagiri_Lv3_DamUp = 0.06`) per stack for 15.0s (`Sagiri_Lv3_DamUpDur = 15.0`), stacking up to 10 times (+60% DMG max).
 - **Ordinary Burst ATK:** Admitted UltraSkill grants other living teammates flat ATK equal to30% of source base ATK through `Buff_Sagiri003_QDamUp` for20 paused-world seconds.
 - **A4 (Wishful Reliance):** The same activation independently grants another30% of source base ATK through `Buff_Sagiri003_Level4_1`, also for20 seconds. Each carrier excludes Sakiri and refreshes without stacking itself; A4 does not replace the ordinary contribution.
-- **A5 (Airborne UltraSkill Reset):** Grants a second immediate cast of UltraSkill under airborne target state, resetting cooldown once per cycle.
+- **A5 (Airborne UltraSkill Reset):** Grants a second immediate cast of UltraSkill under airborne target state, filling Ultimate Energy to capacity and clearing `GA_Sagiri_UltraSkill` cooldown at most once per `GA_Sagiri_Skill` cast.
 - **R6 (Debuff Exploitation, six selected nodes):** Grants +3% DMG (`Sagiri_lvExtra_Damup = 0.03`) per active debuff on the target, up to 4 debuffs (+12% DMG max via `Sagiri_lvExtra_DamupMax = 0.12`). This is separate from A6's Eating Mode recipient count below.
 - **R3 (Resonance 3):** Grants +1 talent level to Normal, Skill and UltraSkill under the frozen resonance row; QTE is excluded.
 
@@ -144,8 +144,9 @@ The control object selects 3 World seconds, or 6 with selected A1, from `Sagiri_
 `sakiri.support_packets_v1` completes the bound `GA_Sagiri_QTE` packet through
 the existing engine entry path. Squash's saved public description explicitly
 deals one Incantation hit to an area. With no recovered cap, one native packet
-fans out to all living stationary dummies in range at 0.100s. The reviewed
-0.600s recovery and 15s cooldown remain explicit timing models. Live owner and
+fans out to all living stationary dummies in range at 0.100s. The current
+`support.rs` / `NTE_DSL.md` descriptor uses `0.600s` recovery with no standalone
+cooldown (superseding the historical 15s Support cooldown note). Live owner and
 target stats apply; switching preserves a launched hit, and source defeat
 cancels pending damage and grants.
 

@@ -9,10 +9,42 @@ fn is_zero_u64(value: &u64) -> bool {
     *value == 0
 }
 
+mod incoming_actor_index {
+    use serde::{Deserialize, Deserializer, Serializer, de::Error as _};
+
+    pub fn serialize<S: Serializer>(value: &usize, serializer: S) -> Result<S::Ok, S::Error> {
+        if *value == usize::MAX {
+            serializer.serialize_str("active")
+        } else {
+            serializer.serialize_u64(*value as u64)
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Wire {
+            Active(String),
+            Slot(u64),
+        }
+        match Wire::deserialize(deserializer)? {
+            Wire::Active(label) if label == "active" => Ok(usize::MAX),
+            Wire::Active(other) => Err(D::Error::custom(format!(
+                "invalid incoming actor target {other:?}; expected slot index or \"active\""
+            ))),
+            Wire::Slot(slot) => usize::try_from(slot)
+                .ok()
+                .filter(|&index| index < usize::MAX)
+                .ok_or_else(|| D::Error::custom("incoming actor slot index out of range")),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GameActorDamageEvent {
     pub timestamp_us: u64,
+    #[serde(with = "incoming_actor_index")]
     pub actor_index: usize,
     pub delivered_damage: u64,
 }

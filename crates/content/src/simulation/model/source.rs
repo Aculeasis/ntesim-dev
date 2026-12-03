@@ -165,6 +165,8 @@ pub struct SourceScenarioReport {
     pub request: GameScenarioRequest,
     pub report: GameScenarioReport,
     pub action_locations: Vec<SourceLocation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub incoming_damage_locations: Vec<SourceLocation>,
     pub occurrences: Vec<SourceOccurrence>,
     pub diagnostic: Option<Diagnostic>,
     pub failure_context: Option<SourceFailureContext>,

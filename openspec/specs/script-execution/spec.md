@@ -67,7 +67,7 @@ The script compiler SHALL default the critical strike evaluation policy to stoch
 
 ### Requirement: Flexible stop policy
 
-The simulation SHALL support `stop=time` and `stop=victory`. Under `stop=time`, execution SHALL finish successfully at the authored relative duration or all-target defeat. Under `stop=victory`, execution SHALL ignore authored `duration` and continue to all-target defeat or a safety limit. Admission failures, unresolved energy gates and safety limits SHALL retain their diagnostics.
+The simulation SHALL support `stop=time` and `stop=victory`. Under `stop=time`, execution SHALL finish at the authored relative duration or all-target defeat. Under `stop=victory`, execution SHALL ignore authored `duration` and finish at all-target defeat or the authored rotation endpoint. Admission failures, unresolved energy gates and safety limits SHALL interrupt execution with diagnostics.
 
 #### Scenario: Stop on target defeat under time policy
 - **GIVEN** a scenario with `stop=time` where all targets reach 0 HP before the horizon
@@ -80,10 +80,12 @@ The simulation SHALL support `stop=time` and `stop=victory`. Under `stop=time`, 
 - **WHEN** the relative time horizon is reached
 - **THEN** execution finishes cleanly at the authored relative duration
 
-#### Scenario: Victory policy ignores duration
-- **GIVEN** a scenario with `stop=victory` and an authored `duration=20s`
-- **WHEN** targets remain alive at 20 seconds
-- **THEN** simulation continues beyond 20 seconds until all targets are defeated or limits are exhausted
+#### Scenario: Victory policy completes on rotation end when targets survive
+- **GIVEN** a scenario with `stop=victory` whose finite rotation ends while targets remain alive and an effect is due after the rotation endpoint
+- **WHEN** execution settles through the final action's input window and any final authored wait without hitting a safety limit
+- **THEN** execution finishes cleanly with `execution_completed=true` and `source_exhausted=true`
+- **AND** effects due through the endpoint settle and the later effect remains pending
+- **AND** explicit safety-limit diagnostics remain distinct when the safety ceiling is hit first
 
 #### Scenario: Victory policy allows rotation duration access without declared duration
 - **GIVEN** a scenario with `stop=victory` and no declared `duration`

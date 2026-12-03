@@ -410,7 +410,24 @@ fn cast_support(ctx: &mut CastContext<'_>) -> Result<bool, String> {
 }
 
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if (!accepted(ctx.request) && ctx.damage_effect_id != QTE_PACKET) || ctx.applied_hp_loss == 0 {
+    if ctx.applied_hp_loss == 0 {
+        return Ok(());
+    }
+    if super::skill::is_ai_moon_effect(ctx.damage_effect_id) {
+        let state = ctx.actor.character.iroi_mut()?;
+        if !state.dream_active {
+            let group = ctx
+                .packet_group_id
+                .ok_or("Iroi AI Moon packet has no identity")?;
+            if state.moon_packets.insert(group.into()) {
+                let base = super::skill::packet_moon(ctx.damage_effect_id)?
+                    .ok_or("Iroi AI Moon row missing")?;
+                super::skill::grant_moon(ctx.config, state, base)?;
+            }
+        }
+        return Ok(());
+    }
+    if !accepted(ctx.request) && ctx.damage_effect_id != QTE_PACKET {
         return Ok(());
     }
     if ctx.damage_effect_id == QTE_PACKET && !active_support(ctx.actor, ctx.command_index)? {

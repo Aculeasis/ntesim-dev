@@ -1,14 +1,14 @@
+use super::{MAX_JSON_BYTES, MAX_SOURCE_BYTES, read_bounded, read_bounded_utf8};
 use crate::commands::definition::{CliCommand, completion};
 use crate::reports::*;
 use serde_json::Value;
-use std::fs;
 
 pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, bool)>, String> {
     match cmd {
         CliCommand::BatchScript { source, request } => {
             let request = read_experiment(request)?;
             let report = ntesim_research::trials::source::batch(
-                &fs::read_to_string(source).map_err(|e| e.to_string())?,
+                &read_bounded_utf8(source, MAX_SOURCE_BYTES)?,
                 &request,
             )?;
             let complete = report.complete;
@@ -24,8 +24,8 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
         } => {
             let request = read_experiment(request)?;
             let report = ntesim_research::trials::source::compare(
-                &fs::read_to_string(baseline).map_err(|e| e.to_string())?,
-                &fs::read_to_string(candidate).map_err(|e| e.to_string())?,
+                &read_bounded_utf8(baseline, MAX_SOURCE_BYTES)?,
+                &read_bounded_utf8(candidate, MAX_SOURCE_BYTES)?,
                 &request,
             )?;
             let complete = report.complete;
@@ -42,7 +42,7 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
         } => {
             let response = ntesim_content::simulation::run_source(
                 &ntesim_content::dsl::compiler::SourceRequest {
-                    source: fs::read_to_string(source).map_err(|e| e.to_string())?,
+                    source: read_bounded_utf8(source, MAX_SOURCE_BYTES)?,
                     limits: Default::default(),
                 },
                 &Default::default(),
@@ -58,7 +58,7 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
             .map(Some)
         }
         CliCommand::RunCompiledScript { input } => {
-            let artifact = serde_json::from_slice(&fs::read(input).map_err(|e| e.to_string())?)
+            let artifact = serde_json::from_slice(&read_bounded(input, MAX_JSON_BYTES)?)
                 .map_err(|e| format!("invalid source artifact: {e}"))?;
             let response =
                 ntesim_content::simulation::run_compiled_source(&artifact, &Default::default())?;
@@ -75,7 +75,7 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
         CliCommand::InspectScript { source } => {
             let response = ntesim_content::dsl::inspection::inspect_response(
                 &ntesim_content::dsl::inspection::InspectionRequest {
-                    source: fs::read_to_string(source).map_err(|e| e.to_string())?,
+                    source: read_bounded_utf8(source, MAX_SOURCE_BYTES)?,
                 },
             );
             let valid = response.diagnostics.is_empty();
@@ -88,7 +88,7 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
             source,
             validate_only,
         } => {
-            let source = fs::read_to_string(source).map_err(|e| e.to_string())?;
+            let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;
             let response = ntesim_content::dsl::source::compile_response(
                 &ntesim_content::dsl::compiler::SourceRequest {
                     source,
@@ -105,26 +105,26 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
             Ok(Some((value, valid)))
         }
         CliCommand::RunGameSuite { input } => completion(
-            game_suite_report(&fs::read(input).map_err(|e| e.to_string())?)?,
+            game_suite_report(&read_bounded(input, MAX_JSON_BYTES)?)?,
             &["/execution_completed"],
         )
         .map(Some),
         CliCommand::RunGame { input } => {
-            let report = game_runner_report(&fs::read(input).map_err(|e| e.to_string())?)?;
+            let report = game_runner_report(&read_bounded(input, MAX_JSON_BYTES)?)?;
             let complete = report["success"] == true
                 && report["execution_completed"] == true
                 && report["invariants_passed"] == true;
             Ok(Some((report, complete)))
         }
         CliCommand::RunGameProgram { input } => {
-            let report = game_program_report(&fs::read(input).map_err(|e| e.to_string())?)?;
+            let report = game_program_report(&read_bounded(input, MAX_JSON_BYTES)?)?;
             let complete = report["success"] == true
                 && report["execution_completed"] == true
                 && report["invariants_passed"] == true;
             Ok(Some((report, complete)))
         }
         CliCommand::RunGameBuilt { input } => {
-            let report = game_build_report(&fs::read(input).map_err(|e| e.to_string())?)?;
+            let report = game_build_report(&read_bounded(input, MAX_JSON_BYTES)?)?;
             let complete = report["execution"]["success"] == true
                 && report["execution"]["execution_completed"] == true
                 && report["execution"]["invariants_passed"] == true;
@@ -132,16 +132,16 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
         }
         CliCommand::BatchGame { input, batch } => {
             let report = game_batch_report(
-                &fs::read(input).map_err(|e| e.to_string())?,
-                &fs::read(batch).map_err(|e| e.to_string())?,
+                &read_bounded(input, MAX_JSON_BYTES)?,
+                &read_bounded(batch, MAX_JSON_BYTES)?,
             )?;
             let complete = report["complete"] == true;
             Ok(Some((report, complete)))
         }
         CliCommand::BatchGameBuilt { input, batch } => {
             let report = game_built_batch_report(
-                &fs::read(input).map_err(|e| e.to_string())?,
-                &fs::read(batch).map_err(|e| e.to_string())?,
+                &read_bounded(input, MAX_JSON_BYTES)?,
+                &read_bounded(batch, MAX_JSON_BYTES)?,
             )?;
             let complete = report["complete"] == true;
             Ok(Some((report, complete)))
@@ -151,8 +151,5 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
 }
 
 fn read_experiment(path: &str) -> Result<ntesim_research::trials::source::Request, String> {
-    if fs::metadata(path).map_err(|e| e.to_string())?.len() > 1024 * 1024 {
-        return Err("source experiment request exceeds 1 MiB".into());
-    }
-    serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    serde_json::from_slice(&read_bounded(path, 1024 * 1024)?).map_err(|e| e.to_string())
 }

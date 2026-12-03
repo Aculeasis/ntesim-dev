@@ -316,7 +316,7 @@ Execution policy: The chain loops after stage five. A different admitted ability
 - GA_Mint019_UltraSkill admits GE_Player_Mint_UtraSkill1_Damage_New, then delivers UtraSkill2..6 once each and UtraSkill7 once. At levels1/8/9, impact coefficients are1.326/2.273/2.454, each claw .588/1.008/1.088, slash3.735/6.401/6.913; category Q/Anima metadata stays source-bound. The former Incantation wording in this card was incorrect; the selected frozen damage rows and `DT_Character/1019/ElementData/CharacterElementType` both specify NATURE. Historical receipts are preserved.
 - mint.skill_burst_packets_v1 discloses ordered delivery on target zero: Skill hit 1 at the selected impact time and connected hit 2 .365246s later, so the first hit's Fireflies stack is live for the second; a miss leaves the nominal `.5159236` coordinate and delivers no damage. Burst packets stay ordered at the selected impact time. Native intervals beyond those offsets, AoE, travel and interruptions remain unresolved. See mint-skill-burst-packets.json.
 - Resonance 3 activates at awakening >= 3 and adds +1 level to Melee, Skill, and UltraSkill, selecting native coordinate level + 1 without manual overrides.
-- Existing A2 Re-examination (+40% DMG bonus to Skill), A4 Lunch Break (+12% Crit Chance on single target), A5 First Instinct (+25% Crit DMG for 6s on Skill), A6 Elite Member (+15% DMG on target below 40% HP), and A6 Resonance 6 (+2 cycle energy on Skill) remain preserved as partial kit models.
+- Existing A2 Re-examination (+40% DMG bonus to Skill), A4 Lunch Break (+12% Crit Chance on single target), A5 First Instinct (+25% Crit DMG for 6s on Skill), A6 Elite Member (+15% DMG on target at or below 40% HP; `<= .40`), and A6 Resonance 6 (+2 cycle energy on Skill) remain preserved as partial kit models.
 - Canonical arbitrary awakening selections: Ordinary Effect2/4/5/6 gates use selected identity. Talent resonance_3 and cycle energy resonance_6 use count; other packet/cycle applicability limits remain pending. Existing unsupported owner mechanics remain pending.
 
 ## Continuing energy rotation
@@ -338,7 +338,7 @@ The test asserts that the compiled rotation funds and spends Burst energy throug
 
 ## Implementation boundary
 
-The consumed constant EffectFigure values for A2/A4/A5/A6 live in the owner `parameters.rs`; display rows and unbound source parameters are not runtime data. This migration preserves the existing strict-below-40% model and the modeled resonance energy channel. Rust checks independently cover additive A2 damage, A4 crit, both sides of the A6 HP boundary, and A5's 6s expiry across two continuing casts with deterministic replay. The separate A3 helper check does not establish an automatic reaction producer.
+The consumed constant EffectFigure values for A2/A4/A5/A6 live in the owner `parameters.rs`; display rows and unbound source parameters are not runtime data. Historical notes referenced strict-below-40%; the active runtime model uses inclusive `<= .40` matching the `LessEqual` graph and preserves the modeled resonance energy channel. Rust checks independently cover additive A2 damage, A4 crit, both sides of the A6 HP boundary, and A5's 6s expiry across two continuing casts with deterministic replay. The separate A3 helper check does not establish an automatic reaction producer.
 
 - AirAttack, Evade1/4/5, hold and Critical Riposte remain unimplemented. The ordinary Melee1–Melee8 chain is already modeled above; its native timing/reset policy remains unknown.
 - A1 Task Force Operation and A3 Attendance Bonus are not integrated.

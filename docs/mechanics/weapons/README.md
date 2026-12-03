@@ -15,7 +15,7 @@ The canonical native ID is the stable key; directory names follow a research rec
 | `weapon:fork_elyms` | Echoes on Hold | Executable T1–T5 with independent DEF Ignore and Cosmos penetration windows | [passive](echoes-on-hold/passive.md) |
 | `weapon:fork_GoldRecord` | Voice of the Voyager | T1–T5 continuing Nanally Support/Burst cycles; Cat category exclusions | [passive](gold-record/passive.md) |
 | `weapon:fork_jiaojuan` | Film - MANISH | Executable T1–T5; three native Break/recovery cycles and wearer-only BI | [passive](jiaojuan/passive.md) |
-| `weapon:fork_jingmotingyuan` | Silent Garden | Executable T1–T5 Arc trains/costs/stacks through continuing native Baicang cycles; native packet intervals remain modeled | [passive](jingmotingyuan/passive.md) |
+| `weapon:fork_jingmotingyuan` | Silent Garden | Executable T1–T5 Arc trains/costs/stacks through continuing native Baicang cycles; native packet intervals are not modeled | [passive](jingmotingyuan/passive.md) |
 | `weapon:fork_Kite` | Watch Your Heads! | Executable T1–T5 target Stain/Remora branch; native source getter capture open | [passive](kite/passive.md) |
 | `weapon:fork_koinobori` | A Time Will Come | Executable T1–T5; three-type stats, native shield snapshots and live A4 DEF | [passive](koinobori/passive.md) |
 | `weapon:fork_lingganzhongjiezhe` | Mind Royale | T1–5 continuing Mint cycles: energy/overflow/spending, exact 20s ICD and Break Intensity; native Redirect applicability/timing remain modeled | [passive](mind-royale/passive.md) |

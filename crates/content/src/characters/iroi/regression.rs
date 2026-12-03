@@ -1,7 +1,7 @@
 use crate::HypothesisId;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{
-    ExactFraction,
+    ExactFraction, GameCausalTrigger,
     events::{GameEventData, ScheduledGameEvent},
 };
 use ntesim_core::execution::CausalPriority;
@@ -73,6 +73,12 @@ pub(crate) fn voluntary_regress_all_allies(ctx: &mut CastContext<'_>) -> Result<
         }
         let lamb = lamb_type_for_slot(order);
         state.regressed_allies.insert(ally_idx, lamb);
+        state.regressed_triggers.insert(
+            ally_idx,
+            GameCausalTrigger::Action {
+                command_index: ctx.command_index,
+            },
+        );
 
         let (cd1, cd2) = match lamb {
             LambType::Gun => (1_500_000, 10_000_000),
@@ -116,6 +122,7 @@ pub(crate) fn on_ally_fallen(
     ctx: &mut CallbackContext<'_>,
     iroi_actor_index: usize,
     fallen_actor_index: usize,
+    trigger: GameCausalTrigger,
 ) -> Result<(), String> {
     if fallen_actor_index == iroi_actor_index || !accepted(ctx.request) {
         return Ok(());
@@ -143,6 +150,7 @@ pub(crate) fn on_ally_fallen(
     let lamb = lamb_type_for_slot(order);
 
     state.regressed_allies.insert(fallen_actor_index, lamb);
+    state.regressed_triggers.insert(fallen_actor_index, trigger);
 
     let now = ctx.state.current_time_us;
     let (cd1, cd2) = match lamb {
@@ -241,8 +249,41 @@ pub(crate) fn on_lamb_ai_tick(
         None,
         &ctx.state.execution_model_assumptions,
     )?;
+    let index = crate::characters::resonance::skill_coordinate(
+        &ctx.request.actors[owner],
+        "GA_Oneiroi_Skill",
+    )?;
+    let (atk_rate, _) = crate::simulation::inputs::coefficient(
+        ctx.request,
+        &ctx.request.actors[owner],
+        "GA_Oneiroi_Skill",
+        effect,
+        index,
+    )?;
+    let trigger = state
+        .regressed_triggers
+        .get(&ally_index)
+        .copied()
+        .ok_or("Iroi Regression lamb has no causal trigger")?;
+    let command_key = ctx.state.origins.register(
+        ctx.request,
+        crate::simulation::GameAutonomousEventReceipt {
+            actor_index: owner,
+            active_actor_index: ctx.state.active_actor_index,
+            ability_id: "GA_Oneiroi_Skill".into(),
+            time_us: now,
+            trigger,
+            recipient_healing: None,
+        },
+    )?;
 
     for _ in 0..count {
+        let mut shot_meta = metadata.clone();
+        shot_meta.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
+            owner,
+            &mut ctx.state.actors[owner],
+        )?);
+        let shot_meta = std::sync::Arc::new(shot_meta);
         for target_index in 0..ctx.request.targets.len() {
             if ctx.state.targets[target_index].hp_current == 0 {
                 continue;
@@ -253,31 +294,16 @@ pub(crate) fn on_lamb_ai_tick(
                 priority: CausalPriority::HitDelivery,
                 seq: *ctx.sequence,
                 data: GameEventData::HitDelivery {
-                    command_index: 0,
+                    command_index: command_key,
                     actor_index: owner,
                     target_index,
                     ability_id: "GA_Oneiroi_Skill".into(),
                     damage_effect_id: effect.into(),
-                    atk_rate: ntesim_core::formula::Ratio::one(),
+                    atk_rate,
                     scaling_stat: crate::simulation::NativeScalingStat::BaseAtk,
-                    metadata: std::sync::Arc::new(metadata.clone()),
+                    metadata: std::sync::Arc::clone(&shot_meta),
                 },
             });
-        }
-    }
-
-    if !ctx.state.actors[owner].character.iroi()?.dream_active {
-        let moon_gain = match skill_number {
-            1 => crate::simulation::ExactFraction::new(3, 1)?,
-            2 => crate::simulation::ExactFraction::new(6, 1)?,
-            _ => crate::simulation::ExactFraction::new(0, 1)?,
-        };
-        if !moon_gain.is_zero() {
-            super::skill::grant_moon(
-                &ctx.request.actors[owner],
-                ctx.state.actors[owner].character.iroi_mut()?,
-                moon_gain,
-            )?;
         }
     }
 
@@ -306,6 +332,7 @@ pub(crate) fn on_lamb_ai_tick(
 pub(crate) fn revive_regression(
     request: &crate::simulation::GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
+    queue: &mut crate::simulation::timer_queue::EventQueue,
     iroi_actor_index: usize,
     target_ally_index: usize,
 ) -> Result<bool, String> {
@@ -322,8 +349,17 @@ pub(crate) fn revive_regression(
     iroi.revive_used_in_dream = true;
     iroi.revived_ally = Some(target_ally_index);
     iroi.regressed_allies.remove(&target_ally_index);
+    iroi.regressed_triggers.remove(&target_ally_index);
     iroi.lamb_cooldowns.remove(&(target_ally_index, 1));
     iroi.lamb_cooldowns.remove(&(target_ally_index, 2));
+    queue.retain_raw(|_, event| {
+        !matches!(
+            &event.data,
+            GameEventData::Content(crate::callbacks::ContentEvent::IroiClock(
+                super::clock::Event::LambAi { owner, ally_index, .. }
+            )) if *owner == iroi_actor_index && *ally_index == target_ally_index
+        )
+    });
 
     crate::runtime_api::record_hypothesis_id(
         request,
@@ -352,6 +388,7 @@ pub(crate) fn re_regress_ally(
     ctx: &mut CallbackContext<'_>,
     iroi_actor_index: usize,
     ally_index: usize,
+    trigger: GameCausalTrigger,
 ) -> Result<(), String> {
     let state = ctx.state.actors[iroi_actor_index].character.iroi_mut()?;
     let mut others: Vec<usize> = (0..ctx.request.actors.len())
@@ -364,6 +401,7 @@ pub(crate) fn re_regress_ally(
         .unwrap_or(0);
     let lamb = lamb_type_for_slot(order);
     state.regressed_allies.insert(ally_index, lamb);
+    state.regressed_triggers.insert(ally_index, trigger);
 
     let now = ctx.state.current_time_us;
     let (cd1, cd2) = match lamb {

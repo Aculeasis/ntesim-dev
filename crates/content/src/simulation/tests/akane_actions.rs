@@ -541,3 +541,46 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
     let pp_dmg = find_non_crit(&pjson, "GE_Reaction_3_new_1057_Damage");
     assert_eq!(pp_dmg, ExactFraction::new(12_402, 5).unwrap());
 }
+
+#[test]
+fn akane_overtone_damage_bonus_expires_on_world_pause_boundary() {
+    // Prior Ultimate cinematic pauses shift absolute time vs world_time_us.
+    // Akane Overtone damage modifiers must still expire with the mode itself (20 World seconds).
+    let with_pause = run_script(
+        "options duration=40 iteration=1 crit=fixed;\n\
+         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
+         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         active mint;\n\
+         mint burst; wait(2);\n\
+         akane swap;\n\
+         akane skill[hold=0.3s];\n\
+         wait(26);\n\
+         akane attack;\n",
+    );
+    assert!(
+        with_pause.report.execution_completed,
+        "{:?}",
+        with_pause.diagnostic
+    );
+    let no_mode = run_script(
+        "options duration=30 iteration=1 crit=fixed;\n\
+         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=0;\n\
+         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         active akane;\n\
+         akane attack;\n",
+    );
+    assert!(
+        no_mode.report.execution_completed,
+        "{:?}",
+        no_mode.diagnostic
+    );
+    let last_with_pause = with_pause.report.hit_receipts.last().unwrap();
+    let plain_melee = no_mode.report.hit_receipts.last().unwrap();
+    assert_eq!(
+        last_with_pause.damage_effect_id,
+        "GE_Player_Akane_Melee1_Damage"
+    );
+    assert_eq!(last_with_pause.non_crit_damage, plain_melee.non_crit_damage);
+}

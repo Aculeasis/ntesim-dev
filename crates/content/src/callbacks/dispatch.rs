@@ -72,8 +72,14 @@ fn apply_iroi(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Result<(), 
         ),
         ContentEvent::IroiDreamEnd {
             actor_index,
+            command_index,
             generation,
-        } => crate::characters::iroi::dream::on_dream_end(ctx, actor_index, generation),
+        } => crate::characters::iroi::dream::on_dream_end(
+            ctx,
+            actor_index,
+            command_index,
+            generation,
+        ),
         ContentEvent::IroiBudCopyCheck { bud_id, snapshot } => {
             crate::characters::iroi::bud_copy::on_bud_copy_check(ctx, bud_id, *snapshot)
         }

@@ -8,6 +8,7 @@ pub(crate) struct State {
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) suppression_inputs: std::collections::BTreeSet<(usize, usize)>,
     pub(crate) a3_kill_bonus_deadlines: Vec<u64>,
+    pub(crate) a5_reset_commands: std::collections::BTreeSet<usize>,
     pub(crate) riposte_ready: bool,
 }
 

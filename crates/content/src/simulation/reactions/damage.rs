@@ -12,9 +12,11 @@ pub(crate) struct ReactionSnapshot {
     pub crit_damage: ExactFraction,
 }
 
-/// ExactFraction has no ordering: compare a/b > c/d through u128 products.
-pub(in crate::simulation) fn fraction_greater(left: &ExactFraction, right: &ExactFraction) -> bool {
-    left.numerator * right.denominator > right.numerator * left.denominator
+pub(in crate::simulation) fn fraction_greater(
+    left: &ExactFraction,
+    right: &ExactFraction,
+) -> Result<bool, String> {
+    Ok(left.try_cmp(*right).map_err(String::from)?.is_gt())
 }
 
 pub(crate) fn element_from_key(key: &str) -> Option<ntesim_data::constants::character::Element> {

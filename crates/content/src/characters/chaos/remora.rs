@@ -87,7 +87,7 @@ pub(crate) fn removed(
         {
             continue;
         }
-        // .45 per real second beyond5, capped at3; kept outside coefficient/bonus zones.
+        // .45 per relative combat second beyond 5, capped at 3; kept outside coefficient/bonus zones.
         let bonus = ExactFraction::new(
             u128::from(elapsed.saturating_sub(5_000_000)) * 9,
             20_000_000,

@@ -18,7 +18,8 @@ pub(crate) fn effective_def(
             if !live_def_percent.is_zero() || actor_config.static_stats.def_percent.numerator != 0 {
                 return Err("DEF percent requires a native base-DEF projection".into());
             }
-            ExactFraction::new(actor_config.static_stats.def.into(), 1)?
+            return ExactFraction::new(actor_config.static_stats.def.into(), 1)?
+                .add(buff_stat("def_add")?);
         }
     };
     let static_def_percent = ExactFraction::from_ratio(actor_config.static_stats.def_percent)?;
@@ -180,5 +181,18 @@ mod tests {
                 .contains("base-DEF")
         );
         assert!(scaling_stats(config, NativeScalingStat::Atk, &stats).is_ok());
+
+        // Without native base_def, static_stats.def is already the static total and must not
+        // re-add static def_flat; only live def_add applies.
+        config.static_stats.def = 900;
+        config.static_stats.def_percent = Ratio::zero();
+        config.static_stats.def_flat = Ratio {
+            numerator: 100,
+            denominator: 1,
+        };
+        let mut live_only = stats.clone();
+        live_only.insert("def_percent".into(), Ratio::zero());
+        let resolved_def = effective_def(config, &live_only).unwrap();
+        assert_eq!(resolved_def, ExactFraction::new(911, 1).unwrap());
     }
 }

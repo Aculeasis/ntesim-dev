@@ -58,7 +58,7 @@ function validateIncoming(
       !declared ||
       incomingIndices.has(receipt.event_index) ||
       declared.timestamp_us !== clocks.relativeAt(receipt.time_us) ||
-      declared.actor_index !== receipt.actor_index ||
+      (declared.actor_index !== 'active' && declared.actor_index !== receipt.actor_index) ||
       declared.delivered_damage !== receipt.delivered_damage
     )
       throw new Error('Incoming damage receipt differs from its declared event.');

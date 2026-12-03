@@ -1,20 +1,8 @@
+use super::{MAX_SOURCE_BYTES, read_bounded, read_bounded_utf8};
 use crate::commands::definition::{CliCommand, completion};
 use ntesim_content::simulation::{PreparedSourceScenario, SourceCheckpoint};
 use serde_json::Value;
-use std::{fs::File, io::Read, path::Path};
-
-fn read(path: &str, limit: u64) -> Result<Vec<u8>, String> {
-    let mut bytes = Vec::new();
-    File::open(path)
-        .map_err(|e| format!("{path}: {e}"))?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > limit {
-        return Err(format!("{path} exceeds its input size limit"));
-    }
-    Ok(bytes)
-}
+use std::path::Path;
 
 pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>, String> {
     let CliCommand::RunScript {
@@ -37,9 +25,9 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
         })
         .transpose()?;
     let checkpoint: Option<SourceCheckpoint> = resume
-        .map(|path| serde_json::from_slice(&read(path, 4096)?).map_err(|e| e.to_string()))
+        .map(|path| serde_json::from_slice(&read_bounded(path, 4096)?).map_err(|e| e.to_string()))
         .transpose()?;
-    let source = String::from_utf8(read(source, 4 * 1024 * 1024)?).map_err(|e| e.to_string())?;
+    let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;
     let program = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
         .map_err(|diagnostics| serde_json::to_string(&diagnostics).unwrap_or_default())?;
     let start = checkpoint

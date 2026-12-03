@@ -1503,6 +1503,21 @@ fn sakiri_a5_reset_triggers_from_air_skill_swallow() {
         .collect();
     assert_eq!(a5_events.len(), 1);
     assert_eq!(report["final_actor_states"][0]["energy"], 100);
+
+    // Multi-target airborne Skill must only trigger A5 reset once per Skill cast.
+    let mut multi = req;
+    let mut target2 = multi.targets[0].clone();
+    target2.target_index = 1;
+    multi.targets.push(target2);
+    let multi_report = run_game_scenario(&multi, &limits).unwrap();
+    assert_eq!(multi_report["execution_completed"], true);
+    let multi_a5: Vec<_> = multi_report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["event_kind"] == "sakiri_a5_reset")
+        .collect();
+    assert_eq!(multi_a5.len(), 1);
 }
 
 #[test]

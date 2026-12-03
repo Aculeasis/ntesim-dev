@@ -179,6 +179,13 @@ pub fn run(
             Some("declared trial boundary reached; resume with the checkpoint".into());
     }
     let candidates = summarize(&request, &checkpoint)?;
+    if candidates
+        .iter()
+        .any(|candidate| candidate.eligible && candidate.mean_score.is_none())
+        && halt_diagnostic.is_none()
+    {
+        halt_diagnostic = Some("exact candidate mean exceeded u128 rational representation".into());
+    }
     let ranking = rank(&request, &candidates)?;
     let best_candidate_ids = if let Some(best) = ranking.first() {
         ranking
@@ -189,7 +196,10 @@ pub fn run(
     } else {
         Vec::new()
     };
-    let success = complete && candidates.iter().all(|candidate| candidate.eligible);
+    let success = complete
+        && candidates
+            .iter()
+            .all(|candidate| candidate.eligible && candidate.mean_score.is_some());
     checkpoint.seal()?;
     Ok(SearchReport {
         input_sha256, engine_version: ENGINE_VERSION.into(), engine_source_sha256: ENGINE_SOURCE_SHA256.into(),
@@ -210,7 +220,7 @@ fn summarize(
         let rows = &checkpoint.runs[start..end];
         let eligible = rows.len() == seeds && rows.iter().all(|row| row.eligible);
         let mean_score = if eligible {
-            let mut sum = ExactFraction::new(0, 1)?;
+            let mut sum = Some(ExactFraction::new(0, 1)?);
             for row in rows {
                 let execution = row
                     .execution
@@ -220,9 +230,10 @@ fn summarize(
                     Metric::MeanDamage => execution.report.total_damage_exact,
                     Metric::MeanDps => dps(execution)?,
                 };
-                sum = sum.add(score)?;
+                sum = sum.and_then(|acc| acc.add(score).ok());
             }
-            Some(sum.div(ExactFraction::new(seeds as u128, 1)?)?)
+            let count = ExactFraction::new(seeds as u128, 1)?;
+            sum.and_then(|acc| acc.div(count).ok())
         } else {
             None
         };

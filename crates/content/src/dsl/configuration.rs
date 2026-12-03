@@ -45,6 +45,7 @@ pub struct CompiledConfiguration {
 
 pub type SeededIncoming = (
     Vec<GameActorDamageEvent>,
+    Vec<SourceLocation>,
     BTreeMap<usize, usize>,
     BTreeMap<usize, GameIncomingDamageBasis>,
 );
@@ -73,18 +74,24 @@ impl CompiledConfiguration {
             max_events,
         )?;
         let mut all = Vec::new();
-        for (event, _) in sampled {
-            all.push((event, None, None));
+        for (event, loc) in sampled {
+            all.push((event, loc, None, None));
         }
         for inc in &self.authored_incoming {
-            all.push((inc.event.clone(), inc.source_target, inc.basis));
+            all.push((
+                inc.event.clone(),
+                inc.loc.clone(),
+                inc.source_target,
+                inc.basis,
+            ));
         }
-        all.sort_by_key(|(event, _, _)| event.timestamp_us);
+        all.sort_by_key(|(event, _, _, _)| event.timestamp_us);
 
         let mut events = Vec::with_capacity(all.len());
+        let mut locations = Vec::with_capacity(all.len());
         let mut sources = BTreeMap::new();
         let mut bases = BTreeMap::new();
-        for (i, (event, source_target, basis)) in all.into_iter().enumerate() {
+        for (i, (event, loc, source_target, basis)) in all.into_iter().enumerate() {
             if let Some(target) = source_target {
                 sources.insert(i, target);
             }
@@ -92,8 +99,9 @@ impl CompiledConfiguration {
                 bases.insert(i, b);
             }
             events.push(event);
+            locations.push(loc);
         }
-        Ok((events, sources, bases))
+        Ok((events, locations, sources, bases))
     }
 }
 

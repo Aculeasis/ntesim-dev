@@ -186,15 +186,10 @@ impl EventQueue {
         });
         cancelled
     }
-    fn domain(&self, event: &GameEventData) -> ClockDomain {
-        if matches!(event, GameEventData::ReactionPistil(_)) {
-            return ClockDomain::AutonomousActivity {
-                advance_during_active_stop: self.bud_stop_exception,
-            };
-        }
+    fn hotori_mode_key(event: &GameEventData) -> Option<(usize, u64)> {
         use crate::callbacks::ContentEvent;
         use crate::characters::hotori::{katana, timepiece};
-        let mode = match event {
+        match event {
             GameEventData::Content(ContentEvent::HotoriTimepiece(
                 timepiece::Event::ModeEntry { owner, generation }
                 | timepiece::Event::ModeDeadline { owner, generation }
@@ -215,8 +210,17 @@ impl EventQueue {
                 },
             )) => Some((*owner, *mode_generation)),
             _ => None,
-        };
-        if let Some(context) = mode.and_then(|mode| self.mode_contexts.get(&mode)) {
+        }
+    }
+    fn domain(&self, event: &GameEventData) -> ClockDomain {
+        if matches!(event, GameEventData::ReactionPistil(_)) {
+            return ClockDomain::AutonomousActivity {
+                advance_during_active_stop: self.bud_stop_exception,
+            };
+        }
+        if let Some(context) =
+            Self::hotori_mode_key(event).and_then(|mode| self.mode_contexts.get(&mode))
+        {
             return ClockDomain::Action {
                 context: *context,
                 advance_during_active_stop: true,
@@ -242,14 +246,18 @@ impl EventQueue {
         generation: u64,
         context: ntesim_core::kernel::timing::PauseOwner,
     ) {
-        self.mode_contexts
-            .insert((context.owner, generation), context);
+        let target = (context.owner, generation);
+        self.mode_contexts.insert(target, context);
         // Mode setup schedules its finite callbacks before admission commits.
         let events = self.drain().collect::<Vec<_>>();
         for event in events {
-            let domain = self.domain(&event.data);
-            self.detached_domains.remove(&event.seq);
-            self.push_on(domain, event);
+            if Self::hotori_mode_key(&event.data) == Some(target) {
+                self.detached_domains.remove(&event.seq);
+                let domain = self.domain(&event.data);
+                self.push_on(domain, event);
+            } else {
+                self.push(event);
+            }
         }
     }
     pub(crate) fn push_on(&mut self, mut domain: ClockDomain, mut event: ScheduledGameEvent) {
@@ -565,5 +573,72 @@ impl From<Vec<ScheduledGameEvent>> for EventQueue {
         let mut queue = Self::new();
         queue.extend(events);
         queue
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::callbacks::ContentEvent;
+    use ntesim_core::execution::CausalPriority;
+    use ntesim_core::kernel::timing::{PauseOwner, RuntimeModeClock};
+
+    #[test]
+    fn bind_mode_preserves_explicit_action_domains_of_other_events() {
+        let mut queue = EventQueue::new();
+        let adler_action = ClockDomain::Action {
+            context: PauseOwner {
+                owner: 1,
+                generation: 0,
+            },
+            advance_during_active_stop: false,
+        };
+        queue.push_on(
+            adler_action,
+            ScheduledGameEvent {
+                time_us: 2_000_000,
+                priority: CausalPriority::ProcCallback,
+                seq: 1,
+                data: GameEventData::Content(ContentEvent::AdlerA1KarmaGrant { actor_index: 1 }),
+            },
+        );
+        queue.push(ScheduledGameEvent {
+            time_us: 3_000_000,
+            priority: CausalPriority::ProcCallback,
+            seq: 2,
+            data: GameEventData::Content(ContentEvent::HotoriTimepiece(
+                crate::characters::hotori::timepiece::Event::ModeDeadline {
+                    owner: 0,
+                    generation: 1,
+                },
+            )),
+        });
+
+        let hotori_ctx = PauseOwner {
+            owner: 0,
+            generation: 5,
+        };
+        queue.allow_active_stop(hotori_ctx);
+        queue.bind_mode(1, hotori_ctx);
+
+        let mut clock = RuntimeModeClock::default();
+        clock
+            .start_pause(
+                hotori_ctx,
+                ntesim_core::kernel::timing::ModePauseKind::ActiveStop,
+                0,
+            )
+            .unwrap();
+        queue.sync(&clock).unwrap();
+        // Adler's Action-clock event remains frozen on its Action domain and is not popped during Hotori's stop;
+        // Hotori's mode deadline advances during active stop.
+        let popped = queue.pop().unwrap();
+        assert_eq!(popped.seq, 2);
+        assert!(queue.peek().is_none());
+        clock.end_pause(hotori_ctx, 5_000_000).unwrap();
+        queue.sync(&clock).unwrap();
+        let adler = queue.pop().unwrap();
+        assert_eq!(adler.seq, 1);
+        assert_eq!(adler.time_us, 7_000_000);
     }
 }

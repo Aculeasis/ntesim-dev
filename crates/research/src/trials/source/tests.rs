@@ -156,6 +156,45 @@ fn comparisons_pair_exact_signed_deltas_and_reject_context_changes() {
 }
 
 #[test]
+fn comparisons_retain_completed_runs_when_exact_mean_delta_overflows() {
+    let scenario = |wait, scale| {
+        format!(
+            "options stop=victory crit=fixed;
+            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            mint add stats hp=50000 atk=1000;
+            target hp=1 def=0 resist%=0; active mint;
+            hurt every interval=1s amount=1,100;
+            wait(2.1s); wait({wait}s + .mint.hp * {scale}us); mint attack;"
+        )
+    };
+    let request = Request {
+        seeds: vec![41, 42, 43],
+        max_events_per_run: 10_000,
+        max_total_events: 100_000,
+        max_receipt_bytes: 64 * 1024 * 1024,
+        ..request()
+    };
+    let report = compare(&scenario(99, 199), &scenario(111, 237), &request).unwrap();
+    assert!(!report.complete);
+    assert!(report.baseline.complete && report.candidate.complete);
+    assert!(report.baseline.mean_dps.is_some() && report.candidate.mean_dps.is_some());
+    assert_eq!(report.pairs.len(), request.seeds.len());
+    assert!(
+        report
+            .pairs
+            .iter()
+            .all(|pair| pair.eligible && pair.dps_delta.is_some())
+    );
+    assert!(report.mean_damage_delta.is_some() && report.mean_dps_delta.is_none());
+    assert!(
+        report
+            .halt_diagnostic
+            .unwrap()
+            .contains("exact comparison delta")
+    );
+}
+
+#[test]
 fn comparisons_bind_authored_incoming_laws_even_when_the_initial_samples_match() {
     let script = source("mint attack;").replace(
         "active mint;",

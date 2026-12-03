@@ -73,21 +73,65 @@ impl Collector {
     }
 
     pub fn add_observation(&mut self, row: Observation) -> Result<(), String> {
-        let seed = row.sample.seed;
-        if self.rows.len() as u64 >= self.requested || !self.accepts_seed(seed) {
+        self.add_observations(vec![row])
+    }
+
+    pub fn add_observations(&mut self, rows: Vec<Observation>) -> Result<(), String> {
+        let Some(first) = rows.first() else {
+            return Ok(());
+        };
+        let remaining = self.requested.saturating_sub(self.rows.len() as u64);
+        if rows.len() as u64 > remaining {
             return Err("observation seed mismatch or limit reached".into());
         }
-        if !self.rows.is_empty() && row.quality != self.quality {
-            return Err("trial quality differs from the first execution".into());
+        let expected_quality = if self.rows.is_empty() {
+            first.quality.clone()
+        } else {
+            self.quality.clone()
+        };
+        let mut chunk_seeds = HashSet::with_capacity(rows.len());
+        let mut target_us = (self.bucket_seconds * 1e6) as u64;
+        for row in &rows {
+            let seed = row.sample.seed;
+            if !self.accepts_seed(seed) || !chunk_seeds.insert(seed) {
+                return Err("observation seed mismatch or limit reached".into());
+            }
+            if row.quality != expected_quality {
+                return Err("trial quality differs from the first execution".into());
+            }
+            self.validate_observation(row)?;
+            target_us = target_us.max(row.bucket_us);
         }
-        let quality = row.quality.clone();
-        self.align_observation(row)?;
-        self.seen.insert(seed);
-        self.quality = quality;
+        let current_us = (self.bucket_seconds * 1e6) as u64;
+        if target_us > current_us {
+            for previous in &mut self.rows {
+                Self::coarsen_observation(previous, target_us);
+            }
+            self.bins_count = (self.bins_count as u64).div_ceil(target_us / current_us) as usize;
+        }
+        for mut row in rows {
+            Self::coarsen_observation(&mut row, target_us);
+            self.bins_count = self.bins_count.max(row.bins.len());
+            self.seen.insert(row.sample.seed);
+            self.rows.push(row);
+        }
+        self.bucket_seconds = target_us as f64 / 1e6;
+        self.quality = expected_quality;
         Ok(())
     }
 
-    fn align_observation(&mut self, mut row: Observation) -> Result<(), String> {
+    fn coarsen_observation(row: &mut Observation, target_us: u64) {
+        while row.bucket_us < target_us {
+            let count = row.bins.len().div_ceil(2);
+            for i in 0..count {
+                row.bins[i] = row.bins[2 * i] + row.bins.get(2 * i + 1).copied().unwrap_or(0);
+            }
+            row.bins.truncate(count);
+            row.bucket_us *= 2;
+        }
+    }
+
+    fn validate_observation(&self, row: &Observation) -> Result<(), String> {
         let total = row
             .bins
             .iter()
@@ -158,29 +202,51 @@ impl Collector {
         {
             return Err("invalid compact clock observation or absolute bucket grid".into());
         }
-        let current_us = (self.bucket_seconds * 1e6) as u64;
-        let target_us = row.bucket_us.max(current_us);
-        // Checked nonnegative full sums above bound every coarsened/prefix sum.
-        fn coarsen(row: &mut Observation, target_us: u64) {
-            while row.bucket_us < target_us {
-                let count = row.bins.len().div_ceil(2);
-                for i in 0..count {
-                    row.bins[i] = row.bins[2 * i] + row.bins.get(2 * i + 1).copied().unwrap_or(0);
+        let nonneg_finite = |value: f64| value.is_finite() && value >= 0.;
+        if row.actors.len() != self.request.actors.len()
+            || row.actions.len() != self.request.actors.len()
+            || row.targets.len() != self.request.targets.len()
+        {
+            return Err("observation actor, action, or target count mismatch".into());
+        }
+        for actor in &row.actors {
+            for key in ["damage", "hits", "energy", "granted", "effective"] {
+                if !actor.get(key).copied().is_some_and(nonneg_finite) {
+                    return Err("observation actor metrics are incomplete or invalid".into());
                 }
-                row.bins.truncate(count);
-                row.bucket_us *= 2;
             }
         }
-        if target_us > current_us {
-            for previous in &mut self.rows {
-                coarsen(previous, target_us);
-            }
-            self.bins_count = (self.bins_count as u64).div_ceil(target_us / current_us) as usize;
+        if row
+            .actions
+            .iter()
+            .flat_map(|map| map.values().copied())
+            .any(|v| !nonneg_finite(v))
+        {
+            return Err("observation action metrics contain invalid values".into());
         }
-        coarsen(&mut row, target_us);
-        self.bucket_seconds = target_us as f64 / 1e6;
-        self.bins_count = self.bins_count.max(row.bins.len());
-        self.rows.push(row);
+        for key in [
+            "gross_healing",
+            "healing",
+            "excess_healing",
+            "shield_absorbed",
+        ] {
+            if !row.support.get(key).copied().is_some_and(nonneg_finite) {
+                return Err("observation support metrics are incomplete or invalid".into());
+            }
+        }
+        if row.targets.iter().copied().any(|v| !nonneg_finite(v))
+            || row.sources.iter().any(|(&(actor, _, _), &(dmg, hits))| {
+                actor >= self.request.actors.len() || !nonneg_finite(dmg) || !nonneg_finite(hits)
+            })
+            || row.energy.iter().any(|(&(actor, _, _), &(en, eff, ov))| {
+                actor >= self.request.actors.len()
+                    || !nonneg_finite(en)
+                    || !nonneg_finite(eff)
+                    || !nonneg_finite(ov)
+            })
+        {
+            return Err("observation target, source, or energy metrics are invalid".into());
+        }
         Ok(())
     }
 

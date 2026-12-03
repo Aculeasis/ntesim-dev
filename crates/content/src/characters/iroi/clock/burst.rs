@@ -2,7 +2,7 @@
 use super::*;
 use crate::callbacks::ContentEvent;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
-pub(super) const ABILITY: &str = "GA_Oneiroi_UltraSkill";
+pub(in crate::characters::iroi) const ABILITY: &str = "GA_Oneiroi_UltraSkill";
 pub(super) const RELEASE: u64 = 4_004_747;
 #[derive(Clone, Debug)]
 pub(crate) struct Dream {
@@ -76,6 +76,7 @@ pub(super) fn project(
             | GameEventData::Content(ContentEvent::IroiDreamEnd {
                 actor_index,
                 generation: g,
+                ..
             })
             | GameEventData::Content(ContentEvent::IroiDreamTick {
                 actor_index,

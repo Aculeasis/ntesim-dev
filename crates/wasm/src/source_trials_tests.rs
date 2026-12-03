@@ -364,4 +364,55 @@ fn binary_chunk_and_program_key_match_json_aggregation_parity() {
     assert!(mid["data"].is_null());
     let final_resp = feed_bin(obs_bin1, 12.5, true);
     assert_eq!(final_resp["data"], expected_agg);
+
+    // API-01: stateless chunk validates zero, oversized, and out-of-range counts before allocation.
+    for bad in [
+        json!({"program_key": "run-key-1", "start_offset": 0, "count": 0}),
+        json!({"program_key": "run-key-1", "start_offset": 0, "count": 51}),
+        json!({"program_key": "run-key-1", "start_offset": 2, "count": 2}),
+    ] {
+        assert!(call("run_source_chunk", bad).is_err());
+    }
+
+    // RES-02 & API-02: invalid chunk observations are rejected before mutating Collector state.
+    let artifact_retry = compiled("mint attack; wait(0.5);");
+    let valid_chunk = call(
+        "run_source_chunk",
+        json!({"compiled": artifact_retry.clone(), "start_offset": 0, "count": 2}),
+    )
+    .unwrap();
+    let mut bad_row = valid_chunk["observations"][1].clone();
+    bad_row["actors"].as_array_mut().unwrap().clear();
+    call("start_source_trials", artifact_retry).unwrap();
+    assert!(
+        call(
+            "add_source_observations",
+            json!({
+                "observations": [valid_chunk["observations"][0].clone(), bad_row],
+                "elapsed_ms": 5.0,
+                "snapshot": false,
+            })
+        )
+        .is_err()
+    );
+    let snapshot_error = call(
+        "add_source_observations",
+        json!({
+            "observations": valid_chunk["observations"],
+            "elapsed_ms": -1.0,
+            "snapshot": true,
+        }),
+    )
+    .unwrap_err();
+    assert!(snapshot_error.contains("finite elapsed time"));
+
+    let retry_ok = call(
+        "add_source_observations",
+        json!({
+            "observations": valid_chunk["observations"],
+            "elapsed_ms": 5.0,
+            "snapshot": true,
+        }),
+    );
+    assert_eq!(retry_ok.unwrap()["completed"], 2);
 }

@@ -533,6 +533,7 @@ impl PreparedSourceScenario {
                 request: trial.request,
                 report,
                 action_locations: trial.locations,
+                incoming_damage_locations: trial.incoming_locations,
                 occurrences: trial.occurrences,
                 diagnostic: trial.diagnostic,
                 failure_context,
@@ -560,8 +561,8 @@ impl PreparedSourceScenario {
         }
         let mut request = self.request.clone();
         request.seed = seed;
-        if seed != self.request.seed && self.config.has_stochastic_hurt() {
-            let (events, sources, bases) = self
+        let incoming_locations = if seed != self.request.seed && self.config.has_stochastic_hurt() {
+            let (events, locations, sources, bases) = self
                 .config
                 .sample_incoming_for_seed(seed, self.limits.max_events)
                 .map_err(|diagnostic| {
@@ -573,7 +574,14 @@ impl PreparedSourceScenario {
             request.incoming_damage_events = events;
             request.incoming_dummy_sources = sources;
             request.incoming_damage_basis = bases;
-        }
+            locations
+        } else {
+            self.config
+                .incoming_damage
+                .iter()
+                .map(|(_, loc)| loc.clone())
+                .collect()
+        };
         let (mut execution, lifecycle) =
             PreparedExecution::new_with_timeline_option(&request, seed, &[], &[], record_timeline)?;
         execution.state.damage_bonuses = Some(self.damage_bonuses.clone());
@@ -585,6 +593,7 @@ impl PreparedSourceScenario {
             packets: Vec::new(),
             talents: Vec::new(),
             locations: Vec::new(),
+            incoming_locations,
             replay_actions: Vec::new(),
             occurrences: Vec::new(),
             diagnostic: None,
@@ -649,6 +658,7 @@ struct Trial<'a> {
     replay_actions: Vec<GameActionCommand>,
     talents: Vec<serde_json::Value>,
     locations: Vec<SourceLocation>,
+    incoming_locations: Vec<SourceLocation>,
     occurrences: Vec<SourceOccurrence>,
     diagnostic: Option<Diagnostic>,
     failure_code: DiagnosticCode,

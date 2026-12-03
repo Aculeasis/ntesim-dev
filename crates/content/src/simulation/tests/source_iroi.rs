@@ -1,4 +1,6 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::{
+    GameActionCommand, GameCausalTrigger, PreparedSourceScenario, SourceScenarioReport,
+};
 
 fn run(source: &str) -> SourceScenarioReport {
     let prepared =
@@ -187,18 +189,111 @@ fn source_iroi_ivory_revival_on_switch_in_ivory_dream() {
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi;
-        iroi skill[hold=400ms]; wait(1);
-        iroi burst; wait(4.5);
-        zero swap; wait(2);";
+        iroi skill[hold=400ms]; wait(1); iroi burst;
+        wait_until(17.6); zero swap; wait(12);";
     let result = run(script);
     completed(&result);
 
-    let value = serde_json::to_value(&result.report).unwrap();
-    // Active actor switched to Zero during Ivory Dream
-    let trace = value["trace"].as_array().unwrap();
-    assert!(
-        trace
-            .iter()
-            .any(|e| e["event_kind"] == "switch_actor" && e["active_actor"] == 1)
+    let revival = result
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "switch_actor" && event.active_actor == 1)
+        .unwrap();
+
+    let (burst_index, _) = result
+        .request
+        .actions
+        .iter()
+        .enumerate()
+        .find(|(_, action)| {
+            matches!(action, GameActionCommand::InvokeAbility { ability_id, .. }
+                if ability_id == "GA_Oneiroi_UltraSkill")
+        })
+        .unwrap();
+    let (end_index, end) = result
+        .report
+        .autonomous_events
+        .iter()
+        .enumerate()
+        .find(|(_, event)| {
+            event.ability_id == "GA_Oneiroi_UltraSkill"
+                && event.time_us > revival.time_us
+                && event.trigger
+                    == (GameCausalTrigger::Action {
+                        command_index: burst_index,
+                    })
+        })
+        .unwrap();
+    let first_post_dream_hit = result
+        .report
+        .hit_receipts
+        .iter()
+        .find(|hit| hit.time_us >= end.time_us && hit.damage_effect_id.contains("GunAI"))
+        .unwrap();
+    // The old timer would reach the restored ally before this new 1.5-second cooldown.
+    assert_eq!(
+        first_post_dream_hit.damage_effect_id,
+        "GE_Player_Oneiroi_GunAI_Skill1_Damage"
+    );
+    assert_eq!(first_post_dream_hit.time_us, end.time_us + 1_500_000);
+    let lamb =
+        &result.report.autonomous_events[first_post_dream_hit.autonomous_event_index.unwrap()];
+    assert_eq!(
+        lamb.trigger,
+        GameCausalTrigger::OwnerDeadline {
+            autonomous_event_index: end_index,
+        }
+    );
+}
+
+#[test]
+fn source_iroi_regression_lamb_ai_and_qte_use_skill_talent_and_single_moon() {
+    // At talent=8, GunAI_Skill1 coefficient is 0.951 (not 1.0) and grants 3 Moon once per shot.
+    // Sheep Support QTE Guang/Zhou coefficient is 3.428 (not 1.0) and grants 5 Moon once.
+    let script = "options duration=2.5 crit=fixed seed=42;
+        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0;
+        active iroi;
+        iroi skill[hold=400ms]; wait(1); zero swap; wait(0.8);
+        if .iroi.res.moon!=8 {let assertion_failure=1/0;}";
+    let result = run(script);
+    completed(&result);
+
+    let gun1: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|h| h.damage_effect_id == "GE_Player_Oneiroi_GunAI_Skill1_Damage")
+        .collect();
+    assert_eq!(gun1.len(), 2); // 1 shot across 2 living dummies
+    assert_eq!(
+        gun1[0].scaling_rate,
+        ntesim_core::formula::Ratio {
+            numerator: 951,
+            denominator: 1000
+        }
+    );
+    assert!(gun1[0].autonomous_event_index.is_some());
+    assert!(gun1[0].command_index.is_none());
+
+    let qte: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|h| {
+            h.damage_effect_id.contains("AI_QTE_Guang_Damage")
+                || h.damage_effect_id.contains("AI_QTE_Zhou_Damage")
+        })
+        .collect();
+    assert_eq!(qte.len(), 2); // 1 sheep QTE across 2 living dummies
+    assert_eq!(
+        qte[0].scaling_rate,
+        ntesim_core::formula::Ratio {
+            numerator: 857,
+            denominator: 250
+        } // 3.428
     );
 }

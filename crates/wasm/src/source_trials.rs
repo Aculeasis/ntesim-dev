@@ -423,16 +423,23 @@ fn execute_chunk_from_json(payload: &[u8]) -> Result<ChunkResponse, String> {
     let input: ChunkRequest = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
     let program =
         get_or_prepare_source_scenario(input.compiled.as_ref(), input.program_key.as_deref())?;
+    let total = program.export().trials;
+    if input.count == 0
+        || input.count > 50
+        || input
+            .start_offset
+            .checked_add(u64::from(input.count))
+            .is_none_or(|end| end > total)
+    {
+        return Err("invalid source chunk offset or count".into());
+    }
     let mut first_execution = None;
     let mut failure = None;
     let mut samples = Vec::with_capacity(input.count as usize);
     let mut observations = Vec::with_capacity(input.count as usize);
 
     for i in 0..input.count {
-        let offset = input
-            .start_offset
-            .checked_add(u64::from(i))
-            .ok_or("trial offset overflow")?;
+        let offset = input.start_offset + u64::from(i);
         let row = match execute_trial(&program, offset)? {
             ObservedTrial::Sample(execution) => {
                 let row = observe(program.request(), &execution.report, true)?;
@@ -483,9 +490,10 @@ fn apply_observations(
     SESSION.with(|session| {
         let mut session = session.borrow_mut();
         let session = session.as_mut().ok_or("no prepared source trials")?;
-        for row in observations {
-            session.collector.add_observation(row)?;
+        if snapshot && (!elapsed_ms.is_finite() || elapsed_ms < 0.) {
+            return Err("snapshot requires completed observations and finite elapsed time".into());
         }
+        session.collector.add_observations(observations)?;
         if snapshot {
             Ok(Some(session.collector.snapshot(elapsed_ms)?))
         } else {

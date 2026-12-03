@@ -97,6 +97,7 @@ fn source_clock_victory_exhaustion_cuts_off_periodic_damage_after_final_swap() {
         .run(42)
         .unwrap();
         assert!(result.report.success && result.report.execution_completed);
+        assert!(result.request.source_exhausted);
         assert_eq!(result.report.absolute_elapsed_us, elapsed_us);
         assert_eq!(
             result.occurrences.last().unwrap().completed_us,
@@ -119,7 +120,7 @@ fn source_clock_victory_horizon_leaves_unfinished_inputs_and_effects_incomplete(
         assert!(result.report.success && !result.report.execution_completed);
         assert_eq!(result.report.absolute_elapsed_us, 3_600_000_000);
         assert!(result.report.halt_diagnostic.as_ref().unwrap().contains(
-            "combat-time limit of 3600 seconds reached before all targets were defeated"
+            "absolute safety limit of 3600 seconds reached before all targets were defeated"
         ));
         assert_eq!(
             result.diagnostic.as_ref().unwrap().code,
@@ -140,7 +141,7 @@ fn source_clock_victory_horizon_leaves_unfinished_inputs_and_effects_incomplete(
             .halt_diagnostic
             .as_ref()
             .unwrap()
-            .contains("combat-time limit of 1.000001 seconds reached")
+            .contains("absolute safety limit of 1.000001 seconds reached")
     );
     assert_native_replay(&result);
 }

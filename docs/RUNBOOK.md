@@ -103,6 +103,9 @@ returns exact candidate-minus-baseline damage and real-duration DPS deltas.
 Signed fractions use decimal strings; means require every requested run to
 qualify. Unknown model assumptions, failed admissions, event/work limits and
 failed victory horizons retain their receipts and never contribute a mean.
+If the exact comparison deltas exceed the rational representation, the report
+retains both series and the available deltas, sets `complete=false`, and gives a
+`halt_diagnostic`.
 The combined comparison event/receipt budget covers both arms. An experiment
 cannot start another trial without reserving its per-run event allowance.
 Seed variation is sampling within the declared model, not model uncertainty.

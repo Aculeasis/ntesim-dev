@@ -337,6 +337,7 @@ pub(crate) enum ContentEvent {
     },
     IroiDreamEnd {
         actor_index: usize,
+        command_index: usize,
         generation: u64,
     },
     IroiBudCopyCheck {

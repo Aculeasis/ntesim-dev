@@ -20,10 +20,10 @@ pub(super) fn victory_source_end(request: &GameScenarioRequest) -> Option<u64> {
     Some(last_command.max(last_context))
 }
 
-pub(super) fn victory_time_limit(relative_duration_us: u64) -> String {
+pub(super) fn victory_time_limit(absolute_limit_us: u64) -> String {
     format!(
-        "VICTORY_NOT_REACHED: combat-time limit of {} seconds reached before all targets were defeated.",
-        combat_seconds(relative_duration_us)
+        "VICTORY_NOT_REACHED: absolute safety limit of {} seconds reached before all targets were defeated.",
+        combat_seconds(absolute_limit_us)
     )
 }
 
@@ -151,7 +151,7 @@ impl PreparedExecution {
                     victory_time_limit(request.absolute_limit_us)
                 } else {
                     format!(
-                        "VICTORY_NOT_REACHED: rotation and pending effects ended before all targets were defeated (combat-time limit: {} seconds).",
+                        "VICTORY_NOT_REACHED: rotation and pending effects ended before all targets were defeated (absolute safety limit: {} seconds).",
                         combat_seconds(request.absolute_limit_us)
                     )
                 }

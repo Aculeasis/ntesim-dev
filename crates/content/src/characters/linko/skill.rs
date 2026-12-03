@@ -426,7 +426,11 @@ pub(crate) fn on_sync(
         .enumerate()
         .filter(|&(ally, actor)| ally != owner && actor.hp > 0)
         .count();
-    let selected = selected.filter(|&ally| ctx.state.actors[ally].hp > 0);
+    let selected = if from_skill {
+        selected.filter(|&ally| ctx.state.actors[ally].hp > 0)
+    } else {
+        selected
+    };
     if from_skill {
         let release = ctx.state.current_time_us + skill_release(selected);
         ctx.state.actors[owner].locked_until_us =
@@ -464,8 +468,6 @@ pub(crate) fn on_sync(
         {
             state.skill_sync_damage_milli += 500;
         }
-    } else if selected.is_none() {
-        return Ok(());
     }
     if ctx.state.targets[target].hp_current == 0 {
         return Ok(());

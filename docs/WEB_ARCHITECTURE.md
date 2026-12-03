@@ -102,6 +102,6 @@ The pinned gcsim v2.47.2 tree (`caf738dc807a646e2eee7e7b572f225dd6deb510`) was r
 
 ## Verification boundaries
 
-The DPS timeline covers the full declared horizon with positive-width intervals. Runs longer than 240 seconds use 240 bins; shorter runs use one-second bins with a final partial interval where needed. Bucket arithmetic must not add a zero-width trailing bin or divide by zero during collection.
+The DPS timeline spans up to the maximum completed sample absolute duration with positive-width intervals (at least 1 second per bin, doubling bin width by powers of two so runs beyond 240 seconds use at most 240 bins). Short runs use one-second bins with a final partial interval where needed. Bucket arithmetic must not add a zero-width trailing bin or divide by zero during collection.
 
 Regression suites exercise readable partial S1–S5 scripts and structured engine fixtures, actual fixed/random WASM reports, streaming/Stop/retry, source-preserving option edits, packet critical policies, empirical quantiles, energy conservation, replay ownership/rewinds, React escaping, original SVG icons, persistence and generated offline inventory. Results retain the actual native quality/strict/game-DPS flags. Scheduled partial fixtures retain their incomplete flags; successful source executions disclose their bounded model hypotheses. These checks establish interface compatibility, not validated game DPS, complete adapters or legal build compilation.

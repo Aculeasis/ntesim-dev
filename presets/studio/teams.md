@@ -28,11 +28,9 @@ reaction readiness and the ensuing owner recovery.
 
 ## Fifteen useful lines
 
-The [original comparison contract](https://github.com/Aculeasis/ntesim-dev/blob/c1fcb41119b963dec26cf6aac68e6acce1f35281/docs/ACCEPTANCE_DELIVERABLES_CONTRACT.md#L30)
-specifies fifteen useful substat lines **per character**, across the whole
-console. The [Mint reference](../../docs/mechanics/characters/mint/build-candidate-context.md)
+The historical comparison convention specifies fifteen useful substat lines **per character**, across the whole console. The [Mint reference](../../docs/mechanics/characters/mint/build-candidate-context.md)
 retains that budget. Values below recover the historical published-value
-hypothesis from the [then-consumed exact Rust values](https://github.com/Aculeasis/ntesim-dev/blob/c1fcb41119b963dec26cf6aac68e6acce1f35281/crates/data/src/equipment/substats.rs#L60).
+hypothesis from the earlier equipment substat table.
 They are comparison inputs, not a certification of native roll-pool legality.
 
 | One useful line | S cartridge | Type II | Type III | Type IV |
@@ -81,8 +79,6 @@ Repeated personal sets are intentional: Fireflies stacks, Diabolos's Chaos
 resistance ignore, Lost Radiance's DEF ignore and Shadow Creed's ATK belong to
 their wearer. Two Diabolos damage dealers do not duplicate a shared party buff.
 Speedy Hedgehog supplies the shared ATK effect and has one assigned owner.
-
-## Research and rotation interpretation
 
 ## Research and rotation interpretation
 

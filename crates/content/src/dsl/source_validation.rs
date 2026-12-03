@@ -66,6 +66,15 @@ fn action_scalar_inputs(
                 ));
             }
         }
+        if name == "hold" {
+            scalar(
+                expression,
+                ExactNumber::to_microseconds,
+                constants,
+                shadowed,
+                evaluator,
+            )?;
+        }
         if name == "target" {
             super::action_parameters::target(expression, target_count)
                 .map_err(|message| super::configuration::failure(message, &expression.loc))?;
