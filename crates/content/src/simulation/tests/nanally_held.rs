@@ -88,6 +88,41 @@ fn nanally_held_native_sections_keep_normal_prefix_exact_heavy_damage_time_and_c
 }
 
 #[test]
+fn nanally_heavy_two_can_cancel_into_skill_before_its_first_hit() {
+    let mut req = request(3_000_000);
+    // Let Heavy2 begin at 1,147,502us after the two Heavy1 contact pauses.
+    req.actions.push(make_action(
+        1_147_503,
+        0,
+        "GA_Nanally_Skill",
+        "GE_Player_Nanally_Skill1_Damage",
+        0,
+        0,
+    ));
+    let report = run(&req);
+    assert!(
+        report.success && report.execution_completed,
+        "{:?}",
+        report.halt_diagnostic
+    );
+    assert_eq!(
+        report
+            .hit_receipts
+            .iter()
+            .map(|hit| hit.time_us)
+            .collect::<Vec<_>>(),
+        [
+            191_054, 760_520, 893_587, 1_577_140, 1_644_866, 1_710_504, 1_778_844, 1_843_988,
+        ]
+    );
+
+    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut req.actions[1] {
+        *timestamp_us -= 2;
+    }
+    assert!(!run(&req).execution_completed);
+}
+
+#[test]
 fn nanally_held_release_is_real_time_and_half_open_at_each_dilated_section_gate() {
     for (release, count) in [
         (0, 1),
@@ -342,7 +377,7 @@ fn nanally_held_cat_heavy_groups_use_burst_curve_and_share_one_callback_across_r
     req.targets.push(target);
     let report = run(&req);
     assert!(report.success && report.execution_completed);
-    assert_eq!(report.hits_settled, 43);
+    assert_eq!(report.hits_settled, 44);
     assert_eq!(report.final_actor_states[0].granted_energy, 21);
     assert_eq!(
         report.final_actor_states[0].charge_remainder,

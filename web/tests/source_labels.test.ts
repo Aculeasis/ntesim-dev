@@ -308,7 +308,19 @@ assert.equal(
   }),
   'Full-Frequency Pulse · Xiaozhen · Stage 1',
 );
-assert.equal(humanizeEffect('GE_Player_Nanally_Cat_Melee2_Damage'), 'Cat Form Hit 2');
+
+assert.equal(humanizeEffect('GE_Player_Nanally_Cat_Melee2_Damage'), 'Underboss Normal 2');
+for (const [packet, label] of [
+  ['ExtraAtk1', 'Heavy 1, Hit 1'],
+  ['ExtraAtkIntro1', 'Heavy 2, Hits 1–2'],
+  ['Cat_Branch4', 'Underboss Heavy 2, Hit 3'],
+]) {
+  const effect_id = `GE_Player_Nanally_${packet}_Damage`;
+  assert.equal(
+    sourceLabel({ ability_id: 'GA_Nanally_Melee', effect_id }),
+    `Colucci Secret Skill · ${label}`,
+  );
+}
 
 // Energy source details & specialized packet resolution
 assert.equal(energySourceDetails('iroi_hit', 'iroi_riposte_energy_grant').label, 'Iroi Riposte');

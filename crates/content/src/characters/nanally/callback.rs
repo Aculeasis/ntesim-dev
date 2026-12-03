@@ -1,8 +1,17 @@
 use super::parameters::PARAMETERS;
 use crate::runtime_api::CallbackContext;
-use crate::simulation::state::TimedBuffDeclaration;
-use crate::simulation::{ExactFraction, GameEventReceipt};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
+use crate::simulation::{ExactFraction, GameEventReceipt, state::GameSimulatorState};
+use ntesim_core::buffs::dispatch::{
+    BuffDefinition, BuffRecipient, BuffSourceLifetime, BuffStackingScope, DecayPolicy,
+    RefreshPolicy,
+};
+
+const A5_BUFF: &str = "Buff_Nanally010_Level5";
+const SOURCE: &str = "character:1010";
+
+pub(super) fn clear_a5_buff(state: &mut GameSimulatorState, actor_index: usize) {
+    state.buffs.remove_owned_buff(A5_BUFF, SOURCE, actor_index);
+}
 
 pub(crate) fn apply_a1_energy(
     ctx: &mut CallbackContext<'_>,
@@ -61,7 +70,6 @@ pub(crate) fn apply_a1_energy(
 pub(crate) fn apply_a5_buff(
     ctx: &mut CallbackContext<'_>,
     actor_index: usize,
-    duration_us: u64,
 ) -> Result<(), String> {
     if ctx.state.active_actor_index != actor_index
         || ctx.state.actors[actor_index].hp == 0
@@ -75,38 +83,39 @@ pub(crate) fn apply_a5_buff(
     let state = &mut *ctx.state;
     let trace = &mut *ctx.trace;
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    let actor = state
-        .actors
-        .get_mut(actor_index)
-        .ok_or("Nanally actor not found")?;
-    let until = state
-        .current_time_us
-        .checked_add(duration_us)
-        .ok_or("Nanally A5 expiry overflow")?;
-    let nanally_state = actor.character.nanally_mut()?;
-    if state.current_time_us >= nanally_state.a5_until_us {
-        nanally_state.a5_stacks = 0;
-    }
-    nanally_state.a5_stacks = (nanally_state.a5_stacks + 1).min(10);
-    nanally_state.a5_until_us = until;
-    let stacks = nanally_state.a5_stacks;
+    state
+        .buffs
+        .apply_buff(
+            BuffDefinition {
+                id: A5_BUFF.into(),
+                source: SOURCE.into(),
+                recipient: BuffRecipient::SelfActor,
+                duration_us: None,
+                stacking_scope: BuffStackingScope::PerSource,
+                refresh_policy: RefreshPolicy::Reset,
+                max_stacks: PARAMETERS.a5_max_stacks,
+                decay_policy: DecayPolicy::AllAtOnce,
+                source_lifetime: BuffSourceLifetime::WhileAlive,
+                semantic_tags: Default::default(),
+                stat_modifiers: std::collections::BTreeMap::from([(
+                    "atk_percent".into(),
+                    PARAMETERS.a5_atk_per_stack,
+                )]),
+            },
+            actor_index,
+            state.mode_clock.relative_us(),
+        )
+        .map_err(|error| format!("Nanally A5 ATK application failed: {error:?}"))?;
 
-    // per 1010AwakenEffect.json / DT_NanallyEffectFigure.json Nanally_Lv5_AtkUp = 0.02
-    let atk_percent = PARAMETERS
-        .a5_atk_per_stack
-        .mul(ExactFraction::new(stacks as u128, 1)?)?;
-
-    state.apply_buff(
-        actor_index,
-        TimedBuffDeclaration::reset(
-            "Buff_Nanally010_Level5",
-            "character:1010",
-            BuffRecipient::SelfActor,
-            duration_us,
-            BuffStackingScope::PerSource,
-            std::collections::BTreeMap::from([("atk_percent".into(), atk_percent)]),
-        ),
-    )?;
+    let stacks = state
+        .buffs
+        .instances()
+        .iter()
+        .find(|buff| buff.id == A5_BUFF && buff.source == SOURCE && buff.owner_actor == actor_index)
+        .ok_or("Nanally A5 ATK buff missing after application")?
+        .stacks;
+    let atk_percent = ExactFraction::from_ratio(PARAMETERS.a5_atk_per_stack)?
+        .mul(ExactFraction::new(stacks.into(), 1)?)?;
 
     trace.push(GameEventReceipt {
         time_us: state.current_time_us,
@@ -121,7 +130,6 @@ pub(crate) fn apply_a5_buff(
         data: Some(crate::simulation::GameEventPayload {
             atk_percent: Some(atk_percent),
             stacks: Some(stacks),
-            duration_us: Some(duration_us),
             ..Default::default()
         }),
     });
@@ -144,10 +152,7 @@ pub(crate) fn schedule_awakenings(
         config
             .awakening
             .has_effect(5)
-            .then_some(ContentEvent::NanallyA5AtkBuff {
-                actor_index: owner,
-                duration_us: PARAMETERS.a5_duration_us,
-            }),
+            .then_some(ContentEvent::NanallyA5AtkBuff { actor_index: owner }),
     ]
     .into_iter()
     .flatten()

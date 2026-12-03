@@ -77,9 +77,6 @@ pub(crate) fn owner_timers(
             if world {
                 future(&mut state.a3_ready_us, from, delta)?;
             }
-            if world {
-                future(&mut state.a5_until_us, from, delta)?;
-            }
         }
         RuntimeState::Edgar(state) => {
             if world {

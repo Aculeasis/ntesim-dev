@@ -173,18 +173,16 @@ fn cast_phase(
         ctx.replace_native_primary_packet(hits[0].0)?;
     }
     let mut groups = BTreeMap::new();
-    // Aim captures one recipient. Each ordinary melee packet hits all living in-range dummies.
+    let target_cap = profile::target_cap(kind);
     let primary = if continuation {
-        ctx.schedule_native_aoe_group(hits[0].0, ctx.time_us)?
-    } else if !matches!(kind, Kind::Aim) {
-        ctx.scope_primary_aoe_group(hits[0].0)?
+        ctx.schedule_native_capped_aoe_packet(hits[0].0, ctx.time_us, target_cap)?
     } else {
-        ctx.scope_primary_target_group(hits[0].0)?
+        ctx.scope_primary_capped_aoe_group(hits[0].0, target_cap)?
     };
     groups.insert(primary, hits[0].1);
     for &(effect, progress) in &hits[1..] {
         groups.insert(
-            ctx.schedule_native_aoe_group(effect, ctx.time_us)?,
+            ctx.schedule_native_capped_aoe_packet(effect, ctx.time_us, target_cap)?,
             progress,
         );
     }

@@ -109,11 +109,18 @@ pub(super) fn windows(kind: Kind) -> Windows {
             Kind::Burst => 3_583_025,
             _ => recovery,
         },
-        skill: if matches!(kind, Kind::Riposte) {
-            0
-        } else {
-            recovery
+        skill: match kind {
+            // ExtraAttack2 has a dedicated Skill window at progress zero.
+            Kind::Riposte | Kind::Heavy(1) => 0,
+            _ => recovery,
         },
+    }
+}
+
+pub(super) fn target_cap(kind: Kind) -> usize {
+    match kind {
+        Kind::Aim => 1,
+        _ => super::super::parameters::AOE_TARGET_CAP,
     }
 }
 

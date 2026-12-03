@@ -3611,8 +3611,6 @@ impl CharacterKit for NanallyKit {
             state.normal_started_us = None;
             state.riposte_ready = false;
             state.heavy_resume = None;
-            state.a5_stacks = 0;
-            state.a5_until_us = 0;
         }
     }
 }

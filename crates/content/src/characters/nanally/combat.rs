@@ -36,11 +36,7 @@ pub(crate) fn transition(
     let state = actor.character.nanally_mut()?;
     state.out_of_combat = leaving;
     if leaving {
-        state.a5_stacks = 0;
-        state.a5_until_us = 0;
-        ctx.state
-            .buffs
-            .remove_owned_buff("Buff_Nanally010_Level5", "character:1010", owner);
+        super::callback::clear_a5_buff(ctx.state, owner);
     }
     Ok(GameActorCombatTransitionReceipt {
         event_index: event,

@@ -565,7 +565,10 @@ impl CastContext<'_> {
             .ok_or("native AoE primary delivery missing")?;
         increment_sequence(self.sequence)?;
         let group = self.next_packet_group()?;
-        let other_targets = max_targets.saturating_sub(1);
+        // A single-target input stays bound to its designated recipient. An
+        // AoE cap counts living recipients only.
+        let reserve_primary = max_targets == 1 || self.targets[self.target_index].hp_current > 0;
+        let other_targets = max_targets.saturating_sub(usize::from(reserve_primary));
         let has_other_targets = other_targets > 0
             && self
                 .targets

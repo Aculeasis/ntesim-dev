@@ -1,6 +1,6 @@
 //! Owner-bound later Underboss attacks; the initiating action and Burst
 //! coefficient coordinate remain separate throughout delivery.
-use super::parameters::PARAMETERS;
+use super::parameters::{AOE_TARGET_CAP, PARAMETERS};
 use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
@@ -68,7 +68,7 @@ pub(crate) struct CoordinatedAttack {
     command_index: usize,
     generation: u64,
     packets: Vec<Packet>,
-    all_targets: bool,
+    target_cap: usize,
 }
 
 impl CoordinatedAttack {
@@ -105,29 +105,33 @@ pub(crate) fn start(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
 pub(crate) fn schedule(ctx: &mut CastContext<'_>, stage: Option<usize>) -> Result<(), String> {
     let selected = stage.map_or(SKILL_PACKETS, |index| NORMAL_PACKETS[index]);
-    schedule_packets(ctx, selected).map(|_| ())
+    schedule_packets(ctx, selected, AOE_TARGET_CAP)
 }
 
 pub(crate) fn schedule_support(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    schedule_packets(ctx, &[super::support::CAT_PACKET]).map(|_| ())
+    schedule_packets(ctx, &[super::support::CAT_PACKET], 1)
 }
 
 pub(crate) fn schedule_riposte(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    schedule_packets(ctx, &[super::riposte::CAT_PACKET]).map(|_| ())
+    schedule_packets(ctx, &[super::riposte::CAT_PACKET], AOE_TARGET_CAP)
 }
 
 pub(crate) fn schedule_plunge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    schedule_packets(ctx, &[super::plunge::CAT_PACKET]).map(|_| ())
+    schedule_packets(ctx, &[super::plunge::CAT_PACKET], AOE_TARGET_CAP)
 }
 
 pub(crate) fn schedule_heavy(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), String> {
-    schedule_packets(ctx, HEAVY_PACKETS[stage]).map(|_| ())
+    schedule_packets(ctx, HEAVY_PACKETS[stage], AOE_TARGET_CAP)
 }
 
-fn schedule_packets(ctx: &mut CastContext<'_>, selected: &[&str]) -> Result<bool, String> {
+fn schedule_packets(
+    ctx: &mut CastContext<'_>,
+    selected: &[&str],
+    target_cap: usize,
+) -> Result<(), String> {
     let state = ctx.actor.character.nanally_mut()?;
     if state.underboss_until_us <= ctx.time_us {
-        return Ok(false);
+        return Ok(());
     }
     let coordinate = state
         .underboss_coordinate
@@ -175,19 +179,11 @@ fn schedule_packets(ctx: &mut CastContext<'_>, selected: &[&str]) -> Result<bool
                 command_index: ctx.command_index,
                 generation,
                 packets,
-                all_targets: selected
-                    .first()
-                    .is_some_and(|packet| is_heavy_packet(packet))
-                    || ctx.packet_metadata.is_some_and(|packet| {
-                        matches!(
-                            packet.damage_effect_id.as_str(),
-                            super::riposte::PACKET | super::plunge::PACKET
-                        )
-                    }),
+                target_cap,
             },
         ))),
     });
-    Ok(true)
+    Ok(())
 }
 
 pub(crate) fn deliver(
@@ -203,9 +199,8 @@ pub(crate) fn deliver(
         .targets
         .iter()
         .enumerate()
-        .filter_map(|(index, target)| {
-            (target.hp_current > 0 && (attack.all_targets || index == 0)).then_some(index)
-        })
+        .filter_map(|(index, target)| (target.hp_current > 0).then_some(index))
+        .take(attack.target_cap)
         .collect();
     if targets.is_empty() {
         return Ok(());

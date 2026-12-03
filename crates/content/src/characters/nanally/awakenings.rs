@@ -19,8 +19,6 @@ pub(crate) struct State {
     pub(crate) underboss_generation: u64,
     pub(crate) a1_ready_us: u64,
     pub(crate) a3_ready_us: u64,
-    pub(crate) a5_stacks: u32,
-    pub(crate) a5_until_us: u64,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) heavy_resume: Option<usize>,

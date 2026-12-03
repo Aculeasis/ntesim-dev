@@ -242,10 +242,9 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::AdlerA5EnergyGrant { actor_index } => {
             crate::characters::adler::callback::apply_a5_energy(ctx, actor_index)
         }
-        ContentEvent::NanallyA5AtkBuff {
-            actor_index,
-            duration_us,
-        } => crate::characters::nanally::callback::apply_a5_buff(ctx, actor_index, duration_us),
+        ContentEvent::NanallyA5AtkBuff { actor_index } => {
+            crate::characters::nanally::callback::apply_a5_buff(ctx, actor_index)
+        }
         ContentEvent::AureliaHarmonicsHit {
             actor_index,
             target_index,

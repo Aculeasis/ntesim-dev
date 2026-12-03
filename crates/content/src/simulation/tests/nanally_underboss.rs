@@ -207,6 +207,67 @@ fn underboss_full_normal_chain_and_skill_capture_burst_talent_without_team_charg
 }
 
 #[test]
+fn nanally_spheres_and_boxes_cap_targets_without_multiplying_resources() {
+    let mut req = scenario(&[]);
+    let model = crate::simulation::break_state::HYPOTHESIS_ID;
+    req.model_assumptions
+        .insert(model.into(), model.description().into());
+    let full = Ratio {
+        numerator: 100,
+        denominator: 1,
+    };
+    req.targets[0].break_profile = Some(GameTargetBreakProfileConfig {
+        capacity: full,
+        current_gauge: full,
+        broken_duration_us: 5_000_000,
+        discord_fraction: None,
+    });
+    for index in 1..13 {
+        let mut target = req.targets[0].clone();
+        target.target_index = index;
+        req.targets.push(target);
+    }
+    req.targets[0].hp_current = 0;
+    req.actions.push(make_action(
+        4_000_000,
+        0,
+        "GA_Nanally_Skill",
+        "GE_Player_Nanally_Skill1_Damage",
+        0,
+        0,
+    ));
+    req.actions.push(normal(1_817_860)); // 5.3s, after Skill recovery, within Underboss lifetime.
+
+    let report = run_game_scenario(&req, &Default::default()).unwrap();
+    assert_eq!(report["execution_completed"], true, "{report}");
+    // (7 Q + 5 E + 1 Normal + 6 Cat) × 10 living targets.
+    assert_eq!(report["hits_settled"], 190);
+    assert_eq!(children(&report).len(), 60);
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 7);
+    assert_eq!(
+        report["final_actor_states"][0]["charge_remainder"],
+        "219/500"
+    );
+    let cycle = &report["final_actor_states"][0]["cycle"];
+    assert_eq!(cycle["current"], 12);
+    assert_eq!(cycle["carry"], "3/10");
+    for (index, target) in report["final_target_states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        // 100 − (.440 + 5×.063 + .743) − 5×.260 − .226 independently on each recipient.
+        let expected = if (1..=10).contains(&index) {
+            "12122/125"
+        } else {
+            "100/1"
+        };
+        assert_eq!(target["break_state"]["gauge"], expected, "target {index}");
+    }
+}
+
+#[test]
 fn underboss_a4_child_zone_a1_icd_carry_and_a5_group_stacks() {
     let mut base = scenario(&[1, 2, 5]);
     base.actors[0]
@@ -415,11 +476,28 @@ fn underboss_energy_finances_a_second_burst_with_efficiency_overflow_and_ally_ca
 }
 
 #[test]
-fn underboss_a5_expiry_restarts_the_group_stack_pool_for_the_next_summon() {
-    // First group at4.673194 expires at19.673194; the next stage1 marker straddles that deadline.
-    for (input, prior_stacks) in [(19_584_607, 1u128), (19_584_608, 0), (20_584_608, 0)] {
+fn underboss_a5_stacks_persist_across_summons_until_combat_exit() {
+    let input = 20_584_608;
+    for (leave_combat, prior_stacks) in [(false, 1u128), (true, 0)] {
         let mut req = scenario(&[5]);
         req.relative_duration_us = 25_000_000;
+        if leave_combat {
+            let model = crate::characters::nanally::combat::MODEL;
+            req.model_assumptions
+                .insert(model.into(), model.description().into());
+            req.combat_transition_events = vec![
+                GameActorCombatTransitionEvent {
+                    timestamp_us: 16_000_000,
+                    actor_index: 0,
+                    leaving: true,
+                },
+                GameActorCombatTransitionEvent {
+                    timestamp_us: 17_000_000,
+                    actor_index: 0,
+                    leaving: false,
+                },
+            ];
+        }
         req.actions.extend([
             normal(1_000_000),
             make_action(

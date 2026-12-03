@@ -47,7 +47,7 @@ The Rust adapter `weapons/gold_record` consumes the typed refinement parameters 
 
 ## Complete implementation handoff
 
-The source-bound consumer is Nanally's engine-dispatched Support. Its direct packet uses the independently purchased Support level; a surviving Underboss instead uses the summon generation's captured Burst coordinate for Cat QTE. See the [owner binding and timing limits](../../characters/nanally/action-damage.md#independent-executable-checks).
+The source-bound consumer is Nanally's engine-dispatched Support. Its direct packet uses the independently purchased Support level; a surviving Underboss instead uses the summon generation's captured Burst coordinate for Cat QTE. See [Skill and Underboss](../../characters/nanally/action-damage.md#skill-and-underboss).
 
 [The two-cycle source](../../../../examples/gold-record-support-cycles.nte) admits Support, Burst and ordinary attacks, refills the second Burst through actual damage, switches out and repeats without resetting state. [The Cat source](../../../../examples/nanally-cat-support.nte) deliberately gives Burst10 and Support1. Rust checks cover T1–T5 damage, three-recipient stack caps, natural expiry, resource fanout/carry and category-A exclusions. Native/WASM/actual Worker compare complete reports, aggregation and replay for both sources.
 

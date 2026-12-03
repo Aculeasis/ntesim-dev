@@ -133,6 +133,43 @@ fn nanally_support_two_cycles_grant_once_per_aoe_and_cap_gold_record_at_each_ran
 }
 
 #[test]
+fn nanally_support_caps_at_ten_living_targets() {
+    let mut req = source_request(
+        include_str!("../../../../../examples/gold-record-support-cycles.nte"),
+        1,
+    );
+    req.actions.truncate(1);
+    req.relative_duration_us = 2_000_000;
+    for index in req.targets.len()..12 {
+        let mut target = req.targets[0].clone();
+        target.target_index = index;
+        req.targets.push(target);
+    }
+    let report = run_game_scenario(&req, &Default::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    let support = hits(
+        &report,
+        crate::characters::nanally::support::ENTRY.damage_effect_id,
+    );
+    assert_eq!(support.len(), 10);
+    assert!(support.iter().all(|hit| {
+        let target = hit["target_index"].as_u64().unwrap();
+        target < 10
+    }));
+    let grants = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "nanally_support_packet_energy_grant")
+        .count();
+    assert_eq!(grants, 1);
+}
+
+#[test]
 fn nanally_cat_support_uses_burst_talent_and_cannot_inherit_support_crit_or_stacks() {
     let req = source_request(
         include_str!("../../../../../examples/nanally-cat-support.nte"),

@@ -319,7 +319,6 @@ pub(crate) enum ContentEvent {
     },
     NanallyA5AtkBuff {
         actor_index: usize,
-        duration_us: u64,
     },
     RishiEclipseField {
         actor_index: usize,

@@ -1,8 +1,8 @@
-# Nanally selected combat behavior
+# Nanally combat behavior
 
 ## Purpose
 
-Defines the selected Nanally execution model against stationary dummies. [Detailed model](reference.md) retains exact timings, accounting, sources and limits; these are revisable model policies, not frame-verified game facts.
+Defines Nanally's combat model against stationary dummies. The [reference](reference.md) describes timing, resource accounting and model limits.
 
 ## Requirements
 
@@ -50,3 +50,21 @@ Held actions, Dodge continuation, summons, resources and off-field damage SHALL 
 - **GIVEN** Nanally has dispatched an independent owned follow-up
 - **WHEN** field control switches before that follow-up lands
 - **THEN** the follow-up retains its actual owner and supported delivery rules
+
+### Requirement: Damage recipient caps
+
+Nanally's area packets and Underboss's modeled area packets SHALL respect their ten-recipient caps. Only living dummies occupy slots.
+
+#### Scenario: Defeated primary and eleven living dummies
+- **GIVEN** eleven living dummies are in range and the designated primary is defeated
+- **WHEN** Nanally begins an ordinary Skill
+- **THEN** ten living dummies are selected and each connecting packet grants Ultimate Charge and Cycle once across the group
+
+### Requirement: Awakening 5 persistence
+
+A5 SHALL add one 2% ATK stack per qualifying follow-up, up to ten stacks. Stacks persist until field exit, combat exit or defeat.
+
+#### Scenario: Consecutive summons on field in the same combat
+- **GIVEN** Nanally has A5 stacks from a previous Underboss
+- **WHEN** she stays on field in combat and summons another Underboss after more than fifteen seconds
+- **THEN** the previous stacks still affect damage and the new qualifying follow-up adds to them

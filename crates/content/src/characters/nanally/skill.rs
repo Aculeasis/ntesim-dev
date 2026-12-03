@@ -161,11 +161,7 @@ pub(crate) fn on_field_exit(
     state.authority_recast_unlock_us = 0;
     state.normal_stage = 0;
     state.normal_started_us = None;
-    state.a5_stacks = 0;
     state.heavy_resume = None;
-    state.a5_until_us = 0;
-    ctx.state
-        .buffs
-        .remove_owned_buff("Buff_Nanally010_Level5", "character:1010", actor_index);
+    super::callback::clear_a5_buff(ctx.state, actor_index);
     Ok(())
 }
