@@ -103,7 +103,9 @@ export function gcd(left: bigint, right: bigint) {
   return a;
 }
 
-const CANONICAL_RATIONAL = /^(-?(?:0|[1-9]\d*))\/([1-9]\d*)$/;
+const MAX_EXACT_COMPONENT = (1n << 128n) - 1n;
+// A u128 fits in at most 39 decimal digits. Bound parsing before calling BigInt.
+const CANONICAL_RATIONAL = /^(-?(?:0|[1-9]\d{0,38}))\/([1-9]\d{0,38})$/;
 
 export function exactFraction(value: ExactFraction) {
   if (typeof value !== 'string') throw new Error('Invalid report damage fraction string.');
@@ -111,7 +113,12 @@ export function exactFraction(value: ExactFraction) {
   if (!match) throw new Error('Invalid canonical report fraction format.');
   const numerator = BigInt(match[1]),
     denominator = BigInt(match[2]);
-  if (denominator <= 0n) throw new Error('Invalid report damage denominator.');
+  if (
+    numerator < -MAX_EXACT_COMPONENT ||
+    numerator > MAX_EXACT_COMPONENT ||
+    denominator > MAX_EXACT_COMPONENT
+  )
+    throw new Error('Report fraction component exceeds 128 bits.');
   const divisor = gcd(numerator, denominator);
   return { numerator: numerator / divisor, denominator: denominator / divisor };
 }

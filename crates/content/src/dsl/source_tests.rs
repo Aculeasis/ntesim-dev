@@ -102,7 +102,7 @@ fn native_scalar_preflight_respects_lexical_shadowing_and_for_scope() {
         1,
     );
     let source = format!(
-        "{prefix}repeat 1 {{let n=1; wait(n);}} for let n=0; n<1; n=n+1 {{wait(n);}} for n in 0..1 {{wait(n);}}"
+        "{prefix}repeat 1 {{let n=1; repeat 1 {{let n=2; wait(n);}} wait(n);}} for let n=0; n<1; n=n+1 {{wait(n);}} for n in 0..1 {{wait(n);}}"
     );
     let response = compile_response(&SourceRequest {
         source,
@@ -113,10 +113,15 @@ fn native_scalar_preflight_respects_lexical_shadowing_and_for_scope() {
         "{:?}",
         response.diagnostics
     );
-    let source = format!("{prefix}repeat 1 {{let n=1; wait(n);}} wait(n);");
-    let response = compile_response(&SourceRequest {
-        source,
-        limits: Default::default(),
-    });
-    assert!(response.compiled.is_none() && response.party.is_some());
+    for rotation in [
+        "repeat 1 {let n=1; wait(n);} wait(n);",
+        "if 1 {let n=1; wait(n);} else {wait(n);}",
+        "repeat 1 {repeat 1 {wait(n);} let n=1;}",
+    ] {
+        let response = compile_response(&SourceRequest {
+            source: format!("{prefix}{rotation}"),
+            limits: Default::default(),
+        });
+        assert!(response.compiled.is_none() && response.party.is_some());
+    }
 }

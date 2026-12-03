@@ -12,31 +12,58 @@ const stats = new Set(
     ' ',
   ),
 );
+export const MAX_HIGHLIGHT_TOKENS = 4096;
+
+function stringEnd(source: string, start: number): number {
+  const quote = source[start];
+  let end = start + 1;
+  while (end < source.length) {
+    const character = source[end++];
+    if (character === quote) return end;
+    if (character === '\\' && end < source.length) end++;
+  }
+  return end;
+}
+
 export function highlightTokens(source: string): HighlightToken[] {
-  const pattern =
-    /(#[^\n]*|\/\/[^\n]*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d+(?:\.\d+)?(?:us|ms|s)?\b|[a-zA-Z_][a-zA-Z_0-9]*%?)/g;
+  const pattern = /#[^\n]*|\/\/[^\n]*|\b\d+(?:\.\d+)?(?:us|ms|s)?\b|[a-zA-Z_][a-zA-Z_0-9]*%?/y;
+  const functionCall = /\s*\(/y;
   const result: HighlightToken[] = [];
   let cursor = 0;
-  for (const m of source.matchAll(pattern)) {
-    result.push({ text: source.slice(cursor, m.index) });
-    const text = m[0];
-    const type =
-      text.startsWith('#') || text.startsWith('//')
-        ? 'comment'
-        : /^['"]/.test(text)
-          ? 'string'
-          : /^\d/.test(text)
-            ? 'number'
-            : words.has(text)
-              ? 'keyword'
-              : stats.has(text)
-                ? 'stat'
-                : /^\s*\(/.test(source.slice(m.index + text.length))
-                  ? 'function'
-                  : 'identifier';
+  let plainStart = 0;
+  let highlighted = 0;
+  while (cursor < source.length) {
+    const start = cursor;
+    const first = source[start];
+    let text: string;
+    let type: string;
+    if (first === '"' || first === "'") {
+      cursor = stringEnd(source, start);
+      text = source.slice(start, cursor);
+      type = 'string';
+    } else {
+      pattern.lastIndex = start;
+      const match = pattern.exec(source);
+      if (!match) {
+        cursor++;
+        continue;
+      }
+      cursor = pattern.lastIndex;
+      text = match[0];
+      functionCall.lastIndex = cursor;
+      if (first === '#' || first === '/') type = 'comment';
+      else if (/^\d/.test(text)) type = 'number';
+      else if (words.has(text)) type = 'keyword';
+      else if (stats.has(text)) type = 'stat';
+      else type = functionCall.test(source) ? 'function' : 'identifier';
+    }
+
+    if (highlighted === MAX_HIGHLIGHT_TOKENS) return [{ text: source + '\n' }];
+    highlighted++;
+    if (plainStart < start) result.push({ text: source.slice(plainStart, start) });
     result.push({ text, type });
-    cursor = m.index + text.length;
+    plainStart = cursor;
   }
-  result.push({ text: source.slice(cursor) + '\n' });
+  result.push({ text: source.slice(plainStart) + '\n' });
   return result;
 }

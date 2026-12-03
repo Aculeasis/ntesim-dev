@@ -8,15 +8,17 @@ use num_traits::Signed;
 use serde::{Deserialize, Serialize};
 
 const MAX_COMPONENT_BITS: u64 = 4096;
+// The largest 4096-bit integer needs 1234 decimal digits.
+const MAX_COMPONENT_DIGITS: usize = 1234;
+const COMPONENT_LIMIT_ERROR: &str =
+    "wide resource requires nonnegative rational components within 4096 bits";
 
 fn checked(value: BigRational) -> Result<BigRational, String> {
     if value.is_negative()
         || value.numer().bits() > MAX_COMPONENT_BITS
         || value.denom().bits() > MAX_COMPONENT_BITS
     {
-        return Err(
-            "wide resource requires nonnegative rational components within4096 bits".into(),
-        );
+        return Err(COMPONENT_LIMIT_ERROR.into());
     }
     Ok(value)
 }
@@ -68,12 +70,20 @@ impl<'de> Deserialize<'de> for WideFraction {
                 formatter.write_str("a canonical \"<numerator>/<denominator>\" rational string")
             }
             fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                if value.len() > 2 * MAX_COMPONENT_DIGITS + 1 {
+                    return Err(E::custom(COMPONENT_LIMIT_ERROR));
+                }
                 let (n_str, d_str) =
                     crate::formula::parse_canonical_rational_str(value).map_err(E::custom)?;
+                if n_str.len() > MAX_COMPONENT_DIGITS || d_str.len() > MAX_COMPONENT_DIGITS {
+                    return Err(E::custom(COMPONENT_LIMIT_ERROR));
+                }
                 let n = n_str.parse::<BigInt>().map_err(E::custom)?;
                 let d = d_str.parse::<BigInt>().map_err(E::custom)?;
-                let rational = checked(BigRational::new(n, d)).map_err(E::custom)?;
-                Ok(WideFraction::from(&rational))
+                if n.bits() > MAX_COMPONENT_BITS || d.bits() > MAX_COMPONENT_BITS {
+                    return Err(E::custom(COMPONENT_LIMIT_ERROR));
+                }
+                Ok(WideFraction::from(&BigRational::new(n, d)))
             }
         }
         deserializer.deserialize_str(WideFractionVisitor)
@@ -282,6 +292,28 @@ mod tests {
             r#"{"numerator":"1","denominator":"2"}"#,
         ] {
             assert!(serde_json::from_str::<WideFraction>(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn wide_fraction_decodes_components_within_the_bit_limit() {
+        let too_wide = BigInt::from(1) << MAX_COMPONENT_BITS;
+        let largest = (&too_wide - 1u8).to_string();
+        let long = "1".repeat(MAX_COMPONENT_DIGITS + 1);
+        for (numerator, denominator) in [(largest.as_str(), "1"), ("1", largest.as_str())] {
+            let value = format!("{numerator}/{denominator}");
+            let result: WideFraction =
+                serde_json::from_value(serde_json::Value::String(value.clone())).unwrap();
+            assert_eq!(serde_json::to_value(result).unwrap(), value);
+        }
+        for value in [
+            format!("{too_wide}/1"),
+            format!("1/{too_wide}"),
+            format!("{long}/1"),
+        ] {
+            let error = serde_json::from_value::<WideFraction>(serde_json::Value::String(value))
+                .unwrap_err();
+            assert!(error.to_string().contains("4096 bits"));
         }
     }
 

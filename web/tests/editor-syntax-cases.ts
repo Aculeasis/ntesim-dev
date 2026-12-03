@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { toggleLineComments } from '../src/features/editor/comments';
-import { highlightTokens } from '../src/features/editor/highlight';
+import { highlightTokens, MAX_HIGHLIGHT_TOKENS } from '../src/features/editor/highlight';
 import { SearchDialog } from '../src/features/editor/SearchDialog';
 import { buildSearchItems } from '../src/features/editor/snippets';
 import { engine } from './native-compiler';
@@ -16,6 +16,22 @@ assert.deepEqual(
     { text: 'resist%', type: 'stat' },
   ],
 );
+
+{
+  const source = String.raw`"a\"b" wait(1ms) # comment`;
+  const tokens = highlightTokens(source);
+  assert.deepEqual(
+    tokens.filter(({ type }) => type).map(({ type }) => type),
+    ['string', 'function', 'number', 'comment'],
+  );
+  assert.equal(tokens.map(({ text }) => text).join(''), source + '\n');
+
+  const draft = String.raw`'editing\' a string`;
+  assert.deepEqual(highlightTokens(draft), [{ text: draft, type: 'string' }, { text: '\n' }]);
+
+  const largeDraft = 'draft '.repeat(MAX_HIGHLIGHT_TOKENS + 1);
+  assert.deepEqual(highlightTokens(largeDraft), [{ text: largeDraft + '\n' }]);
+}
 
 const [weapon] = buildSearchItems('weapons', 'Mind Royale');
 const [cartridge] = buildSearchItems('cartridges', 'crimsontwinbutterflies');
