@@ -122,6 +122,13 @@ pub(crate) fn schedule_cast_buff(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if ctx.config.character_id == "character:1004"
+        && ctx.packet_metadata.is_some_and(|packet| {
+            crate::characters::lacrimosa::gift::is_slam(ctx.ability_id, &packet.damage_effect_id)
+        })
+    {
+        return Ok(());
+    }
     crate::sets::hp_suit::on_cast(ctx)?;
     crate::weapons::be_happy::on_cast(ctx)?;
     crate::weapons::nakupeda::on_cast(ctx)?;

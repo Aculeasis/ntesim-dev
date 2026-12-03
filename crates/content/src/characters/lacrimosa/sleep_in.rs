@@ -15,6 +15,14 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(super) fn extra_ready(&self, now: u64) -> bool {
+        self.extra_ready && now < self.ordinary_ready_us
+    }
+
+    pub(super) fn on_field_exit(&mut self) {
+        self.sections = 0;
+    }
+
     pub(crate) fn pause_world(&mut self, from: u64, delta: u64) -> Result<(), String> {
         crate::simulation::timer_state::future(&mut self.ordinary_ready_us, from, delta)
     }
@@ -62,6 +70,9 @@ pub(super) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(super) fn on_normal(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if !super::parameters::passive_unlocked(ctx.config, super::parameters::SLEEP_IN_BREAKTHROUGH)? {
+        return Ok(());
+    }
     let eligible = {
         let state = &mut ctx.actor.character.lacrimosa_mut()?.sleep_in;
         state.expire(ctx.time_us);
@@ -77,18 +88,5 @@ pub(super) fn on_normal(ctx: &mut CastContext<'_>) -> Result<(), String> {
         state.extra_ready = true;
         ctx.actor.ability_cooldowns.remove(SKILL);
     }
-    Ok(())
-}
-
-pub(super) fn reduce_cooldown(
-    ctx: &mut crate::runtime_api::ActorHitContext<'_>,
-    duration: u64,
-) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, MODEL)?;
-    let state = &mut ctx.actor.character.lacrimosa_mut()?.sleep_in;
-    state.ordinary_ready_us = state.ordinary_ready_us.saturating_sub(duration);
-    state.expire(ctx.time_us);
-    let deadline = state.visible_deadline();
-    ctx.actor.ability_cooldowns.insert(SKILL.into(), deadline);
     Ok(())
 }

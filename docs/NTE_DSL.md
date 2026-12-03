@@ -104,10 +104,11 @@ awakening=3 equals awakening=[1,2,3]. Selection order does not affect execution,
 
 Console/module geometry, layouts, automatic console stats and module specialization bonuses are outside simulator scope. The script supplies cartridge/module stat contributions through add stats; only declared 2-/4-piece set effects apply automatically.
 
-Optional character +params initial state:
+Optional character `+params` configuration:
 
 | Parameter | Default | Constraint |
 | --- | --- | --- |
+| technique | morning | Lacrimosa's Skill at ordinary readiness. Choose `morning`, `tomato`, `tome`, `swallow`, `arachne` or `rider` before rotation. |
 | start_hp | Full HP | Positive and at most projected max HP |
 | start_hp% | Full HP | Fraction in (0,1]; mutually exclusive with start_hp; exact decimal conversion then floor against projected max HP |
 | start_energy | Full Energy | From 0 through the character's capacity. Shinku caps at 60 and Hotori caps at 120. Hotori accepts exact decimals. Other characters take whole units. |
@@ -214,7 +215,7 @@ The [continuing example](../examples/lacrimosa-sleep-in.nte) retains ordinary
 Skill deadlines0-to16 and16-to32 while extra casts occur at5.2 and21.2.
 Native montage/notify timing and interruption remain a separate owner binding.
 
-Lacrimosa `skill` and `burst` also activate the [shared owner Nightmare model](mechanics/characters/lacrimosa/nightmare-damage-and-duration.md#multi-target-execution-extension). Public descriptors attach its disclosed scheduling, all-target and fixed-critical-probability assumptions. Blood uses the effective Normal talent independently of Skill/Burst talents, applies at impact to living declared dummies, and continues off field. No equipped weapon or extra source directive is required; owner-specific unsupported branches remain outside this model.
+Lacrimosa's eligible hits apply [Nightmare](mechanics/characters/lacrimosa/nightmare-damage-and-duration.md#multi-target-execution-extension) to the living targets they hit. Its ticks use the effective Normal talent and continue off field.
 
 Zankou's Crimson Reverie initializes Cycle to100 once and grants only herself100 CI points. Normal/held, Skill and Burst inputs derive actual Reality/Illusion actions from continuing owner state. A legal held entry is `zankou attack; zankou attack[hold=200ms]; zankou skill;`. Skill has a five-world-second cooldown; entry/return and contact pauses use the selected native montage clock. Enhanced Soulcross requires Illusion's final3.5 paused-world seconds. It unlocks Bloodfeast, whose completed activation grants one free Inferno; A4 also unlocks Bloodfeast when the paid Ultimate is ready. Both Ultimates remain ordinary `burst` inputs. Heartwrench and Vile Ash retain their separate ten-stack trains; ordinary Illusion attacks spread at A0, and A1 additionally enables Reality/counter/enhanced-Skill spreading. See the [owner contract](mechanics/characters/zankou/action-damage.md).
 
@@ -530,7 +531,10 @@ in sorted timestamp order over the scenario horizon.
 
 ## Set statements
 
-Use `set destination = expression;` in a live rotation. The expression reads
+Use `set lacrimosa.params.technique = tomato;` after her character declaration
+and before rotation to override `+params=[technique=...]`.
+
+For live writes, the expression reads
 settled state when reached. The write takes effect at the current timestamp,
 after already scheduled same-time events, and appears in native replay.
 
@@ -589,6 +593,11 @@ Support Skill. An explicit targeted switch checks its authored dummy.
 `.normal` follows native timing, form and field-exit resets. For example,
 Hotori's Katana finisher is input six. Use `hotori attack[window=swap]` on
 the finisher to advance to her modeled switch window.
+
+With a Devilish Gift technique selected, `lacrimosa skill[window=swap]`
+yields at the early switch gate. The next actor can act while the technique's
+contacts are pending. With `rider`, use `lacrimosa skill[window=attack], attack;`
+to queue the optional slam. See [Lacrimosa's technique timings](mechanics/characters/lacrimosa/action-damage.md#devilish-gift).
 
 For Hotori, `.hotori.energy` reads the exact
 Energy balance. `.actor.energy` reads the same balance while she is
@@ -732,7 +741,7 @@ action       = ( "attack" | "skill" | "burst" | "swap" | "special"
 variable     = "let" identifier "=" expression ";" ;
 constant     = "const" identifier "=" expression ";" ;
 assignment   = identifier "=" expression ";" ;
-setter       = "set" ( name ".res.cycle" | "shinku.res.menacing_gaze"
+setter       = "set" ( name ".res.cycle" | "shinku.res.menacing_gaze" | "lacrimosa.params.technique"
                | "target." name ".break_gauge" ) "=" expression ";" ;
 block        = "{" { statement } "}" ;
 conditional  = "if" expression block { "else if" expression block } [ "else" block ] ;

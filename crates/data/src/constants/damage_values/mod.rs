@@ -68,7 +68,7 @@ fn compile_packet(
         let id = text(action, "Key")?;
         (index, id)
     } else if let Some(parent) =
-        crate::character_actions::resolve_evolved_parent(character_id, &request.ability_id)
+        crate::character_actions::resolve_configured_parent(character_id, &request.ability_id)
     {
         let parent_matching = actions
             .iter()

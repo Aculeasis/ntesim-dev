@@ -118,6 +118,7 @@ impl Parser {
                 loc: group_loc,
             }),
             ("shinku", "res", "menacing_gaze") => SetDestination::MenacingGaze,
+            ("lacrimosa", "params", "technique") => SetDestination::LacrimosaTechnique,
             (actor, "res", "cycle") if actor != "target" => SetDestination::CycleEnergy(owner),
             _ => {
                 return Err(ParserError {

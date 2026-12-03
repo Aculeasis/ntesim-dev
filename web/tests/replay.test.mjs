@@ -168,22 +168,18 @@ for (const preset of SCRIPT_PRESETS) {
   }, preset.id);
   assert.equal(playback.stateAt(playback.horizon).hits, execution.report.hits_settled, preset.id);
   if (preset.id === 'lacrimosa-quickswap') {
-    const metadata = execution.report.metadata_catalog.find((entry) =>
-      entry.packet.semantic_tags?.includes('shatter'),
+    const nightmare = execution.report.metadata_catalog.findIndex(
+      (entry) => entry.packet.damage_effect_id === 'GE_Player_Lacrimosa_Blood_Damage',
     );
-    assert.ok(metadata, 'Broken-target Shatter must be reached');
+    assert.ok(nightmare >= 0, 'Lacrimosa Nightmare must be reached');
     const missingSemantic = structuredClone(execution.report);
-    delete missingSemantic.metadata_catalog.find((entry) =>
-      entry.packet.semantic_tags?.includes('shatter'),
-    ).packet.semantic_provenance;
+    delete missingSemantic.metadata_catalog[nightmare].packet.semantic_provenance;
     assert.throws(
       () => createReplay(execution.request, missingSemantic),
       /Packet semantic tags have no provenance/,
     );
     const missingBinding = structuredClone(execution.report);
-    delete missingBinding.metadata_catalog.find((entry) =>
-      entry.packet.semantic_tags?.includes('shatter'),
-    ).binding.provenance;
+    delete missingBinding.metadata_catalog[nightmare].binding.provenance;
     assert.throws(
       () => createReplay(execution.request, missingBinding),
       /Non-direct action\/packet binding has no provenance/,

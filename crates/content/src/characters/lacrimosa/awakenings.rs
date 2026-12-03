@@ -12,14 +12,25 @@ pub(crate) fn damage_bonus(
         return Ok(dmg_bonus);
     }
 
-    // per 1004AwakenEffect.json
-    if actor_config.awakening.has_effect(1)
-        && matches!(
-            ctx.damage_effect_id,
-            "GE_Player_Lacrimosa_Blood_Damage" | "GE_Player_Lacrimosa_Blood_Damage_LV6"
-        )
+    let unsupported = match ctx.damage_effect_id {
+        super::dot::BLOOD_DAMAGE_PACKET | super::dot::A1_BLOOD_DAMAGE_PACKET
+            if actor_config.awakening.has_effect(5) =>
+        {
+            Some("unsupported reached Lacrimosa A5 Nightmare MaxHP reduction and healing")
+        }
+        "GE_Player_Lacrimosa_Melee5_Damage" | "GE_Player_Lacrimosa_B_Melee8_Damage"
+            if actor_config.awakening.has_effect(3) =>
+        {
+            Some("unsupported reached Lacrimosa A3 Nightmare settlement")
+        }
+        _ => None,
+    };
+    // Diagnose before hit settlement so a halted run retains a replayable prefix.
+    if let Some(message) = unsupported
+        && ctx.target.hp_current > 0
+        && super::dot::attached_dot_stacks(ctx.actor, ctx.target_index, ctx.time_us) > 0
     {
-        dmg_bonus = dmg_bonus.add_ratio(PARAMETERS.a1_blood_ratio_add)?;
+        return Err(message.into());
     }
 
     // Nightmare stack coefficient in the coefficient-addition zone
@@ -27,7 +38,7 @@ pub(crate) fn damage_bonus(
     // ratio and the live stack count adds ratio * clamp(count - 1, 0, 20).
     if matches!(
         ctx.damage_effect_id,
-        "GE_Player_Lacrimosa_Blood_Damage" | "GE_Player_Lacrimosa_Blood_Damage_LV6"
+        super::dot::BLOOD_DAMAGE_PACKET | super::dot::A1_BLOOD_DAMAGE_PACKET
     ) && let crate::characters::RuntimeState::Lacrimosa(state) = &ctx.actor.character
     {
         let add = super::dot::stack_ratio_add(&state.nightmare, ctx.target_index, ctx.time_us)?;
@@ -39,27 +50,11 @@ pub(crate) fn damage_bonus(
     Ok(dmg_bonus)
 }
 
-/// per 1004AwakenEffect.json / DT_LacrimosaEffectFigure.json Lacrimosa_lvExtra_DefIgnore = 0.20.
-/// Talent A3 adds DEF-ignore stacks on Shatter. Total DEF ignore is capped at 100%.
+/// Resonance earned by owning six awakenings, independent of selected effects.
 pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1004" {
-        return ExactFraction::new(0, 1);
-    }
-    let mut total = ExactFraction::new(0, 1)?;
     if ctx.config.awakening.has_resonance_6() {
-        total = total.add(PARAMETERS.resonance_defense_ignore)?;
-    }
-    if ctx.config.awakening.has_resonance_3()
-        && let crate::characters::RuntimeState::Lacrimosa(state) = &ctx.actor.character
-        && state.a3_def_ignore_stacks > 0
-    {
-        let a3_bonus = ExactFraction::new(u128::from(state.a3_def_ignore_stacks) * 5, 100)?;
-        total = total.add(a3_bonus)?;
-    }
-    let cap = ExactFraction::new(1, 1)?;
-    if total.numerator * cap.denominator > cap.numerator * total.denominator {
-        Ok(cap)
+        Ok(PARAMETERS.resonance_defense_ignore)
     } else {
-        Ok(total)
+        ExactFraction::new(0, 1)
     }
 }

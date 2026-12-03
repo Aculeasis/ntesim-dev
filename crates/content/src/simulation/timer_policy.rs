@@ -211,11 +211,11 @@ fn content_domain(event: &crate::callbacks::ContentEvent) -> ClockDomain {
             actor_index,
             command_index,
         } => action(*actor_index, *command_index, false),
-        LacrimosaNightmareApply(application) => {
-            action(application.actor_index, application.command_index, false)
-        }
         FadiaEffects(crate::characters::fadia::effects::Event::Heal { owner, command, .. }) => {
             action(*owner, *command, false)
+        }
+        LacrimosaNightmareApply { application, .. } => {
+            action(application.actor_index, application.command_index, false)
         }
         ZankouVileAshApply(application) => {
             action(application.actor_index, application.command_index, false)

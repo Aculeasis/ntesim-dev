@@ -708,6 +708,9 @@ impl Trial<'_> {
                         SetDestination::MenacingGaze => SourceOccurrenceKind::SetMenacingGaze,
                         SetDestination::CycleEnergy(_) => SourceOccurrenceKind::SetCycleEnergy,
                         SetDestination::TargetGauge(_) => SourceOccurrenceKind::TargetGauge,
+                        SetDestination::LacrimosaTechnique => {
+                            return Err("Lacrimosa's technique must be set before rotation.".into());
+                        }
                     },
                     Input::Action { .. } => SourceOccurrenceKind::Action,
                     Input::Wait(_) => SourceOccurrenceKind::Wait,
@@ -828,6 +831,9 @@ impl Trial<'_> {
                 }
             }
             SetDestination::TargetGauge(target) => return self.target_gauge(target, value, loc),
+            SetDestination::LacrimosaTechnique => {
+                return Err("Lacrimosa's technique must be set before rotation.".into());
+            }
         };
         self.immediate_command(command, loc)
     }

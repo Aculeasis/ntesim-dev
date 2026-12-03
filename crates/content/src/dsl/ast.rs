@@ -168,6 +168,7 @@ pub struct RangeForStatement {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SetDestination {
+    LacrimosaTechnique,
     MenacingGaze,
     CycleEnergy(String),
     TargetGauge(Expression),

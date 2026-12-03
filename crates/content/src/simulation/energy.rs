@@ -89,7 +89,12 @@ pub(crate) const ORDINARY_HIT_ENERGY_OWNERS: &[OrdinaryHitEnergyOwner] = &[
     OrdinaryHitEnergyOwner {
         character_id: "character:1004",
         display_name: "Lacrimosa",
-        abilities: &["GA_Lacrimosa_Melee", "GA_Lacrimosa_Skill"],
+        abilities: &[
+            "GA_Lacrimosa_Melee",
+            "GA_Lacrimosa_Skill",
+            "GA_Lacrimosa_AirAttack",
+            "GA_Lacrimosa_ExtremEvadeAtk",
+        ],
         hypothesis_id: LACRIMOSA_HIT_ENERGY_HYPOTHESIS_ID,
         source: GameEnergySource::LacrimosaHit,
         event_kind: "lacrimosa_ordinary_hit_energy_grant",

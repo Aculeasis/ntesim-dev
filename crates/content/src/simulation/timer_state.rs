@@ -348,6 +348,7 @@ pub(crate) fn owner_action(
             }
         }
         RuntimeState::Nanally(state) => state.clock.global_freeze(owner, start, duration)?,
+        RuntimeState::Lacrimosa(state) => state.gift.pause_action(start, duration)?,
         RuntimeState::Iroi(state) => {
             if let Some(clock) = &mut state.clock {
                 clock.global_freeze(owner, start, duration)?;

@@ -176,7 +176,28 @@ fn compile(
     for item in script.items() {
         match item {
             ScriptItem::Statement(statement) => {
-                if !rotation_started
+                if let StatementKind::Set {
+                    destination: SetDestination::LacrimosaTechnique,
+                    value,
+                } = &statement.kind
+                {
+                    if rotation_started {
+                        return Err(failure(
+                            "Lacrimosa's technique must be set before rotation.".into(),
+                            &statement.loc,
+                        ));
+                    }
+                    let draft = drafts
+                        .iter_mut()
+                        .find(|draft| draft.name == "lacrimosa")
+                        .ok_or_else(|| {
+                            failure(
+                                "Declare Lacrimosa before setting her technique.".into(),
+                                &statement.loc,
+                            )
+                        })?;
+                    draft.set_technique(value)?;
+                } else if !rotation_started
                     && let StatementKind::Variable {
                         name,
                         is_const: true,

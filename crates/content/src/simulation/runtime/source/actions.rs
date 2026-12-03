@@ -144,13 +144,20 @@ fn declare_window(
     if let Some((_, expression)) = action.params.iter().find(|(key, _)| key == "window") {
         let window = crate::dsl::action_parameters::window(expression)
             .map_err(|message| failure(message, &expression.loc))?;
+        if character == "character:1004"
+            && action.action == "skill"
+            && window == crate::simulation::SourceActionWindow::Attack
+        {
+            return Ok(());
+        }
         if window == crate::simulation::SourceActionWindow::Swap {
             match (character, action.action.as_str()) {
-                ("character:1004", "dash") => return Ok(()),
+                ("character:1004", "dash" | "skill") => return Ok(()),
                 (crate::characters::hotori::CHARACTER_ID, "attack") => {}
                 _ => {
                     return Err(failure(
-                        "The swap window requires Lacrimosa's dash or Hotori's attack.".into(),
+                        "The swap window requires Lacrimosa's dash or skill, or Hotori's attack."
+                            .into(),
                         &expression.loc,
                     ));
                 }

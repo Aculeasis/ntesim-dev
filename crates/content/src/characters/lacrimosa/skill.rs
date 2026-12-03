@@ -9,9 +9,10 @@ pub(crate) struct State {
     pub(crate) melee: bool,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
+    pub(super) skill_followup_until_world_us: Option<u64>,
+    pub(crate) gift: super::gift::State,
     pub(crate) nightmare: std::collections::BTreeMap<usize, super::dot::NightmareTargetState>,
     pub(crate) sleep_in: super::sleep_in::State,
-    pub(crate) a3_def_ignore_stacks: u32,
     pub(crate) free_support_until_us: u64,
     pub(crate) free_support_cd_until_us: u64,
 }
@@ -24,6 +25,10 @@ pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::LacrimosaSk
 
 pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::LacrimosaAoeAllInRangeDummyV1;
+
+// Lacrimosa_Skill_001's Skill.2 notify installs the Melee5 carrier for 1s.
+const SKILL_FOLLOWUP_NOTIFY_US: u64 = 471_370;
+const SKILL_FOLLOWUP_DURATION_US: u64 = 1_000_000;
 
 fn handle_form_switch(ctx: &mut CastContext<'_>, packet: Option<&str>) -> Result<bool, String> {
     if ctx.ability_id == "GA_Lacrimosa_Melee"
@@ -42,8 +47,9 @@ fn handle_form_switch(ctx: &mut CastContext<'_>, packet: Option<&str>) -> Result
         if packet != Some(expected) {
             return Err("Lacrimosa special packet disagrees with current form".into());
         }
+        ctx.scope_primary_aoe(expected)?;
         if melee {
-            ctx.schedule_native_child_packet(expected, ctx.target_index, ctx.hit_time_us)?;
+            ctx.schedule_native_aoe_packet(expected, ctx.hit_time_us)?;
         }
         let state = ctx.actor.character.lacrimosa_mut()?;
         state.melee = !melee;
@@ -72,7 +78,17 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         state.normal_started_us,
         ctx.time_us,
     );
-    let stage = state.normal_stage;
+    let stage = match state.skill_followup_until_world_us {
+        Some(until) if ctx.world_time_us >= until - SKILL_FOLLOWUP_DURATION_US => {
+            state.skill_followup_until_world_us = None;
+            if ctx.world_time_us < until {
+                4
+            } else {
+                state.normal_stage
+            }
+        }
+        _ => state.normal_stage,
+    };
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
     if state.melee {
@@ -145,22 +161,53 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let packet = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
+    if super::gift::on_cast(ctx)? {
+        return Ok(());
+    }
     if handle_form_switch(ctx, packet)? {
         return Ok(());
     }
     if matches!(ability_id, "GA_Lacrimosa_Skill" | "GA_Lacrimosa_UltraSkill") {
-        super::dot::apply_nightmare(ctx)?;
+        super::dot::on_skill_or_burst(ctx)?;
     }
     if ability_id == "GA_Lacrimosa_Skill" {
         super::sleep_in::on_skill(ctx)?;
         super::support::arm(ctx)?;
+        if super::dot::uses_contact_application(ctx.request) {
+            let until = ctx
+                .world_time_us
+                .checked_add(SKILL_FOLLOWUP_NOTIFY_US + SKILL_FOLLOWUP_DURATION_US)
+                .ok_or("Lacrimosa Morning Tomato follow-up deadline overflow")?;
+            ctx.actor
+                .character
+                .lacrimosa_mut()?
+                .skill_followup_until_world_us = Some(until);
+            ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
+        }
+    }
+    if matches!(
+        ability_id,
+        "GA_Lacrimosa_ExtremEvadeAtk" | "GA_Lacrimosa_AirAttack"
+    ) {
+        ctx.record_hypothesis(HypothesisId::LacrimosaSecondaryTimingV1)?;
     }
     if ability_id == "GA_Lacrimosa_ExtremEvadeAtk" {
-        ctx.schedule_native_child_packet(
-            "GE_Player_Lacrimosa_PerfectEvadeAttack_1_Damage",
-            ctx.target_index,
-            ctx.hit_time_us,
-        )?;
+        ctx.scope_primary_aoe("GE_Player_Lacrimosa_PerfectEvadeAttack_Damage")?;
+        // The second damage actor plays five pulses, starting 0.15s after
+        // contact with a 0.08s interval in the native damage-trigger table.
+        for pulse in 0..5 {
+            let time = ctx
+                .hit_time_us
+                .checked_add(150_000 + pulse * 80_000)
+                .ok_or("Lacrimosa Riposte pulse deadline overflow")?;
+            ctx.schedule_native_aoe_packet(
+                "GE_Player_Lacrimosa_PerfectEvadeAttack_1_Damage",
+                time,
+            )?;
+        }
+    }
+    if ability_id == "GA_Lacrimosa_AirAttack" {
+        ctx.scope_primary_aoe("GE_Player_Lacrimosa_AirAttack_Damage")?;
     }
     if ability_id == "GA_Lacrimosa_Melee" {
         handle_melee(ctx)?;
@@ -260,103 +307,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
-    if ctx.config.character_id != "character:1004" {
-        return Ok(());
-    }
-
-    let is_broken = ctx
-        .buffs
-        .active_tagged_stacks_for_target_index(
-            ctx.target_index,
-            crate::simulation::break_state::BROKEN_STATUS_TAG,
-            ctx.world_time_us,
-        )
-        .is_ok_and(|s| s > 0);
-
-    let is_stage_4 = ctx.ability_id == "GA_Lacrimosa_Melee"
-        && matches!(
-            ctx.damage_effect_id,
-            "GE_Player_Lacrimosa_Melee4_Damage" | "GE_Player_Lacrimosa_Melee6_Damage"
-        );
-    let is_skill = ctx.ability_id == "GA_Lacrimosa_Skill"
-        && ctx.damage_effect_id == "GE_Player_Lacrimosa_Skill1_Damage";
-
-    if is_broken && (is_stage_4 || is_skill) {
-        let hypothesis = HypothesisId::LacrimosaBrokenShatterV1;
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            ctx.execution_assumptions,
-            hypothesis,
-        )?;
-        let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
-            &ctx.request.content_id,
-            ntesim_data::skill_levels::frozen::tables(),
-            "GE_Player_Lacrimosa_B_Melee3_Explode_Damage",
-            &ctx.request.model_assumptions,
-        )?;
-        packet.semantic_tags.insert("shatter".into());
-        let provenance = Some(
-            crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-                id: hypothesis.as_str().into(),
-                description: hypothesis.description().into(),
-            },
-        );
-        packet.semantic_provenance = provenance.clone();
-        let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
-            action: ctx.action_metadata.clone(),
-            packet,
-            binding: crate::simulation::metadata::ActionPacketBinding {
-                energy_group_id: None,
-                kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
-                initiating_ability_id: ctx.ability_id.to_owned(),
-                packet_ga_name: ga_name,
-                provenance,
-            },
-        });
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue
-            .push(crate::simulation::events::ScheduledGameEvent {
-                time_us: ctx.time_us,
-                priority: ntesim_core::execution::CausalPriority::HitDelivery,
-                seq: *ctx.sequence,
-                data: crate::simulation::events::GameEventData::HitDelivery {
-                    command_index: ctx.command_index,
-                    actor_index: ctx.actor_index,
-                    target_index: ctx.target_index,
-                    ability_id: ctx.ability_id.to_owned(),
-                    damage_effect_id: "GE_Player_Lacrimosa_B_Melee3_Explode_Damage".into(),
-                    atk_rate: ntesim_core::formula::Ratio {
-                        numerator: 686,
-                        denominator: 1000,
-                    },
-                    scaling_stat: crate::simulation::NativeScalingStat::Atk,
-                    metadata,
-                },
-            });
-
-        super::dot::extend_nightmare(
-            ctx.actor.character.lacrimosa_mut()?,
-            ctx.target_index,
-            ctx.queue,
-            ctx.sequence,
-            3_000_000,
-            ctx.time_us,
-        )?;
-
-        if ctx.config.awakening.has_effect(1) {
-            super::sleep_in::reduce_cooldown(ctx, 2_000_000)?;
-        }
-
-        if ctx.config.awakening.has_resonance_3() {
-            let state = ctx.actor.character.lacrimosa_mut()?;
-            state.a3_def_ignore_stacks = (state.a3_def_ignore_stacks + 1).min(3);
-        }
-    }
-
-    Ok(())
-}
-
 fn schedule_an_hun_zhou_two(
     content_id: &str,
     model_assumptions: &std::collections::BTreeMap<String, String>,
@@ -448,9 +398,13 @@ pub(crate) fn on_discord(
     let lacrimosa_actor = ctx.request.actors.iter().enumerate().find(|(idx, actor)| {
         actor.character_id == "character:1004" && ctx.state.actors[*idx].hp > 0
     });
-    let Some((actor_index, _config)) = lacrimosa_actor else {
+    let Some((actor_index, config)) = lacrimosa_actor else {
         return Ok(());
     };
+    if !super::parameters::passive_unlocked(config, super::parameters::TOMATO_BANQUET_BREAKTHROUGH)?
+    {
+        return Ok(());
+    }
 
     let (command_index, autonomous_event_index) = ctx
         .state

@@ -1,23 +1,3 @@
-//! Lacrimosa Nightmare (blood) DoT scheduling model.
-//!
-//! Evidence: the local `Cau_LacrimosaBloodDam` probe table (additional
-//! coefficient `clamp(count - 1, 0, 20)`, positive expansion bypasses the
-//! addition), the serialized `GE_Player_Lacrimosa_Blood_Damage` (period 1.0s,
-//! `NeverReset`, `RemoveSingleStackAndRefreshDuration`, 3s A0 duration,
-//! `ratio_per_stack` 0.103 at skill 8, fixed crit 0.5), and
-//! `DT_LacrimosaEffectFigure` (`BloodDur` 3.0, `BloodDurPas1` 6.0,
-//! `BloodEStack`/`BloodQStack` 5, A4 extends to 6s).
-//! See `docs/mechanics/characters/lacrimosa/nightmare-damage-and-duration.md`
-//! and `reviews/q10-game-action-binding/lacrimosa-dot-scheduling-model.json`.
-//!
-//! The stack multiplier is applied in the coefficient-addition zone
-//! (`k = k_native + sum(delta_k)`, per
-//! `docs/mechanics/shared/damage-and-stat-zones.md`): each tick carries
-//! the native per-stack ATK ratio, and `awakenings::damage_bonus` adds
-//! `ratio * clamp(live_count - 1, 0, 20)` from the live count at tick time.
-//! Ticks are pre-scheduled `HitDelivery` events; every reapply rebuilds the
-//! pending train from the current aggregate state.
-
 use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
@@ -27,8 +7,10 @@ use ntesim_core::execution::CausalPriority;
 use std::collections::BTreeMap;
 
 pub(crate) const BLOOD_DAMAGE_PACKET: &str = "GE_Player_Lacrimosa_Blood_Damage";
+pub(crate) const A1_BLOOD_DAMAGE_PACKET: &str = "GE_Player_Lacrimosa_Blood_Damage_LV6";
 pub(crate) const BLOOD_STACKS_PER_CAST: u32 = 5;
-pub(crate) const BLOOD_STACK_CAP: u32 = 20;
+pub(crate) const BLOOD_STACK_CAP: u32 = 10;
+const BLOOD_COEFFICIENT_CLAMP: u32 = 20;
 pub(crate) const BLOOD_TICK_PERIOD_US: u64 = 1_000_000;
 pub(crate) const BLOOD_BASE_DURATION_US: u64 = 3_000_000;
 pub(crate) const BLOOD_A4_DURATION_US: u64 = 6_000_000;
@@ -56,7 +38,7 @@ pub(crate) fn additional_coefficient(stack_count: u32, expand_positive: bool) ->
     if expand_positive || stack_count == 0 {
         return 0;
     }
-    (stack_count - 1).min(BLOOD_STACK_CAP)
+    (stack_count - 1).min(BLOOD_COEFFICIENT_CLAMP)
 }
 
 /// Lazy `RemoveSingleStackAndRefreshDuration`: collapse every aggregate expiry
@@ -105,89 +87,109 @@ fn accepted(request: &crate::simulation::GameScenarioRequest, id: HypothesisId) 
         == Some(id.description())
 }
 
-/// Apply Nightmare from an admitted Skill/Ult cast. Opt-in: without the exact
-/// accepted scheduling declaration the legacy optional model is inactive.
-/// The all-target extension binds recipients and delivery-time application.
-/// Public Skill/Burst descriptors attach both accepted models automatically.
-pub(crate) fn apply_nightmare(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let all_targets = accepted(ctx.request, ALL_TARGETS_HYPOTHESIS_ID);
+pub(super) fn uses_contact_application(request: &crate::simulation::GameScenarioRequest) -> bool {
+    accepted(request, ALL_TARGETS_HYPOTHESIS_ID)
+}
+
+/// Raw research scenarios can select schedule-only application at the caller's
+/// cast coordinate. Source scenarios apply Nightmare through packet contacts.
+pub(crate) fn on_skill_or_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let all_targets = uses_contact_application(ctx.request);
     if !accepted(ctx.request, DOT_SCHEDULING_HYPOTHESIS_ID) {
         if all_targets {
             return Err("multi-target Nightmare requires its accepted DoT scheduling model".into());
         }
         return Ok(());
     }
-    ctx.record_hypothesis(DOT_SCHEDULING_HYPOTHESIS_ID)?;
-    if all_targets {
-        ctx.record_hypothesis(ALL_TARGETS_HYPOTHESIS_ID)?;
-    }
-    let duration_us = if ctx.config.awakening.has_effect(4) {
-        BLOOD_A4_DURATION_US
-    } else {
-        BLOOD_BASE_DURATION_US
-    };
-
-    let coordinate = if all_targets {
-        normal_coordinate(ctx.config)?
-    } else {
-        match ctx.request.actions.get(ctx.command_index) {
-            Some(crate::simulation::GameActionCommand::InvokeAbility { array_index, .. }) => {
-                *array_index
-            }
-            _ => return Err("Lacrimosa Nightmare DoT requires an admitted ability command".into()),
-        }
-    };
-    let (per_stack_ratio, scaling_stat) = project_blood(ctx, coordinate)?;
-    let application = NightmareApplication {
-        actor_index: ctx.actor_index,
-        command_index: ctx.command_index,
-        duration_us,
-        per_stack_ratio,
-        scaling_stat,
-        metadata: std::sync::Arc::new(blood_metadata(ctx)?),
-    };
     if all_targets {
         if ctx.ability_id == "GA_Lacrimosa_Skill" {
-            if ctx
-                .packet_metadata
-                .map(|packet| packet.damage_effect_id.as_str())
-                != Some("GE_Player_Lacrimosa_Skill1_Damage")
-            {
-                return Err("all-target Nightmare requires the native Skill primary packet".into());
-            }
-            for target_index in 0..ctx.targets.len() {
-                if target_index == ctx.target_index {
-                    continue;
-                }
-                if ctx.targets[target_index].hp_current > 0 {
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Lacrimosa_Skill1_Damage",
-                        target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-            }
+            ctx.scope_primary_aoe("GE_Player_Lacrimosa_Skill1_Damage")?;
         }
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: ctx.hit_time_us,
-            priority: CausalPriority::ProcCallback,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::LacrimosaNightmareApply(
-                application,
-            )),
-        });
-        Ok(())
-    } else {
-        application.apply_target(
-            ctx.actor.character.lacrimosa_mut()?,
-            ctx.queue,
-            ctx.sequence,
-            0,
-            ctx.hit_time_us,
-            BLOOD_STACKS_PER_CAST,
-        )
+        return Ok(());
     }
+    ctx.record_hypothesis(DOT_SCHEDULING_HYPOTHESIS_ID)?;
+    let coordinate = ctx
+        .native_array_index
+        .ok_or("Lacrimosa Nightmare DoT requires an admitted native coordinate")?;
+    let application = NightmareApplication::new(
+        ctx.request,
+        ctx.config,
+        ctx.action_metadata,
+        ctx.actor_index,
+        ctx.command_index,
+        coordinate,
+    )?;
+    application.apply_target(
+        ctx.actor.character.lacrimosa_mut()?,
+        ctx.queue,
+        ctx.sequence,
+        0,
+        ctx.hit_time_us,
+        BLOOD_STACKS_PER_CAST,
+    )
+}
+
+pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
+    // Blood producer's hit-class map. The client describes one stack per
+    // connected packet for the normal attacks with a default map entry.
+    let stacks = match ctx.damage_effect_id.strip_prefix("GE_Player_Lacrimosa_") {
+        Some("Skill1_Damage" | "UltraSkill2_Damage") => BLOOD_STACKS_PER_CAST,
+        Some(
+            "Melee1_Damage"
+            | "Melee2_Damage"
+            | "Melee3_Damage"
+            | "Melee4_Damage"
+            | "Melee5_Damage"
+            | "Melee6_Damage"
+            | "B_Melee1_Damage"
+            | "B_Melee2_Damage"
+            | "B_Melee3_Damage"
+            | "B_Melee3_1_Damage"
+            | "B_Melee3_Explode_Damage"
+            | "B_Melee4_Damage"
+            | "B_Melee5_Damage"
+            | "B_Melee6_Damage"
+            | "B_Melee7_Damage"
+            | "B_Melee8_Damage"
+            | "Pan_Damage"
+            | "SwitchModB_Damage"
+            | "AirAttack_Damage"
+            | "PerfectEvadeAttack_Damage"
+            | "PerfectEvadeAttack_1_Damage"
+            | "UltraSkillModB2_Damage",
+        ) => ctx.resource_multiplier,
+        _ => return Ok(()),
+    };
+    if !ctx.target_alive || ctx.actor.hp == 0 || !uses_contact_application(ctx.request) {
+        return Ok(());
+    }
+    if !accepted(ctx.request, DOT_SCHEDULING_HYPOTHESIS_ID) {
+        return Err("multi-target Nightmare requires its accepted DoT scheduling model".into());
+    }
+    for model in [DOT_SCHEDULING_HYPOTHESIS_ID, ALL_TARGETS_HYPOTHESIS_ID] {
+        crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, model)?;
+    }
+    let coordinate = normal_coordinate(ctx.config)?;
+    let application = NightmareApplication::new(
+        ctx.request,
+        ctx.config,
+        ctx.action_metadata,
+        ctx.actor_index,
+        ctx.command_index,
+        coordinate,
+    )?;
+    crate::runtime_api::increment_sequence(ctx.sequence)?;
+    ctx.queue.push(ScheduledGameEvent {
+        time_us: ctx.time_us,
+        priority: CausalPriority::ProcCallback,
+        seq: *ctx.sequence,
+        data: GameEventData::Content(crate::callbacks::ContentEvent::LacrimosaNightmareApply {
+            application,
+            target_index: ctx.target_index,
+            stacks,
+        }),
+    });
+    Ok(())
 }
 
 fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<usize, String> {
@@ -208,68 +210,6 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<usiz
         &config.awakening,
     )?;
     usize::try_from(array_index).map_err(|_| "Nightmare Normal coordinate exceeds usize".into())
-}
-
-fn project_blood(
-    ctx: &CastContext<'_>,
-    coordinate: usize,
-) -> Result<
-    (
-        ntesim_core::formula::Ratio,
-        crate::simulation::NativeScalingStat,
-    ),
-    String,
-> {
-    // The Blood row is filed under GA_Lacrimosa_Melee in DT_SkillDamageData;
-    // the all-target model resolves its independent Normal coordinate, while
-    // the legacy target-zero declaration retains its applying-cast coordinate.
-    let coeff = crate::build::resolve_native_packet_coefficient(
-        ntesim_data::skill_levels::frozen::tables(),
-        &crate::build::PacketCoefficientRequest {
-            content_id: &ctx.request.content_id,
-            character_id: &ctx.config.character_id,
-            ability_id: "GA_Lacrimosa_Melee",
-            damage_effect_id: BLOOD_DAMAGE_PACKET,
-            array_index: coordinate
-                .try_into()
-                .map_err(|_| "Lacrimosa Nightmare DoT coordinate exceeds u32")?,
-            research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
-        },
-    )?;
-    Ok((coeff.rate, coeff.scaling_stat))
-}
-
-fn blood_metadata(
-    ctx: &CastContext<'_>,
-) -> Result<crate::simulation::metadata::ActionPacketMetadata, String> {
-    let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
-        &ctx.request.content_id,
-        ntesim_data::skill_levels::frozen::tables(),
-        BLOOD_DAMAGE_PACKET,
-        &ctx.request.model_assumptions,
-    )?;
-    packet
-        .semantic_tags
-        .insert(crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned());
-    let provenance = Some(
-        crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: DOT_SCHEDULING_HYPOTHESIS_ID.as_str().into(),
-            description: DOT_SCHEDULING_HYPOTHESIS_ID.description().into(),
-        },
-    );
-    packet.semantic_provenance = provenance.clone();
-    Ok(crate::simulation::metadata::ActionPacketMetadata {
-        action: ctx.action_metadata.clone(),
-        packet,
-        binding: crate::simulation::metadata::ActionPacketBinding {
-            energy_group_id: None,
-            kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
-            initiating_ability_id: ctx.ability_id.to_owned(),
-            packet_ga_name: ga_name,
-            provenance,
-        },
-    })
 }
 
 fn replace_target(
@@ -359,6 +299,76 @@ pub(crate) struct NightmareApplication {
 }
 
 impl NightmareApplication {
+    fn new(
+        request: &crate::simulation::GameScenarioRequest,
+        config: &crate::simulation::GameActorConfig,
+        action: &crate::simulation::metadata::ActionMetadata,
+        actor_index: usize,
+        command_index: usize,
+        coordinate: usize,
+    ) -> Result<Self, String> {
+        use crate::simulation::metadata::{
+            ActionPacketBinding, ActionPacketBindingKind, ActionPacketMetadata, MetadataProvenance,
+        };
+        let effect = if config.awakening.has_effect(1) {
+            A1_BLOOD_DAMAGE_PACKET
+        } else {
+            BLOOD_DAMAGE_PACKET
+        };
+        let duration_us = if config.awakening.has_effect(4) {
+            BLOOD_A4_DURATION_US
+        } else {
+            BLOOD_BASE_DURATION_US
+        };
+        let tables = ntesim_data::skill_levels::frozen::tables();
+        let coefficient = crate::build::resolve_native_packet_coefficient(
+            tables,
+            &crate::build::PacketCoefficientRequest {
+                content_id: &request.content_id,
+                character_id: &config.character_id,
+                ability_id: "GA_Lacrimosa_Melee",
+                damage_effect_id: effect,
+                array_index: coordinate
+                    .try_into()
+                    .map_err(|_| "Lacrimosa Nightmare DoT coordinate exceeds u32")?,
+                research_metadata: None,
+                model_assumptions: &request.model_assumptions,
+            },
+        )?;
+        let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
+            &request.content_id,
+            tables,
+            effect,
+            &request.model_assumptions,
+        )?;
+        packet
+            .semantic_tags
+            .insert(crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned());
+        let provenance = Some(MetadataProvenance::AcceptedModelHypothesis {
+            id: DOT_SCHEDULING_HYPOTHESIS_ID.as_str().into(),
+            description: DOT_SCHEDULING_HYPOTHESIS_ID.description().into(),
+        });
+        packet.semantic_provenance = provenance.clone();
+        Ok(Self {
+            actor_index,
+            command_index,
+            duration_us,
+            per_stack_ratio: coefficient.rate,
+            scaling_stat: coefficient.scaling_stat,
+            metadata: std::sync::Arc::new(ActionPacketMetadata {
+                action: action.clone(),
+                packet,
+                binding: ActionPacketBinding {
+                    energy_group_id: None,
+                    kind: ActionPacketBindingKind::OwnerChild,
+                    initiating_ability_id: action.ability_id.clone(),
+                    packet_ga_name: ga_name,
+                    provenance,
+                },
+            }),
+        })
+    }
+
     fn apply_target(
         &self,
         character: &mut super::skill::State,
@@ -392,7 +402,7 @@ impl NightmareApplication {
                     actor_index: self.actor_index,
                     target_index,
                     ability_id: self.metadata.action.ability_id.clone(),
-                    damage_effect_id: BLOOD_DAMAGE_PACKET.to_owned(),
+                    damage_effect_id: self.metadata.packet.damage_effect_id.clone(),
                     atk_rate: self.per_stack_ratio,
                     scaling_stat: self.scaling_stat,
                     metadata: self.metadata.clone(),
@@ -413,26 +423,21 @@ impl NightmareApplication {
 pub(crate) fn apply(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     application: NightmareApplication,
+    target_index: usize,
+    stacks: u32,
 ) -> Result<(), String> {
-    if ctx.state.actors[application.actor_index].hp == 0 {
+    let owner = &mut ctx.state.actors[application.actor_index];
+    if owner.hp == 0 || ctx.state.targets[target_index].hp_current == 0 {
         return Ok(());
     }
-    for (target_index, target) in ctx.state.targets.iter().enumerate() {
-        if target.hp_current == 0 {
-            continue;
-        }
-        application.apply_target(
-            ctx.state.actors[application.actor_index]
-                .character
-                .lacrimosa_mut()?,
-            ctx.queue,
-            ctx.sequence,
-            target_index,
-            ctx.state.current_time_us,
-            BLOOD_STACKS_PER_CAST,
-        )?;
-    }
-    Ok(())
+    application.apply_target(
+        owner.character.lacrimosa_mut()?,
+        ctx.queue,
+        ctx.sequence,
+        target_index,
+        ctx.state.current_time_us,
+        stacks,
+    )
 }
 
 pub(crate) fn spread_carrier(
@@ -473,22 +478,6 @@ pub(crate) fn spread(
             now,
             stacks,
         )?;
-    }
-    Ok(())
-}
-
-pub(crate) fn extend_nightmare(
-    character: &mut super::skill::State,
-    target_index: usize,
-    _queue: &mut BinaryHeap,
-    _sequence: &mut u64,
-    extend_us: u64,
-    now_us: u64,
-) -> Result<(), String> {
-    if let Some(entry) = character.nightmare.get_mut(&target_index)
-        && effective_stacks(entry, now_us) > 0
-    {
-        entry.deadline_us = entry.deadline_us.saturating_add(extend_us);
     }
     Ok(())
 }

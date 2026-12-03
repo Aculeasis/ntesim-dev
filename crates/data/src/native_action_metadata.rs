@@ -261,7 +261,7 @@ pub fn resolve_ability(
             .ok_or("configured ability ID missing")?;
         (index, action, canonical_ability)
     } else if let Some(parent) =
-        crate::character_actions::resolve_evolved_parent(native_character, ability_id)
+        crate::character_actions::resolve_configured_parent(native_character, ability_id)
     {
         let parent_matching = actions
             .iter()

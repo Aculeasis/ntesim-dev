@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -88,6 +87,64 @@ fn lacrimosa_connected_packets_preserve_native_cycle_and_fractional_carry() {
                 "overflow":0,"carry":"94/125","conserved":true
             })
         );
+    }
+}
+
+#[test]
+fn lacrimosa_riposte_has_six_resource_contacts_and_breaks_each_recipient() {
+    let mut req = request();
+    req.actors[0].initial_energy = 0;
+    req.actors[0].initial_cycle = 0;
+    req.actors[0].cycle_gain_efficiency = Ratio::one();
+    req.targets[0].break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+        capacity: Ratio {
+            numerator: 10,
+            denominator: 1,
+        },
+        current_gauge: Ratio {
+            numerator: 10,
+            denominator: 1,
+        },
+        broken_duration_us: 1_000_000,
+        discord_fraction: None,
+    });
+    let mut second = req.targets[0].clone();
+    second.target_index = 1;
+    req.targets.push(second);
+    req.actions = vec![make_action(
+        0,
+        0,
+        "GA_Lacrimosa_ExtremEvadeAtk",
+        "GE_Player_Lacrimosa_PerfectEvadeAttack_Damage",
+        0,
+        0,
+    )];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{} {}",
+        report["halt_diagnostic"], report["rejected_action"]
+    );
+    assert_eq!(report["hits_settled"], 12);
+    for (hits, time) in report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip([100, 150_100, 230_100, 310_100, 390_100, 470_100])
+    {
+        assert!(hits.iter().all(|hit| hit["time_us"] == time));
+    }
+    let owner = &report["final_actor_states"][0];
+    // Charge 2.523 + 5 × .575, Cycle 4.159 + 5 × .948.
+    assert_eq!(owner["granted_energy"], 5);
+    assert_eq!(owner["charge_remainder"], "199/500");
+    assert_eq!(owner["cycle"]["granted"], 8);
+    assert_eq!(owner["cycle"]["carry"], "899/1000");
+    for target in report["final_target_states"].as_array().unwrap() {
+        // Gauge = 10 - (1.168 + 5 × .266).
+        assert_eq!(target["break_state"]["gauge"], "3751/500");
     }
 }
 
@@ -700,12 +757,9 @@ fn lacrimosa_burst_multi_target_strict_acceptance() {
 #[test]
 fn lacrimosa_two_continuing_cycles_preserve_resources_and_state() {
     let mut req = request();
-    let shatter_model = crate::HypothesisId::LacrimosaBrokenShatterV1;
-    req.model_assumptions
-        .insert(shatter_model.into(), shatter_model.description().into());
     req.relative_duration_us = 260_000_000;
     req.actors[0].talent_levels = Some([8, 8, 8]);
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([1, 2, 4, 6]).unwrap();
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
 
@@ -771,7 +825,7 @@ fn lacrimosa_two_continuing_cycles_preserve_resources_and_state() {
             0,
             0,
         ));
-        // Mode B Normal attacks: Stages 0..4 (Stage 3 delivers B_Melee3_Explode -> Shatter & Discord)
+        // Mode B Normal attacks, including the third-section projectile shatter.
         for stage in 0..5 {
             actions.push(make_action(
                 base_t + 11_000_000 + stage * 1_000_000,
@@ -846,28 +900,17 @@ fn lacrimosa_two_continuing_cycles_preserve_resources_and_state() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert!(report["hits_settled"].as_u64().unwrap() > 50);
-    let shatter_metadata: Vec<_> = report["metadata_catalog"]
+    let explosions = report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|metadata| metadata["packet"]["semantic_tags"] == json!(["shatter"]))
-        .collect();
-    assert!(!shatter_metadata.is_empty());
-    let provenance = json!({
-        "kind": "accepted_model_hypothesis",
-        "hypothesis_id": shatter_model.as_str(),
-    });
-    for metadata in shatter_metadata {
-        assert_eq!(metadata["packet"]["semantic_provenance"], provenance);
-        assert_eq!(metadata["binding"]["kind"], "owner_child");
-        assert_eq!(metadata["binding"]["provenance"], provenance);
-        assert_eq!(
-            metadata["binding"]["initiating_ability_id"],
-            metadata["action"]["ability_id"],
-        );
+        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_B_Melee3_Explode_Damage")
+        .collect::<Vec<_>>();
+    // One third-section projectile shatter in each melee chain. Broken
+    // ranged sections and Skill contacts produce zero additional explosions.
+    assert_eq!(explosions.len(), 2);
+    for (hit, time) in explosions.into_iter().zip([13_000_100, 88_000_100]) {
+        assert_eq!(hit["ability_id"], "GA_Lacrimosa_Melee");
+        assert_eq!(hit["time_us"], time);
     }
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        shatter_model.as_str()
-    ));
 }

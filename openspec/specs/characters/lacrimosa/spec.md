@@ -1,98 +1,79 @@
-# Specification: Lacrimosa (Character 1004)
+# Lacrimosa
 
 ## Purpose
-Black-box observable behavioral contract for Lacrimosa in `ntesim`.
-Technical scaling tables, internal curves, and engine asset paths belong in [Lacrimosa Mechanics Dossier](../../../../docs/mechanics/characters/lacrimosa/action-damage.md).
 
-All outgoing damage is Chaos (`DamageElement::Chaos`), scaling with live ATK.
-
-The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in RFC 2119.
-
----
+Lacrimosa's source inputs and their combat effects. Packet data, selected timing and unresolved actions are described in the [mechanics reference](../../../../docs/mechanics/characters/lacrimosa/action-damage.md).
 
 ## Requirements
 
-### Requirement: Stance Switching & Attack Chains
-Lacrimosa SHALL operate in two distinct combat stances: Mode A (Primary / Parasol) and Mode B (Dual-Blade).
-Switching stances SHALL emit a Stance Switch damage packet (`SwitchModB_Damage`) and reconfigure the normal attack chain.
+### Requirement: Stance and connected packets
 
-#### Scenario: Stance toggle
-- **GIVEN** Lacrimosa is in Mode A
-- **WHEN** Stance switch is executed
-- **THEN** Mode B becomes active
-- **AND** a `SwitchModB_Damage` packet is emitted
-- **AND** subsequent normal attack inputs execute Mode B attack stages.
+Lacrimosa SHALL start ranged, retain her stance while off field and use stance-specific Normal and Burst packet sequences. Normal, Skill, Burst and Support SHALL use their own effective talents. Qualifying packets SHALL use their native energy, Esper Cycle and Break values.
 
-### Requirement: Skill "Devilish Gift" ("Sleep In") Charges & Cooldown
-Skill SHALL possess 2 base charges with a 12.0s recharge timer per charge.
-Casting Skill SHALL consume 1 charge, deal 1 direct explosion packet (`Skill1_Damage`), and apply 5 stacks of Nightmare DoT to hit targets.
+#### Scenario: Flavor Variation and melee Burst
 
-#### Scenario: Skill cast with available charges
-- **GIVEN** Lacrimosa has 2 Skill charges and 0 active recharge timers
-- **WHEN** Skill input is committed
-- **THEN** charges decrease to 1
-- **AND** `Skill1_Damage` packet is scheduled
-- **AND** 5 stacks of Nightmare DoT are applied to target
-- **AND** a 12.0s cooldown timer starts for charge 1.
+- **GIVEN** Lacrimosa is ranged with 120 Ultimate energy
+- **WHEN** she switches to melee and uses Burst
+- **THEN** the stance action deals its ranged-to-melee packet and changes the active stance
+- **AND** Burst spends 120 energy and delivers the two opening, five flurry and three finishing melee packets
 
-#### Scenario: Skill cast with 0 charges
-- **GIVEN** Lacrimosa has 0 Skill charges
-- **WHEN** Skill input is attempted
-- **THEN** action admission fails with an `UnmetCooldown` diagnostic
-- **AND** no charges or cooldowns are mutated.
+### Requirement: Sleep In
 
-### Requirement: Nightmare DoT Application & Stacking
-Nightmare DoT SHALL deal periodic Chaos damage ticks (`Blood_Damage` or `Blood_Damage_LV6`) every 1.0s up to a maximum duration of 10.0s.
-Applying new stacks SHALL refresh the duration to 10.0s and increase stack count up to the 10-stack cap.
+One ordinary Morning Tomato cooldown SHALL govern admission. Its fifth-stage follow-up window SHALL admit the next Normal at stage five in either stance. At breakthrough four, five admitted Normal sections during that cooldown SHALL earn one extra use. Field exit SHALL clear the partial section count. Spending the extra use SHALL preserve the ordinary cooldown.
 
-#### Scenario: Nightmare DoT stack refresh
-- **GIVEN** target enemy has 3 stacks of Nightmare DoT with 3.0s duration remaining
-- **WHEN** Skill applies 5 additional stacks
-- **THEN** target has 8 stacks of Nightmare DoT
-- **AND** duration is refreshed to 10.0s.
+#### Scenario: Extra cast during an ordinary cooldown
 
-### Requirement: Burst Execution by Stance
-Casting Burst in Mode A SHALL consume 120 energy and deliver 4 direct flurries followed by a slam (`UltraSkill2_Damage`) applying 5 Nightmare stacks.
-Casting Burst in Mode B SHALL deliver a flurry and finisher with independent coefficients.
+- **GIVEN** breakthrough-four Lacrimosa has used Morning Tomato and admitted five Normal sections while its cooldown is active
+- **WHEN** she uses the extra Morning Tomato
+- **THEN** the use is consumed and the ordinary deadline persists
+- **AND** further sections grant no additional use in that window
 
-#### Scenario: Mode A Burst commit
-- **GIVEN** Lacrimosa is active in Mode A with 120 energy
-- **WHEN** Burst input is committed
-- **THEN** 120 energy is consumed
-- **AND** 4x `UltraSkill1_Damage` followed by 1x `UltraSkill2_Damage` packets are settled
-- **AND** 5 stacks of Nightmare DoT are applied to target.
+### Requirement: Nightmare on contact
 
-### Requirement: Discord Reaction Interaction
-When an active Discord reaction triggers on a living target that is in the Broken state, Lacrimosa's Breakthrough 2 passive (`GA_lacrimosa_Passive_1`, Tomato Banquet) SHALL deliver one additional Chaos damage packet (`AnHunZhouTwo_Damage`) scaling at 400% of ATK. This interaction SHALL NOT trigger from periodic Nightmare DoT ticks solely due to target Broken state, nor when Discord reactions do not occur.
+Source inputs SHALL apply Nightmare to living recipients of eligible packets. Each source and target SHALL have its own ten-stack cap, one-second tick grid and three-second expiry interval. A1 SHALL select the enhanced per-stack Normal coefficient; A4 SHALL extend the expiry interval to six seconds. Nightmare SHALL retain source attribution off field.
 
-#### Scenario: Nightmare interacts with Discord
-- **GIVEN** a living dummy is in the Broken state and affected by Lacrimosa's Nightmare DoT
-- **WHEN** periodic Nightmare DoT ticks land on the target without a Discord reaction triggering
-- **THEN** standard Nightmare DoT damage is dealt and no `AnHunZhouTwo_Damage` is scheduled
+#### Scenario: Multi-hit application
 
-### Requirement: Continuing charges and effects
+- **GIVEN** a living dummy has no Nightmare
+- **WHEN** all three ranged second-stage projectiles connect with it
+- **THEN** the dummy gains three stacks on a shared grid and deadline
+- **AND** a different dummy receives stacks only from its own contacts
 
-Skill charges, partial cooldowns and target DoT timers SHALL persist across continuing cycles without resetting.
+### Requirement: Tomato Banquet
 
-#### Scenario: Second cycle starts
-- **GIVEN** a rotation finishes one cycle with a partial Skill recharge and an active DoT
-- **WHEN** the next cycle begins
-- **THEN** the existing charge count, recharge progress and DoT deadline continue
+At breakthrough two, a qualifying Discord on a Broken dummy SHALL produce one additional 400%-ATK Chaos packet from the living Lacrimosa owner.
 
-### Requirement: DEF ignore cap
+#### Scenario: Broken target without Discord
 
-Combined DEF-ignore bonuses SHALL NOT exceed the system cap of 100% ignored defense.
+- **GIVEN** a Broken dummy has Nightmare
+- **WHEN** a Nightmare tick settles without Discord
+- **THEN** that tick adds no Tomato Banquet packet
 
-#### Scenario: Combined bonuses exceed the cap
-- **GIVEN** selected bonuses would sum to more than 100% DEF ignore
-- **WHEN** defense is evaluated for a hit
-- **THEN** effective ignored defense is capped at 100%
+### Requirement: Support and resonance
 
-### Requirement: DoT defeat callbacks
+A2 SHALL grant Lacrimosa 15% damage for 15 World seconds on a Support entry. The selected A6 source rule SHALL permit one free qualifying Support entry within five World seconds of Skill and SHALL start a five-World-second cooldown upon consumption. The third owned awakening SHALL add one Normal, Skill and Burst level. The sixth SHALL add 20% DEF ignore, subject to the shared cap.
 
-A target defeated by a DoT tick SHALL trigger defeat callbacks and clear its active debuffs.
+#### Scenario: Qualifying A6 return during readiness
 
-#### Scenario: Nightmare defeats a dummy
-- **GIVEN** a living dummy has Nightmare and insufficient HP to survive its next tick
-- **WHEN** that tick settles
-- **THEN** the target defeat is observed and active debuffs are cleared
+- **GIVEN** Lacrimosa has selected A6 and an eligible outgoing ally takes the field after her Skill
+- **WHEN** she returns before the readiness deadline and the A6 cooldown is ready
+- **THEN** the qualifying Support and reaction are admitted without spending the outgoing ally's Cycle
+- **AND** the A6 window is consumed
+
+### Requirement: Devilish Gift
+
+The source DSL SHALL allow selecting one of five modeled Devilish Gift techniques through character parameters or a precombat assignment. The selection SHALL remain fixed during the rotation. The ordinary Skill SHALL use the selected technique on the shared Skill cooldown and keep its existing owner after a swap. An earned Sleep In use SHALL execute Morning Tomato. Headless Rider's second strike SHALL require a Normal input within its modeled spin window.
+
+#### Scenario: Swap during Tomato Devil
+
+- **GIVEN** Lacrimosa has selected Tomato Devil
+- **WHEN** she activates Skill, then swaps at its early swap window
+- **THEN** the incoming ally may act while the remaining missiles are pending
+- **AND** Lacrimosa owns the missile damage, energy and Esper Cycle while the dummy receives their Break
+
+#### Scenario: Choose the technique before combat
+
+- **GIVEN** Lacrimosa has a technique in her character parameters
+- **WHEN** the script overrides it before the rotation
+- **THEN** the rotation uses the assigned technique
+- **AND** a later assignment is rejected

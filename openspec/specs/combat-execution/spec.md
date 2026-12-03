@@ -345,10 +345,10 @@ An admitted real switch that triggers a qualifying reaction SHALL automatically 
 
 ### Requirement: Lacrimosa A6 reaction entry
 
-Selected Lacrimosa A6 SHALL arm a five-second reaction entry after Devilish Gift. A switch into Lacrimosa within that window that can trigger Nova or Scorch SHALL trigger the reaction, including eligible Discord, and admit her QTE without spending outgoing Cycle. This entry SHALL consume the window and have its own five-second internal cooldown.
+The selected Lacrimosa A6 source rule SHALL arm a five-World-second reaction entry after Morning Tomato if its internal cooldown is ready. A switch into Lacrimosa within that window that can trigger Nova or Scorch SHALL trigger the reaction, including eligible Discord, and admit her QTE without spending outgoing Cycle. This entry SHALL consume the window and have its own five-World-second internal cooldown.
 
 #### Scenario: Armed Lacrimosa entry with an empty outgoing pool
-- **GIVEN** Lacrimosa has selected A6, Devilish Gift has armed the reaction window and the outgoing actor has zero Cycle
+- **GIVEN** Lacrimosa has selected A6, Morning Tomato has armed the reaction window and the outgoing actor has zero Cycle
 - **WHEN** a legal switch into Lacrimosa during the window qualifies for Nova or Scorch on its living target
 - **THEN** the reaction and incoming QTE each occur once and the outgoing Cycle stays at zero
 - **AND** an overlap that qualifies for Discord settles through the standard reaction rules

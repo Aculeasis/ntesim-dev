@@ -281,17 +281,16 @@ pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, Strin
     }
 }
 
-pub fn resolve_evolved_parent(native_character: &str, ability_id: &str) -> Option<&'static str> {
-    if native_character == "1042" {
-        match ability_id {
-            "GA_BlackBird_Evolve_Melee" => Some("GA_BlackBird_Melee"),
-            "GA_BlackBird_Evolve_Skill" => Some("GA_BlackBird_Skill"),
-            "GA_BlackBird_Evolve_UltraSkill" => Some("GA_BlackBird_UltraSkill"),
-            "GA_BlackBird_Evolve_QTE" => Some("GA_BlackBird_QTE"),
-            _ => None,
+pub fn resolve_configured_parent(native_character: &str, ability_id: &str) -> Option<&'static str> {
+    match (native_character, ability_id) {
+        ("1004", "GA_Lacrimosa_AirAttack" | "GA_Lacrimosa_ExtremEvadeAtk") => {
+            Some("GA_Lacrimosa_Melee")
         }
-    } else {
-        None
+        ("1042", "GA_BlackBird_Evolve_Melee") => Some("GA_BlackBird_Melee"),
+        ("1042", "GA_BlackBird_Evolve_Skill") => Some("GA_BlackBird_Skill"),
+        ("1042", "GA_BlackBird_Evolve_UltraSkill") => Some("GA_BlackBird_UltraSkill"),
+        ("1042", "GA_BlackBird_Evolve_QTE") => Some("GA_BlackBird_QTE"),
+        _ => None,
     }
 }
 

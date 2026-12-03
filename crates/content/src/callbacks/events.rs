@@ -129,11 +129,15 @@ pub(crate) enum ContentEvent {
     },
     AdlerSkillTick(crate::characters::adler::skill::SkillTick),
     ZankouVileAshApply(crate::characters::zankou::vile_ash::VileAshApplication),
+    LacrimosaNightmareApply {
+        application: crate::characters::lacrimosa::dot::NightmareApplication,
+        target_index: usize,
+        stacks: u32,
+    },
     ZankouSpread {
         source_actor: usize,
         from_target: usize,
     },
-    LacrimosaNightmareApply(crate::characters::lacrimosa::dot::NightmareApplication),
     EdgarHealTick {
         actor_index: usize,
         generation: u64,

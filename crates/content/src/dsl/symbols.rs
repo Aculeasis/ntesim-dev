@@ -164,6 +164,7 @@ impl Symbols<'_> {
                 "actor",
                 "source",
                 "basis",
+                "technique",
             ]
             .contains(&key.as_str())
             {
@@ -189,6 +190,10 @@ impl Symbols<'_> {
             return;
         }
         match &statement.kind {
+            StatementKind::Set {
+                destination: SetDestination::LacrimosaTechnique,
+                ..
+            } => {}
             StatementKind::Set { value, .. } => self.expression(value, 0),
             StatementKind::Variable {
                 name,

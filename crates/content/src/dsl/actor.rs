@@ -38,6 +38,7 @@ pub(super) struct ActorDraft {
     start_hp_ratio: Option<ExactNumber>,
     start_energy: Option<u64>,
     start_cycle: Option<u64>,
+    technique: crate::characters::lacrimosa::gift::Technique,
     initial_resources: crate::simulation::GameInitialResources,
     totals: BTreeMap<String, ExactNumber>,
 }
@@ -140,10 +141,15 @@ impl ActorDraft {
             start_hp_ratio: None,
             start_energy: None,
             start_cycle: None,
+            technique: Default::default(),
             initial_resources: Default::default(),
             totals: BTreeMap::new(),
         };
         for (key, expression) in extra_fields {
+            if key == "technique" {
+                draft.set_technique(expression)?;
+                continue;
+            }
             let value = evaluate(expression, scope, evaluator)?;
             let result = match key.as_str() {
                 "start_hp" => integer(&value).map(|v| draft.start_hp = Some(v)),
@@ -235,6 +241,24 @@ impl ActorDraft {
         Ok(draft)
     }
 
+    pub(super) fn set_technique(&mut self, expression: &Expression) -> Result<(), Diagnostic> {
+        let fail = |message| failure(message, &expression.loc);
+        if self.request.character_id != "character:1004" {
+            return Err(fail("The technique parameter requires Lacrimosa.".into()));
+        }
+        let name = match &expression.kind {
+            ExpressionKind::Identifier(name) | ExpressionKind::StringLiteral(name) => name,
+            _ => {
+                return Err(fail(
+                    "Lacrimosa technique requires a technique name.".into(),
+                ));
+            }
+        };
+        self.technique =
+            crate::characters::lacrimosa::gift::Technique::parse(name).map_err(fail)?;
+        Ok(())
+    }
+
     pub fn equip(
         &mut self,
         declaration: &Declaration,
@@ -324,11 +348,14 @@ impl ActorDraft {
                 },
             );
         }
-        let projection = {
+        let mut projection = {
             #[cfg(feature = "performance-diagnostics")]
             let _span = crate::performance::Span::new("source.actor_projection");
             studio_projection::project(tables, &self.request).map_err(fail)?
         };
+        if let Some(skill) = projection.public_actions.get_mut("skill") {
+            self.technique.project(skill);
+        }
         let gear_procs = match &projection.equipment_projection {
             EquipmentProjection::Supported { gear_procs, .. } => gear_procs.clone(),
             EquipmentProjection::Unsupported { diagnostic } => {

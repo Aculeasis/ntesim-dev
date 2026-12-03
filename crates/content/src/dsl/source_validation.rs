@@ -183,6 +183,15 @@ fn validate_block<'a>(
     for statement in block {
         match &statement.kind {
             StatementKind::Set {
+                destination: SetDestination::LacrimosaTechnique,
+                ..
+            } => {
+                return Err(super::configuration::failure(
+                    "Lacrimosa's technique must be set before rotation.".into(),
+                    &statement.loc,
+                ));
+            }
+            StatementKind::Set {
                 destination: SetDestination::MenacingGaze,
                 value,
             } => {

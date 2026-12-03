@@ -131,13 +131,15 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::ZankouVileAshApply(application) => {
             crate::characters::zankou::vile_ash::apply(ctx, application)
         }
+        ContentEvent::LacrimosaNightmareApply {
+            application,
+            target_index,
+            stacks,
+        } => crate::characters::lacrimosa::dot::apply(ctx, application, target_index, stacks),
         ContentEvent::ZankouSpread {
             source_actor,
             from_target,
         } => crate::characters::zankou::spread::apply(ctx, source_actor, from_target),
-        ContentEvent::LacrimosaNightmareApply(application) => {
-            crate::characters::lacrimosa::dot::apply(ctx, application)
-        }
         event @ (ContentEvent::MotorCandyTick { .. }
         | ContentEvent::QuietManorMentalStack(_)
         | ContentEvent::HpSuitMaxHpStack(_)

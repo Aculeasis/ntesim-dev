@@ -15,7 +15,7 @@ sakiri add cartridge=speedyhedgehog count=4;
 sakiri add stats hp=5600 atk=420 atk%=0.7250 cr%=0.28 dmg%=0.1 incantation%=0.36;
 # lacrimosa: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
-lacrimosa char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
+lacrimosa char lvl=80/80 awakening=[] talent=8,8,8 qte=8 +params=[technique=tomato];
 lacrimosa add weapon=fork_rose refine=1 lvl=80/80;
 lacrimosa add cartridge=diabolos count=4;
 lacrimosa add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 chaos%=0.4;
@@ -39,10 +39,12 @@ while 1 {
     if .hathor.burst.ready { hathor burst; }
     lacrimosa swap;
     if .lacrimosa.burst.ready { lacrimosa burst; }
-    if .lacrimosa.skill.ready { lacrimosa skill; }
+    let cast_tomato = .lacrimosa.skill.ready;
+    if cast_tomato { lacrimosa skill[window=swap]; }
     sakiri swap;
-    if .sakiri.burst.ready { sakiri burst; }
     if .sakiri.skill.ready { sakiri skill; }
+    else if cast_tomato { sakiri attack; }
+    if .sakiri.burst.ready { sakiri burst; }
     blackbird swap;
     next_support = .time + 12;
   }

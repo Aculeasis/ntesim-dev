@@ -2915,6 +2915,41 @@ impl CharacterKit for JiuyuanKit {
 
 pub(super) struct LacrimosaKit;
 impl CharacterKit for LacrimosaKit {
+    fn select_source_command(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        command: &mut crate::simulation::GameActionCommand,
+    ) -> Result<(), String> {
+        crate::characters::lacrimosa::gift::select_command(actor, command);
+        Ok(())
+    }
+
+    fn validate_packet_admission(
+        &self,
+        _config: &GameActorConfig,
+        actor: &ActorRuntime,
+        ability: &str,
+        packet: &str,
+        time: u64,
+    ) -> Result<(), String> {
+        crate::characters::lacrimosa::gift::validate_packet(actor, ability, packet, time)
+    }
+    fn on_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        _input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        actor.character.lacrimosa_mut()?.gift = Default::default();
+        Ok(())
+    }
+
+    fn on_defeat(&self, actor: &mut ActorRuntime) {
+        if let Ok(state) = actor.character.lacrimosa_mut() {
+            state.gift = Default::default();
+        }
+    }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::lacrimosa::SUPPORT)
     }
@@ -2945,14 +2980,20 @@ impl CharacterKit for LacrimosaKit {
         ability: &str,
         now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        crate::characters::lacrimosa::bat_exit::recovery_override(request, actor, ability, now)
+        crate::characters::lacrimosa::gift::recovery_override(actor, ability, now).or_else(|| {
+            crate::characters::lacrimosa::bat_exit::recovery_override(request, actor, ability, now)
+        })
     }
     fn on_field_exit(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
     ) -> Result<(), String> {
-        crate::characters::lacrimosa::bat_exit::on_exit(ctx, actor)
+        crate::characters::lacrimosa::bat_exit::on_exit(ctx, actor)?;
+        crate::characters::lacrimosa::gift::on_exit(
+            &mut ctx.state.actors[actor],
+            ctx.state.current_time_us,
+        )
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.character.lacrimosa_mut()?.bat_evade_until_us = 0;
@@ -2962,7 +3003,7 @@ impl CharacterKit for LacrimosaKit {
         crate::characters::lacrimosa::skill::on_cast(ctx)
     }
     fn on_hit(&self, ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
-        crate::characters::lacrimosa::skill::on_hit(ctx)
+        crate::characters::lacrimosa::dot::on_hit(ctx)
     }
     fn damage_bonus(
         &self,

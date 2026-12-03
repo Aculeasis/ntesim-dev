@@ -34,6 +34,10 @@ impl Parser {
                 if !matches!(
                     statement.kind,
                     StatementKind::Variable { is_const: true, .. }
+                        | StatementKind::Set {
+                            destination: SetDestination::LacrimosaTechnique,
+                            ..
+                        }
                 ) {
                     rotation_started = true;
                 }

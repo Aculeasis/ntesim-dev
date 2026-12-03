@@ -175,6 +175,10 @@ pub(crate) fn cooldown_override(
         crate::characters::akane::skill::cooldown_override(actor, ability_id, damage_effect_id)
     } else if config.character_id == "character:1090" {
         crate::characters::elyms::skill::cooldown_override(actor, ability_id, damage_effect_id)
+    } else if config.character_id == "character:1004"
+        && crate::characters::lacrimosa::gift::is_slam(ability_id, damage_effect_id)
+    {
+        Some(0)
     } else if config.character_id == crate::characters::shinku::CHARACTER_ID
         && ability_id == "GA_Shinku_UltraSkill"
     {
@@ -205,6 +209,8 @@ pub(crate) fn preserves_cooldown(
         && crate::characters::akane::skill::preserves_cooldown(ability_id, damage_effect_id))
         || (config.character_id == "character:1090"
             && crate::characters::elyms::skill::preserves_cooldown(ability_id, damage_effect_id))
+        || (config.character_id == "character:1004"
+            && crate::characters::lacrimosa::gift::is_slam(ability_id, damage_effect_id))
         || (config.character_id == crate::characters::shinku::CHARACTER_ID
             && crate::characters::shinku::skill::is_burst_followup(damage_effect_id))
 }

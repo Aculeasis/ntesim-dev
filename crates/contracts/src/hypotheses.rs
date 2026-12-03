@@ -877,8 +877,8 @@ pub enum HypothesisId {
     MintOrdinaryClockV1 = 432,
     /// `iroi.action_clock_v1`
     IroiActionClockV1 = 433,
-    /// `lacrimosa.broken_shatter_v1`
-    LacrimosaBrokenShatterV1 = 434,
+    /// `lacrimosa.secondary_timing_v1`
+    LacrimosaSecondaryTimingV1 = 434,
     /// `zankou.forms_v1`
     ZankouFormsV1 = 435,
     /// `zankou.form_modifiers_v1`
@@ -943,6 +943,7 @@ pub enum HypothesisId {
     JiuyuanNormalClockV1 = 469,
     /// `hotori.plunge_v1`
     HotoriPlungeV1 = 470,
+    LacrimosaDevilishGiftV1 = 471,
 }
 
 struct Hypothesis {
@@ -950,7 +951,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 471] = [
+static HYPOTHESES: [Hypothesis; 472] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -1405,11 +1406,11 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "lacrimosa.nightmare_dot_scheduling_v1",
-        description: "Lacrimosa GA_Lacrimosa_Skill and GA_Lacrimosa_UltraSkill casts apply the Nightmare blood DoT (GE_Player_Lacrimosa_Blood_Damage) to target zero: +5 stacks capped at 20, aggregate duration refreshed to 3s (6s when awakening effect 4 is selected). Ticks are pre-scheduled HitDelivery events on a 1s grid anchored at first application (NeverReset; first tick at +1s, no immediate tick) and rebuilt on every reapply; a reapply after full expiry re-anchors the grid. Stack expiry follows RemoveSingleStackAndRefreshDuration with expiry processed before a tick on coinciding timestamps. Each tick carries the native per-stack ATK ratio at the applying cast's talent coordinate and the State.Damage.Dot tag; the stack multiplier ratio*clamp(count-1,0,20) is added in the coefficient-addition zone from the live count at tick time (positive expansion bypass is modeled as never active). Melee, QTE, LV6 packet selection, E/Q value conflicts and per-application own-deadline expiry remain unbound; stack cap 20 conflicts with the serialized GE stack_limit=10. Tested bounded hypothesis; native executor, tick order and clock remain unproven.",
+        description: "Lacrimosa Nightmare uses a ten-stack cap per source and target, with an aggregate duration of 3 seconds or 6 seconds at A4. A one-second grid starts at the first application without an immediate tick. Reapplication refreshes duration and retains the grid while stacks remain. Expiry removes one stack and refreshes the deadline, before a coincident tick. Each periodic packet uses the live source's stats and the selected Normal coefficient, using the LV6 Blood row for Effect1. Raw schedule-only requests apply five stacks to target zero at the caller's Skill or Burst impact using the applying cast's talent coordinate. The recipient extension selects hit-based application and effective Normal talent. Native callback ordering and clock behavior remain unverified.",
     },
     Hypothesis {
         id: "lacrimosa.ordinary_hit_energy_v1",
-        description: "For Lacrimosa character:1004 only, a modeled ranged/melee Normal, Flavor Variation transition or ordinary Skill native packet grants its exact nonnegative DT_SkillDamageData.ChargeAdd once after positive actual HP loss against target zero. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. The living source owner receives 1x; each other living configured recipient receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Lacrimosa INCANTATION are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. The modeled melee projectile shatter has its own frozen ChargeAdd and qualifies once per delivered explosion. Burst, blood DoT, Sleep In cooldown resets, Discord, summons, Branch, AirAttack, QTE, non-native branches, additional targets and callbacks outside the modeled packet train remain unsupported. Eligibility, cadence, recipient and off-field rules are tested hypotheses because native caller evidence is unavailable; ChargeAdd and relation coefficients are frozen native rows.",
+        description: "Connected native Lacrimosa Normal, stance transition, Morning Tomato, Support, plunge and Critical Riposte damage packets grant the exact ChargeAdd after positive HP loss. A causal AoE group charges once at its first positive recipient. Single-target packets charge on their selected recipient. The living source owner receives 1x, with peer coefficients from frozen DT_SkillTeamChargeRelationData, individual Charge Efficiency, fractional carry, capacity and overflow. Fatal damage qualifies; source attribution survives switching. Native charge callback timing remains unverified.",
     },
     Hypothesis {
         id: "lacrimosa.ranged_normal_chain_v1",
@@ -1417,7 +1418,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "lacrimosa.skill_burst_packets_v1",
-        description: "Lacrimosa Morning Tomato delivers one Skill hit on target zero; Working Day Judgement delivers five UltraSkill hits (four GE_Player_Lacrimosa_UltraSkill1_Damage plus one GE_Player_Lacrimosa_UltraSkill2_Damage). All children use the admitted effective native talent coordinate and sample live modifiers independently. Ordered coincident delivery at the selected primary impact timestamp is a timing hypothesis pending animation intervals; it does not model travel, AoE coverage, Nightmare DoT ticks or complete kit behavior.",
+        description: "Lacrimosa Morning Tomato delivers one Skill packet and in the contact-based source model opens a one-second Normal stage-five recovery link at 471370 World microseconds. The ranged Working Day Judgement delivers four GE_Player_Lacrimosa_UltraSkill1_Damage packets followed by GE_Player_Lacrimosa_UltraSkill2_Damage. All children use the admitted effective native talent coordinate and sample live modifiers independently. Ordered coincident delivery uses the selected primary impact time; travel and exact montage interruption are unverified.",
     },
     Hypothesis {
         id: "linko.aoe_all_in_range_dummy_v1",
@@ -2041,7 +2042,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "lacrimosa.nightmare_all_targets_v1",
-        description: "Requires the separately accepted lacrimosa.nightmare_dot_scheduling_v1 model and extends it to all living declared dummies, including the uncapped Skill explosion. Each admitted Skill/Burst captures source, command, effective Normal-talent Blood coefficient and A0/A4 duration during admission, then applies five Nightmare stacks per living target in a ProcCallback at its primary impact time, after same-time HitDelivery. Dead sources apply nothing; target eligibility is rechecked at application. Each source/target retains an independent aggregate, expiry and NeverReset one-second grid; refresh cancels only that target's superseded ticks. Blood uses the effective Normal talent, including resonance, independently of Skill/Burst talent. Without this extension the legacy target-zero/cast-coordinate policy remains. The cap-20/remove-one-and-refresh model is retained despite the serialized cap-10 conflict; awakening variant/settlement/healing policies remain unresolved. Recipients, callback order and coordinate selection are bounded owner-model rules, not verified native dispatch.",
+        description: "Replaces Lacrimosa's raw schedule-only Nightmare application with contact-driven application. Eligible hits apply to their living target after same-time hit delivery. Skill1 and the ranged Burst slam apply five stacks. Each eligible Normal, stance transition, melee projectile explosion, plunge, Riposte or melee Burst flurry packet applies one stack per contact. Skill1 reaches all living declared dummies in range. Blood uses the effective Normal talent, including resonance, independently of the initiating talent. Each source and target retains its own stacks, expiry and tick grid.",
     },
     Hypothesis {
         id: "weapons.twinbirds_v2",
@@ -2677,7 +2678,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "lacrimosa.sleep_in_v1",
-        description: "Lacrimosa has one ordinary Skill cooldown, without stock charges or an independent12s recharge. Source selects16s at ordinary admission under its disclosed caller timing model; native notify/cancellation timing remains separate. During that live cooldown, five admitted ordinary Normal sections grant one Sleep In extra Skill. The grant waives remaining ordinary cooldown once, and its commit consumes the grant/counter while preserving the original ordinary deadline. Further sections cannot grant another extra in the same window. Ordinary expiry clears unused permission/counter; a new ordinary cast starts a fresh window. Counting is per admitted Normal section rather than per damage packet/recipient, independent of hit success and persistent through field exit. Existing selected melee-shatter cooldown reduction changes this one deadline rather than restoring invented stocks. Source cooldown selection, grant consumption and per-window bounds are explicit revisable model rules; native notify/interrupt behavior and stolen monster abilities are not established.",
+        description: "Lacrimosa has one 16-second ordinary Skill cooldown in source. At breakthrough four, five admitted ordinary Normal sections during that cooldown earn one extra use. Committing the extra use preserves the original ordinary deadline and consumes the permission. Ordinary expiry clears the counter and unused permission. Field exit clears the partial counter and preserves an earned permission. Counting is per admitted section and does not depend on hit success. Native cooldown start and interruption behavior remain open.",
     },
     Hypothesis {
         id: "mint.ordinary_clock_v1",
@@ -2688,8 +2689,8 @@ static HYPOTHESES: [Hypothesis; 471] = [
         description: "Iroi ordinary Normal uses the selected rate-one montage coordinates rounded once to microseconds, with exact next-Basic boundaries and distinct Skill/movement/other gates. Positive normal contacts add one33000us actor pause at rate.1 per causal projectile, delayed33000us for stages4/5; a zero-duration stage3 rate supplies no pause. Normal1/2 select one living locked recipient per projectile with deterministic fallback; stages3/4/5 cover all living eligible stationary dummies. Stage3 spawns one finite world actor at268779us progress, first contact200000us later then100000us spacing for eight contacts; launched actors survive caster progression/field exit, while unborn montage notifies cancel. Owner death prevents future actor ticks. Resource channels remain per causal packet, and live stats are sampled at impact. Continuing stages require the exact native queued Basic boundary; an idle input restarts stage1. This is a selected source-coordinate/contact inference, not measured playback. Canonical tap Skill uses montage cooldown249777us, heal/carrier498799us, Gun birth498827us with1200000us travel, Syringe birth551115us with seven100000us-spaced world contacts, and Trumpet birth601775us. Connected Skill actors add100000us player pauses at rate.1 once per causal packet, including on a replacement player montage; overlapping windows use minimum rate and never delay world ticks. Skill cooldown is12 World seconds from its notify, or3 seconds from interruption before that notify. Actual healing grants16 Moon once outside Dream and the self-excluded capped flat-ATK buff; normal healing callbacks retain live stats and passives. The tiny Skill carrier grants its sourced10 Charge once per effect application to an eligible living target, even when fractional damage rounds to zero integer HP loss; this disclosed rounding interpretation uses the ordinary exact carry/team ledger without fake HP or double grants. Other packets require positive HP loss. Explicit interruption removes unborn notifications and preserves launched actors and committed cooldowns. Selected A2 Skill diagnoses until its native assist exists. Native Burst reserves Moon at input, heals at1925956us, emits its Ivory-only direct packet at3385389us, installs pulses at3882835us and releases Dream drain/periods at4004747us montage progress; switch gate3764482us differs from4015812us ordinary recovery. Its real16s cooldown never follows montage pause. Setup projections shift only this owner reservation and pending Dream deadlines. Interrupted setup before any carrier retains unspent Moon without a Dream; after installation, actual cancellation releases only installed carriers with their full remaining Moon lifetime. These are explicit interruption/lifecycle inferences. Native pulses retain the actual Burst command/talent and reach all eligible living stationary dummies, with no inferred recipient cap. Existing Dream threshold, strict-before-end periods and death/generation invalidation remain authoritative. Held Branch/Transform, Lucid Dream, A2 assists, secondary and Regression interactions remain concrete dependencies before source selection.",
     },
     Hypothesis {
-        id: "lacrimosa.broken_shatter_v1",
-        description: "Preserve the selected Lacrimosa Broken-target callback: each delivered ranged Melee4/Melee6 or ordinary Skill1 packet against an actively Broken dummy queues one B_Melee3_Explode child at the same real timestamp with coefficient0.686 and the content-owned shatter tag. The child retains the initiating action and target; its tag and owner-child binding share this hypothesis. This is the existing bounded trigger/timing/coefficient model, separate from the melee-chain projectile shatter; it does not establish native projectile dispatch or geometry.",
+        id: "lacrimosa.secondary_timing_v1",
+        description: "Lacrimosa Critical Riposte uses the caller's primary impact and five all-in-range pulses at offsets 150000, 230000, 310000, 390000 and 470000us from the damage-trigger row. Plunge uses its caller impact with the base-height packet. Native animation rate, interruptions and fall-height multipliers remain unverified.",
     },
     Hypothesis {
         id: "zankou.forms_v1",
@@ -2729,7 +2730,7 @@ static HYPOTHESES: [Hypothesis; 471] = [
     },
     Hypothesis {
         id: "lacrimosa.a6_free_reaction_entry_v1",
-        description: "Lacrimosa Effect6 arms a five-World-second entry window on committed Devilish Gift when its internal cooldown is ready. A supported Nova/Scorch switch to her, including Discord from that application, consumes the window, admits QTE and starts a five-World-second Effect6 cooldown with zero outgoing Cycle spent. Standard paid reactions remain available.",
+        description: "Lacrimosa's Effect6 arms a five-World-second window on Devilish Gift commitment when its cooldown is ready. The model also arms on Morning Tomato, whose eligibility remains unverified. A supported Nova/Scorch switch to her, including Discord from that application, consumes the window, admits QTE and starts a five-World-second Effect6 cooldown with zero outgoing Cycle spent. Standard paid reactions remain available.",
     },
     Hypothesis {
         id: "weapons.echoes_on_hold_v1",
@@ -2835,9 +2836,13 @@ static HYPOTHESES: [Hypothesis; 471] = [
         id: "hotori.plunge_v1",
         description: "Authored airtime and height select a single Cosmos category-X landing at airtime plus 32851us. Hotori uses the umbrella or Time Stop katana airborne row selected at admission, at Normal talent (including R3), multiplied by 1 plus the authored height fraction. Landing recovery includes the source hitlag estimate. Each living eligible dummy takes damage and Break, and Cycle and ally ChargeAdd settle once per landing. A plunge neither adds nor clears Time Stop combo markers and never refills Timepiece from its own damage.",
     },
+    Hypothesis {
+        id: "lacrimosa.devilish_gift_v1",
+        description: "Devilish Gift uses the selected precombat technique on Lacrimosa's shared Skill cooldown. Scheduled contacts retain her owner across a swap. The transformation marker gates early swap; full recovery includes the exit montage. Tomato Devil's targeted missiles settle at launch against the aimed dummy. Copied AoE contacts use the all-in-range dummy model. Rider's spin accepts a Normal input for one Skill-talent slam without a new Skill cooldown. An earned Sleep In cast uses Morning Tomato.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 471] = [
+static PARSE_TABLE: [(&str, HypothesisId); 472] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -3701,8 +3706,8 @@ static PARSE_TABLE: [(&str, HypothesisId); 471] = [
         HypothesisId::LacrimosaBatEvadeExitV1,
     ),
     (
-        "lacrimosa.broken_shatter_v1",
-        HypothesisId::LacrimosaBrokenShatterV1,
+        "lacrimosa.devilish_gift_v1",
+        HypothesisId::LacrimosaDevilishGiftV1,
     ),
     ("lacrimosa.forms_v1", HypothesisId::LacrimosaFormsV1),
     (
@@ -3720,6 +3725,10 @@ static PARSE_TABLE: [(&str, HypothesisId); 471] = [
     (
         "lacrimosa.ranged_normal_chain_v1",
         HypothesisId::LacrimosaRangedNormalChainV1,
+    ),
+    (
+        "lacrimosa.secondary_timing_v1",
+        HypothesisId::LacrimosaSecondaryTimingV1,
     ),
     (
         "lacrimosa.skill_burst_packets_v1",

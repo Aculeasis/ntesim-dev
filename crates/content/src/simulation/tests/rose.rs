@@ -724,6 +724,23 @@ fn rose_multi_target_nightmare_runs_two_legal_continuing_energy_cycles() {
     // Lacrimosa's native Burst costs 120 energy; two funded Bursts spend 240.
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
     assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);
-    assert_eq!(blood_ticks(&report).len(), 56);
+    let ticks = blood_ticks(&report);
+    let other_target = ticks
+        .iter()
+        .filter(|hit| hit["target_index"] == 1)
+        .collect::<Vec<_>>();
+    // Both Bursts apply five stacks to the untargeted dummy for fourteen
+    // ticks each. Normal attacks refresh the selected dummy's train only.
+    assert_eq!(other_target.len(), 28);
+    assert!(
+        other_target
+            .iter()
+            .all(|hit| hit["ability_id"] == "GA_Lacrimosa_UltraSkill")
+    );
+    assert!(
+        ticks
+            .iter()
+            .any(|hit| hit["target_index"] == 0 && hit["ability_id"] == "GA_Lacrimosa_Melee")
+    );
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
 }

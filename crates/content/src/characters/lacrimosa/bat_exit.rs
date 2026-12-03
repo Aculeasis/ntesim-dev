@@ -39,6 +39,7 @@ pub(crate) fn on_exit(ctx: &mut CallbackContext<'_>, actor: usize) -> Result<(),
     let runtime = &mut ctx.state.actors[actor];
     let recovering = runtime.locked_until_us > now;
     let state = runtime.character.lacrimosa_mut()?;
+    state.sleep_in.on_field_exit();
     if state.bat_evade_until_us > now && recovering {
         crate::runtime_api::record_hypothesis_id(
             ctx.request,

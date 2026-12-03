@@ -10,6 +10,9 @@ pub(super) fn arm(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     let state = ctx.actor.character.lacrimosa_mut()?;
+    if ctx.world_time_us < state.free_support_cd_until_us {
+        return Ok(());
+    }
     state.free_support_until_us = ctx
         .world_time_us
         .checked_add(WINDOW_US)

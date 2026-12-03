@@ -2,6 +2,238 @@ use super::*;
 use crate::HypothesisId;
 use serde_json::json;
 
+fn gift_source(technique: &str, rotation: &str) -> String {
+    format!(
+        "options duration=30 crit=fixed;
+        lacrimosa char lvl=80/80 awakening=0 talent=1,8,1 qte=1
+            +params=[start_energy=0, technique={technique}];
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=5s;
+        target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=5s;
+        {rotation}"
+    )
+}
+
+fn run_gift(technique: &str, rotation: &str) -> SourceScenarioReport {
+    let result = PreparedSourceScenario::new(
+        &gift_source(technique, rotation),
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{technique}: {:?}; {:?}",
+        result.diagnostic,
+        result.report.halt_diagnostic
+    );
+    super::assert_native_replay(&result);
+    result
+}
+
+#[test]
+fn lacrimosa_gift_uses_native_skill_packets_and_causal_resource_totals() {
+    for (name, effect, rate, times, area, energy) in [
+        (
+            "tomato",
+            "GE_boss_018_act019_Steal_Dmg_BP",
+            "107/250",
+            &[
+                (1_379_437, 6),
+                (1_561_366, 6),
+                (1_702_479, 4),
+                (2_131_980, 6),
+                (2_362_177, 6),
+                (2_543_490, 4),
+            ][..],
+            false,
+            6,
+        ),
+        (
+            "tome",
+            "GE_Boss_09_act08_Steal_Dmg_BP",
+            "3119/500",
+            &[(1_383_920, 1), (2_262_068, 1)],
+            true,
+            6,
+        ),
+        (
+            "swallow",
+            "GE_boss_08_act11_Steal_Dmg01_BP",
+            "5107/1000",
+            &[(1_198_178, 1), (2_409_996, 1)],
+            true,
+            6,
+        ),
+        (
+            "arachne",
+            "GE_boss_10_act03_Dmg02_Steal_BP",
+            "8741/1000",
+            &[(1_553_168, 1)],
+            true,
+            6,
+        ),
+        (
+            "rider",
+            "GE_boss_13_act01_Dmg01_Steal_BP",
+            "2331/500",
+            &[(453_643, 1)],
+            true,
+            3,
+        ),
+    ] {
+        let result = run_gift(
+            "morning",
+            &format!("set lacrimosa.params.technique = {name}; active lacrimosa; lacrimosa skill;"),
+        );
+        let hits = &result.report.hit_receipts;
+        let hit_times = times
+            .iter()
+            .flat_map(|&(time, count)| std::iter::repeat_n(time, count))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            hits.len(),
+            hit_times.len() * if area { 2 } else { 1 },
+            "{name}"
+        );
+        for target in 0..if area { 2 } else { 1 } {
+            assert_eq!(
+                hits.iter()
+                    .filter(|hit| hit.target_index == target)
+                    .map(|hit| hit.time_us)
+                    .collect::<Vec<_>>(),
+                hit_times,
+                "{name}"
+            );
+        }
+        for hit in hits {
+            assert_eq!(hit.damage_effect_id, effect);
+            assert_eq!(serde_json::to_value(hit).unwrap()["scaling_rate"], rate);
+        }
+        let owner = &result.report.final_actor_states[0];
+        assert_eq!(owner.granted_energy, energy, "{name}");
+        assert_eq!(
+            owner.cycle.as_ref().unwrap().granted,
+            if energy == 6 { 8 } else { 4 },
+            "{name}"
+        );
+        for (index, target) in result.report.final_target_states.iter().enumerate() {
+            let gauge = match (index, area, energy) {
+                (1, false, _) => "100/1",
+                (_, _, 3) => "497/5",
+                _ => "494/5",
+            };
+            assert_eq!(
+                serde_json::to_value(target).unwrap()["break_state"]["gauge"],
+                gauge
+            );
+        }
+        assert!(
+            serde_json::to_value(&result.report).unwrap()["buff_catalog"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| {
+                    entry["id"] == "lacrimosa.devilish_gift_atk"
+                        && entry["stat_modifiers"]["atk_add"] == "200/1"
+                })
+        );
+    }
+}
+
+#[test]
+fn lacrimosa_tomato_gift_survives_the_swap_and_ally_skill() {
+    let result = run_gift(
+        "tomato",
+        "active lacrimosa; lacrimosa skill[window=swap]; mint swap, skill;",
+    );
+    assert_eq!(result.occurrences[0].completed_us, Some(250_000));
+    assert_eq!(result.request.actions[1].timestamp_us(), 250_000);
+    let ally_skill = result.request.actions[2].timestamp_us();
+    let missiles: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.damage_effect_id == "GE_boss_018_act019_Steal_Dmg_BP")
+        .collect();
+    assert_eq!(missiles.len(), 32);
+    assert!(
+        missiles
+            .iter()
+            .all(|hit| hit.actor_index == 0 && hit.time_us > ally_skill)
+    );
+}
+
+#[test]
+fn lacrimosa_rider_requires_normal_input_and_sleep_in_returns_to_morning_tomato() {
+    let result = run_gift(
+        "rider",
+        "active lacrimosa; lacrimosa skill[window=attack], attack; lacrimosa attack:5, skill;
+        wait_until(16.230524); lacrimosa skill;",
+    );
+    assert_eq!(result.occurrences[0].completed_us, Some(498_921));
+    let slam: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.damage_effect_id == "GE_boss_13_act01_Dmg02_Steal_BP")
+        .collect();
+    assert_eq!(slam.len(), 2);
+    assert!(slam.iter().all(|hit| hit.time_us == 2_053_178
+        && serde_json::to_value(hit).unwrap()["scaling_rate"] == "2331/500"));
+    let skills: Vec<_> = result
+        .request
+        .actions
+        .iter()
+        .filter_map(|command| match command {
+            GameActionCommand::InvokeAbility {
+                ability_id,
+                damage_effect_id,
+                timestamp_us,
+                ..
+            } if ability_id == "GA_Lacrimosa_Skill" => {
+                Some((*timestamp_us, damage_effect_id.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(skills.len(), 4);
+    assert_eq!(skills[2].1, "GE_Player_Lacrimosa_Skill1_Damage");
+    assert!(skills[2].0 < 16_000_000);
+    assert_eq!(skills[3], (16_230_524, "GE_boss_13_act01_Dmg01_Steal_BP"));
+}
+
+#[test]
+fn lacrimosa_technique_configuration_rejects_live_and_unknown_values() {
+    for (technique, rotation, message) in [
+        ("bogus", "active lacrimosa;", "Unknown Lacrimosa technique"),
+        (
+            "tome",
+            "active lacrimosa; wait(0); set lacrimosa.params.technique = rider;",
+            "before rotation",
+        ),
+        (
+            "tome",
+            "active lacrimosa; if false { set lacrimosa.params.technique = rider; }",
+            "before rotation",
+        ),
+    ] {
+        let outcome = PreparedSourceScenario::new(
+            &gift_source(technique, rotation),
+            Default::default(),
+            &Default::default(),
+        );
+        assert!(
+            outcome
+                .err()
+                .is_some_and(|errors| format!("{errors:?}").contains(message)),
+            "{rotation}"
+        );
+    }
+}
+
 #[test]
 fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_state() {
     let source = include_str!("../../../../../examples/lacrimosa-sleep-in.nte");
@@ -52,31 +284,41 @@ fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_sta
 
 #[test]
 fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission() {
-    for (actions, ready_at, rejected_at) in [
+    for (level, actions, ready_at, rejected_at) in [
         (
+            "80/80",
             "lacrimosa skill; lacrimosa attack:4; lacrimosa skill;",
             16_000_000,
             4_400_000,
         ),
         (
+            "80/80",
             "lacrimosa skill; lacrimosa attack:5; lacrimosa skill; lacrimosa attack:5; lacrimosa skill;",
             16_000_000,
             10_400_000,
         ),
         (
+            "80/80",
             "lacrimosa skill; lacrimosa attack:5; wait_until(16); lacrimosa skill, skill;",
             32_000_000,
             17_200_000,
         ),
         (
-            "lacrimosa skill; lacrimosa attack:4; mint swap; wait(2); lacrimosa swap, attack, skill, attack:5, skill;",
+            "80/80",
+            "lacrimosa skill; lacrimosa attack:4; mint swap; wait(2); lacrimosa swap, attack, skill;",
             16_000_000,
-            12_400_000,
+            7_200_000,
+        ),
+        (
+            "50/50",
+            "lacrimosa skill; lacrimosa attack:5; lacrimosa skill;",
+            16_000_000,
+            5_200_000,
         ),
     ] {
         let source = format!(
             "options duration=50 crit=random;
-            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            lacrimosa char lvl={level} awakening=0 talent=1,1,1 qte=1;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=1080 resist%=0;
             target hp=100000000 def=1080 resist%=0;
@@ -243,22 +485,83 @@ fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_tes
 }
 
 #[test]
-fn public_lacrimosa_normal_does_not_fabricate_a_nightmare_application() {
-    let source = "options duration=20 crit=fixed; lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=0 resist%=0; active lacrimosa; lacrimosa attack;";
-    let request = crate::dsl::compiler::compile_scenario(source, Default::default())
+fn public_lacrimosa_projectiles_apply_one_nightmare_stack_each() {
+    let source = "options duration=20 crit=fixed; lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=0 resist%=0; target hp=10000000 def=0 resist%=0; active lacrimosa; lacrimosa attack; wait_until(1.2); lacrimosa attack;";
+    let mut request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    assert!(
-        !request
-            .model_assumptions
-            .contains_key(HypothesisId::LacrimosaNightmareAllTargetsV1.as_str())
-    );
+    request.actors[0].static_stats.atk = Ratio {
+        numerator: 1000,
+        denominator: 1,
+    };
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert!(
-        report["hit_receipts"]
-            .as_array()
+    let ticks = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+        .collect::<Vec<_>>();
+    // Stage 1 applies one stack. Stage 2 applies three separately to the
+    // same dummy, so the second tick sees four stacks.
+    assert!(ticks.iter().all(|hit| hit["target_index"] == 0));
+    assert_eq!(ticks[0]["non_crit_damage"], "60/1");
+    assert_eq!(ticks[1]["non_crit_damage"], "240/1");
+}
+
+#[test]
+fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
+    for (time, attack) in [("1.471369", "Melee5"), ("1.471370", "Melee1")] {
+        let source = format!(
+            "options duration=25 crit=fixed;
+            lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active lacrimosa;
+            lacrimosa skill; wait_until({time}); lacrimosa attack;"
+        );
+        let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .unwrap()
-            .iter()
-            .all(|hit| hit["damage_effect_id"] != "GE_Player_Lacrimosa_Blood_Damage")
-    );
+            .run(42)
+            .unwrap();
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert!(
+            result.report.hit_receipts.iter().any(|hit| {
+                hit.damage_effect_id == format!("GE_Player_Lacrimosa_{attack}_Damage")
+            })
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn lacrimosa_reached_unmodeled_awakenings_make_the_run_incomplete() {
+    for (awakening, actions, diagnostic) in [
+        (
+            3,
+            "lacrimosa skill; lacrimosa attack;",
+            "A3 Nightmare settlement",
+        ),
+        (5, "lacrimosa skill;", "A5 Nightmare MaxHP reduction"),
+    ] {
+        let source = format!(
+            "options duration=25 crit=fixed;
+            lacrimosa char lvl=80/80 awakening=[{awakening}] talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active lacrimosa; {actions}"
+        );
+        let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert!(!result.report.execution_completed);
+        assert!(
+            result
+                .report
+                .halt_diagnostic
+                .as_deref()
+                .is_some_and(|text| text.contains(diagnostic))
+        );
+        let replay =
+            serde_json::from_value(serde_json::to_value(&result.request).unwrap()).unwrap();
+        let error =
+            crate::simulation::run_game_scenario_report(&replay, &Default::default()).unwrap_err();
+        assert!(error.contains(diagnostic));
+    }
 }

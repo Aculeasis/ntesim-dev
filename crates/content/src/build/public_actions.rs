@@ -171,7 +171,7 @@ fn assumptions(character: &str, kind: &str) -> BTreeMap<String, String> {
             crate::characters::jiuyuan::pact::HYPOTHESIS_ID,
             crate::characters::jiuyuan::pact::HYPOTHESIS_ID.description(),
         )],
-        ("character:1004", "skill" | "burst") => &[
+        ("character:1004", "attack" | "special" | "skill" | "burst") => &[
             (
                 crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID,
                 crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID.description(),
@@ -492,6 +492,8 @@ pub(super) fn project(
                         .into_iter()
                         .map(|id| (id.into(), id.description().into()))
                         .collect()
+                    } else if character == "character:1004" && kind == "special" {
+                        assumptions(character, kind)
                     } else {
                         BTreeMap::new()
                     },

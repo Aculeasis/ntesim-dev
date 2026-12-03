@@ -69,7 +69,12 @@ fn blood_ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| {
+            matches!(
+                hit["damage_effect_id"].as_str(),
+                Some("GE_Player_Lacrimosa_Blood_Damage" | "GE_Player_Lacrimosa_Blood_Damage_LV6")
+            )
+        })
         .collect();
     ticks.sort_by_key(|hit| hit["time_us"].as_u64().unwrap());
     ticks
@@ -123,7 +128,7 @@ fn all_target_blood_uses_independent_normal_talent_and_resonance() {
             [7, 1, 1],
             3,
             Ratio {
-                numerator: 103,
+                numerator: 137,
                 denominator: 1000,
             },
         ),
@@ -139,6 +144,16 @@ fn all_target_blood_uses_independent_normal_talent_and_resonance() {
         );
         let ticks = blood_ticks(&report);
         assert_eq!(ticks.len(), 28);
+        assert_tick(
+            ticks[0],
+            1_000_000,
+            match awakening {
+                3 => 685,
+                _ if levels[0] == 1 => 300,
+                _ => 515,
+            },
+            1,
+        );
         assert!(
             ticks
                 .iter()
@@ -277,13 +292,10 @@ fn lacrimosa_dot_single_cast_decay_schedule() {
 }
 
 #[test]
-fn lacrimosa_dot_four_casts_cap_stacks_at_twenty() {
-    // Oracle (a): 4 casts (t=0, 0.5s, 1.5s, 2.5s) reach the 20-stack cap.
-    // Tick t=4 sees 20 live stacks: 51.5*20 = 1030/1. Cast times avoid the
-    // integer tick grid so no application coincides with a tick.
+fn lacrimosa_dot_four_casts_cap_stacks_at_ten() {
+    // Four noncoincident casts exceed ten attempted stacks.
     let mut req = request();
-    // 20 stacks with a 5.5s aggregate deadline decay one per 3s, so the last
-    // tick lands at t=62s; the default 30s horizon would cut the train.
+    // Ten stacks with a 5.5s deadline decay one per 3s. The last tick is at 32s.
     req.relative_duration_us = 90_000_000;
     req.actions = [0, 500_000, 1_500_000, 2_500_000]
         .map(|timestamp_us| {
@@ -304,12 +316,12 @@ fn lacrimosa_dot_four_casts_cap_stacks_at_twenty() {
     let ticks = blood_ticks(&report);
     // t=1: 10 stacks (casts at 0 and 0.5s) -> 51.5*10 = 515/1.
     assert_tick(ticks[0], 1_000_000, 515, 1);
-    // t=4: 20 stacks, no expiry yet (deadline refreshed to t=5.5) -> 1030/1.
+    // t=4: still ten stacks with the deadline refreshed to t=5.5.
     let tick4 = ticks
         .iter()
         .find(|tick| tick["time_us"] == 4_000_000)
         .unwrap();
-    assert_tick(tick4, 4_000_000, 1030, 1);
+    assert_tick(tick4, 4_000_000, 515, 1);
 }
 
 #[test]

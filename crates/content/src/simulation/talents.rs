@@ -165,8 +165,8 @@ pub(crate) fn project(
                 .ok_or("effective talent level overflow")?;
             levels.insert(ability.into(), json!({"purchase":purchase,"progression":progression,"resonance":resonance,"effective_level":effective,"array_index":effective-1}));
         }
-        // Evolved replacements share their ordinary parent's invested level;
-        // the alias still names its own native damage rows.
+        // Alternate actions use their configured parent's invested level and
+        // retain their own damage rows.
         for command in &request.actions {
             let GameActionCommand::InvokeAbility {
                 actor_index: owner,
@@ -180,7 +180,7 @@ pub(crate) fn project(
                 continue;
             }
             let Some(parent) =
-                ntesim_data::character_actions::resolve_evolved_parent(native, ability_id)
+                ntesim_data::character_actions::resolve_configured_parent(native, ability_id)
             else {
                 continue;
             };
