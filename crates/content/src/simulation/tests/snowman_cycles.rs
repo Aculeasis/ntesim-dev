@@ -3,9 +3,6 @@ use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/snowman-blessing-cycles.nte");
 
-/// Adler's five-stage native chain (1/1/7/2/1 category-A packets). Adler is
-/// the group-FIVE wearer whose own Blessing Skill shields the active actor,
-/// so the Solifugae Vita ATK zone toggles with his shield windows.
 const WEARER_STAGES: [&[(&str, u32)]; 5] = [
     &[("GE_Player_Adler_Melee1_Damage", 1)],
     &[("GE_Player_Adler_Melee2_Damage", 1)],
@@ -13,84 +10,67 @@ const WEARER_STAGES: [&[(&str, u32)]; 5] = [
     &[
         ("GE_Player_Adler_Melee4_1_Damage", 1),
         ("GE_Player_Adler_Melee4_2_Damage", 1),
+        ("GE_Player_Adler_Melee4_3_Damage", 1),
     ],
     &[("GE_Player_Adler_Melee5_Damage", 1)],
 ];
-/// Two shielded chain visits (8s Blessing windows from the casts at 0s/8.8s).
-const MELEE_VISIT_TIMES: [&[u64]; 2] = [
-    &[1_200_000, 2_000_000, 2_800_000, 3_600_000, 4_400_000],
-    &[10_000_000, 10_800_000, 11_600_000, 12_400_000, 13_200_000],
-];
-/// Chain hits landing exactly on each shield expiry instant settle at bare ATK
-/// (the half-open shield interval removes the bonus before HitDelivery).
-const BOUNDARY_HITS: [u64; 2] = [8_000_000, 16_800_000];
+const BOUNDARY_HITS: [u64; 2] = [8_574_703, 26_574_703];
 /// Native lvl80 ATK coefficients (AtkRateBaseArray[0]) at the static ATK 1000.
-const MELEE_BASE_DAMAGE: [(&str, u64); 6] = [
+const MELEE_BASE_DAMAGE: [(&str, u64); 7] = [
     ("GE_Player_Adler_Melee1_Damage", 201),
     ("GE_Player_Adler_Melee2_Damage", 577),
     ("GE_Player_Adler_Melee3_Damage", 154),
     ("GE_Player_Adler_Melee4_1_Damage", 219),
     ("GE_Player_Adler_Melee4_2_Damage", 231),
+    ("GE_Player_Adler_Melee4_3_Damage", 746),
     ("GE_Player_Adler_Melee5_Damage", 875),
 ];
 /// Card table: 18/21/24/27/30 percent per tier (frozen curve keys 1800..3000).
 const ATK_TIERS: [(u64, u64); 5] = [(9, 50), (21, 100), (6, 25), (27, 100), (3, 10)];
-/// Each Blessing cast delivers its DEF-scaled Skill2 + two Skill3 packets; the
-/// 1s tick train follows at 200 coefficient until superseded by a recast
-/// (generation check), so cast one ticks 1..8s and cast two 9.8..18.8s.
-const SKILL_CASTS: [(u64, (u64, u64)); 2] = [(0, (1, 1)), (8_800_000, (126, 100))];
-const SKILL_BASE_DAMAGE: [(&str, u64); 2] = [
+// The second cast consumes 14 stacks from its preceding chain and boundary hit.
+const SKILL_CASTS: [(u64, (u64, u64)); 2] = [(0, (1, 1)), (18_000_000, (128, 100))];
+const SKILL_BASE_DAMAGE: [(&str, u64); 3] = [
     ("GE_Player_Adler_Skill2_Damage", 840),
     ("GE_Player_Adler_Skill3_Damage", 840),
+    ("GE_Player_Adler_Skill_Damage", 240),
 ];
-const TICK_TIMES: [&[u64]; 2] = [
-    &[
-        1_000_000, 2_000_000, 3_000_000, 4_000_000, 5_000_000, 6_000_000, 7_000_000, 8_000_000,
-    ],
-    &[
-        9_800_000, 10_800_000, 11_800_000, 12_800_000, 13_800_000, 14_800_000, 15_800_000,
-        16_800_000, 17_800_000, 18_800_000,
-    ],
-];
-const TICK_BASE_DAMAGE: u64 = 240;
-/// The second cast consumes 13 karma stacks (twelve cycle-one chain packets
-/// plus the 8s boundary hit) for its 2%-per-stack final zone: 126/100.
-const CAST_TWO_FINAL: (u64, u64) = (126, 100);
 /// Whole-scenario packet multisets for the ChargeAdd energy oracle (Skill3 and
 /// the ticks carry zero charge).
-const WEARER_ENERGY_PACKETS: [(&str, u32); 7] = [
+const WEARER_ENERGY_PACKETS: [(&str, u32); 8] = [
     ("GE_Player_Adler_Melee1_Damage", 4),
     ("GE_Player_Adler_Melee2_Damage", 2),
     ("GE_Player_Adler_Melee3_Damage", 14),
     ("GE_Player_Adler_Melee4_1_Damage", 2),
     ("GE_Player_Adler_Melee4_2_Damage", 2),
+    ("GE_Player_Adler_Melee4_3_Damage", 2),
     ("GE_Player_Adler_Melee5_Damage", 2),
     ("GE_Player_Adler_Skill2_Damage", 2),
 ];
-const PEER_ENERGY_PACKETS: [(&str, u32); 3] = [
+const PEER_ENERGY_PACKETS: [(&str, u32); 2] = [
     ("GE_Player_Mint_Melee1_Damage_New", 2),
     ("GE_Player_Mint_Melee2_Damage_New", 2),
-    ("GE_Player_Mint_Melee3_Damage_New", 2),
 ];
-/// Two off-field Mint chains (one cast each of stages 0 and 1) at 5.45s while
-/// the first shield is live and 14.25s while the second is live.
-const PEER_CHAINS: [u64; 2] = [5_450_000, 14_250_000];
-const PEER_OPENING: [(&str, u32); 2] = [
-    ("GE_Player_Mint_Melee1_Damage_New", 1),
-    ("GE_Player_Mint_Melee2_Damage_New", 1),
-];
-const PEER_THIRD: &str = "GE_Player_Mint_Melee3_Damage_New";
-const PEER_BASE_DAMAGE: [(&str, u64); 3] = [
+const PEER_BASE_DAMAGE: [(&str, u64); 2] = [
     ("GE_Player_Mint_Melee1_Damage_New", 104),
     ("GE_Player_Mint_Melee2_Damage_New", 231),
-    ("GE_Player_Mint_Melee3_Damage_New", 170),
 ];
 
 fn cycles_request(tier: u32) -> GameScenarioRequest {
     let source = SOURCE.replace("refine=1", &format!("refine={tier}"));
-    let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
-        .unwrap()
-        .request;
+    let result = crate::simulation::PreparedSourceScenario::new(
+        &source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    let mut req = result.request;
     // Flat ATK 1000 with zeroed static bonus zones keeps the shielded hits on
     // the bare native coefficient plus base_atk x tier ratio.
     for actor in &mut req.actors {
@@ -149,7 +129,7 @@ fn packet_charge(effect_id: &str) -> ExactFraction {
 }
 
 /// Base packet coefficient times an exact (numerator, denominator) multiplier:
-/// the shielded ATK factor (50+9)/50 and the karma final zone (126, 100).
+/// the tier's shielded ATK factor or the cast's Karma final zone.
 fn ratio_damage(base: u128, multiplier: (u128, u128)) -> ExactFraction {
     ExactFraction::new(base, 1)
         .unwrap()
@@ -182,27 +162,31 @@ fn actor_hits<'a>(report: &'a Value, actor_index: u64, prefix: &str) -> Vec<&'a 
 fn assert_wearer_melee_windows(report: &Value, tier: u32) {
     let hits = actor_hits(report, 0, "GE_Player_Adler_Melee");
     let mut expected = Vec::new();
-    for times in MELEE_VISIT_TIMES {
-        for (stage, time) in times.iter().enumerate() {
-            for (effect, count) in WEARER_STAGES[stage] {
-                for _ in 0..*count {
-                    expected.push((*time, *effect, true));
-                }
-            }
+    for boundary in BOUNDARY_HITS {
+        for &(effect, count) in WEARER_STAGES.into_iter().flatten() {
+            expected.extend(std::iter::repeat_n(
+                (effect, boundary, true),
+                count as usize,
+            ));
         }
+        expected.push(("GE_Player_Adler_Melee1_Damage", boundary, false));
     }
-    for time in BOUNDARY_HITS {
-        expected.push((time, "GE_Player_Adler_Melee1_Damage", false));
-    }
-    expected.sort_by_key(|entry| entry.0);
     assert_eq!(
         hits.len(),
         expected.len(),
         "tier {tier} wearer melee packets"
     );
     let zone = ATK_TIERS[(tier - 1) as usize];
-    for (hit, (time, effect, shielded)) in hits.iter().zip(expected.iter()) {
-        assert_eq!(hit["time_us"].as_u64().unwrap(), *time, "tier {tier}");
+    for (hit, (effect, boundary, shielded)) in hits.iter().zip(expected.iter()) {
+        let time = hit["time_us"].as_u64().unwrap();
+        if *shielded {
+            assert!(
+                (boundary - 8_000_000..*boundary).contains(&time),
+                "tier {tier}"
+            );
+        } else {
+            assert_eq!(time, *boundary, "tier {tier}");
+        }
         assert_eq!(hit["damage_effect_id"], *effect, "tier {tier}");
         assert_eq!(hit["critical"], false, "tier {tier}");
         let base = u128::from(base_damage(&MELEE_BASE_DAMAGE, effect));
@@ -223,36 +207,25 @@ fn assert_def_scaled_skill_packets(report: &Value) {
     let hits = actor_hits(report, 0, "GE_Player_Adler_Skill");
     let mut expected = Vec::new();
     for (time, multiplier) in SKILL_CASTS {
-        for (effect, _) in SKILL_BASE_DAMAGE.iter() {
-            let repeats = if *effect == "GE_Player_Adler_Skill2_Damage" {
-                1
-            } else {
-                2
-            };
-            for _ in 0..repeats {
-                expected.push((time, *effect, multiplier));
-            }
+        expected.extend([
+            (time + 84_078, "GE_Player_Adler_Skill3_Damage", multiplier),
+            (time + 333_907, "GE_Player_Adler_Skill3_Damage", multiplier),
+            (time + 683_512, "GE_Player_Adler_Skill2_Damage", multiplier),
+        ]);
+        for tick in 1..=10 {
+            expected.push((
+                time + 683_512 + tick * 1_000_000,
+                "GE_Player_Adler_Skill_Damage",
+                multiplier,
+            ));
         }
     }
-    for (times, multiplier) in [
-        (&TICK_TIMES[0], SKILL_CASTS[0].1),
-        (&TICK_TIMES[1], CAST_TWO_FINAL),
-    ] {
-        for time in times.iter() {
-            expected.push((*time, "GE_Player_Adler_Skill_Damage", multiplier));
-        }
-    }
-    expected.sort_by_key(|entry| entry.0);
     assert_eq!(hits.len(), expected.len(), "def-scaled skill packets");
     for (hit, (time, effect, multiplier)) in hits.iter().zip(expected.iter()) {
         assert_eq!(hit["time_us"].as_u64().unwrap(), *time);
         assert_eq!(hit["damage_effect_id"], *effect);
         assert_eq!(hit["critical"], false);
-        let base = if *effect == "GE_Player_Adler_Skill_Damage" {
-            TICK_BASE_DAMAGE
-        } else {
-            base_damage(&SKILL_BASE_DAMAGE, effect)
-        };
+        let base = base_damage(&SKILL_BASE_DAMAGE, effect);
         // The shielded ATK zone never touches DEF-scaled packets; only the
         // consumed karma final zone scales the second cast's train.
         assert_eq!(
@@ -278,7 +251,8 @@ fn assert_shield_trace(report: &Value) {
         .collect();
     assert_eq!(grants.len(), SKILL_CASTS.len(), "Blessing grants");
     assert_eq!(expiries.len(), BOUNDARY_HITS.len(), "shield expiries");
-    for (event, (time, _)) in grants.iter().zip(SKILL_CASTS) {
+    for (event, (cast, _)) in grants.iter().zip(SKILL_CASTS) {
+        let time = cast + 574_703;
         assert_eq!(event["time_us"].as_u64().unwrap(), time);
         assert_eq!(event["from_actor"], 0);
         assert_eq!(event["to_actor"], 0);
@@ -294,25 +268,20 @@ fn assert_shield_trace(report: &Value) {
 
 fn assert_peer_chains(report: &Value) {
     let hits = actor_hits(report, 1, "GE_Player_Mint_Melee");
-    let mut expected = Vec::new();
-    for chain in PEER_CHAINS {
-        for (effect, count) in PEER_OPENING.iter() {
-            for _ in 0..*count {
-                expected.push((chain, *effect));
-            }
+    assert_eq!(hits.len(), BOUNDARY_HITS.len() * PEER_BASE_DAMAGE.len());
+    let (cycles, _) = hits.as_chunks::<{ PEER_BASE_DAMAGE.len() }>();
+    for (cycle, boundary) in cycles.iter().zip(BOUNDARY_HITS) {
+        for (hit, (effect, base)) in cycle.iter().zip(PEER_BASE_DAMAGE) {
+            let time = hit["time_us"].as_u64().unwrap();
+            assert!((boundary - 8_000_000..boundary).contains(&time));
+            assert_eq!(hit["damage_effect_id"], effect);
+            assert_eq!(hit["critical"], false);
+            assert_eq!(
+                exact(&hit["non_crit_damage"]),
+                ExactFraction::new(u128::from(base), 1).unwrap(),
+                "peer {effect} at {time}"
+            );
         }
-        expected.push((chain + 800_000, PEER_THIRD));
-    }
-    assert_eq!(hits.len(), expected.len(), "peer packets");
-    for (hit, (time, effect)) in hits.iter().zip(expected.iter()) {
-        assert_eq!(hit["time_us"].as_u64().unwrap(), *time);
-        assert_eq!(hit["damage_effect_id"], *effect);
-        assert_eq!(hit["critical"], false);
-        assert_eq!(
-            exact(&hit["non_crit_damage"]),
-            ExactFraction::new(u128::from(base_damage(&PEER_BASE_DAMAGE, effect)), 1).unwrap(),
-            "peer {effect} at {time}"
-        );
     }
 }
 
@@ -359,7 +328,7 @@ fn snowman_continuing_cycles_toggle_the_shielded_atk_zone_across_blessing_window
         assert_def_scaled_skill_packets(&report);
         assert_peer_chains(&report);
         assert_charge_add_energy_oracle(&report, tier);
-        assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 56);
+        assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 58);
         assert_eq!(report["final_actor_states"][0]["hp"], 14302);
         assert_eq!(report["final_actor_states"][1]["hp"], 12120);
         assert!(

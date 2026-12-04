@@ -1,6 +1,31 @@
 //! Consumed packet coefficients and metadata; native values in millionths.
 use super::{DamageType, Packet, SourceCategory};
 
+/// Current DT_SkillDamageData HeterochromeAdd in thousandths.
+pub(super) fn cycle_milli(id: &str) -> Option<u64> {
+    Some(match id.strip_prefix("GE_Player_Adler_")? {
+        "Melee1_Damage" => 2_095,
+        "Melee2_Damage" => 6_010,
+        "Melee3_Damage" => 1_608,
+        "Melee4_1_Damage" => 2_278,
+        "Melee4_2_Damage" => 2_405,
+        "Melee4_3_Damage" => 7_780,
+        "Melee5_Damage" => 9_115,
+        "Aim_Damage" => 1_100,
+        "AirAttack_Damage" => 3_800,
+        "PerfectEvadeAttack_Damage" => 7_300,
+        "Skill2_Damage" => 6_700,
+        "Skill3_Damage" | "Skill_Damage" | "UltraSkill_Damage" | "UltraSkill_Damage1"
+        | "QTE_Damage" => 0,
+        _ => return None,
+    })
+}
+
+const SUNYA_DEF: &[i64] = &[
+    1000000, 1080000, 1166000, 1260000, 1360000, 1469000, 1587000, 1714000, 1851000, 1999000,
+    2159000, 2332000, 2518000,
+];
+
 pub(super) const PACKETS: &[Packet] = &[
     Packet {
         native_id: "GE_Player_Adler_Aim_Damage",
@@ -203,13 +228,22 @@ pub(super) const PACKETS: &[Packet] = &[
         damage_type: DamageType::Incantation,
         source_category: SourceCategory::Q,
         atk: &[],
-        def: &[
-            1000000, 1080000, 1166000, 1260000, 1360000, 1469000, 1587000, 1714000, 1851000,
-            1999000, 2159000, 2332000, 2518000,
-        ],
+        def: SUNYA_DEF,
         hp: &[],
         charge: 0,
         unbalance: 500000,
+        fixed_crit: 0,
+    },
+    Packet {
+        native_id: "GE_Player_Adler_UltraSkill_Damage1",
+        ability_id: "GA_Adler_UltraSkill",
+        damage_type: DamageType::Incantation,
+        source_category: SourceCategory::Q,
+        atk: &[],
+        def: SUNYA_DEF,
+        hp: &[],
+        charge: 0,
+        unbalance: 0,
         fixed_crit: 0,
     },
     Packet {

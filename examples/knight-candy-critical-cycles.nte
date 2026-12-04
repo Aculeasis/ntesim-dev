@@ -10,4 +10,4 @@ active adler;
 # Native DoT packets build and refresh the wearer's stacks off field.
 adler skill; iroi swap;
 # The first train and its final refresh expire before the second Skill.
-wait_until(20); adler swap; adler skill; iroi swap;
+wait_until(22); adler swap; adler skill; iroi swap;

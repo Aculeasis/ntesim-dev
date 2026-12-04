@@ -152,7 +152,7 @@ fn adler_blessing_shield_uses_native_level_def_and_additive_efficiency() {
     let mut sequence = 0;
     {
         let mut assumptions = std::collections::BTreeMap::new();
-        crate::characters::adler::skill::on_cast(&mut crate::runtime_api::CastContext {
+        crate::characters::adler::skill::on_blessing_cast(&mut crate::runtime_api::CastContext {
             origins: &mut state.origins,
             command_index: 0,
             native_array_index: Some(0),
@@ -260,7 +260,7 @@ fn adler_blessing_def_is_snapshotted_at_successful_skill_admission() {
     let mut sequence = 0;
     {
         let mut assumptions = std::collections::BTreeMap::new();
-        crate::characters::adler::skill::on_cast(&mut crate::runtime_api::CastContext {
+        crate::characters::adler::skill::on_blessing_cast(&mut crate::runtime_api::CastContext {
             origins: &mut state.origins,
             command_index: 0,
             native_array_index: Some(0),

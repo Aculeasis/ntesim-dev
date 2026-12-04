@@ -174,6 +174,9 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         event @ (ContentEvent::EdgarHealTick { .. }
         | ContentEvent::BaicangDomainTick { .. }
         | ContentEvent::AdlerSkillTick(_)) => apply_periodic_callback(event, ctx),
+        ContentEvent::AdlerSkillMarker(marker) => {
+            crate::characters::adler::skill::apply_marker(ctx, marker)
+        }
         event @ (ContentEvent::BaicangFadiaCheck { .. }
         | ContentEvent::BaicangHitstop { .. }
         | ContentEvent::BaicangWordSilenceA1 { .. }

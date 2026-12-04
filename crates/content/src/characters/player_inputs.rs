@@ -88,6 +88,9 @@ pub(crate) fn apply(
     if let super::RuntimeState::Iroi(state) = &mut actor.character {
         state.riposte_ready = false;
     }
+    if matches!(actor.character, super::RuntimeState::Adler(_)) && input != PlayerInput::Arc {
+        actor.character.reset_normal_chain();
+    }
     match input {
         PlayerInput::Arc => {}
         PlayerInput::Jump => super::baicang::cancel::on_jump(actor),

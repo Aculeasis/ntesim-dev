@@ -6,6 +6,7 @@ pub(crate) mod righteous_heart;
 pub(crate) mod riposte;
 pub(crate) mod skill;
 pub(crate) mod temperance;
+pub(crate) mod timing;
 mod values;
 
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =

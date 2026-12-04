@@ -17,6 +17,7 @@ fn run(source: &str) -> SourceScenarioReport {
 #[test]
 fn source_remaining_plunges_preserve_owner_airtime_contacts_and_aoe_across_cycles() {
     for (owner, delay) in [
+        ("adler", 650_169),
         ("blackbird", 653_784),
         ("chiz", 799_456),
         ("daffodil", 653_784),

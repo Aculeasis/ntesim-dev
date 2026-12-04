@@ -30,6 +30,7 @@ pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
 
 pub(crate) fn assumptions(character: &str, action: &str, held: bool) -> BTreeMap<String, String> {
     let models: &[HypothesisId] = match (character, action, held) {
+        ("character:1033", "dash", _) => &[super::adler::riposte::HYPOTHESIS_ID],
         (super::hotori::CHARACTER_ID, "plunge", _) => &[super::hotori::plunge::MODEL],
         (super::hotori::CHARACTER_ID, "attack", true) => &[super::hotori::katana::MODEL],
         ("character:1046", "dash" | "jump" | "plunge", _) => &[super::zero::secondary::MODEL],

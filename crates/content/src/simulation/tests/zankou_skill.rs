@@ -824,9 +824,9 @@ fn illusion_spread_refreshes_adler_attached_dot_without_restarting_its_native_ph
     super::assert_native_replay(&result);
     let report = serde_json::to_value(result.report).unwrap();
     let ticks = packets(&report, "GE_Player_Adler_Skill_Damage");
-    assert_eq!(ticks.len(), 12);
+    assert_eq!(ticks.len(), 11);
     for (i, tick) in ticks.iter().enumerate() {
-        assert_eq!(tick["time_us"], (i as u64 + 1) * 1_000_000);
+        assert_eq!(tick["time_us"], 683_512 + (i as u64 + 1) * 1_000_000);
         assert_eq!(tick["actor_index"], 0);
     }
     let spread = report["trace"]

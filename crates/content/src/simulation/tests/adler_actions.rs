@@ -409,7 +409,7 @@ fn adler_burst_uses_population_after_earlier_hits_and_keeps_pending_train() {
     let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(pending["execution_completed"], false);
     assert_eq!(pending["pending_events"], 12);
-    assert_eq!(pending["hits_settled"], 1);
+    assert_eq!(pending["hits_settled"], 2);
     req.relative_duration_us = 201;
     req.absolute_limit_us = 3_600_000_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -418,8 +418,8 @@ fn adler_burst_uses_population_after_earlier_hits_and_keeps_pending_train() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 11);
-    for hit in &report["hit_receipts"].as_array().unwrap()[1..] {
+    assert_eq!(report["hits_settled"], 12);
+    for hit in &report["hit_receipts"].as_array().unwrap()[2..] {
         assert_eq!(hit["target_index"], 1);
         assert_eq!(hit["rounded_damage"], 1000);
     }
@@ -807,11 +807,11 @@ fn adler_normal_uses_native_talent_coefficients_and_resonance_bonus() {
 }
 
 #[test]
-fn adler_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
+fn adler_normal_chain_settles_thirteen_hits_and_loops_at_levels_one_and_eight() {
     for (level, awakening, expected_5_num, expected_5_den, expected_6_num, expected_6_den) in [
-        (1, 0, 3181, 2, 1691, 1),
-        (8, 0, 2726, 1, 2898, 1),
-        (8, 3, 2944, 1, 3130, 1),
+        (1, 0, 3927, 2, 2064, 1),
+        (8, 0, 6731, 2, 7075, 2),
+        (8, 3, 7269, 2, 7641, 2),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
@@ -834,7 +834,7 @@ fn adler_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 12);
+        assert_eq!(report["hits_settled"], 13);
         assert_eq!(
             serde_json::json!(formula_damage_total(&report)),
             json!(format!("{}/{}", expected_5_num, expected_5_den))
@@ -862,6 +862,10 @@ fn adler_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
         );
         assert_eq!(
             receipts[11]["damage_effect_id"],
+            "GE_Player_Adler_Melee4_3_Damage"
+        );
+        assert_eq!(
+            receipts[12]["damage_effect_id"],
             "GE_Player_Adler_Melee5_Damage"
         );
 
@@ -875,13 +879,13 @@ fn adler_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
         ));
         let loop_report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(loop_report["execution_completed"], true);
-        assert_eq!(loop_report["hits_settled"], 13);
+        assert_eq!(loop_report["hits_settled"], 14);
         assert_eq!(
             serde_json::json!(formula_damage_total(&loop_report)),
             json!(format!("{}/{}", expected_6_num, expected_6_den))
         );
         assert_eq!(
-            loop_report["hit_receipts"][12]["damage_effect_id"],
+            loop_report["hit_receipts"][13]["damage_effect_id"],
             "GE_Player_Adler_Melee1_Damage"
         );
     }
@@ -1100,6 +1104,36 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     assert_eq!(hits[0]["non_crit_damage"], json!("3016/1"));
     assert_eq!(hits[1]["damage_effect_id"], "GE_Player_Adler_Melee1_Damage");
     assert_eq!(report["final_actor_states"][0]["energy"], 5);
+    assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 9);
+    assert_eq!(report["final_actor_states"][0]["cycle"]["carry"], "79/200");
+
+    let source = "options duration=5 crit=fixed stamina_capacity=60 initial_stamina=60
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=100000000 def=0 resist%=0; active adler;
+        adler dash[critical=true]; adler attack:2;";
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    super::assert_native_replay(&result);
+    assert_eq!(
+        result.report.hit_receipts[0].damage_effect_id,
+        "GE_Player_Adler_PerfectEvadeAttack_Damage"
+    );
+    assert_eq!(
+        result.report.hit_receipts[1].damage_effect_id,
+        "GE_Player_Adler_Melee1_Damage"
+    );
 }
 
 #[test]
@@ -1148,78 +1182,88 @@ fn adler_plunge_damage_category_energy_and_karma() {
 }
 
 #[test]
-fn adler_thirteen_packet_normal_chain_under_hypothesis() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::adler::skill::CHAIN_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::adler::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
+fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets() {
+    let source = "options duration=23 crit=fixed;
+        adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=0;
+        target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=1;
+        target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=1;
+        active adler;
+        adler attack[target=t1]:5;
+        if .adler.res.karma!=13 {let assertion_failure=1/0;}
+        let skill_start=.time;
+        adler skill[target=t1];
+        if .adler.res.karma {let assertion_failure=1/0;}
+        wait_until(skill_start+16.049438);
+        if .adler.skill.ready {let assertion_failure=1/0;}
+        wait_until(skill_start+16.049439);
+        if !.adler.skill.ready {let assertion_failure=1/0;}";
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}; {:?}",
+        result.diagnostic,
+        result.report.halt_diagnostic
     );
-    req.model_assumptions.insert(
-        HypothesisId::AdlerNormalChain13V1.as_str().into(),
-        HypothesisId::AdlerNormalChain13V1.description().into(),
-    );
-    req.actors[0].talent_levels = Some([8, 1, 1]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.targets[0].defense = 0;
-    req.targets[0].resistance = Ratio::zero();
-    req.actions = (0..5)
-        .map(|index| {
-            make_action(
-                index * 200_000,
-                0,
-                "GA_Adler_Melee",
-                "GE_Player_Adler_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    super::assert_native_replay(&result);
+    let actor = &result.report.final_actor_states[0];
+    assert_eq!(actor.energy, 28);
     assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
+        actor.charge_remainder,
+        Some(ExactFraction::new(103, 200).unwrap())
     );
-    assert_eq!(report["hits_settled"], 13);
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts[0]["damage_effect_id"],
-        "GE_Player_Adler_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts[1]["damage_effect_id"],
-        "GE_Player_Adler_Melee2_Damage"
-    );
-    for item in &receipts[2..9] {
-        assert_eq!(item["damage_effect_id"], "GE_Player_Adler_Melee3_Damage");
+    let cycle = actor.cycle.as_ref().unwrap();
+    assert_eq!(cycle.current, 47);
+    assert_eq!(cycle.carry, ExactFraction::new(639, 1000).unwrap());
+
+    // Target 1 sees only melee-area hits and Skill. Target 2 also receives
+    // Normal 3 and 5, plus the same gauge loss from the area contacts.
+    for (state, expected) in result
+        .report
+        .final_target_states
+        .iter()
+        .zip([96_763, 94_346])
+    {
+        assert_eq!(
+            state.break_state.as_ref().unwrap().gauge,
+            ExactFraction::new(expected, 1000).unwrap(),
+        );
     }
+
+    let skill = &result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.ability_id == "GA_Adler_Skill")
+        .map(|hit| (hit.time_us, hit.damage_effect_id.as_str()))
+        .collect::<Vec<_>>();
+    let skill_start = result.request.actions[5].timestamp_us();
+    assert_eq!(skill_start, 5_732_029);
     assert_eq!(
-        receipts[9]["damage_effect_id"],
-        "GE_Player_Adler_Melee4_1_Damage"
+        skill[0],
+        (skill_start + 84_078, "GE_Player_Adler_Skill3_Damage")
     );
     assert_eq!(
-        receipts[10]["damage_effect_id"],
-        "GE_Player_Adler_Melee4_2_Damage"
+        skill[2],
+        (skill_start + 333_907, "GE_Player_Adler_Skill3_Damage")
     );
     assert_eq!(
-        receipts[11]["damage_effect_id"],
-        "GE_Player_Adler_Melee4_3_Damage"
+        skill[4],
+        (skill_start + 683_512, "GE_Player_Adler_Skill2_Damage")
     );
     assert_eq!(
-        receipts[12]["damage_effect_id"],
-        "GE_Player_Adler_Melee5_Damage"
+        skill[6],
+        (skill_start + 1_683_512, "GE_Player_Adler_Skill_Damage")
     );
     assert_eq!(
-        serde_json::json!(formula_damage_total(&report)),
-        json!("6731/1")
+        skill[24],
+        (skill_start + 10_683_512, "GE_Player_Adler_Skill_Damage")
     );
 }
 
@@ -1238,6 +1282,18 @@ fn adler_burst_interval_volleys_and_callbacks() {
     req.actors[0].energy_capacity = 120;
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
+    req.targets[0].break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+        capacity: Ratio {
+            numerator: 10,
+            denominator: 1,
+        },
+        current_gauge: Ratio {
+            numerator: 10,
+            denominator: 1,
+        },
+        broken_duration_us: 1_000_000,
+        discord_fraction: None,
+    });
     req.relative_duration_us = 5_000_000;
     req.actions = vec![make_action(
         1_000_000,
@@ -1257,10 +1313,19 @@ fn adler_burst_interval_volleys_and_callbacks() {
     let hits = report["hit_receipts"].as_array().unwrap();
     for hit in &hits[0..5] {
         assert_eq!(hit["time_us"], 3_185_103);
+        assert_eq!(hit["damage_effect_id"], "GE_Player_Adler_UltraSkill_Damage");
     }
     for hit in &hits[5..10] {
         assert_eq!(hit["time_us"], 3_343_074);
+        assert_eq!(
+            hit["damage_effect_id"],
+            "GE_Player_Adler_UltraSkill_Damage1"
+        );
     }
+    assert_eq!(
+        report["final_target_states"][0]["break_state"]["gauge"],
+        "15/2"
+    );
     assert_eq!(report["final_actor_states"][0]["energy"], 20);
     let a5_event = report["trace"]
         .as_array()

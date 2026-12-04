@@ -128,6 +128,7 @@ pub(crate) enum ContentEvent {
         duration_us: u64,
     },
     AdlerSkillTick(crate::characters::adler::skill::SkillTick),
+    AdlerSkillMarker(crate::characters::adler::skill::SkillMarker),
     ZankouVileAshApply(crate::characters::zankou::vile_ash::VileAshApplication),
     LacrimosaNightmareApply {
         application: crate::characters::lacrimosa::dot::NightmareApplication,

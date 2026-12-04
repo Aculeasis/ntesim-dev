@@ -89,7 +89,7 @@ fn adler_continuing_request(case: &Case) -> GameScenarioRequest {
         26_000_000,
         "GA_Adler_UltraSkill",
         "GE_Player_Adler_UltraSkill_Damage",
-        100,
+        120,
         2_000_000,
         20_000_000,
     ));
@@ -109,7 +109,7 @@ fn adler_continuing_request(case: &Case) -> GameScenarioRequest {
 
 #[test]
 fn adler_zero_start_skill_burst_and_continuation_rotation() {
-    const NORMAL: [(&str, u64, u64); 12] = [
+    const NORMAL: [(&str, u64, u64); 13] = [
         ("GE_Player_Adler_Melee1_Damage", 172, 1),
         ("GE_Player_Adler_Melee2_Damage", 989, 2),
         ("GE_Player_Adler_Melee3_Damage", 132, 1),
@@ -121,6 +121,7 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
         ("GE_Player_Adler_Melee3_Damage", 132, 1),
         ("GE_Player_Adler_Melee4_1_Damage", 375, 2),
         ("GE_Player_Adler_Melee4_2_Damage", 198, 1),
+        ("GE_Player_Adler_Melee4_3_Damage", 1279, 2),
         ("GE_Player_Adler_Melee5_Damage", 750, 1),
     ];
     const SKILL_INITIAL: [(&str, u64, u64); 3] = [
@@ -146,14 +147,14 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
         ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
         ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
         ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
-        ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
-        ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
-        ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
-        ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
-        ("GE_Player_Adler_UltraSkill_Damage", 857, 1),
+        ("GE_Player_Adler_UltraSkill_Damage1", 857, 1),
+        ("GE_Player_Adler_UltraSkill_Damage1", 857, 1),
+        ("GE_Player_Adler_UltraSkill_Damage1", 857, 1),
+        ("GE_Player_Adler_UltraSkill_Damage1", 857, 1),
+        ("GE_Player_Adler_UltraSkill_Damage1", 857, 1),
     ];
-    const NORMAL_CHARGE: [u64; 12] = [
-        1254, 3599, 963, 963, 963, 963, 963, 963, 963, 1364, 1440, 5458,
+    const NORMAL_CHARGE: [u64; 13] = [
+        1254, 3599, 963, 963, 963, 963, 963, 963, 963, 1364, 1440, 4659, 5458,
     ];
     const SKILL_CHARGE: [u64; 1] = [4000];
 
@@ -176,11 +177,11 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
     push_packets(&mut expected_hits, "GA_Adler_Skill", &SKILL_TICK[2..3]);
     push_packets(&mut expected_hits, "GA_Adler_Melee", &NORMAL[2..9]);
     push_packets(&mut expected_hits, "GA_Adler_Skill", &SKILL_TICK[3..4]);
-    push_packets(&mut expected_hits, "GA_Adler_Melee", &NORMAL[9..11]);
+    push_packets(&mut expected_hits, "GA_Adler_Melee", &NORMAL[9..12]);
     push_packets(&mut expected_hits, "GA_Adler_Skill", &SKILL_TICK[4..5]);
-    push_packets(&mut expected_hits, "GA_Adler_Melee", &NORMAL[11..12]);
+    push_packets(&mut expected_hits, "GA_Adler_Melee", &NORMAL[12..13]);
     push_packets(&mut expected_hits, "GA_Adler_Skill", &SKILL_TICK[5..10]);
-    assert_eq!(expected_hits.len(), 107);
+    assert_eq!(expected_hits.len(), 114);
 
     let mut charge = Vec::new();
     for _ in 0..6 {
@@ -188,11 +189,11 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
     }
     charge.extend(SKILL_CHARGE);
     charge.extend(NORMAL_CHARGE);
-    assert_eq!(charge.len(), 85);
+    assert_eq!(charge.len(), 92);
 
-    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((73, 120, 100)));
-    assert_eq!(report["hits_settled"], 107);
-    assert_hit_oracle(&report, &expected_hits, (32_573, 1));
+    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((79, 120, 120)));
+    assert_eq!(report["hits_settled"], 114);
+    assert_hit_oracle(&report, &expected_hits, (74_099, 2));
 
     let costs = report["trace"]
         .as_array()
@@ -200,37 +201,37 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
         .iter()
         .filter(|event| {
             event["energy_change"]["source"] == "ability_cost"
-                && event["energy_change"]["spent"] == 100
+                && event["energy_change"]["spent"] == 120
         })
         .collect::<Vec<_>>();
     assert_eq!(costs.len(), 1);
     assert_eq!(costs[0]["time_us"], 26_000_000);
     assert_eq!(costs[0]["energy_change"]["energy_before"], 120);
-    assert_eq!(costs[0]["energy_change"]["spent"], 100);
+    assert_eq!(costs[0]["energy_change"]["spent"], 120);
 
-    assert_eq!(report["final_actor_states"][0]["energy"], 39);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 142);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 3);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+    assert_eq!(report["final_actor_states"][0]["energy"], 24);
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 175);
+    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 31);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
     assert_eq!(
         report["final_actor_states"][0]["charge_remainder"],
-        fraction(124, 125)
+        fraction(121, 200)
     );
 
     for recipient in 1..3 {
-        assert_eq!(report["final_actor_states"][recipient]["energy"], 85);
+        assert_eq!(report["final_actor_states"][recipient]["energy"], 100);
         assert_eq!(
             report["final_actor_states"][recipient]["granted_energy"],
-            85
+            105
         );
         assert_eq!(
             report["final_actor_states"][recipient]["overflow_energy"],
-            0
+            5
         );
         assert_eq!(report["final_actor_states"][recipient]["spent_energy"], 0);
         assert_eq!(
             report["final_actor_states"][recipient]["charge_remainder"],
-            fraction(497, 625)
+            fraction(363, 1000)
         );
     }
 

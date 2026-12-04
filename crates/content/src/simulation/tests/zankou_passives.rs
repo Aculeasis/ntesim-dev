@@ -69,7 +69,7 @@ fn a3_live_self_healing_and_normalized_armor_pressure_use_exact_selected_nodes()
 
 #[test]
 fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
-    let source = "options duration=20;adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active adler;adler skill;lacrimosa swap;lacrimosa skill;";
+    let source = "options duration=20;adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active adler;adler skill;wait_until(1.2);lacrimosa swap;lacrimosa skill;";
     let mut req = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -88,7 +88,7 @@ fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
     );
     assert_eq!(
         crate::registry::attached_dot_stacks(&req, &execution.state, 0, 10_000_000).unwrap(),
-        3
+        4
     );
     execution.state.actors[1].hp = 0;
     assert_eq!(

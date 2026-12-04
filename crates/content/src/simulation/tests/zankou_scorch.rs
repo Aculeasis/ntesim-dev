@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 fn request(two_cycles: bool) -> GameScenarioRequest {
     let tail = if two_cycles {
-        "wait(10); adler swap; wait(1.2); adler skill;"
+        "wait_until(18); adler swap; wait(1.2); adler skill;"
     } else {
         ""
     };
@@ -56,11 +56,12 @@ fn silent_sunset_adds_capped_stacks_recaptures_zankou_and_preserves_the_original
         report["halt_diagnostic"], report["rejected_action"]
     );
     let hits = scorch(&report);
-    // Scorch anchors at the switch at1.2, never at DoT callbacks2..10.
-    // Final callback10 refreshes fifteen seconds; ticks2.19..24.96 are24.
-    assert_eq!(hits.len(), 24);
+    // Scorch anchors at the switch. Adler's final tick at 10.683512s
+    // extends the original .99s cadence through the 25th Scorch tick.
+    let switch = req.actions[1].timestamp_us();
+    assert_eq!(hits.len(), 25);
     for (index, hit) in hits.iter().enumerate() {
-        assert_eq!(hit["time_us"], 1_200_000 + 990_000 * (index as u64 + 1));
+        assert_eq!(hit["time_us"], switch + 990_000 * (index as u64 + 1));
         assert_eq!(
             hit["actor_index"], 2,
             "neither original switch participant owns the replacement"
@@ -96,8 +97,8 @@ fn silent_sunset_adds_capped_stacks_recaptures_zankou_and_preserves_the_original
             .iter()
             .filter(|event| event["event_kind"] == "reaction_scorch_replacement")
             .count(),
-        9,
-        "Scorch's own24 ticks never reenter the listener"
+        10,
+        "Scorch's own ticks never reenter the listener"
     );
 }
 

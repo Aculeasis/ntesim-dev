@@ -944,6 +944,7 @@ pub enum HypothesisId {
     /// `hotori.plunge_v1`
     HotoriPlungeV1 = 470,
     LacrimosaDevilishGiftV1 = 471,
+    AdlerActionTimingV1 = 472,
 }
 
 struct Hypothesis {
@@ -951,7 +952,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 472] = [
+static HYPOTHESES: [Hypothesis; 473] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -966,43 +967,43 @@ static HYPOTHESES: [Hypothesis; 472] = [
     },
     Hypothesis {
         id: "adler.a5_burst_energy_refund_v1",
-        description: "When Adler awakening effect 5 is selected, one successful native GA_Adler_UltraSkill admission schedules a same-time ProcCallback restoring 20 whole Ultimate Energy to the captured Adler. This flat refund uses restore_energy, so Charge Efficiency and fractional carry do not scale or consume it; capacity excess is overflow. It is independent of hit delivery, target count and later field switches, but requires the captured owner to remain alive when the callback runs. Frozen 1033AwakenEffect.json Effect5 localized text says Adler gains 20 Ultimate Energy when casting Tranquility and DT_AdlerEffectFigure.Adler_lv5=20; the exact native timing/applicability remains unverified. Optional PC_140 ChargeExecution20 does not establish runtime wiring. Other awakening mechanics remain pending.",
+        description: "Selected A5 restores 20 flat Ultimate Energy to living Adler once at authored Tranquility's UltraSkill.2 marker. It preserves fractional carry, uses the cap and overflow ledger, and is independent of hit delivery, target count and Charge Efficiency. Caller-timed packet research applies it at admission unless the interval model is selected.",
     },
     Hypothesis {
         id: "adler.blessing_a4_overflow_v1",
-        description: "Frozen 1033AwakenEffect.json Effect4 says Blessing absorbs overflow based on 50% of Adler DEF when it breaks; the referenced blueprint is unavailable, so settlement details are explicit hypotheses. A positive, nonexpired Adler Blessing whose source selected effect 4 and which is depleted by ordinary incoming shield settlement triggers one cap per distinct living source whose Blessing was depleted. Each cap is round(live exact effective DEF/2), sampled at incoming settlement using base DEF*(1+static+live DEF%)+static+live flat DEF, and applies after ordinary shields but before HP/overkill in broken-Blessing absorption order. Live rather than cast-time DEF, nearest-integer rounding, one event only, living-source eligibility, no ShieldEfficiency/A3 multiplier, no stored remainder, and first-broken-shield ordering across multiple sources are chosen bounded rules because Effect4 text and the missing blueprint do not establish those branches. Exact depletion reaches the rule but absorbs zero; expiry, removal or replacement does not trigger it. No shield, healing or revival is created.",
+        description: "Incoming damage that depletes a positive A4 Blessing can absorb overflow for that hit only, after ordinary shields and before HP loss. The cap per distinct living source is half Adler's live effective DEF, rounded to the nearest integer, without a shield-efficiency multiplier. Source order follows shield depletion. Exact depletion absorbs zero. Expiry and replacement do not trigger it.",
     },
     Hypothesis {
         id: "adler.blessing_r6_v1",
-        description: "At hit delivery, a living Adler with six selected awakening effects grants one additive +10 percentage-point Incantation damage bonus to all team Incantation packets while any living actor holds that Adler source's positive, nonexpired Blessing shield. The packet owner and active field actor do not affect eligibility; shield depletion, half-open expiry, recipient death or source Adler death removes the bonus. Multiple eligible sources enable the same single +10% contribution without stacking. This is a tested bounded hypothesis based on 1033AwakenEffect.json resonance_6 text; the referenced Buff_Adler033_Level6_extra blueprint does not expose its property or protected-actor predicate in frozen evidence. DamageUpIncantationBase identifies the matching native-style stat, and the bonus is modeled in the additive damage-bonus zone.",
+        description: "While a living Adler with six awakenings has a positive, nonexpired Blessing on a living actor, his team receives a 10 percentage-point Incantation damage bonus at hit delivery. Depletion, expiry or defeat disables the bonus. The source Shield cue reads the protected state and applies DamageUpIncantationBase; the model follows the living transferred pool.",
     },
     Hypothesis {
         id: "adler.blessing_shield_v1",
-        description: "On successful GA_Adler_Skill admission, capture the current active actor and Adler's exact effective DEF (base DEF scaled by static+live DefUp, then static+live flat DEF); a same-time ProcCallback grants that captured actor a shield using the native flat+coefficient curve at the effective Skill level. The grant samples Adler's static+live outgoing ShieldEfficiency and adds 20% capacity only when awakening effect 3 is selected, in the same additive shield-bonus zone, then rounds once. Resonance count does not substitute for effect 3. Recasting replaces only this Adler source shield on that recipient; the shield persists across switching, expires at its half-open deadline, and recipient death clears it. Shield amount is a cast-time snapshot. This is a tested bounded hypothesis because native source tables do not establish recipient snapshot, stat snapshot or ShieldEfficiency stacking.",
+        description: "At the authored Skill shield marker, or admission for caller-timed research, apply Blessing to the active actor from Adler's live DEF and effective Skill talent. Scale the native flat plus DEF shield by outgoing Shield Efficiency plus 20 percentage points with A3 and round once. Replace the same-source shield and expire after eight World seconds, or twelve with A6.",
     },
     Hypothesis {
         id: "adler.burst_sunyas_v1",
-        description: "Frozen GA_Adler_UltraSkill text specifies five Sunya strikes per enemy, doubled when only one enemy remains. One admitted Burst delivers GE_Player_Adler_UltraSkill_Damage five times per living declared target, or ten times if exactly one target is alive at admission. Each packet uses its own admitted effective native DEF coefficient and delivery-time modifiers, crit and target survival. All declared targets are eligible because the description says all enemy targets. Admission-time population capture, strike-major target order and coincident delivery at the primary impact timestamp are tested bounded hypotheses pending native selection/interval evidence; a later defeat cannot expand the captured train. One action spends energy once and keeps the admitted owner across switches.",
+        description: "Tranquility captures living targets at admission. It delivers five initial Sunya contacts per target and five rebound contacts if a sole target was captured. Initial and rebound use their separate native DEF and Break rows and recheck target survival. Caller-timed research without the interval model places both at the primary impact timestamp.",
     },
     Hypothesis {
         id: "adler.karma_v1",
-        description: "A connected modeled Deliverance normal-chain packet grants one held Karma stack; a connected aimed Liberation packet grants two; each grant is capped at 20. A successful Tranquility admission adds 20 stacks only when effect 1 is selected, up to the same cap. Skill admission captures and clears all held stacks before damage. Optional PC_140 decoded AdlerSkill_DamUp and Buff_AdlerQiHai_SkillDamUP assets reconstruct additive FinalDamageUp of 2% per captured stack, selected as 3% only when effect 2 is selected; Global cutoff applicability and runtime reachability are unproven. The frozen .01 Adler_lv2 figure and localized descriptions conflict, and a separate live-held A2 general damage bonus is omitted to avoid double application of this Skill carrier. Karma gain follows its connected packet; zero-damage, unmodeled melee siblings, and other Karma producers remain unsupported.",
+        description: "Positive HP loss from a Normal or Plunge packet grants one Karma and Aim grants two, once per causal packet. Held Karma persists across waits and switches and caps at 20. A1 Tranquility grants 20. Evil's Bane captures and clears the pool once at CutCount in authored combat, or at admission in caller-timed research. Captured Karma grants 2% final Skill damage per stack, or 3% with A2, to that cast's direct and periodic damage.",
     },
     Hypothesis {
         id: "adler.normal_chain_v1",
-        description: "Five admitted ordinary inputs advance stages Melee1 through Melee5 with multiplicities 1,1,7,2,1 (twelve hits: Melee1, Melee2, 7x Melee3, Melee4_1+Melee4_2, Melee5). The chain loops, retaining native effective talent projection including resonance_3.",
+        description: "Five ordinary inputs advance Normal stages 1 through 5 with 1, 1, 7, 3 and 1 packets. The chain loops, retains native talent projection including R3, and resets after field exit, another action or a start-to-start gap beyond two seconds.",
     },
     Hypothesis {
         id: "adler.ordinary_hit_energy_v1",
-        description: "For Adler character:1033 only, modeled ordinary Normal, aimed Normal, and GA_Adler_Skill native packets grant their exact nonnegative DT_SkillDamageData.ChargeAdd once after positive actual HP loss against target zero. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. Skill2's native initial row has ChargeAdd 4; Skill3 siblings and Skill_Damage periodic rows have zero and grant nothing. The living source owner receives 1x; each other living configured recipient receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Adler INCANTATION are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. Burst, defensive passives, alternate forms, summons, Branch, AirAttack, QTE, non-native branches, additional targets and callbacks outside the modeled packet train remain unsupported. Eligibility, cadence, recipient and off-field rules are tested hypotheses because native caller evidence is unavailable; ChargeAdd and relation coefficients are frozen native rows.",
+        description: "Positive HP loss from Adler's native Normal and Skill packets grants ChargeAdd once per causal packet. Fatal hits qualify. Skill2 carries 4 raw Ultimate Energy; Skill3 and periodic hits carry zero. The owner receives the full amount and each eligible ally receives 0.6 before each recipient's efficiency, fractional carry and cap settlement.",
     },
     Hypothesis {
         id: "adler.skill_all_in_range_dummy_v1",
-        description: "For one admitted GA_Adler_Skill command, capture every living scenario-declared dummy in ascending target_index at admission; the product scenario assumes each is in range and in the attack area, with no geometry, recipient cap, or distribution check. Schedule one modeled Skill2/Skill3x2 initial train and one +1s through +10s periodic train per captured target. The target-zero primary packet supplies its Skill2; child packets supply Skill2 on other captured targets. Initial packet delivery and each periodic stream recheck target survival; all streams share owner survival and the cast generation, so recasting replaces them together. One Skill command spends its action cost once. Additional Skill2 packets do not extend the currently target-zero-only energy adapter. This is a product dummy semantic, not a native target selection/count/cap/geometry claim.",
+        description: "At Evil's Bane admission select up to twenty living in-range dummies, aimed target first and the remainder in declaration order. The three initial contacts and periodic carrier use the same captured recipients and recheck survival. Each area contact grants resources at most once.",
     },
     Hypothesis {
         id: "adler.skill_train_v1",
-        description: "Under the separate adler.skill_all_in_range_dummy_v1 product assumption, schedule one Skill2 and two Skill3 coincident initial DEF packets and GE_Player_Adler_Skill_Damage at +1s through +10s inclusive for each living captured target. The mapped initial Skill2 row and published 70% DEF x3 description disagree about multiplicity; Skill3 activation is not proven, and using it twice is a bounded numeric-three-hit hypothesis. The 1s/10s frozen figure curves ground the tick train, but exact impact/refresh timing is assumed. At Skill admission, consumed Karma is captured and cleared; each captured stack adds 2% FinalDamageUp, or 3% only when Adler awakening effect 2 is selected, to every packet admitted by that Skill command, including initial packets that deliver after a later recast. This uses optional PC_140 decoded AdlerSkill_DamUp and Buff_AdlerQiHai_SkillDamUP evidence (Global cutoff applicability and runtime reachability unproven); the frozen .01 A2 figure and localized descriptions conflict, and no separate held-stack general A2 bonus is modeled to avoid double applying the reconstructed FinalDamageUp carrier. Recast cancels only the old periodic train; living owners continue off-field, defeated owners cancel, and each defeated target stops its own future ticks. One admission spends action cost once; complete kit behavior remains pending.",
+        description: "Evil's Bane projects two Skill3 packets and one Skill2 packet, then installs one carrier per surviving recipient at Skill2 arrival. The carrier produces ten ticks at one-World-second intervals and keeps the original cast's consumed Karma with live delivery stats. A newer carrier replaces the old train. The still-living source continues ticking off field.",
     },
     Hypothesis {
         id: "aim.mode_transitions_v1",
@@ -2214,7 +2215,7 @@ static HYPOTHESES: [Hypothesis; 472] = [
     },
     Hypothesis {
         id: "adler.plunge_v1",
-        description: "Adler Plunge landing (GE_Player_Adler_AirAttack_Damage) delivers native Category X Incantation damage with nominal landing offset .050169s and grants 1 Karma and 2.3 Ultimate Energy on hit.",
+        description: "Adler's Incantation Category X plunge deals the native coefficient times one plus the declared height bonus. With authored airtime it hits 50169 microseconds after landing and recovers after 195412 microseconds. A connected area packet grants 1 Karma, 2.3 raw Ultimate Energy and 3.8 raw Esper Cycle once.",
     },
     Hypothesis {
         id: "adler.normal_chain_13_v1",
@@ -2222,7 +2223,7 @@ static HYPOTHESES: [Hypothesis; 472] = [
     },
     Hypothesis {
         id: "adler.burst_intervals_v1",
-        description: "Adler Burst delivers five Sunya projectiles at 2.1851034s and a second conditional five-projectile volley at 2.343074s if exactly one dummy was living at admission. A1 (+20 Karma) and A5 (+20 flat Ultimate Energy) callbacks occur at UltraSkill.2 (2.343074s) if the source is alive.",
+        description: "Tranquility delivers five Sunya strikes per living captured dummy at 2.185103s. A sole captured dummy receives five rebound strikes at 2.343074s without Break. The selected A1 Karma and A5 Ultimate Energy callbacks also occur at 2.343074s if Adler is alive. The target count is captured at admission.",
     },
     Hypothesis {
         id: "adler.righteous_heart_v1",
@@ -2840,9 +2841,13 @@ static HYPOTHESES: [Hypothesis; 472] = [
         id: "lacrimosa.devilish_gift_v1",
         description: "Devilish Gift uses the selected precombat technique on Lacrimosa's shared Skill cooldown. Scheduled contacts retain her owner across a swap. The transformation marker gates early swap; full recovery includes the exit montage. Tomato Devil's targeted missiles settle at launch against the aimed dummy. Copied AoE contacts use the all-in-range dummy model. Rider's spin accepts a Normal input for one Skill-talent slam without a new Skill cooldown. An earned Sleep In cast uses Morning Tomato.",
     },
+    Hypothesis {
+        id: "adler.action_timing_v1",
+        description: "Authored Adler actions use rate-one client montage markers. Normal 3 distributes seven shots between its two markers. Skill cooldown, Karma capture and Blessing have separate markers; Skill2 arrival starts the periodic carrier. Tranquility uses the selected initial and rebound windows. Projectile travel and Normal hitstop are unmodeled.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 472] = [
+static PARSE_TABLE: [(&str, HypothesisId); 473] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -2859,6 +2864,7 @@ static PARSE_TABLE: [(&str, HypothesisId); 472] = [
         "adler.a5_burst_energy_refund_v1",
         HypothesisId::AdlerA5BurstEnergyRefundV1,
     ),
+    ("adler.action_timing_v1", HypothesisId::AdlerActionTimingV1),
     (
         "adler.blessing_a4_overflow_v1",
         HypothesisId::AdlerBlessingA4OverflowV1,

@@ -37,8 +37,8 @@ fn knight_candy_native_off_field_criticals_cap_refresh_and_expire_between_skill_
                 .iter()
                 .take_while(|hit| hit["time_us"].as_u64() == Some(time))
                 .collect();
-            // Initial Skill has three native packets per dummy; each tick one.
-            assert_eq!(group.len(), if stacks == 0 { 6 } else { 2 });
+            // Each initial contact and each periodic tick reaches both dummies.
+            assert_eq!(group.len(), 2);
             if stacks == 10 {
                 capped += 1;
             }

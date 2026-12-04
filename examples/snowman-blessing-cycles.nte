@@ -1,4 +1,4 @@
-options iteration=1 duration=20 crit=fixed seed=42;
+options iteration=1 duration=30 crit=fixed seed=42;
 
 adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 adler add weapon=fork_snowman refine=1;
@@ -6,16 +6,11 @@ mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=100000000 def=0 resist%=0;
 active adler;
 
-# Cycle 1: the Blessing cast shields the active wearer for 8s; the chain rides
-# the shielded ATK zone while it is live.
+# Each returning Normal lands at Blessing expiry, 0.157023s after input.
 adler skill; adler attack:5;
-mint swap; mint attack:2;
-
-# The shield expires mid-fight at 8s: the returning chain hit lands exactly on
-# the boundary at bare ATK before the second Blessing re-shields for cycle 2.
-wait_until(7.75); adler swap; adler attack;
+mint swap; mint attack;
+wait_until(8.41768); adler swap; adler attack;
+wait_until(18);
 adler skill; adler attack:5;
-mint swap; mint attack:2;
-
-# Cycle 2 ends the same way: the 16.8s hit settles on the exact expiry instant.
-wait_until(16.55); adler swap; adler attack;
+mint swap; mint attack;
+wait_until(26.41768); adler swap; adler attack;

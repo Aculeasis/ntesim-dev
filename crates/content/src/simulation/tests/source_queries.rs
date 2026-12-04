@@ -749,7 +749,7 @@ fn source_adler_blessing_follows_its_living_carrier_and_expires_without_refresh(
             if .adler.blessing.active || .adler.mods.blessing {{let assertion_failure=1/0;}}
             for let cycle=0; cycle<2; cycle=cycle+1 {{
                 wait_until(cycle*20); adler skill;
-                if !.adler.blessing.active || .adler.mods.blessing!=cycle*20+{lifetime}-.time {{let assertion_failure=1/0;}}
+                if !.adler.blessing.active || .adler.mods.blessing!=cycle*20+{lifetime}+0.574703-.time {{let assertion_failure=1/0;}}
                 mint swap;
                 if !.adler.blessing.active || .adler.onfield {{let assertion_failure=1/0;}}
                 wait(.adler.mods.blessing);
@@ -762,7 +762,7 @@ fn source_adler_blessing_follows_its_living_carrier_and_expires_without_refresh(
         );
         assert_eq!(
             result.occurrences.last().unwrap().completed_us,
-            Some((20 + lifetime) * 1_000_000)
+            Some((20 + lifetime) * 1_000_000 + 574_703)
         );
         super::assert_native_replay(&result);
     }

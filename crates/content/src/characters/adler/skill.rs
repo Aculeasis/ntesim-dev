@@ -1,8 +1,14 @@
+use super::timing;
 use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
+
+const SKILL: &str = "GA_Adler_Skill";
+const SKILL_INITIAL: &str = "GE_Player_Adler_Skill2_Damage";
+const SKILL_EARLY: &str = "GE_Player_Adler_Skill3_Damage";
+const SKILL_DOT: &str = "GE_Player_Adler_Skill_Damage";
 
 pub(crate) const BLESSING_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerBlessingShieldV1;
 
@@ -19,19 +25,7 @@ pub(crate) fn blessing_shield_id(granter_index: usize) -> String {
     format!("adler.blessing:{granter_index}")
 }
 
-fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.config.character_id != "character:1033" || ctx.ability_id != "GA_Adler_Skill" {
-        return Ok(());
-    }
-    if ctx
-        .packet_metadata
-        .map(|packet| packet.damage_effect_id.as_str())
-        != Some("GE_Player_Adler_Skill2_Damage")
-    {
-        return Err(
-            "Adler Blessing shield requires the modeled native Skill initial packet".into(),
-        );
-    }
+pub(crate) fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.record_hypothesis(BLESSING_HYPOTHESIS_ID)?;
     let array_index = match ctx.request.actions.get(ctx.command_index) {
         Some(crate::simulation::GameActionCommand::InvokeAbility { array_index, .. }) => {
@@ -43,32 +37,25 @@ fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .ok()
         .and_then(|index| index.checked_add(1))
         .ok_or("Adler Skill shield level exceeds native curve coordinates")?;
-    let scaling = super::values::blessing(level)?;
-    let flat = ExactFraction::new(scaling.flat.into(), 1)?;
-    let coefficient = ExactFraction::from_ratio(scaling.defense_coefficient)?;
+    if timing::selected(ctx.request) {
+        return schedule_marker(ctx, timing::SKILL_BLESSING, MarkerEffect::Blessing(level));
+    }
     let living_sources = ctx
         .team_hp_snapshot
         .iter()
         .enumerate()
         .filter_map(|(index, (hp, _))| (*hp > 0).then_some(index))
-        .collect::<std::collections::BTreeSet<_>>();
-    let live_stats = ctx
-        .buffs
-        .get_stat_modifiers_for_actor_with_living_sources(
-            ctx.actor_index,
-            ctx.active_actor_index,
-            ctx.world_time_us,
-            &living_sources,
-        )
-        .map_err(|error| format!("Adler Skill live DEF query failed: {error:?}"))?;
-    let def = crate::runtime_api::source_def(ctx.request, ctx.actor_index, &live_stats)?;
-    let amount = flat.add(coefficient.mul(def)?)?;
-    let duration_us = if ctx.config.awakening.has_effect(6) {
-        12_000_000
-    } else {
-        8_000_000
-    };
-    let recipient_index = ctx.active_actor_index;
+        .collect();
+    let amount = blessing_amount(
+        ctx.request,
+        ctx.buffs,
+        ctx.actor_index,
+        ctx.active_actor_index,
+        ctx.world_time_us,
+        &living_sources,
+        level,
+    )?;
+    let duration_us = blessing_duration(ctx.config);
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: ctx.time_us,
@@ -76,7 +63,7 @@ fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         seq: *ctx.sequence,
         data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerBlessingShield {
             granter_index: ctx.actor_index,
-            recipient_index,
+            recipient_index: ctx.active_actor_index,
             amount,
             duration_us,
         }),
@@ -84,11 +71,41 @@ fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
+fn blessing_amount(
+    request: &crate::simulation::GameScenarioRequest,
+    buffs: &ntesim_core::buffs::dispatch::BuffManager,
+    source: usize,
+    active: usize,
+    world_us: u64,
+    living_sources: &std::collections::BTreeSet<usize>,
+    level: u32,
+) -> Result<ExactFraction, String> {
+    let scaling = super::values::blessing(level)?;
+    let flat = ExactFraction::new(scaling.flat.into(), 1)?;
+    let coefficient = ExactFraction::from_ratio(scaling.defense_coefficient)?;
+    let live_stats = buffs
+        .get_stat_modifiers_for_actor_with_living_sources(source, active, world_us, living_sources)
+        .map_err(|error| format!("Adler Skill live DEF query failed: {error:?}"))?;
+    flat.add(coefficient.mul(crate::runtime_api::source_def(
+        request,
+        source,
+        &live_stats,
+    )?)?)
+}
+
+fn blessing_duration(config: &crate::simulation::GameActorConfig) -> u64 {
+    if config.awakening.has_effect(6) {
+        12_000_000
+    } else {
+        8_000_000
+    }
+}
+
 fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str())
-        != Some("GE_Player_Adler_Skill2_Damage")
+        != Some(SKILL_INITIAL)
     {
         return Err("Adler Skill requires its modeled Skill2 initial packet".into());
     }
@@ -98,53 +115,34 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.record_hypothesis(
         crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID,
     )?;
-    let state = ctx.actor.character.adler_mut()?;
-    let consumed = state.karma_stacks;
-    state.karma_stacks = 0;
-    state
-        .skill_bonus_by_command
-        .insert(ctx.command_index, consumed);
-    state.skill_generation = state
-        .skill_generation
-        .checked_add(1)
-        .ok_or("Adler Skill generation overflow")?;
-    let generation = state.skill_generation;
-    state.skill_deadlines.clear();
-    let targets = ctx
-        .targets
-        .iter()
-        .enumerate()
-        .filter_map(|(index, target)| (target.hp_current > 0).then_some(index))
-        .collect::<Vec<_>>();
-    for &target_index in &targets {
-        if target_index != ctx.target_index {
-            ctx.schedule_native_child_packet(
-                "GE_Player_Adler_Skill2_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-        ctx.schedule_native_child_packet(
-            "GE_Player_Adler_Skill3_Damage",
-            target_index,
-            ctx.hit_time_us,
-        )?;
-        ctx.schedule_native_child_packet(
-            "GE_Player_Adler_Skill3_Damage",
-            target_index,
-            ctx.hit_time_us,
-        )?;
+    let timed = timing::selected(ctx.request);
+    if timed {
+        ctx.record_hypothesis(timing::MODEL)?;
+        ctx.set_primary_timing(timing::SKILL_ARRIVAL, timing::SKILL_RECOVERY)?;
+        schedule_marker(ctx, timing::SKILL_COOLDOWN_MARKER, MarkerEffect::Cooldown)?;
+        schedule_marker(ctx, timing::SKILL_KARMA, MarkerEffect::Karma)?;
+    } else {
+        capture_karma(ctx.actor.character.adler_mut()?, ctx.command_index);
     }
-    let interval_us = super::values::SKILL_TICK_INTERVAL_US;
-    let duration_us = super::values::SKILL_TRAIN_DURATION_US;
-    let first_tick_us = ctx
-        .hit_time_us
-        .checked_add(interval_us)
-        .ok_or("Adler first Skill tick overflow")?;
-    let end_time_us = ctx
-        .hit_time_us
-        .checked_add(duration_us)
-        .ok_or("Adler Skill train end overflow")?;
+    on_blessing_cast(ctx)?;
+
+    let targets = std::iter::once(ctx.target_index)
+        .chain((0..ctx.targets.len()).filter(|&index| index != ctx.target_index))
+        .filter(|&index| ctx.targets[index].hp_current > 0)
+        .take(timing::SKILL_TARGET_CAP)
+        .collect::<Vec<_>>();
+    ctx.scope_primary_capped_aoe_group(SKILL_INITIAL, timing::SKILL_TARGET_CAP)?;
+    let early_contacts = if timed {
+        [
+            timing::arrival(ctx, timing::SKILL_FIRST_CONTACT)?,
+            timing::arrival(ctx, timing::SKILL_SECOND_CONTACT)?,
+        ]
+    } else {
+        [ctx.hit_time_us; 2]
+    };
+    for time in early_contacts {
+        ctx.schedule_native_capped_aoe_packet(SKILL_EARLY, time, timing::SKILL_TARGET_CAP)?;
+    }
     let coordinate = match ctx.request.actions.get(ctx.command_index) {
         Some(crate::simulation::GameActionCommand::InvokeAbility { array_index, .. }) => {
             *array_index
@@ -157,7 +155,7 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             content_id: &ctx.request.content_id,
             character_id: &ctx.config.character_id,
             ability_id: ctx.ability_id,
-            damage_effect_id: "GE_Player_Adler_Skill_Damage",
+            damage_effect_id: SKILL_DOT,
             array_index: coordinate
                 .try_into()
                 .map_err(|_| "Adler Skill coordinate exceeds u32")?,
@@ -165,36 +163,179 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
-    let atk_rate = coeff.rate;
-    let scaling_stat = coeff.scaling_stat;
-    let metadata = ctx.child_packet_metadata("GE_Player_Adler_Skill_Damage")?;
-    for target_index in targets {
-        ctx.actor
-            .character
-            .adler_mut()?
-            .skill_deadlines
-            .insert(target_index, end_time_us);
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: first_tick_us,
-            priority: CausalPriority::BuffTickOrExpiry,
+    let metadata = ctx.child_packet_metadata(SKILL_DOT)?;
+    let state = ctx.actor.character.adler_mut()?;
+    state.skill_cast_generation = state
+        .skill_cast_generation
+        .checked_add(1)
+        .ok_or("Adler Skill generation overflow")?;
+    let generation = state.skill_cast_generation;
+    schedule_marker(
+        ctx,
+        ctx.hit_time_us - ctx.time_us,
+        MarkerEffect::InstallTrain(SkillTrain {
+            targets,
+            generation,
+            atk_rate: coeff.rate,
+            scaling_stat: coeff.scaling_stat,
+            metadata: std::sync::Arc::new(metadata),
+        }),
+    )
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SkillMarker {
+    actor_index: usize,
+    command_index: usize,
+    effect: MarkerEffect,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum MarkerEffect {
+    Cooldown,
+    Karma,
+    Blessing(u32),
+    InstallTrain(SkillTrain),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SkillTrain {
+    targets: Vec<usize>,
+    generation: u64,
+    atk_rate: ntesim_core::formula::Ratio,
+    scaling_stat: crate::simulation::NativeScalingStat,
+    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct InstalledTrain {
+    generation: u64,
+    command_index: usize,
+    started_world_us: u64,
+    atk_rate: ntesim_core::formula::Ratio,
+    scaling_stat: crate::simulation::NativeScalingStat,
+    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
+}
+
+fn schedule_marker(
+    ctx: &mut CastContext<'_>,
+    offset: u64,
+    effect: MarkerEffect,
+) -> Result<(), String> {
+    let time_us = timing::arrival(ctx, offset)?;
+    crate::runtime_api::increment_sequence(ctx.sequence)?;
+    ctx.queue.push_on(
+        crate::simulation::timer_policy::action(ctx.actor_index, ctx.command_index, false),
+        ScheduledGameEvent {
+            time_us,
+            priority: CausalPriority::ProcCallback,
             seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillTick(
-                SkillTick {
+            data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillMarker(
+                SkillMarker {
                     actor_index: ctx.actor_index,
-                    target_index,
                     command_index: ctx.command_index,
-                    generation,
-                    end_time_us,
-                    interval_us,
-                    ability_id: ctx.ability_id.to_owned(),
-                    damage_effect_id: "GE_Player_Adler_Skill_Damage".into(),
-                    atk_rate,
-                    scaling_stat,
-                    metadata: std::sync::Arc::new(metadata.clone()),
+                    effect,
                 },
             )),
-        });
+        },
+    );
+    Ok(())
+}
+
+fn capture_karma(state: &mut super::awakenings::State, command: usize) {
+    let consumed = std::mem::take(&mut state.karma_stacks);
+    state.skill_bonus_by_command.insert(command, consumed);
+}
+
+pub(crate) fn apply_marker(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    marker: SkillMarker,
+) -> Result<(), String> {
+    let SkillMarker {
+        actor_index,
+        command_index,
+        effect,
+    } = marker;
+    let now = ctx.state.current_time_us;
+    let actor = &mut ctx.state.actors[actor_index];
+    if actor.hp == 0 {
+        return Ok(());
+    }
+    match effect {
+        MarkerEffect::Cooldown => {
+            let ready = now
+                .checked_add(timing::SKILL_COOLDOWN)
+                .ok_or("Adler cooldown overflow")?;
+            actor.ability_cooldowns.insert(SKILL.into(), ready);
+        }
+        MarkerEffect::Karma => capture_karma(actor.character.adler_mut()?, command_index),
+        MarkerEffect::Blessing(level) => {
+            let living_sources = ctx
+                .state
+                .actors
+                .iter()
+                .enumerate()
+                .filter_map(|(index, actor)| (actor.hp > 0).then_some(index))
+                .collect();
+            let active = ctx.state.active_actor_index;
+            let amount = blessing_amount(
+                ctx.request,
+                &ctx.state.buffs,
+                actor_index,
+                active,
+                ctx.state.mode_clock.relative_us(),
+                &living_sources,
+                level,
+            )?;
+            let duration = blessing_duration(&ctx.request.actors[actor_index]);
+            apply_blessing_shield(ctx, actor_index, active, amount, duration)?;
+        }
+        MarkerEffect::InstallTrain(train) => {
+            let interval_us = super::values::SKILL_TICK_INTERVAL_US;
+            let first_tick_us = now
+                .checked_add(interval_us)
+                .ok_or("Adler first Skill tick overflow")?;
+            let end_time_us = now
+                .checked_add(super::values::SKILL_TRAIN_DURATION_US)
+                .ok_or("Adler Skill train end overflow")?;
+            let state = actor.character.adler_mut()?;
+            if state
+                .skill_train
+                .as_ref()
+                .is_some_and(|active| active.generation > train.generation)
+            {
+                return Ok(());
+            }
+            let installed = std::sync::Arc::new(InstalledTrain {
+                generation: train.generation,
+                command_index,
+                started_world_us: ctx.state.mode_clock.relative_us(),
+                atk_rate: train.atk_rate,
+                scaling_stat: train.scaling_stat,
+                metadata: train.metadata,
+            });
+            let targets = train
+                .targets
+                .into_iter()
+                .filter(|&target| ctx.state.targets[target].hp_current > 0)
+                .collect::<Vec<_>>();
+            state.skill_train = Some(installed.clone());
+            state.skill_deadlines = targets
+                .iter()
+                .map(|&target| (target, end_time_us))
+                .collect();
+            for target_index in targets {
+                schedule_tick(
+                    ctx,
+                    first_tick_us,
+                    SkillTick {
+                        actor_index,
+                        target_index,
+                        train: installed.clone(),
+                    },
+                )?;
+            }
+        }
     }
     Ok(())
 }
@@ -382,6 +523,7 @@ fn on_burst_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     let packet = "GE_Player_Adler_UltraSkill_Damage";
+    let rebound = "GE_Player_Adler_UltraSkill_Damage1";
     if ctx
         .packet_metadata
         .map(|metadata| metadata.damage_effect_id.as_str())
@@ -392,11 +534,17 @@ fn on_burst_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.targets.len() != ctx.request.targets.len() {
         return Err("Adler Burst requires live target population at admission".into());
     }
-    let use_intervals = ctx
-        .request
-        .model_assumptions
-        .contains_key(HypothesisId::AdlerBurstIntervalsV1.as_str());
+    let timed = timing::selected(ctx.request);
+    let use_intervals = timed
+        || ctx
+            .request
+            .model_assumptions
+            .contains_key(HypothesisId::AdlerBurstIntervalsV1.as_str());
     if use_intervals {
+        if timed {
+            ctx.record_hypothesis(timing::MODEL)?;
+            ctx.actor.switch_action_locked_until_us = timing::arrival(ctx, timing::BURST_SWAP)?;
+        }
         ctx.record_hypothesis(HypothesisId::AdlerBurstIntervalsV1)?;
         let targets: Vec<_> = ctx
             .targets
@@ -406,19 +554,19 @@ fn on_burst_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .collect();
         let is_sole = targets.len() == 1;
         ctx.cancel_primary_delivery()?;
-        let volley1_time_us = ctx.time_us + 2_185_103;
+        let volley1_time_us = timing::arrival(ctx, timing::BURST_LAUNCH)?;
         for _ in 0..5 {
             for &target in &targets {
                 ctx.schedule_native_child_packet(packet, target, volley1_time_us)?;
             }
         }
         if is_sole {
-            let volley2_time_us = ctx.time_us + 2_343_074;
+            let volley2_time_us = timing::arrival(ctx, timing::BURST_REBOUND)?;
             for _ in 0..5 {
-                ctx.schedule_native_child_packet(packet, targets[0], volley2_time_us)?;
+                ctx.schedule_native_child_packet(rebound, targets[0], volley2_time_us)?;
             }
         }
-        let callback_time_us = ctx.time_us + 2_343_074;
+        let callback_time_us = timing::arrival(ctx, timing::BURST_REBOUND)?;
         if ctx.config.awakening.has_effect(5) {
             ctx.record_hypothesis(A5_ENERGY_HYPOTHESIS_ID)?;
             crate::runtime_api::increment_sequence(ctx.sequence)?;
@@ -482,9 +630,10 @@ fn on_burst_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .collect();
     let strikes = if targets.len() == 1 { 10 } else { 5 };
     for strike in 0..strikes {
+        let effect = if strike < 5 { packet } else { rebound };
         for &target in &targets {
             if strike != 0 || target != ctx.target_index {
-                ctx.schedule_native_child_packet(packet, target, ctx.hit_time_us)?;
+                ctx.schedule_native_child_packet(effect, target, ctx.hit_time_us)?;
             }
         }
     }
@@ -492,14 +641,7 @@ fn on_burst_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    on_blessing_cast(ctx)?;
-    let actor_config = ctx.config;
     let ability_id = ctx.ability_id;
-
-    if actor_config.character_id != "character:1033" {
-        return Ok(());
-    }
-
     if super::riposte::on_cast(ctx)? {
         return Ok(());
     }
@@ -508,79 +650,80 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .packet_metadata
         .is_some_and(|packet| super::plunge::is_plunge_packet(&packet.damage_effect_id))
     {
+        ctx.actor.character.reset_normal_chain();
         super::plunge::on_cast(ctx)?;
         return Ok(());
     }
 
-    if ability_id == "GA_Adler_Skill" {
-        on_skill_cast(ctx)?;
+    let effect = ctx
+        .packet_metadata
+        .map(|packet| packet.damage_effect_id.as_str());
+    if ability_id == "GA_Adler_Melee" && effect == super::primary_packet(ability_id) {
+        return on_normal_cast(ctx);
     }
 
-    on_burst_cast(ctx)?;
-
-    if ability_id == "GA_Adler_Melee" {
-        if ctx
-            .packet_metadata
-            .map(|packet| packet.damage_effect_id.as_str())
-            == super::primary_packet(ability_id)
-        {
-            ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
-            let state = ctx.actor.character.adler_mut()?;
-            state.normal_stage = crate::characters::normal::after_gap(
-                state.normal_stage,
-                state.normal_started_us,
-                ctx.time_us,
-            );
-            let stage = state.normal_stage;
-            state.normal_stage = (stage + 1) % 5;
-            state.normal_started_us = Some(ctx.time_us);
-            match stage {
-                0 => {}
-                1 => {
-                    ctx.replace_native_primary_packet("GE_Player_Adler_Melee2_Damage")?;
-                }
-                2 => {
-                    ctx.replace_native_primary_packet("GE_Player_Adler_Melee3_Damage")?;
-                    for _ in 0..6 {
-                        ctx.schedule_native_child_packet(
-                            "GE_Player_Adler_Melee3_Damage",
-                            ctx.target_index,
-                            ctx.hit_time_us,
-                        )?;
-                    }
-                }
-                3 => {
-                    ctx.replace_native_primary_packet("GE_Player_Adler_Melee4_1_Damage")?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Adler_Melee4_2_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                    if ctx
-                        .request
-                        .model_assumptions
-                        .contains_key(HypothesisId::AdlerNormalChain13V1.as_str())
-                    {
-                        ctx.record_hypothesis(HypothesisId::AdlerNormalChain13V1)?;
-                        ctx.schedule_native_child_packet(
-                            "GE_Player_Adler_Melee4_3_Damage",
-                            ctx.target_index,
-                            ctx.hit_time_us,
-                        )?;
-                    }
-                }
-                4 => {
-                    ctx.replace_native_primary_packet("GE_Player_Adler_Melee5_Damage")?;
-                }
-                _ => unreachable!(),
-            }
+    ctx.actor.character.reset_normal_chain();
+    match (ability_id, effect) {
+        (SKILL, _) => on_skill_cast(ctx),
+        ("GA_Adler_Melee", Some(timing::AIM)) if timing::selected(ctx.request) => {
+            ctx.record_hypothesis(timing::MODEL)?;
+            ctx.set_primary_timing(52_044, 500_000)
         }
-    } else {
-        let state = ctx.actor.character.adler_mut()?;
-        state.normal_stage = 0;
-        state.normal_started_us = None;
+        _ => on_burst_cast(ctx),
     }
+}
 
+fn on_normal_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    const PACKETS: [&[&str]; 5] = [
+        &["GE_Player_Adler_Melee1_Damage"],
+        &["GE_Player_Adler_Melee2_Damage"],
+        &["GE_Player_Adler_Melee3_Damage"; 7],
+        &[
+            "GE_Player_Adler_Melee4_1_Damage",
+            "GE_Player_Adler_Melee4_2_Damage",
+            "GE_Player_Adler_Melee4_3_Damage",
+        ],
+        &["GE_Player_Adler_Melee5_Damage"],
+    ];
+    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
+    let state = ctx.actor.character.adler_mut()?;
+    let stage = crate::characters::normal::after_gap(
+        state.normal_stage,
+        state.normal_started_us,
+        ctx.time_us,
+    );
+    state.normal_stage = (stage + 1) % 5;
+    state.normal_started_us = Some(ctx.time_us);
+    let timed = timing::selected(ctx.request);
+    let contacts = timing::NORMAL_CONTACTS[stage];
+    if timed {
+        ctx.record_hypothesis(timing::MODEL)?;
+        ctx.set_primary_timing(contacts[0], timing::NORMAL_RECOVERY[stage])?;
+    }
+    if stage == 3 {
+        ctx.record_hypothesis(HypothesisId::AdlerNormalChain13V1)?;
+    }
+    let (primary, rest) = PACKETS[stage].split_first().expect("nonempty Normal stage");
+    if stage != 0 {
+        ctx.replace_native_primary_packet(primary)?;
+    }
+    // Melee1/2/4 use the area selectors. Melee3/5 are designated projectiles.
+    let area = matches!(stage, 0 | 1 | 3);
+    if area {
+        ctx.scope_primary_capped_aoe_group(primary, timing::MELEE_TARGET_CAP)?;
+    }
+    for (&packet, &offset) in rest.iter().zip(&contacts[1..]) {
+        let time_us = if timed {
+            timing::arrival(ctx, offset)?
+        } else {
+            ctx.hit_time_us
+        };
+        if area {
+            ctx.schedule_native_capped_aoe_packet(packet, time_us, timing::MELEE_TARGET_CAP)?;
+        } else {
+            ctx.schedule_native_child_packet(packet, ctx.target_index, time_us)?;
+        }
+    }
     Ok(())
 }
 
@@ -611,7 +754,7 @@ pub(crate) fn damage_bonus(
 }
 
 pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
-    if ctx.target_index != ctx.request.aim_target(ctx.command_index) {
+    if ctx.applied_hp_loss == 0 || ctx.actor.hp == 0 {
         return Ok(());
     }
     let gain = match ctx.damage_effect_id {
@@ -632,7 +775,16 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         KARMA_HYPOTHESIS_ID,
     )?;
     let state = ctx.actor.character.adler_mut()?;
-    state.karma_stacks = state.karma_stacks.saturating_add(gain).min(20);
+    if ctx
+        .packet_group_id
+        .is_some_and(|group| !state.karma_packets.insert(group.into()))
+    {
+        return Ok(());
+    }
+    state.karma_stacks = state
+        .karma_stacks
+        .saturating_add(gain)
+        .min(super::awakenings::KARMA_CAPACITY);
     Ok(())
 }
 
@@ -699,15 +851,22 @@ pub(crate) fn transfer_party_shield(
 pub(crate) struct SkillTick {
     actor_index: usize,
     target_index: usize,
-    command_index: usize,
-    generation: u64,
-    end_time_us: u64,
-    interval_us: u64,
-    ability_id: String,
-    damage_effect_id: String,
-    atk_rate: ntesim_core::formula::Ratio,
-    scaling_stat: crate::simulation::NativeScalingStat,
-    metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
+    train: std::sync::Arc<InstalledTrain>,
+}
+
+fn schedule_tick(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    time_us: u64,
+    tick: SkillTick,
+) -> Result<(), String> {
+    crate::runtime_api::increment_sequence(ctx.sequence)?;
+    ctx.queue.push(ScheduledGameEvent {
+        time_us,
+        priority: CausalPriority::BuffTickOrExpiry,
+        seq: *ctx.sequence,
+        data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillTick(tick)),
+    });
+    Ok(())
 }
 
 pub(crate) fn skill_tick(
@@ -717,83 +876,53 @@ pub(crate) fn skill_tick(
     let SkillTick {
         actor_index,
         target_index,
-        command_index,
-        generation,
-        mut end_time_us,
-        interval_us,
-        ability_id,
-        damage_effect_id,
-        atk_rate,
-        scaling_stat,
-        metadata,
+        ref train,
     } = tick;
-    let current = matches!(
-        ctx.state.actors[actor_index].character,
-        crate::characters::RuntimeState::Adler(ref state)
-            if state.skill_generation == generation
-    );
-    if !current {
+    let actor = &ctx.state.actors[actor_index];
+    if actor.hp == 0 || ctx.state.targets[target_index].hp_current == 0 {
         return Ok(());
     }
-    if let crate::characters::RuntimeState::Adler(state) = &ctx.state.actors[actor_index].character
+    let crate::characters::RuntimeState::Adler(state) = &actor.character else {
+        return Ok(());
+    };
+    if !state
+        .skill_train
+        .as_ref()
+        .is_some_and(|active| active.generation == train.generation)
     {
-        end_time_us = state
-            .skill_deadlines
-            .get(&target_index)
-            .copied()
-            .unwrap_or(end_time_us);
+        return Ok(());
     }
+    let Some(&end_time_us) = state.skill_deadlines.get(&target_index) else {
+        return Ok(());
+    };
     crate::runtime_api::record_hypothesis_id(
         ctx.request,
         &mut ctx.state.execution_model_assumptions,
         SKILL_TRAIN_HYPOTHESIS_ID,
     )?;
-    if ctx.state.actors[actor_index].hp == 0 || ctx.state.targets[target_index].hp_current == 0 {
-        return Ok(());
-    }
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: ctx.state.current_time_us,
         priority: CausalPriority::HitDelivery,
         seq: *ctx.sequence,
         data: GameEventData::HitDelivery {
-            command_index,
+            command_index: train.command_index,
             actor_index,
             target_index,
-            ability_id: ability_id.clone(),
-            damage_effect_id: damage_effect_id.clone(),
-            atk_rate,
-            scaling_stat,
-            metadata: metadata.clone(),
+            ability_id: SKILL.into(),
+            damage_effect_id: SKILL_DOT.into(),
+            atk_rate: train.atk_rate,
+            scaling_stat: train.scaling_stat,
+            metadata: train.metadata.clone(),
         },
     });
     let next_tick_us = ctx
         .state
         .current_time_us
-        .checked_add(interval_us)
+        .checked_add(super::values::SKILL_TICK_INTERVAL_US)
         .ok_or("Adler next Skill tick overflow")?;
     if next_tick_us <= end_time_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: next_tick_us,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillTick(
-                SkillTick {
-                    actor_index,
-                    target_index,
-                    command_index,
-                    generation,
-                    end_time_us,
-                    interval_us,
-                    ability_id,
-                    damage_effect_id,
-                    atk_rate,
-                    scaling_stat,
-                    metadata,
-                },
-            )),
-        });
+        schedule_tick(ctx, next_tick_us, tick)?;
     }
     Ok(())
 }
@@ -810,22 +939,45 @@ pub(crate) fn spread_train(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     owner: usize,
 ) -> Result<(), String> {
-    let end = ctx
-        .state
-        .current_time_us
+    let now = ctx.state.current_time_us;
+    let world = ctx.state.mode_clock.relative_us();
+    let end = now
         .checked_add(super::values::SKILL_TRAIN_DURATION_US)
         .ok_or("Adler spread expiry overflow")?;
     let state = ctx.state.actors[owner].character.adler_mut()?;
-    for (target, dummy) in ctx.state.targets.iter().enumerate() {
-        if dummy.hp_current > 0 {
-            // Adler's producer covers all living stationary dummies. Live
-            // copies refresh those same carriers and retain their queued phase.
-            let deadline = state
-                .skill_deadlines
-                .get_mut(&target)
-                .ok_or("Adler spread recipient has no attached carrier")?;
-            *deadline = end;
+    let train = state
+        .skill_train
+        .as_ref()
+        .ok_or("Adler spread donor has no installed train")?
+        .clone();
+    let interval = super::values::SKILL_TICK_INTERVAL_US;
+    let phase = world
+        .checked_sub(train.started_world_us)
+        .ok_or("Adler spread time underflow")?
+        % interval;
+    let next_tick = now
+        .checked_add(interval - phase)
+        .ok_or("Adler spread tick overflow")?;
+    let mut new_recipients = Vec::new();
+    for (target_index, target) in ctx.state.targets.iter().enumerate() {
+        if target.hp_current == 0 {
+            continue;
         }
+        let previous = state.skill_deadlines.insert(target_index, end);
+        if previous.is_none_or(|deadline| deadline < next_tick) {
+            new_recipients.push(target_index);
+        }
+    }
+    for target_index in new_recipients {
+        schedule_tick(
+            ctx,
+            next_tick,
+            SkillTick {
+                actor_index: owner,
+                target_index,
+                train: train.clone(),
+            },
+        )?;
     }
     Ok(())
 }
@@ -835,6 +987,9 @@ pub(crate) fn attached_dot_stacks(
     target: usize,
     now: u64,
 ) -> u32 {
+    if actor.hp == 0 {
+        return 0;
+    }
     match &actor.character {
         crate::characters::RuntimeState::Adler(state) => u32::from(
             state

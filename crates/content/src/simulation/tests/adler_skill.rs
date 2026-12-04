@@ -493,7 +493,7 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
 }
 
 #[test]
-fn adler_skill_uses_target_major_all_in_range_dummy_trains_and_spends_once() {
+fn adler_skill_groups_area_contacts_and_spends_once() {
     let mut req = request();
     req.actors[0].talent_levels = Some([8; 3]);
     req.actors[0].static_stats.base_def = Some(1000);
@@ -536,7 +536,7 @@ fn adler_skill_uses_target_major_all_in_range_dummy_trains_and_spends_once() {
             .iter()
             .map(|hit| hit["target_index"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        [0, 0, 0, 1, 1, 1]
+        [0, 1, 0, 1, 0, 1]
     );
     let tick_hits = skill_hits
         .iter()

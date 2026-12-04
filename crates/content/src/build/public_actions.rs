@@ -187,6 +187,10 @@ fn assumptions(character: &str, kind: &str) -> BTreeMap<String, String> {
         ],
         ("character:1033", "skill") => &[
             (
+                crate::characters::adler::timing::MODEL,
+                crate::characters::adler::timing::MODEL.description(),
+            ),
+            (
                 semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID,
                 semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.description(),
             ),
@@ -195,9 +199,9 @@ fn assumptions(character: &str, kind: &str) -> BTreeMap<String, String> {
                 HypothesisId::AdlerBlessingPartyInterceptionV1.description(),
             ),
         ],
-        ("character:1033", "burst") => &[(
-            HypothesisId::AdlerBurstIntervalsV1,
-            HypothesisId::AdlerBurstIntervalsV1.description(),
+        ("character:1033", "attack" | "burst") => &[(
+            crate::characters::adler::timing::MODEL,
+            crate::characters::adler::timing::MODEL.description(),
         )],
         ("character:1036", "skill" | "attack") => &[
             (
@@ -292,6 +296,11 @@ pub(super) fn project(
             _ => return Err(format!("unsupported native primary input role {kind}")),
         };
         let mut hit_delay_us = 0;
+        if character == "character:1033"
+            && let Some(timing) = crate::characters::adler::timing::public_timing(kind)
+        {
+            (recovery_us, cooldown_us, hit_delay_us) = timing;
+        }
         if character == "character:1072"
             && let Some(timing) = crate::characters::linko::skill::timing(kind)
         {
@@ -435,7 +444,13 @@ pub(super) fn project(
                     cooldown_us,
                     hit_delay_us,
                 },
-                advance_us: recovery_us,
+                // The static compiler has no live stage; the source runner
+                // advances to the actual recovery set by Adler's cast.
+                advance_us: if character == "character:1033" && kind == "attack" {
+                    crate::characters::adler::timing::SCHEDULED_NORMAL_ADVANCE
+                } else {
+                    recovery_us
+                },
                 model_assumptions: assumptions(character, kind),
             },
         );
@@ -444,6 +459,12 @@ pub(super) fn project(
         actions.insert(
             "plunge".into(),
             crate::characters::baicang::plunge::public_action(),
+        );
+    }
+    if character == "character:1033" {
+        actions.insert(
+            "plunge".into(),
+            crate::characters::adler::plunge::public_action(),
         );
     }
     if character == "character:1057" {
@@ -546,6 +567,7 @@ mod tests {
             recovery_us,
             cooldown_us,
             energy_cost,
+            hit_delay_us,
             ..
         } = &skill.command
         else {
@@ -554,10 +576,10 @@ mod tests {
         assert_eq!(ability_id, "GA_Adler_Skill");
         assert_eq!(damage_effect_id, "GE_Player_Adler_Skill2_Damage");
         assert_eq!(
-            (*recovery_us, *cooldown_us, *energy_cost),
-            (1_200_000, 6_000_000, 0)
+            (*recovery_us, *cooldown_us, *energy_cost, *hit_delay_us),
+            (851_610, 0, 0, 683_512)
         );
-        assert_eq!(skill.advance_us, 1_200_000);
+        assert_eq!(skill.advance_us, 851_610);
         assert_eq!(
             skill.model_assumptions[TIMING_ID.as_str()],
             TIMING_ID.description()

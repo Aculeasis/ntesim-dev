@@ -70,6 +70,12 @@ impl CharacterKit for AdlerKit {
     ) -> Result<(), String> {
         crate::characters::adler::riposte::validate(actor, ability_id, packet_id)
     }
+    fn validate_plunge(
+        &self,
+        ctx: &crate::runtime_api::PlungeInputContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::adler::plunge::validate_input(ctx)
+    }
     fn direct_packet_energy(
         &self,
         ability: &str,
@@ -77,6 +83,21 @@ impl CharacterKit for AdlerKit {
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
         crate::characters::adler::riposte::direct_packet_energy(ability, packet)
             .or_else(|| crate::characters::adler::plunge::direct_packet_energy(ability, packet))
+    }
+    fn packet_cycle_grant(
+        &self,
+        _request: &GameScenarioRequest,
+        effect: &str,
+        _group: Option<&str>,
+    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
+        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+            .map(|raw| {
+                Ok(crate::runtime_api::PacketCycleGrant {
+                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
+                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
+                })
+            })
+            .transpose()
     }
 }
 

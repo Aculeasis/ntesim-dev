@@ -72,6 +72,7 @@ const OVERLAY_TABLE: &str = "DT_SkillDamageData";
 
 fn cycle_milli(id: &str) -> Option<u64> {
     akane::cycle_milli(id)
+        .or_else(|| adler::cycle_milli(id))
         .or_else(|| cang::cycle_milli(id))
         .or_else(|| blackbird::cycle_milli(id))
         .or_else(|| chaos071::cycle_milli(id))
@@ -327,7 +328,8 @@ mod tests {
             PACKET_GROUPS.iter().map(|group| group.len()).sum::<usize>()
         );
         for (id, row) in rows {
-            let expected = if id.starts_with("GE_Player_Cang_")
+            let expected = if id.starts_with("GE_Player_Adler_")
+                || id.starts_with("GE_Player_Cang_")
                 || id.starts_with("GE_Player_BlackBird_")
                 || id.starts_with("GE_Player_Chaos_")
                 || akane::cycle_milli(id).is_some()
