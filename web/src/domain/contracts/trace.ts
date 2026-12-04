@@ -7,7 +7,6 @@ export interface OrdinaryHitEnergyBasis {
 
 export type EnergySource =
   | 'mind_royale'
-  | 'mint_a6'
   | 'mint_hit'
   | 'sakiri_hit'
   | 'zero_hit'

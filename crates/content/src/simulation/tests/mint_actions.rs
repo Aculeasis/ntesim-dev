@@ -568,7 +568,7 @@ fn mint_packet_hypothesis_and_alternate_primary_are_guarded() {
 }
 
 #[test]
-fn mint_second_skill_hit_observes_live_hp_and_cast_energy_is_granted_once() {
+fn mint_second_skill_hit_observes_live_hp_and_resonance_grants_cycle_once() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     req.actors[0].initial_energy = 0;
@@ -597,17 +597,10 @@ fn mint_second_skill_hit_observes_live_hp_and_cast_energy_is_granted_once() {
         report["hit_receipts"][1]["non_crit_damage"],
         json!("7533/100")
     );
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 6);
-    assert_eq!(report["final_actor_states"][0]["energy"], 6);
-    assert_eq!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|event| event["event_kind"] == "mint_a6_energy")
-            .count(),
-        1
-    );
+    let actor = &report["final_actor_states"][0];
+    assert_eq!(actor["granted_energy"], 4);
+    assert_eq!(actor["energy"], 4);
+    assert_eq!(actor["cycle"]["granted"], 10);
 }
 
 #[test]
@@ -1012,35 +1005,47 @@ fn mint_passive2_entry_def_buff_lifecycle() {
 options iteration=1 duration=8 crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-target hp=100000000 def=0 resist%=0;
+target lvl=80 hp=100000000 def=0 resist%=0;
 active mint;
+incoming mint at=0.5 damage=1000 source=t0 basis=before_defense;
+incoming mint at=2 damage=1000 source=t0 basis=before_defense;
+incoming mint at=3.5 damage=1000 source=t0 basis=before_defense;
 
 wait(1.0);
 nanally swap;
 wait(2.0);
 mint swap;
+wait(1);
 "#;
-    let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
-        .unwrap()
-        .request;
-    req.model_assumptions.insert(
-        crate::characters::mint::skill::PASSIVE2_HYPOTHESIS_ID.into(),
-        crate::characters::mint::skill::PASSIVE2_HYPOTHESIS_ID
-            .description()
-            .into(),
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &ExecutionLimits::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    let report = &result.report;
+    assert!(
+        report.execution_completed,
+        "{:?}; {:?}",
+        result.diagnostic, report.halt_diagnostic
     );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-
-    let entries: Vec<_> = report["trace"]
-        .as_array()
-        .unwrap()
+    let entries = report
+        .trace
         .iter()
-        .filter(|event| event["event_kind"] == "mint_passive2_entry")
+        .filter(|event| event.event_kind == "mint_passive2_entry")
+        .count();
+    assert_eq!(entries, 2);
+    let defense: Vec<_> = report
+        .incoming_damage_receipts
+        .iter()
+        .map(|hit| hit.defense_mitigation.as_ref().unwrap().recipient_defense)
         .collect();
-    assert_eq!(entries.len(), 2);
+    assert_eq!(defense.len(), 3);
+    assert_eq!(
+        defense[0],
+        defense[1].mul(ExactFraction::new(6, 5).unwrap()).unwrap()
+    );
+    assert_eq!(defense[0], defense[2]);
 }

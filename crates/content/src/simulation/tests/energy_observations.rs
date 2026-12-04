@@ -323,6 +323,7 @@ fn typed_weapon_and_mint_grants_preserve_capped_and_zero_headroom_transitions() 
     let mut request = sample_s1_request();
     request.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     request.actors[0].initial_energy = 99;
+    request.actors[0].initial_cycle = 99;
     request.actions = vec![request.actions[1].clone()];
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     let grants: Vec<_> = report["trace"]
@@ -332,7 +333,7 @@ fn typed_weapon_and_mint_grants_preserve_capped_and_zero_headroom_transitions() 
         .filter_map(|event| event.get("energy_change"))
         .filter(|change| change["source"] != "ability_cost")
         .collect();
-    assert_eq!(grants.len(), 4);
+    assert_eq!(grants.len(), 3);
     assert_eq!(grants[0]["source"], "mint_hit");
     assert_eq!(grants[0]["gross"], 2);
     assert_eq!(grants[0]["retained"], 1);
@@ -341,14 +342,15 @@ fn typed_weapon_and_mint_grants_preserve_capped_and_zero_headroom_transitions() 
     assert_eq!(grants[1]["gross"], 18);
     assert_eq!(grants[1]["retained"], 0);
     assert_eq!(grants[1]["overflow"], 18);
-    assert_eq!(grants[2]["source"], "mint_a6");
+    assert_eq!(grants[2]["source"], "mint_hit");
     assert_eq!(grants[2]["gross"], 2);
     assert_eq!(grants[2]["retained"], 0);
     assert_eq!(grants[2]["overflow"], 2);
-    assert_eq!(grants[3]["source"], "mint_hit");
-    assert_eq!(grants[3]["gross"], 2);
-    assert_eq!(grants[3]["retained"], 0);
-    assert_eq!(grants[3]["overflow"], 2);
+    let actor = &report["final_actor_states"][0];
+    assert_eq!(actor["cycle"]["current"], 100);
+    assert_eq!(actor["cycle"]["granted"], 10);
+    assert_eq!(actor["cycle"]["overflow"], 9);
+    assert_eq!(actor["cycle"]["carry"], "1/5");
 }
 
 #[test]

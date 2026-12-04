@@ -1,9 +1,5 @@
-# Mint reviewed A0 build context
+# Mint reviewed A0 build
 
-**Responsibility:** static values for one saved Mint build candidate. This is build provenance, not a character mechanic or an optimized-build claim.
+Mint at level 80 / breakthrough 6, purchased Skill level 8, Mind Royale T5, Fireflies four-piece, a 20-cell console layout and 15 explicit substat lines. The reviewed static values are 596 character and 555 weapon base ATK, 46383/20 final ATK, 17720 HP, 727 DEF, 57% CRIT Rate, +94% CRIT DMG and +10% Anima DMG.
 
-The candidate is Mint A0 at level 80 / breakthrough 6, purchased Skill level 8, Mind Royale T5, Fireflies, a 20-cell console packing, and 15 explicit substat lines. Reviewed static values: character/weapon base ATK 596/555 (combined 1151); ATK 46383/20; HP 17720; DEF 727; Crit Rate 57/100; additional Crit DMG 47/50; Anima bonus 1/10.
-
-These exclude unresolved runtime effects. Coordinate-8 scalar probes are source-bound but do not establish effective skill level or hit count. Candidate evidence: [`intent.json`](../../../../reviews/s1-mint-a0/intent.json), [`build.json`](../../../../reviews/s1-mint-a0/build.json), [`review.json`](../../../../reviews/s1-mint-a0/review.json). Current static-build assertions are checked by [owning Rust checks](../../../../crates/content/src/simulation/tests/mint_actions.rs) and [the Rust projection test](../../../../crates/content/src/build/tests/missing_receipts_and_nonzero_unsupported_typed_bonus_fail.rs). The candidate is incomplete and not optimized.
-
-**Open questions:** [matching unknown responsibility card](action-damage.md#unknown-execution-policies).
+The saved candidate covers static build inputs. [Build](../../../../reviews/s1-mint-a0/build.json), [review](../../../../reviews/s1-mint-a0/review.json), [combat effects](action-damage.md).

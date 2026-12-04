@@ -73,20 +73,22 @@ fn source_mint_managed_buffs_keep_independent_reaction_refresh_and_skill_deadlin
         target hp=100000000 def=0 resist%=0; active mint;
         if .mint.attendance.active || .mint.crit_damage.active {let assertion_failure=1/0;}
         mint skill;
-        if !.mint.crit_damage.active || .mint.mods.crit_damage!=6-.time {let assertion_failure=1/0;}
+        if !.mint.crit_damage.active || .mint.mods.crit_damage!=6.199568-.time {let assertion_failure=1/0;}
         let leave=.time;
         zero swap;
         if !.mint.attendance.active || .mint.mods.attendance!=leave+15-.time {let assertion_failure=1/0;}
         let enter=.time;
         mint swap;
         if .mint.mods.attendance!=enter+15-.time {let assertion_failure=1/0;}
-        wait_until(6);
+        wait_until(6.199567);
+        if !.mint.crit_damage.active || .mint.mods.crit_damage!=0.000001 {let assertion_failure=1/0;}
+        wait(0.000001);
         if .mint.crit_damage.active || .mint.mods.crit_damage {let assertion_failure=1/0;}
         wait(.mint.skill.cd);
         let next=.time;
         mint skill;
-        if !.mint.crit_damage.active || .mint.mods.crit_damage!=next+6-.time {let assertion_failure=1/0;}
-        wait_until(next+6);
+        if !.mint.crit_damage.active || .mint.mods.crit_damage!=next+6.199568-.time {let assertion_failure=1/0;}
+        wait_until(next+6.199568);
         if .mint.crit_damage.active || .mint.mods.crit_damage || !.mint.attendance.active {let assertion_failure=1/0;}
         wait_until(enter+15);
         if .mint.attendance.active || .mint.mods.attendance {let assertion_failure=1/0;}");

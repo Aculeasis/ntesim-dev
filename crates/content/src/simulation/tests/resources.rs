@@ -148,7 +148,7 @@ pub(crate) fn core_pool_grants_match_independent_wide_integer_flow_at_boundaries
 }
 
 #[test]
-pub(crate) fn mint_a6_large_pool_grants_conserve_energy_without_adding_before_clamping() {
+pub(crate) fn mint_large_pool_grants_conserve_energy_without_adding_before_clamping() {
     let limits = ExecutionLimits {
         max_pool_capacity: u64::MAX,
         ..ExecutionLimits::default()
@@ -160,8 +160,8 @@ pub(crate) fn mint_a6_large_pool_grants_conserve_energy_without_adding_before_cl
     let report = run_game_scenario(&req, &limits).unwrap();
     assert_eq!(report["success"], true);
     let actor = &report["final_actor_states"][0];
-    assert_eq!(actor["granted_energy"], 26);
-    assert_eq!(actor["overflow_energy"], 26);
+    assert_eq!(actor["granted_energy"], 24);
+    assert_eq!(actor["overflow_energy"], 24);
     assert_eq!(actor["spent_energy"], 100);
     assert_eq!(actor["energy_conserved"], true);
     assert_eq!(actor["energy"], u64::MAX - 100);
@@ -226,7 +226,7 @@ pub(crate) fn locked_actor_causes_rollback() {
 }
 
 #[test]
-pub(crate) fn mint_a6_awakening_applies_damage_bonus_below_hp_threshold_and_resonance_energy() {
+pub(crate) fn mint_a6_awakening_applies_damage_bonus_below_hp_threshold_and_resonance_cycle() {
     let mut req_exec = sample_s1_request();
     req_exec.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     req_exec.targets[0].hp_max = 1_000_000;
@@ -240,8 +240,8 @@ pub(crate) fn mint_a6_awakening_applies_damage_bonus_below_hp_threshold_and_reso
     assert_eq!(val_exec["hits_settled"], 11);
 
     let actor0 = &val_exec["final_actor_states"][0];
-    assert_eq!(actor0["granted_energy"], 26);
-    assert_eq!(actor0["overflow_energy"], 26);
+    assert_eq!(actor0["granted_energy"], 24);
+    assert_eq!(actor0["overflow_energy"], 24);
     assert_eq!(actor0["energy_conserved"], true);
 
     let mut req_above = req_exec.clone();

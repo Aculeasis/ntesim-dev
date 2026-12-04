@@ -235,7 +235,9 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         Marker::EndComplete => {
             super::stop(actor, ctx.queue, now, ctx.state.combat_stamina.as_mut())
         }
-        Marker::Cooldown => Err("Mint cooldown routed to hold state".into()),
+        Marker::Cooldown | Marker::SkillDisplay => {
+            Err("Mint Skill marker routed to hold state".into())
+        }
         Marker::TenacityBegin | Marker::TenacityEnd => {
             Err("Mint tenacity routed to hold state".into())
         }

@@ -1,5 +1,4 @@
 pub(crate) mod awakenings;
-pub(crate) mod callback;
 pub(crate) mod hold;
 pub(crate) mod levels;
 mod parameters;

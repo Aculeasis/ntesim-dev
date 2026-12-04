@@ -2,7 +2,10 @@
 use super::MODEL;
 
 pub(crate) fn assumptions() -> std::collections::BTreeMap<String, String> {
-    [(MODEL.into(), MODEL.description().into())].into()
+    [MODEL, super::super::skill::PASSIVE2_HYPOTHESIS_ID]
+        .into_iter()
+        .map(|id| (id.into(), id.description().into()))
+        .collect()
 }
 
 pub(crate) fn select(command: &mut crate::simulation::GameActionCommand) {

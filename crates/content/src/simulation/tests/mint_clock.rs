@@ -120,12 +120,19 @@ fn mint_clock_two_chains_keep_distinct_contacts_and_one_owner_pause_across_dummi
 
 #[test]
 fn mint_clock_skill_notify_and_real_interrupt_keep_one_live_deadline_without_refunds() {
-    for (interrupt, next, hits) in [
-        (100000, 3_100_000, 0),
-        (190000, 6_182_791, 0),
-        (300000, 6_182_791, 1),
+    for (interrupt, next, hits, displays) in [
+        (100000, 3_100_000, 0, 1),
+        (199567, 6_182_791, 0, 1),
+        (199569, 6_182_791, 0, 2),
+        (300000, 6_182_791, 1, 2),
     ] {
         let mut req = request(2);
+        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
+        req.actors[0].initial_cycle = 0;
+        req.actors[0].cycle_gain_efficiency = Ratio {
+            numerator: 2,
+            denominator: 1,
+        };
         req.actions = vec![
             action(0, "GA_Mint019_Skill"),
             action(next, "GA_Mint019_Skill"),
@@ -137,6 +144,15 @@ fn mint_clock_skill_notify_and_real_interrupt_keep_one_live_deadline_without_ref
         });
         let report = run(&req);
         assert_eq!(report["hits_settled"], 2 * (2 + hits));
+        let actor = &report["final_actor_states"][0];
+        assert_eq!(actor["granted_energy"], (2 + hits) * 245 / 100);
+        // Packet gains scale from 4.1 to 8.2, once per group across the dummies.
+        // R6 gives two flat points as soon as Display.1 runs, even without contact.
+        assert_eq!(
+            actor["cycle"]["granted"],
+            (2 + hits) * 82 / 10 + displays * 2
+        );
+        assert_eq!(actor["cycle"]["conserved"], true);
         assert_eq!(
             report["interrupt_receipts"][0]["skill_cooldown_after_us"],
             next
@@ -242,5 +258,9 @@ fn mint_clock_zero_energy_two_periods_fund_two_bursts_without_resetting_carry_or
     assert_eq!(actor["energy"], 0);
     assert_eq!(actor["spent_energy"], 200);
     assert_eq!(actor["charge_remainder"], json!("291/500"));
+    // 2 * (9 * 19.200 + 2 * 8.200) = 378.4 raw Cycle.
+    assert_eq!(actor["cycle"]["current"], 100);
+    assert_eq!(actor["cycle"]["overflow"], 278);
+    assert_eq!(actor["cycle"]["carry"], "2/5");
     assert_eq!(report, run(&req));
 }

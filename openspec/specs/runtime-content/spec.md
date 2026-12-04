@@ -104,6 +104,12 @@ Authored scenarios SHALL select supported owner effects with their canonical mod
 - **WHEN** Adler's starting DEF is evaluated or an eligible Nova expires with Aurelia in the party
 - **THEN** the corresponding owner passive is available without a manual model declaration or prior owner cast
 
+#### Scenario: Mint's field DEF follows field ownership
+- **GIVEN** Mint has unlocked her breakthrough-4 passive in an authored scenario
+- **WHEN** Mint is assigned to the field initially or enters on a subsequent switch
+- **THEN** Mint gains 20 percent DEF while on field, including for authored damage evaluated before DEF mitigation
+- **AND** field exit removes the bonus
+
 #### Scenario: Lacrimosa Evade into Baicang entry
 - **GIVEN** Lacrimosa is in ordinary Evade recovery and the incoming Baicang qualifies for his ETD-4 entry effect
 - **WHEN** `dash[window=swap]` yields at the existing Evade exit gate and the script admits the switch to Baicang before Evade recovery ends
@@ -117,6 +123,12 @@ Reached character effects SHALL use their own cast markers, progression gates an
 - **WHEN** an authored Adler Burst reaches its second volley marker, Aurelia casts Burst, or Blackbird casts the evolved Finisher
 - **THEN** Adler receives each selected Burst resource callback once at the marker
 - **AND** Aurelia's Burst leaves Cadenza unchanged and Blackbird's Finisher leaves the transformation Burst's team ATK grant unchanged
+
+#### Scenario: Mint's Redirect Skill reaches Display.1
+- **GIVEN** Mint has selected all six awakening nodes
+- **WHEN** her authored Redirect Skill reaches its Display.1 marker
+- **THEN** node 5 grants 25 percentage points of CRIT DMG for six world seconds and Resonance 6 grants two flat points to her own Esper Cycle pool
+- **AND** both effects occur once per cast regardless of hit success and are skipped if the cast is interrupted before the marker
 
 #### Scenario: Target damage and resistance conditions
 - **WHEN** Chaos hits a target marked by Warrant at Breakthrough 4, Jiuyuan binds a target at Resonance 6, or Mint with node 6 hits a target at exactly 40 percent HP

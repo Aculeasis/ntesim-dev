@@ -293,10 +293,6 @@ pub(crate) enum ContentEvent {
     IroiA6ReviveGrant {
         actor_index: usize,
     },
-    MintA6EnergyGrant {
-        actor_index: usize,
-        amount: u64,
-    },
     ZeroA2EnergyGrant {
         actor_index: usize,
         amount: u64,

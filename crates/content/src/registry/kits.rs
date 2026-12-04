@@ -3483,12 +3483,6 @@ impl CharacterKit for MintKit {
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if effect == "GE_Player_Mint_Skill1_Damage_New" {
-            return Ok(Some(crate::runtime_api::PacketCycleGrant {
-                raw: ExactFraction::new(41, 10)?,
-                hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
-            }));
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {

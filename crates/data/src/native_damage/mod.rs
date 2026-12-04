@@ -87,6 +87,7 @@ fn cycle_milli(id: &str) -> Option<u64> {
         .or_else(|| jin::cycle_milli(id))
         .or_else(|| kuhara::cycle_milli(id))
         .or_else(|| lacrimosa::cycle_milli(id))
+        .or_else(|| mint019::cycle_milli(id))
         .or_else(|| mitsuki::cycle_milli(id))
         .or_else(|| nanally::cycle_milli(id))
         .or_else(|| oneiroi::cycle_milli(id))
@@ -345,6 +346,7 @@ mod tests {
                 || jin::cycle_milli(id).is_some()
                 || kuhara::cycle_milli(id).is_some()
                 || lacrimosa::cycle_milli(id).is_some()
+                || mint019::cycle_milli(id).is_some()
                 || mitsuki::cycle_milli(id).is_some()
                 || nanally::cycle_milli(id).is_some()
                 || oneiroi::cycle_milli(id).is_some()
@@ -370,6 +372,7 @@ mod tests {
             json!({"numerator":"771","denominator":"500"})
         );
         assert_eq!(mint["ChargeAdd"], json!(2.45));
+        assert_eq!(mint["HeterochromeAdd"], json!(4.1));
         assert_eq!(mint["UnbalValue"], json!(0.5));
         assert!(mint["DefRateBaseArray"].as_array().unwrap().is_empty());
         assert_eq!(mint["FixedCritRate"], 0);

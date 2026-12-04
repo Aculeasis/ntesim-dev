@@ -1,6 +1,35 @@
 //! Consumed packet coefficients and metadata; native values in millionths.
 use super::{DamageType, Packet, SourceCategory};
 
+// DT_SkillDamageData.HeterochromeAdd in thousandths per connected packet.
+pub(super) fn cycle_milli(id: &str) -> Option<u64> {
+    Some(match id {
+        "GE_Player_Mint_Melee1_Damage_New" => 966,
+        "GE_Player_Mint_Melee2_Damage_New" => 2142,
+        "GE_Player_Mint_Melee3_Damage_New" => 1575,
+        "GE_Player_Mint_Melee4_Damage_New" => 2429,
+        "GE_Player_Mint_Melee5_Damage_New" => 3161,
+        "GE_Player_Mint_Melee6_Damage_New" => 1708,
+        "GE_Player_Mint_Melee7_Damage_New" => 2366,
+        "GE_Player_Mint_Melee8_Damage_New" => 4853,
+        "GE_Player_Mint_Skill1_Damage_New" => 4100,
+        "GE_Player_Mint_PerfectEvadeAttack_Damage" => 7300,
+        "GE_Player_Mint_AirAttack1_Damage" => 5400,
+        "GE_Player_Mint_Evade1_Damage" => 2361,
+        "GE_Player_Mint_Evade4_Damage" => 3888,
+        "GE_Player_Mint_Evade5_Damage" => 1111,
+        "GE_Player_Mint_UtraSkill1_Damage_New"
+        | "GE_Player_Mint_UtraSkill2_Damage_New"
+        | "GE_Player_Mint_UtraSkill3_Damage_New"
+        | "GE_Player_Mint_UtraSkill4_Damage_New"
+        | "GE_Player_Mint_UtraSkill5_Damage_New"
+        | "GE_Player_Mint_UtraSkill6_Damage_New"
+        | "GE_Player_Mint_UtraSkill7_Damage_New"
+        | "GE_Player_Mint_QTE1_Damage" => 0,
+        _ => return None,
+    })
+}
+
 pub(super) const PACKETS: &[Packet] = &[
     Packet {
         native_id: "GE_Player_Mint_Melee1_Damage_New",

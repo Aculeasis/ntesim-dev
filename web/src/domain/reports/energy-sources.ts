@@ -9,10 +9,6 @@ const sources: Record<EnergyGrant['source'], EnergySourceDetails> = {
     kind: 'mind_royale_energy',
     label: 'Mind Royale',
   },
-  mint_a6: {
-    kind: 'mint_a6_energy',
-    label: 'Mint A6 energy',
-  },
   mint_hit: {
     kind: 'mint_hit_energy',
     label: 'Mint ordinary hit',

@@ -218,10 +218,6 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         | ContentEvent::IroiDreamTick { .. }
         | ContentEvent::IroiDreamEnd { .. }
         | ContentEvent::IroiBudCopyCheck { .. } => apply_iroi(event, ctx),
-        ContentEvent::MintA6EnergyGrant {
-            actor_index,
-            amount,
-        } => crate::characters::mint::callback::apply(ctx, actor_index, amount),
         ContentEvent::ZeroA2EnergyGrant {
             actor_index,
             amount,

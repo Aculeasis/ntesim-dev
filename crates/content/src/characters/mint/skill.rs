@@ -1,8 +1,5 @@
 use crate::HypothesisId;
-use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
-use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-use ntesim_core::execution::CausalPriority;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -156,45 +153,30 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
         }
     }
-    effects(ctx)
+    if ctx.ability_id == "GA_Mint019_Skill" {
+        skill_display(ctx)?;
+    }
+    Ok(())
 }
 
-pub(crate) fn effects(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let is_mint_skill =
-        ctx.config.character_id == "character:1019" && ctx.ability_id == "GA_Mint019_Skill";
+pub(super) fn skill_display(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let awakenings = &ctx.config.awakening;
-    let actor_idx = ctx.actor_index;
-    let cast_time_us = ctx.time_us;
-    if is_mint_skill {
-        // Mint A5: +25% CRIT DMG for 6.0s (Mint_Adcance_5_1 = 0.25, Mint_Adcance_5_2 = 6.0)
-        if awakenings.has_effect(5) {
-            ctx.refresh_buff(
-                "mint.a5_crit_damage",
-                ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
-                super::parameters::PARAMETERS.skill_crit_duration_us,
-                std::collections::BTreeMap::from([(
-                    "crit_damage_bonus".into(),
-                    super::parameters::PARAMETERS.skill_crit_damage,
-                )]),
-            )?;
-        }
-
-        // Mint resonance_6 milestone bonus (for 6 total awakenings, distinct from individual node Effect6):
-        // grants +2 cycle energy (Mint_Adcance_6_AddEnergy = 2.0)
-        if awakenings.has_resonance_6() {
-            let queue = &mut *ctx.queue;
-            let seq = &mut *ctx.sequence;
-            crate::runtime_api::increment_sequence(seq)?;
-            queue.push(ScheduledGameEvent {
-                time_us: cast_time_us,
-                priority: CausalPriority::ProcCallback,
-                seq: *seq,
-                data: GameEventData::Content(ContentEvent::MintA6EnergyGrant {
-                    actor_index: actor_idx,
-                    amount: super::parameters::PARAMETERS.resonance_energy,
-                }),
-            });
-        }
+    let parameters = &super::parameters::PARAMETERS;
+    if awakenings.has_effect(5) {
+        ctx.refresh_buff(
+            "mint.a5_crit_damage",
+            ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
+            parameters.skill_crit_duration_us,
+            std::collections::BTreeMap::from([(
+                "crit_damage_bonus".into(),
+                parameters.skill_crit_damage,
+            )]),
+        )?;
+    }
+    if awakenings.has_resonance_6() {
+        ctx.actor
+            .cycle_ledger
+            .grant_direct(&mut ctx.actor.cycle, parameters.resonance_cycle)?;
     }
     Ok(())
 }

@@ -161,7 +161,7 @@ export function reactionSetSources() {
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=100000000 def=1080 resist%=0;
-      active adler; adler skill; lacrimosa swap; wait(10); adler swap; adler skill;`,
+      active adler; adler skill; lacrimosa swap; wait(.adler.skill.cd); adler swap; adler skill;`,
     ]);
 }
 

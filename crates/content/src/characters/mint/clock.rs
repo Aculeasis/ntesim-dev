@@ -54,6 +54,7 @@ struct Action {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Marker {
     Cooldown,
+    SkillDisplay,
     Begin(u64),
     Wind,
     Spin(usize),
@@ -74,6 +75,8 @@ impl Event {
     fn progress(&self) -> Option<u64> {
         Some(match self.marker {
             Marker::Cooldown => 182791,
+            // Mint_Skill_01, Event.Montage.Player.Display.1 at .19956753s.
+            Marker::SkillDisplay => 199568,
             Marker::Begin(progress) => progress,
             Marker::Wind => 1416667,
             Marker::Spin(index) => held::SPINS[index],
@@ -347,8 +350,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     } else {
         None
     };
-    start(ctx, kind, hits, release, false, delay)?;
-    super::skill::effects(ctx)
+    start(ctx, kind, hits, release, false, delay)
 }
 
 fn start(
@@ -407,6 +409,16 @@ fn start(
             Marker::Cooldown,
             ctx.time_us,
         )?;
+        if ctx.config.awakening.has_effect(5) {
+            push(
+                ctx.queue,
+                ctx.sequence,
+                ctx.actor_index,
+                ctx.command_index,
+                Marker::SkillDisplay,
+                ctx.time_us,
+            )?;
+        }
     }
     if kind == Kind::Plunge {
         push(
@@ -489,17 +501,24 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
     if matches!(event.marker, Marker::TenacityBegin | Marker::TenacityEnd) {
         return tenacity::event(ctx, event);
     }
-    if event.marker != Marker::Cooldown {
+    if !matches!(event.marker, Marker::Cooldown | Marker::SkillDisplay) {
         return held::event(ctx, event);
     }
     let actor = &mut ctx.state.actors[event.owner];
     if actor.hp == 0 {
         return Ok(());
     }
-    if let Some(clock) = &mut actor.character.mint_mut()?.clock
-        && let Some(action) = &mut clock.active
-        && action.command == event.command
-    {
+    let Some(action) = actor
+        .character
+        .mint_mut()?
+        .clock
+        .as_mut()
+        .and_then(|clock| clock.active.as_mut())
+        .filter(|action| action.kind == Kind::Skill && action.command == event.command)
+    else {
+        return Ok(());
+    };
+    if event.marker == Marker::Cooldown {
         action.cooldown_started = true;
         actor.ability_cooldowns.insert(
             SKILL.into(),
@@ -508,8 +527,14 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 .checked_add(6_000_000)
                 .ok_or("Mint Skill cooldown overflow")?,
         );
+        return Ok(());
     }
-    Ok(())
+    let source = action
+        .source
+        .clone()
+        .ok_or("Mint Skill has no admitted action")?;
+    let target = ctx.request.aim_target(event.command);
+    source.with_cast(ctx, event.owner, target, super::skill::skill_display)
 }
 pub(crate) fn interrupt(
     ctx: &mut CallbackContext<'_>,

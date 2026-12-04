@@ -352,7 +352,6 @@ fn decode_quality(tag: u8) -> Result<Quality, String> {
 fn encode_energy_source(source: GameEnergySource) -> u8 {
     match source {
         GameEnergySource::MindRoyale => 0,
-        GameEnergySource::MintA6 => 1,
         GameEnergySource::MintHit => 2,
         GameEnergySource::SakiriHit => 3,
         GameEnergySource::ZeroHit => 4,
@@ -394,7 +393,6 @@ fn encode_energy_source(source: GameEnergySource) -> u8 {
 fn decode_energy_source(tag: u8) -> Result<GameEnergySource, String> {
     match tag {
         0 => Ok(GameEnergySource::MindRoyale),
-        1 => Ok(GameEnergySource::MintA6),
         2 => Ok(GameEnergySource::MintHit),
         3 => Ok(GameEnergySource::SakiriHit),
         4 => Ok(GameEnergySource::ZeroHit),
@@ -537,7 +535,9 @@ mod tests {
 
     #[test]
     fn roundtrip_full_observations_preserves_variants_and_u128_bins() {
-        let all_sources = (0u8..=35)
+        assert!(decode_energy_source(1).is_err());
+        let all_sources = (0u8..=36)
+            .filter(|&tag| tag != 1)
             .map(|tag| {
                 let src = decode_energy_source(tag).expect("valid tag");
                 (

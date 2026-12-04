@@ -75,6 +75,10 @@ fn mint_held_two_cycles_keep_normal_prefix_finite_paid_spins_and_fractional_reso
     // 2 * (1.861 Normal prefix + 26.599 hold) =56.920 raw Charge.
     assert_eq!(actor["energy"], 56);
     assert_eq!(actor["charge_remainder"], json!("23/25"));
+    // 2 * (3.108 Normal prefix + 44.301 hold) = 94.818 raw Cycle.
+    assert_eq!(actor["cycle"]["current"], 94);
+    assert_eq!(actor["cycle"]["carry"], "409/500");
+    assert_eq!(actor["cycle"]["conserved"], true);
     assert_eq!(report, run(&req));
 }
 
