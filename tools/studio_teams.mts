@@ -35,6 +35,8 @@ export function calculateTeam(
   const entry: TeamEntry = {
     id: script.id,
     label: script.label,
+    dps: { status: "unavailable", reason: "Calculation did not complete" },
+    quality: "incomplete",
     source_sha256: sha256(script.source),
     actors: inspection.party.actors.map(
       ({ character_id, awakening, level, weapon, set }) => ({
@@ -47,8 +49,6 @@ export function calculateTeam(
     ),
     options: analysis.options,
     targets: analysis.compiled?.request.targets ?? [],
-    quality: "incomplete",
-    dps: { status: "unavailable", reason: "Calculation did not complete" },
   };
   const { compiled } = analysis;
   let raw: unknown = analysis;
