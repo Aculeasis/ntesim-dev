@@ -193,7 +193,7 @@ fn mint_clock_skill_notify_and_real_interrupt_keep_one_live_deadline_without_ref
 }
 
 #[test]
-fn mint_clock_burst_switch_gate_remains_distinct_from_ordinary_recovery() {
+fn mint_clock_burst_switch_waits_for_cinematic_release() {
     let mut req = request(1);
     req.actors[0].initial_energy = 100;
     let mut ally = crate::dsl::compiler::compile_scenario(
@@ -216,9 +216,9 @@ fn mint_clock_burst_switch_gate_remains_distinct_from_ordinary_recovery() {
         },
     ];
     let failed = run_game_scenario(&req, &Default::default()).unwrap();
-    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 3_792_167);
+    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 3_903_489);
     if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[1] {
-        *timestamp_us = 3_792_167;
+        *timestamp_us = 3_903_489;
     }
     let report = run(&req);
     assert_eq!(report["hits_settled"], 7);

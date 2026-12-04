@@ -226,3 +226,16 @@ pub(crate) fn cinematic_release_deadline(
         })
         .transpose()
 }
+
+pub(super) fn player_input_deadline(
+    state: &GameSimulatorState,
+    recovery_us: u64,
+) -> Result<u64, String> {
+    let mut deadline = recovery_us;
+    for &owner in state.cinematic_casts.keys() {
+        if let Some(release) = cinematic_release_deadline(state, owner)? {
+            deadline = deadline.max(release);
+        }
+    }
+    Ok(deadline)
+}

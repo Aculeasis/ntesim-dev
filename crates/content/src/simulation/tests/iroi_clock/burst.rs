@@ -270,7 +270,7 @@ fn iroi_clock_two_bursts_recharge_through_continuing_normals_and_skill_without_r
 }
 
 #[test]
-fn iroi_clock_burst_switch_gate_cancels_unborn_damage_but_keeps_released_healing_off_field() {
+fn iroi_clock_burst_switch_waits_for_dream_release_and_keeps_carriers_off_field() {
     let mut req = request_with_moon(
         Ratio {
             numerator: 32,
@@ -291,17 +291,17 @@ fn iroi_clock_burst_switch_gate_cancels_unborn_damage_but_keeps_released_healing
         },
     ];
     let rejected = run_game_scenario(&req, &Default::default()).unwrap();
-    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 3_764_482);
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 4_004_747);
     if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[1] {
-        *timestamp_us += 1;
+        *timestamp_us = 4_004_747;
     }
     let report = run(&req);
     assert_eq!(hits(&report, DIRECT), [3_385_389]);
-    assert!(hits(&report, PULSE).is_empty());
+    assert_eq!(hits(&report, PULSE), [5_004_747, 6_004_747, 7_004_747]);
     assert_eq!(
         heals(&report, "iroi_dream_periodic_heal"),
         [
-            4_764_482, 4_764_482, 5_764_482, 5_764_482, 6_764_482, 6_764_482
+            5_004_747, 5_004_747, 6_004_747, 6_004_747, 7_004_747, 7_004_747
         ]
     );
 }

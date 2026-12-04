@@ -840,7 +840,7 @@ fn sakiri_legal_a5_reset_refreshes_each_cap_one_atk_carrier_until_the_exact_new_
             20_000_000,
         ),
         make_action(
-            1_000_000,
+            2_000_000,
             0,
             "GA_Sagiri_Skill",
             "GE_Player_Sagiri_Skill1_Damage",
@@ -848,7 +848,7 @@ fn sakiri_legal_a5_reset_refreshes_each_cap_one_atk_carrier_until_the_exact_new_
             12_000_000,
         ),
         make_action(
-            2_000_000,
+            3_000_000,
             0,
             "GA_Sagiri_UltraSkill",
             "GE_Player_Sagiri_UltraSkill1_Damage",

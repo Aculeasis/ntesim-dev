@@ -123,7 +123,7 @@ fn chiz_market_empty_first_settlement_retains_token_and_market_acquisition_is_fo
     assert_eq!(current(&report, "chiz.loan_debt"), json!("79638/5"));
 }
 #[test]
-fn chiz_burst_jump_obeys_actual_recovery_and_does_not_remove_the_separate_switch_lock() {
+fn chiz_burst_jump_waits_for_cinematic_release() {
     let mut req = request(1);
     let model = crate::characters::chiz::cancel::MODEL;
     req.model_assumptions
@@ -138,9 +138,9 @@ fn chiz_burst_jump_obeys_actual_recovery_and_does_not_remove_the_separate_switch
         },
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["rejected_action"]["reason"]["until_us"], 3_754_213);
+    assert_eq!(report["rejected_action"]["reason"]["until_us"], 4_250_937);
     req.actions[1] = GameActionCommand::PlayerInput {
-        timestamp_us: 3_754_213,
+        timestamp_us: 4_250_937,
         actor_index: 0,
         input: PlayerInput::Jump,
         critical_success: false,

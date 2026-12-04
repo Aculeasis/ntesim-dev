@@ -59,7 +59,9 @@ fn nanally_full_kit_equipped_a0_two_continuing_periods_reconcile_all_native_path
         .report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == "ntesim.reaction.blossom" && hit.time_us == 41_777_110)
+        .find(|hit| {
+            hit.damage_effect_id == "ntesim.reaction.blossom" && hit.active_actor_index == 1
+        })
         .unwrap();
     assert_eq!(off_field_pistil.actor_index, 0);
     assert_eq!(
@@ -71,7 +73,7 @@ fn nanally_full_kit_equipped_a0_two_continuing_periods_reconcile_all_native_path
             .report
             .trace
             .iter()
-            .any(|event| event.time_us == 41_777_110
+            .any(|event| event.time_us == off_field_pistil.time_us
                 && event.active_actor == 1
                 && event.hit_index.is_some())
     );

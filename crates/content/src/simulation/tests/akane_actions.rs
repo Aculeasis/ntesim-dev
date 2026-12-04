@@ -102,6 +102,71 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
 }
 
 #[test]
+fn akane_stage_two_jump_waits_for_cinematic_release() {
+    for burst in ["burst", "burst[window=jump]"] {
+        let result = run_script(&format!(
+            "options duration=30 iteration=1 crit=random;\n\
+         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         active akane;\n\
+         akane burst; wait(5);\n\
+         let before = .time;\n\
+         akane {burst}; akane jump;\n\
+         if .time != before {{ let fail = 1 / 0; }}\n\
+         akane skill;\n",
+        ));
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        let jump = result
+            .report
+            .trace
+            .iter()
+            .find(|event| event.event_kind == "jump")
+            .unwrap();
+        let json = serde_json::to_value(&result.report).unwrap();
+        let stage_two_hit = hits(&json)
+            .iter()
+            .find(|hit| hit["damage_effect_id"] == "GE_Player_Akane_UltraSkill2_Damage")
+            .unwrap();
+        let cast_start = stage_two_hit["time_us"].as_u64().unwrap() - 948_097;
+        assert_eq!(jump.time_us, cast_start + 1_547_001);
+        assert_eq!(
+            result.request.actions.last().unwrap().timestamp_us(),
+            jump.time_us
+        );
+
+        if burst == "burst" {
+            let mut scheduled = result.request.clone();
+            scheduled.action_admission_order =
+                crate::simulation::GameActionAdmissionOrder::Scheduled;
+            scheduled.input_time_contexts.clear();
+            scheduled.source_exhausted = false;
+            let jump_index = scheduled
+                .actions
+                .iter()
+                .position(|action| {
+                    matches!(
+                        action,
+                        crate::simulation::GameActionCommand::PlayerInput {
+                            input: crate::simulation::PlayerInput::Jump,
+                            ..
+                        }
+                    )
+                })
+                .unwrap();
+            scheduled.actions[jump_index].set_timestamp_us(cast_start + 1_526_601);
+            let replay =
+                crate::simulation::run_game_scenario_report(&scheduled, &Default::default())
+                    .unwrap();
+            assert!(matches!(
+                replay.rejected_action.unwrap().reason,
+                crate::simulation::GameAdmissionReason::Recovery { until_us }
+                    if until_us == cast_start + 1_547_001
+            ));
+        }
+    }
+}
+
+#[test]
 fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
     let res = run_script(
         "options duration=15 iteration=1 crit=random;\n\

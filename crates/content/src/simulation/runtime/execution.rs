@@ -1012,9 +1012,16 @@ impl PreparedExecution {
         target_actor_index: usize,
         now: u64,
     ) -> Result<Option<(crate::characters::iroi::regression::LambType, bool)>, String> {
-        let until_us = self.state.actors[old_actor]
-            .switch_cooldown_until_us
-            .max(self.state.actors[old_actor].switch_action_locked_until_us);
+        let actor = &self.state.actors[old_actor];
+        let until_us = self
+            .state
+            .player_recovery_deadline(
+                actor,
+                actor
+                    .switch_cooldown_until_us
+                    .max(actor.switch_action_locked_until_us),
+            )
+            .map_err(|error| error.message)?;
         if now < until_us {
             self.rejected_action = Some(crate::simulation::GameRejectedAction {
                 command_index,

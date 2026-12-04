@@ -68,7 +68,7 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
         "GE_Player_Elyms_Skill3_1_Damage"
     );
 
-    // Non-Ultimate Cinematic pause: Skill2 ends at SKILL2_RECOVERY (1_669_059) when Crosstalk starts; Skill3 runs full 1_719_655 -> 3_388_714 us.
+    // Both skill cinematics keep their full pause even when a Normal follows immediately.
     let pauses = json["timer_pauses"].as_array().unwrap();
     assert_eq!(
         pauses.len(),
@@ -79,7 +79,7 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
         .iter()
         .map(|p| p["end_absolute_us"].as_u64().unwrap() - p["start_absolute_us"].as_u64().unwrap())
         .sum();
-    assert_eq!(total_paused, 1_669_059 + 1_719_655);
+    assert_eq!(total_paused, 2 * 1_719_655);
 
     // Optical Illusion consumed on Skill3 doubles DMG Ratio (+100% CoefModify vs 0 stacks).
     let no_stack = run_script(

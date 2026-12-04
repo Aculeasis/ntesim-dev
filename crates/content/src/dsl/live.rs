@@ -120,6 +120,32 @@ impl<'a> Rotation<'a> {
         self.evaluator.steps()
     }
 
+    /// Inspect an adjacent action without evaluating its parameters or control flow.
+    pub(crate) fn following_action(&self) -> Option<(&'a str, &'a str)> {
+        for frame in self.frames.iter().rev() {
+            match frame {
+                Frame::Action(actor, action, _) => return Some((actor, &action.action)),
+                Frame::Actions(actor, actions) => {
+                    if let Some(action) = actions.first() {
+                        return Some((actor, &action.action));
+                    }
+                }
+                Frame::Statements(statements) => {
+                    if let Some(statement) = statements.first() {
+                        return match &statement.kind {
+                            StatementKind::ActionList { actor, actions } => actions
+                                .first()
+                                .map(|action| (actor.as_str(), action.action.as_str())),
+                            _ => None,
+                        };
+                    }
+                }
+                Frame::LeaveScope | Frame::Loop { .. } => return None,
+            }
+        }
+        None
+    }
+
     fn eval(
         &mut self,
         expression: &Expression,

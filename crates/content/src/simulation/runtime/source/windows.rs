@@ -7,20 +7,40 @@ impl Trial<'_> {
         &mut self,
         actor: usize,
         window: Option<SourceActionWindow>,
+        next_action: Option<(&str, &str)>,
     ) -> Result<(), String> {
+        let following = next_action.map(|(owner, action)| {
+            if owner == self.program.config.actors[actor].name {
+                action
+            } else {
+                "swap"
+            }
+        });
+        let mut saw_cinematic = false;
         while self.execution.success && self.execution.execution_completed {
             if self.execution.all_targets_defeated() || self.time_completed() {
                 break;
             }
             let now = self.execution.state.current_time_us;
             let runtime = &self.execution.state.actors[actor];
+            saw_cinematic |= !self.execution.state.cinematic_casts.is_empty();
             if runtime.hp == 0 {
                 break;
             }
             let deadline = match window {
                 Some(window) => self.input_window(actor, window)?,
-                None => crate::characters::source_choices::completion_deadline(runtime, now),
+                None => {
+                    let early = match following.filter(|_| saw_cinematic) {
+                        Some(action) => self.input_recovery(actor, action)?,
+                        None => None,
+                    };
+                    early.unwrap_or_else(|| {
+                        crate::characters::source_choices::completion_deadline(runtime, now)
+                    })
+                }
             };
+            let deadline =
+                crate::simulation::pause::player_input_deadline(&self.execution.state, deadline)?;
             if deadline <= now {
                 break;
             }
@@ -47,17 +67,25 @@ impl Trial<'_> {
             };
         }
         let owner = &self.program.config.actors[actor];
-        let descriptor = owner
-            .projection
-            .public_actions
-            .get(window.label())
-            .ok_or_else(|| {
-                format!(
-                    "Unsupported {} input window for {}.",
-                    window.label(),
-                    owner.name
-                )
-            })?;
+        if !owner.projection.public_actions.contains_key(window.label()) {
+            return Err(format!(
+                "Unsupported {} input window for {}.",
+                window.label(),
+                owner.name
+            ));
+        }
+        Ok(self
+            .input_recovery(actor, window.label())?
+            .unwrap_or(runtime.locked_until_us))
+    }
+
+    fn input_recovery(&self, actor: usize, action: &str) -> Result<Option<u64>, String> {
+        let runtime = &self.execution.state.actors[actor];
+        let now = self.execution.state.current_time_us;
+        let owner = &self.program.config.actors[actor];
+        let Some(descriptor) = owner.projection.public_actions.get(action) else {
+            return Ok(None);
+        };
         let mut candidate = descriptor.command.clone();
         candidate.set_timestamp_us(self.execution.state.current_time_us);
         let command = crate::registry::source_command(
@@ -77,7 +105,7 @@ impl Trial<'_> {
                 ..
             } => "dash",
             GameActionCommand::SwitchActor { .. } => "switch_actor",
-            _ => return Err("Input window requires an ordinary owner input family.".into()),
+            _ => return Ok(None),
         };
         Ok(crate::registry::recovery_lock_override(
             &self.request,
@@ -86,6 +114,12 @@ impl Trial<'_> {
             ability,
             now,
         )?
-        .map_or(runtime.locked_until_us, |(deadline, _)| deadline))
+        .map(|(deadline, _)| {
+            if ability == "switch_actor" {
+                deadline.max(runtime.switch_action_locked_until_us)
+            } else {
+                deadline
+            }
+        }))
     }
 }

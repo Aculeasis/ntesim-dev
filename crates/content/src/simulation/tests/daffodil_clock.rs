@@ -154,11 +154,11 @@ fn daffodil_finale_applies_eyes_at_commit_but_hp_begins_at_the_real_late_notify(
     req.relative_duration_us = 6_000_000;
     req.actions.push(normal(5_088_977));
     let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 5_088_978);
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 5_099_006);
 }
 
 #[test]
-fn daffodil_finale_jump_does_not_clear_its_distinct_switch_lock() {
+fn daffodil_finale_blocks_jump_and_switch_until_cinematic_release() {
     let mut req = super::daffodil_cancel::request(1);
     req.actors[0].initial_energy = 120;
     let mut partner = req.actors[0].clone();
@@ -175,16 +175,18 @@ fn daffodil_finale_jump_does_not_clear_its_distinct_switch_lock() {
             input: PlayerInput::Jump,
             critical_success: false,
         },
-        GameActionCommand::SwitchActor {
-            timestamp_us: 5_087_547,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
     ];
     let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 5_087_548);
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 5_099_006);
     *req.actions.last_mut().unwrap() = GameActionCommand::SwitchActor {
-        timestamp_us: 5_087_548,
+        timestamp_us: 5_087_547,
+        target_actor_index: 1,
+        cooldown_us: 0,
+    };
+    let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 5_099_006);
+    *req.actions.last_mut().unwrap() = GameActionCommand::SwitchActor {
+        timestamp_us: 5_099_006,
         target_actor_index: 1,
         cooldown_us: 0,
     };

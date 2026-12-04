@@ -725,7 +725,7 @@ impl Trial<'_> {
             self.occurrences.push(record);
             let first_command = self.request.actions.len();
             self.failure_code = DiagnosticCode::Evaluation;
-            if let Err(message) = self.input(&occurrence) {
+            if let Err(message) = self.input(&occurrence, rotation.following_action()) {
                 self.fail(Diagnostic {
                     code: self.failure_code.clone(),
                     message,
@@ -750,14 +750,18 @@ impl Trial<'_> {
         self.diagnostic = Some(diagnostic);
     }
 
-    fn input(&mut self, occurrence: &Occurrence<'_>) -> Result<(), String> {
+    fn input(
+        &mut self,
+        occurrence: &Occurrence<'_>,
+        following_action: Option<(&str, &str)>,
+    ) -> Result<(), String> {
         match &occurrence.input {
             Input::Set { destination, value } => self.set(destination, value, occurrence.loc),
             Input::Action {
                 actor,
                 action,
                 params,
-            } => self.action(actor, action, params, occurrence.loc),
+            } => self.action(actor, action, params, occurrence.loc, following_action),
             Input::Wait(value) | Input::WaitUntil(value) => {
                 let time = value.number()?.to_microseconds()?;
                 let now = self.execution.state.current_time_us;

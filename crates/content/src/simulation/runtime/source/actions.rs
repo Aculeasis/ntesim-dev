@@ -18,6 +18,11 @@ pub(crate) struct Parameters {
     pub(crate) linko_sync: Option<Vec<Option<usize>>>,
 }
 
+struct ActionContinuation<'a> {
+    loc: &'a SourceLocation,
+    next_action: Option<(&'a str, &'a str)>,
+}
+
 /// Owner clocks can depend on a declared model before the first cast. Bind
 /// possible source inputs without evaluating control flow or scheduling them.
 pub(super) fn declare_assumptions<'a>(
@@ -178,6 +183,7 @@ impl Trial<'_> {
         action: &str,
         params: &[(&str, Value)],
         loc: &SourceLocation,
+        following_action: Option<(&str, &str)>,
     ) -> Result<(), String> {
         let actor_index = self
             .program
@@ -213,7 +219,14 @@ impl Trial<'_> {
                 "swap",
                 switch,
                 if action == "swap" { &params } else { &implicit },
-                loc,
+                ActionContinuation {
+                    loc,
+                    next_action: if action == "swap" {
+                        following_action
+                    } else {
+                        None
+                    },
+                },
             )?;
             if !self.execution.success
                 || !self.execution.execution_completed
@@ -227,7 +240,16 @@ impl Trial<'_> {
             }
         }
         // Same-actor swaps still pass through native no-op admission.
-        self.admit_descriptor(actor_index, action, descriptor, &params, loc)?;
+        self.admit_descriptor(
+            actor_index,
+            action,
+            descriptor,
+            &params,
+            ActionContinuation {
+                loc,
+                next_action: following_action,
+            },
+        )?;
         Ok(())
     }
 
@@ -237,8 +259,9 @@ impl Trial<'_> {
         name: &str,
         descriptor: &crate::build::PublicAction,
         params: &Parameters,
-        loc: &SourceLocation,
+        continuation: ActionContinuation<'_>,
     ) -> Result<(), String> {
+        let ActionContinuation { loc, next_action } = continuation;
         self.command_budget()?;
         let mut candidate = descriptor.command.clone();
         candidate.set_timestamp_us(self.execution.state.current_time_us);
@@ -371,7 +394,7 @@ impl Trial<'_> {
             },
             loc,
         );
-        let result = self.advance_action_window(actor, params.window);
+        let result = self.advance_action_window(actor, params.window, next_action);
         self.end_time_context(context);
         result
     }

@@ -73,3 +73,5 @@ notify-started Skill cooldown without changing packet lineage. Existing owner
 tests retain independent frame, cost and packet oracles.
 
 2026-11-06 clarification: Hotori exposes `window=attack` at the existing native queued-next-Normal gate. Full source recovery respects her later fifth-stage Normal gate without shortening Any recovery for other inputs. Explicit early yielding permits both Katana chains and a finisher; slower ordinary inputs can instead reach timeout. Continuing source checks preserve both outcomes, prohibited switches, real waits and native replay.
+
+A finite cinematic uses the later of the native input gate and cinematic release. During that cinematic, a directly adjacent action can select its native gate when the producer omits `window`. This exception inspects only action names in the current statement or the next statement in the same scope. The next action still performs normal admission at its actual timestamp.
