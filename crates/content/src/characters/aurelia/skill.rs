@@ -1,54 +1,42 @@
-use super::parameters::PARAMETERS;
+use super::{cadenza, timing};
 use crate::HypothesisId;
+use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
+use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+use ntesim_core::execution::CausalPriority;
 
 pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaNormalChainV1;
-
 pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaSkillBurstPacketsV1;
 pub(crate) const DIRECT_PACKET_INPUTS_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::AureliaDirectPacketInputsV1;
-
 pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::AureliaAoeAllInRangeDummyV1;
 
+const NORMAL_PACKETS: [&str; 4] = [
+    "GE_Player_Mitsuki_Melee1_Damage",
+    "GE_Player_Mitsuki_Melee2_Damage",
+    "GE_Player_Mitsuki_Melee3_Damage",
+    "GE_Player_Mitsuki_Melee4_Damage",
+];
+const POWERED_NORMAL: &str = "GE_Player_Mitsuki_Melee3_Power_Damage";
+const SKILL_PACKET: &str = "GE_Player_Mitsuki_Skill_Damage";
+const BURST_PACKET: &str = "GE_Player_Mitsuki_UltraSkill_Damage";
+const BURST_FINAL: &str = "GE_Player_Mitsuki_UltraSkill_Damage2";
+
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.config.character_id != "character:1070" {
-        return Ok(());
-    }
-
     if ctx.ability_id == "GA_Mitsuki_Melee" {
-        handle_melee_chain(ctx)?;
-    } else {
-        let state = ctx.actor.character.aurelia_mut()?;
-        state.normal_stage = 0;
-        state.normal_started_us = None;
+        return handle_melee_chain(ctx);
     }
-
-    handle_burst_children(ctx)?;
-    handle_multi_target_aoe(ctx)?;
-    if ctx.ability_id == "GA_Mitsuki_Skill" {
-        grant_skill_cadenza(ctx)?;
-        let finish_time_us = ctx
-            .time_us
-            .checked_add(1_128_081)
-            .ok_or("skill finish time overflow")?;
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue
-            .push(crate::simulation::events::ScheduledGameEvent {
-                time_us: finish_time_us,
-                priority: ntesim_core::execution::CausalPriority::ProcCallback,
-                seq: *ctx.sequence,
-                data: crate::simulation::events::GameEventData::Content(
-                    crate::callbacks::ContentEvent::AureliaSkillFinish {
-                        actor_index: ctx.actor_index,
-                    },
-                ),
-            });
-    } else if ctx.ability_id == "GA_Mitsuki_QTE" {
-        super::cadenza::handle_a2_trigger(ctx)?;
+    let state = ctx.actor.character.aurelia_mut()?;
+    state.normal_stage = 0;
+    state.normal_started_us = None;
+    state.riposte_ready = false;
+    match ctx.ability_id {
+        "GA_Mitsuki_Skill" => handle_skill(ctx),
+        "GA_Mitsuki_UltraSkill" => handle_burst(ctx),
+        "GA_Mitsuki_QTE" => cadenza::handle_a2_trigger(ctx),
+        _ => Ok(()),
     }
-
-    Ok(())
 }
 
 fn handle_melee_chain(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -59,147 +47,162 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>) -> Result<(), String> {
         packet_id,
         Some("GE_Player_Mitsuki_AirAttack_Damage" | "GE_Player_Mitsuki_EvadeBranch_Damage")
     ) {
-        ctx.record_hypothesis(DIRECT_PACKET_INPUTS_HYPOTHESIS_ID)?;
-        return Ok(());
+        return ctx.record_hypothesis(DIRECT_PACKET_INPUTS_HYPOTHESIS_ID);
     }
-    if packet_id != super::primary_packet(ctx.ability_id) {
-        return Err(
-            "Aurelia normal chain requires the modeled first packet as its admitted input".into(),
-        );
+    if packet_id != Some(NORMAL_PACKETS[0]) {
+        return Err("Aurelia normal chain requires its first packet as the admitted input".into());
     }
     ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
+    let timed = timing::selected(ctx);
     let time_us = ctx.time_us;
     let (stage, cadenza_until) = {
         let state = ctx.actor.character.aurelia_mut()?;
-        state.normal_stage = crate::characters::normal::after_gap(
+        let stage = crate::characters::normal::after_gap(
             state.normal_stage,
             state.normal_started_us,
             time_us,
         );
-        let stage = state.normal_stage;
-        state.normal_stage = (stage + 1) % 4;
-        state.normal_started_us = Some(time_us);
+        state.normal_stage = (stage + 1) % NORMAL_PACKETS.len();
+        state.normal_started_us = Some(if timed {
+            time_us
+                .checked_add(timing::NORMAL_RECOVERY[stage])
+                .ok_or("Aurelia Normal recovery overflow")?
+        } else {
+            time_us
+        });
         (stage, state.cadenza_until_us)
     };
-    if stage == 2
+    let contacts = if !timed && stage == 2 {
+        // Explicit research inputs retain their authored delivery time.
+        &[151_628, 270_998, 421_645][..]
+    } else {
+        timing::NORMAL_CONTACTS[stage]
+    };
+    if timed {
+        ctx.record_hypothesis(timing::MODEL)?;
+        ctx.set_primary_timing(contacts[0], timing::NORMAL_RECOVERY[stage])?;
+    }
+    let can_power = stage == 2
         && ctx
             .request
             .model_assumptions
-            .contains_key(HypothesisId::AureliaCadenzaPowerSelectV1.as_str())
-    {
+            .contains_key(HypothesisId::AureliaCadenzaPowerSelectV1.as_str());
+    if can_power {
         ctx.record_hypothesis(HypothesisId::AureliaCadenzaPowerSelectV1)?;
-        let p0 = if cadenza_until > time_us.saturating_add(151_628) {
-            "GE_Player_Mitsuki_Melee3_Power_Damage"
+    }
+    for (index, &offset) in contacts.iter().enumerate() {
+        let slot_us = timing::at(ctx, offset)?;
+        let packet = if can_power && cadenza_until > slot_us {
+            POWERED_NORMAL
         } else {
-            "GE_Player_Mitsuki_Melee3_Damage"
+            NORMAL_PACKETS[stage]
         };
-        let p1 = if cadenza_until > time_us.saturating_add(270_998) {
-            "GE_Player_Mitsuki_Melee3_Power_Damage"
+        let aoe = packet == POWERED_NORMAL || (timed && stage != 2);
+        if index == 0 {
+            if packet != NORMAL_PACKETS[0] {
+                ctx.replace_native_primary_packet(packet)?;
+            }
+            if aoe {
+                ctx.scope_primary_aoe(packet)?;
+            }
         } else {
-            "GE_Player_Mitsuki_Melee3_Damage"
-        };
-        let p2 = if cadenza_until > time_us.saturating_add(421_645) {
-            "GE_Player_Mitsuki_Melee3_Power_Damage"
-        } else {
-            "GE_Player_Mitsuki_Melee3_Damage"
-        };
-        ctx.replace_native_primary_packet(p0)?;
-        if p0 == "GE_Player_Mitsuki_Melee3_Power_Damage" {
-            ctx.scope_primary_aoe(p0)?;
+            let time = if timed { slot_us } else { ctx.hit_time_us };
+            if aoe {
+                ctx.schedule_native_aoe_packet(packet, time)?;
+            } else {
+                ctx.schedule_native_child_packet(packet, ctx.target_index, time)?;
+            }
         }
-        if p1 == "GE_Player_Mitsuki_Melee3_Power_Damage" {
-            ctx.schedule_native_aoe_packet(p1, ctx.hit_time_us)?;
-        } else {
-            ctx.schedule_native_child_packet(p1, ctx.target_index, ctx.hit_time_us)?;
-        }
-        if p2 == "GE_Player_Mitsuki_Melee3_Power_Damage" {
-            ctx.schedule_native_aoe_packet(p2, ctx.hit_time_us)?;
-        } else {
-            ctx.schedule_native_child_packet(p2, ctx.target_index, ctx.hit_time_us)?;
-        }
+    }
+    Ok(())
+}
+
+fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if timing::selected(ctx) {
+        ctx.record_hypothesis(timing::MODEL)?;
+        ctx.set_primary_timing(timing::SKILL_CONTACT, timing::SKILL_RECOVERY)?;
+        ctx.actor.switch_action_locked_until_us = timing::at(ctx, timing::SKILL_RECOVERY)?;
+        schedule_skill_callback(
+            ctx,
+            timing::SKILL_CADENZA,
+            ContentEvent::AureliaSkillCadenza {
+                actor_index: ctx.actor_index,
+                command_index: ctx.command_index,
+            },
+        )?;
     } else {
-        let packet = [
-            "GE_Player_Mitsuki_Melee1_Damage",
-            "GE_Player_Mitsuki_Melee2_Damage",
-            "GE_Player_Mitsuki_Melee3_Damage",
-            "GE_Player_Mitsuki_Melee4_Damage",
-        ][stage];
-        if stage != 0 {
-            ctx.replace_native_primary_packet(packet)?;
-        }
-        for _ in 1..[1, 1, 3, 4][stage] {
-            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
-        }
+        ctx.actor.character.aurelia_mut()?.cadenza_until_us = cadenza::skill_deadline(ctx.time_us)?;
+        cadenza::trigger_r6_if_eligible(ctx)?;
     }
+    scope_aoe(ctx, SKILL_PACKET)?;
+    schedule_skill_callback(
+        ctx,
+        timing::SKILL_RECOVERY,
+        ContentEvent::AureliaSkillFinish {
+            actor_index: ctx.actor_index,
+            command_index: ctx.command_index,
+        },
+    )
+}
+
+fn schedule_skill_callback(
+    ctx: &mut CastContext<'_>,
+    offset: u64,
+    event: ContentEvent,
+) -> Result<(), String> {
+    let time_us = timing::at(ctx, offset)?;
+    crate::runtime_api::increment_sequence(ctx.sequence)?;
+    ctx.queue.push(ScheduledGameEvent {
+        time_us,
+        priority: CausalPriority::ProcCallback,
+        seq: *ctx.sequence,
+        data: GameEventData::Content(event),
+    });
     Ok(())
 }
 
-fn handle_burst_children(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let children: &[&str] = match ctx.ability_id {
-        "GA_Mitsuki_UltraSkill" => &[
-            "GE_Player_Mitsuki_UltraSkill_Damage",
-            "GE_Player_Mitsuki_UltraSkill_Damage",
-            "GE_Player_Mitsuki_UltraSkill_Damage",
-            "GE_Player_Mitsuki_UltraSkill_Damage",
-            "GE_Player_Mitsuki_UltraSkill_Damage2",
-        ],
-        _ => &[],
-    };
-    if !children.is_empty() {
-        if ctx
-            .packet_metadata
-            .map(|packet| packet.damage_effect_id.as_str())
-            != super::primary_packet(ctx.ability_id)
-        {
-            return Err(
-                "Aurelia packet train requires the modeled first packet as its admitted primary"
-                    .into(),
-            );
-        }
-        ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
-        for child in children {
-            ctx.schedule_native_child_packet(child, ctx.target_index, ctx.hit_time_us)?;
-        }
-    }
-    Ok(())
-}
-
-fn handle_multi_target_aoe(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let ability_id = ctx.ability_id;
-    if ctx.request.targets.len() > 1
-        && (ability_id == "GA_Mitsuki_Skill" || ability_id == "GA_Mitsuki_UltraSkill")
+fn handle_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if ctx
+        .packet_metadata
+        .map(|packet| packet.damage_effect_id.as_str())
+        != Some(BURST_PACKET)
     {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            let all_packets: &[&str] = match ability_id {
-                "GA_Mitsuki_Skill" => &["GE_Player_Mitsuki_Skill_Damage"],
-                "GA_Mitsuki_UltraSkill" => &[
-                    "GE_Player_Mitsuki_UltraSkill_Damage",
-                    "GE_Player_Mitsuki_UltraSkill_Damage",
-                    "GE_Player_Mitsuki_UltraSkill_Damage",
-                    "GE_Player_Mitsuki_UltraSkill_Damage",
-                    "GE_Player_Mitsuki_UltraSkill_Damage",
-                    "GE_Player_Mitsuki_UltraSkill_Damage2",
-                ],
-                _ => &[],
-            };
-            for packet in all_packets {
-                ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-            }
+        return Err("Aurelia Burst requires its first packet as the admitted input".into());
+    }
+    ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
+    let timed = timing::selected(ctx);
+    if timed {
+        ctx.record_hypothesis(timing::MODEL)?;
+        ctx.set_primary_timing(timing::BURST_CONTACTS[0], timing::BURST_RECOVERY)?;
+        ctx.actor.switch_action_locked_until_us = timing::at(ctx, timing::BURST_SWAP)?;
+    }
+    scope_aoe(ctx, BURST_PACKET)?;
+    for (index, &offset) in timing::BURST_CONTACTS.iter().enumerate().skip(1) {
+        let packet = if index == timing::BURST_CONTACTS.len() - 1 {
+            BURST_FINAL
+        } else {
+            BURST_PACKET
+        };
+        let time = if timed {
+            timing::at(ctx, offset)?
+        } else {
+            ctx.hit_time_us
+        };
+        if ctx.targets.len() > 1 {
+            ctx.schedule_native_aoe_packet(packet, time)?;
+        } else {
+            ctx.schedule_native_child_packet(packet, ctx.target_index, time)?;
         }
     }
     Ok(())
 }
 
-fn grant_skill_cadenza(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.actor.character.aurelia_mut()?.cadenza_until_us = ctx
-        .time_us
-        .checked_add(PARAMETERS.cadenza_duration_us)
-        .ok_or("Aurelia Cadenza deadline overflow")?;
-    super::cadenza::trigger_r6_if_eligible(ctx)
+fn scope_aoe(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    if ctx.targets.len() > 1 {
+        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
+        ctx.scope_primary_aoe(packet)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn handle_skill_finish(

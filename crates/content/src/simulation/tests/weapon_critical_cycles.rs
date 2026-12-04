@@ -4,6 +4,7 @@ struct CriticalStackOracle<'a> {
     coefficients: &'a [(&'a str, u128)],
     cap: u128,
     lifetime_us: u64,
+    icd_us: u64,
     element_milli: u128,
     stack_ten_thousandths: u128,
     event: &'a str,
@@ -41,6 +42,7 @@ fn check_native_cycles(source: &str, oracle: CriticalStackOracle<'_>) {
     let bare = plain["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), bare.len());
     let mut last_group = None;
+    let mut last_grant = None;
     let mut after = 0;
     let mut visible = 0;
     let mut fresh = 0;
@@ -57,16 +59,19 @@ fn check_native_cycles(source: &str, oracle: CriticalStackOracle<'_>) {
         }
         let time = hit["time_us"].as_u64().unwrap();
         if last_group != Some(time) {
-            if last_group.is_none_or(|previous| time >= previous + oracle.lifetime_us) {
+            if last_grant.is_none_or(|previous| time >= previous + oracle.lifetime_us) {
                 after = 0;
                 fresh += 1;
             }
             // Same-time native siblings all settle before the proc callback.
             visible = after;
             peak = peak.max(visible);
-            after = (after + 1).min(oracle.cap);
+            if last_grant.is_none_or(|previous| time >= previous + oracle.icd_us) {
+                last_grant = Some(time);
+                after = (after + 1).min(oracle.cap);
+                groups += 1;
+            }
             last_group = Some(time);
-            groups += 1;
         }
         let effect = hit["damage_effect_id"].as_str().unwrap();
         if time >= crescendo_until {
@@ -183,6 +188,7 @@ fn moon_native_sibling_packets_share_icd_and_rebuild_critical_stacks_after_expir
                 coefficients: &coefficients,
                 cap: 10,
                 lifetime_us: 5_000_000,
+                icd_us: 100_000,
                 element_milli,
                 stack_ten_thousandths,
                 event: "moon_crit_stack",
@@ -214,6 +220,7 @@ fn demon_blade_native_support_and_normals_share_capped_critical_windows() {
                 coefficients: &coefficients,
                 cap: 7,
                 lifetime_us: 15_000_000,
+                icd_us: 300_000,
                 element_milli: 0,
                 stack_ten_thousandths,
                 event: "demon_blade_crit_stack",

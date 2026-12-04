@@ -248,6 +248,10 @@ fn assumptions(character: &str, kind: &str) -> BTreeMap<String, String> {
     if financial {
         values.extend(crate::characters::chiz::financial_source_assumptions());
     }
+    if character == "character:1070" {
+        let model = crate::characters::aurelia::timing::MODEL;
+        values.insert(model.into(), model.description().into());
+    }
     values
 }
 
@@ -296,6 +300,11 @@ pub(super) fn project(
             _ => return Err(format!("unsupported native primary input role {kind}")),
         };
         let mut hit_delay_us = 0;
+        if character == "character:1070"
+            && let Some(timing) = crate::characters::aurelia::timing::public(kind)
+        {
+            (recovery_us, cooldown_us, hit_delay_us) = timing;
+        }
         if character == "character:1033"
             && let Some(timing) = crate::characters::adler::timing::public_timing(kind)
         {
@@ -444,12 +453,15 @@ pub(super) fn project(
                     cooldown_us,
                     hit_delay_us,
                 },
-                // The static compiler has no live stage; the source runner
-                // advances to the actual recovery set by Adler's cast.
-                advance_us: if character == "character:1033" && kind == "attack" {
-                    crate::characters::adler::timing::SCHEDULED_NORMAL_ADVANCE
-                } else {
-                    recovery_us
+                // Static compilation has no live chain stage.
+                advance_us: match (character, kind) {
+                    ("character:1033", "attack") => {
+                        crate::characters::adler::timing::SCHEDULED_NORMAL_ADVANCE
+                    }
+                    ("character:1070", "attack") => {
+                        crate::characters::aurelia::timing::SCHEDULED_NORMAL_ADVANCE
+                    }
+                    _ => recovery_us,
                 },
                 model_assumptions: assumptions(character, kind),
             },

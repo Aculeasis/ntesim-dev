@@ -614,6 +614,23 @@ fn direct_packet_energy_policy(
     if matches!(
         (character_id, ability_id, effect_id),
         (
+            "character:1070",
+            "GA_Mitsuki_Melee",
+            "GE_Player_Mitsuki_EvadeBranch_Damage" | "GE_Player_Mitsuki_EvadeBranch_Power_Damage"
+        )
+    ) && request
+        .model_assumptions
+        .contains_key(HypothesisId::AureliaStaccatoV1.as_str())
+    {
+        return Some(DirectPacketEnergyPolicy {
+            trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
+            hypothesis_id: HypothesisId::AureliaStaccatoV1,
+            event_kind: "aurelia_direct_packet_energy_grant",
+        });
+    }
+    if matches!(
+        (character_id, ability_id, effect_id),
+        (
             "character:1071",
             "GA_Chaos071_QTE",
             "GE_Player_Chaos_QTE1_Damage"

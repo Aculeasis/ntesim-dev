@@ -258,8 +258,11 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
             target_index,
             command_key,
         ),
-        ContentEvent::AureliaSkillFinish { actor_index } => {
+        ContentEvent::AureliaSkillFinish { actor_index, .. } => {
             crate::characters::aurelia::skill::handle_skill_finish(ctx, actor_index)
+        }
+        ContentEvent::AureliaSkillCadenza { actor_index, .. } => {
+            crate::characters::aurelia::cadenza::apply_skill_marker(ctx, actor_index)
         }
         ContentEvent::LinkoXiaozhenPulse {
             actor_index,

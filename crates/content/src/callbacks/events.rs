@@ -355,6 +355,11 @@ pub(crate) enum ContentEvent {
     },
     AureliaSkillFinish {
         actor_index: usize,
+        command_index: usize,
+    },
+    AureliaSkillCadenza {
+        actor_index: usize,
+        command_index: usize,
     },
     LinkoXiaozhenPulse {
         actor_index: usize,

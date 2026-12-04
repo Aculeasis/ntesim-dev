@@ -411,6 +411,44 @@ impl CharacterKit for ElymsKit {
 
 pub(super) struct AureliaKit;
 impl CharacterKit for AureliaKit {
+    fn on_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        if input == crate::simulation::PlayerInput::Dash {
+            let state = actor.character.aurelia_mut()?;
+            state.riposte_ready = false;
+            state.normal_stage = 0;
+            state.normal_started_us = None;
+        }
+        Ok(())
+    }
+
+    fn validate_plunge(
+        &self,
+        ctx: &crate::runtime_api::PlungeInputContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::aurelia::plunge::validate_input(ctx)
+    }
+
+    fn packet_cycle_grant(
+        &self,
+        _request: &GameScenarioRequest,
+        effect: &str,
+        _group: Option<&str>,
+    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
+        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+            .map(|raw| {
+                Ok(crate::runtime_api::PacketCycleGrant {
+                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
+                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
+                })
+            })
+            .transpose()
+    }
+
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::aurelia::SUPPORT)
     }
@@ -439,12 +477,12 @@ impl CharacterKit for AureliaKit {
             let state = ctx.actor.character.aurelia()?;
             state.is_in_staccato(ctx.time_us)
         };
+        crate::characters::aurelia::cadenza::handle_a2_trigger(ctx)?;
         if in_staccato {
             crate::characters::aurelia::staccato::handle_staccato_critical_dodge(ctx)?;
         } else {
             ctx.actor.character.aurelia_mut()?.riposte_ready = true;
         }
-        crate::characters::aurelia::cadenza::handle_a2_trigger(ctx)?;
         Ok(())
     }
     fn validate_packet_admission(
@@ -465,16 +503,33 @@ impl CharacterKit for AureliaKit {
         crate::characters::aurelia::riposte::direct_packet_energy(ability, packet)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
+        if crate::characters::aurelia::staccato::on_cast(ctx)? {
+            return Ok(());
+        }
         if crate::characters::aurelia::riposte::on_cast(ctx)? {
             return Ok(());
         }
         if crate::characters::aurelia::plunge::on_cast(ctx)? {
             return Ok(());
         }
-        if crate::characters::aurelia::staccato::on_cast(ctx)? {
-            return Ok(());
-        }
         crate::characters::aurelia::skill::on_cast(ctx)
+    }
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        actor: usize,
+    ) -> Result<(), String> {
+        ctx.state.actors[actor]
+            .character
+            .aurelia_mut()?
+            .riposte_ready = false;
+        crate::characters::aurelia::staccato::end(
+            &mut ctx.state.actors[actor],
+            &mut ctx.state.buffs,
+            ctx.queue,
+            actor,
+            &ctx.request.actors[actor].character_id,
+        )
     }
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         crate::characters::aurelia::crescendo::on_hit(ctx)

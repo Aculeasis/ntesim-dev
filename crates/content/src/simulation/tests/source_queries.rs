@@ -1,4 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::{ExactFraction, PreparedSourceScenario, SourceScenarioReport};
 
 const PREFIX: &str = "options duration=6 iteration=1 crit=random;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_hp=1000;
@@ -620,11 +620,10 @@ fn source_aurelia_reads_native_cadenza_and_crescendo_at_exact_expiry() {
         "{:?}",
         result.diagnostic
     );
-    // Current native Skill grants twelve real seconds from each admission.
-    // The final zero-time check therefore completes at 18 + 12 seconds.
+    // The second Skill grants Cadenza at 18 + .828678 seconds.
     assert_eq!(
         result.occurrences.last().unwrap().completed_us,
-        Some(30_000_000)
+        Some(30_828_678)
     );
     super::assert_native_replay(&result);
 }
@@ -639,7 +638,7 @@ fn source_aurelia_burst_leaves_cadenza_inactive_and_projects_harmonics_at_b2() {
             target hp=100000000 def=0 resist%=0; active aurelia;
             aurelia burst;
             if .aurelia.cadenza.active {{let assertion_failure=1/0;}}
-            lacrimosa swap; wait(8);"
+            wait(0.250016); lacrimosa swap; wait(8);"
         ));
         assert!(
             result.report.success && result.report.execution_completed,
@@ -657,6 +656,123 @@ fn source_aurelia_burst_leaves_cadenza_inactive_and_projects_harmonics_at_b2() {
         );
         super::assert_native_replay(&result);
     }
+}
+
+#[test]
+fn source_aurelia_contact_times_split_powered_slots_and_settle_shared_resources() {
+    let result = run("options duration=24 crit=fixed;
+        aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        target hp=100000000 def=0 resist%=0 break_gauge=45 max_break_gauge=45 broken_duration=5;
+        target hp=100000000 def=0 resist%=0 break_gauge=45 max_break_gauge=45 broken_duration=5;
+        active aurelia; aurelia skill;
+        wait_until(10.994687); aurelia attack:4;
+        aurelia burst;");
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    let hits = &result.report.hit_receipts;
+    let projectiles: Vec<_> = hits
+        .iter()
+        .filter(|hit| hit.damage_effect_id.contains("Mitsuki_Melee3"))
+        .map(|hit| {
+            (
+                hit.time_us,
+                hit.target_index,
+                hit.damage_effect_id.ends_with("Power_Damage"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        projectiles,
+        [
+            (12_751_628, 0, true),
+            (12_751_628, 1, true),
+            (12_890_798, 0, false),
+            (13_061_245, 0, false),
+        ]
+    );
+    let burst = result.request.actions.last().unwrap().timestamp_us();
+    let burst_hits: Vec<_> = hits
+        .iter()
+        .filter(|hit| hit.ability_id == "GA_Mitsuki_UltraSkill" && hit.target_index == 0)
+        .map(|hit| {
+            (
+                hit.time_us - burst,
+                hit.damage_effect_id.ends_with("Damage2"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        burst_hits,
+        [
+            (2_491_249, false),
+            (2_747_718, false),
+            (2_997_487, false),
+            (3_173_966, false),
+            (3_338_998, false),
+            (3_934_946, true),
+        ]
+    );
+    let owner = &result.report.final_actor_states[0];
+    let cycle = owner.cycle.as_ref().unwrap();
+    // One Skill plus one full chain. The second recipient of a powered
+    // projectile contributes its own Break but earns no extra resources.
+    assert_eq!(owner.granted_energy, 20);
+    assert_eq!(
+        owner.charge_remainder,
+        Some(ExactFraction::new(9, 10).unwrap())
+    );
+    assert_eq!(cycle.current, 34);
+    assert_eq!(cycle.carry, ExactFraction::new(801, 1000).unwrap());
+    for (target, gauge) in result.report.final_target_states.iter().zip([38400, 39138]) {
+        assert_eq!(
+            target.break_state.as_ref().unwrap().gauge,
+            ExactFraction::new(gauge, 1000).unwrap()
+        );
+    }
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_aurelia_plunge_and_paid_critical_dodge_bind_secondary_packets() {
+    let result = run("options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=10;
+        aurelia char lvl=80/80 awakening=[2] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active aurelia;
+        aurelia plunge[airtime=0.5,height_bonus%=0.5];
+        aurelia dash[critical=true];
+        if !.aurelia.cadenza.active {let assertion_failure=1/0;}
+        aurelia attack;");
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    let hits = &result.report.hit_receipts;
+    assert_eq!(hits.len(), 2);
+    assert_eq!(
+        hits[0].damage_effect_id,
+        "GE_Player_Mitsuki_AirAttack_Damage"
+    );
+    assert_eq!(hits[0].time_us, 550_169);
+    assert_eq!(
+        hits[0].scaling_rate,
+        crate::formula::Ratio {
+            numerator: 39,
+            denominator: 20
+        }
+    );
+    assert_eq!(
+        hits[1].damage_effect_id,
+        "GE_Player_Mitsuki_PerfectEvadeAtk_Damage"
+    );
+    let actor = &result.report.final_actor_states[0];
+    assert_eq!(actor.granted_energy, 13);
+    let cycle = actor.cycle.as_ref().unwrap();
+    assert_eq!(cycle.current, 21);
+    assert_eq!(cycle.carry, ExactFraction::new(3, 5).unwrap());
+    super::assert_native_replay(&result);
 }
 
 #[test]

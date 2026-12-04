@@ -1,6 +1,8 @@
 use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
+use crate::simulation::events::GameEventData;
+use crate::simulation::timer_queue::EventQueue;
 use ntesim_core::buffs::dispatch::BuffRecipient;
 use std::collections::BTreeMap;
 
@@ -13,8 +15,38 @@ pub(crate) const EVADE_BRANCH_POWER_PACKET: &str = "GE_Player_Mitsuki_EvadeBranc
 pub(crate) const PERFECT_BULLET_PACKET: &str = "GE_Player_Mitsuki_PerfectAtkBullet_Damage";
 pub(crate) const PERFECT_BULLET_POWER_PACKET: &str =
     "GE_Player_Mitsuki_PerfectAtkBullet_Power_Damage";
+const A4_DEF: &str = "aurelia.a4_def";
+
+pub(crate) fn end(
+    actor: &mut crate::simulation::state::ActorRuntime,
+    buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
+    queue: &mut EventQueue,
+    actor_index: usize,
+    character_id: &str,
+) -> Result<(), String> {
+    let state = actor.character.aurelia_mut()?;
+    if let Some(ride) = state.staccato_command.take() {
+        buffs.remove_owned_buff(A4_DEF, character_id, actor_index);
+        queue.retain(|event| {
+            !matches!(
+                &event.data,
+                GameEventData::HitDelivery { command_index, actor_index: source, damage_effect_id, .. }
+                    if *command_index == ride && *source == actor_index
+                        && matches!(damage_effect_id.as_str(), EVADE_BRANCH_PACKET | EVADE_BRANCH_POWER_PACKET)
+            )
+        });
+    }
+    Ok(())
+}
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
+    end(
+        ctx.actor,
+        ctx.buffs,
+        ctx.queue,
+        ctx.actor_index,
+        &ctx.config.character_id,
+    )?;
     let packet_id = ctx
         .packet_metadata
         .map(|p| p.damage_effect_id.as_str())
@@ -60,7 +92,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         // A4: +20% base DEF while Evading (in Staccato)
         if ctx.config.awakening.has_effect(4) {
             ctx.refresh_buff(
-                "aurelia.a4_def",
+                A4_DEF,
                 BuffRecipient::SelfActor,
                 2_000_000,
                 BTreeMap::from([("def_percent".into(), ExactFraction::new(20, 100)?)]),
@@ -68,7 +100,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         }
 
         let state = ctx.actor.character.aurelia_mut()?;
-        state.in_staccato = true;
+        state.normal_stage = 0;
+        state.normal_started_us = None;
+        state.riposte_ready = false;
+        state.staccato_command = Some(ctx.command_index);
         state.staccato_entered_us = ctx.time_us;
 
         return Ok(true);
@@ -96,27 +131,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
 
     ctx.record_hypothesis(PERFECT_DODGE_HYPOTHESIS_ID)?;
 
-    let has_cadenza = {
-        let state = ctx.actor.character.aurelia_mut()?;
-        state.cadenza_until_us > ctx.time_us
-    };
-
-    let bullet_packet = if has_cadenza {
-        PERFECT_BULLET_POWER_PACKET
-    } else {
-        PERFECT_BULLET_PACKET
-    };
-
-    let targets = if has_cadenza {
-        ctx.targets
-            .iter()
-            .enumerate()
-            .filter_map(|(idx, t)| (t.hp_current > 0).then_some(idx))
-            .collect::<Vec<_>>()
-    } else {
-        vec![0]
-    };
-
+    let cadenza_until = ctx.actor.character.aurelia()?.cadenza_until_us;
     let array_index: usize = if let Some(idx) = ctx.native_array_index {
         idx
     } else {
@@ -142,6 +157,24 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
             .map_err(|_| "coordinate exceeds usize")?
     };
 
+    for offset_us in [200_000, 400_000, 600_000, 800_000] {
+        let hit_time_us = super::timing::at(ctx, offset_us)?;
+        schedule_perfect_bullet(ctx, array_index, hit_time_us, cadenza_until > hit_time_us)?;
+    }
+    Ok(())
+}
+
+fn schedule_perfect_bullet(
+    ctx: &mut CastContext<'_>,
+    array_index: usize,
+    hit_time_us: u64,
+    powered: bool,
+) -> Result<(), String> {
+    let bullet_packet = if powered {
+        PERFECT_BULLET_POWER_PACKET
+    } else {
+        PERFECT_BULLET_PACKET
+    };
     let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
         &crate::build::PacketCoefficientRequest {
@@ -183,7 +216,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
         identity_evidence: None,
         provenance: provenance.clone(),
     };
-    let metadata = crate::simulation::metadata::ActionPacketMetadata {
+    let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
         action,
         packet,
         binding: crate::simulation::metadata::ActionPacketBinding {
@@ -191,35 +224,34 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
             initiating_ability_id: "GA_Mitsuki_Melee".into(),
             packet_ga_name: ga_name,
             provenance: Some(provenance),
-            energy_group_id: None,
+            energy_group_id: Some(format!(
+                "aurelia:perfect:{}:{hit_time_us}",
+                ctx.command_index
+            )),
         },
-    };
+    });
 
-    for &target_index in &targets {
-        for offset_us in [200_000, 400_000, 600_000, 800_000] {
-            let hit_time_us = ctx
-                .time_us
-                .checked_add(offset_us)
-                .ok_or("Staccato perfect bullet time overflow")?;
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: hit_time_us,
-                    priority: ntesim_core::execution::CausalPriority::HitDelivery,
-                    seq: *ctx.sequence,
-                    data: crate::simulation::events::GameEventData::HitDelivery {
-                        command_index: ctx.command_index,
-                        actor_index: ctx.actor_index,
-                        target_index,
-                        ability_id: "GA_Mitsuki_Melee".into(),
-                        damage_effect_id: bullet_packet.into(),
-                        atk_rate,
-                        scaling_stat,
-                        metadata: std::sync::Arc::new(metadata.clone()),
-                    },
-                });
+    for (target_index, target) in ctx.targets.iter().enumerate() {
+        if target.hp_current == 0 || (!powered && target_index != ctx.target_index) {
+            continue;
         }
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        ctx.queue
+            .push(crate::simulation::events::ScheduledGameEvent {
+                time_us: hit_time_us,
+                priority: ntesim_core::execution::CausalPriority::HitDelivery,
+                seq: *ctx.sequence,
+                data: crate::simulation::events::GameEventData::HitDelivery {
+                    command_index: ctx.command_index,
+                    actor_index: ctx.actor_index,
+                    target_index,
+                    ability_id: "GA_Mitsuki_Melee".into(),
+                    damage_effect_id: bullet_packet.into(),
+                    atk_rate,
+                    scaling_stat,
+                    metadata: metadata.clone(),
+                },
+            });
     }
-
     Ok(())
 }

@@ -210,6 +210,14 @@ fn content_domain(event: &crate::callbacks::ContentEvent) -> ClockDomain {
         | JiuyuanNormalBullet {
             actor_index,
             command_index,
+        }
+        | AureliaSkillCadenza {
+            actor_index,
+            command_index,
+        }
+        | AureliaSkillFinish {
+            actor_index,
+            command_index,
         } => action(*actor_index, *command_index, false),
         FadiaEffects(crate::characters::fadia::effects::Event::Heal { owner, command, .. }) => {
             action(*owner, *command, false)

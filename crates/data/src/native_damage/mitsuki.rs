@@ -1,6 +1,27 @@
 //! Consumed packet coefficients and metadata; native values in millionths.
 use super::{DamageType, Packet, SourceCategory};
 
+// DT_SkillDamageData.HeterochromeAdd in thousandths.
+pub(super) fn cycle_milli(id: &str) -> Option<u64> {
+    Some(match id {
+        "GE_Player_Mitsuki_Melee1_Damage" => 3619,
+        "GE_Player_Mitsuki_Melee2_Damage" => 6570,
+        "GE_Player_Mitsuki_Melee3_Damage" | "GE_Player_Mitsuki_Melee3_Power_Damage" => 3124,
+        "GE_Player_Mitsuki_Melee4_Damage" => 1035,
+        "GE_Player_Mitsuki_Skill_Damage" => 11100,
+        "GE_Player_Mitsuki_EvadeBranch_Damage" => 2100,
+        "GE_Player_Mitsuki_EvadeBranch_Power_Damage" => 2146,
+        "GE_Player_Mitsuki_AirAttack_Damage" | "GE_Player_Mitsuki_PerfectEvadeAtk_Damage" => 10800,
+        "GE_Player_Mitsuki_PerfectAtkBullet_Damage"
+        | "GE_Player_Mitsuki_PerfectAtkBullet_Power_Damage" => 1675,
+        "GE_Player_Mitsuki_QTE_Damage"
+        | "GE_Player_Mitsuki_UltraSkill_Damage"
+        | "GE_Player_Mitsuki_UltraSkill_Damage2"
+        | "GE_Reaction_4_new_1070_Damage" => 0,
+        _ => return None,
+    })
+}
+
 pub(super) const PACKETS: &[Packet] = &[
     Packet {
         native_id: "GE_Player_Mitsuki_AirAttack_Damage",

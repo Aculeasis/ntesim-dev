@@ -945,6 +945,7 @@ pub enum HypothesisId {
     HotoriPlungeV1 = 470,
     LacrimosaDevilishGiftV1 = 471,
     AdlerActionTimingV1 = 472,
+    AureliaActionTimingV1 = 473,
 }
 
 struct Hypothesis {
@@ -952,7 +953,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 473] = [
+static HYPOTHESES: [Hypothesis; 474] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -1011,11 +1012,11 @@ static HYPOTHESES: [Hypothesis; 473] = [
     },
     Hypothesis {
         id: "aurelia.airattack_evadebranch_direct_packet_energy_v1",
-        description: "For Aurelia character:1070 only, an explicitly modeled GA_Mitsuki_Melee AirAttack or EvadeBranch direct packet grants its frozen DT_SkillDamageData.ChargeAdd once after positive actual HP loss against target zero (6.5 and 1.3 respectively). Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. The living source owner receives 1x; each other living configured recipient receives the frozen source-element to recipient-element coefficient from DT_SkillTeamChargeRelationData (3/5 for Aurelia PSYCHE), then applies their own Charge Efficiency, exact fractional carry, capacity and overflow accounting. This exact direct-input policy is a tested hypothesis, not evidence of native eligibility. Natural AirAttack/EvadeBranch dispatch, jump/dodge legality, stamina, costs, recovery, timing, powered variants, extra packets, other targets and callbacks remain unresolved.",
+        description: "Aurelia's exact AirAttack and EvadeBranch entries grant 6.5 and 1.3 base Ultimate Energy after positive actual HP loss, once per packet. The living owner receives 100 percent and other living allies receive 60 percent of the row before their own Charge Efficiency and fractional carry. Packet energy eligibility is a model assumption.",
     },
     Hypothesis {
         id: "aurelia.aoe_all_in_range_dummy_v1",
-        description: "Aurelia Cadenza Aria and Canon Chorus deliver their full packet trains to all living scenario-declared dummies under the all-in-range dummy contract: by scenario definition all declared dummies are in range. Targets are delivered in ascending target_index order at the primary impact time. Spatial geometry, recipient caps, distribution and falloff remain unresolved.",
+        description: "Aurelia Cadenza Aria and each Canon Chorus packet reach all living eligible in-range dummies. A causal packet shares one energy and Cycle opportunity across recipients.",
     },
     Hypothesis {
         id: "aurelia.direct_packet_inputs_v1",
@@ -1023,15 +1024,15 @@ static HYPOTHESES: [Hypothesis; 473] = [
     },
     Hypothesis {
         id: "aurelia.normal_chain_v1",
-        description: "Aurelia ordinary Legato advances four admitted stages with multiplicities 1,1,3,4 matching frozen descriptions and native Melee1..4 coefficients at all nine talent levels. It loops after stage four and resets on a different admitted ability, field exit or an input-start gap greater than 2 seconds. Reset rules and ordered coincident delivery at the research primary impact time are tested hypotheses pending animation/cancel evidence. This models ordinary unenhanced packets; powered projectile triggers, tracking, AoE, Staccato, plunge, riposte, Crescendo and complete kit behavior remain unsupported.",
+        description: "Aurelia ordinary Legato cycles through four stages of one, one, three and four packets. Field exit and other ordinary abilities reset the sequence. A gap strictly over two seconds resets it, measured from recovery for public timing and from admission for caller-timed research.",
     },
     Hypothesis {
         id: "aurelia.ordinary_hit_energy_v1",
-        description: "For Aurelia character:1070 only, an ordinary Normal or Skill native packet grants its exact nonnegative DT_SkillDamageData.ChargeAdd once after positive actual HP loss against target zero. Fatal damage qualifies; zero HP loss, unavailable targets and cancelled packets do not. The living source owner receives 1x; each other living configured recipient receives the explicit source-element to recipient-element coefficient from frozen DT_SkillTeamChargeRelationData (the six recipient-element rows for Aurelia PSYCHE are 0.6). Each recipient applies their own Charge Efficiency and exact fractional carry, then existing capacity and overflow accounting. Delivery-time owner and source attribution survive switching. The explicit GE_Player_Mitsuki_AirAttack_Damage and GE_Player_Mitsuki_EvadeBranch_Damage packet inputs are excluded from this energy adapter; native plunge/evade energy eligibility remains unresolved. Burst, enhanced/alternate forms, summons, other Branch packets, QTE, non-native branches, additional targets and callbacks outside the modeled packet train remain unsupported. Eligibility, cadence, recipient and off-field rules are tested hypotheses because native caller evidence is unavailable; ChargeAdd and relation coefficients are frozen native rows.",
+        description: "Aurelia Normal and Skill packets grant exact DT_SkillDamageData.ChargeAdd once per packet after positive actual target HP loss. The source receives 100 percent and other living allies receive 60 percent of the row before their own Charge Efficiency and fractional carry. The direct AirAttack and EvadeBranch entries and qualified Support use their own packet energy bindings.",
     },
     Hypothesis {
         id: "aurelia.skill_burst_packets_v1",
-        description: "Aurelia Cadenza Aria delivers one Skill hit on target zero; Canon Chorus delivers six UltraSkill hits (five GE_Player_Mitsuki_UltraSkill_Damage plus one GE_Player_Mitsuki_UltraSkill_Damage2). All children use the admitted effective native talent coordinate and sample live modifiers independently. Ordered coincident delivery at the selected primary impact timestamp is a timing hypothesis pending animation intervals; it does not model travel, AoE coverage, jellyfish tracking, projectile enhancement or complete kit behavior.",
+        description: "Cadenza Aria delivers one Skill packet. Canon Chorus delivers five GE_Player_Mitsuki_UltraSkill_Damage packets followed by GE_Player_Mitsuki_UltraSkill_Damage2. Each packet uses the admitted talent coordinate and reads live modifiers.",
     },
     Hypothesis {
         id: "baicang.aoe_all_in_range_dummy_v1",
@@ -1167,7 +1168,7 @@ static HYPOTHESES: [Hypothesis; 473] = [
     },
     Hypothesis {
         id: "daffodil.branch_entry_direct_packet_inputs_v1",
-        description: "When the caller explicitly selects GE_Player_Daffodill_Branch1_Damage through Branch7 or GE_Player_Daffodill_EntryAttack1_Damage, EntryAttack2_Damage or EntryAttack4_Damage as the damage_effect_id of GA_Daffodill_Melee, execute that one native packet at the selected effective Normal coordinate and impact time. These rows name GA_Daffodill_Melee; the public attack tips bind Branch1â€“5 and EntryAttack1/2/4, while Branch6/7 are present only in the frozen damage rows. Single-packet delivery to target zero, no natural branch/entry dispatch, no chain transition, no additional packets, no extra energy grant and no native timing/target rule are bounded API-input assumptions. If an explicit target break_profile is supplied, the separate shared combat.unbal_value_as_target_gauge_v1 hypothesis may consume the packet's native UnbalValue; this does not establish Daffodil-specific Break eligibility or effects. AirAttack, EntryAttack3, natural Phantom Step/Parry admission, native Daffodil Break rules and packet multiplicities remain unsupported.",
+        description: "When the caller explicitly selects GE_Player_Daffodill_Branch1_Damage through Branch7 or GE_Player_Daffodill_EntryAttack1_Damage, EntryAttack2_Damage or EntryAttack4_Damage as the damage_effect_id of GA_Daffodill_Melee, execute that one native packet at the selected effective Normal coordinate and impact time. These rows name GA_Daffodill_Melee; the public attack tips bind Branch1Ã¢â‚¬â€œ5 and EntryAttack1/2/4, while Branch6/7 are present only in the frozen damage rows. Single-packet delivery to target zero, no natural branch/entry dispatch, no chain transition, no additional packets, no extra energy grant and no native timing/target rule are bounded API-input assumptions. If an explicit target break_profile is supplied, the separate shared combat.unbal_value_as_target_gauge_v1 hypothesis may consume the packet's native UnbalValue; this does not establish Daffodil-specific Break eligibility or effects. AirAttack, EntryAttack3, natural Phantom Step/Parry admission, native Daffodil Break rules and packet multiplicities remain unsupported.",
     },
     Hypothesis {
         id: "daffodil.normal_chain_v1",
@@ -1431,7 +1432,7 @@ static HYPOTHESES: [Hypothesis; 473] = [
     },
     Hypothesis {
         id: "linko.ordinary_hit_energy_v1",
-        description: "Linko’s positive HP-loss Normal, Skill, plunge and Critical Riposte hits grant exact native ChargeAdd through the standard owner/party distribution, Charge Efficiency, carry and cap. Multi-target attacks grant once per packet. Awakening 6 ally Synced Strike charge uses the selected ally’s primary Support ChargeAdd and element.",
+        description: "Linkoâ€™s positive HP-loss Normal, Skill, plunge and Critical Riposte hits grant exact native ChargeAdd through the standard owner/party distribution, Charge Efficiency, carry and cap. Multi-target attacks grant once per packet. Awakening 6 ally Synced Strike charge uses the selected allyâ€™s primary Support ChargeAdd and element.",
     },
     Hypothesis {
         id: "linko.skill_four_hits_v1",
@@ -1971,7 +1972,7 @@ static HYPOTHESES: [Hypothesis; 473] = [
     },
     Hypothesis {
         id: "zero.burst_a4_damage_bonus_v1",
-        description: "Zero A4 Undecided Factors adds min(compiled base ATK Ã— DT_Female051EffectFigure Female051_LV4_2, Female051_LV4_3) to the ordinary damage-bonus zone for native Burst packets. The 1046AwakenEffect Effect4 text and Female051_LV4_1/2/3 figures bind the formula; assignment to the additive damage-bonus zone is an explicit tested hypothesis.",
+        description: "Zero A4 Undecided Factors adds min(compiled base ATK Ãƒâ€” DT_Female051EffectFigure Female051_LV4_2, Female051_LV4_3) to the ordinary damage-bonus zone for native Burst packets. The 1046AwakenEffect Effect4 text and Female051_LV4_1/2/3 figures bind the formula; assignment to the additive damage-bonus zone is an explicit tested hypothesis.",
     },
     Hypothesis {
         id: "zero.burst_all_in_range_v1",
@@ -2247,11 +2248,11 @@ static HYPOTHESES: [Hypothesis; 473] = [
     },
     Hypothesis {
         id: "aurelia.staccato_v1",
-        description: "Staccato battle ride (Mitsuki_EvadeBranch): consumes 15 admission stamina plus 38/s drain under EnergyStop, terminating at <= 40 stamina or release, emitting paired blasts at loop offsets (powered with AoE if Cadenza active, else ordinary single-target) with End recovery 1.072441s and A4 +20% base DEF.",
+        description: "An explicit EvadeBranch research input models one two-second Staccato ride with four blast slots. Cadenza powers each eligible slot and expands it from the locked target to all in-range dummies. Each packet grants its own native resources. A4 adds 20 percent base DEF for the ride. Field exit or a different admitted cast ends the ride and its pending slots.",
     },
     Hypothesis {
         id: "aurelia.staccato_perfect_dodge_v1",
-        description: "During Staccato, an explicit successful Critical Dodge spends 15 dodge stamina (setting 0.9s cooldown) and emits four PerfectAtkBullet slots at +.2, +.4, +.6, +.8s (powered if Cadenza active, else ordinary).",
+        description: "An explicitly successful paid Critical Dodge during the finite Staccato ride emits four PerfectAtkBullet slots at +.2, +.4, +.6 and +.8 seconds. An applicable A2 trigger settles before projectile selection. Each slot uses Cadenza at its modeled emission time and shares one resource opportunity across recipients.",
     },
     Hypothesis {
         id: "aurelia.crescendo_b4_v1",
@@ -2845,9 +2846,13 @@ static HYPOTHESES: [Hypothesis; 473] = [
         id: "adler.action_timing_v1",
         description: "Authored Adler actions use rate-one client montage markers. Normal 3 distributes seven shots between its two markers. Skill cooldown, Karma capture and Blessing have separate markers; Skill2 arrival starts the periodic carrier. Tranquility uses the selected initial and rebound windows. Projectile travel and Normal hitstop are unmodeled.",
     },
+    Hypothesis {
+        id: "aurelia.action_timing_v1",
+        description: "Public Aurelia Normal, Skill and Burst use rate-one client action markers with bounded estimates for Normal and Skill hitstop. The Skill grants Cadenza at its first marker and has one damage and cooldown marker. Burst contacts settle independently. This profile collapses in-range travel and uses a fixed successful-action schedule.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 473] = [
+static PARSE_TABLE: [(&str, HypothesisId); 474] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -2932,6 +2937,10 @@ static PARSE_TABLE: [(&str, HypothesisId); 473] = [
     ("akane.sonic_boom_v1", HypothesisId::AkaneSonicBoomV1),
     ("akane.string_energy_v1", HypothesisId::AkaneStringEnergyV1),
     ("aurelia.a2_cadenza_v1", HypothesisId::AureliaA2CadenzaV1),
+    (
+        "aurelia.action_timing_v1",
+        HypothesisId::AureliaActionTimingV1,
+    ),
     (
         "aurelia.airattack_evadebranch_direct_packet_energy_v1",
         HypothesisId::AureliaAirattackEvadebranchDirectPacketEnergyV1,

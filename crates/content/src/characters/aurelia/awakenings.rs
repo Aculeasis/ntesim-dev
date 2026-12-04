@@ -11,13 +11,14 @@ pub(crate) struct State {
     pub(crate) crescendo_stacks: u32,
     pub(crate) crescendo_expires_at_us: u64,
     pub(crate) crescendo_extended_once: bool,
-    pub(crate) in_staccato: bool,
+    pub(crate) staccato_command: Option<usize>,
     pub(crate) staccato_entered_us: u64,
 }
 
 impl State {
     pub(crate) fn is_in_staccato(&self, time_us: u64) -> bool {
-        self.in_staccato && time_us <= self.staccato_entered_us.saturating_add(2_000_000)
+        self.staccato_command.is_some()
+            && time_us < self.staccato_entered_us.saturating_add(2_000_000)
     }
 }
 

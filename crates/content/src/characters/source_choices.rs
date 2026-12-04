@@ -31,6 +31,11 @@ pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
 pub(crate) fn assumptions(character: &str, action: &str, held: bool) -> BTreeMap<String, String> {
     let models: &[HypothesisId] = match (character, action, held) {
         ("character:1033", "dash", _) => &[super::adler::riposte::HYPOTHESIS_ID],
+        ("character:1070", "dash", _) => &[super::aurelia::riposte::HYPOTHESIS_ID],
+        ("character:1070", "plunge", _) => &[
+            super::aurelia::plunge::HYPOTHESIS_ID,
+            crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID,
+        ],
         (super::hotori::CHARACTER_ID, "plunge", _) => &[super::hotori::plunge::MODEL],
         (super::hotori::CHARACTER_ID, "attack", true) => &[super::hotori::katana::MODEL],
         ("character:1046", "dash" | "jump" | "plunge", _) => &[super::zero::secondary::MODEL],
@@ -229,16 +234,25 @@ pub(crate) fn plunge(
         "character:1025" => hathor::air::PACKET,
         "character:1090" => super::elyms::secondary::PLUNGE,
         "character:1072" => super::linko::skill::PLUNGE,
+        "character:1070" => super::aurelia::plunge::PACKET,
         _ => return Ok(None),
     };
     let mut action = normal.clone();
     let crate::simulation::GameActionCommand::InvokeAbility {
-        damage_effect_id, ..
+        damage_effect_id,
+        hit_delay_us,
+        recovery_us,
+        ..
     } = &mut action.command
     else {
         return Err("A source plunge requires an ordinary ability descriptor.".into());
     };
     *damage_effect_id = packet.into();
+    if character == "character:1070" {
+        *hit_delay_us = super::aurelia::plunge::CONTACT_US;
+        *recovery_us = super::aurelia::plunge::RECOVERY_US;
+        action.advance_us = *recovery_us;
+    }
     action
         .model_assumptions
         .extend(assumptions(character, "plunge", false));

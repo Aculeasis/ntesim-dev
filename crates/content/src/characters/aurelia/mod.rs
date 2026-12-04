@@ -8,6 +8,7 @@ pub(crate) mod preview;
 pub(crate) mod riposte;
 pub(crate) mod skill;
 pub(crate) mod staccato;
+pub(crate) mod timing;
 
 pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
     match ability {
