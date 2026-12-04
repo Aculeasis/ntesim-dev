@@ -342,15 +342,10 @@ fn legacy(
         }),
         ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage")
         | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage1")
-        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage2") => {
+        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage2")
+        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillB_Damage") => {
             Some(OwnerChildPacketBinding {
                 packet_ga_name: "GA_Cang_SkillA",
-                hypothesis_id: super::baicang::words::HYPOTHESIS_ID,
-            })
-        }
-        ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillB_Damage") => {
-            Some(OwnerChildPacketBinding {
-                packet_ga_name: "GA_Cang_SkillB",
                 hypothesis_id: super::baicang::words::HYPOTHESIS_ID,
             })
         }

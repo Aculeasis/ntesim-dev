@@ -130,7 +130,7 @@ fn derived_skill_projectiles_and_one_word_survive_jump_without_a_second_stamina_
     req.actions
         .extend([skill(500_000), jump(747_532), normal(747_533)]);
     let report = run(&req);
-    assert_eq!(report["hits_settled"], 9);
+    assert_eq!(report["hits_settled"], 5);
     assert_eq!(report["final_actor_states"][0]["hp"], 9700);
     assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
     let hits = report["hit_receipts"].as_array().unwrap();

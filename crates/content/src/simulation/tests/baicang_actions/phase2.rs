@@ -108,9 +108,9 @@ fn words_charge_current_hp_once_per_connected_input() {
         normal(3_300_000),
     ];
     let report = run(&req);
-    assert_eq!(report["hits_settled"], 20); // 1+1+1+7, each on two dummies
+    assert_eq!(report["hits_settled"], 12); // 1+1+1+3, each on two dummies
     assert_eq!(report["final_actor_states"][0]["hp"], 9700);
-    // Stage4 carries seven distinct impacts, rather than seven coincident copies.
+    // Stage4 delivers once per montage marker, including preceding hitstop.
     let stage4 = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -120,12 +120,7 @@ fn words_charge_current_hp_once_per_connected_input() {
         })
         .map(|h| h["time_us"].as_u64().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(
-        stage4,
-        [
-            3433698, 3549436, 3665174, 3780912, 3896650, 4012388, 4128126
-        ]
-    );
+    assert_eq!(stage4, [3_433_698, 3_746_231, 4_009_326]);
     req.actors[0].static_stats.base_atk = 0;
     req.actors[0].static_stats.atk = Ratio::zero();
     assert_eq!(run(&req)["final_actor_states"][0]["hp"], 10000); // no connected damage
@@ -196,34 +191,106 @@ fn dodge_skill_missile_groups_are_single_target() {
     ));
     let report = run(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits.len(), 8);
+    assert_eq!(hits.len(), 4);
     assert!(hits.iter().all(|h| h["target_index"] == 0));
     assert_eq!(
         hits.iter()
             .map(|h| h["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        [
-            716575, 716575, 716575, 716581, 716581, 716683, 716683, 1016575
-        ]
+        [716575, 716581, 716683, 1016575]
     );
     assert_eq!(report["final_actor_states"][0]["hp"], 9700);
 }
 
 #[test]
+fn capped_normal_and_skill_keep_the_living_aim_target() {
+    let mut req = phase2_request();
+    req.targets = (0..22)
+        .map(|target_index| {
+            let mut target = req.targets[0].clone();
+            target.target_index = target_index;
+            let gauge = Ratio {
+                numerator: 10,
+                denominator: 1,
+            };
+            target.break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+                capacity: gauge,
+                current_gauge: gauge,
+                broken_duration_us: 1_000_000,
+                discord_fraction: None,
+            });
+            target
+        })
+        .collect();
+    req.targets[0].hp_current = 0;
+    req.actions = vec![
+        normal(0),
+        make_action(
+            1_000_000,
+            0,
+            "GA_Cang_Skill",
+            "GE_Player_Cang_Skill_Damage",
+            0,
+            0,
+        ),
+    ];
+    req.aim_targets = [(0, 21), (1, 21)].into_iter().collect();
+    let report = run(&req);
+    let hits = report["hit_receipts"].as_array().unwrap();
+    for (effect, cap) in [
+        ("GE_Player_Cang_Melee1_Damage", 12),
+        ("GE_Player_Cang_Skill_Damage", 20),
+    ] {
+        let recipients = hits
+            .iter()
+            .filter(|hit| hit["damage_effect_id"] == effect)
+            .map(|hit| hit["target_index"].as_u64().unwrap())
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(recipients, (1..cap).chain([21]).collect());
+    }
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 5);
+    assert_eq!(
+        report["final_actor_states"][0]["charge_remainder"],
+        json!("657/1000")
+    );
+    assert_eq!(
+        report["final_actor_states"][0]["cycle"]["carry"],
+        json!("371/1000")
+    );
+    let targets = &report["final_target_states"];
+    assert_eq!(targets[21]["break_state"]["gauge"], json!("8851/1000"));
+    assert_eq!(targets[12]["break_state"]["gauge"], json!("93/10"));
+    assert_eq!(targets[20]["break_state"]["gauge"], json!("10/1"));
+}
+
+#[test]
 fn riposte_consumes_critical_success_once_and_plunge_is_aoe() {
     let mut req = phase2_request();
+    req.actors[0].initial_energy = 120;
+    req.actors[0].energy_capacity = 120;
+    req.targets.push(req.targets[0].clone());
+    req.targets[1].target_index = 1;
     req.actions.clear();
     dodge(&mut req);
-    req.actions.extend([normal(500000), normal(1700000)]);
+    req.actions
+        .extend([normal(500000), normal(1700000), burst(2800000)]);
+    req.aim_targets.insert(1, 1);
     let report = run(&req);
     assert_eq!(
         report["hit_receipts"][0]["damage_effect_id"],
         "GE_Player_Cang_PerfectEvadeAttack_Damage"
     );
     assert_eq!(
-        report["hit_receipts"][1]["damage_effect_id"],
+        report["hit_receipts"][2]["damage_effect_id"],
         "GE_Player_Cang_Melee1_Damage"
     );
+    let bless = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|hit| hit["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
+        .unwrap();
+    assert_eq!(bless["target_index"], 1);
     let mut req = phase2_request();
     req.targets.push(req.targets[0].clone());
     req.targets[1].target_index = 1;

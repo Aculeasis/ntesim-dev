@@ -90,13 +90,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         return Err("Baicang Skia-assist cooldown is active".into());
     }
     super::timing::primary(ctx, 578_030, 399_466)?;
-    ctx.scope_primary_aoe(SKIA_PACKET)?;
+    ctx.scope_primary_capped_aoe_group(SKIA_PACKET, super::timing::MELEE_TARGET_CAP)?;
     for offset in [658_030, 738_030] {
-        ctx.schedule_native_aoe_packet(
+        ctx.schedule_native_capped_aoe_packet(
             SKIA_PACKET,
             ctx.time_us
                 .checked_add(offset)
                 .ok_or("Baicang Skia pulse overflow")?,
+            super::timing::MELEE_TARGET_CAP,
         )?;
     }
     let state = ctx.actor.character.baicang_mut()?;

@@ -59,10 +59,9 @@ two continuing paid Burst cycles. No elapsed wait refills Cycle.
 
 Actors using an accrual binding expose `final_actor_states[].cycle` with initial,
 current/capacity, whole granted/spent/overflow, exact carry and conservation.
-Independent Rust checks cover 37.372 per eleven-packet chain, three-chain
-112.116 to pool100/overflow12/carry.116, 1.5 gain efficiency, AoE with a dead
-primary recipient, zero damage/efficiency and a qualified spend followed by
-continued generation. Explicit damage overlays retain missing-versus-zero
+Baicang's seven-packet Normal chain grants 29.4 raw Cycle. Four chains give
+117.6, leaving 100 in the pool, 17 overflow and .6 carry before a qualified
+spend. AoE shares one gain opportunity across eligible recipients. Explicit damage overlays retain missing-versus-zero
 `HeterochromeAdd`; only concretely bound owner rows carry that stored field.
 
 Blackbird's ordinary Skill also binds `blackbird.skill_cycle_fill_v1` at

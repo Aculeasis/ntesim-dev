@@ -69,19 +69,18 @@ coefficient and metadata before admission. Invalid selectors produce a failed
 ordinary action without spending or scheduling a new packet. Invalid indices,
 foreign owners/packets and deadline overflow reject during request validation.
 
-The [owner model](../characters/baicang/action-damage.md#current-rust-execution-boundary)
-documents the .2s threshold and release clock. Native build export, batch and
-seed replay preserve the full input map and continuing state. Short holds retain
-ordinary tap/Riposte selection. Public source hold lowering remains native workflow
-work; the transport binding does not claim that unimplemented syntax executes.
+The [owner model](../characters/baicang/action-damage.md#actions-and-timing)
+documents the .2 s threshold and release clock. Source `attack[hold=0.2,moving=true]`
+lowers to this input. Native export and replay preserve the input map. Short
+holds retain ordinary tap or Riposte selection.
 
 The optional owner cancel-window model changes the native recovery gate for
 the requested input only. Baicang's Normal→Skill and `player_input`/`jump`
 windows require the Word clock. Jump is an explicit native cancellation input,
 with no supplied coefficient, implicit airborne profile or stamina refund.
 Already emitted packets preserve their original command and live native talent
-binding. Unsupported/expired windows fail; general source jump authoring remains
-native workflow work. Native and WASM report comparisons retain the jump input receipts.
+binding. Unsupported or expired windows fail. Native and WASM reports retain the
+jump input receipts.
 
 Native `interrupt_events` contain sorted absolute `timestamp_us`/`actor_index`
 pairs. They are explicit scenario assumptions, independent of damage amounts,

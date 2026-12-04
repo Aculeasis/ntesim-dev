@@ -193,7 +193,7 @@ pub(super) const PACKETS: &[Packet] = &[
         native_id: "GE_Player_Cang_AirAttack_Damage",
         ability_id: "GA_Cang_Melee",
         damage_type: DamageType::Incantation,
-        source_category: SourceCategory::A,
+        source_category: SourceCategory::X,
         atk: &[
             418000, 451000, 488000, 527000, 569000, 614000, 663000, 716000, 774000, 836000, 902000,
             975000, 1053000,
@@ -268,7 +268,7 @@ pub(super) const PACKETS: &[Packet] = &[
         native_id: "GE_Player_Cang_PerfectEvadeAttack_Damage",
         ability_id: "GA_Cang_PerfectEvade",
         damage_type: DamageType::Incantation,
-        source_category: SourceCategory::A,
+        source_category: SourceCategory::Z,
         atk: &[
             1440000, 1555000, 1680000, 1814000, 1959000, 2116000, 2285000, 2468000, 2665000,
             2879000, 3109000, 3358000, 3626000,
@@ -326,7 +326,7 @@ pub(super) const PACKETS: &[Packet] = &[
     },
     Packet {
         native_id: "GE_Player_Cang_SkillB_Damage",
-        ability_id: "GA_Cang_SkillB",
+        ability_id: "GA_Cang_SkillA",
         damage_type: DamageType::Incantation,
         source_category: SourceCategory::E,
         atk: &[

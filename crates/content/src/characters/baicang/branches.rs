@@ -49,7 +49,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             })
             .ok_or("Baicang held recovery overflow")?,
     )?;
-    ctx.scope_primary_aoe(packet_id)?;
+    ctx.scope_primary_capped_aoe_group(packet_id, super::timing::MELEE_TARGET_CAP)?;
 
     // Schedule 3 explosions
     for offset in if is_branch1 {
@@ -61,12 +61,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     } else {
         [600_174, 617_079, 633_235]
     } {
-        ctx.schedule_native_aoe_packet(
+        ctx.schedule_native_capped_aoe_packet(
             explosion_packet,
             ctx.time_us
                 .checked_add(hold_us)
                 .and_then(|time| time.checked_add(offset))
                 .ok_or("Branch explosion time overflow")?,
+            super::timing::MELEE_TARGET_CAP,
         )?;
     }
 

@@ -237,3 +237,17 @@ The simulation runtime SHALL support non-Ultimate `ModePauseKind::Cinematic` adm
 - **WHEN** Elyms casts `Skill2` or `Skill3`, an active ally gains Ultimate Energy in combat, or Elyms's `7.5s` delayed `Remora` applies to a target
 - **THEN** `ModePauseKind::Cinematic` pauses relative clocks for `Skill2`/`Skill3` (`1_719_655 us`) without affecting `Skill1` or existing characters' cooldown-preserving bypasses
 - **AND** active-actor energy grants notify Passive 1 `Charge Enhancement`, while the `Remora` source flag prevents `Remora Enhancement` from re-scheduling itself
+
+### Requirement: Baicang damage packet cardinality and scope
+
+Baicang's attacks SHALL use their authored hit coordinates, native damage and gauge values, and bound recipient limits. Each damage packet can grant Charge and Esper Cycle once and can contribute Break to each eligible recipient under the shared settlement rules.
+
+#### Scenario: Fourth Normal and Silenced Thought
+
+- **WHEN** a living dummy receives every hit in an uninterrupted fourth Normal or Silenced Thought
+- **THEN** the fourth Normal delivers three timed hits and Silenced Thought delivers three timed missiles and one delayed explosion to its locked target
+
+#### Scenario: Capped area attack
+
+- **WHEN** more living dummies are in range than the attack's source cap permits
+- **THEN** the attack selects the eligible aim target first and fills remaining slots in declaration order up to the cap

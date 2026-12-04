@@ -59,19 +59,24 @@ pub(super) fn enqueue(
     ctx: &mut CallbackContext<'_>,
     actor_index: usize,
     key: usize,
+    impact: u64,
     mut prepared: Prepared,
 ) -> Result<(), String> {
     prepared.metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
         actor_index,
         &mut ctx.state.actors[actor_index],
     )?);
-    for target_index in 0..ctx.state.targets.len() {
-        if ctx.state.targets[target_index].hp_current == 0 {
-            continue;
-        }
+    for (target_index, _) in ctx
+        .state
+        .targets
+        .iter()
+        .enumerate()
+        .filter(|(_, target)| target.hp_current > 0)
+        .take(crate::characters::baicang::timing::MELEE_TARGET_CAP)
+    {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue.push(ScheduledGameEvent {
-            time_us: ctx.state.current_time_us,
+            time_us: impact,
             priority: ntesim_core::execution::CausalPriority::HitDelivery,
             seq: *ctx.sequence,
             data: GameEventData::HitDelivery {

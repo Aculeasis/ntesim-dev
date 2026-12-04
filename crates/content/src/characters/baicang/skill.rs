@@ -141,16 +141,10 @@ fn handle_domain_cast(
 
     if ctx.request.targets.len() > 1 {
         ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Cang_UltraSkill2_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-        }
+        ctx.scope_primary_capped_aoe_group(
+            "GE_Player_Cang_UltraSkill2_Damage",
+            super::timing::SKILL_TARGET_CAP,
+        )?;
     }
 
     let power_words_accepted = ctx
@@ -233,7 +227,7 @@ fn handle_melee_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ctx.actor.character.baicang_mut()?.normal_started_us = Some(ctx.actor.locked_until_us);
         }
     } else {
-        for _ in 1..[1, 1, 1, 7, 1][stage] {
+        for _ in 1..[1, 1, 1, 3, 1][stage] {
             ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
         }
     }
@@ -273,31 +267,25 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if power_words_accepted && is_derived_active && derived_stage == 3 {
         ctx.replace_native_primary_packet("GE_Player_Cang_SkillA_Damage")?;
         super::timing::primary(ctx, 216_575, 974_591)?;
-        ctx.schedule_native_child_packet(
-            "GE_Player_Cang_SkillA_Damage",
-            ctx.target_index,
-            ctx.hit_time_us,
-        )?;
-        ctx.schedule_native_child_packet(
-            "GE_Player_Cang_SkillA_Damage",
-            ctx.target_index,
-            ctx.hit_time_us,
-        )?;
         let t2 = ctx.hit_time_us.saturating_add(6);
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage2", ctx.target_index, t2)?;
-        ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage2", ctx.target_index, t2)?;
         let t3 = ctx.hit_time_us.saturating_add(108);
-        ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage2", ctx.target_index, t3)?;
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage2", ctx.target_index, t3)?;
         let exp_t = ctx.hit_time_us.saturating_add(300_000);
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage1", ctx.target_index, exp_t)?;
     } else if power_words_accepted && is_derived_active && derived_stage == 2 {
         ctx.replace_native_primary_packet("GE_Player_Cang_SkillB_Damage")?;
         super::timing::primary(ctx, 666_652, 971_565)?;
-        ctx.scope_primary_aoe("GE_Player_Cang_SkillB_Damage")?;
+        ctx.scope_primary_capped_aoe_group(
+            "GE_Player_Cang_SkillB_Damage",
+            super::timing::SKILL_TARGET_CAP,
+        )?;
     } else if power_words_accepted {
         super::timing::primary(ctx, 668_070, 961_682)?;
-        ctx.scope_primary_aoe("GE_Player_Cang_Skill_Damage")?;
+        ctx.scope_primary_capped_aoe_group(
+            "GE_Player_Cang_Skill_Damage",
+            super::timing::SKILL_TARGET_CAP,
+        )?;
     }
 
     if power_words_accepted {
@@ -333,12 +321,7 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .packet_metadata
             .map(|p| p.damage_effect_id.as_str())
             .unwrap_or("GE_Player_Cang_Skill_Damage");
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-        }
+        ctx.scope_primary_capped_aoe_group(packet, super::timing::SKILL_TARGET_CAP)?;
     }
 
     Ok(())
@@ -381,7 +364,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             1_566_945
         };
         super::timing::primary(ctx, 1_000_358, recovery)?;
-        ctx.scope_primary_aoe("GE_Player_Cang_QTE_Damage")?;
+        ctx.scope_primary_capped_aoe_group(
+            "GE_Player_Cang_QTE_Damage",
+            super::timing::MELEE_TARGET_CAP,
+        )?;
     }
 
     let power_words_accepted = ctx

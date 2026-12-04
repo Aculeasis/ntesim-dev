@@ -9,6 +9,7 @@ mod packet;
 pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::BaicangFadiaAssistV1;
 pub(crate) const ABILITY: &str = "GA_Cang_WorldPas_Fadia";
 pub(crate) const PACKET: &str = "GE_Player_Cang_Fadia_Damage";
+const HIT_DELAY_US: u64 = 633_912;
 
 pub(crate) fn observes(
     request: &GameScenarioRequest,
@@ -105,6 +106,9 @@ pub(crate) fn check(
     let deadline = now
         .checked_add(30_000_000)
         .ok_or("Baicang Fadia cooldown overflow")?;
+    let impact = now
+        .checked_add(HIT_DELAY_US)
+        .ok_or("Baicang Fadia impact overflow")?;
     let prepared = packet::prepare(ctx, owner)?;
     ctx.state.actors[owner]
         .packet_group_ordinal
@@ -115,6 +119,7 @@ pub(crate) fn check(
         .targets
         .iter()
         .filter(|target| target.hp_current > 0)
+        .take(super::timing::MELEE_TARGET_CAP)
         .count()
         + usize::from(deadline <= ctx.request.absolute_limit_us);
     ctx.sequence
@@ -146,7 +151,7 @@ pub(crate) fn check(
         .character
         .baicang_mut()?
         .power_words_mode = true;
-    packet::enqueue(ctx, owner, key, prepared)?;
+    packet::enqueue(ctx, owner, key, impact, prepared)?;
     if deadline <= ctx.request.absolute_limit_us {
         schedule(
             ctx,

@@ -9,6 +9,14 @@ fn scenario(periods: u64) -> GameScenarioRequest {
     req.actors[0].initial_hp_max = 22204;
     req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
+    req.actors[0]
+        .gear_procs
+        .push(crate::simulation::GearProcConfig::ChargeEfficiency {
+            multiplier: Ratio {
+                numerator: 5,
+                denominator: 4,
+            },
+        });
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.targets[0].hp_max = 24_000_000;
     req.targets[0].hp_current = 24_000_000;
@@ -55,26 +63,26 @@ fn wait(req: &mut GameScenarioRequest, start: u64, end: u64) {
 #[test]
 fn two_cycles_keep_hp_words_energy_cycle_carry_and_real_field_clocks() {
     let first = run(&scenario(1));
-    assert_eq!(first["hits_settled"], 97);
+    assert_eq!(first["hits_settled"], 69);
     assert_eq!(first["final_actor_states"][0]["hp"], 20223);
     let request = scenario(2);
     let report = run(&request);
     let actor = &report["final_actor_states"][0];
     // The second cinematic preserves the third retained mark: one Bless,
     // two missiles and one 5%-max-HP heal, followed by current-HP costs.
-    assert_eq!(report["hits_settled"], 194 + 3);
+    assert_eq!(report["hits_settled"], 141);
     assert_eq!(report["relative_duration_us"], 120_000_000);
     assert_eq!(report["pending_events"], 0);
     assert_eq!(actor["hp"], 19352);
-    assert_eq!(actor["energy"], 23);
-    assert_eq!(actor["granted_energy"], 320);
+    assert_eq!(actor["energy"], 22);
+    assert_eq!(actor["granted_energy"], 316);
     assert_eq!(actor["spent_energy"], 240);
-    assert_eq!(actor["overflow_energy"], 57);
-    assert_eq!(actor["charge_remainder"], json!("1/125"));
+    assert_eq!(actor["overflow_energy"], 54);
+    assert_eq!(actor["charge_remainder"], json!("1/2"));
     assert_eq!(actor["energy_conserved"], true);
     assert_eq!(
         actor["cycle"],
-        json!({"initial":0,"current":100,"capacity":100,"granted":534,"spent":0,"overflow":434,"carry":"51/125","conserved":true})
+        json!({"initial":0,"current":100,"capacity":100,"granted":422,"spent":0,"overflow":322,"carry":"4/5","conserved":true})
     );
     let hits = report["hit_receipts"].as_array().unwrap();
     let coefficient = hits
@@ -89,11 +97,11 @@ fn two_cycles_keep_hp_words_energy_cycle_carry_and_real_field_clocks() {
         })
         .unwrap();
     // Additional .514 + 2*.257 ATK from the retained Bless and its missiles.
-    assert_eq!(coefficient, ExactFraction::new(73609 + 514, 500).unwrap());
+    assert_eq!(coefficient, ExactFraction::new(124_166, 1000).unwrap());
     // Controlled ATK1000+B4 200, half DEF, no bonuses or sampled crit.
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
-        json!("444738/5")
+        json!("372498/5")
     );
     let blessings = hits
         .iter()

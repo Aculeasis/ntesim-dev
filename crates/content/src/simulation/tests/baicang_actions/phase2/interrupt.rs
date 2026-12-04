@@ -78,10 +78,10 @@ fn an_emitted_skill_actor_survives_interrupt_and_keeps_its_full_cooldown() {
 #[test]
 fn derived_skill_partial_emissions_keep_one_word_and_the_single_committed_explosion() {
     for (time, hits, removed, granted, numerator, denominator, hp) in [
-        (600_000, 0, 8, 0, 0, 1, 10000),
-        (716_575, 4, 4, 3, 87, 250, 9700),
-        (716_581, 6, 2, 5, 11, 500, 9700),
-        (716_683, 8, 0, 6, 87, 125, 9700),
+        (600_000, 0, 4, 0, 0, 1, 10000),
+        (716_575, 2, 2, 1, 337, 500, 9700),
+        (716_581, 3, 1, 2, 511, 1000, 9700),
+        (716_683, 4, 0, 3, 87, 250, 9700),
     ] {
         let mut req = scenario(time);
         req.actions.clear();
@@ -168,10 +168,10 @@ fn normal_train_interrupt_preserves_connected_input_and_cancels_only_future_slot
         normal(3_300_000),
     ];
     let report = run(&req);
-    assert_eq!(report["hits_settled"], 6);
+    assert_eq!(report["hits_settled"], 4);
     assert_eq!(
         report["interrupt_receipts"][0]["cancelled_hit_deliveries"],
-        4
+        2
     );
     assert_eq!(report["final_actor_states"][0]["hp"], 9700);
 }

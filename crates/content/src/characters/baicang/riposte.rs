@@ -53,7 +53,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         1_141_373
     };
     super::timing::primary(ctx, 166_667, recovery)?;
-    ctx.scope_primary_aoe(PACKET_ID)?;
+    ctx.scope_primary_capped_aoe_group(PACKET_ID, super::timing::MELEE_TARGET_CAP)?;
 
     let state = ctx.actor.character.baicang_mut()?;
     state.riposte_ready = false;
@@ -61,7 +61,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     state.normal_started_us = None;
 
     if super::words::accepted(ctx.request) {
-        super::words::generate_word(ctx, super::awakenings::WordType::Bless, 0)?;
+        super::words::generate_word(ctx, super::awakenings::WordType::Bless, ctx.target_index)?;
     }
 
     Ok(true)

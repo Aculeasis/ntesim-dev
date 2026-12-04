@@ -61,6 +61,8 @@ fn fadia_autonomous_three_assists_need_no_authored_actions_and_keep_fractional_l
     for hit in report["hit_receipts"].as_array().unwrap() {
         assert!(hit["command_index"].is_null());
         assert_eq!(hit["ability_id"], "GA_Cang_WorldPas_Fadia");
+        let event = &events[hit["autonomous_event_index"].as_u64().unwrap() as usize];
+        assert_eq!(hit["time_us"], event["time_us"].as_u64().unwrap() + 633_912);
         assert_eq!(
             support::hit_metadata(&report, hit)["action"]["input_role"],
             "other"

@@ -2,7 +2,7 @@ use super::*;
 
 fn chain(req: &mut GameScenarioRequest, start: u64) {
     let mut time = start;
-    for recovery in [923724, 840277, 1218687, 1706341, 820279] {
+    for recovery in [923724, 840277, 1218687, 1587541, 820279] {
         req.actions.push(normal(time));
         time += recovery;
     }
@@ -20,18 +20,18 @@ fn cycle_is_per_owner_packet_and_carries_exactly_through_caps() {
             target.target_index = index;
             req.targets.push(target);
         }
-        for index in 0..3 {
-            chain(&mut req, index * 5509308);
+        for index in 0..4 {
+            chain(&mut req, index * 5390508);
         }
         let report = run(&req);
         let actor = &report["final_actor_states"][0];
         assert_eq!(
             actor["cycle"],
-            json!({"initial":0,"current":100,"capacity":100,"granted":112,"spent":0,"overflow":12,"carry":"29/250","conserved":true})
+            json!({"initial":0,"current":100,"capacity":100,"granted":117,"spent":0,"overflow":17,"carry":"3/5","conserved":true})
         );
-        // Each chain has 37.372 Cycle and 22.372 Ultimate, regardless of recipients.
-        assert_eq!(actor["granted_energy"], 67);
-        assert_eq!(actor["charge_remainder"], json!("29/250"));
+        // Each chain has 29.4 Cycle and 17.6 Ultimate, regardless of recipients.
+        assert_eq!(actor["granted_energy"], 70);
+        assert_eq!(actor["charge_remainder"], json!("2/5"));
     }
 }
 
@@ -51,11 +51,11 @@ fn cycle_gain_efficiency_is_independent_and_a_dead_primary_does_not_lose_the_gro
     chain(&mut req, 0);
     let report = run(&req);
     let actor = &report["final_actor_states"][0];
-    assert_eq!(actor["cycle"]["current"], 56);
-    assert_eq!(actor["cycle"]["carry"], json!("29/500"));
-    assert_eq!(actor["granted_energy"], 22);
-    assert_eq!(actor["charge_remainder"], json!("93/250"));
-    assert_eq!(report["hits_settled"], 11);
+    assert_eq!(actor["cycle"]["current"], 44);
+    assert_eq!(actor["cycle"]["carry"], json!("1/10"));
+    assert_eq!(actor["granted_energy"], 17);
+    assert_eq!(actor["charge_remainder"], json!("3/5"));
+    assert_eq!(report["hits_settled"], 7);
 }
 
 #[test]
@@ -84,28 +84,28 @@ fn qualified_support_spends_gained_cycle_and_preserves_fractional_carry_on_retur
     ally.character_id = "character:1004".into();
     ally.initial_cycle = 37;
     req.actors.push(ally);
-    for index in 0..3 {
-        chain(&mut req, index * 5509308);
+    for index in 0..4 {
+        chain(&mut req, index * 5390508);
     }
     req.actions.extend([
         GameActionCommand::SwitchActor {
-            timestamp_us: 17_000_000,
+            timestamp_us: 22_000_000,
             target_actor_index: 1,
             cooldown_us: 250000,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 20_000_000,
+            timestamp_us: 25_000_000,
             target_actor_index: 0,
             cooldown_us: 250000,
         },
-        normal(20_250_000),
+        normal(25_250_000),
     ]);
     let report = run(&req);
     let cycle = &report["final_actor_states"][0]["cycle"];
     assert_eq!(cycle["spent"], 100);
-    assert_eq!(cycle["current"], 3);
-    assert_eq!(cycle["overflow"], 12);
-    assert_eq!(cycle["carry"], json!("887/1000"));
+    assert_eq!(cycle["current"], 4);
+    assert_eq!(cycle["overflow"], 17);
+    assert_eq!(cycle["carry"], json!("371/1000"));
     assert_eq!(cycle["conserved"], true);
 }
 

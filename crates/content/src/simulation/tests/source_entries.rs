@@ -84,3 +84,62 @@ fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
     );
     super::assert_native_replay(&implicit);
 }
+
+#[test]
+fn source_off_field_baicang_assists_low_hp_fadia_before_any_cast() {
+    let result = run("options duration=3 crit=fixed;
+        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
+        target hp=1000000 def=0 resist%=0; active fadia;
+        wait(2);");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(
+        result.report.hit_receipts[0].damage_effect_id,
+        "GE_Player_Cang_Fadia_Damage"
+    );
+    assert_eq!(result.report.hit_receipts[0].time_us, 633_912);
+    assert!(result.report.final_actor_states[1].hp > 1000);
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_baicang_support_word_refreshes_existing_scorch() {
+    let result = run("options duration=19 crit=fixed;
+        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=1000000 def=0 resist%=0; active lacrimosa;
+        baicang swap; wait_until(18);");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let traces = &result.report.trace;
+    assert_eq!(
+        traces
+            .iter()
+            .filter(|event| event.event_kind == "baicang_scorch_refresh")
+            .count(),
+        1
+    );
+    assert!(result.report.hit_receipts.iter().any(|hit| {
+        hit.damage_effect_id == "ntesim.reaction.scorch" && hit.time_us > 15_000_000
+    }));
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
+    let result = run("options duration=9 crit=fixed;
+        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000 start_energy=120;
+        target hp=10000 max_hp=100000 def=0 resist%=0;
+        target hp=1000000 def=0 resist%=0;
+        incoming baicang at=3 damage=1200;
+        incoming baicang at=4 damage=500;
+        active baicang; baicang burst; wait_until(8);");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert!(
+        result.report.hit_receipts.iter().any(|hit| {
+            hit.damage_effect_id == "ntesim.baicang.execute" && hit.target_index == 0
+        })
+    );
+    assert_eq!(result.report.incoming_damage_receipts[0].hp_after, 1);
+    assert_eq!(result.report.incoming_damage_receipts[1].actual_hp_loss, 0);
+    super::assert_native_replay(&result);
+}

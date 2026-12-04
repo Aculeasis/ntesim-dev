@@ -9,6 +9,10 @@ pub(crate) const TIMING_ID: HypothesisId = HypothesisId::ActionsCallerTimingV1;
 /// including when they begin off field.
 pub(super) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
     let models: &[HypothesisId] = match character {
+        "character:1023" => &[
+            crate::characters::baicang::scorch::HYPOTHESIS_ID,
+            crate::characters::baicang::fadia_assist::HYPOTHESIS_ID,
+        ],
         "character:1033" => &[crate::characters::adler::righteous_heart::HYPOTHESIS_ID],
         "character:1055" => &[crate::characters::jiuyuan::pact::HYPOTHESIS_ID],
         "character:1070" => &[
@@ -217,6 +221,10 @@ fn assumptions(character: &str, kind: &str) -> BTreeMap<String, String> {
             (
                 crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID,
                 crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.description(),
+            ),
+            (
+                crate::characters::baicang::skill::EXECUTE_HYPOTHESIS_ID,
+                crate::characters::baicang::skill::EXECUTE_HYPOTHESIS_ID.description(),
             ),
         ],
         _ => &[],

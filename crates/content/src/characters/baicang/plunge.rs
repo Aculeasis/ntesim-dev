@@ -72,7 +72,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             .checked_add(198_548)
             .ok_or("plunge recovery overflow")?,
     )?;
-    ctx.scope_primary_aoe(PACKET_ID)?;
+    ctx.scope_primary_capped_aoe_group(PACKET_ID, super::timing::MELEE_TARGET_CAP)?;
 
     let state = ctx.actor.character.baicang_mut()?;
     state.riposte_ready = false;

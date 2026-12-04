@@ -676,14 +676,10 @@ fn baicang_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Cang_Melee4_Damage", 251, 2),
                 ("GE_Player_Cang_Melee4_Damage", 251, 2),
                 ("GE_Player_Cang_Melee4_Damage", 251, 2),
-                ("GE_Player_Cang_Melee4_Damage", 251, 2),
-                ("GE_Player_Cang_Melee4_Damage", 251, 2),
-                ("GE_Player_Cang_Melee4_Damage", 251, 2),
-                ("GE_Player_Cang_Melee4_Damage", 251, 2),
                 ("GE_Player_Cang_Melee5_Damage", 863, 2),
                 ("GE_Player_Cang_Melee1_Damage", 475, 2),
             ],
-            5183,
+            4179,
             2,
         ),
         (
@@ -696,14 +692,10 @@ fn baicang_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Cang_Melee4_Damage", 215, 1),
                 ("GE_Player_Cang_Melee4_Damage", 215, 1),
                 ("GE_Player_Cang_Melee4_Damage", 215, 1),
-                ("GE_Player_Cang_Melee4_Damage", 215, 1),
-                ("GE_Player_Cang_Melee4_Damage", 215, 1),
-                ("GE_Player_Cang_Melee4_Damage", 215, 1),
-                ("GE_Player_Cang_Melee4_Damage", 215, 1),
                 ("GE_Player_Cang_Melee5_Damage", 1479, 2),
                 ("GE_Player_Cang_Melee1_Damage", 407, 1),
             ],
-            8881,
+            7161,
             2,
         ),
         (
@@ -716,14 +708,10 @@ fn baicang_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Cang_Melee4_Damage", 2883, 10),
                 ("GE_Player_Cang_Melee4_Damage", 2883, 10),
                 ("GE_Player_Cang_Melee4_Damage", 2883, 10),
-                ("GE_Player_Cang_Melee4_Damage", 2883, 10),
-                ("GE_Player_Cang_Melee4_Damage", 2883, 10),
-                ("GE_Player_Cang_Melee4_Damage", 2883, 10),
-                ("GE_Player_Cang_Melee4_Damage", 2883, 10),
                 ("GE_Player_Cang_Melee5_Damage", 49507, 50),
                 ("GE_Player_Cang_Melee1_Damage", 27249, 50),
             ],
-            287867,
+            230207,
             50,
         ),
     ] {
@@ -748,7 +736,7 @@ fn baicang_normal_chain_damage_multiplicity_loop_and_resonance() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 12);
+        assert_eq!(report["hits_settled"], 8);
         for (hit, (packet, num, den)) in report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -831,7 +819,7 @@ fn baicang_normal_chain_reset_and_noop_boundaries() {
 }
 
 #[test]
-fn baicang_normal_chain_strict_hypothesis_and_off_field_seven_hit_delivery() {
+fn baicang_normal_chain_strict_hypothesis_and_off_field_fourth_normal_delivery() {
     let mut req = request();
     req.model_assumptions
         .remove(crate::characters::packet_semantics::BAICANG_DOT_PACKET_HYPOTHESIS_ID.as_str());
@@ -880,7 +868,7 @@ fn baicang_normal_chain_strict_hypothesis_and_off_field_seven_hit_delivery() {
     assert_eq!(pending["hits_settled"], 3);
     req.relative_duration_us = 3100;
     let settled = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(settled["hits_settled"], 10);
+    assert_eq!(settled["hits_settled"], 6);
 }
 
 mod continuation;

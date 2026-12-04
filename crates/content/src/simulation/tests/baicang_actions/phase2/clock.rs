@@ -55,26 +55,23 @@ fn times(report: &serde_json::Value, effect: &str) -> Vec<u64> {
 }
 
 #[test]
-fn causal_normal_chain_retains_all_seven_slots_and_the_full_recovery_boundary() {
+fn causal_normal_chain_uses_three_fourth_normal_hits_at_the_full_recovery_boundary() {
     let mut req = scenario();
-    req.actions = [0, 923_724, 1_764_001, 2_982_688, 4_689_029, 5_509_308]
+    req.actions = [0, 923_724, 1_764_001, 2_982_688, 4_570_229, 5_390_508]
         .into_iter()
         .map(normal)
         .collect();
     let report = run(&req);
-    assert_eq!(report["hits_settled"], 12);
+    assert_eq!(report["hits_settled"], 8);
     assert_eq!(
         times(&report, "GE_Player_Cang_Melee4_Damage"),
-        [
-            133_698, 249_436, 365_174, 480_912, 596_650, 712_388, 828_126
-        ]
-        .map(|t| t + 2_982_688)
+        [133_698, 446_231, 709_326].map(|t| t + 2_982_688)
     );
-    req.actions[5] = normal(5_509_307);
+    req.actions[5] = normal(5_390_507);
     let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         early["rejected_action"]["reason"],
-        json!({"kind":"recovery","until_us":5_509_308})
+        json!({"kind":"recovery","until_us":5_390_508})
     );
 }
 

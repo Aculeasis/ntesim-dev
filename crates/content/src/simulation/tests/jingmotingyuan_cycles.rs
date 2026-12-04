@@ -71,7 +71,7 @@ const CHAIN: [(&str, u64, u64); 5] = [
     ("GE_Player_Cang_Melee2_Damage", 423, 1_123_478),
     ("GE_Player_Cang_Melee3_Damage", 1190, 1_930_256),
     ("GE_Player_Cang_Melee4_Damage", 251, 3_116_386),
-    ("GE_Player_Cang_Melee5_Damage", 863, 5_053_095),
+    ("GE_Player_Cang_Melee5_Damage", 863, 4_934_295),
 ];
 const MINT_CYCLE: [&str; 8] = [
     "GE_Player_Mint_Melee1_Damage_New",
@@ -87,7 +87,7 @@ const BAICANG_NATIVE_PACKETS: [(&str, u32); 5] = [
     ("GE_Player_Cang_Melee1_Damage", 3),
     ("GE_Player_Cang_Melee2_Damage", 2),
     ("GE_Player_Cang_Melee3_Damage", 2),
-    ("GE_Player_Cang_Melee4_Damage", 14),
+    ("GE_Player_Cang_Melee4_Damage", 6),
     ("GE_Player_Cang_Melee5_Damage", 2),
 ];
 
@@ -142,10 +142,9 @@ fn assert_arc_trains(report: &Value, tier: u32) {
 }
 
 fn assert_continuing_chain_cycles(report: &Value, tier: u32) {
-    // The native five-stage chain repeats identically in both cycles; the
-    // The31s step follows the completed chain wrap; re-entry adds no input.
+    // Both cycles use the same five-stage chain. The 31s step wraps to Normal 1.
     let cang = actor_hits(report, 0, "GE_Player_Cang_Melee");
-    assert_eq!(cang.len(), 23, "two chains plus the31s step");
+    assert_eq!(cang.len(), 15, "two chains plus the 31s step");
     for cycle in 0..2u64 {
         let offset = cycle * 25_000_000;
         let mut hits = cang.iter().filter(|hit| {
@@ -157,11 +156,15 @@ fn assert_continuing_chain_cycles(report: &Value, tier: u32) {
             }
         });
         for (fx, damage, delay) in CHAIN {
-            let repeat = if fx.ends_with("Melee4_Damage") { 7 } else { 1 };
-            for slot in 0..repeat {
+            let offsets: &[u64] = if fx.ends_with("Melee4_Damage") {
+                &[0, 312_533, 575_628]
+            } else {
+                &[0]
+            };
+            for hit_offset in offsets {
                 let hit = hits.next().expect("chain packet present");
                 assert_eq!(hit["damage_effect_id"], fx, "tier {tier} cycle {cycle}");
-                assert_eq!(hit["time_us"], delay + offset + slot * 115_738);
+                assert_eq!(hit["time_us"], delay + offset + hit_offset);
                 assert_eq!(
                     hit["non_crit_damage"],
                     serde_json::to_value(
@@ -176,8 +179,8 @@ fn assert_continuing_chain_cycles(report: &Value, tier: u32) {
         }
         assert!(hits.next().is_none());
     }
-    assert_eq!(cang[22]["time_us"], 31_184_377);
-    assert_eq!(cang[22]["damage_effect_id"], "GE_Player_Cang_Melee1_Damage");
+    assert_eq!(cang[14]["time_us"], 31_184_377);
+    assert_eq!(cang[14]["damage_effect_id"], "GE_Player_Cang_Melee1_Damage");
     // The off-field peer keeps its own identical cycles in both windows.
     let mint = actor_hits(report, 1, "GE_Player_Mint_Melee");
     assert_eq!(mint.len(), 16, "tier {tier}");
@@ -185,7 +188,7 @@ fn assert_continuing_chain_cycles(report: &Value, tier: u32) {
         assert_eq!(first["damage_effect_id"], second["damage_effect_id"]);
         assert_eq!(
             second["time_us"].as_u64().unwrap() - first["time_us"].as_u64().unwrap(),
-            44_490_692
+            44_609_492
         );
         assert_eq!(first["non_crit_damage"], second["non_crit_damage"]);
     }

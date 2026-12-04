@@ -10,10 +10,10 @@ fn baicang_zero_start_normal_skill_burst_and_continuation_rotation() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 76);
+    assert_eq!(report["hits_settled"], 66);
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
-        json!("32772/1")
+        json!("33959/1")
     );
     assert_baicang_rotation_damage(&report);
     assert_baicang_rotation_energy(&req, &report);
@@ -34,7 +34,7 @@ fn baicang_zero_start_rotation_request() -> GameScenarioRequest {
     assert_eq!(req.actors.len(), 3);
     req.targets[0].hp_max = 10_000_000;
     req.targets[0].hp_current = 10_000_000;
-    req.relative_duration_us = 60_000_000;
+    req.relative_duration_us = 70_000_000;
     req.model_assumptions.insert(
         crate::simulation::energy::BAICANG_HIT_ENERGY_HYPOTHESIS_ID.into(),
         crate::simulation::energy::BAICANG_HIT_ENERGY_HYPOTHESIS_ID
@@ -49,18 +49,18 @@ fn baicang_zero_start_rotation_request() -> GameScenarioRequest {
 fn baicang_zero_start_rotation_actions() -> Vec<GameActionCommand> {
     let mut actions = Vec::new();
     let mut now = 0_u64;
-    for chain in 0..5 {
+    for chain in 0..7 {
         push_baicang_normal_chain(&mut actions, &mut now);
         if chain < 3 {
             push_baicang_skill(&mut actions, &mut now);
         }
     }
-    assert_eq!(now, 41_600_000);
+    assert_eq!(now, 49_600_000);
     push_baicang_burst(&mut actions, now);
     now += 14_000_000; // Burst recovery and its 12s modeled domain interval.
-    assert_eq!(now, 55_600_000);
+    assert_eq!(now, 63_600_000);
     push_baicang_normal_chain(&mut actions, &mut now);
-    assert_eq!(now, 59_600_000);
+    assert_eq!(now, 67_600_000);
     actions
 }
 
@@ -122,7 +122,7 @@ fn assert_baicang_rotation_damage(report: &serde_json::Value) {
 
 fn assert_baicang_normal_packet_damage(hits: &[serde_json::Value]) {
     // Independent level-8, A0, 1000 ATK, 0 RES, half-DEF packet oracle.
-    // Each Normal chain contributes 4033.5 across the eleven stage packets.
+    // Each Normal chain contributes 3173.5 across seven packets.
     let normal_packet_damage = [
         ("GE_Player_Cang_Melee1_Damage", 407, 1),
         ("GE_Player_Cang_Melee2_Damage", 725, 2),
@@ -136,9 +136,9 @@ fn assert_baicang_normal_packet_damage(hits: &[serde_json::Value]) {
             .filter(|hit| hit["damage_effect_id"] == effect)
             .collect::<Vec<_>>();
         let expected_count = if effect == "GE_Player_Cang_Melee4_Damage" {
-            42
+            24
         } else {
-            6
+            8
         };
         assert_eq!(matching.len(), expected_count, "{effect}");
         for hit in matching {
@@ -179,7 +179,7 @@ fn assert_baicang_burst_packet_damage(hits: &[serde_json::Value]) {
             .map(|hit| hit["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
         vec![
-            41_600_100, 46_454_959, 48_454_959, 50_454_959, 52_454_959, 54_454_959, 56_454_959
+            49_600_100, 54_454_959, 56_454_959, 58_454_959, 60_454_959, 62_454_959, 64_454_959
         ]
     );
     for tick in &burst_hits[1..] {
@@ -188,14 +188,14 @@ fn assert_baicang_burst_packet_damage(hits: &[serde_json::Value]) {
 }
 
 fn assert_baicang_rotation_energy(req: &GameScenarioRequest, report: &serde_json::Value) {
-    // Six Normal chains and three Skills generate 144.432 base charge.
+    // Eight Normal chains and three Skills generate 151 base charge.
     // The source gets 1x and both allies get 3/5 under the owner hypothesis.
     let trace = report["trace"].as_array().unwrap();
     let hit_grants = trace
         .iter()
         .filter(|event| event["energy_fanout"]["source"] == "baicang_hit")
         .collect::<Vec<_>>();
-    assert_eq!(hit_grants.len(), 69);
+    assert_eq!(hit_grants.len(), 59);
     let expected_charge_milli = baicang_expected_rotation_charge_milli();
     for recipient in 0..req.actors.len() {
         assert_baicang_recipient_energy(
@@ -210,11 +210,9 @@ fn assert_baicang_rotation_energy(req: &GameScenarioRequest, report: &serde_json
 }
 
 fn baicang_expected_rotation_charge_milli() -> Vec<u64> {
-    let normal_charge_milli = [
-        2257_u64, 2009, 5656, 1193, 1193, 1193, 1193, 1193, 1193, 1193, 4099,
-    ];
+    let normal_charge_milli = [2257_u64, 2009, 5656, 1193, 1193, 1193, 4099];
     let mut expected_charge_milli = Vec::new();
-    for chain in 0..5 {
+    for chain in 0..7 {
         expected_charge_milli.extend(normal_charge_milli);
         if chain < 3 {
             expected_charge_milli.push(3400);
@@ -276,7 +274,7 @@ fn assert_baicang_recipient_energy(
 }
 
 fn apply_baicang_burst_spend(recipient: usize, packet_index: usize, energy: &mut u64) {
-    if recipient == 0 && packet_index == 58 {
+    if recipient == 0 && packet_index == 52 {
         assert_eq!(*energy, 120);
         *energy -= 120;
     }
@@ -315,17 +313,17 @@ fn assert_baicang_final_recipient_energy(
     assert_eq!(state["energy"], energy);
     assert_eq!(state["spent_energy"], if recipient == 0 { 120 } else { 0 });
     if recipient == 0 {
-        assert_eq!(generated, 144);
-        assert_eq!(overflow, 2);
-        assert_eq!(energy, 22);
-        assert_eq!(cumulative_milli % denominator, 432);
-        assert_eq!(state["charge_remainder"], json!("54/125"));
+        assert_eq!(generated, 151);
+        assert_eq!(overflow, 13);
+        assert_eq!(energy, 18);
+        assert_eq!(cumulative_milli % denominator, 0);
+        assert!(state["charge_remainder"].is_null());
     } else {
-        assert_eq!(generated, 86);
+        assert_eq!(generated, 90);
         assert_eq!(overflow, 0);
-        assert_eq!(energy, 86);
-        assert_eq!(cumulative_milli % denominator, 3296);
-        assert_eq!(state["charge_remainder"], json!("412/625"));
+        assert_eq!(energy, 90);
+        assert_eq!(cumulative_milli % denominator, 3000);
+        assert_eq!(state["charge_remainder"], json!("3/5"));
     }
 }
 
@@ -337,7 +335,7 @@ fn assert_baicang_burst_energy_cost(trace: &[serde_json::Value]) {
         .collect::<Vec<_>>();
     assert_eq!(cost_events.len(), 1);
     let cost_event = cost_events[0];
-    assert_eq!(cost_event["time_us"], 41_600_000);
+    assert_eq!(cost_event["time_us"], 49_600_000);
     let cost = &cost_event["energy_change"];
     assert_eq!(cost["recipient_actor_index"], 0);
     assert_eq!(cost["energy_before"], 120);
