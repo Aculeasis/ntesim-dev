@@ -66,12 +66,10 @@ bindings; native action clocks remain modeled.
 
 ### Chaos successful-finish profile
 
-`weapons.gold_wool_chaos_realfinish_v1` selects the callback distinction in
-the [Chaos handoff](../../characters/chaos/action-damage.md#complete-implementation-handoff)
-when that owner's ordinary clock is accepted. Redirect Skill grants at its
-successful full recovery; Burst still grants at accepted commit. Other owners
-and independent caller-timed owner fixtures keep `weapons.gold_wool_v1` admission
-timing. This is a selected callback model, not an observed native dispatch.
+`weapons.gold_wool_chaos_realfinish_v1` grants the buff at successful Doubtmark
+recovery or Retribution commit with the [Chaos clock](../../characters/chaos/action-damage.md#linked-equipment).
+Other owners and caller-timed fixtures use the `weapons.gold_wool_v1` admission
+timing. The native callback delivery has not been measured.
 
 The completion callback follows the montage's reached positive-hit pauses,
 including an inherited pause. Interruption, field exit, replacement or source

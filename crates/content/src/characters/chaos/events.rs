@@ -96,7 +96,12 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 .remove(&key);
             Ok(())
         }
-        Event::Warrant { owner, all, .. } => super::warrant::apply(ctx, owner, all),
+        Event::Warrant {
+            owner,
+            command,
+            all,
+            ..
+        } => super::warrant::apply(ctx, owner, command, all),
         Event::EnterForm {
             owner, generation, ..
         } => super::form::enter(ctx, owner, generation),

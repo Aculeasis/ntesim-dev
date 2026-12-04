@@ -92,7 +92,7 @@ fn chaos_a4_excludes_dead_and_marked_candidates_and_does_not_refresh_sole_existi
 }
 
 #[test]
-fn chaos_a4_observes_teammate_kills_while_source_is_off_field() {
+fn chaos_a4_does_not_transfer_on_a_teammate_kill() {
     let mut req = request(3);
     req.targets[0].hp_current = 2500;
     let mut ally = req.actors[0].clone();
@@ -123,9 +123,9 @@ fn chaos_a4_observes_teammate_kills_while_source_is_off_field() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(transfers(&report).len(), 1);
+    assert!(transfers(&report).is_empty());
     assert!(mark(&report, 0).is_none());
-    assert_eq!(mark(&report, 2).unwrap()["expires_at_us"], 17_000_100);
+    assert!(mark(&report, 2).is_none());
     assert_eq!(
         report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]["current"],
         json!("100/1")
@@ -148,7 +148,9 @@ fn chaos_a4_observes_teammate_kills_while_source_is_off_field() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
-    assert_eq!(mark(&report, 2).unwrap()["expires_at_us"], 18_000_100);
+    assert!(mark(&report, 0).is_none());
+    assert!(mark(&report, 2).is_none());
+    assert!(transfers(&report).is_empty());
 }
 
 #[test]
@@ -188,7 +190,7 @@ fn chaos_transferred_warrant_retains_source_r6_resistance_modifier() {
 }
 
 #[test]
-fn chaos_warrant_observes_party_reaction_kill_before_shared_target_cleanup() {
+fn chaos_a4_does_not_transfer_on_an_allied_reaction_kill() {
     let mut req = request(3);
     for (slot, character, cycle) in [(1, "character:1033", 100), (2, "character:1004", 0)] {
         let mut ally = req.actors[0].clone();
@@ -218,8 +220,8 @@ fn chaos_warrant_observes_party_reaction_kill_before_shared_target_cleanup() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(transfers(&report).len(), 1);
-    assert_eq!(transfers(&report)[0]["time_us"], 3_990_000);
-    assert_eq!(mark(&report, 2).unwrap()["expires_at_us"], 18_990_000);
+    assert_eq!(report["final_target_states"][0]["hp_current"], 0);
+    assert!(transfers(&report).is_empty());
+    assert!(mark(&report, 2).is_none());
     assert!(mark(&report, 0).is_none());
 }

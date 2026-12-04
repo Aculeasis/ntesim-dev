@@ -90,6 +90,18 @@ fn chaos_primary_form_has_sixty_world_ticks_and_final_endpoint_precedes_form_cle
 fn chaos_transformed_chain_swaps_stage2_rows_and_preserves_all_four_resource_channels() {
     for targets in [1, 3] {
         let mut req = request(targets);
+        let full_gauge = Ratio {
+            numerator: 1_000,
+            denominator: 1,
+        };
+        for target in &mut req.targets {
+            target.break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+                capacity: full_gauge,
+                current_gauge: full_gauge,
+                broken_duration_us: 1_000_000,
+                discord_fraction: None,
+            });
+        }
         let mut time = 6_000_000;
         for recovery in [518_862, 1_174_976, 545_853, 2_018_381, 1_090_035] {
             req.actions.push(normal(time));
@@ -120,6 +132,10 @@ fn chaos_transformed_chain_swaps_stage2_rows_and_preserves_all_four_resource_cha
         assert_eq!(actor["charge_remainder"], json!("101/500"));
         assert_eq!(actor["cycle"]["current"], 30);
         assert_eq!(actor["cycle"]["carry"], json!("299/1000"));
+        // Every target takes 4 × .239 + .545 from Burst and 3.600 from the chain.
+        for target in report["final_target_states"].as_array().unwrap() {
+            assert_eq!(target["break_state"]["gauge"], json!("994899/1000"));
+        }
         assert_eq!(crime(&report)["granted"], json!("2182/1"));
         assert_eq!(crime(&report)["overflow"], json!("1182/1"));
         assert_eq!(crime(&report)["conserved"], true);

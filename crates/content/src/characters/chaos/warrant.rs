@@ -46,19 +46,28 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn apply(ctx: &mut CallbackContext<'_>, owner: usize, all: bool) -> Result<(), String> {
+pub(crate) fn apply(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    command: usize,
+    all: bool,
+) -> Result<(), String> {
     if ctx.state.actors[owner].hp == 0 {
         return Ok(());
     }
-    let recipients: Vec<_> = ctx
-        .state
-        .targets
-        .iter()
-        .enumerate()
-        .filter(|(_, target)| target.hp_current > 0)
-        .take(if all { usize::MAX } else { 2 })
-        .map(|(index, _)| index)
-        .collect();
+    let aimed = ctx.request.aim_target(command);
+    let others = 0..ctx.state.targets.len();
+    let recipients: Vec<_> = if all {
+        others
+            .filter(|&index| ctx.state.targets[index].hp_current > 0)
+            .collect()
+    } else {
+        std::iter::once(aimed)
+            .chain(others.filter(|&index| index != aimed))
+            .filter(|&index| ctx.state.targets[index].hp_current > 0)
+            .take(2)
+            .collect()
+    };
     for target_index in &recipients {
         apply_one(ctx, owner, *target_index)?;
     }
@@ -133,22 +142,14 @@ pub(crate) fn on_party_defeat(
                 "chaos.warrant",
             )
         };
-    let owners: Vec<_> = ctx
-        .request
-        .actors
-        .iter()
-        .enumerate()
-        .filter(|(owner, config)| {
-            config.character_id == "character:1071"
-                && config.awakening.has_effect(4)
-                && marked(*owner, target, &ctx.state.buffs)
-        })
-        .map(|(owner, _)| owner)
-        .collect();
-    if !owners.is_empty() && !transfer_accepted(ctx.request) {
-        return Err("Chaos marked party kill with A4 requires warrant_transfer_v1".into());
-    }
-    for owner in owners {
+    let config = &ctx.request.actors[killer];
+    if config.character_id == "character:1071"
+        && config.awakening.has_effect(4)
+        && marked(killer, target, &ctx.state.buffs)
+    {
+        if !transfer_accepted(ctx.request) {
+            return Err("Chaos marked kill with A4 requires warrant_transfer_v1".into());
+        }
         crate::runtime_api::record_hypothesis_id(
             ctx.request,
             &mut ctx.state.execution_model_assumptions,
@@ -162,11 +163,11 @@ pub(crate) fn on_party_defeat(
             .find(|(index, victim)| {
                 *index != target
                     && victim.hp_current > 0
-                    && !marked(owner, *index, &ctx.state.buffs)
+                    && !marked(killer, *index, &ctx.state.buffs)
             })
             .map(|(index, _)| index);
         if let Some(next) = next {
-            apply_one(ctx, owner, next)?;
+            apply_one(ctx, killer, next)?;
         }
         ctx.trace.push(crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
@@ -174,7 +175,7 @@ pub(crate) fn on_party_defeat(
             event_kind: "chaos_warrant_transfer".into(),
             active_actor: ctx.state.active_actor_index,
             hit_index: None,
-            from_actor: Some(owner),
+            from_actor: Some(killer),
             to_actor: Some(killer),
             energy_change: None,
             energy_fanout: None,
@@ -186,7 +187,7 @@ pub(crate) fn on_party_defeat(
         });
     }
     // Every source's mark ends with its recipient, including A0 and no-candidate cases.
-    // Removal after all source decisions makes repeated death callbacks harmless.
+    // Removal after the transfer decision makes repeated death callbacks harmless.
     ctx.state
         .buffs
         .remove_target_buff("chaos.warrant", "character:1071", &target.to_string());

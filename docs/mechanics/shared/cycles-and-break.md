@@ -53,7 +53,7 @@ existing enhanced generations survive source exit/death. Charge reads that
 same extended half-open lifetime, while fixed-critical packet overrides keep
 precedence over the target bonus. A5s baseline admits2/4s pistils; an enhanced
 generation admits all2/4/6/8/10s emissions, totaling50 energy at efficiency1.
-Chaos's [B2 Remora-end consumer](../characters/chaos/action-damage.md#executable-b2-remora-end) now retains the shared last-application time and source generation, one living recipient and a separate duration final factor. Refresh has no premature explosion; target/source death cancels the owner listener.
+Chaos's [Justice in Time](../characters/chaos/action-damage.md#justice-in-time-breakthrough-2) uses the time since the latest Remora application to scale one packet against the status recipient. Refresh restarts the timer. Target or source death cancels the follow-up.
 
 **Consistency checks:** a single level80, CI0 bud against DEF1080/attacker80/Anima RES.20 gives **9000*.5*.8=3600 per explosion**,18000 over five emissions for one dummy,36000 for two. Two dummies do not create ten emissions or two Charge grants per emission. Under concurrent CI0 Hexed, each3600 packet adds720 on the Hexed target only. Three buds have15 total emissions; replacing the oldest after its first emission discards only its four future emissions. This discriminates source cap, target enumeration, target-specific status and pending-effect replacement.
 

@@ -128,6 +128,30 @@ fn chaos_skill_marker_marks_two_recipients_before_bites_and_uses_independent_coo
 }
 
 #[test]
+fn chaos_skill_prioritizes_the_authored_aim_target_for_warrant() {
+    let mut req = request(3);
+    req.aim_targets.insert(0, 2);
+    req.actions = vec![skill(0)];
+    let report = run(&req);
+    assert_eq!(report["execution_completed"], true);
+    let marker = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|event| event["event_kind"] == "chaos_skill_warrant")
+        .unwrap();
+    assert_eq!(marker["data"]["recipients"], json!([2, 0]));
+    let hits = report["hit_receipts"].as_array().unwrap();
+    for (target, damage) in [(0, "2145/4"), (1, "825/2"), (2, "2145/4")] {
+        let hit = hits
+            .iter()
+            .find(|hit| hit["target_index"] == target)
+            .unwrap();
+        assert_eq!(hit["non_crit_damage"], damage);
+    }
+}
+
+#[test]
 fn chaos_warrant_expires_from_marker_and_a5_counts_living_marks_instead_of_declared_dummies() {
     for (start, expected) in [(15_069_159, json!("1183/10")), (15_069_160, json!("91/1"))] {
         let mut req = request(3);
