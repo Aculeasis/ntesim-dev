@@ -32,6 +32,7 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
                 "State.Damage",
                 "State.Damage.TriggerParry",
                 "State.Damage.Skill",
+                FOLLOW_UP_DAMAGE_TAG,
                 "Ability.Player.Nanally.XieTongDamage",
             ][..],
             crate::characters::zankou::forms::MODEL,
@@ -41,6 +42,7 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
                 &[
                     "State.Damage",
                     "State.Damage.UltraSkill",
+                    FOLLOW_UP_DAMAGE_TAG,
                     "Ability.Player.Nanally.XieTongDamage",
                     "Ability.Player.Zankou.UltraSkill",
                     "Ability.Player.Zankou.MagicUltra",
@@ -63,12 +65,21 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
             &[
                 "State.Damage",
                 "State.Damage.Melee",
+                FOLLOW_UP_DAMAGE_TAG,
                 "Ability.Player.Nanally.XieTongDamage",
             ][..],
             crate::characters::zankou::forms::MODEL,
         ),
-        "GE_Player_Zankou_DotDamage" | "GE_Player_Zankou_DotUltraDamage" => (
+        "GE_Player_Zankou_DotDamage" => (
             &["State.Damage", "State.Damage.Dot", "State.Damage.Melee"][..],
+            ZANKOU_DOT_PACKET_HYPOTHESIS_ID,
+        ),
+        "GE_Player_Zankou_DotUltraDamage" => (
+            &[
+                "State.Damage",
+                "State.Damage.Dot",
+                "State.Damage.UltraSkill",
+            ][..],
             ZANKOU_DOT_PACKET_HYPOTHESIS_ID,
         ),
         "GE_Player_Cang_UltraSkill_Damage" => (

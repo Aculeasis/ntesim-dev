@@ -324,6 +324,22 @@ fn exact_zankou_dot_packet_tags_and_fixed_crit_require_visible_interpretations()
     );
     assert!(packet.fixed_crit_rate_provenance.is_some());
     assert!(packet.semantic_provenance.is_some());
+
+    let ultra_native = ntesim_data::native_action_metadata::resolve_damage_effect(
+        "ntesim-current",
+        tables,
+        "GE_Player_Zankou_DotUltraDamage",
+    )
+    .unwrap();
+    let ultra_packet = resolve_packet_metadata(&ultra_native, &assumptions).unwrap();
+    assert_eq!(
+        ultra_packet.semantic_tags,
+        BTreeSet::from([
+            "State.Damage".into(),
+            "State.Damage.Dot".into(),
+            "State.Damage.UltraSkill".into(),
+        ])
+    );
 }
 
 #[test]

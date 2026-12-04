@@ -1122,7 +1122,7 @@ static HYPOTHESES: [Hypothesis; 472] = [
     },
     Hypothesis {
         id: "character.zankou.dot_packet_semantics_v1",
-        description: "Treat the exact Zankou GE_Player_Zankou_DotDamage and GE_Player_Zankou_DotUltraDamage packet rows as DoT damage sources carrying State.Damage, State.Damage.Dot, and State.Damage.Melee. This maps the researched serialized periodic-effect source tags; it does not model stack application, target spreading, or periodic scheduling.",
+        description: "Treat the exact Zankou GE_Player_Zankou_DotDamage packet row as a DoT damage source carrying State.Damage, State.Damage.Dot, and State.Damage.Melee, and GE_Player_Zankou_DotUltraDamage as a DoT damage source carrying State.Damage, State.Damage.Dot, and State.Damage.UltraSkill. This maps the researched serialized periodic-effect source tags; it does not model stack application, target spreading, or periodic scheduling.",
     },
     Hypothesis {
         id: "character.zankou.vile_ash_dot_scheduling_v1",

@@ -6,7 +6,7 @@ pub(super) struct Parameters {
     pub(super) a2_final_multiplier: ExactFraction,
     pub(super) a6_damage_per_dot_stack: ExactFraction,
     pub(super) a6_dot_stack_cap: u32,
-    pub(super) resonance_burst_ratio_add: ExactFraction,
+    pub(super) resonance_burst_ratio_modify: ExactFraction,
     pub(super) resonance_atk_percent: ExactFraction,
     pub(super) resonance_duration_us: u64,
     pub(super) metadata_duration_us: u64,
@@ -40,7 +40,7 @@ pub(super) const PARAMETERS: Parameters = Parameters {
         denominator: 25,
     },
     a6_dot_stack_cap: 20,
-    resonance_burst_ratio_add: ExactFraction {
+    resonance_burst_ratio_modify: ExactFraction {
         numerator: 1,
         denominator: 5,
     },

@@ -381,11 +381,10 @@ fn current_normal_chains_preserve_independent_totals_and_causal_resources() {
                     "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
                 );
                 if prefix.contains("Magic") {
+                    let tags = packet["semantic_tags"].as_array().unwrap();
+                    assert!(tags.iter().any(|t| t == "State.Damage.Followup"));
                     assert!(
-                        packet["semantic_tags"]
-                            .as_array()
-                            .unwrap()
-                            .iter()
+                        tags.iter()
                             .any(|t| t == "Ability.Player.Nanally.XieTongDamage")
                     );
                 }
@@ -617,7 +616,7 @@ fn derived_bloodfeast_and_free_inferno_preserve_canonical_identity_and_real_paid
 }
 
 #[test]
-fn resonance_three_adds_a_talent_level_and_the_flat_ultimate_coefficient() {
+fn resonance_three_adds_a_talent_level_and_multiplies_ultimate_coefficient() {
     let run = |nodes: &str| {
         let source = format!(
             "options duration=10 crit=fixed;
@@ -641,11 +640,11 @@ fn resonance_three_adds_a_talent_level_and_the_flat_ultimate_coefficient() {
     let resonance = run("[1,3,5]");
     assert_eq!(baseline.len(), 2);
     assert_eq!(resonance.len(), 2);
-    // Level 2 native ratios are 1.351 and 3.185. Resonance adds .20 to each.
+    // Level 2 native ratios are 1.351 and 3.185. Resonance multiplies each by 1.20.
     for ((base, boost), (before, after)) in baseline
         .iter()
         .zip(&resonance)
-        .zip([(1_251, 1_551), (2_949, 3_385)])
+        .zip([(6_255, 8_106), (2_949, 3_822)])
     {
         assert_eq!(
             boost.non_crit_damage,
@@ -1194,4 +1193,40 @@ fn continuing_heartwrench_caps_at_ten_with_live_energy_carry_and_overflow() {
         report["final_actor_states"][0]["charge_remainder"],
         "87/125"
     );
+}
+
+#[test]
+fn held_attacks_continue_the_chain_until_the_two_second_idle_boundary() {
+    for (entry, next_packet, first_packet) in [
+        (
+            "",
+            "GE_Player_Zankou_Melee5_Damage",
+            "GE_Player_Zankou_Melee1_Damage",
+        ),
+        (
+            "zankou skill;",
+            "GE_Player_Zankou_MagicMelee3_Damage",
+            "GE_Player_Zankou_MagicMelee1_Damage",
+        ),
+    ] {
+        for (pause, expected) in [
+            ("", next_packet),
+            ("wait(2);", next_packet),
+            ("wait(2.000001);", first_packet),
+        ] {
+            let rotation =
+                format!("{entry} zankou attack; zankou attack[hold=0.2]; {pause} zankou attack;");
+            let req = request(1, 1, 20, &rotation);
+            let report = run(&req);
+            assert_eq!(report["execution_completed"], true, "{rotation}");
+            let last_command = req.actions.len() - 1;
+            let first_hit = report["hit_receipts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|hit| hit["command_index"] == last_command && hit["target_index"] == 0)
+                .unwrap();
+            assert_eq!(first_hit["damage_effect_id"], expected, "{rotation}");
+        }
+    }
 }

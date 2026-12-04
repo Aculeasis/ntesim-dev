@@ -81,6 +81,8 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let state = ctx.actor.character.zankou_mut()?;
     state.normal_stage = match selected {
         Kind::Normal(magic, stage) => (stage + 1) % if magic { 4 } else { 5 },
+        Kind::Held(false) => 4,
+        Kind::Held(true) => 2,
         _ => 0,
     };
     state.normal_started_us = None;

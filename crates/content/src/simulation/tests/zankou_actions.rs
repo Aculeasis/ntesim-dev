@@ -112,8 +112,9 @@ fn zankou_kindling_uses_packet_identity_and_magic_ultra_requires_a4() {
                     modifiers.final_bonus, expected_final,
                     "{packet} nodes={nodes:?} Kindling={kindling}"
                 );
+                assert_eq!(modifiers.ratio_add, ExactFraction::new(0, 1).unwrap());
                 assert_eq!(
-                    modifiers.ratio_add,
+                    modifiers.ratio_modify,
                     ExactFraction::new(if nodes.len() >= 3 { 1 } else { 0 }, 5).unwrap()
                 );
             }

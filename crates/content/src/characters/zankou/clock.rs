@@ -112,7 +112,7 @@ fn project(
     if let Some(progress) = switch {
         actor.switch_action_locked_until_us = due(clock, action, progress)?;
     }
-    if matches!(action.kind, Kind::Normal(..)) {
+    if matches!(action.kind, Kind::Normal(..) | Kind::Held(_)) {
         actor.character.zankou_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
     super::modifiers::action(

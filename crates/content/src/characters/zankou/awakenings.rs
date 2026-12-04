@@ -59,9 +59,9 @@ pub(crate) fn damage_bonus(
         }
     }
 
-    // DT_ZankouEffectFigure.json ZankouExtraCoefLv3 = 0.20
+    // DT_ZankouEffectFigure.json ZankouExtraCoefLv3 = 0.20 (Buff_Zankou_LevelExtraLv3 CoefModify)
     if actor_config.awakening.has_resonance_3() && (is_ultra || is_magic_ultra) {
-        dmg_bonus = dmg_bonus.add_ratio(PARAMETERS.resonance_burst_ratio_add)?;
+        dmg_bonus = dmg_bonus.modify_ratio(PARAMETERS.resonance_burst_ratio_modify)?;
     }
 
     Ok(dmg_bonus)
