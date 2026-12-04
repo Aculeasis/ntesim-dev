@@ -134,7 +134,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
     //   Lv1: Skill1 = 0.300, Skill2 = 0.046, Skill3 = 0.254 (Sum = 1.500)
     //   Lv8: Skill1 = 0.514, Skill2 = 0.079, Skill3 = 0.435 (Sum = 2.570)
     //   Lv9 (A3 resonance): Skill1 = 0.555, Skill2 = 0.085, Skill3 = 0.470 (Sum = 2.775)
-    // At A3: before_hit applies skia.fang_thrust status, and A3 adds +8% (27/25) bonus.
+    // The first connected Skill hit creates the lock. A3 adds 8% to later hits.
     //
     // Damage at ATK=1000, DEF factor=0.5:
     //   Lv1, A0:
@@ -148,14 +148,14 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
     //     Skill3: 1000 * 0.435 * 0.5 = 435 / 2
     //     Total: 4 * 257 + 79/2 + 435/2 = 1285 / 1
     //   Lv8, A3 (effective Lv9 with 27/25 A3 bonus):
-    //     Skill1 (x4): 1000 * (111/200) * 0.5 * (27/25) = 2997 / 10
+    //     First Skill1: 555 / 2. Three later Skill1 hits: 2997 / 10 each.
     //     Skill2: 1000 * (17/200) * 0.5 * (27/25) = 459 / 10
     //     Skill3: 1000 * (47/100) * 0.5 * (27/25) = 1269 / 5
-    //     Total: 4 * (2997/10) + 459/10 + 2538/10 = 2997 / 2 (1498.5)
+    //     Total: 555/2 + 3 * (2997/10) + 459/10 + 2538/10 = 14763 / 10
     for (level, awakening, s1, s2, s3, total) in [
         (1, 0, (150, 1), (23, 1), (127, 1), (750, 1)),
         (8, 0, (257, 1), (79, 2), (435, 2), (1285, 1)),
-        (8, 3, (2997, 10), (459, 10), (1269, 5), (2997, 2)),
+        (8, 3, (2997, 10), (459, 10), (1269, 5), (14763, 10)),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, level, 1]);
@@ -178,7 +178,11 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
         for i in 0..4 {
             assert_eq!(
                 report["hit_receipts"][i]["non_crit_damage"],
-                json!(format!("{}/{}", s1.0, s1.1))
+                if i == 0 && awakening == 3 {
+                    json!("555/2")
+                } else {
+                    json!(format!("{}/{}", s1.0, s1.1))
+                }
             );
             assert_eq!(
                 super::support::hit_metadata(&report, &report["hit_receipts"][i])["packet"]["native_damage_source_category"],
@@ -753,7 +757,7 @@ fn skia_normal_chain_strict_hypothesis_and_off_field_three_hit_delivery() {
 }
 
 #[test]
-fn skia_hound_gnaw_attack_consumes_fang_thrust_mark_and_deals_burst_damage() {
+fn skia_gnaw_retains_lock_and_uses_native_packet_resources() {
     let mut req = request();
     req.model_assumptions.insert(
         crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
@@ -776,13 +780,37 @@ fn skia_hound_gnaw_attack_consumes_fang_thrust_mark_and_deals_burst_damage() {
         12_000_000,
     )];
     req.relative_duration_us = 7_000_000;
+    req.actors[0].initial_energy = 0;
+    req.targets[0].break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+        capacity: Ratio {
+            numerator: 100,
+            denominator: 1,
+        },
+        current_gauge: Ratio {
+            numerator: 100,
+            denominator: 1,
+        },
+        broken_duration_us: 3_000_000,
+        discord_fraction: None,
+    });
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 7); // 6 skill hits + 1 shadow atk from hound
+    assert_eq!(report["hits_settled"], 20);
+    // Skill contributes 5.4 Energy / 9 Cycle / 1.1 Break. Fourteen Gnaw
+    // contacts each add 1.814 Energy / 3.029 Cycle / .364 Break.
+    let owner = &report["final_actor_states"][0];
+    assert_eq!(owner["granted_energy"], 30);
+    assert_eq!(owner["cycle"]["granted"], 51);
+    assert_eq!(owner["cycle"]["carry"], "203/500");
+    assert_eq!(
+        report["final_target_states"][0]["break_state"]["gauge"],
+        "23451/250"
+    );
+
     let hits = report["hit_receipts"].as_array().unwrap();
     let shadow_hit = &hits[6];
     assert_eq!(
@@ -790,12 +818,19 @@ fn skia_hound_gnaw_attack_consumes_fang_thrust_mark_and_deals_burst_damage() {
         "GE_Player_Skia_SkillShadowAtk_Damage"
     );
     assert_eq!(shadow_hit["time_us"], 1_398_984);
+    for (index, hit) in hits[6..].iter().enumerate() {
+        assert_eq!(
+            hit["damage_effect_id"],
+            "GE_Player_Skia_SkillShadowAtk_Damage"
+        );
+        assert_eq!(hit["time_us"], 1_398_984 + index as u64 * 350_000);
+    }
     // At level 1, ATK=1000, DEF factor=0.5: rate=0.55 -> non_crit_damage = 275/1
     assert_eq!(shadow_hit["non_crit_damage"], json!("275/1"));
 }
 
 #[test]
-fn skia_melee_attack_consumes_fang_thrust_mark_before_hound() {
+fn skia_melee_exits_gnaw_before_the_first_contact() {
     let mut req = request();
     req.model_assumptions.insert(
         crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
@@ -841,24 +876,61 @@ fn skia_melee_attack_consumes_fang_thrust_mark_before_hound() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    // 6 skill hits + 1 melee hit + 1 shadow atk = 8 hits total (no duplicate hound attack at 1_398_984)
-    assert_eq!(report["hits_settled"], 8);
-    let hits = report["hit_receipts"].as_array().unwrap();
-    let shadow_hit = hits
-        .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Skia_SkillShadowAtk_Damage")
-        .unwrap();
-    assert_eq!(shadow_hit["time_us"], 1_350_100);
-    let parent = shadow_hit["parent_hit_index"].as_u64().unwrap() as usize;
-    assert_eq!(hits[parent]["ability_id"], "GA_Skia_Melee");
-    assert_eq!(hits[parent]["time_us"], shadow_hit["time_us"]);
-    assert_eq!(hits[parent]["command_index"], shadow_hit["command_index"]);
+    assert_eq!(report["hits_settled"], 7);
+    assert_eq!(report["hit_receipts"][6]["time_us"], 1_350_100);
+    assert_eq!(report["hit_receipts"][6]["ability_id"], "GA_Skia_Melee");
+    assert_eq!(
+        report["final_target_states"][0]["statuses"][0]["id"],
+        "skia.fang_thrust"
+    );
+    assert_eq!(
+        report["final_target_states"][0]["statuses"][0]["expires_at_us"],
+        6_153_592
+    );
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4]).unwrap();
+    let a4 = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        a4["final_target_states"][0]["statuses"][0]["expires_at_us"],
+        12_153_592
+    );
 }
 
 #[test]
-fn skia_a1_awakening_enhances_skill_shadow_attack_ratio() {
+fn skia_suppression_reapplies_existing_remora_once_per_skill_lock() {
+    let source = "options duration=10 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active zero;
+        skia swap; wait_until(1.4); skia skill;";
+    let req = crate::dsl::compiler::compile_scenario(source, Default::default())
+        .unwrap()
+        .request;
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{} {}",
+        report["halt_diagnostic"], report["rejected_action"]
+    );
+    let remora: Vec<_> = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "reaction_remora_applied")
+        .collect();
+    assert_eq!(remora.len(), 2);
+    let first_skill = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|hit| hit["damage_effect_id"] == "GE_Player_Skia_Skill1_Damage")
+        .unwrap();
+    assert_eq!(remora[1]["from_actor"], 1);
+    assert_eq!(remora[1]["time_us"], first_skill["time_us"]);
+}
+
+#[test]
+fn skia_gnaw_ratio_uses_a6_and_post_burst_damage_uses_apprehension() {
     let mut req = request();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
     req.model_assumptions.insert(
         crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
         crate::characters::skia::entry_state::HYPOTHESIS_ID
@@ -879,22 +951,50 @@ fn skia_a1_awakening_enhances_skill_shadow_attack_ratio() {
         0,
         12_000_000,
     )];
-    req.relative_duration_us = 7_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    let hits = report["hit_receipts"].as_array().unwrap();
-    let shadow_hit = &hits[6];
-    assert_eq!(
-        shadow_hit["damage_effect_id"],
-        "GE_Player_Skia_SkillShadowAtk_Damage"
-    );
-    // At A1: +0.60 ratio. Base rate = 0.55 -> effective rate = 0.55 + 0.60 = 1.15.
-    // Damage = 1000 * 1.15 * 0.5 = 575 / 1
-    assert_eq!(shadow_hit["non_crit_damage"], json!("575/1"));
+    req.relative_duration_us = 8_000_000;
+    let a6 = ntesim_data::AwakeningSelection::selected([6]).unwrap();
+    for (awakening, burst, expected) in [
+        (ntesim_data::AwakeningSelection::prefix(1), false, "275/1"),
+        (a6.clone(), false, "375/1"),
+        (a6, true, "450/1"),
+    ] {
+        let mut req = req.clone();
+        req.actors[0].awakening = awakening;
+        if burst {
+            req.actions = vec![
+                make_action(
+                    0,
+                    0,
+                    "GA_Skia_UltraSkill",
+                    "GE_Player_Skia_UltraSkill1_Damage",
+                    100,
+                    20_000_000,
+                ),
+                make_action(
+                    4_200_000,
+                    0,
+                    "GA_Skia_Skill",
+                    "GE_Player_Skia_Skill1_Damage",
+                    0,
+                    12_000_000,
+                ),
+            ];
+            req.relative_duration_us = 13_000_000;
+        }
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(
+            report["execution_completed"], true,
+            "{}",
+            report["halt_diagnostic"]
+        );
+        let hit = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|hit| hit["damage_effect_id"] == "GE_Player_Skia_SkillShadowAtk_Damage")
+            .unwrap();
+        assert_eq!(hit["non_crit_damage"], expected);
+    }
 }
 
 #[test]
@@ -927,7 +1027,7 @@ fn skia_state_38_expires_after_5s_without_teammate_switch() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 7);
+    assert_eq!(report["hits_settled"], 20);
 }
 
 #[test]
@@ -954,13 +1054,6 @@ fn skia_two_continuing_cycles_fixture() {
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
 
-    // Cycle 1:
-    // 0s: Skill (6 hits + Hound attack at 1.398s -> 7 hits)
-    // 3s: Burst (1 spread + 3 converge = 4 hits, 100 energy spent)
-    //
-    // Cycle 2 (after 13s, since Skill CD is 12.15s and Burst CD is 20s):
-    // 15s: Skill (6 hits + Hound attack at 16.398s -> 7 hits)
-    // 25s: Burst (1 spread + 3 converge = 4 hits, 0 energy required here for cycle verification)
     req.actions = vec![
         // Cycle 1
         make_action(
@@ -969,7 +1062,7 @@ fn skia_two_continuing_cycles_fixture() {
             "GA_Skia_Skill",
             "GE_Player_Skia_Skill1_Damage",
             0,
-            12_153_592,
+            15_154_028,
         ),
         make_action(
             3_000_000,
@@ -977,24 +1070,24 @@ fn skia_two_continuing_cycles_fixture() {
             "GA_Skia_UltraSkill",
             "GE_Player_Skia_UltraSkill1_Damage",
             100,
-            20_000_000,
+            15_000_000,
         ),
         // Cycle 2
         make_action(
-            15_000_000,
+            20_000_000,
             0,
             "GA_Skia_Skill",
             "GE_Player_Skia_Skill1_Damage",
             0,
-            12_153_592,
+            15_154_028,
         ),
         make_action(
-            25_000_000,
+            27_000_000,
             0,
             "GA_Skia_UltraSkill",
             "GE_Player_Skia_UltraSkill1_Damage",
             0,
-            20_000_000,
+            15_000_000,
         ),
     ];
     req.relative_duration_us = 30_000_000;
@@ -1004,19 +1097,17 @@ fn skia_two_continuing_cycles_fixture() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    // Cycle 1: 7 hits (Skill + Hound) + 4 hits (Burst) = 11 hits
-    // Cycle 2: 7 hits (Skill + Hound) + 4 hits (Burst) = 11 hits
-    // Total: 22 hits settled across 2 continuous cycles
-    assert_eq!(report["hits_settled"], 22);
+    // First Burst cuts Gnaw after five contacts. The second Skill gets fourteen.
+    assert_eq!(report["hits_settled"], 39);
 
     let hits = report["hit_receipts"].as_array().unwrap();
     let shadow_hits: Vec<_> = hits
         .iter()
         .filter(|h| h["damage_effect_id"] == "GE_Player_Skia_SkillShadowAtk_Damage")
         .collect();
-    assert_eq!(shadow_hits.len(), 2);
+    assert_eq!(shadow_hits.len(), 19);
     assert_eq!(shadow_hits[0]["time_us"], 1_398_984);
-    assert_eq!(shadow_hits[1]["time_us"], 16_398_984);
+    assert_eq!(shadow_hits[5]["time_us"], 21_398_984);
 
     let burst_hits: Vec<_> = hits
         .iter()
@@ -1024,5 +1115,5 @@ fn skia_two_continuing_cycles_fixture() {
         .collect();
     assert_eq!(burst_hits.len(), 2);
     assert_eq!(burst_hits[0]["time_us"], 3_000_100);
-    assert_eq!(burst_hits[1]["time_us"], 25_000_100);
+    assert_eq!(burst_hits[1]["time_us"], 27_000_100);
 }

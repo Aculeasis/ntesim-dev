@@ -1,6 +1,28 @@
 //! Consumed packet coefficients and metadata; native values in millionths.
 use super::{DamageType, Packet, SourceCategory};
 
+/// HeterochromeAdd in thousandths per connected packet.
+pub(super) fn cycle_milli(id: &str) -> Option<u64> {
+    Some(match id {
+        "GE_Player_Skia_Melee1_Damage" => 4217,
+        "GE_Player_Skia_Melee2_Damage" => 510,
+        "GE_Player_Skia_Melee4_Damage" => 2625,
+        "GE_Player_Skia_Melee5_Damage" => 4454,
+        "GE_Player_Skia_Melee6_Damage" => 6379,
+        "GE_Player_Skia_Melee7_Damage" => 5427,
+        "GE_Player_Skia_Melee8_Damage" => 4087,
+        "GE_Player_Skia_Melee9_Damage" => 7691,
+        "GE_Player_Skia_Skill1_Damage" => 1800,
+        "GE_Player_Skia_Skill2_Damage" => 277,
+        "GE_Player_Skia_Skill3_Damage" => 1523,
+        "GE_Player_Skia_SkillShadowAtk_Damage" => 3029,
+        "GE_Player_Skia_QTE1_Damage"
+        | "GE_Player_Skia_UltraSkill1_Damage"
+        | "GE_Player_Skia_UltraSkill2_Damage" => 0,
+        _ => return None,
+    })
+}
+
 pub(super) const PACKETS: &[Packet] = &[
     Packet {
         native_id: "GE_Player_Skia_Melee1_Damage",

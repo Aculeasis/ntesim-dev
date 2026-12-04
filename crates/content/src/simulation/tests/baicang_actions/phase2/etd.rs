@@ -89,7 +89,7 @@ fn actual_skia_state_selects_three_aoe_pulses_and_one_word_from_the_switch() {
             .iter()
             .any(|e| e["event_kind"] == "support_dispatch")
     );
-    assert!(report["final_actor_states"][1]["cycle"].is_null());
+    assert_eq!(report["final_actor_states"][1]["cycle"]["granted"], 9);
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn forged_proactive_packet_rejects_and_retained_gnaw_respects_time_stop() {
     );
     req = scenario();
     req.actions.pop();
-    req.relative_duration_us = 2_000_000;
+    req.relative_duration_us = 1_748_983;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 7);
     assert_eq!(
@@ -222,7 +222,7 @@ fn special_entry_uses_invested_normal_without_inventing_a_nonadjacent_reaction()
     req.actors[1].initial_cycle = 100;
     let report = run(&req);
     assert_eq!(pulses(&report).len(), 3);
-    assert!(report["final_actor_states"][1]["cycle"].is_null()); // Lakshana/Incantation is nonadjacent, even at full Cycle
+    assert_eq!(report["final_actor_states"][1]["cycle"]["granted"], 9); // Lakshana/Incantation is nonadjacent, even at full Cycle
     let mut req = scenario();
     req.model_assumptions
         .remove(crate::HypothesisId::BaicangSkiaEntryV1.as_str());

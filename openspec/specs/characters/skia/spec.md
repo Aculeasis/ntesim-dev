@@ -13,43 +13,38 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 ## Requirements
 
 ### Requirement: Shadow Hound & State 38 Entry Window
-Casting Skill SHALL execute the 6-contact Shadow Hound Chase combo, apply ShadowControl, and grant the 5.0s State 38 entry window.
-While State 38 is active, switching to a teammate grants an entry damage bonus to the incoming ally.
+
+With the Skia entry-state model, casting Skill SHALL deliver six contacts and grant a five-second Gnaw control window to a living on-field Skia. An eligible teammate entry MAY use the outgoing Gnaw state before it is cleared.
 
 #### Scenario: Skill cast and State 38 entry window
+
 - **GIVEN** Skia has Skill off cooldown
 - **WHEN** Skill input is committed
-- **THEN** 6 Shadow Hound Chase packets (`Skill1..3_Damage`) are emitted
-- **AND** a 12.0s Skill cooldown starts
-- **AND** State 38 buff window is granted for 5.0s.
-
-### Requirement: Fang Thrust Mark & Consumption
-Fang Thrust hits SHALL mark target enemies.
-Subsequent attacks by Skia or the Shadow Hound SHALL consume the mark, dealing secondary burst damage (`SkillShadowAtk_Damage`).
-
-#### Scenario: Fang Thrust mark consumption
-- **GIVEN** target enemy is afflicted with Fang Thrust mark
-- **WHEN** Shadow Hound lands an attack packet
-- **THEN** the mark is consumed
-- **AND** `SkillShadowAtk_Damage` packet is settled against the target.
+- **THEN** six Shadow Hound Chase packets are emitted
+- **AND** the 15-second cooldown begins at the cooldown marker
+- **AND** the five-second Gnaw window begins at the configured control marker.
 
 ### Requirement: Burst "The Pack" Execution
-Casting Burst SHALL consume 100 energy and deliver the initial spread strike (`UltraSkill1_Damage`) followed by 3 converge bites (`UltraSkill2_Damage`).
+
+Casting Burst SHALL consume 100 energy, deliver a spread strike followed by three converge bites, and start the 15-second Fang Thrust damage window. The public Burst pause SHALL release at the bound montage notify.
 
 #### Scenario: Burst commit
+
 - **GIVEN** Skia has 100 energy
 - **WHEN** Burst input is committed
 - **THEN** 100 energy is consumed
-- **AND** `UltraSkill1_Damage` and 3x `UltraSkill2_Damage` packets are settled.
+- **AND** the spread and three converge packets settle for their modeled recipients
+- **AND** reached Fang Thrust damage receives The Pack and Apprehension modifiers during the window.
 
 ### Requirement: Unclaimed outro expiry
 
-State 38 SHALL expire after five seconds without a teammate switching in, leaving no penalty or residual buffs.
+An unclaimed Gnaw window SHALL expire after five seconds and cease producing contact attacks. The target lock keeps its own expiry.
 
 #### Scenario: No teammate enters
-- **GIVEN** State 38 has started
+
+- **GIVEN** Gnaw has started
 - **WHEN** five seconds elapse without a qualifying teammate switch
-- **THEN** State 38 expires without a remaining buff
+- **THEN** Gnaw expires and its contact attacks cease.
 
 ### Requirement: Continuing Hound state
 
@@ -59,3 +54,34 @@ The State 38 timer, active Hound generation and Skill cooldown SHALL carry acros
 - **GIVEN** a cycle ends with an active Hound and Skill cooldown
 - **WHEN** the next cycle begins
 - **THEN** Hound generation and cooldown continue from existing state
+
+### Requirement: Fang Thrust lock during Gnaw
+
+The modeled Skill lock SHALL remain available for Gnaw contacts. The lock SHALL carry three fangs for Resonance 6 and use the six-second base or twelve-second A4 Tailed duration.
+
+#### Scenario: Gnaw contact retains the lock
+
+- **GIVEN** the Skill target has a live Fang Thrust lock and Skia is in Gnaw
+- **WHEN** a modeled contact lands
+- **THEN** the Gnaw damage packet settles without consuming the lock
+- **AND** A6 adds 20 percentage points to the Gnaw attack ratio.
+
+### Requirement: Esper Cycle from Skia packets
+
+Skia's connected native Normal, Skill and Gnaw packets SHALL use their configured Cycle values under the shared packet resource rules.
+
+#### Scenario: Skill Cycle accrual
+
+- **GIVEN** Skia has zero Cycle, standard Cycle efficiency and a living selected target
+- **WHEN** all six direct Skill packets deal positive HP loss
+- **THEN** Skia accrues nine Cycle before any Gnaw contacts settle.
+
+### Requirement: Suppression reapplication
+
+At breakthrough 2, a modeled Skill lock on a dummy with Remora SHALL reapply Remora once.
+
+#### Scenario: Skill lock against a Remora target
+
+- **GIVEN** the selected target is already under Remora and Skia has Suppression
+- **WHEN** the Skill establishes its lock
+- **THEN** Skia reapplies Remora once for that lock.

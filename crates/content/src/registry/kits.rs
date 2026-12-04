@@ -4007,6 +4007,22 @@ impl CharacterKit for ShinkuKit {
 
 pub(super) struct SkiaKit;
 impl CharacterKit for SkiaKit {
+    fn packet_cycle_grant(
+        &self,
+        _request: &GameScenarioRequest,
+        effect: &str,
+        _group: Option<&str>,
+    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
+        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+            .map(|raw| {
+                Ok(crate::runtime_api::PacketCycleGrant {
+                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
+                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
+                })
+            })
+            .transpose()
+    }
+
     fn reads_owned_status_counts(&self) -> bool {
         true
     }
@@ -4027,11 +4043,6 @@ impl CharacterKit for SkiaKit {
     ) -> Result<(), String> {
         Ok(())
     }
-    fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-        crate::characters::skia::entry_state::on_hit(ctx)?;
-        crate::characters::skia::skill::on_hit(ctx)?;
-        Ok(())
-    }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let crate::characters::RuntimeState::Skia(state) = &mut actor.character {
             *state = Default::default();
@@ -4050,11 +4061,8 @@ impl CharacterKit for SkiaKit {
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         crate::characters::skia::buff_duration(&config.awakening, ability)
     }
-    fn has_before_hit(&self) -> bool {
-        true
-    }
-    fn before_hit(&self, ctx: &mut HitContext<'_>) -> Result<(), String> {
-        crate::characters::skia::skill::before_hit(ctx)
+    fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
+        crate::characters::skia::skill::on_hit(ctx)
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::skia::primary_packet(ability)

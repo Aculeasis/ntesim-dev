@@ -6,7 +6,7 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
     for (level, spread, converge) in [(1, 2902, 699), (8, 4974, 1198), (9, 5371, 1294)] {
         for dead_primary in [false, true] {
             let source = format!(
-                "options iteration=1 duration=3 crit=fixed;
+                "options iteration=1 duration=6 crit=fixed;
                 skia char lvl=80/80 awakening=0 talent=1,1,{level} qte=1 start_energy=100;
                 target hp=100000000 def=0 resist%=0;
                 target hp=100000000 def=0 resist%=0;
@@ -61,7 +61,12 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
                 if !is_spread {
                     assert_eq!(hit["target_index"], 0);
                 }
-                assert_eq!(hit["time_us"], 0);
+                let expected_time = if is_spread {
+                    2_482_032
+                } else {
+                    [3_232_915, 3_336_980, 3_501_793][index - spread_targets.len()]
+                };
+                assert_eq!(hit["time_us"], expected_time);
                 assert_eq!(
                     hit["non_crit_damage"],
                     json!(format!(

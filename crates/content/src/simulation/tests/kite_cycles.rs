@@ -6,7 +6,7 @@ fn kite_overlapping_stain_and_remora_add_one_lakshana_bonus() {
         .split_once("active aurelia;")
         .unwrap();
     let source = format!(
-        "{header} active aurelia; skia swap; wait_until(0.6); skia skill; wait(1.5); zero swap; wait(0.6); skia swap; wait(0.35); skia attack;"
+        "{header} active aurelia; skia swap; wait_until(1.4); skia skill; wait(1.5); zero swap; wait(0.6); skia swap; wait(1.4); skia attack;"
     );
     let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
         .unwrap()
@@ -35,7 +35,7 @@ fn kite_overlapping_stain_and_remora_add_one_lakshana_bonus() {
         .rposition(|hit| hit["actor_index"] == 1)
         .unwrap();
     let time = report["hit_receipts"][index]["time_us"].as_u64().unwrap();
-    assert!(time < 5_000_000);
+    assert!(time < 8_000_000);
     for kind in ["reaction_stain_applied", "reaction_remora_applied"] {
         assert!(
             report["trace"]
@@ -109,8 +109,8 @@ fn kite_continuing_native_skia_cycles_observe_live_stain_remora_and_expiry_at_al
         for (hit, base) in actual.iter().zip(&plain) {
             let time = hit["time_us"].as_u64().unwrap();
             let window =
-                (600_000..15_600_000).contains(&time) || (20_600_000..35_600_000).contains(&time);
-            let marked = time < 12_000_000 || (20_000_000..25_000_000).contains(&time);
+                (1_400_000..16_400_000).contains(&time) || (21_400_000..36_400_000).contains(&time);
+            let marked = time < 12_000_000 || (20_000_000..26_553_592).contains(&time);
             let (n, d, index) = if !window {
                 (1, 1, 0)
             } else if marked {

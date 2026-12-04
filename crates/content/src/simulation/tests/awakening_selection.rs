@@ -152,7 +152,8 @@ fn selected_awakenings_bind_additional_owner_damage_and_crit_by_identity() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        let first = &report["hit_receipts"][0];
+        // Skia applies her lock on the first contact. The next hit samples A3.
+        let first = &report["hit_receipts"][usize::from(owner == "skia")];
         assert_eq!(
             first["non_crit_damage"],
             serde_json::json!(format!("{}/{}", num, den)),

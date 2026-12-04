@@ -39,6 +39,11 @@ pub(crate) enum ContentEvent {
         generation: u64,
         boundary: crate::characters::skia::entry_state::Boundary,
     },
+    SkiaSuppression {
+        actor_index: usize,
+        target_index: usize,
+        command_index: usize,
+    },
     JiuyuanPactApply(crate::characters::jiuyuan::pact::Application),
     JiuyuanPactTick {
         actor_index: usize,

@@ -104,6 +104,7 @@ pub(crate) fn owner_timers(
         RuntimeState::Skia(state) => {
             if world {
                 future(&mut state.gnaw_until_us, from, delta)?;
+                future(&mut state.pack_until_us, from, delta)?;
             }
         }
         RuntimeState::Haniel(state) => {

@@ -45,14 +45,16 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
         let req = request(tier);
         assert_eq!(req.actors[0].initial_hp_max, 17332);
         assert_eq!(req.actors[0].initial_hp, 4333);
+        let first_spread = 2_482_032;
+        let second_spread = 42_482_032;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
             "{}",
             report["rejected_action"]
         );
-        assert_eq!(spreads(&report, 0), [0, 1, 2, 3]);
-        assert_eq!(spreads(&report, 40_000_000), [0, 3]);
+        assert_eq!(spreads(&report, first_spread), [0, 1, 2, 3]);
+        assert_eq!(spreads(&report, second_spread), [0, 3]);
         let heals: Vec<_> = report["trace"]
             .as_array()
             .unwrap()
@@ -64,7 +66,7 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
             2,
             "the simultaneous first two defeats share one ICD"
         );
-        for (event, time, target) in [(heals[0], 0, 1), (heals[1], 40_000_000, 3)] {
+        for (event, time, target) in [(heals[0], first_spread, 1), (heals[1], second_spread, 3)] {
             assert_eq!(event["time_us"], time);
             assert_eq!(event["from_actor"], 0);
             assert_eq!(event["data"]["target_index"], target);
@@ -115,7 +117,7 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(spreads(&report, 40_000_000), [0, 2, 3]);
+        assert_eq!(spreads(&report, second_spread), [0, 2, 3]);
         assert_eq!(report["final_target_states"][2]["hp_current"], 1);
         assert_eq!(report["final_actor_states"][0]["hp"], 4333 + 2 * heal);
         assert_eq!(

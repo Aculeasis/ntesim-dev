@@ -356,15 +356,15 @@ fn source_shinku_queries_preserve_rng_and_unknown_names_diagnose_at_the_source()
 
 #[test]
 fn source_skia_gnaw_observes_actual_entry_and_clears_on_field_exit() {
-    let result = run("options duration=25 crit=random;
+    let result = run("options duration=30 crit=random;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active skia;
         if .skia.gnaw.active || .skia.mods.gnaw {let assertion_failure=1/0;}
         for let i=0; i<2; i=i+1 {
-            wait_until(i*13);
+            wait_until(i*16);
             skia skill;
-            if !.skia.gnaw.active || .skia.mods.gnaw!=i*13+6.048984-.time {let assertion_failure=1/0;}
+            if !.skia.gnaw.active || .skia.mods.gnaw!=i*16+6.048984-.time {let assertion_failure=1/0;}
             mint swap;
             if .skia.gnaw.active || .skia.mods.gnaw || .skia.onfield {let assertion_failure=1/0;}
             wait(2);
@@ -384,7 +384,7 @@ fn source_skia_gnaw_observes_actual_entry_and_clears_on_field_exit() {
         .filter(|event| event.event_kind == "skia_gnaw_enter")
         .map(|event| event.time_us)
         .collect::<Vec<_>>();
-    assert_eq!(entries, vec![1_048_984, 14_048_984]);
+    assert_eq!(entries, vec![1_048_984, 17_048_984]);
     super::assert_native_replay(&result);
 }
 

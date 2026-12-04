@@ -363,6 +363,10 @@ pub(super) fn project(
             (recovery_us, cooldown_us, hit_delay_us) =
                 crate::characters::skia::entry_state::public_skill_timing();
         }
+        if character == "character:1008" && kind == "burst" {
+            (recovery_us, cooldown_us, hit_delay_us) =
+                crate::characters::skia::skill::public_burst_timing();
+        }
         if character == "character:1052" {
             match kind {
                 "skill" => {

@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn skia_a1_a2_a3_damage_bonus_and_resonance_6() {
+fn skia_a3_and_resonance_6_apply_after_the_skill_lock() {
     let limits = ExecutionLimits::default();
     let mut req = research_request();
     req.stochastic_crit = None;
@@ -50,20 +50,20 @@ fn skia_a1_a2_a3_damage_bonus_and_resonance_6() {
             hit_delay_us: 100_000,
         },
     ];
-    req.relative_duration_us = 2_000_000;
+    req.relative_duration_us = 3_000_000;
     let report_a6 = run_game_scenario(&req, &limits).unwrap();
     assert_eq!(report_a6["success"], true);
     assert_eq!(report_a6["hits_settled"], 10);
     let hit0_a6 = &report_a6["hit_receipts"][0];
-    assert_eq!(hit0_a6["non_crit_damage"], "2214/5");
+    assert_eq!(hit0_a6["non_crit_damage"], "400/1");
     let hit1_a6 = &report_a6["hit_receipts"][6];
-    assert_eq!(hit1_a6["non_crit_damage"], "2214/5");
+    assert_eq!(hit1_a6["non_crit_damage"], "2322/5");
     let mut req_a3 = req.clone();
     req_a3.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(3);
     let report_a3 = run_game_scenario(&req_a3, &limits).unwrap();
     assert_eq!(report_a3["hits_settled"], 10);
     let hit0_a3 = &report_a3["hit_receipts"][0];
-    assert_eq!(hit0_a3["non_crit_damage"], "432/1");
+    assert_eq!(hit0_a3["non_crit_damage"], "400/1");
     let hit1_a3 = &report_a3["hit_receipts"][6];
     assert_eq!(hit1_a3["non_crit_damage"], "432/1");
     let mut req_a1 = req.clone();

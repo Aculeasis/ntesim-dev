@@ -8,9 +8,9 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Skia_QTE",
         "GE_Player_Skia_QTE1_Damage",
-        100_000,
-        600_000,
-        600_000,
+        1_077_783,
+        1_325_741,
+        1_210_463,
         0,
     );
 
@@ -35,6 +35,9 @@ pub(crate) fn buff_duration(
     }
 }
 
-// Explicit owner completion fallback; no reliable release notify is bound.
+// GA_Skia_UltraSkill's pause component listens to Common.EndAbilitySkill.
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
-    super::cinematics::Release::ActionCompletion;
+    super::cinematics::Release::Notify {
+        progress_us: 4_162_118,
+        montage: "Skia_UltraSkill",
+    };

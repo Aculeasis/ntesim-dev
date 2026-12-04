@@ -120,6 +120,16 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
             generation,
             boundary,
         } => crate::characters::skia::entry_state::event(ctx, actor_index, generation, boundary),
+        ContentEvent::SkiaSuppression {
+            actor_index,
+            target_index,
+            command_index,
+        } => crate::characters::skia::skill::suppression(
+            ctx,
+            actor_index,
+            target_index,
+            command_index,
+        ),
         ContentEvent::JiuyuanPactApply(_)
         | ContentEvent::JiuyuanPactTick { .. }
         | ContentEvent::JiuyuanPactClose { .. }

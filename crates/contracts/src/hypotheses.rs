@@ -1720,7 +1720,7 @@ static HYPOTHESES: [Hypothesis; 474] = [
     },
     Hypothesis {
         id: "skia.skill_burst_packets_v1",
-        description: "Skia Shadow Hound Chase delivers four Skill1 hits and two Dive hits (Skill2 and Skill3) on target zero; The Pack delivers one UltraSkill1 spread hit to each living all-in-range dummy in ascending target index, followed by three UltraSkill2 converge hits on primary target zero only. All children use the admitted effective native talent coordinate and sample live modifiers independently. Ordered coincident delivery at the selected primary impact timestamp is a timing hypothesis pending animation intervals; its spread recipient scope follows the stationary all-in-range dummy contract, without travel, geometry, Shadow Hound Gnaw or complete kit behavior.",
+        description: "Skia Shadow Hound Chase delivers four Skill1 hits and two Dive hits (Skill2 and Skill3) on target zero; The Pack delivers one UltraSkill1 spread hit to each living all-in-range dummy in ascending target index, followed by three UltraSkill2 converge hits on primary target zero only. All children use the admitted effective native talent coordinate and sample live modifiers independently. Without the Gnaw timing profile, Skill contacts are ordered and coincident at the selected primary impact time. Burst converge contacts follow the spread at montage offsets of .750883, .854948 and 1.019761s. The spread covers the all-in-range dummy set.",
     },
     Hypothesis {
         id: "skill_levels.coordinates_v1",
@@ -2336,7 +2336,7 @@ static HYPOTHESES: [Hypothesis; 474] = [
     },
     Hypothesis {
         id: "skia.gnaw_entry_state_v1",
-        description: "Bind Skia's six ordinary Skill contacts at .153592/.216117/.296382/.369313/.871421/.913168s, the Skill.4 ShadowControl marker at1.048984s, ordinary recovery at1.335873s and12s cooldown from the first notify. Skill.4 grants actual state38 for5 World seconds to a living active owner. A different field exit clears control before future callbacks; exact same-time input still precedes the grant. This finite model exposes real state to teammate entry selectors and does not certify the remaining Gnaw kit: a retained marked-target coordination at+.35s, natural outro, Normal/Support exit or incoming-HP immunity/ground-exit dependency diagnoses rather than silently omitting damage. Invalidated generations do not grant or flush exit damage after switching/death. Requires the existing native Skill packet model; no initial or party-only stealth flag is inferred.",
+        description: "Bind Skia's six ordinary Skill contacts at .153592/.216117/.296382/.369313/.871421/.913168s, the Skill.4 ShadowControl marker at1.048984s, ordinary recovery at 1.335873s and a 15s cooldown from the TriggerCooldown notify at .154028s. Skill.4 grants actual state38 for5 World seconds to a living active owner. The selected living dummy with a Skill lock is treated as maintaining contact and takes a Gnaw strike every .35s while control and the lock last. Gnaw damage retains the lock. Normal, QTE, Burst and field exit clear pending control contacts. Exact same-time input precedes the grant. The model omits native contact acquisition, ordinary Fang Thrust dispatch, outro damage and incoming attack immunity. Requires the existing native Skill packet model; no initial or party-only stealth flag is inferred.",
     },
     Hypothesis {
         id: "baicang.skia_entry_v1",

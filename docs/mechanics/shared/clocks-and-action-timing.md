@@ -160,6 +160,6 @@ The retrieved ability pause components cover all 25 supported owners (including 
 | [Nanally](../characters/nanally/action-damage.md#relative-combat-timer-binding) | `Nanally_UltralSkill` Common.EndAbilitySkill at 3.584608 montage seconds |
 | [Sakiri](../characters/sakiri/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
 | [Shinku](../characters/shinku/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
-| [Skia](../characters/skia/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
+| [Skia](../characters/skia/action-damage.md#relative-combat-timer-binding) | `Skia_UltraSkill` release notify at 4.162118s |
 | [Zankou](../characters/zankou/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
 | [Zero](../characters/zero/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |

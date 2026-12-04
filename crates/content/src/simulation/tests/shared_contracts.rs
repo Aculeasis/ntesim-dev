@@ -928,11 +928,11 @@ fn synthetic_action_categories_drive_gear_by_declaration_not_ability_name() {
 fn owner_ratio_bonus_applies_only_to_the_named_packet_and_not_sibling_damage() {
     let mut req = research_request();
     req.actors[0].character_id = "character:1008".into();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([6]).unwrap();
     let state = GameSimulatorState::new(&req);
     let owned_status_counts = std::collections::BTreeMap::new();
     for (packet, expected) in [
-        ("GE_Player_Skia_SkillShadowAtk_Damage", 0.6),
+        ("GE_Player_Skia_SkillShadowAtk_Damage", 0.2),
         ("GE_Player_Skia_Skill1_Damage", 0.0),
         ("GE_Player_Skia_Melee1_Damage", 0.0),
     ] {

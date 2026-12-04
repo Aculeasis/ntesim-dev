@@ -1,11 +1,12 @@
 //! Actual Skill.4 control state consumed by teammate entry selectors.
-use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
+use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
 pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::SkiaGnawEntryStateV1;
+const GNAW_PERIOD_US: u64 = 350_000;
 
 pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
-    (1_335_873, 12_153_592, 153_592)
+    (1_335_873, 15_154_028, 153_592)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +39,10 @@ pub(crate) fn leave(ctx: &mut CallbackContext<'_>, actor: usize) {
 
 pub(crate) fn before_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if is_sneaking(ctx.actor, ctx.time_us)
-        && matches!(ctx.ability_id, "GA_Skia_Melee" | "GA_Skia_QTE")
+        && matches!(
+            ctx.ability_id,
+            "GA_Skia_Melee" | "GA_Skia_QTE" | "GA_Skia_UltraSkill"
+        )
     {
         let state = ctx.actor.character.skia_mut()?;
         state.gnaw_until_us = 0;
@@ -115,7 +119,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .checked_add(1)
         .ok_or("Skia generation overflow")?;
     state.gnaw_until_us = 0;
-    state.gnaw_marked = false;
     state.gnaw_command = ctx.command_index;
     schedule(
         ctx.queue,
@@ -127,16 +130,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .ok_or("Skia Gnaw marker overflow")?,
         Boundary::Begin,
     )
-}
-
-pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if accepted(ctx.request)
-        && ctx.damage_effect_id == "GE_Player_Skia_Skill3_Damage"
-        && ctx.target_alive
-    {
-        ctx.actor.character.skia_mut()?.gnaw_marked = true;
-    }
-    Ok(())
 }
 
 pub(crate) fn event(
@@ -167,7 +160,7 @@ pub(crate) fn event(
                 ctx.sequence,
                 actor,
                 generation,
-                now.checked_add(350_000)
+                now.checked_add(GNAW_PERIOD_US)
                     .ok_or("Skia Gnaw attack overflow")?,
                 Boundary::Attack,
             )?;
@@ -196,24 +189,16 @@ pub(crate) fn event(
             });
             Ok(())
         }
-        Boundary::Attack
-            if state.gnaw_until_us > now && state.gnaw_marked && marked_target_alive =>
-        {
-            state.gnaw_marked = false;
+        Boundary::Attack if state.gnaw_until_us > now && marked_target_alive => {
             let config = &ctx.request.actors[actor];
             let has_mark = crate::simulation::state::target_has_status(
                 &ctx.state.buffs,
                 actor,
                 &config.character_id,
                 target_index,
-                "skia.fang_thrust",
+                super::skill::FANG_LOCK,
             );
             if has_mark {
-                ctx.state.buffs.remove_target_buff(
-                    "skia.fang_thrust",
-                    &config.character_id,
-                    &target_index.to_string(),
-                );
                 super::skill::schedule_shadow_atk(
                     ctx.queue,
                     ctx.sequence,
@@ -223,12 +208,24 @@ pub(crate) fn event(
                     now,
                     command,
                 )?;
+                let next = now
+                    .checked_add(GNAW_PERIOD_US)
+                    .ok_or("Skia Gnaw attack overflow")?;
+                if next < state.gnaw_until_us {
+                    schedule(
+                        ctx.queue,
+                        ctx.sequence,
+                        actor,
+                        generation,
+                        next,
+                        Boundary::Attack,
+                    )?;
+                }
             }
             Ok(())
         }
         Boundary::End if state.gnaw_until_us == now => {
             state.gnaw_until_us = 0;
-            state.gnaw_marked = false;
             Ok(())
         }
         _ => Ok(()),

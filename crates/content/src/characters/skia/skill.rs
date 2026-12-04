@@ -8,13 +8,21 @@ pub(crate) struct State {
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) gnaw_until_us: u64,
     pub(crate) gnaw_generation: u64,
-    pub(crate) gnaw_marked: bool,
     pub(crate) gnaw_command: usize,
+    pub(crate) pack_until_us: u64,
+    last_lock_command: Option<usize>,
 }
 
 pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaNormalChainV1;
 
 pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaSkillBurstPacketsV1;
+pub(super) const GNAW_PACKET: &str = "GE_Player_Skia_SkillShadowAtk_Damage";
+pub(super) const FANG_LOCK: &str = "skia.fang_thrust";
+const BURST_IMPACTS_US: [u64; 4] = [2_482_032, 3_232_915, 3_336_980, 3_501_793];
+
+pub(crate) fn public_burst_timing() -> (u64, u64, u64) {
+    (4_166_666, 15_000_000, BURST_IMPACTS_US[0])
+}
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.config.character_id != "character:1008" {
@@ -104,8 +112,15 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             // converge bites; those bites retain their primary-only recipient.
             ctx.scope_primary_aoe("GE_Player_Skia_UltraSkill1_Damage")?;
         }
-        for child in children {
-            ctx.schedule_native_child_packet(child, ctx.target_index, ctx.hit_time_us)?;
+        for (index, child) in children.iter().enumerate() {
+            let hit_time = if ability_id == "GA_Skia_UltraSkill" {
+                ctx.hit_time_us
+                    .checked_add(BURST_IMPACTS_US[index + 1] - BURST_IMPACTS_US[0])
+                    .ok_or("Skia Burst impact overflow")?
+            } else {
+                ctx.hit_time_us
+            };
+            ctx.schedule_native_child_packet(child, ctx.target_index, hit_time)?;
         }
     }
 
@@ -118,22 +133,39 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             std::collections::BTreeMap::from([("crit_rate_bonus".into(), PARAMETERS.a2_crit_rate)]),
         )?;
     }
+    if ability_id == "GA_Skia_UltraSkill" {
+        ctx.actor.character.skia_mut()?.pack_until_us = ctx
+            .world_time_us
+            .checked_add(PARAMETERS.pack_duration_us)
+            .ok_or("Skia Fang Thrust bonus expiry overflow")?;
+    }
 
     super::entry_state::on_cast(ctx)
 }
 
-pub(crate) fn before_hit(ctx: &mut crate::runtime_api::HitContext<'_>) -> Result<(), String> {
-    if ctx.ability_id == "GA_Skia_Skill" {
+pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
+    if ctx.damage_effect_id != "GE_Player_Skia_Skill1_Damage"
+        || ctx.applied_hp_loss == 0
+        || !ctx.target_alive
+    {
+        return Ok(());
+    }
+    let state = ctx.actor.character.skia_mut()?;
+    if state
+        .last_lock_command
+        .is_none_or(|previous| previous < ctx.command_index)
+    {
+        state.last_lock_command = Some(ctx.command_index);
         let reductions = if ctx.config.awakening.has_resonance_6() {
             std::collections::BTreeMap::from([(
                 "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA".into(),
-                PARAMETERS.resonance_resistance_reduction,
+                PARAMETERS.resonance_skill_resistance_reduction,
             )])
         } else {
             Default::default()
         };
         ctx.refresh_status(
-            "skia.fang_thrust",
+            FANG_LOCK,
             if ctx.config.awakening.has_effect(4) {
                 PARAMETERS.a4_mark_duration_us
             } else {
@@ -141,8 +173,59 @@ pub(crate) fn before_hit(ctx: &mut crate::runtime_api::HitContext<'_>) -> Result
             },
             reductions,
         )?;
+        if crate::simulation::state::target_tagged_status_stacks(
+            ctx.buffs,
+            ctx.target_index,
+            crate::simulation::reactions::REMORA_STATUS_TAG,
+            ctx.world_time_us,
+        )? > 0
+            && passive_unlocked(ctx.config, 2)?
+        {
+            crate::runtime_api::increment_sequence(ctx.sequence)?;
+            ctx.queue
+                .push(crate::simulation::events::ScheduledGameEvent {
+                    time_us: ctx.time_us,
+                    priority: ntesim_core::execution::CausalPriority::ReactionOrBreak,
+                    seq: *ctx.sequence,
+                    data: crate::simulation::events::GameEventData::Content(
+                        crate::callbacks::ContentEvent::SkiaSuppression {
+                            actor_index: ctx.actor_index,
+                            target_index: ctx.target_index,
+                            command_index: ctx.command_index,
+                        },
+                    ),
+                });
+        }
     }
     Ok(())
+}
+
+pub(crate) fn suppression(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    actor_index: usize,
+    target_index: usize,
+    command_index: usize,
+) -> Result<(), String> {
+    if ctx.state.actors[actor_index].hp > 0 && ctx.state.targets[target_index].hp_current > 0 {
+        crate::simulation::reactions::apply_remora_from_owner(
+            ctx,
+            actor_index,
+            target_index,
+            command_index,
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn passive_unlocked(
+    config: &crate::simulation::GameActorConfig,
+    breakthrough: u32,
+) -> Result<bool, String> {
+    Ok(ntesim_data::skill_levels::breakthrough(
+        &config.character_id,
+        config.character_level,
+        config.character_max_level,
+    )? >= breakthrough)
 }
 
 pub(crate) fn skill_coordinate(
@@ -193,7 +276,7 @@ fn shadow_packet(
         request,
         config,
         "GA_Skia_Skill",
-        "GE_Player_Skia_SkillShadowAtk_Damage",
+        GNAW_PACKET,
         coordinate,
     )?;
     let metadata = crate::simulation::metadata::resolve_requested_action_packet(
@@ -201,7 +284,7 @@ fn shadow_packet(
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
         "GA_Skia_Skill",
-        "GE_Player_Skia_SkillShadowAtk_Damage",
+        GNAW_PACKET,
         None,
         &request.model_assumptions,
     )?;
@@ -210,66 +293,10 @@ fn shadow_packet(
         actor_index,
         target_index,
         ability_id: "GA_Skia_Skill".into(),
-        damage_effect_id: "GE_Player_Skia_SkillShadowAtk_Damage".into(),
+        damage_effect_id: GNAW_PACKET.into(),
         atk_rate,
         scaling_stat,
         resource_multiplier: 1,
         metadata: std::sync::Arc::new(metadata),
     })
-}
-
-pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
-    if ctx.config.character_id != "character:1008" {
-        return Ok(());
-    }
-    if ctx.ability_id == "GA_Skia_Skill"
-        || ctx.damage_effect_id == "GE_Player_Skia_SkillShadowAtk_Damage"
-    {
-        return Ok(());
-    }
-    if !ctx.target_alive {
-        return Ok(());
-    }
-    let target_index = ctx.target_index;
-    let has_mark_to_consume = match &ctx.actor.character {
-        crate::characters::RuntimeState::Skia(state) => state.gnaw_marked,
-        _ => false,
-    };
-    if has_mark_to_consume {
-        let has_mark = crate::simulation::state::target_has_status(
-            ctx.buffs,
-            ctx.actor_index,
-            &ctx.config.character_id,
-            target_index,
-            "skia.fang_thrust",
-        );
-        if has_mark {
-            ctx.buffs.remove_target_buff(
-                "skia.fang_thrust",
-                &ctx.config.character_id,
-                &target_index.to_string(),
-            );
-            if let Ok(skia_state) = ctx.actor.character.skia_mut() {
-                skia_state.gnaw_marked = false;
-            }
-            let packet = shadow_packet(
-                ctx.request,
-                ctx.actor_index,
-                target_index,
-                ctx.command_index,
-            )?;
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: ctx.time_us,
-                    priority: ntesim_core::execution::CausalPriority::HitDelivery,
-                    seq: *ctx.sequence,
-                    data: crate::simulation::events::GameEventData::FollowupHit {
-                        parent_hit_index: ctx.hit_index,
-                        packet: Box::new(packet),
-                    },
-                });
-        }
-    }
-    Ok(())
 }

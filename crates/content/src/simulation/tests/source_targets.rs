@@ -130,14 +130,14 @@ fn source_aim_is_retained_by_skia_delayed_gnaw_and_its_command_identity() {
         skia char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active mint;
-        repeat 2 {skia skill[target=t1]; wait(13);}");
+        repeat 2 {skia skill[target=t1]; wait(15);}");
     let shadows: Vec<_> = result
         .report
         .hit_receipts
         .iter()
         .filter(|hit| hit.damage_effect_id == "GE_Player_Skia_SkillShadowAtk_Damage")
         .collect();
-    assert_eq!(shadows.len(), 2);
+    assert_eq!(shadows.len(), 28);
     for hit in shadows {
         assert_eq!(hit.target_index, 1);
         assert_eq!(result.request.aim_targets[&hit.command_index.unwrap()], 1);
