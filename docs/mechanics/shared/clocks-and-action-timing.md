@@ -139,7 +139,7 @@ The retrieved ability pause components cover all 25 supported owners (including 
 | Owner | Selected endpoint |
 | --- | --- |
 | [Adler](../characters/adler/action-damage.md#relative-combat-timer-binding) | `Adler_UltralSkill` Common.EndAbilitySkill at 3.025935 montage seconds |
-| [Akane Rin](../characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) | `char_Akane_skill_ultraskill_Montage` Stage 1 Common.EndAbilitySkill at 4.012833 montage seconds (Stage 2 admits no cinematic pause) |
+| [Akane Rin](../characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) | `Common.EndAbilitySkill` at 4.012833 montage seconds for `char_Akane_skill_ultraskill_Montage` and 1.547001 montage seconds for `char_Akane_skill_End_ultraskill_Montage` |
 | [Aurelia](../characters/aurelia/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
 | [Baicang](../characters/baicang/action-damage.md#relative-combat-timer-binding) | `Cang_UltralSkill` Common.EndAbilitySkill at 2.854959 montage seconds |
 | [Blackbird](../characters/blackbird/action-damage.md#relative-combat-timer-binding) | Evolved: `Blackbird_Evolve_UltraSkill` Common.EndAbilitySkill at 5.021767 montage seconds; ordinary transformation: owner action-completion fallback |

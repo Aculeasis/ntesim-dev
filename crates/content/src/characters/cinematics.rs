@@ -117,12 +117,11 @@ pub(crate) fn action_binding(
             _ => Some(super::shinku::entry_cinematic_release(is_boss)),
         });
     }
-    let is_ultimate_cinematic = primary_slot
-        == Some(crate::simulation::metadata::PrimaryActionSlot::Ultimate)
-        && damage_effect_id != "GE_Player_Akane_UltraSkill2_Damage";
-    if is_ultimate_cinematic {
-        binding(character, ability).map(Some)
-    } else {
-        Ok(None)
+    if primary_slot != Some(crate::simulation::metadata::PrimaryActionSlot::Ultimate) {
+        return Ok(None);
     }
+    if character == "character:1057" && damage_effect_id == "GE_Player_Akane_UltraSkill2_Damage" {
+        return Ok(Some(super::akane::STAGE_TWO_CINEMATIC_RELEASE));
+    }
+    binding(character, ability).map(Some)
 }

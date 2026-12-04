@@ -59,3 +59,10 @@ pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
         progress_us: 4_012_833,
         montage: "char_Akane_skill_ultraskill_Montage",
     };
+
+// Event.Montage.Player.Common.EndAbilitySkill on the Stage 2 montage.
+pub(crate) const STAGE_TWO_CINEMATIC_RELEASE: super::cinematics::Release =
+    super::cinematics::Release::Notify {
+        progress_us: 1_547_001,
+        montage: "char_Akane_skill_End_ultraskill_Montage",
+    };

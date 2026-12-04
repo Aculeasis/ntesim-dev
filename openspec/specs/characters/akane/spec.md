@@ -87,6 +87,7 @@ When `String Energy == 30` and either `Overtone` or `Reverb Field` is active, a 
 #### Scenario: Manual Stage 2 cast vs Solo Cadenza natural expiry
 - **WHEN** Stage 2 is cast at `6.0s` elapsed in `Solo Cadenza` vs omitted until `20.0s` expires
 - **THEN** manual Stage 2 deals `UltraSkill2_Damage`, refreshes `Starlit Anthem` to `20.0s`, ends `Solo Cadenza`, and preserves Stage 1's remaining `20.0s` cooldown
+- **AND** world timers pause while Stage 2 advances on its action clock, through its `1_547_001 us` release marker or until the cast is interrupted
 - **AND** letting `Solo Cadenza` reach `20.0s` ends the state cleanly without auto-casting Stage 2
 
 ### Requirement: Perfect Pitch Permanent Unlock and Periodic Remora Tick

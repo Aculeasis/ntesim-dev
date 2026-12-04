@@ -264,7 +264,9 @@ fn akane_sonic_boom_cadenza_pause_manual_stage2_and_no_auto_cast() {
          akane attack;\n\
          if .akane.energy <= 0 { let fail = 1 / 0; }\n\
          wait(5);\n\
+         let stage_two_start = .time;\n\
          akane burst;\n\
+         if .time - stage_two_start != 0.02125 { let fail = 1 / 0; }\n\
          if .akane.cadenza.active != 0 || .akane.mods.anthem <= 17 || .akane.burst.cd <= 5 { let fail = 1 / 0; }\n",
     );
     assert!(manual.report.execution_completed, "{:?}", manual.diagnostic);
@@ -277,13 +279,13 @@ fn akane_sonic_boom_cadenza_pause_manual_stage2_and_no_auto_cast() {
             .count(),
         10
     );
-    assert_eq!(
-        hit_list
-            .iter()
-            .filter(|h| h["damage_effect_id"] == "GE_Player_Akane_UltraSkill2_Damage")
-            .count(),
-        1
-    );
+    let stage_two_hits: Vec<_> = hit_list
+        .iter()
+        .filter(|h| h["damage_effect_id"] == "GE_Player_Akane_UltraSkill2_Damage")
+        .collect();
+    assert_eq!(stage_two_hits.len(), 1);
+    let stage_two_start = manual.request.actions.last().unwrap().timestamp_us();
+    assert_eq!(stage_two_hits[0]["time_us"], stage_two_start + 948_097);
 
     // Natural Solo Cadenza expiry does NOT auto-cast Stage 2, and out-of-combat +3/s energy regen is omitted.
     let expired = run_script(

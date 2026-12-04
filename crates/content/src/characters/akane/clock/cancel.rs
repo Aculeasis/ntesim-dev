@@ -123,5 +123,6 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
 }
 
 pub(crate) fn on_jump(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+    crate::simulation::pause::cancel_cinematic(ctx.state, ctx.queue, owner, None)?;
     super::exit(ctx, owner)
 }
