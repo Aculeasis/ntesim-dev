@@ -26,6 +26,8 @@ The global install writes outside the checkout and may require approval. If inst
 
 Agents run the CLI examples inside generated skills through `python tools/openspec.py`, retaining the original arguments. This enforces the pin and four-CPU process limit without modifying upstream skills. The plain global command remains available for discovery and manual invocation.
 
+For new capabilities, simulation mechanics changes, and material changes to behavior, public contracts, architecture, or tooling, use a tracked change. For local corrections, see [Direct fixes](#direct-fixes).
+
 1. Select the user's requested change, or resume the saved selected change. With several open changes and no selection, ask which one; with none, await a real request instead of inventing a backlog.
 2. Explore only the relevant capability, detailed reference, mechanics evidence and current implementation. Draft a focused proposal, behavioral delta, design and verifiable tasks using the standard `spec-driven` schema. `$openspec-propose` is planning-only; use `$openspec-apply-change` when implementation is authorized. A user request to perform the full work already supplies that authorization.
 3. Implement the tasks and keep their checkboxes and artifacts current. Update a requirement's complete block and scenarios under `MODIFIED`; keep supporting reference edits in the same change. Pure refactors/tooling/docs without behavioral changes can declare `skip_specs: true` in `.openspec.yaml`. Do not manufacture requirements for a typo or implementation-only edit.
@@ -33,6 +35,12 @@ Agents run the CLI examples inside generated skills through `python tools/opensp
 5. After tracked tasks and checks pass, synchronize and archive. The generated archive skill offers interactive sync choices. For an explicitly authorized complete CLI lifecycle, `python tools/openspec.py archive CHANGE --yes` validates, applies deltas and archives locally without a second confirmation. Avoid archive overrides that bypass validation or skip required spec sync. Then run `python tools/openspec.py validate --archived --strict --no-interactive --concurrency 4` and checkpoint on the final tree before committing.
 
 Use short behavior requirements with concrete GIVEN/WHEN/THEN scenarios. Keep public formats/limits in a capability's detailed reference, decisions in design/ADRs and source facts/uncertainty/independent calculations in mechanics references. Delete obsolete documents and repair links. Archived OpenSpec changes preserve actual work; do not import pre-migration completion prose as fictional changes.
+
+### Direct fixes
+
+Small, local corrections within an existing capability can be made directly when they require no design decision or coordination across components. Examples include fixing copy, correcting a catalog label, and sorting an existing UI list by display name.
+
+Edit the affected files, run the focused checks for that behavior, and review the diff. If the fix needs a new or revised requirement, update its capability spec directly and run strict OpenSpec validation. Keep the normal pre-commit checkpoint. Direct fixes require no proposal, design, task list, or archive.
 
 ## Evidence and modeling
 

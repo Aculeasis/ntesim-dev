@@ -1,18 +1,26 @@
 # development-workflow Specification
 
 ## Purpose
-Defines one OpenSpec workflow for selecting, resuming, checking and completing changes without a parallel queue or readiness ledger.
+Defines how the project delivers tracked OpenSpec changes and direct fixes without a parallel queue or readiness ledger.
 
 ## Requirements
 
 ### Requirement: Selected resumable change
 
-Planned work SHALL keep its scope, design, behavioral deltas and verifiable tasks in one selected OpenSpec change; continuation SHALL resume that change rather than inventing another task.
+New capabilities, simulation mechanics changes, and material changes to behavior, public contracts, architecture, or tooling SHALL keep their scope, design, behavioral deltas and verifiable tasks in one selected OpenSpec change. Continuation SHALL resume the selected change.
 
 #### Scenario: Continue after interruption
 - **GIVEN** a selected change has unfinished tracked tasks
 - **WHEN** work resumes after an interruption
 - **THEN** the agent reads the saved artifacts and continues those tasks
+
+### Requirement: Direct local fixes
+
+A local correction within an existing capability MAY be delivered directly when it requires no design decision or coordination across components. Direct fixes SHALL receive focused verification. Any new or revised requirement SHALL be recorded directly in the owning spec.
+
+#### Scenario: Sort an existing editor list
+- **WHEN** a local Studio fix changes the display order of an existing picker
+- **THEN** the fix can be delivered with a focused check and a direct spec update as needed, without opening or archiving a tracked change
 
 ### Requirement: Single requirement ownership
 
@@ -34,7 +42,7 @@ Delivery SHALL run the applicable existing native, transport or browser checks a
 
 ### Requirement: Complete archive
 
-A completed change SHALL synchronize its behavioral deltas into accepted specs and retain completed tracked tasks in its OpenSpec archive.
+A completed OpenSpec change SHALL synchronize its behavioral deltas into accepted specs and retain completed tracked tasks in its OpenSpec archive.
 
 #### Scenario: Finish a behavioral change
 - **GIVEN** all tracked work and applicable checks have passed

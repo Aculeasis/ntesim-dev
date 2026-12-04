@@ -1002,3 +1002,10 @@ Studio SHALL show readable errors for unknown team IDs, unsupported script paylo
 #### Scenario: Limit compressed input with untrusted size metadata
 - **WHEN** compressed data asks for excessive workspace, declares an oversized decoded script, or attempts to exceed its declared output capacity
 - **THEN** Studio rejects it without allocating oversized output or workspace
+
+### Requirement: Alphabetical editor catalog lists
+Studio SHALL display Characters, Weapons, and Cartridges in the editor's Name Search in alphabetical order by displayed name, using the same ordering as the Team List Include and Exclude character filters.
+
+#### Scenario: Browse and filter a catalog list
+- **WHEN** a user opens any of these three dialogs or changes its search query
+- **THEN** the displayed entries SHALL appear in alphabetical order by displayed name.

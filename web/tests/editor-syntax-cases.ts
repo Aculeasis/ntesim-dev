@@ -33,6 +33,17 @@ assert.deepEqual(
   assert.deepEqual(highlightTokens(largeDraft), [{ text: largeDraft + '\n' }]);
 }
 
+for (const category of ['characters', 'weapons', 'cartridges']) {
+  const names = buildSearchItems(category).map(({ name }) => name);
+  assert.deepEqual(
+    names,
+    names.toSorted((a, b) => a.localeCompare(b)),
+    category,
+  );
+}
+
+assert.equal(buildSearchItems('weapons', 'fork_appliance')[0]?.name, 'Real Music');
+
 const [weapon] = buildSearchItems('weapons', 'Mind Royale');
 const [cartridge] = buildSearchItems('cartridges', 'crimsontwinbutterflies');
 assert.equal(weapon.description, 'fork_lingganzhongjiezhe');

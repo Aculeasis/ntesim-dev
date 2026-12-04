@@ -79,7 +79,11 @@ export function buildSearchItems(category: string, query = ''): SearchItem[] {
     }));
   }
 
-  return items.filter((x) =>
+  const matches = items.filter((x) =>
     (x.name + ' ' + x.description + ' ' + (x.id || '')).toLowerCase().includes(q),
   );
+  if (category === 'characters' || category === 'weapons' || category === 'cartridges') {
+    matches.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  return matches;
 }
