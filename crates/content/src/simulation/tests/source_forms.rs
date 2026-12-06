@@ -94,7 +94,7 @@ fn source_zankou_live_permissions_and_readiness_drive_two_complete_legal_rotatio
         target hp=1000000000 def=0 resist%=0;active zankou;
         if !.zankou.bloodfeast.active || !.zankou.burst.ready {let assertion_failure=1/0;}
         repeat 2 {
-            zankou attack;zankou attack[hold=200ms];
+            zankou attack[hold=200ms];
             if !.zankou.enhanced_entry.active || !.zankou.skill.ready {let assertion_failure=1/0;}
             zankou skill;
             if !.zankou.illusion.active || .zankou.mods.illusion<=0 {let assertion_failure=1/0;}

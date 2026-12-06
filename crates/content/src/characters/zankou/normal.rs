@@ -20,6 +20,28 @@ pub(crate) fn kind(state: &State, now: u64) -> Kind {
         ) % if magic { 4 } else { 5 },
     )
 }
+
+fn validate_hold(input: GameHoldInput) -> Result<(), String> {
+    if input.duration_us < 200_000 || input.reserved_stocks.is_some() {
+        return Err("Zankou held Normal requires at least 200ms and no stock reservation".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_held_opener(
+    state: &State,
+    input: GameHoldInput,
+    now: u64,
+) -> Result<(), String> {
+    validate_hold(input)?;
+    if state.riposte_ready || !matches!(kind(state, now), Kind::Normal(_, 0 | 1)) {
+        return Err(
+            "Zankou held Normal must start on the current form's Normal1 or Normal2".into(),
+        );
+    }
+    Ok(())
+}
+
 pub(crate) fn held(
     actor: &ActorRuntime,
     input: GameHoldInput,
@@ -28,9 +50,7 @@ pub(crate) fn held(
     let crate::characters::RuntimeState::Zankou(state) = &actor.character else {
         return Ok(None);
     };
-    if input.duration_us < 200_000 || input.reserved_stocks.is_some() {
-        return Err("Zankou held Normal requires at least200000us and no stock reservation".into());
-    }
+    validate_hold(input)?;
     let magic = state.form_at(now) == Form::Illusion;
     if !clock::held_ready(state.clock.as_ref(), magic, now) {
         return Err("Zankou held Normal requires the current form's Normal1 or Normal2".into());

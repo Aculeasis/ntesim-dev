@@ -19,6 +19,7 @@ pub(super) struct NextAction<'a> {
 pub(super) enum Continuation<'r, 'a> {
     Authored(&'r Rotation<'a>),
     Known(NextAction<'a>),
+    Recovery,
 }
 
 impl<'a> NextAction<'a> {
@@ -102,6 +103,7 @@ impl Trial<'_> {
                 None => {
                     let full = crate::characters::source_choices::completion_deadline(runtime, now);
                     match &continuation {
+                        Continuation::Recovery => full,
                         Continuation::Known(action) => {
                             self.next_input_deadline(actor, Some(*action), full)?
                         }
@@ -292,8 +294,14 @@ impl Trial<'_> {
                 .map(|(deadline, _)| deadline),
             );
         }
-        // A failed preview leaves diagnostics to actual admission.
+        // A Zankou hold starts at the ordinary Normal gate. Its branch uses
+        // native held recovery only after that opening stage has run.
         if hold.is_some()
+            && !(action == "attack"
+                && matches!(
+                    runtime.character,
+                    crate::characters::RuntimeState::Zankou(_)
+                ))
             && let GameActionCommand::InvokeAbility { .. } = &command
             && let Ok(Some((deadline, _))) =
                 crate::registry::held_recovery_override(&self.request, runtime, ability, hold, now)

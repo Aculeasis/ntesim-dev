@@ -415,13 +415,13 @@ fn current_normal_chains_preserve_independent_totals_and_causal_resources() {
 fn form_specific_held_attacks_use_current_normal_prerequisites_and_native_a_talent() {
     for (rotation, effect, total, enhanced) in [
         (
-            "zankou attack; zankou attack[hold=0.2]; zankou skill;",
+            "zankou attack[hold=0.2]; zankou skill;",
             "GE_Player_Zankou_Branch",
             2178,
             true,
         ),
         (
-            "zankou skill; zankou attack; zankou attack[hold=0.2];",
+            "zankou skill; zankou attack[hold=0.2];",
             "GE_Player_Zankou_MagicBranch",
             2138,
             false,
@@ -458,23 +458,66 @@ fn form_specific_held_attacks_use_current_normal_prerequisites_and_native_a_tale
             if enhanced { 4 } else { 0 }
         );
     }
-    let source = "options duration=20 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active zankou; zankou attack[hold=0.2];";
-    let failed = crate::simulation::run_source(
-        &crate::dsl::compiler::SourceRequest {
-            source: source.into(),
-            limits: Default::default(),
-        },
-        &Default::default(),
-    )
-    .unwrap();
-    let failed = serde_json::to_value(failed.execution.unwrap().report).unwrap();
-    assert_eq!(failed["execution_completed"], false);
-    assert!(
-        failed["halt_diagnostic"]
-            .as_str()
-            .unwrap()
-            .contains("Normal1 or Normal2")
-    );
+}
+
+#[test]
+fn one_held_input_starts_the_next_normal_in_both_forms() {
+    let run_source = |rotation: &str| {
+        crate::simulation::run_source(
+            &crate::dsl::compiler::SourceRequest {
+                source: format!("options duration=20 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active zankou; {rotation}"),
+                limits: Default::default(),
+            },
+            &Default::default(),
+        )
+        .unwrap()
+        .execution
+        .unwrap()
+    };
+    for (prefix, opener, branch, branch_us) in [
+        ("", "Melee1", "Branch1", 1_084_427),
+        ("zankou attack;", "Melee2", "Branch1", 1_532_921),
+        ("zankou skill;", "MagicMelee1", "MagicBranch1", 2_110_377),
+        (
+            "zankou skill; zankou attack;",
+            "MagicMelee2",
+            "MagicBranch1",
+            2_645_116,
+        ),
+    ] {
+        let held = run_source(&format!("{prefix} zankou attack[hold=200ms];"));
+        assert!(held.report.execution_completed, "{:?}", held.diagnostic);
+        let [normal, hold] = held.occurrences.last().unwrap().command_indices[..] else {
+            panic!("a hold must contain the opener and branch in one source occurrence");
+        };
+        assert_eq!(normal, prefix.matches(';').count());
+        assert_eq!(held.request.actions[hold].timestamp_us(), branch_us);
+        assert_eq!(
+            held.request.hold_inputs.keys().copied().collect::<Vec<_>>(),
+            [hold]
+        );
+        let report = serde_json::to_value(held.report).unwrap();
+        for (command, effect) in [(normal, opener), (hold, branch)] {
+            assert!(
+                packets(&report, &format!("GE_Player_Zankou_{effect}_Damage"))
+                    .iter()
+                    .any(|hit| hit["command_index"] == command)
+            );
+        }
+    }
+    for (rotation, diagnostic, commands) in [
+        ("zankou attack[hold=199999us];", "at least 200ms", 0),
+        (
+            "zankou attack:2; zankou attack[hold=200ms];",
+            "Normal1 or Normal2",
+            2,
+        ),
+    ] {
+        let failed = run_source(rotation);
+        assert!(!failed.report.execution_completed);
+        assert!(failed.report.halt_diagnostic.unwrap().contains(diagnostic));
+        assert_eq!(failed.request.actions.len(), commands);
+    }
 }
 
 #[test]
@@ -722,7 +765,7 @@ fn free_inferno_half_open_expiry_interrupt_and_field_exit_keep_the_paid_deadline
 fn qualifying_illusion_spread_caps_both_independent_trains_and_preserves_vile_ash_phase() {
     let rotation =
         "repeat 4 {zankou attack; wait(0);} zankou skill; wait(4); zankou skill; zankou burst; zankou burst;
-        zankou attack; zankou attack[hold=200ms]; while .zankou.skill.cd>0 {wait(.zankou.skill.cd);} zankou skill; zankou attack; mint swap;";
+        zankou attack[hold=200ms]; while .zankou.skill.cd>0 {wait(.zankou.skill.cd);} zankou skill; zankou attack; mint swap;";
     let report = run(&request(8, 1, 65, rotation));
     assert_eq!(
         report["execution_completed"], true,
@@ -1217,8 +1260,7 @@ fn held_attacks_continue_the_chain_until_the_two_second_idle_boundary() {
             ("wait(2);", next_packet),
             ("wait(2.000001);", first_packet),
         ] {
-            let rotation =
-                format!("{entry} zankou attack; zankou attack[hold=0.2]; {pause} zankou attack;");
+            let rotation = format!("{entry} zankou attack[hold=0.2]; {pause} zankou attack;");
             let req = request(1, 1, 20, &rotation);
             let report = run(&req);
             assert_eq!(report["execution_completed"], true, "{rotation}");

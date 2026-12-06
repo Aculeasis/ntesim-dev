@@ -17,7 +17,7 @@ export function equippedDotSources(tier) {
       target hp=1000000000 def=0 resist%=0 break_gauge=30 max_break_gauge=30 broken_duration=10;
       active zankou; daffodil swap; zankou swap;
       repeat 2 {
-        zankou attack; zankou attack[hold=200ms]; zankou skill;
+        zankou attack[hold=200ms]; zankou skill;
         while !.zankou.enhanced_soulcross.active { zankou attack; }
         zankou skill; zankou burst; zankou burst;
         zankou attack:20;

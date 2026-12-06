@@ -255,6 +255,38 @@ impl Trial<'_> {
                 return Ok(());
             }
         }
+        if action == "attack"
+            && let Some(hold) = params.hold
+            && let crate::characters::RuntimeState::Zankou(state) =
+                &self.execution.state.actors[actor_index].character
+        {
+            crate::characters::zankou::normal::validate_held_opener(
+                state,
+                hold,
+                self.execution.state.current_time_us,
+            )?;
+            // Both native stages belong to the same press and source occurrence.
+            self.admit_descriptor(
+                actor_index,
+                action,
+                descriptor,
+                &Parameters {
+                    target: params.target,
+                    ..Default::default()
+                },
+                ActionContinuation {
+                    loc,
+                    next_input: Continuation::Recovery,
+                },
+            )?;
+            if !self.execution.success
+                || !self.execution.execution_completed
+                || self.victory()
+                || self.time_completed()
+            {
+                return Ok(());
+            }
+        }
         // Same-actor swaps still pass through native no-op admission.
         self.admit_descriptor(
             actor_index,

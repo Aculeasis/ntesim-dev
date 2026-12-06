@@ -153,7 +153,7 @@ pub struct SourceOccurrence {
     /// Requested point at which the source yields; the montage can still run.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub action_window: Option<SourceActionWindow>,
-    /// Includes the implicit switch when the requested actor was off field.
+    /// Includes an implicit switch and any native stages of the same input.
     pub command_indices: Vec<usize>,
 }
 

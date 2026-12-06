@@ -54,7 +54,7 @@ while 1 {
   if .daffodil.res.phantom_steps > 0 { daffodil swap; }
   if .zankou.support.ready { tome_supports = tome_supports + 1; }
   zankou swap;
-  zankou attack; zankou attack[hold=200ms];
+  zankou attack[hold=200ms];
   if .zankou.skill.ready {
     zankou skill;
     while !.zankou.enhanced_soulcross.active { zankou attack; }
@@ -64,7 +64,7 @@ while 1 {
   if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
   # A second Illusion chain spreads newly produced Vile Ash at A0.
   if .zankou.skill.ready {
-    zankou attack; zankou attack[hold=200ms]; zankou skill;
+    zankou attack[hold=200ms]; zankou skill;
     while !.zankou.enhanced_soulcross.active { zankou attack; }
     zankou skill;
   }

@@ -738,7 +738,7 @@ fn zankou_without_a4_preserves_kindling_for_the_free_inferno_only() {
             zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_energy=100;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             target hp=1000000000 def=0 resist%=0; active zankou;
-            mint swap; zankou attack; zankou attack[hold=200ms]; zankou skill;
+            mint swap; zankou attack[hold=200ms]; zankou skill;
             repeat 4 {{zankou attack; wait(0);}} zankou skill; wait(0); zankou burst; zankou burst;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
