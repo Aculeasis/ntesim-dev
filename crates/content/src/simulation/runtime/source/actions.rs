@@ -1,4 +1,4 @@
-use super::windows::NextAction;
+use super::windows::{Continuation, NextAction};
 use super::*;
 use crate::dsl::configuration::merge_assumptions;
 use crate::execution::CausalPriority;
@@ -19,9 +19,9 @@ pub(crate) struct Parameters {
     pub(crate) linko_sync: Option<Vec<Option<usize>>>,
 }
 
-struct ActionContinuation<'a> {
-    loc: &'a SourceLocation,
-    next_action: Option<NextAction<'a>>,
+struct ActionContinuation<'r, 'a> {
+    loc: &'r SourceLocation,
+    next_input: Continuation<'r, 'a>,
 }
 
 /// Owner clocks can depend on a declared model before the first cast. Bind
@@ -184,20 +184,8 @@ impl Trial<'_> {
         action: &str,
         params: &[(&str, Value)],
         loc: &SourceLocation,
-        following_action: Option<(&str, &crate::dsl::ActionInvocation)>,
+        rotation: &Rotation<'_>,
     ) -> Result<(), String> {
-        let following_action = following_action.and_then(|(owner, next)| {
-            if owner == actor {
-                NextAction::from_invocation(owner, next)
-            } else {
-                Some(NextAction {
-                    actor: owner,
-                    name: "swap",
-                    hold: None,
-                    direction: None,
-                })
-            }
-        });
         let actor_index = self
             .program
             .config
@@ -234,10 +222,10 @@ impl Trial<'_> {
                 if action == "swap" { &params } else { &implicit },
                 ActionContinuation {
                     loc,
-                    next_action: if action == "swap" {
-                        following_action
+                    next_input: if action == "swap" {
+                        Continuation::Authored(rotation)
                     } else {
-                        Some(NextAction {
+                        Continuation::Known(NextAction {
                             actor,
                             name: action,
                             hold: params.hold,
@@ -265,7 +253,7 @@ impl Trial<'_> {
             &params,
             ActionContinuation {
                 loc,
-                next_action: following_action,
+                next_input: Continuation::Authored(rotation),
             },
         )?;
         Ok(())
@@ -277,9 +265,9 @@ impl Trial<'_> {
         name: &str,
         descriptor: &crate::build::PublicAction,
         params: &Parameters,
-        continuation: ActionContinuation<'_>,
+        continuation: ActionContinuation<'_, '_>,
     ) -> Result<(), String> {
-        let ActionContinuation { loc, next_action } = continuation;
+        let ActionContinuation { loc, next_input } = continuation;
         self.command_budget()?;
         let mut candidate = descriptor.command.clone();
         candidate.set_timestamp_us(self.execution.state.current_time_us);
@@ -412,7 +400,7 @@ impl Trial<'_> {
             },
             loc,
         );
-        let result = self.advance_action_window(actor, params.window, next_action);
+        let result = self.advance_action_window(actor, params.window, next_input);
         self.end_time_context(context);
         result
     }

@@ -1,9 +1,10 @@
 //! Yield to the author at an existing owner input gate, without admitting it.
-use super::Trial;
+use super::{Trial, observation::Observation};
 use crate::dsl::{
     ActionInvocation, ExpressionKind,
     action_parameters::{boolean, stocks},
     evaluate::{Value, number_literal},
+    live::{ConditionalFollowup, Rotation},
 };
 use crate::simulation::{
     GameActionCommand, GameDashDirection, GameHoldInput, PlayerInput, SourceActionWindow,
@@ -17,11 +18,25 @@ pub(super) struct NextAction<'a> {
     pub(super) direction: Option<GameDashDirection>,
 }
 
+pub(super) enum Continuation<'r, 'a> {
+    Authored(&'r Rotation<'a>),
+    Known(NextAction<'a>),
+}
+
 impl<'a> NextAction<'a> {
-    pub(super) fn from_invocation(
+    fn from_invocation(
+        current_owner: &str,
         actor: &'a str,
         invocation: &'a ActionInvocation,
     ) -> Option<Self> {
+        if current_owner != actor {
+            return Some(Self {
+                actor,
+                name: "swap",
+                hold: None,
+                direction: None,
+            });
+        }
         let literal = |key| {
             invocation
                 .params
@@ -65,20 +80,51 @@ impl<'a> NextAction<'a> {
     }
 }
 
+struct GuardedInputs<'r, 'a> {
+    rotation: &'r Rotation<'a>,
+    followup: ConditionalFollowup<'a>,
+    candidates: Vec<(&'a ActionInvocation, Option<NextAction<'a>>)>,
+}
+
 impl Trial<'_> {
     pub(super) fn advance_action_window(
         &mut self,
         actor: usize,
         window: Option<SourceActionWindow>,
-        next_action: Option<NextAction<'_>>,
+        continuation: Continuation<'_, '_>,
     ) -> Result<(), String> {
-        let following = next_action.and_then(|action| {
-            if action.actor != self.program.config.actors[actor].name {
-                Some(("swap", None, None))
-            } else {
-                (action.name != "swap").then_some((action.name, action.hold, action.direction))
+        let current_owner = self.program.config.actors[actor].name.as_str();
+        let (following, guarded) = match continuation {
+            Continuation::Known(action) => (Some(action), None),
+            Continuation::Authored(rotation) if window.is_none() => {
+                if let Some((owner, next)) = rotation.following_action() {
+                    (
+                        NextAction::from_invocation(current_owner, owner, next),
+                        None,
+                    )
+                } else {
+                    let guarded = rotation.conditional_followup().map(|followup| {
+                        let candidates = followup
+                            .actions
+                            .iter()
+                            .map(|&(owner, action)| {
+                                (
+                                    action,
+                                    NextAction::from_invocation(current_owner, owner, action),
+                                )
+                            })
+                            .collect();
+                        GuardedInputs {
+                            rotation,
+                            followup,
+                            candidates,
+                        }
+                    });
+                    (None, guarded)
+                }
             }
-        });
+            _ => (None, None),
+        };
         while self.execution.success && self.execution.execution_completed {
             if self.execution.all_targets_defeated() || self.time_completed() {
                 break;
@@ -91,15 +137,11 @@ impl Trial<'_> {
             let deadline = match window {
                 Some(window) => self.input_window(actor, window)?,
                 None => {
-                    let early = match following {
-                        Some((action, hold, direction)) => {
-                            self.input_recovery(actor, action, hold, direction)?
-                        }
-                        None => None,
-                    };
-                    early.unwrap_or_else(|| {
-                        crate::characters::source_choices::completion_deadline(runtime, now)
-                    })
+                    let full = crate::characters::source_choices::completion_deadline(runtime, now);
+                    match &guarded {
+                        Some(guarded) => self.guarded_deadline(actor, guarded, full, now)?,
+                        None => self.next_input_deadline(actor, following, full)?,
+                    }
                 }
             };
             let deadline =
@@ -117,6 +159,76 @@ impl Trial<'_> {
             self.advance(next)?;
         }
         Ok(())
+    }
+
+    fn next_input_deadline(
+        &self,
+        actor: usize,
+        action: Option<NextAction<'_>>,
+        full: u64,
+    ) -> Result<u64, String> {
+        let Some(action) = action else {
+            return Ok(full);
+        };
+        let current_owner = &self.program.config.actors[actor].name;
+        if action.actor != current_owner {
+            return Ok(self
+                .input_recovery(actor, "swap", None, None)?
+                .unwrap_or(full));
+        }
+        if action.name == "swap" {
+            return Ok(full);
+        }
+        Ok(self
+            .input_recovery(actor, action.name, action.hold, action.direction)?
+            .unwrap_or(full))
+    }
+
+    fn guarded_deadline(
+        &self,
+        actor: usize,
+        guarded: &GuardedInputs<'_, '_>,
+        full: u64,
+        now: u64,
+    ) -> Result<u64, String> {
+        let release = crate::simulation::pause::player_input_deadline(&self.execution.state, 0)?;
+        if release > now {
+            return Ok(release);
+        }
+        let mut open = full <= now;
+        let mut pending = if open { u64::MAX } else { full };
+        for &(_, action) in &guarded.candidates {
+            let deadline = self
+                .next_input_deadline(actor, action, full)
+                .unwrap_or(full);
+            if deadline <= now {
+                open = true;
+            } else {
+                pending = pending.min(deadline);
+            }
+        }
+        if !open {
+            return Ok(pending);
+        }
+        let host = Observation {
+            state: &self.execution.state,
+            request: &self.request,
+            actors: &self.program.config.actors,
+            options: &self.program.config.options,
+        };
+        let chosen = guarded
+            .followup
+            .selected(guarded.rotation, &host)
+            .and_then(|(_, selected)| {
+                guarded.candidates.iter().find_map(|&(candidate, action)| {
+                    std::ptr::eq(candidate, selected).then_some(action)
+                })
+            })
+            .flatten();
+        Ok(pending.min(
+            self.next_input_deadline(actor, chosen, full)
+                .unwrap_or(full),
+        ))
     }
 
     fn input_window(&self, actor: usize, window: SourceActionWindow) -> Result<u64, String> {

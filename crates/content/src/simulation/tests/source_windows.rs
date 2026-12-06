@@ -32,6 +32,38 @@ fn completed(result: &SourceScenarioReport) {
 }
 
 #[test]
+fn source_guarded_inputs_recheck_the_selected_gate_and_keep_authored_waits() {
+    let direct = run(&source("blackbird attack; blackbird skill;"));
+    let after_hit = run(&source(
+        "blackbird attack;
+        if .target.hp<100000000 {blackbird skill;} else {blackbird attack;}",
+    ));
+    completed(&after_hit);
+    assert_eq!(after_hit.occurrences[1].started_us, 362_777);
+    super::assert_same_combat(&after_hit.report, &direct.report);
+
+    let later_gate = run(&source(
+        "blackbird attack;
+        if .time<0.4 {blackbird attack;} else {blackbird skill;}",
+    ));
+    completed(&later_gate);
+    assert_eq!(later_gate.occurrences[1].started_us, 410_524);
+    assert!(matches!(
+        later_gate.request.actions[1],
+        crate::simulation::GameActionCommand::InvokeAbility { ref ability_id, .. }
+            if ability_id == "GA_BlackBird_Skill"
+    ));
+
+    let wait = run(&source(
+        "blackbird attack;
+        if .time>0 {wait(0); blackbird skill;} else {blackbird skill;}",
+    ));
+    completed(&wait);
+    assert_eq!(wait.occurrences[1].started_us, 785_620);
+    assert_eq!(wait.occurrences[2].started_us, 785_620);
+}
+
+#[test]
 fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
     let result = run(
         "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100

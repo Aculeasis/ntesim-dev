@@ -2,7 +2,7 @@
 
 ## Follow-up inputs
 
-Consecutive authored actions use the owner's transition for the next input. The simulator advances to the earliest supported gate on the combat clock and adds no player latency. Keep authored waits and state observations at their own boundaries. When available evidence leaves a transition unresolved, use the existing completion policy and name the gap in the owner card.
+Consecutive authored actions use the owner's transition for the next input. This includes immediate actions chosen by `if` or `while` using settled state at eligible gates. The simulator advances on the combat clock and adds no player latency. Keep authored waits and observation-only checks at their own boundaries. When available evidence leaves a transition unresolved, use the existing completion policy and name the gap in the owner card.
 
 Bind a playable ability and section to its montage, notify and input condition. Record the source version, offset, clock and eligibility. Use separate values for contact, input buffering, transition, switch lock and cinematic release. The simulated deadline can be stored in exact microseconds even when its client binding is provisional. Treat video timings as approximate observations and include contact pause only where the model has already reached its cause.
 

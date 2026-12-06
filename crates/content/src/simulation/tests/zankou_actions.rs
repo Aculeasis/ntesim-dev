@@ -137,6 +137,10 @@ fn zankou_source_normal_continuations_are_identical_across_authored_forms() {
             "zankou attack, attack, attack, attack, attack;",
             "zankou attack; zankou attack; zankou attack; zankou attack; zankou attack;",
             "repeat 5 {zankou attack;}",
+            "zankou attack; if .zankou.normal==2 {zankou attack:4;} else {zankou skill;}",
+            "zankou attack; while .zankou.normal!=1 {zankou attack;}",
+            "let choice=0; repeat 1 {let choice=1; zankou attack;}
+             if choice==0 {zankou attack:4;} else {zankou skill;}",
         ] {
             let compiled = crate::simulation::PreparedSourceScenario::new(
                 &format!(

@@ -244,7 +244,11 @@ Action parameters (owner support is required):
 
 Adjacent actions use the actual next input's earliest supported gate. The engine
 recomputes after queued events such as contact hitlag and cinematic release.
-An authored wait, live observation or unknown gate uses ordinary completion.
+An `if` or `while` that selects an immediate action reads settled state at
+eligible input gates. If it selects an action with a later gate, the engine
+can reconsider the selection after a queued event or another candidate gate.
+An authored wait, state write, observation-only check or unknown gate uses
+ordinary completion. A condition alone never spends resources or draws RNG.
 The next input checks native permissions, cooldowns, resources and costs at
 admission. To migrate `window=skill`, put the intended action immediately
 after its producer. A funded `akane skill; akane burst;` starts Q after

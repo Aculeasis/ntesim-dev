@@ -159,7 +159,7 @@ Every script character declaration SHALL require one explicit `qte=<integer>` pu
 
 ### Requirement: Automatic timing of adjacent rotation inputs
 
-Directly adjacent player inputs SHALL use the earliest supported transition for the active owner's outgoing action, state and actual next input, subject to cinematic release and ordinary admission. A missing transition SHALL use the owner's existing completion policy. Timing SHALL introduce no simulated player latency or additional RNG draw.
+Directly adjacent player inputs and immediate inputs selected by live `if` or `while` SHALL use the earliest supported transition for the active owner's outgoing action, state and actual next input, subject to cinematic release and ordinary admission. A missing transition SHALL use the owner's existing completion policy. Timing SHALL introduce no simulated player latency or additional RNG draw.
 
 #### Scenario: An ordinary Skill chains into an available Ultimate
 - **GIVEN** active Akane uses ordinary tap Skill at zero with sufficient Ultimate energy and no external pause
@@ -177,7 +177,7 @@ Directly adjacent player inputs SHALL use the earliest supported transition for 
 - **AND** a failed cooldown, resource or state check at admission produces the ordinary diagnostic
 
 #### Scenario: A wait, observation or unknown transition
-- **WHEN** an action has no known adjacent input, is followed by a wait or live decision, or has no supported early gate for its successor
+- **WHEN** an action has no known adjacent input, is followed by a wait or observation that does not select an immediate input, or has no supported early gate for its successor
 - **THEN** the default completion policy applies before the interpreter continues
 - **AND** an existing explicit supported window still yields at its declared boundary
 
@@ -185,6 +185,17 @@ Directly adjacent player inputs SHALL use the earliest supported transition for 
 - **WHEN** a follow-up is admitted after a contact pause or a finite cinematic
 - **THEN** its timestamp reflects the relevant clock and release boundaries, and the outgoing action applies its existing cancellation and independent delivery rules
 - **AND** the executed command and time receipts reproduce the same outcome on replay
+
+#### Scenario: A live condition chooses the next button
+- **GIVEN** a live `if` or `while` can select an immediate input after the current action
+- **WHEN** a supported input window opens or a settled event changes the selection at an open window
+- **THEN** the selected input uses its own gate and sees only state settled through that instant
+- **AND** equivalent guarded and straight-line inputs have the same timing when they select the same successive buttons at the same gates
+
+#### Scenario: Selection reaches an authored boundary
+- **WHEN** the selected path reaches a wait, state mutation, or observation before any next input
+- **THEN** the interpreter uses ordinary completion for that path and executes the authored operation at its normal boundary
+- **AND** previewing other paths produces no input, effects or diagnostics
 
 ### Requirement: Skill windows in authored scripts
 

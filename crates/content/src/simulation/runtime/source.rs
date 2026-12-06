@@ -725,7 +725,7 @@ impl Trial<'_> {
             self.occurrences.push(record);
             let first_command = self.request.actions.len();
             self.failure_code = DiagnosticCode::Evaluation;
-            if let Err(message) = self.input(&occurrence, rotation.following_action()) {
+            if let Err(message) = self.input(&occurrence, &rotation) {
                 self.fail(Diagnostic {
                     code: self.failure_code.clone(),
                     message,
@@ -753,7 +753,7 @@ impl Trial<'_> {
     fn input(
         &mut self,
         occurrence: &Occurrence<'_>,
-        following_action: Option<(&str, &crate::dsl::ActionInvocation)>,
+        rotation: &Rotation<'_>,
     ) -> Result<(), String> {
         match &occurrence.input {
             Input::Set { destination, value } => self.set(destination, value, occurrence.loc),
@@ -761,7 +761,7 @@ impl Trial<'_> {
                 actor,
                 action,
                 params,
-            } => self.action(actor, action, params, occurrence.loc, following_action),
+            } => self.action(actor, action, params, occurrence.loc, rotation),
             Input::Wait(value) | Input::WaitUntil(value) => {
                 let time = value.number()?.to_microseconds()?;
                 let now = self.execution.state.current_time_us;

@@ -10,6 +10,10 @@ use super::{
 };
 use std::collections::BTreeMap;
 
+#[path = "live_followup.rs"]
+mod followup;
+pub(crate) use followup::ConditionalFollowup;
+
 #[derive(Debug, PartialEq)]
 pub enum Input<'a> {
     Set {
