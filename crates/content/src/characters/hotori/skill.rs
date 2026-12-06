@@ -179,7 +179,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if let Some(packet) = ctx
             .packet_metadata
             .map(|packet| packet.damage_effect_id.as_str())
-            && matches!(packet, super::plunge::NORMAL | super::plunge::TIME_STOP)
+            && super::plunge::is_packet(packet)
         {
             return super::plunge::cast(ctx, packet);
         }

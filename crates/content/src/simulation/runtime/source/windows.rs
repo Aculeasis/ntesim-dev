@@ -1,10 +1,8 @@
 //! Yield to the author at an existing owner input gate, without admitting it.
 use super::{Trial, observation::Observation};
 use crate::dsl::{
-    ActionInvocation, ExpressionKind,
     action_parameters::{boolean, stocks},
-    evaluate::{Value, number_literal},
-    live::{ConditionalFollowup, Rotation},
+    live::{ConditionalFollowup, FollowupAction, Rotation},
 };
 use crate::simulation::{
     GameActionCommand, GameDashDirection, GameHoldInput, PlayerInput, SourceActionWindow,
@@ -24,11 +22,13 @@ pub(super) enum Continuation<'r, 'a> {
 }
 
 impl<'a> NextAction<'a> {
-    fn from_invocation(
+    fn from_followup(
         current_owner: &str,
-        actor: &'a str,
-        invocation: &'a ActionInvocation,
+        followup: FollowupAction<'a>,
+        rotation: &Rotation<'a>,
+        host: &Observation<'_>,
     ) -> Option<Self> {
+        let actor = followup.actor;
         if current_owner != actor {
             return Some(Self {
                 actor,
@@ -37,53 +37,37 @@ impl<'a> NextAction<'a> {
                 direction: None,
             });
         }
-        let literal = |key| {
-            invocation
-                .params
+        let params = followup.parameter_values(rotation, host, |name| {
+            matches!(name, "hold" | "moving" | "stocks" | "back")
+        })?;
+        let value = |key| {
+            params
                 .iter()
-                .find(|(name, _)| name == key)
-                .map_or(Some(None), |(_, expression)| {
-                    Some(Some(match &expression.kind {
-                        ExpressionKind::Number { decimal, unit } => {
-                            Value::Number(number_literal(decimal, unit.as_ref()).ok()?)
-                        }
-                        ExpressionKind::Boolean(flag) => Value::Boolean(*flag),
-                        _ => return None,
-                    }))
-                })
+                .find_map(|(name, value)| (*name == key).then_some(value))
         };
-        let hold = match literal("hold")? {
+        let hold = match value("hold") {
             Some(duration) => Some(GameHoldInput {
                 duration_us: duration.number().ok()?.to_microseconds().ok()?,
-                moving: literal("moving")?
-                    .map(|value| boolean(&value, "moving"))
+                moving: value("moving")
+                    .map(|value| boolean(value, "moving"))
                     .transpose()
                     .ok()?
                     .unwrap_or(false),
-                reserved_stocks: literal("stocks")?
-                    .map(|value| stocks(&value))
-                    .transpose()
-                    .ok()?,
+                reserved_stocks: value("stocks").map(stocks).transpose().ok()?,
             }),
             None => None,
         };
-        let direction = match literal("back")? {
-            Some(value) if boolean(&value, "back").ok()? => Some(GameDashDirection::Back),
+        let direction = match value("back") {
+            Some(value) if boolean(value, "back").ok()? => Some(GameDashDirection::Back),
             _ => None,
         };
         Some(Self {
             actor,
-            name: &invocation.action,
+            name: &followup.action.action,
             hold,
             direction,
         })
     }
-}
-
-struct GuardedInputs<'r, 'a> {
-    rotation: &'r Rotation<'a>,
-    followup: ConditionalFollowup<'a>,
-    candidates: Vec<(&'a ActionInvocation, Option<NextAction<'a>>)>,
 }
 
 impl Trial<'_> {
@@ -94,33 +78,12 @@ impl Trial<'_> {
         continuation: Continuation<'_, '_>,
     ) -> Result<(), String> {
         let current_owner = self.program.config.actors[actor].name.as_str();
-        let (following, guarded) = match continuation {
-            Continuation::Known(action) => (Some(action), None),
+        let (following, guarded) = match &continuation {
             Continuation::Authored(rotation) if window.is_none() => {
-                if let Some((owner, next)) = rotation.following_action() {
-                    (
-                        NextAction::from_invocation(current_owner, owner, next),
-                        None,
-                    )
+                if let Some(action) = rotation.following_action() {
+                    (Some(action), None)
                 } else {
-                    let guarded = rotation.conditional_followup().map(|followup| {
-                        let candidates = followup
-                            .actions
-                            .iter()
-                            .map(|&(owner, action)| {
-                                (
-                                    action,
-                                    NextAction::from_invocation(current_owner, owner, action),
-                                )
-                            })
-                            .collect();
-                        GuardedInputs {
-                            rotation,
-                            followup,
-                            candidates,
-                        }
-                    });
-                    (None, guarded)
+                    (None, rotation.conditional_followup())
                 }
             }
             _ => (None, None),
@@ -138,9 +101,36 @@ impl Trial<'_> {
                 Some(window) => self.input_window(actor, window)?,
                 None => {
                     let full = crate::characters::source_choices::completion_deadline(runtime, now);
-                    match &guarded {
-                        Some(guarded) => self.guarded_deadline(actor, guarded, full, now)?,
-                        None => self.next_input_deadline(actor, following, full)?,
+                    match &continuation {
+                        Continuation::Known(action) => {
+                            self.next_input_deadline(actor, Some(*action), full)?
+                        }
+                        Continuation::Authored(rotation) => {
+                            let host = Observation {
+                                state: &self.execution.state,
+                                request: &self.request,
+                                actors: &self.program.config.actors,
+                                options: &self.program.config.options,
+                            };
+                            let deadline = |action| {
+                                self.next_input_deadline(
+                                    actor,
+                                    NextAction::from_followup(
+                                        current_owner,
+                                        action,
+                                        rotation,
+                                        &host,
+                                    ),
+                                    full,
+                                )
+                            };
+                            match &guarded {
+                                Some(guarded) => {
+                                    self.guarded_deadline(guarded, rotation, &host, full, deadline)?
+                                }
+                                None => following.map_or(Ok(full), deadline)?,
+                            }
+                        }
                     }
                 }
             };
@@ -184,23 +174,23 @@ impl Trial<'_> {
             .unwrap_or(full))
     }
 
-    fn guarded_deadline(
+    fn guarded_deadline<'a>(
         &self,
-        actor: usize,
-        guarded: &GuardedInputs<'_, '_>,
+        guarded: &ConditionalFollowup<'a>,
+        rotation: &Rotation<'a>,
+        host: &Observation<'_>,
         full: u64,
-        now: u64,
+        input_deadline: impl Fn(FollowupAction<'a>) -> Result<u64, String>,
     ) -> Result<u64, String> {
+        let now = self.execution.state.current_time_us;
         let release = crate::simulation::pause::player_input_deadline(&self.execution.state, 0)?;
         if release > now {
             return Ok(release);
         }
         let mut open = full <= now;
         let mut pending = if open { u64::MAX } else { full };
-        for &(_, action) in &guarded.candidates {
-            let deadline = self
-                .next_input_deadline(actor, action, full)
-                .unwrap_or(full);
+        for &action in &guarded.actions {
+            let deadline = input_deadline(action).unwrap_or(full);
             if deadline <= now {
                 open = true;
             } else {
@@ -210,25 +200,10 @@ impl Trial<'_> {
         if !open {
             return Ok(pending);
         }
-        let host = Observation {
-            state: &self.execution.state,
-            request: &self.request,
-            actors: &self.program.config.actors,
-            options: &self.program.config.options,
-        };
         let chosen = guarded
-            .followup
-            .selected(guarded.rotation, &host)
-            .and_then(|(_, selected)| {
-                guarded.candidates.iter().find_map(|&(candidate, action)| {
-                    std::ptr::eq(candidate, selected).then_some(action)
-                })
-            })
-            .flatten();
-        Ok(pending.min(
-            self.next_input_deadline(actor, chosen, full)
-                .unwrap_or(full),
-        ))
+            .selected(rotation, host)
+            .map_or(full, |action| input_deadline(action).unwrap_or(full));
+        Ok(pending.min(chosen))
     }
 
     fn input_window(&self, actor: usize, window: SourceActionWindow) -> Result<u64, String> {
@@ -278,6 +253,11 @@ impl Trial<'_> {
             return Ok(None);
         };
         let ability = match &command {
+            GameActionCommand::InvokeAbility {
+                damage_effect_id, ..
+            } if crate::characters::hotori::plunge::is_packet(damage_effect_id) => {
+                return Ok(Some(runtime.locked_until_us));
+            }
             GameActionCommand::InvokeAbility { ability_id, .. } => ability_id.as_str(),
             GameActionCommand::PlayerInput {
                 input: PlayerInput::Jump,

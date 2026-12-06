@@ -32,6 +32,36 @@ fn completed(result: &SourceScenarioReport) {
 }
 
 #[test]
+fn source_daffodil_followup_expressions_use_the_next_action_scope_and_live_state() {
+    let literal = run(&source("daffodil attack:2, attack[hold=200ms];"));
+    completed(&literal);
+    for rotation in [
+        "let duration=100ms; daffodil attack:2, attack[hold=duration*2];",
+        "let duration=200ms; repeat 1 {let duration=0; daffodil attack:2;}
+         daffodil attack[hold=duration];",
+        "let duration=200ms; repeat 1 {let duration=0; daffodil attack:2;}
+         if .time<1 {daffodil attack[hold=duration];}",
+    ] {
+        let result = run(&source(rotation));
+        completed(&result);
+        assert_eq!(result.occurrences[2].started_us, 415_335, "{rotation}");
+        assert_eq!(result.report.hits_settled, 22);
+        super::assert_same_combat(&literal.report, &result.report);
+    }
+
+    let literal = run(&source("daffodil attack:2, dash[back=true];"));
+    let live = run(&source("daffodil attack:2, dash[back=.time>0.3];"));
+    completed(&literal);
+    completed(&live);
+    assert_eq!(live.occurrences[2].started_us, 863_975);
+    assert_eq!(
+        live.request.dash_directions,
+        literal.request.dash_directions
+    );
+    super::assert_same_combat(&literal.report, &live.report);
+}
+
+#[test]
 fn source_daffodil_held_combo_uses_the_native_jump_gate_and_cancels_only_future_contacts() {
     let result = run(&source(
         "repeat 2 {daffodil attack, attack[window=hold], attack[hold=200ms]; wait(2.000001);}",

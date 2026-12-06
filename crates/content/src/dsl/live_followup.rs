@@ -1,21 +1,47 @@
 //! Read-only view of control flow up to the next possible player input.
 use super::*;
 
-type Action<'a> = (&'a str, &'a ActionInvocation);
-
 // Branches with a shared suffix can expand more quickly than their source.
 // A bounded preview leaves complex control to the ordinary interpreter.
 const MAX_PREVIEW_NODES: usize = 128;
-const MAX_PREDICATE_STEPS: usize = 1024;
+const MAX_EXPRESSION_STEPS: usize = 1024;
+
+#[derive(Clone, Copy)]
+pub(crate) struct FollowupAction<'a> {
+    pub(crate) actor: &'a str,
+    pub(crate) action: &'a ActionInvocation,
+    pub(super) depth: usize,
+}
+
+impl<'a> FollowupAction<'a> {
+    pub(crate) fn parameter_values(
+        self,
+        rotation: &Rotation<'a>,
+        host: &impl ExpressionContext,
+        include: impl Fn(&str) -> bool,
+    ) -> Option<Vec<(&'a str, Value)>> {
+        let mut evaluator = Evaluator::new(MAX_EXPRESSION_STEPS);
+        let context = Context {
+            scopes: &rotation.scopes[..self.depth],
+            host,
+        };
+        self.action
+            .params
+            .iter()
+            .filter(|(name, _)| include(name))
+            .map(|(name, expr)| Some((name.as_str(), evaluator.evaluate(expr, &context).ok()?)))
+            .collect()
+    }
+}
 
 pub(crate) struct ConditionalFollowup<'a> {
     root: Branch<'a>,
-    pub(crate) actions: Vec<Action<'a>>,
+    pub(crate) actions: Vec<FollowupAction<'a>>,
 }
 
 enum Branch<'a> {
     Completion,
-    Action(Action<'a>),
+    Action(FollowupAction<'a>),
     Decision {
         condition: &'a Expression,
         depth: usize,
@@ -29,8 +55,8 @@ impl<'a> ConditionalFollowup<'a> {
         &self,
         rotation: &Rotation<'a>,
         host: &impl ExpressionContext,
-    ) -> Option<Action<'a>> {
-        let mut evaluator = Evaluator::new(MAX_PREDICATE_STEPS);
+    ) -> Option<FollowupAction<'a>> {
+        let mut evaluator = Evaluator::new(MAX_EXPRESSION_STEPS);
         let mut branch = &self.root;
         loop {
             match branch {
@@ -85,7 +111,7 @@ enum Cursor<'stack, 'a> {
 
 struct Preview<'a> {
     remaining: usize,
-    actions: Vec<Action<'a>>,
+    actions: Vec<FollowupAction<'a>>,
 }
 
 impl<'a> Preview<'a> {
@@ -100,9 +126,9 @@ impl<'a> Preview<'a> {
                 let tail = Cursor::Frames(rest, depth);
                 match frame {
                     Frame::LeaveScope => self.scan(Cursor::Frames(rest, depth - 1)),
-                    Frame::Action(actor, action, _) => Some(self.action(actor, action)),
+                    Frame::Action(actor, action, _) => Some(self.action(actor, action, depth)),
                     Frame::Actions(actor, actions) => match actions.first() {
-                        Some(action) => Some(self.action(actor, action)),
+                        Some(action) => Some(self.action(actor, action, depth)),
                         None => self.scan(tail),
                     },
                     Frame::Statements(body) => self.scan(Cursor::Statements(body, depth, &tail)),
@@ -130,7 +156,7 @@ impl<'a> Preview<'a> {
                 let rest = Cursor::Statements(rest, depth, tail);
                 match &statement.kind {
                     StatementKind::ActionList { actor, actions } => {
-                        Some(self.action(actor, actions.first()?))
+                        Some(self.action(actor, actions.first()?, depth))
                     }
                     StatementKind::If {
                         condition,
@@ -152,15 +178,20 @@ impl<'a> Preview<'a> {
         }
     }
 
-    fn action(&mut self, actor: &'a str, action: &'a ActionInvocation) -> Branch<'a> {
+    fn action(&mut self, actor: &'a str, action: &'a ActionInvocation, depth: usize) -> Branch<'a> {
+        let candidate = FollowupAction {
+            actor,
+            action,
+            depth,
+        };
         if !self
             .actions
             .iter()
-            .any(|(_, known)| std::ptr::eq(action, *known))
+            .any(|known| std::ptr::eq(known.action, action) && known.depth == depth)
         {
-            self.actions.push((actor, action));
+            self.actions.push(candidate);
         }
-        Branch::Action((actor, action))
+        Branch::Action(candidate)
     }
 
     fn decision(

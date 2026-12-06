@@ -8,6 +8,10 @@ const LANDING_HIT_US: u64 = 32_851;
 const NORMAL_RECOVERY_US: u64 = 340_649;
 const TIME_STOP_RECOVERY_US: u64 = 343_912;
 
+pub(crate) fn is_packet(packet: &str) -> bool {
+    matches!(packet, NORMAL | TIME_STOP)
+}
+
 pub(crate) fn validate(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
     if ctx.metadata.action.ability_id != "GA_Jin_Melee"
         || ctx.metadata.packet.damage_effect_id != NORMAL

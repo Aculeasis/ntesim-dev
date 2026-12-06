@@ -36,6 +36,30 @@ fn completed(result: &SourceScenarioReport) {
 }
 
 #[test]
+fn source_hotori_adjacent_plunge_uses_ordinary_recovery_in_both_modes() {
+    let plunge = "hotori plunge[airtime=0.25s,height_bonus%=0.5];";
+    for (opening, start, packet) in [
+        ("", 800_000, crate::characters::hotori::plunge::NORMAL),
+        (
+            "hotori burst;",
+            5_622_219,
+            crate::characters::hotori::plunge::TIME_STOP,
+        ),
+    ] {
+        let adjacent = run(&format!("{opening} hotori attack; {plunge}"));
+        completed(&adjacent);
+        assert_eq!(adjacent.occurrences.last().unwrap().started_us, start);
+        assert!(
+            adjacent
+                .report
+                .hit_receipts
+                .iter()
+                .any(|hit| { hit.damage_effect_id == packet && hit.time_us == start + 282_851 })
+        );
+    }
+}
+
+#[test]
 fn source_hotori_plunge_and_held_input_preserve_katana_count_and_finisher() {
     let result = run("hotori plunge[airtime=0.25s,height_bonus%=0.5];
         hotori burst;

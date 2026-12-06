@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 #[path = "live_followup.rs"]
 mod followup;
-pub(crate) use followup::ConditionalFollowup;
+pub(crate) use followup::{ConditionalFollowup, FollowupAction};
 
 #[derive(Debug, PartialEq)]
 pub enum Input<'a> {
@@ -125,22 +125,36 @@ impl<'a> Rotation<'a> {
     }
 
     /// Inspect an adjacent action without evaluating its parameters or control flow.
-    pub(crate) fn following_action(&self) -> Option<(&'a str, &'a ActionInvocation)> {
+    pub(crate) fn following_action(&self) -> Option<FollowupAction<'a>> {
+        let mut depth = self.scopes.len();
         for frame in self.frames.iter().rev() {
             let statement = match frame {
-                Frame::Action(actor, action, _) => return Some((actor, action)),
+                Frame::Action(actor, action, _) => {
+                    return Some(FollowupAction {
+                        actor,
+                        action,
+                        depth,
+                    });
+                }
                 Frame::Actions(actor, actions) => {
                     if let Some(action) = actions.first() {
-                        return Some((actor, action));
+                        return Some(FollowupAction {
+                            actor,
+                            action,
+                            depth,
+                        });
                     }
                     continue;
                 }
                 Frame::Statements(statements) => statements.first(),
+                Frame::LeaveScope => {
+                    depth -= 1;
+                    continue;
+                }
                 Frame::Loop {
                     kind: Loop::Repeat(0, _),
                     ..
-                }
-                | Frame::LeaveScope => continue,
+                } => continue,
                 Frame::Loop {
                     kind: Loop::Repeat(_, body),
                     ..
@@ -155,7 +169,11 @@ impl<'a> Rotation<'a> {
             if let Some(statement) = statement {
                 return match &statement.kind {
                     StatementKind::ActionList { actor, actions } => {
-                        actions.first().map(|action| (actor.as_str(), action))
+                        actions.first().map(|action| FollowupAction {
+                            actor,
+                            action,
+                            depth,
+                        })
                     }
                     _ => None,
                 };

@@ -366,11 +366,7 @@ pub(super) fn admit_ability(
         state.current_time_us,
     )?
     .or(
-        if matches!(
-            cmd.damage_effect_id.as_str(),
-            crate::characters::hotori::plunge::NORMAL
-                | crate::characters::hotori::plunge::TIME_STOP
-        ) {
+        if crate::characters::hotori::plunge::is_packet(&cmd.damage_effect_id) {
             None
         } else {
             crate::registry::recovery_lock_override(
