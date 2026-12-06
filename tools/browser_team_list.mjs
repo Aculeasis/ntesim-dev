@@ -90,7 +90,11 @@ export async function teamListAcceptance(page, root, output) {
   );
   assert.equal(await rows.count(), entries.length);
   assert.equal(
-    await page.locator('[data-team-id="s4"], .team-list-row details').count(),
+    await page
+      .locator(
+        '[data-team-id="s4"], [data-team-id="s5"], .team-list-row details',
+      )
+      .count(),
     0,
   );
   assert.equal(await page.locator("#preset-select").count(), 0);
@@ -167,13 +171,13 @@ export async function teamListAcceptance(page, root, output) {
   await page.screenshot({ path: path.join(output, "team-list-desktop.png") });
   await filter("include");
   await portrait("Mint").click();
-  await portrait("Sakiri").click();
-  assert.deepEqual(await ids(), matching(["Mint", "Sakiri"]));
+  await portrait("Hotori").click();
+  assert.deepEqual(await ids(), matching(["Mint", "Hotori"]));
   await page.screenshot({ path: path.join(output, "team-list-include.png") });
   await filter("exclude");
   await portrait("Zero").focus();
   await page.keyboard.press("Space");
-  assert.deepEqual(await ids(), matching(["Mint", "Sakiri"], ["Zero"]));
+  assert.deepEqual(await ids(), matching(["Mint", "Hotori"], ["Zero"]));
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#roster-picker").count(), 0);
   assert.equal(await page.locator("#team-list-dialog[open]").count(), 1);
@@ -186,7 +190,7 @@ export async function teamListAcceptance(page, root, output) {
   );
   assert.equal(await page.locator("#script-input").inputValue(), original);
   await open();
-  assert.deepEqual(await ids(), matching(["Mint", "Sakiri"], ["Zero"]));
+  assert.deepEqual(await ids(), matching(["Mint", "Hotori"], ["Zero"]));
   assert.equal(
     await page.locator("[data-filter=include] .filter-count").textContent(),
     "2",
@@ -197,7 +201,7 @@ export async function teamListAcceptance(page, root, output) {
   );
   await filter("exclude");
   await page.getByRole("button", { name: "Clear All", exact: true }).click();
-  assert.deepEqual(await ids(), matching(["Mint", "Sakiri"]));
+  assert.deepEqual(await ids(), matching(["Mint", "Hotori"]));
   await portrait("Mint").click();
   assert.equal(await rows.count(), 0);
   assert.match(
@@ -211,12 +215,12 @@ export async function teamListAcceptance(page, root, output) {
   await page.getByRole("button", { name: "Clear All", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search characters" }).click();
   assert.equal(await page.locator("#roster-picker").count(), 0);
-  await page.getByRole("searchbox").fill("mint SAK");
-  assert.deepEqual(await ids(), matching(["Mint", "Sakiri"]));
+  await page.getByRole("searchbox").fill("mint HOT");
+  assert.deepEqual(await ids(), matching(["Mint", "Hotori"]));
   // Escape on a search input first clears its native value in some browsers.
   await page.locator(".team-list-close").click();
   await open();
-  assert.equal(await page.getByRole("searchbox").inputValue(), "mint SAK");
+  assert.equal(await page.getByRole("searchbox").inputValue(), "mint HOT");
   await page.getByRole("searchbox").fill("");
   const equipment = page.locator(".compact-equipment").first();
   await equipment.focus();
@@ -279,7 +283,9 @@ export async function teamListAcceptance(page, root, output) {
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await open();
-  await page.locator('[data-team-id="s5"] .team-row-select').click();
+  await page
+    .locator(`[data-team-id="${presets.default}"] .team-row-select`)
+    .click();
 }
 
 export async function pickerHeaderAcceptance(page, output) {
@@ -398,7 +404,7 @@ export async function teamListBusyAcceptance(page, exported) {
   );
   const previous = await exported(page);
   await page.evaluate(() => {
-    location.hash = "t/s5";
+    location.hash = "t/mint-blossom";
   });
   await page
     .getByRole("button", { name: "Save as local draft", exact: true })

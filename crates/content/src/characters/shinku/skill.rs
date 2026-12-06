@@ -20,6 +20,12 @@ pub(crate) const PRE_DAWN_REFRESH_HYPOTHESIS_ID: HypothesisId =
 pub(crate) const DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::ShinkuDefiantSpiritAndRageV1;
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SkillNormalGate {
+    cast_us: u64,
+    rage: bool,
+}
+
 pub(crate) fn normal_continuation(
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
@@ -31,8 +37,22 @@ pub(crate) fn normal_continuation(
     if ability != "GA_Shinku_Melee" {
         return None;
     }
-    let start = state.normal_started_us?;
     let end = state.surging_crimson_until_us;
+    if let Some(gate) = state.skill_normal_gate
+        && gate.cast_us == actor.last_action_start_us
+    {
+        let progress = if gate.rage {
+            PARAMETERS.skill_rage_normal_gate_us
+        } else {
+            PARAMETERS.skill_normal_gate_us
+        };
+        let deadline = gate.cast_us.checked_add(progress)?;
+        return (gate.rage == (now.max(deadline) < end)).then_some((
+            deadline.min(actor.locked_until_us),
+            SKILL_PACKETS_HYPOTHESIS_ID,
+        ));
+    }
+    let start = state.normal_started_us?;
     if start != actor.last_action_start_us || (start < end && now >= end) {
         return None;
     }
@@ -175,6 +195,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
 
+    ctx.actor.character.shinku_mut()?.skill_normal_gate = None;
     if ability_id == "GA_Shinku_Melee" {
         handle_melee(ctx)?;
     } else {
@@ -195,7 +216,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let packet_id = ctx
             .packet_metadata
             .map(|packet| packet.damage_effect_id.as_str());
-        if packet_id == Some("GE_Player_Shinku_Skill1_Rage_Damage") {
+        let rage = packet_id == Some("GE_Player_Shinku_Skill1_Rage_Damage");
+        if rage {
             ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
             ctx.record_hypothesis(DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID)?;
             if ctx.request.targets.len() > 1 {
@@ -270,6 +292,12 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
         } else {
             return Err("Shinku ordinary Skill train requires the modeled first packet as its admitted primary".into());
+        }
+        if ctx.request.uses_source_timing() {
+            ctx.actor.character.shinku_mut()?.skill_normal_gate = Some(SkillNormalGate {
+                cast_us: ctx.time_us,
+                rage,
+            });
         }
     }
 

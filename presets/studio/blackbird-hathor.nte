@@ -35,12 +35,12 @@ let last_burst = -20;
 while 1 {
   if .time >= next_support && !.blackbird.transformed.active {
     hathor swap;
-    if .hathor.skill.ready { hathor skill[hold=5s]; }
+    if .hathor.skill.ready { hathor skill; }
     if .hathor.burst.ready { hathor burst; }
     lacrimosa swap;
     if .lacrimosa.burst.ready { lacrimosa burst; }
     let cast_tomato = .lacrimosa.skill.ready;
-    if cast_tomato { lacrimosa skill[window=swap]; }
+    if cast_tomato { lacrimosa skill; }
     sakiri swap;
     if .sakiri.skill.ready { sakiri skill; }
     else if cast_tomato { sakiri attack; }

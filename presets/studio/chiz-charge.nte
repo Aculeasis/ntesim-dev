@@ -89,9 +89,7 @@ while 1 {
             # Full Emergency Delivery combo.
             if .hathor.burst.ready && .hathor.res.power == 6 {
                 hathor burst;
-                hathor skill[window=skill];
-                hathor skill[window=skill];
-                hathor skill;
+                hathor skill:3;
             }
             next_pair = 0;
             chiz swap;

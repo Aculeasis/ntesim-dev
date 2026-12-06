@@ -141,6 +141,7 @@ pub(crate) fn on_field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Resu
     let has_a3 = ctx.request.actors[owner].awakening.has_effect(3);
     remove_a5_def_buff(&mut ctx.state.buffs, owner);
     let state = ctx.state.actors[owner].character.shinku_mut()?;
+    state.skill_normal_gate = None;
     state.surging_crimson_until_us = 0;
     state.skill_rage_ready_us = 0;
     state.scarlet_descent_casts = 0;

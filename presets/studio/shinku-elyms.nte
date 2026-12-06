@@ -44,10 +44,13 @@ akane swap;
 akane skill;
 elyms swap;
 while 1 {
+  # On a Weak entry, keep both Skills adjacent so Skill2 waits for AddE.
+  if .elyms.skill.ready {
+    if .elyms.res.connection == 0 && !.elyms.power_e1.active { elyms skill, skill; }
+    else { elyms skill; }
+  }
   # Medium Connection leaves enough time for Akane's second Ultimate.
-  if .elyms.skill.ready { elyms skill; }
-  if .elyms.res.connection == 0 && .elyms.skill.ready { elyms skill; }
-  if .elyms.burst.ready { elyms burst; }
+  if .elyms.res.connection > 0 && .elyms.burst.ready { elyms burst; }
 
   iroi swap;
   if .iroi.burst.ready { iroi burst; }

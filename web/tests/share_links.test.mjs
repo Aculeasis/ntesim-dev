@@ -46,7 +46,7 @@ test('team links resolve selectable presets by their existing IDs', () => {
   for (const { id, source } of SCRIPT_PRESETS) {
     assert.deepEqual(readShareLink(shareUrl(base, 't', id)), { kind: 'team', id, source });
   }
-  for (const id of ['', 'missing', 's5/extra', 'S5', '%73%35']) {
+  for (const id of ['', 'missing', 's5', 'nanally-blossom/extra', 'NANALLY-BLOSSOM']) {
     assert.throws(() => readShareLink(shareUrl(base, 't', id)), /Team list entry/);
   }
   assert.equal(readShareLink(`${base}#main-content`), null);
@@ -54,7 +54,7 @@ test('team links resolve selectable presets by their existing IDs', () => {
 });
 
 test('copying waits for clipboard confirmation and offers manual fallback', async () => {
-  const link = shareUrl(base, 't', 's5');
+  const link = shareUrl(base, 't', 'nanally-blossom');
   let complete;
   const pending = new Promise((resolve) => (complete = resolve));
   const copy = copyShareLink(link, {

@@ -44,7 +44,7 @@ while 1 {
   }
   if .lacrimosa.burst.ready { lacrimosa burst; }
   if .lacrimosa.skill.ready {
-    lacrimosa skill[window=swap];
+    lacrimosa skill;
     sakiri swap;
     if .sakiri.skill.ready { sakiri skill; }
     else { sakiri attack; }

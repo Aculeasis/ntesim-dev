@@ -28,20 +28,20 @@ zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active shinku;
-# Refresh short support windows, then preserve a sustained damage window.
+# Set up Charge for Shinku's next Surging Crimson window.
 while 1 {
-  zero swap;
-  if .zero.burst.ready { zero burst; }
-  if .zero.skill.ready { zero skill; }
+  # Shinku supplies Cycle for Remora, leaving Zero's Skill for Blossom.
+  # Start the support pass near the end of Shinku's Burst cooldown.
+  while .shinku.burst.cd > 7.5 || .shinku.res.cycle < 100 {
+    if .shinku.skill.ready { shinku skill; }
+    else { shinku attack; }
+  }
   hathor swap;
-  if .hathor.skill.ready { hathor skill[hold=1.5s]; }
   if .hathor.burst.ready { hathor burst; }
-  # Spend Zero's renewed Cycle in the other branch while Remora is active.
   zero swap;
   if .zero.skill.ready { zero skill; }
   iroi swap;
   if .iroi.skill.ready { iroi skill; }
-  if .iroi.burst.ready { iroi burst; }
 
   shinku swap;
   while !.shinku.burst.ready {

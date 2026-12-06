@@ -47,7 +47,8 @@ while 1 {
     next_support = .time + 12;
   }
   if !.blackbird.transformed.active && .blackbird.skill.ready { blackbird skill; }
-  if .blackbird.burst.ready && (!.blackbird.transformed.active || .time - last_burst > 8) {
+  # Keep the evolved attacks for most of the form, then cash out the finisher.
+  if .blackbird.burst.ready && (!.blackbird.transformed.active || .time - last_burst > 16) {
     blackbird burst;
     last_burst = .time;
   }

@@ -609,8 +609,8 @@ Support Skill. An explicit targeted switch checks its authored dummy.
 Hotori's Katana finisher is input six. Use `hotori attack[window=swap]` on
 the finisher to advance to her modeled switch window.
 
-With a Devilish Gift technique selected, `lacrimosa skill[window=swap]`
-yields at the early switch gate. The next actor can act while the technique's
+With a Devilish Gift technique selected, `lacrimosa skill; sakiri swap;`
+uses the early switch gate with normal rotation timing. Sakiri can act while the technique's
 contacts are pending. With `rider`, use `lacrimosa skill[window=attack], attack;`
 to queue the optional slam. See [Lacrimosa's technique timings](mechanics/characters/lacrimosa/action-damage.md#devilish-gift).
 

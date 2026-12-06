@@ -1,50 +1,28 @@
 use crate::simulation::{GameActionCommand, PreparedSourceScenario, SourceTrialOutcome};
 
 #[test]
-fn source_curated_teams_complete_or_report_the_preserved_script_diagnostic() {
+fn source_curated_teams_and_historical_control_complete_relative_horizon() {
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../presets/studio");
     let manifest: serde_json::Value =
         serde_json::from_str(include_str!("../../../../../presets/studio/index.json")).unwrap();
     let mut failures = Vec::new();
     for entry in manifest["scripts"].as_array().unwrap() {
-        if entry["selectable"] != true {
+        if entry["selectable"] != true && entry["id"] != "s5" {
             continue;
         }
         let source =
             std::fs::read_to_string(directory.join(entry["file"].as_str().unwrap())).unwrap();
         let prepared =
-            PreparedSourceScenario::new(&source, Default::default(), &Default::default());
-        if entry["id"] == "chiz-charge" {
-            let Err(diagnostics) = prepared else {
-                panic!("The preserved Chiz Charge script must diagnose its retired window");
+            match PreparedSourceScenario::new(&source, Default::default(), &Default::default()) {
+                Ok(prepared) => prepared,
+                Err(error) => {
+                    failures.push(format!("{}: {error:?}", entry["id"]));
+                    continue;
+                }
             };
-            assert!(
-                diagnostics
-                    .iter()
-                    .any(|d| d.message.contains("window=skill was removed"))
-            );
-            continue;
-        }
-        let prepared = match prepared {
-            Ok(prepared) => prepared,
-            Err(error) => {
-                failures.push(format!("{}: {error:?}", entry["id"]));
-                continue;
-            }
-        };
         let result = match prepared.run_batch(42).unwrap() {
             SourceTrialOutcome::Completed(trial) => trial,
             SourceTrialOutcome::Failed(result) => {
-                if entry["id"] == "s5"
-                    && let Some(diagnostic) = &result.diagnostic
-                    && diagnostic.code == crate::dsl::validation::DiagnosticCode::Admission
-                    && diagnostic.loc.line == 53
-                    && diagnostic
-                        .message
-                        .starts_with("ABILITY_ON_COOLDOWN: GA_Female046_Skill ")
-                {
-                    continue;
-                }
                 failures.push(format!("{}: {:?}", entry["id"], result.diagnostic));
                 continue;
             }

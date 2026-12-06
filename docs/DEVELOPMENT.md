@@ -172,9 +172,9 @@ The mean comes directly from Rust, with the script's authored iterations, seed
 sequence, crit mode, targets and stop/duration conditions. Curated teams share
 1,000 iterations, 120 relative seconds and the documented
 [comparison profile](../presets/studio/teams.md), including fifteen useful console
-substat lines per character. S5 remains the unchanged default control under its
-own historical build and target conditions. Older partial examples are retained
-outside selection for regression coverage. The list retains the scenario
+substat lines per character. Nanally Blossom is the default Studio script.
+S5 and older partial examples are retained outside the list for regression
+coverage. The list retains the scenario
 conditions and ranks teams by the precomputed scenario DPS. The JSON run report
 records declared, reached and callback assumptions by ID. The owning mechanics
 references explain the modeled behavior.

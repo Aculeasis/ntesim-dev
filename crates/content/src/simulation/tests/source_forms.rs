@@ -316,6 +316,54 @@ fn source_shinku_crimson_refreshes_and_expires_across_two_continuing_cycles() {
 }
 
 #[test]
+fn source_shinku_skill_to_normal_uses_the_montage_for_each_stance() {
+    use crate::simulation::GameActionCommand::InvokeAbility;
+
+    for (timing, expected) in [
+        ("normal", [842_716, 766_776]),
+        ("full_recovery", [849_971, 816_811]),
+    ] {
+        let result = run(&format!(
+            "options duration=30 crit=fixed rotation_timing={timing};
+            shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
+            target hp=100000000 def=0 resist%=0 boss=true; active shinku;
+            shinku skill, attack;
+            shinku burst;
+            while .shinku.surging_crimson.active && !.shinku.skill.ready {{ shinku attack; }}
+            if !.shinku.surging_crimson.active {{ let fail=1/0; }}
+            shinku skill, attack;"
+        ));
+        assert!(
+            result.report.success && result.report.execution_completed,
+            "{:?}",
+            result.diagnostic
+        );
+        let offsets: Vec<_> = result
+            .request
+            .actions
+            .windows(2)
+            .filter_map(|pair| match pair {
+                [
+                    InvokeAbility {
+                        ability_id: from,
+                        timestamp_us: start,
+                        ..
+                    },
+                    InvokeAbility {
+                        ability_id: next,
+                        timestamp_us: end,
+                        ..
+                    },
+                ] if from == "GA_Shinku_Skill" && next == "GA_Shinku_Melee" => Some(end - start),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(offsets, expected, "{timing}");
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_shinku_queries_preserve_rng_and_unknown_names_diagnose_at_the_source() {
     let prefix = "options duration=15 crit=random;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;

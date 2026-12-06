@@ -28,24 +28,20 @@ hathor add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active aurelia;
-# Refresh short support windows, then preserve a sustained damage window.
+# Set up Charge, then return to Aurelia for a sustained damage window.
 let next_support = 0;
-let last_burst = -20;
 while 1 {
   if .time >= next_support {
-    zero swap;
-    if .zero.burst.ready { zero burst; }
-    if .zero.skill.ready { zero skill; }
-    jiuyuan swap;
-    if .jiuyuan.burst.ready { jiuyuan burst; }
-    if .jiuyuan.skill.ready { jiuyuan skill; }
-    # Spend Zero's renewed Cycle in the other branch while Buds are still alive.
-    zero swap;
-    while .zero.skill.cd>0 {wait(.zero.skill.cd);}
-    zero skill;
     hathor swap;
-    if .hathor.skill.ready { hathor skill[hold=5s]; }
+    # Hathor supplies the Remora switch. Save Zero's Skill for Blossom.
     if .hathor.burst.ready { hathor burst; }
+    while .hathor.res.cycle < 100 || !.zero.skill.ready {
+      if .hathor.skill.ready { hathor skill; }
+      else { hathor attack; }
+    }
+    zero swap;
+    zero skill;
+    jiuyuan swap;
     aurelia swap;
     next_support = .time + 12;
   }

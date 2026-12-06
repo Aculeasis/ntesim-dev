@@ -2,6 +2,8 @@
 
 The October `Shinku_Melee_001..004` and Rage JumpSections bind ordinary Normal continuation at 299995, 500002, 900002 and 783342 µs, and Rage continuation at 333329, 550002, 1333528 and 766589 µs. A stance change before the selected gate uses completion. Ultimate sequence, finisher permissions and other action families keep their existing admission. Native ordinary contact spacing and special-entry dispatch remain unresolved.
 
+The `Shinku_Skill` and `Shinku_Skill_Rage` JumpSections name the matching Melee ability and the `MeleePre` section. Normal rotation timing uses the notify starts at 842716 and 766776 µs for an immediate grounded Normal in the matching stance. The native role of `fDelayTriggerTime=0.01` after input remains unresolved. The model keeps its existing Normal packets. `MeleePre` and Normal1 emit the same melee event tags, with different offsets in Rage. The transition falls back to ordinary completion if the stance changes or the script requests full recovery.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1076`.

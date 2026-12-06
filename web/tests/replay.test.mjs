@@ -12,7 +12,11 @@ import {
 } from '../src/domain/reports/timeline-fold.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
-import { checkReplayMeters, checkReplayStateValidation } from './replay-state-cases.mjs';
+import {
+  checkReplayMeters,
+  checkReplayStateValidation,
+  checkStudioReplayValidation,
+} from './replay-state-cases.mjs';
 const { NtesimWasm } = createRequire(import.meta.url)('../../crates/wasm/js/ntesim.js');
 const wasm = await NtesimWasm.create(
   fs.readFileSync(new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url)),
@@ -158,61 +162,26 @@ for (const preset of ['s1', 's2', 's3'])
   }
 for (const preset of SCRIPT_PRESETS) {
   const { compiled, diagnostics } = engine.compileSource(preset.source);
-  if (preset.id === 'chiz-charge') {
-    assert.equal(compiled, null);
-    assert.ok(diagnostics.some(({ message }) => message.includes('window=skill was removed')));
-    continue;
-  }
-  assert.ok(compiled, preset.id);
+  assert.ok(compiled, `${preset.id}: ${diagnostics.map(({ message }) => message).join(', ')}`);
   const execution = engine.runSourceSample({ compiled, seed: 42 });
-  if (preset.id === 's5') {
-    assert.equal(execution.report.execution_completed, false);
-    assert.match(execution.diagnostic.message, /^ABILITY_ON_COOLDOWN: GA_Female046_Skill /);
-  } else {
-    assert.equal(execution.report.execution_completed, true, preset.id);
+  assert.equal(execution.report.execution_completed, true, preset.id);
+  assert.equal(execution.report.game_dps_computed, true, preset.id);
+  if (['aurelia-charge', 'shinku-charge', 'skia-charge'].includes(preset.id)) {
+    assert.ok(execution.report.reaction_counts.Charge > 0, `${preset.id} must trigger Charge`);
+  }
+  if (['akane-stain', 'shinku-elyms'].includes(preset.id)) {
+    const elymsBurstHits = execution.report.hit_receipts.filter((hit) =>
+      hit.damage_effect_id.startsWith('GE_Player_Elyms_UltraSkill'),
+    );
+    assert.ok(elymsBurstHits.length > 0, `${preset.id} must reach Elyms's Burst`);
+    assert.ok(
+      elymsBurstHits.every((hit) => hit.damage_effect_id.startsWith('GE_Player_Elyms_UltraSkillB')),
+      `${preset.id} must reach Medium Connection before Elyms's Burst on one target`,
+    );
   }
   const playback = createReplay(execution.request, execution.report);
   assert.equal(playback.stateAt(playback.horizon).hits, execution.report.hits_settled, preset.id);
-  if (preset.id === 'lacrimosa-quickswap') {
-    const nightmare = execution.report.metadata_catalog.findIndex(
-      (entry) => entry.packet.damage_effect_id === 'GE_Player_Lacrimosa_Blood_Damage',
-    );
-    assert.ok(nightmare >= 0, 'Lacrimosa Nightmare must be reached');
-    const missingSemantic = structuredClone(execution.report);
-    delete missingSemantic.metadata_catalog[nightmare].packet.semantic_provenance;
-    assert.throws(
-      () => createReplay(execution.request, missingSemantic),
-      /Packet semantic tags have no provenance/,
-    );
-    const missingBinding = structuredClone(execution.report);
-    delete missingBinding.metadata_catalog[nightmare].binding.provenance;
-    assert.throws(
-      () => createReplay(execution.request, missingBinding),
-      /Non-direct action\/packet binding has no provenance/,
-    );
-  }
-  if (preset.id === 'nanally-blossom') {
-    const orphanCost = structuredClone(execution.report);
-    const utility = orphanCost.trace.find((event) => event.event_kind === 'utility_ability');
-    assert.ok(utility, 'Nanally removal must reach a utility admission');
-    utility.event_kind = 'not_an_admission';
-    assert.throws(
-      () => createReplay(execution.request, orphanCost),
-      /Energy cost outside action admission/,
-    );
-  }
-  if (preset.id === 'zankou-blackbird') {
-    const missingOrigin = structuredClone(execution.report);
-    const supportBreak = missingOrigin.hit_receipts.find(
-      (hit) => hit.break_contribution && hit.switch_origin?.kind === 'support',
-    );
-    assert.ok(supportBreak, 'Persistent Support damage must reach Break');
-    delete supportBreak.switch_origin;
-    assert.throws(
-      () => createReplay(execution.request, missingOrigin),
-      /Hit receipt command identity differs/,
-    );
-  }
+  checkStudioReplayValidation(preset.id, execution);
   reports++;
 }
 const { request } = compileNte(getPresetSource('s2'));

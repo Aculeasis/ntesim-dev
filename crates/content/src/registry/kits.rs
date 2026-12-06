@@ -4047,6 +4047,7 @@ impl CharacterKit for ShinkuKit {
             state.skill_rage_ready_us = 0;
             state.normal_stage = 0;
             state.normal_started_us = None;
+            state.skill_normal_gate = None;
             state.scarlet_descent_casts = 0;
             state.crimson_judgment_stacks = 0;
             state.menacing_gaze_active = false;

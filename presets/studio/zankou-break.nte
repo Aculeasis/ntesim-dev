@@ -45,7 +45,12 @@ while 1 {
     zankou swap;
     next_support = .time + 12;
   }
+  if .zankou.skill.ready {
+    zankou attack[hold=200ms];
+    zankou skill;
+    while !.zankou.enhanced_soulcross.active { zankou attack; }
+    zankou skill;
+  } else { zankou attack; }
   if .zankou.burst.ready { zankou burst; }
-  if .zankou.skill.ready { zankou skill; }
-  zankou attack;
+  if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
 }

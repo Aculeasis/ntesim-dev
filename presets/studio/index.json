@@ -1,5 +1,5 @@
 {
-  "default": "s5",
+  "default": "nanally-blossom",
   "scripts": [
     {
       "id": "s1",
@@ -23,7 +23,7 @@
       "id": "s5",
       "label": "S5 · Mint A6 / Sakiri / Zero / Iroi",
       "file": "s5.nte",
-      "selectable": true
+      "selectable": false
     },
     {
       "id": "baicang-domain",

@@ -269,13 +269,12 @@ fn source_energy_gates_and_live_branch_keep_native_program_boundaries() {
 }
 
 #[test]
-fn public_studio_sources_compile_entirely_in_rust() {
+fn static_studio_sources_compile_entirely_in_rust() {
     for source in [
         include_str!("../../../../presets/studio/s1.nte"),
         include_str!("../../../../presets/studio/s2.nte"),
         include_str!("../../../../presets/studio/s3.nte"),
         include_str!("../../../../presets/studio/s4.nte"),
-        include_str!("../../../../presets/studio/s5.nte"),
         include_str!("../../../../presets/studio/language-reference.nte"),
     ] {
         let compiled = compile_scenario(

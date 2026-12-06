@@ -122,3 +122,46 @@ export function checkReplayStateValidation(request, report) {
     undefined,
   );
 }
+
+export function checkStudioReplayValidation(presetId, execution) {
+  if (presetId === 'lacrimosa-quickswap') {
+    const nightmare = execution.report.metadata_catalog.findIndex(
+      (entry) => entry.packet.damage_effect_id === 'GE_Player_Lacrimosa_Blood_Damage',
+    );
+    assert.ok(nightmare >= 0, 'Lacrimosa Nightmare must be reached');
+    const missingSemantic = structuredClone(execution.report);
+    delete missingSemantic.metadata_catalog[nightmare].packet.semantic_provenance;
+    assert.throws(
+      () => createReplay(execution.request, missingSemantic),
+      /Packet semantic tags have no provenance/,
+    );
+    const missingBinding = structuredClone(execution.report);
+    delete missingBinding.metadata_catalog[nightmare].binding.provenance;
+    assert.throws(
+      () => createReplay(execution.request, missingBinding),
+      /Non-direct action\/packet binding has no provenance/,
+    );
+  }
+  if (presetId === 'nanally-blossom') {
+    const orphanCost = structuredClone(execution.report);
+    const utility = orphanCost.trace.find((event) => event.event_kind === 'utility_ability');
+    assert.ok(utility, 'Nanally removal must reach a utility admission');
+    utility.event_kind = 'not_an_admission';
+    assert.throws(
+      () => createReplay(execution.request, orphanCost),
+      /Energy cost outside action admission/,
+    );
+  }
+  if (presetId === 'zankou-blackbird') {
+    const missingOrigin = structuredClone(execution.report);
+    const supportBreak = missingOrigin.hit_receipts.find(
+      (hit) => hit.break_contribution && hit.switch_origin?.kind === 'support',
+    );
+    assert.ok(supportBreak, 'Persistent Support damage must reach Break');
+    delete supportBreak.switch_origin;
+    assert.throws(
+      () => createReplay(execution.request, missingOrigin),
+      /Hit receipt command identity differs/,
+    );
+  }
+}

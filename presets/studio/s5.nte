@@ -38,36 +38,30 @@ mint attack, burst, skill;
 mint attack:5;
 
 # Refresh support skills and spend most field time attacking with Mint.
-# Twenty-second rounds follow Mind Royale's energy proc cooldown.
-# Support energy generation is incomplete: their opening bursts are not repeated.
-let round = 1;
+# Aim for a twenty-second round to follow Mind Royale's energy proc cooldown.
 while .time + 20 <= .duration {
   let round_start = .time;
   sakiri swap;
   wait(0.6);
-  if round > 1 { sakiri skill; }
+  if .sakiri.skill.ready { sakiri skill; }
   zero swap;
   wait(0.6);
-  # The opening Burst pauses move Zero's first Skill recast deadline past 26.5s.
-  if round == 1 { wait_until(27); }
-  zero skill;
+  if .zero.skill.ready { zero skill; }
   iroi swap;
   wait(0.6);
-  iroi skill;
+  if .iroi.skill.ready { iroi skill; }
   mint swap;
-  mint skill;
+  if .mint.skill.ready { mint skill; }
   mint attack:7;
-  mint skill;
+  if .mint.skill.ready { mint skill; }
 
-  # Five rounds replenish Mint's burst cost without resetting combat state.
-  if round % 5 == 0 {
+  if .mint.burst.ready {
     mint burst;
     mint attack:6;
   } else {
     mint attack:9;
   }
   wait_until(round_start + 20);
-  round = round + 1;
 }
 
 # Keep attacking through the remaining window, without scheduling past the horizon.

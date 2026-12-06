@@ -14,12 +14,14 @@ active elyms;
 
 repeat 2 {
     let period = .time;
-    if .elyms.skill.ready { elyms skill; }
-    if .elyms.power_e1.active { elyms skill; }
-    elyms attack:3;
-    if .elyms.skill.ready && .elyms.power_e2.active { elyms skill; }
-    while !.elyms.burst.ready {
-        if .elyms.skill.ready { elyms skill; } else { elyms attack; }
+    if .elyms.skill.ready {
+        if .elyms.res.connection == 0 && !.elyms.power_e1.active { elyms skill, skill; }
+        else { elyms skill; }
+    }
+    # This baseline starts with no Energy, so build it before spending Burst.
+    while !.elyms.burst.ready || .elyms.res.connection == 0 {
+        if .elyms.skill.ready && !.elyms.power_e2.active { elyms skill; }
+        else { elyms attack; }
     }
     elyms burst;
     akane swap;

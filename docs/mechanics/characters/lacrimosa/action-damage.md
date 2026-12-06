@@ -32,7 +32,7 @@ Select one technique before rotation using `+params=[technique=tomato]` or `set 
 
 Devilish Gift starts the shared 16s cooldown at its 0.230524s notify. The wrapper grants +200 flat ATK for 15 World seconds from the book's 667 ATK and the native 30% clamp. Copied contacts use Skill damage and give no Morning Tomato Nightmare or fifth-stage follow-up. Sleep In still earns an extra Morning Tomato through five ordinary Normal sections.
 
-The sim uses the transformation marker at 0.250s for `skill[window=swap]`. Scheduled contacts remain Lacrimosa's after a switch. Full recovery includes the exit montage. Rider accepts a slam input from 0.499s to the spin end at 1.300s; use `skill[window=attack], attack`. The slam uses the original Skill cooldown.
+The early switch gate uses the transformation marker at 0.250s. Normal rotation timing selects this gate when a teammate's switch immediately follows `lacrimosa skill`. Scheduled contacts remain Lacrimosa's after a switch. Full recovery includes the exit montage. Rider accepts a slam input from 0.499s to the spin end at 1.300s; use `skill[window=attack], attack`. The slam uses the original Skill cooldown.
 
 Timings use rate-one client montage markers. Tomato Devil's missiles settle on the aimed dummy at launch time. Impact pause is omitted because its effect on copied montages and off-field projectiles has not been measured. Missile flight, the exact swap and Rider input frames, and Swallowtail's effect binding still need a playback trace. The other book entries and learning mechanics are outside the modeled selection.
 

@@ -32,7 +32,7 @@ export async function shareLinksAcceptance(browser, base, root) {
     const from = await sender.newPage();
     await from.goto(base);
     await from.locator("#team-list-btn").click();
-    const row = from.locator('[data-team-id="s5"]');
+    const row = from.locator('[data-team-id="mint-blossom"]');
     const copy = row.locator(".team-row-copy");
     await copy.scrollIntoViewIfNeeded();
     const [card, button] = await Promise.all([
@@ -49,7 +49,7 @@ export async function shareLinksAcceptance(browser, base, root) {
     await copy.click();
     await waitForCopyToast(from);
     const teamLink = await from.evaluate(() => navigator.clipboard.readText());
-    assert.equal(teamLink, `${base}#t/s5`);
+    assert.equal(teamLink, `${base}#t/mint-blossom`);
     await from.locator(".team-list-close").click();
     await from.setViewportSize({ width: 1440, height: 1000 });
 
@@ -90,7 +90,10 @@ export async function shareLinksAcceptance(browser, base, root) {
     await recipient.addInitScript(
       ({ key, source }) => {
         if (localStorage.getItem(key) === null) {
-          localStorage.setItem(key, JSON.stringify({ source, preset: "s5" }));
+          localStorage.setItem(
+            key,
+            JSON.stringify({ source, preset: "mint-blossom" }),
+          );
         }
       },
       { key: configKey, source: localDraft },
@@ -127,7 +130,7 @@ export async function shareLinksAcceptance(browser, base, root) {
     await waitForSource(localDraft);
 
     const team = fs
-      .readFileSync(path.join(root, "presets/studio/s5.nte"), "utf8")
+      .readFileSync(path.join(root, "presets/studio/mint-blossom.nte"), "utf8")
       .replace(/\r\n?/g, "\n");
     await to.goto(teamLink);
     await waitForSource(team);

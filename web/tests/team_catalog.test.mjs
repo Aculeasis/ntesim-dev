@@ -55,12 +55,13 @@ try {
 assert.equal(catalog.clock_contract, 'relative-combat-v1');
 assert.equal(catalog.timer_policy, 'paused-world-v1');
 assert.equal(catalog.relative_duration_us, 120_000_000);
-assert.equal(presets.default, 's5');
-const control = presets.scripts.find((script) => script.id === presets.default);
+assert.equal(presets.default, 'nanally-blossom');
+const control = presets.scripts.find((script) => script.id === 's5');
+assert.equal(control.selectable, false);
 assert.ok(
   engine.inspectScript(control.source).party.actors.every((a) => a.purchased_qte_level === 8),
 );
-const curated = presets.scripts.filter((s) => s.selectable && s.id !== 's5');
+const curated = presets.scripts.filter((s) => s.selectable);
 assert.equal(curated.length, 24);
 assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
 const rosters = new Set();

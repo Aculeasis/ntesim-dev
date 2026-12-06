@@ -30,11 +30,7 @@ target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true con
 
 active elyms;
 # Open with Medium Connection and hand Elyms's full Cycle to Akane for Remora.
-elyms skill;
-elyms skill;
-elyms attack:3;
-if .elyms.power_e2.active && .elyms.skill.ready { elyms skill; }
-elyms burst;
+elyms skill, skill, burst;
 akane swap;
 akane skill;
 
@@ -44,13 +40,12 @@ while 1 {
   if .time >= next_support && !.akane.cadenza.active {
     if .elyms.skill.ready || .elyms.burst.ready {
       elyms swap;
-      if .elyms.skill.ready { elyms skill; }
-      if .elyms.power_e1.active && .elyms.skill.ready { elyms skill; }
-      if .elyms.res.optical_illusion > 0 {
-        elyms attack:3;
-        if .elyms.power_e2.active && .elyms.skill.ready { elyms skill; }
+      # On a Weak entry, keep both Skills adjacent so Skill2 waits for AddE.
+      if .elyms.skill.ready {
+        if .elyms.res.connection == 0 && !.elyms.power_e1.active { elyms skill, skill; }
+        else { elyms skill; }
       }
-      if .elyms.burst.ready { elyms burst; }
+      if .elyms.res.connection > 0 && .elyms.burst.ready { elyms burst; }
       akane swap;
     }
     # End the old form, then fill Cycle with the ordinary Skill for Stain.
@@ -69,6 +64,6 @@ while 1 {
     akane swap;
   }
   if .akane.burst.ready && (!.akane.cadenza.active || .akane.mods.cadenza <= 5) { akane burst; }
-  if .akane.skill.ready && (.akane.res.string == 30 || .akane.mods.overtone < 3) { akane skill; }
+  if .akane.skill.ready { akane skill; }
   akane attack;
 }

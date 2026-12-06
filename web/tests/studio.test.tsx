@@ -280,7 +280,7 @@ const storage = new Map<string, string>(),
       storage.set(key, value);
     },
   };
-assert.equal(loadConfig(adapter).preset, 's5');
+assert.equal(loadConfig(adapter).preset, 'nanally-blossom');
 assert.ok(saveConfig({ source: 'invalid draft', preset: 's1' }, adapter));
 assert.equal(loadConfig(adapter).source, 'invalid draft');
 assert.deepEqual([...storage.keys()], [CONFIG_KEY]);
@@ -293,7 +293,7 @@ const blockedStorage = {
   },
 };
 assert.equal(saveConfig({ source: 'x', preset: 's1' }, blockedStorage), false);
-assert.equal(loadConfig(blockedStorage).preset, 's5');
+assert.equal(loadConfig(blockedStorage).preset, 'nanally-blossom');
 const malformedSavedConfig = '{not-json';
 let preservedMalformedValue = malformedSavedConfig;
 const recovery = loadConfig({
