@@ -1244,7 +1244,7 @@ fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets
         .map(|hit| (hit.time_us, hit.damage_effect_id.as_str()))
         .collect::<Vec<_>>();
     let skill_start = result.request.actions[5].timestamp_us();
-    assert_eq!(skill_start, 5_732_029);
+    assert_eq!(skill_start, 3_184_653);
     assert_eq!(
         skill[0],
         (skill_start + 84_078, "GE_Player_Adler_Skill3_Damage")

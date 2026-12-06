@@ -101,7 +101,9 @@ fn source_next_normal_queries_leave_rng_and_native_replay_unchanged() {
     let prefix = "options duration=10 crit=random;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint;";
-    let baseline = run(&format!("{prefix} repeat 2 {{mint attack:5;}}"));
+    let baseline = run(&format!(
+        "{prefix} repeat 2 {{for let i=1; i<=5; i=i+1 {{mint attack;}}}}"
+    ));
     let observed = run(&format!(
         "{prefix}
         repeat 2 {{

@@ -1,5 +1,7 @@
 # Skia combat mechanics
 
+The October player `Skia_Melee_001..004` sections bind consecutive Normals at 299696, 665497, 846395 and 867857 µs. Stage five and other inputs retain existing completion. The visible Appear section needs a verified join to normal versus shadow entry. Skill shadow and Ultimate packet timing retain their separate existing dispatch rules.
+
 `character:1008` uses live ATK and Lakshana damage. Ultimate Energy and Esper Cycle are the shared gauges. Fang Thrust locks, Tailed and Gnaw are combat state.
 
 ## Packets and resources

@@ -11,16 +11,16 @@ for let visit=0; visit<2; visit=visit+1 {
     nanally skill;
     nanally attack[hold=3s];
     nanally plunge[airtime=800ms,height_bonus%=1/2];
-    nanally attack;
+    nanally attack; wait(0);
     nanally dash;
-    nanally attack:4;
+    repeat 4 {nanally attack; wait(0);}
     wait(516ms);
     nanally special;
-    nanally attack:2;
+    repeat 2 {nanally attack; wait(0);}
     nanally special;
     nanally dash[critical=true];
-    nanally attack;
-    repeat 4 { nanally attack:5; }
+    nanally attack; wait(0);
+    repeat 20 {nanally attack; wait(0);}
     zero swap;
     wait(500ms);
     if visit==1 {edgar swap;}

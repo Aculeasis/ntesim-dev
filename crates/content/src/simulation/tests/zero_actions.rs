@@ -54,6 +54,48 @@ fn request() -> GameScenarioRequest {
 }
 
 #[test]
+fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
+    let result = PreparedSourceScenario::new(
+        "options duration=12 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        target hp=100000000 def=0 resist%=0; active zero;
+        zero skill, burst, attack;",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let starts: Vec<_> = result
+        .occurrences
+        .iter()
+        .map(|action| action.started_us)
+        .collect();
+    assert_eq!(starts, [0, 1_640_747, 5_810_432]);
+    let contacts = |ability: &str, cast| {
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.ability_id == ability)
+            .map(|hit| hit.time_us - cast)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        contacts("GA_Female046_Skill", starts[0]),
+        [147_581, 265_589, 382_343, 1_131_924]
+    );
+    assert_eq!(
+        contacts("GA_Female046_UltraSkill", starts[1]),
+        [
+            2_168_246, 2_322_894, 2_454_433, 2_609_182, 2_745_711, 2_854_089, 3_749_027
+        ]
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn zero_a2_typed_energy_preserves_efficiency_carry_and_overflow_across_casts() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
@@ -1374,7 +1416,7 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
             2_389_422,
             "39/40",
         ),
-        ("GE_Player_Female046_Melee1_Damage", 0, 2_599_139, "23/100"),
+        ("GE_Player_Female046_Melee1_Damage", 0, 2_815_849, "23/100"),
     ];
     assert_eq!(hits.len(), expected.len());
     for (hit, (effect, target, time, rate)) in hits.iter().zip(expected) {

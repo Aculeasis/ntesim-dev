@@ -361,7 +361,8 @@ pub(super) fn admit_ability(
     let recovery_override = crate::registry::held_recovery_override(
         request,
         &state.actors[cmd.actor_idx],
-        command_index,
+        &cmd.ability_id,
+        request.hold_inputs.get(&command_index).copied(),
         state.current_time_us,
     )?
     .or(

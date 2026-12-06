@@ -7,6 +7,14 @@ use std::collections::BTreeMap;
 /// The frozen scheduled Studio adapter keeps its separate timing contract.
 pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
     match character {
+        "character:1042" => [
+            blackbird::clock::MODEL,
+            blackbird::malice::MODEL,
+            blackbird::cancel::MODEL,
+        ]
+        .into_iter()
+        .map(|id| (id.into(), id.description().into()))
+        .collect(),
         "character:1019" => super::mint::clock::source::assumptions(),
         "character:1036" => super::zankou::source_assumptions(),
         "character:1003" => super::sakiri::source_assumptions(),
@@ -161,7 +169,7 @@ pub(crate) fn window_assumptions(
     if character == "character:1055"
         && matches!(
             window,
-            SourceActionWindow::Attack | SourceActionWindow::Skill | SourceActionWindow::Dash
+            SourceActionWindow::Attack | SourceActionWindow::Dash
         )
     {
         return Ok(initial_assumptions(character));

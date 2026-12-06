@@ -1,5 +1,11 @@
 # Native action and process timing
 
+## Follow-up inputs
+
+Consecutive authored actions use the owner's transition for the next input. The simulator advances to the earliest supported gate on the combat clock and adds no player latency. Keep authored waits and state observations at their own boundaries. When available evidence leaves a transition unresolved, use the existing completion policy and name the gap in the owner card.
+
+Bind a playable ability and section to its montage, notify and input condition. Record the source version, offset, clock and eligibility. Use separate values for contact, input buffering, transition, switch lock and cinematic release. The simulated deadline can be stored in exact microseconds even when its client binding is provisional. Treat video timings as approximate observations and include contact pause only where the model has already reached its cause.
+
 
 Responsibility: native admission-to-hit/recovery/cancel timing and progress/pause policy for reached processes.
 

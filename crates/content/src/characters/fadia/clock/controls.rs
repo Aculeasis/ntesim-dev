@@ -21,6 +21,13 @@ pub(crate) fn recovery(
     let progress = match input {
         "jump" => action.jump,
         "GA_Fadia_Skill" => action.skill_gate,
+        "GA_Fadia_Melee" if req.uses_source_timing() => {
+            let lilith_active = state.lilith_until_us.is_some_and(|until| now < until);
+            action
+                .next_normal
+                .filter(|(_, lilith)| *lilith == lilith_active)
+                .map_or(action.recovery, |(offset, _)| offset)
+        }
         "dash" | "GA_Fadia_Melee" | "GA_Fadia_UltraSkill" => action.recovery,
         _ => return None,
     };
@@ -64,6 +71,7 @@ pub(crate) fn committed(
         };
         let mut clock = state.clock.take().ok_or("Fadia Dodge clock missing")?;
         clock.active = Some(Action {
+            next_normal: None,
             owner,
             command,
             start: now,

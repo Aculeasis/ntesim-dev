@@ -214,12 +214,9 @@ pub(crate) fn input_window(
 pub(crate) fn recovery_override(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
-    command_index: usize,
+    input: GameHoldInput,
     now: u64,
 ) -> Result<Option<(u64, crate::HypothesisId)>, String> {
-    let Some(input) = request.hold_inputs.get(&command_index).copied() else {
-        return Ok(None);
-    };
     if replacement(request, actor, input, now)?.is_none() {
         return Ok(None);
     }

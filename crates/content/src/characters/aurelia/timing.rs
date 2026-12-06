@@ -21,6 +21,33 @@ pub(super) const BURST_CONTACTS: [u64; 6] = [
 pub(super) const BURST_RECOVERY: u64 = 4_560_442;
 pub(super) const BURST_SWAP: u64 = 4_810_458;
 const COOLDOWN: u64 = 15_000_000;
+// Confirmed JumpSection / Skill notify plus the pause estimates used above.
+const NEXT_NORMAL: [u64; 3] = [524_831, 402_200, 1_018_408];
+const NEXT_SKILL: [u64; 4] = [641_012, 599_307, 1_460_255, 820_717];
+
+pub(crate) fn continuation(
+    request: &crate::simulation::GameScenarioRequest,
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+) -> Option<(u64, HypothesisId)> {
+    let crate::characters::RuntimeState::Aurelia(state) = &actor.character else {
+        return None;
+    };
+    if !request.model_assumptions.contains_key(MODEL.as_str()) {
+        return None;
+    }
+    let stage = state.normal_stage.checked_sub(1)?;
+    let start = actor.last_action_start_us;
+    if state.normal_started_us != start.checked_add(NORMAL_RECOVERY[stage]) {
+        return None;
+    }
+    let offset = match ability {
+        "GA_Mitsuki_Melee" => NEXT_NORMAL.get(stage)?,
+        "GA_Mitsuki_Skill" => NEXT_SKILL.get(stage)?,
+        _ => return None,
+    };
+    start.checked_add(*offset).map(|deadline| (deadline, MODEL))
+}
 
 pub(crate) fn public(kind: &str) -> Option<(u64, u64, u64)> {
     match kind {

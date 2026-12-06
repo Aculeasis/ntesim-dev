@@ -167,6 +167,11 @@ pub(super) fn selection(
 pub(super) fn gate(kind: Kind, input: &str) -> u64 {
     let recovery = super::profile::recovery(kind);
     match (kind, input) {
+        (Kind::Normal(stage), "GA_Mint019_Melee") => [365_930, 198_526, 632_137, 199_483]
+            .get(stage)
+            .copied()
+            .unwrap_or(recovery),
+        (Kind::Entry, "GA_Mint019_Melee") => 365_931,
         (Kind::Normal(stage), "jump") => [333348, 248494, 516732, 166470, 668227][stage],
         (Kind::Normal(stage), "dash") => [883359, 783545, 1285228, 798570, 1616400][stage],
         (Kind::Skill, "jump") => 684683,

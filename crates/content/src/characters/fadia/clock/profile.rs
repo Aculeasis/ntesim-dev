@@ -189,6 +189,7 @@ pub(super) fn pause(effect: &str) -> Option<Pause> {
 }
 
 pub(crate) struct Plan {
+    pub next_normal: Option<(u64, bool)>,
     pub hits: &'static [Hit],
     pub recovery: u64,
     pub skill: bool,
@@ -218,6 +219,7 @@ pub(super) fn select(
     let mut enhanced = false;
     let mut a5 = false;
     let mut lilith = false;
+    let mut next_normal = None;
     let (hits, recovery, skill, jump, skill_gate) = match ctx.ability_id {
         "GA_Fadia_Melee"
             if full
@@ -226,6 +228,9 @@ pub(super) fn select(
                     .is_some_and(|until| ctx.time_us < until) =>
         {
             let stage = state.lilith_stage;
+            next_normal = [275_209, 528_804, 715_339, 1_031_741]
+                .get(stage)
+                .map(|&offset| (offset, true));
             state.lilith_stage += 1;
             if state.lilith_stage == 5 {
                 state.lilith_until_us = None;
@@ -247,6 +252,9 @@ pub(super) fn select(
         }
         "GA_Fadia_Melee" => {
             let stage = state.normal_stage;
+            next_normal = [590_396, 849_392, 982_877, 756_600]
+                .get(stage)
+                .map(|&offset| (offset, false));
             state.normal_stage = (stage + 1) % 5;
             (
                 NORMAL[stage],
@@ -287,6 +295,7 @@ pub(super) fn select(
         );
     }
     Ok(Plan {
+        next_normal,
         hits,
         recovery,
         skill,

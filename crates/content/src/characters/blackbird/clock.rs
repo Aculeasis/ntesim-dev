@@ -23,6 +23,7 @@ pub(crate) enum Cancel {
     Jump,
     Skill,
     Movement,
+    Normal(bool),
 }
 
 #[derive(Clone, Debug)]
@@ -321,6 +322,18 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, cancel: Cancel) -> Result<Opt
         Cancel::Jump => action.jump,
         Cancel::Skill => action.skill,
         Cancel::Movement => action.movement,
+        Cancel::Normal(evolved) => {
+            let offset = match (evolved, action.kind) {
+                (false, Kind::OrdinaryNormal(stage)) => {
+                    [380_824, 568_872, 733_921, 633_333].get(stage).copied()
+                }
+                (true, Kind::EvolvedNormal(stage)) => {
+                    [448_449, 533_333, 1_000_000, 416_668].get(stage).copied()
+                }
+                _ => None,
+            };
+            offset.map_or(Gate::AnySkill, Gate::At)
+        }
     };
     gate_deadline(&state.clock, action, gate).map(Some)
 }

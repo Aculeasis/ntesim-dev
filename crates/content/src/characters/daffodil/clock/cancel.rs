@@ -17,6 +17,10 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
 pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
     let recovery = profile::recovery(kind);
     let progress = match (kind, input) {
+        (Kind::Normal(stage), "GA_Daffodill_Melee") => [253_801, 469_676, 1_296_686, 744_616]
+            .get(stage)
+            .copied()
+            .unwrap_or(recovery),
         (Kind::Normal(stage), "jump") => [216_490, 161_534, 901_691, 291_004, 892_380][stage],
         (Kind::Normal(stage), "GA_Daffodill_Skill") => {
             [283_178, 427_051, 1_178_939, 770_375, 985_107][stage]
@@ -64,6 +68,16 @@ pub(crate) fn recovery(
     input: &str,
     now: u64,
 ) -> Option<(u64, crate::HypothesisId)> {
+    recovery_for_input(req, actor, input, now, None)
+}
+
+pub(crate) fn recovery_for_input(
+    req: &GameScenarioRequest,
+    actor: &ActorRuntime,
+    input: &str,
+    now: u64,
+    back: Option<bool>,
+) -> Option<(u64, crate::HypothesisId)> {
     if !accepted(req) {
         return None;
     }
@@ -78,15 +92,18 @@ pub(crate) fn recovery(
                 super::super::held::MODEL,
             ));
         }
-        let back = clock.active.as_ref().is_some_and(|action| {
-            req.actions.iter().enumerate().any(|(index, command)| {
-                matches!(command, crate::simulation::GameActionCommand::PlayerInput {
+        let back = input == "dash"
+            && back.unwrap_or_else(|| {
+                clock.active.as_ref().is_some_and(|action| {
+                    req.actions.iter().enumerate().any(|(index, command)| {
+                        matches!(command, crate::simulation::GameActionCommand::PlayerInput {
                     timestamp_us, actor_index, input: PlayerInput::Dash, ..
                 } if *timestamp_us == now && *actor_index == action.owner)
-                    && req.dash_directions.get(&index)
-                        == Some(&crate::simulation::GameDashDirection::Back)
-            })
-        });
+                            && req.dash_directions.get(&index)
+                                == Some(&crate::simulation::GameDashDirection::Back)
+                    })
+                })
+            });
         if input == "dash"
             && !back
             && let Some(gate) = super::normal_jump_gate(actor, now)
@@ -97,6 +114,11 @@ pub(crate) fn recovery(
     let Some(action) = &clock.active else {
         return (input == "jump").then_some((now, MODEL));
     };
+    if input == "GA_Daffodill_Melee" && !req.uses_source_timing() {
+        return due(clock, action, profile::recovery(action.kind))
+            .ok()
+            .map(|deadline| (deadline, MODEL));
+    }
     Some((due(clock, action, gate(action.kind, input)?).ok()?, MODEL))
 }
 pub(crate) fn committed(

@@ -247,6 +247,7 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn recovery(
+    request: &crate::simulation::GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
     now: u64,
@@ -271,6 +272,14 @@ pub(crate) fn recovery(
             _ => super::profile::recovery(action.kind),
         },
         "GA_Zankou_Skill" => super::profile::skill(action.kind),
+        "GA_Zankou_Melee" if request.uses_source_timing() => match action.kind {
+            Kind::Normal(magic, _)
+                if magic != (state.form_at(now) == super::state::Form::Illusion) =>
+            {
+                super::profile::recovery(action.kind)
+            }
+            _ => super::profile::next_normal(action.kind),
+        },
         "jump" => match action.kind {
             Kind::Skill(super::forms::Variant::Entry(false)) => 737_301,
             Kind::Skill(super::forms::Variant::Entry(true)) => 748_330,
@@ -280,6 +289,28 @@ pub(crate) fn recovery(
         _ => super::profile::recovery(action.kind),
     };
     Some((due(clock, action, progress).ok()?, super::forms::MODEL))
+}
+
+pub(crate) fn cinematic_release(
+    actor: &ActorRuntime,
+) -> Option<crate::characters::cinematics::Release> {
+    use super::burst::Variant;
+    use crate::characters::cinematics::Release;
+    let crate::characters::RuntimeState::Zankou(state) = &actor.character else {
+        return None;
+    };
+    let Kind::Burst(variant) = state.clock.as_ref()?.active.as_ref()?.kind else {
+        return None;
+    };
+    let (progress_us, montage) = match variant {
+        Variant::Inferno => (5_231_242, "Zankou_UltraSkill"),
+        Variant::FreeInferno => (5_231_242, "Zankou_UltraSkill_Force"),
+        Variant::Bloodfeast => (5_983_210, "Zankou_UltraSkill_Magic"),
+    };
+    Some(Release::Notify {
+        progress_us,
+        montage,
+    })
 }
 
 pub(crate) fn carries(actor: &ActorRuntime, kind: super::modifiers::Kind, now: u64) -> bool {

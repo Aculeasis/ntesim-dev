@@ -753,7 +753,7 @@ impl Trial<'_> {
     fn input(
         &mut self,
         occurrence: &Occurrence<'_>,
-        following_action: Option<(&str, &str)>,
+        following_action: Option<(&str, &crate::dsl::ActionInvocation)>,
     ) -> Result<(), String> {
         match &occurrence.input {
             Input::Set { destination, value } => self.set(destination, value, occurrence.loc),

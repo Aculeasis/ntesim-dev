@@ -232,7 +232,7 @@ Action parameters (owner support is required):
 | --- | --- |
 | target=tN | Select the aim target, default t0; modeled area hits still cover eligible targets |
 | sync="name" or sync="name,name,name" | Linko only. Skill selects one teammate or `xiaozhen`. Burst selects up to three distinct teammates in order. `sync=""` skips Burst selections. |
-| window=attack/hold/jump/dash/skill/swap | Static input-kind identifier on attack/skill/burst/dash/plunge. Yield the producer at its native input gate; omission uses full recovery. This neither cancels the producer nor admits the following input |
+| window=attack/hold/jump/dash/swap | Static input-kind identifier on attack/skill/burst/dash/plunge. Yield the producer at that input's gate. |
 | plunge[airtime=expression,height_bonus%=expression] | Supported owners: positive time in seconds to landing and exact height bonus from 0 to 1; both required. Mint additionally requires a new admitted `jump` before each flight. No geometry or guessed jump velocity is supplied |
 | hold=expression | Exact nonnegative hold/channel duration in seconds on an ability or owner-supported entry switch; `hold=1.2s` is a duration, not a flag, stage or frame count. Omission/zero is tap where supported; the owner validates duration bounds and derives stages, costs, hits and cooldown. Native live execution retains the typed duration on each actual command and observes owner recovery. Nanally's continuous held Normal is covered; unsupported reached owner bindings diagnose |
 | moving=expression | Movement intent for a held ability, requiring an explicit `hold`; boolean or exact0/1. Native owner admission selects the branch and checks its prerequisites. This does not model distance or geometry |
@@ -242,13 +242,14 @@ Action parameters (owner support is required):
 | parry=expression | Assume success after an eligible admitted input: paid `dash` for Blackbird/Hathor/Haniel/Mint, or a distinct charge-backed Daffodil `swap`. Omission/false adds no parry assumption |
 | dash[back=expression] | Explicit Back Dodge when true, Front Dodge when false; omission preserves native Front. The owner must support the selected direction and native model. Direction does not supply Critical Dodge success or waive stamina, cooldown or recovery |
 
-`window` follows [ADR 0018](decisions/0018-authored-input-windows.md).
-The chosen family uses a read-only native gate and recomputes after real queued
-events, including contact hitlag. Without an early override, ordinary recovery
-remains. The next authored input still checks native permissions, cooldowns,
-resources, field ownership and costs. No retry, hidden readiness wait, frame
-constant or automatic cancellation is introduced. A `jump` does not supply
-Plunge's explicit airborne/landing profile or model geometry.
+Adjacent actions use the actual next input's earliest supported gate. The engine
+recomputes after queued events such as contact hitlag and cinematic release.
+An authored wait, live observation or unknown gate uses ordinary completion.
+The next input checks native permissions, cooldowns, resources and costs at
+admission. To migrate `window=skill`, put the intended action immediately
+after its producer. A funded `akane skill; akane burst;` starts Q after
+0.908030 seconds. An explicit `window` remains available for the other supported
+families. The historical design is recorded in [ADR 0018](decisions/0018-authored-input-windows.md).
 
 Native Mint scripts initialize the complete owner clock before initial entry,
 including when Mint begins off field. Ordinary Normal/Skill/Burst, held Normal,
@@ -266,10 +267,10 @@ measured from plunge admission; it must outlast flight and the native landing
 hold threshold to enter Hold. Default completion retains that pending branch
 and the real End recovery, including remaining caused pause.
 
-Mint `window=jump|dash|skill` yields at the native family gate. Full recovery
+Mint `window=jump|dash` yields at the native family gate. Full recovery
 can precede a later movement gate, so `mint skill[window=dash]; mint dash;`
 explicitly yields to Dodge admission. `dash[critical=true]` arms only one
-replacement Riposte; `dash[parry=true,window=skill]` instead requests Back after
+replacement Riposte. A `dash[parry=true]` followed by Skill requests Back after
 20ms and yields at its native Skill gate, without a free damage response or
 second stamina payment. Mint has no second-input `window=hold` continuation;
 its duration belongs to the original input. Back Jump conservatively waits for
@@ -309,12 +310,12 @@ The locked first request excludes that dummy from the secondary request;
 the final AoE still reaches every living eligible dummy. The [Barren script](../examples/chiz-barren-inputs.nte)
 uses both routes across two periods with an explicit lock on `t1`.
 
-Chiz's held Skill can yield with `window=skill` for a separate paid third
+Chiz's held Skill can yield for an adjacent paid third
 `skill` input. The existing native model buffers that third input until the
 held-loop gate, retains its command identity and spends its actual stock;
 it does not cash out the unused Grain remainder. The [buffered Full script](../examples/chiz-buffered-held-full.nte)
 continues two funded loops, exact outstanding loans and3s stock refills.
-Ordinary tap `skill[window=skill], skill[window=skill], skill` likewise
+Ordinary tap `skill, skill, skill` likewise
 uses native continuation gates and cancels unreached Half packets.
 
 The [Blackbird window script](../examples/blackbird-input-windows.nte) performs

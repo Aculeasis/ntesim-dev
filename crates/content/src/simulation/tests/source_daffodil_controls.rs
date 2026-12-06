@@ -37,9 +37,9 @@ fn source_daffodil_held_combo_uses_the_native_jump_gate_and_cancels_only_future_
         "repeat 2 {daffodil attack, attack[window=hold], attack[hold=200ms]; wait(2.000001);}",
     ));
     completed(&result);
-    assert_eq!(result.occurrences[1].completed_us, Some(1_164_546));
-    assert_eq!(result.occurrences[2].started_us, 1_164_546);
-    assert_eq!(result.occurrences[2].completed_us, Some(2_716_669));
+    assert_eq!(result.occurrences[1].completed_us, Some(415_335));
+    assert_eq!(result.occurrences[2].started_us, 415_335);
+    assert_eq!(result.occurrences[2].completed_us, Some(1_967_458));
     assert_eq!(result.report.hit_receipts.len(), 44);
     assert!(
         !result
@@ -72,8 +72,8 @@ fn source_daffodil_front_dodge_preserves_normal_progress_without_an_unrelated_ho
     ));
     completed(&result);
     assert!(result.request.hold_inputs.is_empty());
-    assert_eq!(result.occurrences[1].completed_us, Some(1_164_546));
-    assert_eq!(result.occurrences[2].completed_us, Some(2_732_900));
+    assert_eq!(result.occurrences[1].completed_us, Some(415_335));
+    assert_eq!(result.occurrences[2].completed_us, Some(1_747_918));
     assert_eq!(result.report.hit_receipts.len(), 36);
     for occurrence in [&result.occurrences[1], &result.occurrences[6]] {
         let command = occurrence.command_indices[0];
@@ -91,7 +91,7 @@ fn source_daffodil_front_dodge_preserves_normal_progress_without_an_unrelated_ho
         // The Dodge adds exactly its1.014541s pause to the already admitted packet.
         assert_eq!(hits[1].time_us, occurrence.started_us + 1_359_994);
     }
-    assert_eq!(result.report.hit_receipts[6].time_us, 2_919_026);
+    assert_eq!(result.report.hit_receipts[6].time_us, 1_934_044);
     let value = serde_json::to_value(&result.report).unwrap();
     assert_eq!(
         value["combat_stamina"]["total_spent"],
@@ -102,18 +102,23 @@ fn source_daffodil_front_dodge_preserves_normal_progress_without_an_unrelated_ho
         "daffodil attack, attack[window=dash], dash[back=true];",
     ));
     assert!(!rejected.report.success && !rejected.report.execution_completed);
-    assert_eq!(rejected.occurrences[2].started_us, 1_164_546);
+    assert_eq!(rejected.occurrences[2].started_us, 415_335);
     assert_eq!(rejected.occurrences[2].completed_us, None);
     let rejected_value = serde_json::to_value(&rejected.report).unwrap();
     assert_eq!(
         rejected_value["rejected_action"]["reason"]["until_us"],
-        1_603_286
+        854_075
     );
     assert_eq!(
         rejected_value["combat_stamina"]["total_spent"],
         serde_json::json!("0/1")
     );
     super::assert_native_replay(&rejected);
+
+    let back = run(&source("daffodil attack:2, dash[back=true];"));
+    completed(&back);
+    // The later Back gate lets the second contact add 9,900 µs of hitstop.
+    assert_eq!(back.occurrences[2].started_us, 863_975);
 }
 
 #[test]
@@ -125,8 +130,8 @@ fn source_daffodil_jump_ends_suspension_without_delivering_the_cancelled_normal_
         }",
     ));
     completed(&result);
-    assert_eq!(result.occurrences[2].completed_us, Some(1_247_090));
-    assert_eq!(result.occurrences[3].started_us, 1_247_090);
+    assert_eq!(result.occurrences[2].completed_us, Some(497_879));
+    assert_eq!(result.occurrences[3].started_us, 497_879);
     assert_eq!(result.report.hit_receipts.len(), 12);
     assert!(
         !result
@@ -135,7 +140,7 @@ fn source_daffodil_jump_ends_suspension_without_delivering_the_cancelled_normal_
             .iter()
             .any(|hit| { hit.damage_effect_id == "GE_Player_Daffodill_Melee2_1_Damage" })
     );
-    assert_eq!(result.report.hit_receipts[4].time_us, 1_432_398);
+    assert_eq!(result.report.hit_receipts[4].time_us, 683_187);
     assert_eq!(
         result.report.hit_receipts[4].damage_effect_id,
         "GE_Player_Daffodill_Melee1_Damage"
@@ -150,13 +155,13 @@ fn source_daffodil_skill_window_preserves_notify_cooldown_and_continuing_energy(
     let result = run(&source(
         "let end=20;
         repeat 2 {
-            daffodil attack, attack[window=skill], skill;
-            if .daffodil.skill.cd!=end-20+17.622253-.time {let assertion_failure=1/0;}
+            daffodil attack, attack, skill;
+            if .daffodil.skill.cd!=end-20+16.873042-.time {let assertion_failure=1/0;}
             wait_until(end); end=end+20;
         }",
     ));
     completed(&result);
-    assert_eq!(result.occurrences[1].completed_us, Some(1_439_963));
+    assert_eq!(result.occurrences[1].completed_us, Some(690_752));
     assert_eq!(result.report.hit_receipts.len(), 44);
     let first = result
         .report
@@ -164,5 +169,5 @@ fn source_daffodil_skill_window_preserves_notify_cooldown_and_continuing_energy(
         .iter()
         .find(|hit| hit.command_index == Some(2))
         .unwrap();
-    assert_eq!(first.time_us, 1_636_638);
+    assert_eq!(first.time_us, 887_427);
 }

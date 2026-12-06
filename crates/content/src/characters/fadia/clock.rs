@@ -22,6 +22,7 @@ struct Action {
     command: usize,
     start: u64,
     recovery: u64,
+    next_normal: Option<(u64, bool)>,
     jump: u64,
     skill_gate: u64,
     skill: bool,
@@ -176,6 +177,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.record_hypothesis(if full { super::effects::MODEL } else { MODEL })?;
     stop(ctx.actor, ctx.queue)?;
     let profile::Plan {
+        next_normal,
         hits,
         recovery,
         skill,
@@ -212,6 +214,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .ok_or("Fadia ordinary clock not initialized")?;
     clock.lag.retain_after(ctx.time_us);
     clock.active = Some(Action {
+        next_normal,
         owner: ctx.actor_index,
         command: ctx.command_index,
         start: ctx.time_us,

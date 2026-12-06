@@ -5,6 +5,7 @@ pub(crate) enum Family {
     Jump,
     Skill,
     Movement,
+    Normal,
 }
 
 pub(crate) fn gate(
@@ -32,6 +33,14 @@ pub(crate) fn gate(
         return Ok(None);
     }
     let gate = match family {
+        Family::Normal => match action.kind {
+            Kind::Normal(stage, _) => [301_510, 452_373, 507_153, 1_206_604]
+                .get(stage)
+                .copied()
+                .unwrap_or(action.recovery),
+            Kind::AppearNormal => 301_510,
+            _ => action.recovery,
+        },
         Family::Jump => jump_progress(action.kind, action.recovery)?,
         Family::Skill => match action.kind {
             Kind::Dodge(back) => {

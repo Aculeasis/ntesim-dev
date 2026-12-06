@@ -133,7 +133,7 @@ fn source_chiz_pressed_continuation_cancels_half_tail_and_keeps_actual_hitlag_be
         target hp=100000000 def=1080 resist%=0; active chiz;
         let end=9;
         repeat 2 {
-            chiz skill[window=skill], skill[window=skill], skill;
+            chiz skill, skill, skill;
             wait_until(end); end=end+9;
         }");
     assert!(

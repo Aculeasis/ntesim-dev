@@ -8,9 +8,12 @@ pub(crate) fn window_name(name: &str) -> Result<crate::simulation::SourceActionW
         "hold" => Ok(SourceActionWindow::Hold),
         "jump" => Ok(SourceActionWindow::Jump),
         "dash" => Ok(SourceActionWindow::Dash),
-        "skill" => Ok(SourceActionWindow::Skill),
+        "skill" => Err(
+            "window=skill was removed. Write the intended Skill or Ultimate as the next action."
+                .into(),
+        ),
         "swap" => Ok(SourceActionWindow::Swap),
-        _ => Err("window requires attack, hold, jump, dash, skill or swap.".into()),
+        _ => Err("window requires attack, hold, jump, dash or swap.".into()),
     }
 }
 

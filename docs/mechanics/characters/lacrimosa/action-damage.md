@@ -1,5 +1,7 @@
 # Lacrimosa action and damage model
 
+The October player `Lacrimosa_Melee_001..004` and `Lacrimosa_Melee_B_001..004` sections bind ranged continuity at 266225, 282232, 635313 and 1084468 µs and melee continuity at 712938, 366429, 580860 and 549141 µs. Terminal recovery and the selected Gift, bat exit and incoming replacement rules remain the fallback for other inputs. Native contact spacing and a separate Ultimate release notify remain unresolved for the ordinary model.
+
 Lacrimosa (`character:1004`) deals Chaos damage using live ATK. `DT_SkillDamageData` supplies packet coefficients, Ultimate energy (`ChargeAdd`), Esper Cycle (`HeterochromeAdd`) and Break (`UnbalValue`). [Typed packet data](../../../../crates/data/src/native_damage/lacrimosa.rs) owns the exact values. The client audit used the installed Global tables, `DT_GameplayAbilityTipsData`, `1004AwakenEffect`, and the ability, effect and montage assets.
 
 ## Actions

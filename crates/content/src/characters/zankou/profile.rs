@@ -130,6 +130,18 @@ pub(crate) fn skill(kind: Kind) -> u64 {
         Kind::Normal(..) => unreachable!("Zankou stage outside its finite chain"),
     }
 }
+pub(crate) fn next_normal(kind: Kind) -> u64 {
+    match kind {
+        Kind::Normal(false, 0) => 375_551,
+        Kind::Normal(false, 1) => 463_278,
+        Kind::Normal(false, 2) => 918_620,
+        Kind::Normal(false, 3) => 880_177,
+        Kind::Normal(true, 0) => 280_666,
+        Kind::Normal(true, 1) => 880_666,
+        Kind::Normal(true, 2) => 1_130_666,
+        _ => recovery(kind),
+    }
+}
 pub(crate) fn jump(kind: Kind) -> u64 {
     match kind {
         Kind::Normal(false, 0) => 251033,

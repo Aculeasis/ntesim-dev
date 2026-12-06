@@ -156,3 +156,40 @@ Every script character declaration SHALL require one explicit `qte=<integer>` pu
 #### Scenario: Duplicate or illegal QTE level
 - **WHEN** a character declaration repeats `qte` or supplies a malformed or out-of-range QTE level
 - **THEN** compilation fails with a diagnostic identifying the invalid declaration
+
+### Requirement: Automatic timing of adjacent rotation inputs
+
+Directly adjacent player inputs SHALL use the earliest supported transition for the active owner's outgoing action, state and actual next input, subject to cinematic release and ordinary admission. A missing transition SHALL use the owner's existing completion policy. Timing SHALL introduce no simulated player latency or additional RNG draw.
+
+#### Scenario: An ordinary Skill chains into an available Ultimate
+- **GIVEN** active Akane uses ordinary tap Skill at zero with sufficient Ultimate energy and no external pause
+- **WHEN** her first Ultimate immediately follows
+- **THEN** it starts at 908,030 µs and the Skill hit at 345,126 µs remains settled
+
+#### Scenario: Normal chain and fresh opener
+- **WHEN** consecutive ground attacks are written as separate statements, a comma list or an attack count
+- **THEN** equivalent inputs have identical start times and packet histories for the same seed
+- **AND** each stage uses its own eligible continuation, with a separate admission for restarting a finished chain
+
+#### Scenario: Direct switch and unavailable ability
+- **WHEN** the next directly authored action requires a different active character
+- **THEN** the outgoing action first uses the switch gate, including applicable switch restrictions, before resolving the incoming owner's action
+- **AND** a failed cooldown, resource or state check at admission produces the ordinary diagnostic
+
+#### Scenario: A wait, observation or unknown transition
+- **WHEN** an action has no known adjacent input, is followed by a wait or live decision, or has no supported early gate for its successor
+- **THEN** the default completion policy applies before the interpreter continues
+- **AND** an existing explicit supported window still yields at its declared boundary
+
+#### Scenario: An interruption changes pending damage
+- **WHEN** a follow-up is admitted after a contact pause or a finite cinematic
+- **THEN** its timestamp reflects the relevant clock and release boundaries, and the outgoing action applies its existing cancellation and independent delivery rules
+- **AND** the executed command and time receipts reproduce the same outcome on replay
+
+### Requirement: Skill windows in authored scripts
+
+Source validation SHALL reject the retired `window=skill` value with a located diagnostic. Adjacent supported Skill and Ultimate transitions SHALL be expressible as ordinary actions.
+
+#### Scenario: A script contains the retired window
+- **WHEN** a user validates a script containing `skill[window=skill]`
+- **THEN** the diagnostic identifies the unsupported value and directs the author to write the intended next action

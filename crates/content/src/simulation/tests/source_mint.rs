@@ -106,7 +106,8 @@ fn source_mint_two_held_inputs_keep_actual_end_completion_and_one_paid_account()
 fn source_mint_continuing_paid_controls_bind_real_command_indices_and_airborne_profiles() {
     let result = run(&source(
         "let approach=1; repeat 2 {
-        mint dash[critical=true,window=skill], attack;
+        mint dash[critical=true], attack;
+        wait(0);
         mint jump;
         mint plunge[airtime=500ms,height_bonus%=1/2,target=t1];
         mint attack[approach=approach];
@@ -121,7 +122,7 @@ fn source_mint_continuing_paid_controls_bind_real_command_indices_and_airborne_p
             .iter()
             .copied()
             .collect::<Vec<_>>(),
-        [4]
+        [5]
     );
     assert_eq!(
         result
@@ -130,7 +131,7 @@ fn source_mint_continuing_paid_controls_bind_real_command_indices_and_airborne_p
             .keys()
             .copied()
             .collect::<Vec<_>>(),
-        [3, 9]
+        [4, 11]
     );
     for packet in [
         "GE_Player_Mint_PerfectEvadeAttack_Damage",
@@ -148,14 +149,14 @@ fn source_mint_continuing_paid_controls_bind_real_command_indices_and_airborne_p
     }
     let report = serde_json::to_value(&result.report).unwrap();
     assert_eq!(report["combat_stamina"]["total_spent"], json!("30/1"));
-    assert_eq!(result.report.hit_receipts[0].time_us, 567421);
+    assert_eq!(result.report.hit_receipts[0].time_us, 227216);
 }
 
 #[test]
 fn source_mint_parry_yields_at_delayed_back_skill_gate_without_a_free_riposte() {
     let result = run(&source(
         "repeat 2 {
-        mint dash[parry=true,window=skill]; mint skill; wait(6);
+        mint dash[parry=true]; mint skill; wait(6);
     }",
     ));
     completed(&result);

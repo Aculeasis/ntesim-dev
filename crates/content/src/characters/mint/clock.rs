@@ -190,7 +190,11 @@ pub(crate) fn input_lock(
     let Some(action) = clock.active.as_ref() else {
         return (ability == "jump").then_some((now, MODEL));
     };
-    let progress = secondary::gate(action.kind, ability);
+    let progress = if ability == "GA_Mint019_Melee" && !req.uses_source_timing() {
+        profile::recovery(action.kind)
+    } else {
+        secondary::gate(action.kind, ability)
+    };
     Some((due(clock, action, progress).ok()?, MODEL))
 }
 fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {

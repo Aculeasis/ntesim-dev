@@ -1,5 +1,7 @@
 # Jiuyuan action and damage model
 
+Adjacent Normals now use the already bound `Kuhara_Melee_001..005` continuation and restart offsets of 299995, 533335, 866669, 899952 and 666935 µs before local pauses. The owner exposes a separate Skill and movement gate. Pact and bullet-driven actions still require live resource and state admission. The available records do not establish a general earlier Pact or switch cancel.
+
 The public combat model for Jiuyuan (`character:1055`) uses
 [native packet rows](../../../../crates/data/src/native_damage/kuhara.rs) for
 talent coefficients and raw resource values.

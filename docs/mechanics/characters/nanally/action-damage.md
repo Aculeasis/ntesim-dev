@@ -1,5 +1,7 @@
 # Nanally combat mechanics
 
+The October player `Nanally_Melee_001..004` sections bind Normal continuation at 242827, 308426, 633521 and 981498 µs before local hit pause. Authored hold floors still apply. The Normal5 restart and Underboss actions retain existing completion, delivery and release. A distinct Appear prefix and its native admission are unresolved, so entry does not receive a new inferred transition.
+
 Native owner `character:1010`, Anima. [Execution rules](../../../../openspec/specs/characters/nanally/reference.md) define the dummy model.
 
 ## Damage, energy, Esper Cycle and Break

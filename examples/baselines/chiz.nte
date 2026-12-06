@@ -13,7 +13,7 @@ active chiz;
 repeat 2 {
     let period=.time;
     repeat 12 {chiz attack:5;}
-    chiz skill[hold=10s,stocks=2,window=skill]; chiz skill;
+    chiz skill[hold=10s,stocks=2]; chiz skill;
     chiz burst, attack:5;
     wait_until(period+150);
 }

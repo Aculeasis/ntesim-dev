@@ -1,5 +1,7 @@
 # Mint
 
+The October `Mint_Melee_001..004` and `Mint_AppearMelee` JumpSections bind Normal continuation at 365930, 198526, 632137 and 199483 µs, and entry continuation at 365931 µs. The clock applies reached source pauses. Approach and terminal restart use ordinary completion. Hold release, paid dodge, redirect and authorized riposte retain their current distinct gates. The relation between live approach geometry and the playable prefix remains unverified.
+
 Mint (`character:1019`) deals ATK-based Anima damage. The [Rust packet table](../../../../crates/data/src/native_damage/mint019.rs) contains the 22 used rows from the Global client's `DT_SkillDamageData` and their full talent curves. `1019AwakenEffect1`, `DT_MintEffectFigure` and the reached ability/effect maps supply the owner effects. The [reviewed A0 build](build-candidate-context.md) records a separate static configuration.
 
 ## Damage, energy and Break

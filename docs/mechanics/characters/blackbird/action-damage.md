@@ -1,5 +1,7 @@
 # Blackbird action and damage model
 
+The October player `BlackBird_Melee1..4` and `Blackbird_Evolve_Melee1..4` JumpSections provide same-form continuation at 380824, 568872, 733921 and 633333 µs and at 448449, 533333, 1000000 and 416668 µs respectively. Add reached hit pause. Terminal restart and cross-form input use AnySkill. The held branch, transformation and finisher retain their selected gates. A separate finisher switch-notify width and the evolved minimum hold remain unverified.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1042`.

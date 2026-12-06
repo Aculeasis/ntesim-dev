@@ -17,7 +17,7 @@ export interface SourceOccurrence {
   started_us: number;
   completed_us: number | null;
   command_indices: number[];
-  action_window?: 'attack' | 'hold' | 'jump' | 'dash' | 'skill' | 'swap';
+  action_window?: 'attack' | 'hold' | 'jump' | 'dash' | 'swap';
 }
 export interface SourceExecution {
   source: string;

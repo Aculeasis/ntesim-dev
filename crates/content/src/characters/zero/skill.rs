@@ -52,43 +52,50 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let stage = state.normal_stage;
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
-    match stage {
-        0 => {}
-        1 => {
-            ctx.replace_native_primary_packet("GE_Player_Female046_Melee2_1_Damage")?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Female046_Melee2_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-        2 => {
-            ctx.replace_native_primary_packet("GE_Player_Female046_Melee3_Damage")?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Female046_Melee4_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Female046_Melee5_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-        3 => {
-            ctx.replace_native_primary_packet("GE_Player_Female046_Melee6_Damage")?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Female046_Melee7_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-        4 => {
-            ctx.replace_native_primary_packet("GE_Player_Female046_Melee8_Damage")?;
-        }
+    let packets: &[&str] = match stage {
+        0 => &["GE_Player_Female046_Melee1_Damage"],
+        1 => &[
+            "GE_Player_Female046_Melee2_1_Damage",
+            "GE_Player_Female046_Melee2_Damage",
+        ],
+        2 => &[
+            "GE_Player_Female046_Melee3_Damage",
+            "GE_Player_Female046_Melee4_Damage",
+            "GE_Player_Female046_Melee5_Damage",
+        ],
+        3 => &[
+            "GE_Player_Female046_Melee6_Damage",
+            "GE_Player_Female046_Melee7_Damage",
+        ],
+        4 => &["GE_Player_Female046_Melee8_Damage"],
         _ => unreachable!(),
+    };
+    let offsets = super::timing::NORMAL_HITS[stage];
+    if ctx.request.uses_source_timing() {
+        let recovery = if stage == 4 {
+            super::timing::NORMAL_END_RECOVERY
+        } else {
+            super::timing::NORMAL_RECOVERY
+        };
+        ctx.set_primary_timing(offsets[0], recovery)?;
+    }
+    if stage != 0 {
+        ctx.replace_native_primary_packet(packets[0])?;
+    }
+    for (&packet, &offset) in packets.iter().zip(offsets).skip(1) {
+        ctx.schedule_native_child_packet(packet, ctx.target_index, contact_time(ctx, offset)?)?;
     }
     Ok(())
+}
+
+fn contact_time(ctx: &CastContext<'_>, offset: u64) -> Result<u64, String> {
+    if ctx.request.uses_source_timing() {
+        ctx.time_us
+            .checked_add(offset)
+            .ok_or("Zero montage contact overflow".into())
+    } else {
+        Ok(ctx.hit_time_us)
+    }
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -159,13 +166,27 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         // cast, independently of recipient count and conventional energy.
         // Replay invokes the same semantic cast and retains the same ledger.
         ctx.actor.cycle_ledger.fill(&mut ctx.actor.cycle)?;
-        for packet in [
+        let offsets = super::timing::SKILL_HITS;
+        if ctx.request.uses_source_timing() {
+            ctx.set_primary_timing(offsets[0], super::timing::SKILL_RECOVERY)?;
+        }
+        for (packet, offset) in [
             "GE_Player_Female046_Skill2_Damage",
             "GE_Player_Female046_Skill3_Damage",
-        ] {
-            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
+        ]
+        .into_iter()
+        .zip(&offsets[1..3])
+        {
+            ctx.schedule_native_child_packet(
+                packet,
+                ctx.target_index,
+                contact_time(ctx, *offset)?,
+            )?;
         }
-        ctx.schedule_native_aoe_packet("GE_Player_Female046_Skill4_Damage", ctx.hit_time_us)?;
+        ctx.schedule_native_aoe_packet(
+            "GE_Player_Female046_Skill4_Damage",
+            contact_time(ctx, offsets[3])?,
+        )?;
     }
     if ability_id == "GA_Female046_UltraSkill" {
         if ctx
@@ -197,15 +218,19 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "GE_Player_Female046_UltraSkill3_Damage",
             "GE_Player_Female046_UltraSkill4_Damage",
         ];
-        for packet in packets.iter().skip(1) {
-            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
+        let offsets = super::timing::BURST_HITS;
+        if ctx.request.uses_source_timing() {
+            ctx.set_primary_timing(offsets[0], super::timing::BURST_RECOVERY)?;
+        }
+        for (&packet, offset) in packets.iter().zip(offsets).skip(1) {
+            ctx.schedule_native_child_packet(packet, ctx.target_index, contact_time(ctx, offset)?)?;
         }
         for target_index in 0..ctx.request.targets.len() {
             if target_index == ctx.target_index {
                 continue;
             }
-            for packet in packets {
-                ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
+            for (packet, offset) in packets.into_iter().zip(offsets) {
+                ctx.schedule_native_child_packet(packet, target_index, contact_time(ctx, offset)?)?;
             }
         }
         if actor_config.awakening.has_effect(3) {

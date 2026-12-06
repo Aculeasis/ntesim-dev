@@ -1,5 +1,7 @@
 # Linko combat model
 
+The October player `char_radio_skill_melee1..4_Montage` sections bind consecutive Normals at 332579, 682873, 350593 and 1580369 µs. Stage five retains ordinary completion. Skill and Ultimate still use the selected teammate or Xiaozhen and preserve sourced cinematic release. The native timing of synced attack selection and a distinct held-branch continuation remain unresolved.
+
 Linko owns Synced Strike damage, including attacks performed by allies during
 Full-Frequency Pulse and Oversync. These attacks use her live stats and
 Spectral Cross talent. The chosen ally supplies the damage element. Xiaozhen

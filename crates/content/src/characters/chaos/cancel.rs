@@ -28,6 +28,11 @@ pub(crate) fn recovery(
         "GA_Chaos071_Skill" | "GA_Chaos071_UltraSkill" if super::secondary::accepted(request) => {
             (Family::Skill, super::secondary::MODEL)
         }
+        "GA_Chaos071_Melee"
+            if super::secondary::accepted(request) && request.uses_source_timing() =>
+        {
+            (Family::Normal, super::secondary::MODEL)
+        }
         _ => return Ok(None),
     };
     Ok(

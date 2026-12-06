@@ -58,10 +58,9 @@ pub(crate) fn replacement(
 pub(crate) fn recovery(
     req: &GameScenarioRequest,
     actor: &ActorRuntime,
-    command: usize,
     now: u64,
 ) -> Option<(u64, crate::HypothesisId)> {
-    if !accepted(req) || !req.hold_inputs.contains_key(&command) {
+    if !accepted(req) {
         return None;
     }
     clock::normal_jump_gate(actor, now).map(|gate| (gate, MODEL))

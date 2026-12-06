@@ -2,6 +2,18 @@
 
 use super::{Expression, ExpressionKind, SourceLocation, TimeUnit, number::ExactNumber};
 
+pub(crate) fn number_literal(
+    decimal: &str,
+    unit: Option<&TimeUnit>,
+) -> Result<ExactNumber, String> {
+    let value = ExactNumber::decimal(decimal)?;
+    match unit {
+        None | Some(TimeUnit::Seconds) => Ok(value),
+        Some(TimeUnit::Milliseconds) => value.divide(&ExactNumber::from(1000)),
+        Some(TimeUnit::Microseconds) => value.divide(&ExactNumber::from(1_000_000)),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Number(ExactNumber),
@@ -153,14 +165,7 @@ impl Evaluator {
         self.tick(&expression.loc)?;
         let result = match &expression.kind {
             ExpressionKind::Number { decimal, unit } => {
-                ExactNumber::decimal(decimal).and_then(|value| {
-                    match unit {
-                        None | Some(TimeUnit::Seconds) => Ok(value),
-                        Some(TimeUnit::Milliseconds) => value.divide(&ExactNumber::from(1000)),
-                        Some(TimeUnit::Microseconds) => value.divide(&ExactNumber::from(1_000_000)),
-                    }
-                    .map(Value::Number)
-                })
+                number_literal(decimal, unit.as_ref()).map(Value::Number)
             }
             ExpressionKind::StringLiteral(value) => Ok(Value::Text(value.clone())),
             ExpressionKind::Boolean(value) => Ok(Value::Boolean(*value)),

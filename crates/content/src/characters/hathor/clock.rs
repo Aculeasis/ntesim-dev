@@ -355,12 +355,18 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if super::power::accepted(ctx.request) {
         ctx.record_hypothesis(super::power::MODEL)?;
     }
+    let early = controls::recovery(ctx.request, ctx.actor, "GA_Hathor_Melee", ctx.time_us)
+        .is_some_and(|(deadline, _)| deadline == ctx.time_us);
     let state = ctx.actor.character.hathor_mut()?;
-    let stage = crate::characters::normal::at_boundary(
-        state.normal_stage,
-        state.normal_started_us,
-        ctx.time_us,
-    );
+    let stage = if early && state.normal_started_us.is_some() {
+        state.normal_stage
+    } else {
+        crate::characters::normal::at_boundary(
+            state.normal_stage,
+            state.normal_started_us,
+            ctx.time_us,
+        )
+    };
     let cyclone = (ctx.ability_id == "GA_Hathor_Skill"
         && super::cyclone::accepted(ctx.request)
         && super::burst::active(ctx.actor, ctx.time_us))

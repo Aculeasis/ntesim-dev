@@ -11,6 +11,7 @@ pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangActorHitstop
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
+    owner: usize,
     aim_target: usize,
     tracker: HitlagTracker,
     current: Option<Action>,
@@ -47,6 +48,30 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) fn normal_gate(
+    actor: &crate::simulation::state::ActorRuntime,
+    state: &super::awakenings::State,
+    window: super::cancel::Window,
+) -> Option<u64> {
+    if window.ability_id != "GA_Cang_Melee"
+        || window.emission != super::cancel::EmissionKind::Direct
+        || state.normal_started_us != Some(actor.locked_until_us)
+        || state.clock.current.is_none()
+    {
+        return None;
+    }
+    let offset = match state.normal_stage {
+        3 => 517_241,
+        4 => 968_230,
+        _ => return None,
+    };
+    state
+        .clock
+        .tracker
+        .resolve_real_deadline(state.clock.owner, window.start_us, offset)
+        .ok()
+}
+
 pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if !accepted(ctx.request) {
         return Ok(());
@@ -54,6 +79,7 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let action = Action::capture(ctx)?;
     let mut clock = std::mem::take(&mut ctx.actor.character.baicang_mut()?.clock);
+    clock.owner = ctx.actor_index;
     clock.aim_target = ctx.target_index;
     // Past windows are only needed until the next action starts. Carry the
     // unexpired tail, including a projectile pause from an earlier command.

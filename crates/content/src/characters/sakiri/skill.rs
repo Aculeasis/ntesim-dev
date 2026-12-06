@@ -15,6 +15,24 @@ pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
 pub(crate) const DIRECT_PACKET_INPUTS_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::SakiriDirectPlungePacketV1;
 
+pub(crate) fn normal_continuation(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+) -> Option<(u64, HypothesisId)> {
+    let crate::characters::RuntimeState::Sakiri(state) = &actor.character else {
+        return None;
+    };
+    if ability != "GA_Sagiri_Melee" {
+        return None;
+    }
+    let start = state.normal_started_us?;
+    let offset = [542_377, 749_342, 716_605, 707_760].get(state.normal_stage.checked_sub(1)?)?;
+    (start == actor.last_action_start_us)
+        .then(|| start.checked_add(*offset))
+        .flatten()
+        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+}
+
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
     let actor_idx = ctx.actor_index;

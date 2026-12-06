@@ -52,7 +52,7 @@ fn run(req: &GameScenarioRequest) -> Value {
 fn selected_a6_changes_only_the_actual_enhanced_soulcross_final_contact() {
     let run = |nodes: &str| {
         let source = format!(
-            "options duration=40 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;target hp=100000000 def=0 resist%=0;active zankou;zankou attack:4;zankou skill;zankou attack:4;zankou skill;"
+            "options duration=40 crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;target hp=100000000 def=0 resist%=0;active zankou;repeat 4 {{zankou attack; wait(0);}} zankou skill; wait(0); repeat 4 {{zankou attack; wait(0);}} zankou skill;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,
@@ -222,7 +222,7 @@ fn current_forms_complete_enhanced_return_and_discard_illusion_on_swap() {
         1,
         1,
         20,
-        "zankou skill; mint swap; wait(5); zankou swap; zankou skill;",
+        "zankou skill; wait(0); mint swap; wait(5); zankou swap; zankou skill;",
     ));
     assert_eq!(swap["execution_completed"], true);
     assert_eq!(packets(&swap, "GE_Player_Zankou_Skill2_Damage").len(), 8);
@@ -482,7 +482,7 @@ fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
     let source="options duration=20 crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency%=1 stamina_recovery_rate=0;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
-        active zankou; zankou dash[critical=true]; zankou attack;
+        active zankou; zankou dash[critical=true]; zankou attack; wait(0);
         zankou jump; zankou plunge[airtime=500ms,height_bonus%=1/2]; zankou attack;";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
@@ -536,7 +536,7 @@ fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
         791_367
     );
     let unearned = source.replace(
-        "zankou dash[critical=true]; zankou attack;\n        zankou jump;",
+        "zankou dash[critical=true]; zankou attack; wait(0);\n        zankou jump;",
         "",
     );
     let failed = crate::simulation::PreparedSourceScenario::new(
@@ -661,7 +661,7 @@ fn free_inferno_half_open_expiry_interrupt_and_field_exit_keep_the_paid_deadline
     let base = request(1, 1, 40, prefix);
     let pair = request(1, 1, 40, &format!("{prefix} zankou burst;"));
     let free = pair.actions.last().unwrap().clone();
-    for (at, accepted) in [(17_991_073, true), (17_991_074, false)] {
+    for (at, accepted) in [(18_277_087, true), (18_277_088, false)] {
         let mut req = base.clone();
         req.input_time_contexts.clear();
         let mut command = free.clone();
@@ -676,7 +676,7 @@ fn free_inferno_half_open_expiry_interrupt_and_field_exit_keep_the_paid_deadline
             report["halt_diagnostic"]
         );
         if !accepted {
-            assert_eq!(report["rejected_action"]["reason"]["until_us"], 32_991_074);
+            assert_eq!(report["rejected_action"]["reason"]["until_us"], 33_277_088);
         }
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
     }
@@ -697,7 +697,7 @@ fn free_inferno_half_open_expiry_interrupt_and_field_exit_keep_the_paid_deadline
     swapped.input_time_contexts.clear();
     swapped.actions.extend([
         GameActionCommand::SwitchActor {
-            timestamp_us: 12_991_074,
+            timestamp_us: 13_277_088,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -715,13 +715,13 @@ fn free_inferno_half_open_expiry_interrupt_and_field_exit_keep_the_paid_deadline
     let report = run(&swapped);
     assert_eq!(report["execution_completed"], false);
     assert!(packets(&report, "GE_Player_Zankou_ForceUltraSkill1_Damage").is_empty());
-    assert_eq!(report["rejected_action"]["reason"]["until_us"], 32_991_074);
+    assert_eq!(report["rejected_action"]["reason"]["until_us"], 33_277_088);
 }
 
 #[test]
 fn qualifying_illusion_spread_caps_both_independent_trains_and_preserves_vile_ash_phase() {
     let rotation =
-        "zankou attack:4; zankou skill; wait(4); zankou skill; zankou burst; zankou burst;
+        "repeat 4 {zankou attack; wait(0);} zankou skill; wait(4); zankou skill; zankou burst; zankou burst;
         zankou attack; zankou attack[hold=200ms]; while .zankou.skill.cd>0 {wait(.zankou.skill.cd);} zankou skill; zankou attack; mint swap;";
     let report = run(&request(8, 1, 65, rotation));
     assert_eq!(
@@ -733,11 +733,11 @@ fn qualifying_illusion_spread_caps_both_independent_trains_and_preserves_vile_as
     // Both cinematics retain the original phase. The short Hunt modifier
     // expires before the third tick; spreading doubles stacks without
     // restarting the next tick's remaining 99,105us.
-    assert_eq!(ticks[0]["time_us"], 24_146_579);
+    assert_eq!(ticks[0]["time_us"], 24_845_713);
     assert!(ticks[..2].iter().all(|h| h["non_crit_damage"] == "375/4"));
-    assert_eq!(ticks[2]["time_us"], 26_146_579);
+    assert_eq!(ticks[2]["time_us"], 26_845_713);
     assert_eq!(ticks[2]["non_crit_damage"], "75/1");
-    assert_eq!(ticks[3]["time_us"], 27_146_579);
+    assert_eq!(ticks[3]["time_us"], 27_845_713);
     assert!(ticks[3..].iter().all(|h| h["non_crit_damage"] == "150/1"));
     assert!(
         ticks
@@ -756,7 +756,7 @@ fn qualifying_illusion_spread_caps_both_independent_trains_and_preserves_vile_as
         .collect::<Vec<_>>();
     assert_eq!(spreads.len(), 1);
     assert_eq!(spreads[0]["data"]["count"], 2);
-    assert_eq!(spreads[0]["time_us"], 27_047_474);
+    assert_eq!(spreads[0]["time_us"], 27_746_608);
 }
 
 #[test]
@@ -844,7 +844,7 @@ fn overlapping_hunt_and_delusion_contribute_once_to_live_dot_damage_and_critical
         8,
         1,
         35,
-        "zankou attack:4; zankou skill; zankou attack; wait(3); zankou skill; mint swap;",
+        "repeat 4 {zankou attack; wait(0);} zankou skill; wait(0); zankou attack; wait(3); zankou skill; wait(0); mint swap;",
     ));
     assert_eq!(
         report["execution_completed"], true,
@@ -902,7 +902,7 @@ fn a4_uses_paid_readiness_and_bloodfeast_discards_the_current_illusion() {
 
 #[test]
 fn clock_cancellation_preserves_launched_dots_and_exact_contact_boundary() {
-    let mut req = request(1, 1, 40, "zankou attack:4; zankou skill;");
+    let mut req = request(1, 1, 40, "repeat 4 {zankou attack; wait(0);} zankou skill;");
     req.interrupt_events
         .push(crate::simulation::GameActorInterruptEvent {
             timestamp_us: 6_000_000,
@@ -993,7 +993,8 @@ fn heartwrench_reapplication_preserves_phase_and_state_through_two_cycles() {
         8,
         8,
         60,
-        "zankou attack:4; zankou skill; wait(12); zankou attack:4; zankou skill; mint swap;",
+        "repeat 4 {zankou attack; wait(0);} zankou skill; wait(12);
+        repeat 4 {zankou attack; wait(0);} zankou skill; wait(0); mint swap;",
     ));
     assert_eq!(
         report["execution_completed"], true,
@@ -1084,11 +1085,12 @@ fn skill_cooldown_is_five_real_seconds_with_exact_boundary() {
 
 #[test]
 fn zero_damage_periodics_continue_without_energy_or_equipment_procs_and_owner_death_cancels() {
-    let mut req = request(8, 1, 40, "zankou attack:4; zankou skill;");
+    let mut req = request(8, 1, 40, "repeat 4 {zankou attack; wait(0);} zankou skill;");
     req.input_time_contexts.clear();
     // Immune contacts add no pause: submit Skill at Normal4's unpaused end.
-    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = req.actions.last_mut().unwrap() {
-        *timestamp_us = 5_317_583;
+    let tail = req.actions.len() - 2;
+    for action in &mut req.actions[tail..] {
+        action.set_timestamp_us(5_317_583);
     }
     req.actors[0].weapon_id = "weapon:fork_NestBird".into();
     req.actors[0].gear_procs.push(GearProcConfig::NestBirdGaze {
@@ -1155,7 +1157,8 @@ fn heartwrench_refresh_after_last_old_tick_preserves_phase_and_expiry_drops_old_
             1,
             75,
             &format!(
-                "zankou attack:4; zankou skill; wait({wait}); zankou attack:4; zankou skill; mint swap;"
+                "repeat 4 {{zankou attack; wait(0);}} zankou skill; wait({wait});
+                repeat 4 {{zankou attack; wait(0);}} zankou skill; wait(0); mint swap;"
             ),
         ));
         assert_eq!(
@@ -1172,7 +1175,7 @@ fn heartwrench_refresh_after_last_old_tick_preserves_phase_and_expiry_drops_old_
 
 #[test]
 fn continuing_heartwrench_caps_at_ten_with_live_energy_carry_and_overflow() {
-    let rotation = "zankou attack:4; zankou skill; wait(12);".repeat(8);
+    let rotation = "repeat 4 {zankou attack; wait(0);} zankou skill; wait(12);".repeat(8);
     let report = run(&request(8, 1, 190, &rotation));
     assert_eq!(
         report["execution_completed"], true,

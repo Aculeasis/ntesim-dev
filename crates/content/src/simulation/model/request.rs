@@ -518,6 +518,10 @@ impl GameStopPolicy {
 }
 
 impl GameScenarioRequest {
+    pub(crate) fn uses_source_timing(&self) -> bool {
+        self.action_admission_order == GameActionAdmissionOrder::AfterSettledEvents
+    }
+
     pub(crate) fn aim_target(&self, command_index: usize) -> usize {
         self.aim_targets.get(&command_index).copied().unwrap_or(0)
     }

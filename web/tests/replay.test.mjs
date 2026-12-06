@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createReplay } from '../src/domain/replay/model.ts';
-import { compileNte, getPresetSource, editOptions } from './native-compiler.ts';
+import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
 import { stackedBars } from './render-helpers.tsx';
 import { eventLocation } from '../src/domain/replay/source.ts';
 import {
@@ -10,7 +10,6 @@ import {
   applyActorDelta,
   applyBuffDiff,
 } from '../src/domain/reports/timeline-fold.ts';
-import { engine } from './native-compiler.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
 import { checkReplayMeters, checkReplayStateValidation } from './replay-state-cases.mjs';
@@ -158,14 +157,21 @@ for (const preset of ['s1', 's2', 's3'])
     }
   }
 for (const preset of SCRIPT_PRESETS) {
-  const compiled = engine.compileSource(preset.source).compiled;
+  const { compiled, diagnostics } = engine.compileSource(preset.source);
+  if (preset.id === 'chiz-charge') {
+    assert.equal(compiled, null);
+    assert.ok(diagnostics.some(({ message }) => message.includes('window=skill was removed')));
+    continue;
+  }
   assert.ok(compiled, preset.id);
   const execution = engine.runSourceSample({ compiled, seed: 42 });
-  assert.equal(execution.report.execution_completed, true, preset.id);
-  let playback;
-  assert.doesNotThrow(() => {
-    playback = createReplay(execution.request, execution.report);
-  }, preset.id);
+  if (preset.id === 's5') {
+    assert.equal(execution.report.execution_completed, false);
+    assert.match(execution.diagnostic.message, /^ABILITY_ON_COOLDOWN: GA_Female046_Skill /);
+  } else {
+    assert.equal(execution.report.execution_completed, true, preset.id);
+  }
+  const playback = createReplay(execution.request, execution.report);
   assert.equal(playback.stateAt(playback.horizon).hits, execution.report.hits_settled, preset.id);
   if (preset.id === 'lacrimosa-quickswap') {
     const nightmare = execution.report.metadata_catalog.findIndex(

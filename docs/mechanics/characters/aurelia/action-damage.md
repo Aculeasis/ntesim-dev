@@ -1,5 +1,7 @@
 # Aurelia combat model
 
+The October `GA_Mitsuki_Melee` selects `Mitsuki_Melee1..4`. Its standard grounded section transitions use 434831, 382400 and 959008 µs montage progress before the current contact-pause estimates. The corresponding Skill-family windows are 551012, 579507, 1400855 and 741517 µs. The separate `Melee2_notmove` asset has a different frame offset and lacks a verified runtime selector here. Normal4 restart, Cadenza and Crescendo keep their existing completion. The native timing of the Staccato branch transition and Canon Chorus cinematic release remain unresolved.
+
 Aurelia (`character:1070`, Mitsuki in client assets) deals Psyche damage. The public source runner models Legato, Cadenza Aria, Canon Chorus, qualified Dissonance, authored plunges and Critical Riposte. Staccato is a finite research input.
 
 ## Packet values

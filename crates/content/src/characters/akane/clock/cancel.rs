@@ -5,6 +5,7 @@ pub(crate) enum Family {
     Jump,
     Skill,
     Movement,
+    Normal,
 }
 
 fn jump_progress(kind: Kind, recovery: u64) -> u64 {
@@ -84,11 +85,12 @@ pub(crate) fn recovery(
         "jump" => Family::Jump,
         "dash" if super::super::secondary::accepted(request) => Family::Movement,
         "GA_Akane_Skill" | "GA_Akane_UltraSkill" => Family::Skill,
+        "GA_Akane_Melee" if request.uses_source_timing() => Family::Normal,
         _ => return Ok(None),
     };
     let model = match family {
         Family::Movement => super::super::secondary::MODEL,
-        Family::Jump | Family::Skill => super::MODEL,
+        Family::Jump | Family::Skill | Family::Normal => super::MODEL,
     };
     Ok(gate(actor, now, family)?.map(|deadline| (deadline, model)))
 }
@@ -103,6 +105,26 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
     let Some(action) = &clock.action else {
         return Ok(None);
     };
+    if matches!(family, Family::Normal) {
+        let progress = match action.kind {
+            Kind::Normal(0) | Kind::AppearNormal | Kind::MeleePre => 549_882,
+            Kind::Normal(1) => 405_125,
+            Kind::Normal(2) => 939_690,
+            Kind::Normal(3) => 700_000,
+            Kind::SkillPress
+            | Kind::SkillHold
+            | Kind::SyncedOvertone
+            | Kind::SyncedReverb
+            | Kind::BurstStage1
+            | Kind::BurstStage2 => skill_progress(action.kind, action.recovery),
+            _ => return Ok(None),
+        };
+        return clock
+            .tracker
+            .resolve_real_deadline(action.owner, action.start, progress.min(action.recovery))
+            .map(Some)
+            .map_err(|error| format!("Akane Normal gate deadline: {error:?}"));
+    }
     let end = clock
         .tracker
         .resolve_real_deadline(action.owner, action.start, action.recovery)
@@ -114,6 +136,7 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
         Family::Jump => jump_progress(action.kind, action.recovery),
         Family::Skill => skill_progress(action.kind, action.recovery),
         Family::Movement => movement_progress(action.kind),
+        Family::Normal => unreachable!("Normal uses its section transition"),
     };
     let gate = clock
         .tracker

@@ -30,6 +30,29 @@ pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
 const SKILL_FOLLOWUP_NOTIFY_US: u64 = 471_370;
 const SKILL_FOLLOWUP_DURATION_US: u64 = 1_000_000;
 
+pub(crate) fn normal_continuation(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+) -> Option<(u64, HypothesisId)> {
+    let crate::characters::RuntimeState::Lacrimosa(state) = &actor.character else {
+        return None;
+    };
+    if ability != "GA_Lacrimosa_Melee" {
+        return None;
+    }
+    let start = state.normal_started_us?;
+    let offsets = if state.melee {
+        [712_938, 366_429, 580_860, 549_141]
+    } else {
+        [266_225, 282_232, 635_313, 1_084_468]
+    };
+    let offset = offsets.get(state.normal_stage.checked_sub(1)?)?;
+    (start == actor.last_action_start_us)
+        .then(|| start.checked_add(*offset))
+        .flatten()
+        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+}
+
 fn handle_form_switch(ctx: &mut CastContext<'_>, packet: Option<&str>) -> Result<bool, String> {
     if ctx.ability_id == "GA_Lacrimosa_Melee"
         && matches!(

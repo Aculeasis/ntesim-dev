@@ -8,16 +8,10 @@ target hp=100000000 def=0 resist%=0 boss=false;
 active haniel;
 
 # Each speaker survives the field exit and emits two real Ensembles.
-haniel skill; mint swap;
-mint attack; mint attack;
-mint attack; mint attack;
-mint attack; mint attack;
-mint attack; mint attack;
+haniel skill; wait(0); mint swap;
+repeat 8 {mint attack; wait(0);}
 
 # Re-entry resets BitGame stacks, while cooldowns and energy keep advancing.
 wait_until(22); haniel swap; wait(0.3);
-haniel skill; mint swap;
-mint attack; mint attack;
-mint attack; mint attack;
-mint attack; mint attack;
-mint attack; mint attack;
+haniel skill; wait(0); mint swap;
+repeat 8 {mint attack; wait(0);}

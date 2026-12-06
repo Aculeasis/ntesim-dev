@@ -1441,24 +1441,24 @@ fn batch_observations_preserve_full_trial_metrics_and_failure_inspection() {
         serde_json::to_value(full).unwrap(),
         serde_json::to_value(batch).unwrap()
     );
-    // S5 executes its revised rotation and completes both streaming paths.
-    let s5 = PreparedSourceScenario::new(
-        include_str!("../../../../../presets/studio/s5.nte"),
+    // Exercise both streaming paths with a full curated rotation.
+    let insight = PreparedSourceScenario::new(
+        include_str!("../../../../../presets/studio/zankou-insight.nte"),
         Default::default(),
         &Default::default(),
     )
     .unwrap();
-    let full = s5.run(s5.seed()).unwrap();
-    let batch = completed_batch(&s5, s5.seed());
+    let full = insight.run(insight.seed()).unwrap();
+    let batch = completed_batch(&insight, insight.seed());
     assert!(full.report.execution_completed && full.report.game_dps_computed);
     assert!(full.diagnostic.is_none());
     assert!(crate::trials::source::eligible(&full));
     assert_eq!(
         serde_json::to_value(observe_batch(batch)).unwrap(),
-        serde_json::to_value(observe(s5.request(), &full.report, true).unwrap()).unwrap()
+        serde_json::to_value(observe(insight.request(), &full.report, true).unwrap()).unwrap()
     );
     assert!(
-        Collector::new(s5.export().request, 1)
+        Collector::new(insight.export().request, 1)
             .unwrap()
             .add(&full.report)
             .is_ok()

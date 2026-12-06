@@ -15,6 +15,24 @@ pub(crate) struct State {
 
 pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaNormalChainV1;
 
+pub(crate) fn normal_continuation(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+) -> Option<(u64, HypothesisId)> {
+    let crate::characters::RuntimeState::Skia(state) = &actor.character else {
+        return None;
+    };
+    if ability != "GA_Skia_Melee" {
+        return None;
+    }
+    let start = state.normal_started_us?;
+    let offset = [299_696, 665_497, 846_395, 867_857].get(state.normal_stage.checked_sub(1)?)?;
+    (start == actor.last_action_start_us)
+        .then(|| start.checked_add(*offset))
+        .flatten()
+        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+}
+
 pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaSkillBurstPacketsV1;
 pub(super) const GNAW_PACKET: &str = "GE_Player_Skia_SkillShadowAtk_Damage";
 pub(super) const FANG_LOCK: &str = "skia.fang_thrust";

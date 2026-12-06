@@ -123,6 +123,47 @@ fn zankou_kindling_uses_packet_identity_and_magic_ultra_requires_a4() {
 }
 
 #[test]
+fn zankou_source_normal_continuations_are_identical_across_authored_forms() {
+    let prefix = "options duration=12 crit=fixed;
+        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zankou add stats atk=1000;
+        target hp=100000000 def=0 resist%={resistance}; active zankou;";
+    for (resistance, starts) in [
+        (0, [0, 375_551, 868_529, 1_787_149, 2_687_126]),
+        (1, [0, 375_551, 838_829, 1_757_449, 2_637_626]),
+    ] {
+        for rotation in [
+            "zankou attack:5;",
+            "zankou attack, attack, attack, attack, attack;",
+            "zankou attack; zankou attack; zankou attack; zankou attack; zankou attack;",
+            "repeat 5 {zankou attack;}",
+        ] {
+            let compiled = crate::simulation::PreparedSourceScenario::new(
+                &format!(
+                    "{}{rotation}",
+                    prefix.replace("{resistance}", &resistance.to_string())
+                ),
+                Default::default(),
+                &Default::default(),
+            )
+            .unwrap();
+            let result = compiled.run(42).unwrap();
+            assert!(result.report.success, "{:?}", result.diagnostic);
+            assert_eq!(
+                result
+                    .request
+                    .actions
+                    .iter()
+                    .map(|action| action.timestamp_us())
+                    .collect::<Vec<_>>(),
+                starts,
+            );
+            super::assert_native_replay(&result);
+        }
+    }
+}
+
+#[test]
 fn zankou_normal_chain_uses_native_published_coefficients_and_loops() {
     for (level, awakening, mut expected, mut chain_total, mut loop_total) in [
         (
@@ -561,7 +602,8 @@ fn zankou_r6_scorch_kill_uses_the_damage_owner_and_applies_on_her_dot() {
         target hp=20000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0;
         active zankou; lacrimosa swap; wait(1.5); zankou swap;
-        wait(1.5); zankou attack:2; zankou skill; zankou attack:2; wait(2);";
+        wait(1.5); repeat 2 {zankou attack; wait(0);} zankou skill; wait(0);
+        repeat 2 {zankou attack; wait(0);} wait(2);";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -628,7 +670,7 @@ fn zankou_a2_a4_share_one_capture_across_two_actual_ultimate_pairs() {
             zankou add stats ce%=1;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             target hp=1000000000 def=0 resist%=0; target hp=1000000000 def=0 resist%=0; active zankou;
-            repeat 2 {{mint swap; zankou burst; zankou burst; zankou attack:20;}}"
+            repeat 2 {{mint swap; zankou burst; zankou burst; repeat 20 {{zankou attack; wait(0);}}}}"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,
@@ -693,7 +735,7 @@ fn zankou_without_a4_preserves_kindling_for_the_free_inferno_only() {
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             target hp=1000000000 def=0 resist%=0; active zankou;
             mint swap; zankou attack; zankou attack[hold=200ms]; zankou skill;
-            zankou attack:4; zankou skill; zankou burst; zankou burst;"
+            repeat 4 {{zankou attack; wait(0);}} zankou skill; wait(0); zankou burst; zankou burst;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,

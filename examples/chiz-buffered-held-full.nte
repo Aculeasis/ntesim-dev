@@ -9,8 +9,7 @@ active chiz;
 let end=15;
 repeat 2 {
     if .chiz.res.skill_stocks!=3 {wait(99);}
-    chiz skill[hold=10s,stocks=2,window=skill];
-    if .chiz.res.skill_stocks!=1 {wait(99);}
+    chiz skill[hold=10s,stocks=2];
     chiz skill;
     if .team.fons!=1234 {wait(99);}
     wait_until(end);

@@ -28,7 +28,7 @@ fn nanally_dodge_preserves_next_normal_and_rebases_its_idle_window_without_refun
         result.report.hit_receipts[1].damage_effect_id,
         "GE_Player_Nanally_Melee2_Damage"
     );
-    assert_eq!(result.report.hit_receipts[1].time_us, 1_320_884);
+    assert_eq!(result.report.hit_receipts[1].time_us, 1_320_011);
     assert_eq!(result.report.final_actor_states[0].granted_energy, 2);
     assert_eq!(
         result.report.final_actor_states[0].charge_remainder,
@@ -40,7 +40,7 @@ fn nanally_dodge_preserves_next_normal_and_rebases_its_idle_window_without_refun
         serde_json::json!("15/1")
     );
     let result = run(
-        "nanally attack:3; wait_until(2.9943); nanally dash; nanally attack;",
+        "repeat 3 {nanally attack; wait(0);} wait_until(2.9943); nanally dash; nanally attack;",
         6,
     );
     let fourth: Vec<_> = result

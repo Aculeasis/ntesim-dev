@@ -20,6 +20,33 @@ pub(crate) const PRE_DAWN_REFRESH_HYPOTHESIS_ID: HypothesisId =
 pub(crate) const DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::ShinkuDefiantSpiritAndRageV1;
 
+pub(crate) fn normal_continuation(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+    now: u64,
+) -> Option<(u64, HypothesisId)> {
+    let crate::characters::RuntimeState::Shinku(state) = &actor.character else {
+        return None;
+    };
+    if ability != "GA_Shinku_Melee" {
+        return None;
+    }
+    let start = state.normal_started_us?;
+    let end = state.surging_crimson_until_us;
+    if start != actor.last_action_start_us || (start < end && now >= end) {
+        return None;
+    }
+    let offsets = if now < end {
+        [333_329, 550_002, 1_333_528, 766_589]
+    } else {
+        [299_995, 500_002, 900_002, 783_342]
+    };
+    let offset = offsets.get(state.normal_stage.checked_sub(1)?)?;
+    start
+        .checked_add(*offset)
+        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+}
+
 pub(crate) fn is_burst_followup(effect_id: &str) -> bool {
     matches!(
         effect_id,

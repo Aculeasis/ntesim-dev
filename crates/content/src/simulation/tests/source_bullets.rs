@@ -86,7 +86,7 @@ fn jiuyuan_source_normal_uses_separate_hits_and_contact_dependent_recovery() {
         replay(&result);
     }
 
-    let result = run(&source("", "jiuyuan attack[window=skill]; jiuyuan skill;"));
+    let result = run(&source("", "jiuyuan attack; jiuyuan skill;"));
     assert_eq!(result.occurrences[0].completed_us, Some(1_050_162));
     assert_eq!(result.occurrences[1].started_us, 1_050_162);
     replay(&result);

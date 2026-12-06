@@ -1,5 +1,7 @@
 # Iroi action and damage model
 
+The October `Oneiroi_Melee1..4` JumpSections contain candidate offsets 466652, 984707, 649691 and 950171 µs, each with a separate 0.01 s trigger delay. The combined rule is unresolved, so the exact ordinary completion boundary remains the chain gate. Adjacent supported inputs use the finite caster clock and retain the existing Moon conditions, Dream release, held branch and bud delivery rules.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1075`.

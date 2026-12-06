@@ -4,7 +4,9 @@ use super::*;
 pub(crate) enum Family {
     Jump,
     Skill,
+    RedirectSkill,
     Movement,
+    Normal,
 }
 
 fn jump_progress(kind: Kind, recovery: u64) -> u64 {
@@ -92,12 +94,15 @@ pub(crate) fn recovery(
     let family = match ability {
         "jump" => Family::Jump,
         "dash" if super::super::secondary::accepted(request) => Family::Movement,
+        "GA_Elyms_Skill" if request.uses_source_timing() => Family::RedirectSkill,
         "GA_Elyms_Skill" | "GA_Elyms_UltraSkill" => Family::Skill,
+        "GA_Elyms_UltraSkillB" if request.uses_source_timing() => Family::Skill,
+        "GA_Elyms_Melee" if request.uses_source_timing() => Family::Normal,
         _ => return Ok(None),
     };
     let model = match family {
         Family::Movement => super::super::secondary::MODEL,
-        Family::Jump | Family::Skill => super::MODEL,
+        Family::Jump | Family::Skill | Family::RedirectSkill | Family::Normal => super::MODEL,
     };
     Ok(gate(actor, now, family)?.map(|deadline| (deadline, model)))
 }
@@ -122,7 +127,22 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
     let progress = match family {
         Family::Jump => jump_progress(action.kind, action.recovery),
         Family::Skill => skill_progress(action.kind, action.recovery),
+        Family::RedirectSkill => match action.kind {
+            Kind::Skill1 => profile::SKILL1_ADDE_PROGRESS,
+            _ => skill_progress(action.kind, action.recovery),
+        },
         Family::Movement => movement_progress(action.kind, action.recovery),
+        Family::Normal => match action.kind {
+            Kind::Normal(stage) => [467_471, 499_693, 1_167_938, 548_646]
+                .get(stage)
+                .copied()
+                .unwrap_or(action.recovery),
+            Kind::Crosstalk(stage) => [451_271, 381_980]
+                .get(stage)
+                .copied()
+                .unwrap_or(action.recovery),
+            _ => action.recovery,
+        },
     };
     let gate = clock
         .tracker

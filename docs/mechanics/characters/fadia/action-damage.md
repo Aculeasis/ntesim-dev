@@ -1,5 +1,7 @@
 # Fadia combat model
 
+The October player `Fadia_Melee_001..004` and `Fadia_UltraSkill_Melee1..4` bind consecutive Normal input at 590396, 849392, 982877 and 756600 µs, and Lilith continuation at 275209, 528804, 715339 and 1031741 µs. The finite clock projects these through reached contact pause. Form expiry and terminal stages use existing completion. The native delay on the Lilith pre-attack prefix remains unresolved, so the prefix has no separate early gate.
+
 The native build binds `fadia.full_kit_v1` for `character:1039`, including off-field party effects. Packet coefficients and resource values come from the installed client's `DT_SkillDamageData`. The two breakthrough passives, awakening nodes and resonance bonuses are separate from the innate All Eyes on Me mechanic.
 
 ## Damage and resources

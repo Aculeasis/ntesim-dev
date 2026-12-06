@@ -251,7 +251,11 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn recovery(actor: &ActorRuntime, input: &str) -> Option<(u64, crate::HypothesisId)> {
+pub(crate) fn recovery(
+    request: &crate::simulation::GameScenarioRequest,
+    actor: &ActorRuntime,
+    input: &str,
+) -> Option<(u64, crate::HypothesisId)> {
     let super::super::RuntimeState::Nanally(state) = &actor.character else {
         return None;
     };
@@ -262,6 +266,13 @@ pub(crate) fn recovery(actor: &ActorRuntime, input: &str) -> Option<(u64, crate:
         "dash" | "special" => action.movement,
         "switch_actor" => action.switch,
         "GA_Nanally_Skill" => action.skill,
+        "GA_Nanally_Melee" if request.uses_source_timing() => match action.kind {
+            Kind::Normal(stage) => [242_827, 308_426, 633_521, 981_498]
+                .get(stage)
+                .copied()
+                .unwrap_or(action.recovery),
+            _ => action.recovery,
+        },
         "GA_Nanally_Melee" | "GA_Nanally_UltraSkill" => action.recovery,
         _ => return None,
     };

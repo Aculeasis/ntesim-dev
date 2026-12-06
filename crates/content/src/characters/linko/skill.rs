@@ -24,6 +24,22 @@ pub(crate) const FIELD_PULSE: &str = "GE_Player_Radio072_UltralSkillLTE_AOE_Dama
 pub(crate) const FIELD_PULSE_A4: &str = "GE_Player_Radio072_UltralSkillLTE_AOE_Level4_Damage";
 pub(crate) const SYNC_TAG: &str = "linko_synced_strike";
 const NORMAL: &str = "GA_Radio072_Melee";
+
+pub(crate) fn normal_continuation(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+) -> Option<(u64, HypothesisId)> {
+    let state = actor.character.linko().ok()?;
+    if ability != NORMAL || state.riposte_ready || state.airborne {
+        return None;
+    }
+    let start = state.normal_started_us?;
+    let offset = [332_579, 682_873, 350_593, 1_580_369].get(state.normal_stage.checked_sub(1)?)?;
+    (start == actor.last_action_start_us)
+        .then(|| start.checked_add(*offset))
+        .flatten()
+        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+}
 const RIPOSTE: &str = "GA_Radio072_PerfectEvade";
 pub(crate) const RIPOSTE_PACKET: &str = "GE_Player_Radio072_PerfectEvadeAttack_Damage";
 pub(crate) const RIPOSTE_FINISH: &str = "GE_Player_Radio072_PerfectEvadeAttack_1_Damage";

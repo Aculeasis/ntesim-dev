@@ -33,6 +33,14 @@ pub(crate) fn recovery(
                 a.recovery
             }
         }
+        "GA_Hathor_Melee" if req.uses_source_timing() => match a.kind {
+            Kind::Normal(stage) => [299_995, 800_440, 699_989, 1_049_915]
+                .get(stage)
+                .copied()
+                .unwrap_or(a.recovery),
+            Kind::Entry => 300_196,
+            _ => a.recovery,
+        },
         "dash" | "GA_Hathor_Melee" | "GA_Hathor_UltraSkill" => a.recovery,
         _ => return None,
     };

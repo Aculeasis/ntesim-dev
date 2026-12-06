@@ -1,5 +1,7 @@
 # Chiz combat model
 
+The October player `char_rabbit_skill_melee1..4_Montage` connects the grounded chain at 366611, 433878, 683210 and 616006 µs of montage progress. Apply causal hit pause before each gate. Terminal restart uses ordinary completion. The existing paid tap and held Skill continuations keep their stock checks and the separate Barren switch lock. The entry and dodge prefix cannot use the ordinary N1 gate unless its playable section is resolved.
+
 Chiz is Cosmos character `1073` (`Chiichan073`). This card describes the stationary-dummy model. See [Grain, loans and the market](grain-and-market-source-findings.md) for the financial state and its verification limits.
 
 ## Packets and gauges

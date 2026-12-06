@@ -42,6 +42,7 @@ pub(crate) fn recovery(
         return None;
     }
     if super::secondary::accepted(request)
+        && (input != "GA_Chiichan073_Melee" || request.uses_source_timing())
         && let Some(gate) = super::clock::input_gate(actor, input)
     {
         return Some((gate, super::secondary::MODEL));

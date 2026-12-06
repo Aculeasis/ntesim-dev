@@ -1,5 +1,7 @@
 # Baicang
 
+The current `Cang_Melee_003` and `Cang_Melee_004` export binds grounded continuation at 517241 and 968230 µs before local hit pause. The owner tracker projects only pauses already caused. The first two Normal JumpSections also carry `fDelayTriggerTime`; their interaction with the frame predicate remains unresolved. Those transitions and Normal5 restart keep existing completion. Held branches, Skill-family cancellation, entry jump and the Ultimate retain their existing producer and release rules.
+
 Native owner `character:1023`, Incantation. Values come from the installed client's `DT_SkillDamageData`, `DT_CangEffectFigure`, `1023AwakenEffect`, cost and cooldown tables, and the bound ability, montage and actor assets. [Consumed damage rows](../../../../crates/data/src/native_damage/cang.rs)
 
 ## Damage and gauges

@@ -10,6 +10,18 @@ use ntesim_data::reaction_values::ReactionResult;
 use std::sync::Arc;
 pub(super) struct AdlerKit;
 impl CharacterKit for AdlerKit {
+    fn recovery_lock_override(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        _now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        if !request.uses_source_timing() {
+            return None;
+        }
+        crate::characters::adler::timing::continuation(request, actor, ability)
+    }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::adler::SUPPORT)
     }
@@ -411,6 +423,18 @@ impl CharacterKit for ElymsKit {
 
 pub(super) struct AureliaKit;
 impl CharacterKit for AureliaKit {
+    fn recovery_lock_override(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        _now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        if !request.uses_source_timing() {
+            return None;
+        }
+        crate::characters::aurelia::timing::continuation(request, actor, ability)
+    }
     fn on_player_input(
         &self,
         _request: &GameScenarioRequest,
@@ -2582,13 +2606,17 @@ impl CharacterKit for HotoriKit {
     }
     fn recovery_lock_override(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability_id: &str,
         now_us: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
         crate::characters::hotori::timepiece::switch_lock(actor, ability_id, now_us)
             .or_else(|| crate::characters::hotori::katana::recovery_lock(actor, ability_id, now_us))
+            .or_else(|| {
+                crate::characters::hotori::skill::normal_continuation(actor, ability_id, now_us)
+                    .filter(|_| request.uses_source_timing())
+            })
     }
     fn normal_action_override(
         &self,
@@ -3056,9 +3084,16 @@ impl CharacterKit for LacrimosaKit {
         ability: &str,
         now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        crate::characters::lacrimosa::gift::recovery_override(actor, ability, now).or_else(|| {
-            crate::characters::lacrimosa::bat_exit::recovery_override(request, actor, ability, now)
-        })
+        crate::characters::lacrimosa::gift::recovery_override(actor, ability, now)
+            .or_else(|| {
+                crate::characters::lacrimosa::bat_exit::recovery_override(
+                    request, actor, ability, now,
+                )
+            })
+            .or_else(|| {
+                crate::characters::lacrimosa::skill::normal_continuation(actor, ability)
+                    .filter(|_| request.uses_source_timing())
+            })
     }
     fn on_field_exit(
         &self,
@@ -3150,17 +3185,20 @@ impl CharacterKit for LinkoKit {
     }
     fn recovery_lock_override(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
         _now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        (ability == "jump" && actor.character.linko().is_ok_and(|state| !state.airborne)).then_some(
-            (
-                actor.locked_until_us,
-                crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID,
-            ),
-        )
+        crate::characters::linko::skill::normal_continuation(actor, ability)
+            .filter(|_| request.uses_source_timing())
+            .or_else(|| {
+                (ability == "jump" && actor.character.linko().is_ok_and(|state| !state.airborne))
+                    .then_some((
+                        actor.locked_until_us,
+                        crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID,
+                    ))
+            })
     }
     fn critical_dodge_model(&self, _request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
         Some(crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID)
@@ -3596,12 +3634,12 @@ impl CharacterKit for NanallyKit {
     }
     fn recovery_lock_override(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
         _now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        crate::characters::nanally::clock::recovery(actor, ability)
+        crate::characters::nanally::clock::recovery(request, actor, ability)
     }
     fn normal_action_override(
         &self,
@@ -3687,6 +3725,18 @@ impl CharacterKit for NanallyKit {
 
 pub(super) struct SakiriKit;
 impl CharacterKit for SakiriKit {
+    fn recovery_lock_override(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        _now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        if !request.uses_source_timing() {
+            return None;
+        }
+        crate::characters::sakiri::skill::normal_continuation(actor, ability)
+    }
     fn entry_action(
         &self,
         _request: &GameScenarioRequest,
@@ -3781,6 +3831,18 @@ impl CharacterKit for SakiriKit {
 
 pub(super) struct ShinkuKit;
 impl CharacterKit for ShinkuKit {
+    fn recovery_lock_override(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        if !request.uses_source_timing() {
+            return None;
+        }
+        crate::characters::shinku::skill::normal_continuation(actor, ability, now)
+    }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::shinku::SUPPORT)
     }
@@ -4007,6 +4069,18 @@ impl CharacterKit for ShinkuKit {
 
 pub(super) struct SkiaKit;
 impl CharacterKit for SkiaKit {
+    fn recovery_lock_override(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        _now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        if !request.uses_source_timing() {
+            return None;
+        }
+        crate::characters::skia::skill::normal_continuation(actor, ability)
+    }
     fn packet_cycle_grant(
         &self,
         _request: &GameScenarioRequest,
@@ -4204,12 +4278,12 @@ impl CharacterKit for ZankouKit {
     }
     fn recovery_lock_override(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         input: &str,
         now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        crate::characters::zankou::clock::recovery(actor, input, now)
+        crate::characters::zankou::clock::recovery(request, actor, input, now)
     }
     fn select_source_command(
         &self,
@@ -4347,12 +4421,13 @@ impl CharacterKit for ZeroKit {
     }
     fn recovery_lock_override(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
         _now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        crate::characters::zero::secondary::jump_recovery(actor, ability)
+        crate::characters::zero::timing::continuation(request, actor, ability)
+            .or_else(|| crate::characters::zero::secondary::jump_recovery(actor, ability))
     }
     fn validate_plunge(
         &self,

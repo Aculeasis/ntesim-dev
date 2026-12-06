@@ -230,7 +230,14 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let continued = crate::characters::normal::continues_at(
         ctx.actor.character.haniel_mut()?.normal_started_us,
         ctx.time_us,
-    );
+    ) || ctx
+        .actor
+        .character
+        .haniel_mut()?
+        .normal_started_us
+        .is_some()
+        && controls::recovery(ctx.request, ctx.actor, "GA_Haniel_Melee", ctx.time_us)
+            .is_some_and(|(deadline, _)| deadline == ctx.time_us);
     stop(ctx.actor, ctx.queue, ctx.time_us)?;
     let (kind, hits, recovery, landing) = profile::select(ctx, charged, continued)?;
     let start = ctx

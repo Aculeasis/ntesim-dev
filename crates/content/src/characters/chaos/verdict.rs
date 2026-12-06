@@ -333,12 +333,9 @@ fn launch(ctx: &mut CallbackContext<'_>, owner: usize, pending: Pending) -> Resu
 pub(crate) fn recovery_override(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
-    command: usize,
+    input: crate::simulation::GameHoldInput,
     now: u64,
 ) -> Result<Option<(u64, crate::HypothesisId)>, String> {
-    let Some(input) = request.hold_inputs.get(&command) else {
-        return Ok(None);
-    };
     if input.duration_us == 0 {
         return Ok(None);
     }

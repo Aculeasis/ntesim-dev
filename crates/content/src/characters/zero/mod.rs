@@ -5,6 +5,7 @@ pub(crate) mod preview;
 pub(crate) mod secondary;
 pub(crate) mod skill;
 pub(crate) mod support;
+pub(crate) mod timing;
 
 // GA_Female046 inherits these CoolDwonCurveTable bindings from GA_Female051.
 pub(crate) const SKILL_COOLDOWN_US: u64 = 16_000_000;
@@ -43,3 +44,8 @@ pub(crate) fn buff_duration(
 // Explicit owner completion fallback; no reliable release notify is bound.
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::ActionCompletion;
+pub(crate) const AUTHORED_CINEMATIC_RELEASE: super::cinematics::Release =
+    super::cinematics::Release::Notify {
+        progress_us: 4_167_317,
+        montage: "char_m_skill_utraskill_Montage",
+    };

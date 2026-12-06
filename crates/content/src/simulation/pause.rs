@@ -79,14 +79,26 @@ pub(crate) fn committed(
         .targets
         .get(request.aim_target(command))
         .is_some_and(|target| target.is_boss);
-    let Some(binding) = crate::characters::cinematics::action_binding(
+    let binding = crate::characters::cinematics::action_binding(
         &request.actors[actor].character_id,
         primary_slot,
         ability,
         damage_effect_id,
         is_boss,
-    )?
-    else {
+    )?;
+    let binding = if is_ultimate && request.uses_source_timing() {
+        match request.actors[actor].character_id.as_str() {
+            "character:1046" => Some(crate::characters::zero::AUTHORED_CINEMATIC_RELEASE),
+            "character:1036" => {
+                crate::characters::zankou::clock::cinematic_release(&state.actors[actor])
+                    .or(binding)
+            }
+            _ => binding,
+        }
+    } else {
+        binding
+    };
+    let Some(binding) = binding else {
         return queue.sync(&state.mode_clock);
     };
     let context = PauseOwner {

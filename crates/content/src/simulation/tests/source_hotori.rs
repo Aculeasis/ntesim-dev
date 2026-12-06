@@ -117,7 +117,8 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
     );
     assert_eq!(clean_switch.report.final_buff_state.active_actor_index, 1);
 
-    let result = run("hotori burst; repeat 12 {hotori attack[window=attack];} mint swap;");
+    let result =
+        run("hotori burst; repeat 11 {hotori attack[window=attack];} hotori attack; mint swap;");
     completed(&result);
     assert_eq!(times(&result, "hotori_time_stop_finisher"), [11_834_793]);
     let ordinary: Vec<_> = result
@@ -129,7 +130,7 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
     assert_eq!(ordinary.len(), 1);
     assert!(ordinary[0].time_us > 11_834_793);
     assert_eq!(result.report.final_buff_state.active_actor_index, 1);
-    let full_recovery = run("hotori burst; hotori attack:12; mint swap;");
+    let full_recovery = run("hotori burst; repeat 12 {hotori attack; wait(0);} mint swap;");
     completed(&full_recovery);
     assert_eq!(
         times(&full_recovery, "hotori_time_stop_expired"),
@@ -145,26 +146,12 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
 }
 
 #[test]
-fn source_hotori_switch_failure_is_immediate_and_an_explicit_wait_reaches_timeout() {
+fn source_hotori_adjacent_switch_and_authored_wait_reach_the_time_stop_timeout() {
     for next in ["mint swap;", "mint attack;"] {
         let result = run(&format!("hotori burst; {next}"));
-        assert!(!result.report.success && !result.report.execution_completed);
-        assert_eq!(result.occurrences[1].started_us, 4_604_238);
-        assert!(result.occurrences[1].completed_us.is_none());
-        assert!(result.report.rejected_action.is_some());
-        assert_eq!(
-            result.diagnostic.as_ref().unwrap().code,
-            crate::dsl::validation::DiagnosticCode::Admission
-        );
-        let context = result.failure_context.as_ref().unwrap();
-        assert_eq!(
-            (context.occurrence_index, context.command_index),
-            (1, Some(1))
-        );
-        assert_eq!(
-            result.diagnostic.as_ref().unwrap().loc,
-            result.occurrences[1].loc
-        );
+        completed(&result);
+        assert_eq!(result.occurrences[1].started_us, 14_183_333);
+        assert_eq!(times(&result, "hotori_time_stop_expired"), [14_183_333]);
     }
     let result = run("incoming hotori at=3 damage=100;
         incoming hotori at=16 damage=100;

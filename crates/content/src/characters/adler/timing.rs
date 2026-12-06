@@ -29,6 +29,26 @@ pub(super) const BURST_LAUNCH: u64 = 2_185_103;
 pub(super) const BURST_REBOUND: u64 = 2_343_074;
 pub(super) const BURST_SWAP: u64 = 3_034_063;
 pub(super) const BURST_RECOVERY: u64 = 3_082_138;
+const NEXT_NORMAL: [u64; 4] = [298_851, 217_282, 750_448, 915_867];
+
+pub(crate) fn continuation(
+    request: &GameScenarioRequest,
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+) -> Option<(u64, HypothesisId)> {
+    if ability != "GA_Adler_Melee" || !selected(request) || actor.aiming {
+        return None;
+    }
+    let crate::characters::RuntimeState::Adler(state) = &actor.character else {
+        return None;
+    };
+    let start = state.normal_started_us?;
+    let offset = NEXT_NORMAL.get(state.normal_stage.checked_sub(1)?)?;
+    (actor.last_action_start_us == start && !state.riposte_ready)
+        .then(|| start.checked_add(*offset))
+        .flatten()
+        .map(|deadline| (deadline, MODEL))
+}
 
 pub(crate) fn public_timing(kind: &str) -> Option<(u64, u64, u64)> {
     match kind {

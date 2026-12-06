@@ -26,6 +26,7 @@ fn source_hathor_branch_keeps_launchable_and_fallback_routes_across_continuing_c
     let source = format!(
         "{PREFIX} repeat 2 {{
         hathor attack[hold=1.5,launchable=true,landing=2];
+        wait(0);
         hathor attack[landing=3,launchable=0,height_bonus%=0.5,hold=1.5];
         wait(1);
     }} if .team.stamina!=60 {{let assertion_failure=1/0;}}"
@@ -57,7 +58,7 @@ fn source_hathor_branch_keeps_launchable_and_fallback_routes_across_continuing_c
         crate::formula::Ratio::zero()
     );
     assert_eq!(
-        result.request.branch_inputs[&1].height_bonus,
+        result.request.branch_inputs[&2].height_bonus,
         crate::formula::Ratio {
             numerator: 1,
             denominator: 2

@@ -24,6 +24,8 @@ Use consumed typed Rust constants, exact units and explicit assumptions. Keep ra
 
 Adding a character or mechanic does not require adding a report assumption. Document modeling choices in the owning mechanics reference. Use an assumption ID when an existing execution or research contract uses it.
 
+For new and revised kits, source each supported follow-up gate by outgoing action, next input and owner state. Record uncertainty and fallback behavior with the [action timing model](docs/mechanics/shared/action-timing.md#follow-up-inputs).
+
 No backward compatibility: update current contracts, consumers and tests together; do not add obsolete-input shims. Preserve the real combat-time axis, deterministic causality/RNG, continuing state and explicit action admission. Unsupported reached damage dependencies and incomplete runs cannot become successful comparisons.
 
 ## Checks and delivery

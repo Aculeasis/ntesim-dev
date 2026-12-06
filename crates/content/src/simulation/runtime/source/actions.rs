@@ -1,3 +1,4 @@
+use super::windows::NextAction;
 use super::*;
 use crate::dsl::configuration::merge_assumptions;
 use crate::execution::CausalPriority;
@@ -20,7 +21,7 @@ pub(crate) struct Parameters {
 
 struct ActionContinuation<'a> {
     loc: &'a SourceLocation,
-    next_action: Option<(&'a str, &'a str)>,
+    next_action: Option<NextAction<'a>>,
 }
 
 /// Owner clocks can depend on a declared model before the first cast. Bind
@@ -183,8 +184,20 @@ impl Trial<'_> {
         action: &str,
         params: &[(&str, Value)],
         loc: &SourceLocation,
-        following_action: Option<(&str, &str)>,
+        following_action: Option<(&str, &crate::dsl::ActionInvocation)>,
     ) -> Result<(), String> {
+        let following_action = following_action.and_then(|(owner, next)| {
+            if owner == actor {
+                NextAction::from_invocation(owner, next)
+            } else {
+                Some(NextAction {
+                    actor: owner,
+                    name: "swap",
+                    hold: None,
+                    direction: None,
+                })
+            }
+        });
         let actor_index = self
             .program
             .config
@@ -224,7 +237,12 @@ impl Trial<'_> {
                     next_action: if action == "swap" {
                         following_action
                     } else {
-                        None
+                        Some(NextAction {
+                            actor,
+                            name: action,
+                            hold: params.hold,
+                            direction: params.direction,
+                        })
                     },
                 },
             )?;

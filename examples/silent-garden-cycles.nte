@@ -7,11 +7,11 @@ target hp=100000000 def=0 resist%=0;
 active baicang;
 
 # The first Arc pays 5% of current HP, seeds one train and starts the 25s cooldown.
-baicang arc; baicang attack:5;
+baicang arc; repeat 5 {baicang attack; wait(0);}
 # The payment's crit stack expires at 5s while the weapon cooldown continues off field.
-mint swap; mint attack:5;
+mint swap; repeat 5 {mint attack; wait(0);}
 wait_until(23); baicang swap;
-wait_until(25); baicang arc; baicang attack:5;
+wait_until(25); baicang arc; repeat 5 {baicang attack; wait(0);}
 # One chain step lands outside the second stack's window before the peer returns.
 wait_until(31); baicang attack;
-wait_until(50); mint swap; mint attack:5;
+wait_until(50); mint swap; repeat 5 {mint attack; wait(0);}

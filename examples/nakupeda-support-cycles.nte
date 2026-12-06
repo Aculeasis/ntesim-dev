@@ -7,9 +7,9 @@ target hp=100000000 def=0 resist%=0;
 active haniel;
 
 # The first Ultimate rolls one seeded support outcome and starts the 30s ICD.
-haniel burst; haniel attack:5;
+haniel burst; wait(0); repeat 5 {haniel attack; wait(0);}
 # The peer keeps the lowest HP ratio while chains refill energy off field.
-mint swap; mint attack:5;
-wait_until(30); haniel swap; repeat 9 { haniel attack:5; }
+mint swap; repeat 5 {mint attack; wait(0);}
+wait_until(30); haniel swap; wait(0); repeat 45 {haniel attack; wait(0);}
 wait_for_energy(120); haniel burst;
-wait_until(70); mint swap; mint attack:5;
+wait_until(70); mint swap; repeat 5 {mint attack; wait(0);}

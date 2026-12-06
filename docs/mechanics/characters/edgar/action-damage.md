@@ -1,5 +1,7 @@
 # Edgar
 
+The October `Edgar_Melee_001..004` emit candidate Normal continuations at 266652, 550000, 783025 and 816837 µs before local hit pause. Each notify also specifies a 0.01 s trigger delay. The combined frame and trigger-delay rule remains unverified, so the existing exact completion boundary remains the chain gate. Adjacent supported inputs use the finite clock's existing Skill, Jump and critical-dodge gates. The same follow-up operator preserves emitted Skill effects through the existing cancellation policy.
+
 Native character `1021`, Cosmos. This card describes the build-backed combat model (`edgar.full_kit_v1`). Inputs that select an older research model use the rules of their declared hypotheses.
 
 ## Damage, energy, Esper Cycle and Break

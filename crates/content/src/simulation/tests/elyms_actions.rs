@@ -203,6 +203,7 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
+         wait(0);\n\
          elyms skill;\n\
          elyms burst;\n\
          haniel swap;\n\

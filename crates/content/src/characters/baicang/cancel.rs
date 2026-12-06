@@ -192,6 +192,9 @@ pub(crate) fn recovery_override(
     let deadline = match ability {
         "jump" => window.jump_at_us,
         "GA_Cang_Skill" => window.skill_at_us,
+        "GA_Cang_Melee" if request.uses_source_timing() => {
+            super::clock::normal_gate(actor, state, window)
+        }
         _ => None,
     }?;
     Some((deadline.min(actor.locked_until_us), HYPOTHESIS_ID))

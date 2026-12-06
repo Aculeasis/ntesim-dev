@@ -6,8 +6,8 @@ const DOT: &str = "GE_Player_Zankou_DotUltraDamage";
 const BURST: &str = "GE_Player_Zankou_MagicUltraSkill2_Damage";
 // Frozen buff_NestBird_down ratios converted to positive reductions per tier.
 const REDUCTIONS: [(u64, u64); 5] = [(9, 50), (21, 100), (6, 25), (27, 100), (3, 10)];
-// Zankou's five-input melee chain repeats a fixed packet schedule; attack:30
-// replays it six times, settling every chain packet on target zero. Each
+// Zankou's five-input melee chain repeats a fixed full packet schedule. Six
+// chains settle every packet on target zero. Each
 // packet pays its native ChargeAdd once per delivery.
 const CHAIN_PACKETS: [(&str, u32); 15] = [
     ("GE_Player_Zankou_Melee1_Damage", 6),
@@ -93,7 +93,7 @@ fn nest_bird_continuing_cycles_mark_both_dummies_through_two_off_field_bursts() 
             .filter(|hit| hit["damage_effect_id"] == BURST && hit["target_index"] == 0)
             .map(|hit| hit["time_us"].as_u64().unwrap())
             .collect();
-        assert_eq!(bursts, vec![4_216_667, 70_782_239], "tier {tier}");
+        assert_eq!(bursts, vec![4_216_667, 71_068_253], "tier {tier}");
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
         // Independent ChargeAdd oracle for the continuing refill.
         let mut granted = ExactFraction::new(0, 1).unwrap();
@@ -125,8 +125,8 @@ fn nest_bird_continuing_cycles_mark_both_dummies_through_two_off_field_bursts() 
         for target in 0..2u64 {
             let times = dot_tick_times(&report, target);
             let expected: Vec<u64> = (1..30)
-                .map(|second| 5_697_196 + second * 1_000_000)
-                .chain((1..30).map(|second| 72_262_768 + second * 1_000_000))
+                .map(|second| 5_983_210 + second * 1_000_000)
+                .chain((1..30).map(|second| 72_834_796 + second * 1_000_000))
                 .collect();
             assert_eq!(times, expected, "tier {tier} target {target}");
         }

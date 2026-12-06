@@ -76,7 +76,7 @@ fn source_hathor_ordinary_inputs_use_two_native_continuing_five_stage_clocks() {
     );
     assert_eq!(result.report.hit_receipts.len(), 26);
     assert_eq!(result.report.hit_receipts[0].time_us, 216_746);
-    assert_eq!(result.report.hit_receipts[13].time_us, 8_441_361);
+    assert_eq!(result.report.hit_receipts[13].time_us, 5_772_092);
     let report = serde_json::to_value(&result.report).unwrap();
     assert_eq!(report["final_actor_states"][0]["energy"], 44);
     assert_eq!(

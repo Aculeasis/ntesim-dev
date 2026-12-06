@@ -1,5 +1,7 @@
 # Daffodil action and damage model
 
+The October player `Daffodill_Melee1..4` JumpSections bind grounded continuation at 253801, 469676, 1296686 and 744616 µs before local hit pause. Terminal restart uses AnySkill. The held branch and Displaced Edge still use their own admission and suspension policies, and launched Phantom effects keep their independent clock. The exact normal continuation after the Appear and displacement prefixes needs a distinct reachable section binding.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1054`.

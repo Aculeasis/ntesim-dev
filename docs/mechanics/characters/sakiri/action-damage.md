@@ -1,5 +1,7 @@
 # Sakiri action and damage model
 
+The October `Sagiri_Melee_001..004` sections bind consecutive Normals at 542377, 749342, 716605 and 707760 µs. Stage five points to `Melee5_1` inside the existing modeled finisher. The dispatch from that subsection to a fresh chain is unresolved, so restart retains completion. Secondary inputs and launched summon effects follow their existing timing rules.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1003`.

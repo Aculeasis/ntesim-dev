@@ -272,7 +272,7 @@ fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_sta
             }
         })
         .collect();
-    assert_eq!(skills, [0, 5_200_000, 16_000_000, 21_200_000]);
+    assert_eq!(skills, [0, 4_148_457, 16_000_000, 20_148_457]);
     assert!(
         result
             .report
@@ -287,13 +287,14 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
     for (level, actions, ready_at, rejected_at) in [
         (
             "80/80",
-            "lacrimosa skill; lacrimosa attack:4; lacrimosa skill;",
+            "lacrimosa skill; repeat 4 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
             4_400_000,
         ),
         (
             "80/80",
-            "lacrimosa skill; lacrimosa attack:5; lacrimosa skill; lacrimosa attack:5; lacrimosa skill;",
+            "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;
+            repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
             10_400_000,
         ),
@@ -305,13 +306,14 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
         ),
         (
             "80/80",
-            "lacrimosa skill; lacrimosa attack:4; mint swap; wait(2); lacrimosa swap, attack, skill;",
+            "lacrimosa skill; repeat 4 {lacrimosa attack; wait(0);}
+            mint swap; wait(2); lacrimosa swap, attack, skill;",
             16_000_000,
             7_200_000,
         ),
         (
             "50/50",
-            "lacrimosa skill; lacrimosa attack:5; lacrimosa skill;",
+            "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
             5_200_000,
         ),

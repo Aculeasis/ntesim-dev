@@ -552,7 +552,7 @@ fn source_nanally_states_follow_two_continuing_cast_cycles_without_free_burst_da
             if !.nanally.authority.active || .nanally.mods.authority!=cycle*22+12.429917-.time {let assertion_failure=1/0;}
             while .time<cycle*22+2 {wait(cycle*22+2-.time);} nanally burst;
             if !.nanally.underboss.active || .nanally.mods.underboss!=cycle*22+8-.time {let assertion_failure=1/0;}
-            for let chain=0; chain<3; chain=chain+1 {nanally attack:5;} while .time<cycle*22+21 {wait(cycle*22+21-.time);}
+            repeat 15 {nanally attack; wait(0);} while .time<cycle*22+21 {wait(cycle*22+21-.time);}
             if .nanally.authority.active || .nanally.underboss.active
                 || .nanally.mods.authority!=0 || .nanally.mods.underboss!=0 {let assertion_failure=1/0;}
         }");
@@ -665,7 +665,7 @@ fn source_aurelia_contact_times_split_powered_slots_and_settle_shared_resources(
         target hp=100000000 def=0 resist%=0 break_gauge=45 max_break_gauge=45 broken_duration=5;
         target hp=100000000 def=0 resist%=0 break_gauge=45 max_break_gauge=45 broken_duration=5;
         active aurelia; aurelia skill;
-        wait_until(10.994687); aurelia attack:4;
+        wait_until(10.994687); repeat 4 {aurelia attack; wait(0);}
         aurelia burst;");
     assert!(
         result.report.success && result.report.execution_completed,

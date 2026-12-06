@@ -6,7 +6,7 @@ use super::*;
 fn source_clock_relative_horizon_observes_twenty_seconds_of_actual_pause_without_polling() {
     let mut request = crate::simulation::tests::research_request();
     request.relative_duration_us = 120_000_000;
-    request.actors[0].character_id = "character:1046".into();
+    request.actors[0].character_id = "character:1052".into();
     request.actions.clear();
     request.actions.push(GameActionCommand::SwitchActor {
         timestamp_us: 140_000_000,
@@ -38,7 +38,7 @@ fn source_clock_relative_horizon_observes_twenty_seconds_of_actual_pause_without
         0,
         0,
         Some(crate::simulation::metadata::PrimaryActionSlot::Ultimate),
-        "GA_Zero_UltraSkill",
+        "synthetic_ultimate",
         "",
     )
     .unwrap();

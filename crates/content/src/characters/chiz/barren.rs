@@ -103,11 +103,11 @@ pub(crate) fn replacement(
     }))
 }
 pub(crate) fn recovery(
-    request: &GameScenarioRequest,
     actor: &ActorRuntime,
-    command: usize,
+    ability: &str,
+    input: crate::simulation::GameHoldInput,
 ) -> Option<(u64, crate::HypothesisId)> {
-    (selected(request, command) && request.hold_inputs[&command].duration_us > 0)
+    (ability == NORMAL && input.duration_us > 0)
         .then(|| super::clock::normal_gate(actor))
         .flatten()
         .map(|gate| (gate, MODEL))

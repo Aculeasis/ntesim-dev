@@ -41,6 +41,5 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     }
 }
 
-// Explicit owner completion fallback; no reliable release notify is bound.
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::ActionCompletion;

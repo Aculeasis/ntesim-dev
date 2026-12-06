@@ -34,6 +34,13 @@ pub(crate) fn recovery(
         }
     };
     let gate = match (action.kind, input) {
+        (Kind::Normal(stage), "GA_Haniel_Melee") if req.uses_source_timing() => {
+            [305_512, 601_404, 416_374, 613_063]
+                .get(stage)
+                .copied()
+                .unwrap_or(normal_recovery)
+        }
+        (Kind::Entry, "GA_Haniel_Melee") if req.uses_source_timing() => 416_667,
         (Kind::Normal(stage), "jump") => [208125, 522308, 439603, 758749, 831093][stage],
         (Kind::Entry, "jump") => 208_125,
         (Kind::Skill, "jump") => 1_229_058,

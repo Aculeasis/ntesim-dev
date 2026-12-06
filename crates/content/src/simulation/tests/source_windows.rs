@@ -145,9 +145,9 @@ fn source_jump_yields_after_only_caused_pauses_and_cancels_remaining_stage3_requ
         blackbird attack[window=jump]; blackbird jump; blackbird attack:5;",
     ));
     completed(&result);
-    assert_eq!(result.occurrences[2].completed_us, Some(1_977_027));
-    assert_eq!(result.occurrences[3].started_us, 1_977_027);
-    assert_eq!(result.occurrences[3].completed_us, Some(1_977_027));
+    assert_eq!(result.occurrences[2].completed_us, Some(1_436_860));
+    assert_eq!(result.occurrences[3].started_us, 1_436_860);
+    assert_eq!(result.occurrences[3].completed_us, Some(1_436_860));
     assert_eq!(
         result
             .report
@@ -238,12 +238,15 @@ fn source_jump_controls_roundtrip_for_all_ten_implemented_owner_profiles() {
 fn source_skill_and_paid_dash_use_their_own_native_windows_without_polling() {
     let skill = run(&source(
         "repeat 2 {
-        blackbird attack[window=skill]; blackbird skill; wait(16);
+        blackbird attack; blackbird skill; wait(16);
     }",
     ));
     completed(&skill);
     assert_eq!(skill.occurrences[0].completed_us, Some(362_777));
     assert_eq!(skill.occurrences[1].started_us, 362_777);
+    let separated = run(&source("blackbird attack; wait(0); blackbird skill;"));
+    completed(&separated);
+    assert!(separated.occurrences[2].started_us > skill.occurrences[1].started_us);
     let dash = run(&source(
         "repeat 2 {
         blackbird attack[window=dash]; blackbird dash[back=true,critical=true];
@@ -297,7 +300,7 @@ fn source_window_does_not_cancel_or_admit_a_following_tap_before_native_recovery
     assert_eq!(result.occurrences[1].completed_us, None);
     let rejected = serde_json::to_value(&result.report.rejected_action).unwrap();
     assert_eq!(rejected["reason"]["kind"], "recovery");
-    assert_eq!(rejected["reason"]["until_us"], 785_620);
+    assert_eq!(rejected["reason"]["until_us"], 410_524);
 }
 
 #[test]

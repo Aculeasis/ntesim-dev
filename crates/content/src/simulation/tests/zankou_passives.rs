@@ -102,7 +102,8 @@ fn a5_once_per_target_break_uses_story_boss_exclusion_and_real_combat_reset() {
     let source = "options duration=35; zankou char lvl=80/80 awakening=[5] talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
-        active zankou; zankou attack:4;zankou skill;wait(8);zankou attack:4;zankou skill;";
+        active zankou; repeat 4 {zankou attack; wait(0);}
+        zankou skill; wait(8); repeat 4 {zankou attack; wait(0);} zankou skill;";
     let base = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -436,7 +437,7 @@ fn failed_skill_admission_preserves_earned_entry_and_predecessor_state() {
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } =
         rejected.actions.last_mut().unwrap()
     {
-        *timestamp_us = 3_960_936;
+        *timestamp_us = 2_388_937;
     }
     let packets =
         crate::simulation::validation::validate_and_resolve(&rejected, &Default::default())
@@ -452,7 +453,7 @@ fn failed_skill_admission_preserves_earned_entry_and_predecessor_state() {
         unreachable!()
     };
     assert_eq!(
-        state.skill_variant(3_960_937),
+        state.skill_variant(2_388_938),
         crate::characters::zankou::forms::Variant::Entry(true)
     );
     assert_eq!(state.normal_stage, 4);
@@ -464,7 +465,8 @@ fn managed_hunt_delusion_overlap_expire_exactly_and_never_change_ally_damage_bon
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;
-        active zankou; zankou attack:4; zankou skill; zankou attack:4; zankou skill;";
+        active zankou; repeat 4 {zankou attack; wait(0);} zankou skill; wait(0);
+        repeat 4 {zankou attack; wait(0);} zankou skill;";
     let base = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)

@@ -1,5 +1,7 @@
 # Shinku action and damage model
 
+The October `Shinku_Melee_001..004` and Rage JumpSections bind ordinary Normal continuation at 299995, 500002, 900002 and 783342 µs, and Rage continuation at 333329, 550002, 1333528 and 766589 µs. A stance change before the selected gate uses completion. Ultimate sequence, finisher permissions and other action families keep their existing admission. Native ordinary contact spacing and special-entry dispatch remain unresolved.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1076`.

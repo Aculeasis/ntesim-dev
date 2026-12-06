@@ -8,6 +8,26 @@ pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::HotoriSkill
 pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::HotoriAoeAllInRangeDummyV1;
 
+pub(crate) fn normal_continuation(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+    now: u64,
+) -> Option<(u64, HypothesisId)> {
+    let crate::characters::RuntimeState::Hotori(state) = &actor.character else {
+        return None;
+    };
+    if ability != "GA_Jin_Melee" || state.timepiece.mode_active(now) {
+        return None;
+    }
+    let start = state.normal_started_us?;
+    let offset =
+        [298_451, 1_048_201, 765_060, 1_130_530].get(state.normal_stage.checked_sub(1)?)?;
+    (start == actor.last_action_start_us)
+        .then(|| start.checked_add(*offset))
+        .flatten()
+        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+}
+
 const SKILL_HITS: &[(&str, u64)] = &[
     ("GE_Player_Jin_Skill3_Damage", 181_953),
     ("GE_Player_Jin_Skill1_Damage", 337_641),

@@ -121,26 +121,40 @@ impl<'a> Rotation<'a> {
     }
 
     /// Inspect an adjacent action without evaluating its parameters or control flow.
-    pub(crate) fn following_action(&self) -> Option<(&'a str, &'a str)> {
+    pub(crate) fn following_action(&self) -> Option<(&'a str, &'a ActionInvocation)> {
         for frame in self.frames.iter().rev() {
-            match frame {
-                Frame::Action(actor, action, _) => return Some((actor, &action.action)),
+            let statement = match frame {
+                Frame::Action(actor, action, _) => return Some((actor, action)),
                 Frame::Actions(actor, actions) => {
                     if let Some(action) = actions.first() {
-                        return Some((actor, &action.action));
+                        return Some((actor, action));
                     }
+                    continue;
                 }
-                Frame::Statements(statements) => {
-                    if let Some(statement) = statements.first() {
-                        return match &statement.kind {
-                            StatementKind::ActionList { actor, actions } => actions
-                                .first()
-                                .map(|action| (actor.as_str(), action.action.as_str())),
-                            _ => None,
-                        };
+                Frame::Statements(statements) => statements.first(),
+                Frame::Loop {
+                    kind: Loop::Repeat(0, _),
+                    ..
+                }
+                | Frame::LeaveScope => continue,
+                Frame::Loop {
+                    kind: Loop::Repeat(_, body),
+                    ..
+                } => {
+                    if body.is_empty() {
+                        continue;
                     }
+                    body.first()
                 }
-                Frame::LeaveScope | Frame::Loop { .. } => return None,
+                Frame::Loop { .. } => return None,
+            };
+            if let Some(statement) = statement {
+                return match &statement.kind {
+                    StatementKind::ActionList { actor, actions } => {
+                        actions.first().map(|action| (actor.as_str(), action))
+                    }
+                    _ => None,
+                };
             }
         }
         None

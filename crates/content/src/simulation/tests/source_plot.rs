@@ -119,18 +119,20 @@ fn source_plot_preload_and_harmony_continue_through_two_speakers_without_rng_dra
             || .haniel.symphony_token.active || .haniel.out_of_combat.active || .haniel.mods.hootie!=0
             || .haniel.mods.paranormal_ace!=0 || .haniel.mods.symphony_token!=0 {let assertion_failure=1/0;}
         haniel skill;
+        wait(0);
         if !.haniel.hootie.active {let assertion_failure=1/0;}
-        haniel attack:4;
+        repeat 4 {haniel attack; wait(0);}
         if .haniel.res.plot!=4 || .haniel.res.harmony!=0 {let assertion_failure=1/0;}
         wait_until(10);
         if .haniel.hootie.active || .haniel.mods.hootie!=0 || .haniel.res.plot!=4 {let assertion_failure=1/0;}
-        wait_until(21); haniel skill; haniel attack:4;
+        wait_until(21); haniel skill; wait(0); repeat 4 {haniel attack; wait(0);}
         if .haniel.res.plot!=4 || .haniel.res.harmony!=0 {let assertion_failure=1/0;}";
     let result = run(&source("start_plot=3", 0, actions));
     let baseline = run(&source(
         "start_plot=3",
         0,
-        "haniel skill; haniel attack:4; wait_until(10); wait_until(21); haniel skill; haniel attack:4;",
+        "haniel skill; wait(0); repeat 4 {haniel attack; wait(0);}
+        wait_until(10); wait_until(21); haniel skill; wait(0); repeat 4 {haniel attack; wait(0);}",
     ));
     super::assert_same_combat(&result.report, &baseline.report);
     let value = serde_json::to_value(&result.report).unwrap();
@@ -153,7 +155,7 @@ fn source_plot_ace_extension_and_unconsumed_token_expire_at_native_boundaries() 
             || .haniel.mods.hootie!=speaker_end-.time {let assertion_failure=1/0;}
         # Burst supplied one contact; retain its half-second World gate through release.
         while .time<cast+0.5 {wait(cast+0.5-.time);}
-        haniel attack:3;
+        repeat 3 {haniel attack; wait(0);}
         if .haniel.res.plot!=2 || .haniel.res.harmony!=0
             || !.haniel.symphony_token.active {let assertion_failure=1/0;}
         let token_end=.time+.haniel.mods.symphony_token;

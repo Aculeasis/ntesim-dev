@@ -106,6 +106,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
         state.high_q = false;
     }
     Ok(Some(Plan {
+        next_normal: None,
         hits,
         recovery,
         skill: false,

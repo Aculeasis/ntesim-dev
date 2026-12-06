@@ -115,7 +115,6 @@ pub enum SourceActionWindow {
     Hold,
     Jump,
     Dash,
-    Skill,
     Swap,
 }
 
@@ -126,7 +125,6 @@ impl SourceActionWindow {
             Self::Hold => "hold",
             Self::Jump => "jump",
             Self::Dash => "dash",
-            Self::Skill => "skill",
             Self::Swap => "swap",
         }
     }

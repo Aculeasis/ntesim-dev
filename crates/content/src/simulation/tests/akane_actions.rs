@@ -13,6 +13,20 @@ fn hits(report: &Value) -> &Vec<Value> {
 }
 
 #[test]
+fn akane_plain_skill_into_burst_starts_at_anyskill_gate() {
+    let result = run_script(
+        "options duration=12 crit=fixed;
+         akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+         target hp=100000000 def=0 resist%=0; active akane;
+         akane skill; akane burst;",
+    );
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[1].started_us, 908_030);
+    assert_eq!(result.report.hit_receipts[0].time_us, 345_126);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
     let res = run_script(
         "options duration=10 iteration=1 crit=random;\n\
@@ -37,23 +51,23 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
         hit_list[2]["damage_effect_id"],
         "GE_Player_Akane_Melee2_Damage"
     );
-    assert_eq!(hit_list[2]["time_us"], 964_735);
-    assert_eq!(hit_list[3]["time_us"], 1_154_652);
+    assert_eq!(hit_list[2]["time_us"], 733_099);
+    assert_eq!(hit_list[3]["time_us"], 923_016);
     assert_eq!(
         hit_list[4]["damage_effect_id"],
         "GE_Player_Akane_Melee3_Damage"
     );
-    assert_eq!(hit_list[4]["time_us"], 1_445_728);
+    assert_eq!(hit_list[4]["time_us"], 1_127_629);
     assert_eq!(
         hit_list[7]["damage_effect_id"],
         "GE_Player_Akane_Melee3_1_Damage"
     );
-    assert_eq!(hit_list[7]["time_us"], 2_184_744);
+    assert_eq!(hit_list[7]["time_us"], 1_866_645);
     assert_eq!(
         hit_list[11]["damage_effect_id"],
         "GE_Player_Akane_Melee4_Damage"
     );
-    assert_eq!(hit_list[11]["time_us"], 2_960_113);
+    assert_eq!(hit_list[11]["time_us"], 2_642_014);
 
     // Grounded Jump cancels N1 inside its Break Jump window cleanly.
     let jump_cancel = run_script(
@@ -72,10 +86,10 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
     let jcjson = serde_json::to_value(&jump_cancel.report).unwrap();
     assert_eq!(hits(&jcjson).len(), 2);
 
-    // Cutoff at 2.1s during N3 (after 3 Melee3 hits, before 812ms Melee3_1 notify)
+    // Cutoff during N3 after three Melee3 hits and before the first Melee3_1.
     // skips unissued Melee3_1 hits cleanly.
     let n3_cutoff = run_script(
-        "options duration=2.1 iteration=1 crit=random;\n\
+        "options duration=1.85 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\

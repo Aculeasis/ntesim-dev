@@ -1,5 +1,7 @@
 # Hathor action and damage model
 
+The October player `Hathor_Melee_001..004` and `Hathor_AppearMelee` sections connect the next grounded input at 299995, 800440, 699989 and 1049915 µs or 300196 µs after entry. The existing hitlag projection applies. Normal5 names an Appear section, so its ordinary restart retains completion while that selector remains unresolved. Cyclone uses its existing Power and stage gates. Held and airborne branches retain their own predicates and output rules.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1025`.

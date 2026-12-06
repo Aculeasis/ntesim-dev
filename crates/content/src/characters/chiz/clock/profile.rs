@@ -38,6 +38,9 @@ pub(super) fn recovery(kind: super::Kind) -> u64 {
 }
 pub(super) fn gate(kind: super::Kind, input: &str) -> Option<u64> {
     match (kind, input) {
+        (super::Kind::Normal(stage), "GA_Chiichan073_Melee") => {
+            [366_611, 433_878, 683_210, 616_006].get(stage).copied()
+        }
         (super::Kind::Barren, "jump") => Some(868_260),
         (super::Kind::Normal(stage), "jump") => {
             Some([333_817, 248_872, 669_966, 847_815, 842_563][stage])

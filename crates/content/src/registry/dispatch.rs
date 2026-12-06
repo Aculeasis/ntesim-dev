@@ -324,45 +324,44 @@ pub(crate) fn held_normal_override(
 pub(crate) fn held_recovery_override(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
-    command_index: usize,
+    ability: &str,
+    input: Option<crate::simulation::GameHoldInput>,
     now: u64,
 ) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+    let Some(input) = input else {
+        return Ok(None);
+    };
+    if matches!(&actor.character, crate::characters::RuntimeState::Zankou(_))
+        && ability == "GA_Zankou_Melee"
+    {
+        return Ok(crate::characters::zankou::clock::recovery(
+            request,
+            actor,
+            "held_normal",
+            now,
+        ));
+    }
     if matches!(
         &actor.character,
         crate::characters::RuntimeState::Daffodil(_)
     ) {
         return Ok(crate::characters::daffodil::held::recovery(
-            request,
-            actor,
-            command_index,
-            now,
+            request, actor, now,
         ));
     }
     if matches!(&actor.character, crate::characters::RuntimeState::Chiz(_)) {
         return Ok(crate::characters::chiz::barren::recovery(
-            request,
-            actor,
-            command_index,
+            actor, ability, input,
         ));
     }
     if matches!(&actor.character, crate::characters::RuntimeState::Chaos(_)) {
-        return crate::characters::chaos::verdict::recovery_override(
-            request,
-            actor,
-            command_index,
-            now,
-        );
+        return crate::characters::chaos::verdict::recovery_override(request, actor, input, now);
     }
     if matches!(
         &actor.character,
         crate::characters::RuntimeState::Blackbird(_)
     ) {
-        crate::characters::blackbird::branches::recovery_override(
-            request,
-            actor,
-            command_index,
-            now,
-        )
+        crate::characters::blackbird::branches::recovery_override(request, actor, input, now)
     } else {
         Ok(None)
     }

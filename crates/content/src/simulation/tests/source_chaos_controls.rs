@@ -36,8 +36,8 @@ fn source_chaos_combo_window_keeps_caused_pause_and_cancels_only_future_normal_r
         "chaos attack:2; chaos attack[window=hold]; chaos attack[hold=200ms];",
     ));
     completed(&result);
-    assert_eq!(result.occurrences[2].completed_us, Some(2_113_639));
-    assert_eq!(result.occurrences[3].started_us, 2_113_639);
+    assert_eq!(result.occurrences[2].completed_us, Some(1_214_484));
+    assert_eq!(result.occurrences[3].started_us, 1_214_484);
     assert_eq!(result.report.hit_receipts.len(), 12);
     let hits: Vec<_> = result
         .report
@@ -48,7 +48,7 @@ fn source_chaos_combo_window_keeps_caused_pause_and_cancels_only_future_normal_r
         .collect();
     assert_eq!(
         hits,
-        [214_573, 756_182, 918_306, 2_035_883, 2_280_330, 2_997_297]
+        [214_573, 558_630, 720_754, 1_136_728, 1_381_175, 2_098_142]
     );
     let value = serde_json::to_value(&result.report).unwrap();
     assert_eq!(

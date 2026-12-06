@@ -1,5 +1,7 @@
 # Chaos
 
+The October `char_Chaos_skill_melee_1..4_Montage` and their Ultra counterparts bind Normal continuation at 301510, 452373, 507153 and 1206604 µs montage progress in both forms. Appear uses the 301510 µs continuation. The terminal input and uncovered ordinary Skill follow-ups use AnySkill. Verdict holds retain their separate charged-input predicate, Crime admission and continuing clock. Native input buffering beyond the recorded frame thresholds remains unresolved.
+
 `character:1071` uses Lakshana damage. The executable damage and timing model covers ordinary and Dread Echo attacks, Final Verdict, Doubtmark, Retribution, qualified Support, Dodge, Critical Riposte and authored plunge. It includes both breakthrough passives, all six awakenings and both count-based resonances.
 
 ## Damage, energy, Esper Cycle and Break

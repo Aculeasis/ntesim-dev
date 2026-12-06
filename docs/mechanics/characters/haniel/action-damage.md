@@ -1,5 +1,7 @@
 # Haniel action and damage model
 
+The October player `Haniel_melee_001..004` and `Haniel_Appear_Melee` sections connect the next Normal at 305512, 601404, 416374 and 613063 µs or 416667 µs after entry. Apply reached pause. Terminal restart uses completion, and the earlier Normal gates affect caster admission only. Cannon and autonomous Hootie deliveries retain their existing lifetimes. This evidence leaves the native timing of externally interrupted cannon charge unresolved.
+
 Native character `1020`. Shareable scripts select `haniel.full_kit_v1`,
 which includes the ordinary action clock, charged Cannon, secondary actions
 and both passive effects. [Example rotations](../../../../examples/haniel-continuing-energy.nte)

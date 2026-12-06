@@ -1,5 +1,7 @@
 # Elyms (`character:1090`, `090_elyms` / `曳尔沐`) Action, Mechanics, and Damage Dossier
 
+Current `Elyms_Melee1..4` and `Elyms_MeleeB1..2` JumpSections bind ordinary continuation at 467471, 499693, 1167938 and 548646 µs, and Crosstalk continuation at 451271 and 381980 µs. The owner tracker adds caused pauses. Terminal attacks and unresolved Branch/Aim routes keep existing completion. The next Skill after Skill1 becomes eligible at its 818769 µs `AddE` redirect notify. Skill2/3 and both Ultimates retain the sourced cinematic release bindings, including 5499266 µs for either Ultimate.
+
 Client acquisition target: `character:1090` (`090_elyms` / Chinese: `曳尔沐` / English: `Elyms`).  
 Signature weapon dossier (already documented): [Echoes on Hold (`weapon:fork_elyms`)](../../weapons/echoes-on-hold/passive.md).
 

@@ -1,5 +1,7 @@
 # Adler combat model
 
+The retained December `033_adler_new/animation/Skill/Adler_Melee_001..004` exports name the next grounded section. `JumpSection` start plus `nFrame / 60` gives 298851, 217282, 750448 and 915867 µs for consecutive Normals. Normal5 uses its 1002205 µs AnySkill recovery for restart. Skill and Ultimate retain 851610 and 3082138 µs AnySkill and the Ultimate retains its separate switch lock. Keep the existing Riposte and Plunge paths because the `Meleepre` transition condition and ordinary dodge admission have no verified dispatch in the available exports.
+
 Adler is `character:1033`. Packet coefficients and resource inputs come from the installed client's `DT_SkillDamageData`. Timing and routing use `GA_Adler_*`, their montages, `DamageTriggerActorDataTable`, and `BulletActor_AdlerUltraSkill`. Progression effects use `1033AwakenEffect`, `DT_AdlerEffectFigure`, `DT_CharacterAbilityEffectConfig`, and the corresponding carriers.
 
 ## Damage and resources
