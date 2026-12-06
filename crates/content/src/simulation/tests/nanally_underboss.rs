@@ -178,6 +178,14 @@ fn underboss_full_normal_chain_and_skill_capture_burst_talent_without_team_charg
         assert_eq!(meta["binding"]["kind"], "owner_child");
         assert_eq!(meta["binding"]["packet_ga_name"], "GA_Nanally_UltraSkill");
         assert_eq!(
+            meta["packet"]["semantic_tags"],
+            json!([crate::characters::packet_semantics::SUMMON_DAMAGE_TAG])
+        );
+        assert_eq!(
+            meta["packet"]["semantic_provenance"],
+            meta["binding"]["provenance"]
+        );
+        assert_eq!(
             meta["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
         );

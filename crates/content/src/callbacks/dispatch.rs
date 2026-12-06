@@ -166,6 +166,7 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         | ContentEvent::BitGameOnFieldStack { .. }
         | ContentEvent::FarSideMoonGrant { .. }
         | ContentEvent::FarSideMoonSkillStack { .. }
+        | ContentEvent::DottedHorizonStack { .. }
         | ContentEvent::KnightCandyCritStack { .. }
         | ContentEvent::OraoraBasicAttackStack { .. }
         | ContentEvent::MindRoyaleEnergyGrant { .. }

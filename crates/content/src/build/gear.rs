@@ -33,6 +33,14 @@ pub(super) struct WeaponAdapter {
 
 pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
     WeaponAdapter {
+        weapon_id: crate::weapons::dotted_horizon::WEAPON_ID,
+        preview_character_id: "character:1010",
+        label: "Dotted Horizon",
+        case_sensitive: false,
+        matches_proc: |proc| matches!(proc, GearProcConfig::DottedHorizon { .. }),
+        projector: WeaponProjector::Plain(crate::weapons::dotted_horizon::projection::project),
+    },
+    WeaponAdapter {
         weapon_id: crate::weapons::echoes_on_hold::WEAPON_ID,
         preview_character_id: "character:1020",
         label: "Echoes on Hold",

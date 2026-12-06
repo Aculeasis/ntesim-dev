@@ -1742,6 +1742,7 @@ pub(crate) fn on_actor_defeated(
     actor: usize,
 ) -> Result<(), String> {
     crate::simulation::pause::cancel_cinematic(ctx.state, ctx.queue, actor, None)?;
+    crate::weapons::dotted_horizon::on_defeat(ctx.state, actor);
     if let Some(kit) = lookup_kit(&ctx.request.actors[actor].character_id) {
         kit.on_defeat(&mut ctx.state.actors[actor]);
         kit.on_field_exit(ctx, actor)?;

@@ -157,6 +157,9 @@ fn validate_proc(proc: &GearProcConfig, ctx: &ConfigContext<'_>) -> Result<ProcV
         GearProcConfig::EchoesOnHold { .. } => {
             crate::weapons::echoes_on_hold::validate_config(proc, ctx)
         }
+        GearProcConfig::DottedHorizon { .. } => {
+            crate::weapons::dotted_horizon::validate_config(proc, ctx)
+        }
     }
 }
 
@@ -251,6 +254,11 @@ pub(crate) fn validate_action_deadlines(
             }
             GearProcConfig::FirefliesCritDamage { duration_us, .. } => {
                 crate::sets::fireflies::validate_deadline(&ctx, duration_us)?
+            }
+            GearProcConfig::DottedHorizon { duration_us, .. } => {
+                t.checked_add(hit_delay_us)
+                    .and_then(|hit| hit.checked_add(*duration_us))
+                    .ok_or_else(|| format!("action {i} Dotted Horizon deadline overflow"))?;
             }
             GearProcConfig::EchoesOnHold { duration_us, .. } => {
                 crate::weapons::echoes_on_hold::validate_deadline(&ctx, duration_us)?

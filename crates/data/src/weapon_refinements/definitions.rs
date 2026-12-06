@@ -1,7 +1,8 @@
-use super::{Definition, Description, ECHOES_ON_HOLD_PARAMETERS, Parameter};
+use super::{
+    DOTTED_HORIZON_PARAMETERS, Definition, Description, ECHOES_ON_HOLD_PARAMETERS, Parameter,
+};
 
-const fn echoes_parameter(index: usize) -> Parameter {
-    let (native_id, percent_hint) = ECHOES_ON_HOLD_PARAMETERS[index];
+const fn parameter((native_id, percent_hint): (&'static str, bool)) -> Parameter {
     Parameter {
         native_id,
         percent_hint,
@@ -10,13 +11,26 @@ const fn echoes_parameter(index: usize) -> Parameter {
 
 pub(super) const DEFINITIONS: &[Definition] = &[
     Definition {
+        pack: "upgradestar_pack_fork_exe",
+        parameters: &[
+            parameter(DOTTED_HORIZON_PARAMETERS[0]),
+            parameter(DOTTED_HORIZON_PARAMETERS[1]),
+            parameter(DOTTED_HORIZON_PARAMETERS[2]),
+            parameter(DOTTED_HORIZON_PARAMETERS[3]),
+        ],
+        description: Description::Shared {
+            key: "buff_fork_exe_effect",
+            text: "Ethereal Bond. Grants the wearer <lv>{0}</> CRIT DMG and <lv>{1}</> ATK. The wearer's Chaos hits increase their summon damage by <lv>{2}</> per stack for <lv>{3}</> seconds, up to 10 stacks. Qualifying hits refresh the duration.",
+        },
+    },
+    Definition {
         pack: "upgradestar_pack_fork_elyms",
         parameters: &[
-            echoes_parameter(0),
-            echoes_parameter(1),
-            echoes_parameter(2),
-            echoes_parameter(3),
-            echoes_parameter(4),
+            parameter(ECHOES_ON_HOLD_PARAMETERS[0]),
+            parameter(ECHOES_ON_HOLD_PARAMETERS[1]),
+            parameter(ECHOES_ON_HOLD_PARAMETERS[2]),
+            parameter(ECHOES_ON_HOLD_PARAMETERS[3]),
+            parameter(ECHOES_ON_HOLD_PARAMETERS[4]),
         ],
         description: Description::Shared {
             key: "ntesim.echoes_on_hold.voicemail_redial",

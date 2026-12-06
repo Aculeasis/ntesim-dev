@@ -226,6 +226,12 @@ pub enum GearProcConfig {
         duration_us: u64,
         icd_us: u64,
     },
+    DottedHorizon {
+        crit_damage_bonus: Ratio,
+        atk_bonus: Ratio,
+        summon_damage_per_stack: Ratio,
+        duration_us: u64,
+    },
     EchoesOnHold {
         atk_bonus: Ratio,
         team_def_ignore: Ratio,

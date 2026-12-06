@@ -7,6 +7,13 @@ use std::{collections::BTreeMap, sync::OnceLock};
 
 mod definitions;
 
+pub const DOTTED_HORIZON_PARAMETERS: [(&str, bool); 4] = [
+    ("buff_Exe_CritDamageUp", true),
+    ("buff_Exe_SummonDmgUp", true),
+    ("buff_Exe_StackDmgUp", true),
+    ("buff_Exe_Stack_Dur", false),
+];
+
 pub const ECHOES_ON_HOLD_PARAMETERS: [(&str, bool); 5] = [
     ("ntesim.echoes_on_hold.atk", true),
     ("ntesim.echoes_on_hold.team_def_ignore", true),
@@ -111,7 +118,7 @@ mod tests {
             rows.values()
                 .map(|row| row["DataList"].as_array().unwrap().len())
                 .sum::<usize>(),
-            795
+            815
         );
         for row in rows.values() {
             assert_eq!(row.as_object().unwrap().len(), 2);

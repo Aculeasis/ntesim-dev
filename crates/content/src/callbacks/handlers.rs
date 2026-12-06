@@ -98,6 +98,9 @@ pub(super) fn apply_gear_callback(
             actor_index,
             stack_amount,
         } => crate::weapons::far_side_moon::apply_skill_stack(ctx, actor_index, stack_amount),
+        ContentEvent::DottedHorizonStack { actor_index } => {
+            crate::weapons::dotted_horizon::apply_stack(ctx, actor_index)
+        }
         ContentEvent::KnightCandyCritStack {
             actor_index,
             stack_amount,

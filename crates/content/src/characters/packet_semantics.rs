@@ -10,6 +10,7 @@ pub(crate) const ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::CharacterAdlerSkillDotPacketSemanticsV1;
 pub(crate) const DOT_DAMAGE_TAG: &str = "State.Damage.Dot";
 pub(crate) const FOLLOW_UP_DAMAGE_TAG: &str = "State.Damage.Followup";
+pub(crate) const SUMMON_DAMAGE_TAG: &str = "State.Damage.Summon";
 /// Content-owned target-status label; it is not asserted to be the native
 /// GameplayTag name because the frozen tables do not expose that binding.
 pub(crate) const SCORCH_STATUS_TAG: &str = "ntesim.status.scorch";

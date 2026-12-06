@@ -946,6 +946,7 @@ pub enum HypothesisId {
     LacrimosaDevilishGiftV1 = 471,
     AdlerActionTimingV1 = 472,
     AureliaActionTimingV1 = 473,
+    WeaponsDottedHorizonV1 = 474,
 }
 
 struct Hypothesis {
@@ -953,7 +954,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 474] = [
+static HYPOTHESES: [Hypothesis; 475] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -2850,9 +2851,13 @@ static HYPOTHESES: [Hypothesis; 474] = [
         id: "aurelia.action_timing_v1",
         description: "Public Aurelia Normal, Skill and Burst use rate-one client action markers with bounded estimates for Normal and Skill hitstop. The Skill grants Cadenza at its first marker and has one damage and cooldown marker. Burst contacts settle independently. This profile collapses in-range travel and uses a fixed successful-action schedule.",
     },
+    Hypothesis {
+        id: "weapons.dotted_horizon_v1",
+        description: "Ethereal Bond adds wearer ATK and CRIT DMG. Each wearer Chaos skill hit with positive HP loss adds a stack after hit settlement. The wearer's summon-tagged damage receives the bonus. Each wearer has a ten-stack cap and a separate 20-World-second deadline refreshed at cap. The recipient scope follows the release tooltip. Same-time ordering, expiry clock, multiple copies and defeat behavior are bounded models.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 474] = [
+static PARSE_TABLE: [(&str, HypothesisId); 475] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -4122,6 +4127,10 @@ static PARSE_TABLE: [(&str, HypothesisId); 474] = [
     ),
     ("weapons.crowbar_v1", HypothesisId::WeaponsCrowbarV1),
     ("weapons.demon_blade_v1", HypothesisId::WeaponsDemonBladeV1),
+    (
+        "weapons.dotted_horizon_v1",
+        HypothesisId::WeaponsDottedHorizonV1,
+    ),
     ("weapons.dustbin_v1", HypothesisId::WeaponsDustbinV1),
     (
         "weapons.echoes_on_hold_v1",

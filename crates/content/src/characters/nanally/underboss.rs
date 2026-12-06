@@ -3,6 +3,7 @@
 use super::parameters::{AOE_TARGET_CAP, PARAMETERS};
 use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
+use crate::characters::packet_semantics::SUMMON_DAMAGE_TAG;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
@@ -161,11 +162,24 @@ fn schedule_packets(
                 model_assumptions: &ctx.request.model_assumptions,
             },
         )?;
+        let mut metadata = ctx.child_packet_metadata(effect)?;
+        // The Global client tags each Underboss effect as summon damage.
+        metadata
+            .packet
+            .semantic_tags
+            .insert(SUMMON_DAMAGE_TAG.into());
+        metadata.packet.semantic_provenance = Some(
+            metadata
+                .binding
+                .provenance
+                .clone()
+                .ok_or("Underboss packet needs its owner binding for summon damage")?,
+        );
         packets.push(Packet {
             effect: (*effect).into(),
             rate: coeff.rate,
             scaling: coeff.scaling_stat,
-            metadata: ctx.child_packet_metadata(effect)?,
+            metadata,
         });
     }
     crate::runtime_api::increment_sequence(ctx.sequence)?;

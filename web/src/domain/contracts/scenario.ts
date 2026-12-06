@@ -157,6 +157,13 @@ export type GearProc =
       duration_us: number;
     }
   | {
+      kind: 'dotted_horizon';
+      crit_damage_bonus: Ratio;
+      atk_bonus: Ratio;
+      summon_damage_per_stack: Ratio;
+      duration_us: number;
+    }
+  | {
       kind: 'lunar_phase';
       atk_bonus: Ratio;
       cosmos_bonus: Ratio;

@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn only_consumed_fields_and_explicit_exclusive_owner_lists_remain() {
-        assert_eq!(definitions().len(), 52);
+        assert_eq!(definitions().len(), 53);
         assert_eq!(
             definitions()
                 .iter()

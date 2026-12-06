@@ -233,6 +233,9 @@ pub(crate) enum ContentEvent {
         actor_index: usize,
         stack_amount: Ratio,
     },
+    DottedHorizonStack {
+        actor_index: usize,
+    },
     KnightCandyCritStack {
         actor_index: usize,
         stack_amount: Ratio,

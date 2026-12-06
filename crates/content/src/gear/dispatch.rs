@@ -214,6 +214,7 @@ pub(crate) fn damage_bonus(
     let modifiers = crate::weapons::rose::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::tiger_tally::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::black_book::damage_bonus(ctx, packet, modifiers)?;
+    let modifiers = crate::weapons::dotted_horizon::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::echoes_on_hold::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::registry::weapon_passive_damage_bonus("", ctx, modifiers)?;
     let modifiers = crate::registry::set_effect_damage_bonus("", ctx, modifiers)?;
@@ -285,6 +286,7 @@ pub(crate) fn on_hp_loss_hit(
     crate::sets::quiet_manor::on_hit(ctx)?;
     crate::weapons::far_side_moon::on_hp_loss_hit(ctx)?;
     crate::weapons::gold_record::on_hit(ctx)?;
+    crate::weapons::dotted_horizon::on_hp_loss_hit(ctx)?;
     crate::weapons::echoes_on_hold::on_hp_loss_hit(ctx, packet_group_id)
 }
 

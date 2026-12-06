@@ -200,6 +200,9 @@ pub(crate) fn initialize(
                 GearProcConfig::EchoesOnHold { .. } => {
                     Some(crate::weapons::echoes_on_hold::HYPOTHESIS_ID)
                 }
+                GearProcConfig::DottedHorizon { .. } => {
+                    Some(crate::weapons::dotted_horizon::HYPOTHESIS_ID)
+                }
                 _ => None,
             };
             if let Some(id) = hypothesis_id {

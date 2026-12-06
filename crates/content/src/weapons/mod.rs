@@ -10,6 +10,7 @@ pub(crate) mod butterfly;
 pub(crate) mod castle;
 pub(crate) mod crowbar;
 pub(crate) mod demon_blade;
+pub(crate) mod dotted_horizon;
 pub(crate) mod dustbin;
 pub(crate) mod echoes_on_hold;
 pub(crate) mod eternal_waltz;
