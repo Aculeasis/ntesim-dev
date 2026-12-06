@@ -64,6 +64,19 @@ fn source_guarded_inputs_recheck_the_selected_gate_and_keep_authored_waits() {
 }
 
 #[test]
+fn source_full_recovery_respects_an_explicit_jump_window() {
+    let source = source("blackbird attack[window=jump]; blackbird jump;");
+    let normal = run(&source);
+    let recovery = run(&source.replacen("options ", "options rotation_timing=full_recovery ", 1));
+    completed(&recovery);
+    assert_eq!(
+        normal.occurrences[1].started_us,
+        recovery.occurrences[1].started_us
+    );
+    super::assert_same_combat(&normal.report, &recovery.report);
+}
+
+#[test]
 fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
     let result = run(
         "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100

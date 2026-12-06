@@ -9,10 +9,15 @@ const fields = [
   ['seed', 'Seed'],
   ['duration', 'Duration (seconds)'],
   ['input_delay', 'Input delay (ms)'],
+  ['rotation_timing', 'Rotation timing'],
   ['start_fons', 'Starting party Fons'],
   ['stop', 'Stop policy'],
 ];
 const choices: Record<string, [string, string][]> = {
+  rotation_timing: [
+    ['normal', 'Normal'],
+    ['full_recovery', 'Full recovery'],
+  ],
   stop: [
     ['time', 'Time'],
     ['victory', 'Victory or end of rotation'],
@@ -37,6 +42,7 @@ export function SettingsDialog({
       input_delay: delayFraction
         ? `${delayMilliseconds}.${delayFraction}`
         : String(delayMilliseconds),
+      rotation_timing: options.rotation_timing ?? 'normal',
       start_fons: options.start_fons === null ? '' : String(options.start_fons),
       stop: options.stop,
     }),

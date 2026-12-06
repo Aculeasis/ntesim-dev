@@ -42,6 +42,7 @@ are planned.
 | iteration | 1000 | Positive integer trial count |
 | duration | Required for time mode | Positive real combat-time horizon in seconds for `stop=time` |
 | input_delay | `0` | Nonnegative delay added before each player input after the first. Accepts `s`, `ms` and `us` and defaults to seconds without a suffix. |
+| rotation_timing | `normal` | Use normal input windows, or set `full_recovery` to wait for modeled action completion between inputs. |
 | seed | 42 | Nonnegative exact integer; trial i uses seed+i |
 | crit | random | `random` rolls critical hits for eligible damage. `fixed` disables those rolls. |
 | stop | time | `time` stops at duration or all-target defeat. `victory` stops at all-target defeat or when the rotation ends |
@@ -559,9 +560,11 @@ See the [three-cycle example](../examples/manual-break-cycles.nte).
 
 ## Time
 
-Use `delay(duration)` to model hesitation between button presses while keeping the next action's normal input window. The previous action can continue until the delayed press. For example, `mint attack; delay(20ms); mint attack; delay(20ms); mint attack;` starts the second and third attacks 20 ms and 40 ms later when the same transitions remain available. During the added time, hits can land, cooldowns can expire and combo state can change. A reached `delay()` requires a following player input. Multiple local delays before that input add together.
+Set `rotation_timing=full_recovery` in `options` to wait for ordinary modeled recovery before automatic follow-ups. Explicit `window=` parameters still choose their own windows. The next input uses ordinary admission against the state at the press, so a later press can change a combo or miss a state window. Omit the option for normal rotation timing.
 
-Add `input_delay=20ms` to `options` to delay every player input after the first, including each subsequent press in `attack:3` and an implicit swap. A local `delay(30ms)` adds another 30 ms to its next press. Both forms take an exact duration with `s`, `ms` or `us`. A value without a suffix uses seconds. Delay elapses on the absolute combat clock after the normal input boundary, including any required cinematic release.
+Use `delay(duration)` to model hesitation between button presses. The previous action can continue until the delayed press. For example, `mint attack; delay(20ms); mint attack; delay(20ms); mint attack;` starts the second and third attacks 20 ms and 40 ms later when the same transitions remain available. During the added time, hits can land, cooldowns can expire and combo state can change. A reached `delay()` requires a following player input. Multiple local delays before that input add together.
+
+Add `input_delay=20ms` to `options` to delay every player input after the first, including each subsequent press in `attack:3` and an implicit swap. A local `delay(30ms)` adds another 30 ms to its next press. Both forms take an exact duration with `s`, `ms` or `us`. A value without a suffix uses seconds. Delay elapses on the absolute combat clock after the selected input boundary, including any required cinematic release.
 
 Use `wait(duration)` for intentional idle time after ordinary action completion. A final `wait()` can extend a rotation so later effects have time to settle.
 

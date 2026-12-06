@@ -117,14 +117,18 @@ fn compile(
     limits: CompileLimits,
 ) -> Result<CompiledScript, Diagnostic> {
     let loc = &script.options[0].loc;
-    if config.options.input_delay_us != 0 {
-        let option = script
-            .options
-            .iter()
-            .find(|option| option.key == "input_delay");
+    if let Some(option) = script
+        .options
+        .iter()
+        .find(|option| match option.key.as_str() {
+            "input_delay" => config.options.input_delay_us != 0,
+            "rotation_timing" => !config.options.rotation_timing.is_normal(),
+            _ => false,
+        })
+    {
         return Err(failure(
-            "input_delay requires live source execution.".into(),
-            option.map_or(loc, |option| &option.value.loc),
+            format!("{} requires live source execution.", option.key),
+            &option.value.loc,
         ));
     }
     if limits.max_steps == 0

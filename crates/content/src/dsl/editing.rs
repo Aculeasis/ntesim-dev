@@ -3,16 +3,18 @@
 use super::{
     configuration::failure,
     number::{ExactNumber, canonical_decimal, input_decimal},
+    options::{RotationTiming, is_named_policy},
     validation::Diagnostic,
     *,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const ALLOWED: [&str; 7] = [
+const ALLOWED: [&str; 8] = [
     "iteration",
     "duration",
     "input_delay",
+    "rotation_timing",
     "seed",
     "crit",
     "start_fons",
@@ -32,7 +34,10 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     if !ALLOWED.contains(&name) {
         return Err(format!("Unsupported option '{name}'."));
     }
-    if name == "crit" || name == "stop" {
+    if name == "rotation_timing" {
+        RotationTiming::from_name(text)?;
+    }
+    if is_named_policy(name) {
         return Ok(Value::String(text.into()));
     }
     if (name == "start_fons" || name == "duration") && text.trim().is_empty() {
@@ -89,8 +94,12 @@ pub fn edit_options(
             return Err(fail(format!("Unsupported option '{name}'.")));
         }
         let authored = script.options.iter().find(|option| &option.key == name);
-        let reset_delay = name == "input_delay" && value.as_u64() == Some(0) && authored.is_some();
-        if !reset_delay && same_value(before_values.get(name), value) {
+        let reset = match name.as_str() {
+            "input_delay" => value.as_u64() == Some(0),
+            "rotation_timing" => value.as_str() == Some("normal"),
+            _ => false,
+        };
+        if !(reset && authored.is_some()) && same_value(before_values.get(name), value) {
             continue;
         }
         let replacement = if name == "input_delay" {
@@ -98,6 +107,10 @@ pub fn edit_options(
                 fail("Input delay requires a nonnegative microsecond count.".into())
             })?;
             (micros > 0).then(|| format!("{micros}us"))
+        } else if name == "rotation_timing" {
+            let policy = value.as_str().unwrap_or_default();
+            let timing = RotationTiming::from_name(policy).map_err(fail)?;
+            (!timing.is_normal()).then(|| policy.into())
         } else if value.is_null() && (name == "start_fons" || name == "duration") {
             None
         } else if let Some(number) = value.as_number() {
@@ -163,6 +176,7 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
         "iteration": options.trials,
         "duration": options.duration_specified.then_some(options.relative_duration_us as f64 / 1e6),
         "input_delay": options.input_delay_us,
+        "rotation_timing": options.rotation_timing,
         "seed": options.seed,
         "crit": options.crit,
         "start_fons": options.start_fons,

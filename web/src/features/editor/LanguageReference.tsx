@@ -20,7 +20,8 @@ export function LanguageReference() {
       <p>
         Time uses seconds by default and accepts s, ms and us. Use <code>delay(20ms)</code> for
         hesitation between button presses. Use <code>wait()</code> for an idle interval after the
-        action completes. <code>wait_until()</code> waits until an absolute time.
+        action completes. <code>wait_until()</code> waits until an absolute time. Set{' '}
+        <code>rotation_timing=full_recovery</code> in options to wait for recovery between inputs.
       </p>
       <p>
         Variables use let or const, conditions use if/else, and loops use repeat, while or for let.

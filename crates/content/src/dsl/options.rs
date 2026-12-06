@@ -24,6 +24,32 @@ pub enum CriticalPolicy {
 
 use crate::simulation::GameStopPolicy as StopPolicy;
 
+pub(super) fn is_named_policy(key: &str) -> bool {
+    matches!(key, "crit" | "stop" | "rotation_timing")
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RotationTiming {
+    #[default]
+    Normal,
+    FullRecovery,
+}
+
+impl RotationTiming {
+    pub(super) fn from_name(name: &str) -> Result<Self, String> {
+        match name {
+            "normal" => Ok(Self::Normal),
+            "full_recovery" => Ok(Self::FullRecovery),
+            _ => Err("rotation_timing must be normal or full_recovery.".into()),
+        }
+    }
+
+    pub(super) fn is_normal(&self) -> bool {
+        *self == Self::Normal
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CompiledOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -31,6 +57,8 @@ pub struct CompiledOptions {
     pub trials: u64,
     pub relative_duration_us: u64,
     pub input_delay_us: u64,
+    #[serde(default, skip_serializing_if = "RotationTiming::is_normal")]
+    pub rotation_timing: RotationTiming,
     pub seed: u64,
     pub crit: CriticalPolicy,
     pub start_fons: Option<u64>,
@@ -55,6 +83,7 @@ pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnosti
         trials: 1000,
         relative_duration_us: 0,
         input_delay_us: 0,
+        rotation_timing: RotationTiming::Normal,
         seed: 42,
         crit: CriticalPolicy::Random,
         start_fons: None,
@@ -163,7 +192,7 @@ fn apply_option(
 ) -> Result<(), Diagnostic> {
     let key = option.key.as_str();
     let fail = |message: String| error(message, &option.value.loc);
-    if key == "crit" || key == "stop" {
+    if is_named_policy(key) {
         let name = match &option.value.kind {
             ExpressionKind::Identifier(name) | ExpressionKind::StringLiteral(name) => name.as_str(),
             _ => return Err(fail(format!("{key} requires a named policy."))),
@@ -173,6 +202,9 @@ fn apply_option(
             ("crit", "random") => compiled.crit = CriticalPolicy::Random,
             ("stop", "time") => compiled.stop = StopPolicy::Time,
             ("stop", "victory") => compiled.stop = StopPolicy::Victory,
+            ("rotation_timing", name) => {
+                compiled.rotation_timing = RotationTiming::from_name(name).map_err(fail)?;
+            }
             ("crit", _) => return Err(fail("crit must be fixed or random.".into())),
             _ => return Err(fail("stop must be time or victory.".into())),
         }

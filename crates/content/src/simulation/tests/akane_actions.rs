@@ -13,17 +13,28 @@ fn hits(report: &Value) -> &Vec<Value> {
 }
 
 #[test]
-fn akane_plain_skill_into_burst_starts_at_anyskill_gate() {
-    let result = run_script(
-        "options duration=12 crit=fixed;
-         akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
-         target hp=100000000 def=0 resist%=0; active akane;
-         akane skill; akane burst;",
-    );
-    assert!(result.report.success, "{:?}", result.diagnostic);
-    assert_eq!(result.occurrences[1].started_us, 908_030);
-    assert_eq!(result.report.hit_receipts[0].time_us, 345_126);
-    super::assert_native_replay(&result);
+fn akane_plain_skill_into_burst_respects_rotation_timing() {
+    for (options, followup, expected_us) in [
+        ("", "akane burst;", 908_030),
+        ("rotation_timing=normal", "akane burst;", 908_030),
+        ("rotation_timing=full_recovery", "akane burst;", 1_498_994),
+        (
+            "rotation_timing=full_recovery input_delay=20ms",
+            "if .time>1 { delay(5ms); akane burst; }",
+            1_523_994,
+        ),
+    ] {
+        let result = run_script(&format!(
+            "options duration=12 crit=fixed {options};
+             akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+             target hp=100000000 def=0 resist%=0; active akane;
+             akane skill; {followup}"
+        ));
+        assert!(result.report.success, "{:?}", result.diagnostic);
+        assert_eq!(result.occurrences.last().unwrap().started_us, expected_us);
+        assert_eq!(result.report.hit_receipts[0].time_us, 345_126);
+        super::assert_native_replay(&result);
+    }
 }
 
 #[test]

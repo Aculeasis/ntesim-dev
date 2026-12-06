@@ -76,6 +76,7 @@ export interface CompiledOptions {
   trials: number;
   relative_duration_us: number;
   input_delay_us: number;
+  rotation_timing?: 'normal' | 'full_recovery';
   duration_specified: boolean;
   seed: number;
   crit: 'fixed' | 'random';

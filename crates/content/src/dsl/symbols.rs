@@ -13,7 +13,7 @@ pub(super) fn validate_symbols(script: &Script, diagnostics: &mut Vec<Diagnostic
         diagnostics,
     };
     for option in &script.options {
-        if !["crit", "stop"].contains(&option.key.as_str()) {
+        if !super::options::is_named_policy(&option.key) {
             validator.expression(&option.value, 0);
         }
     }

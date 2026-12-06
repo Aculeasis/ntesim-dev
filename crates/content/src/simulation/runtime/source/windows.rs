@@ -3,6 +3,7 @@ use super::{Trial, observation::Observation};
 use crate::dsl::{
     action_parameters::{boolean, stocks},
     live::{ConditionalFollowup, FollowupAction, Rotation},
+    options::RotationTiming,
 };
 use crate::simulation::{
     GameActionCommand, GameDashDirection, GameHoldInput, PlayerInput, SourceActionWindow,
@@ -78,6 +79,10 @@ impl Trial<'_> {
         window: Option<SourceActionWindow>,
         continuation: Continuation<'_, '_>,
     ) -> Result<(), String> {
+        let continuation = match self.program.config.options.rotation_timing {
+            RotationTiming::Normal => continuation,
+            RotationTiming::FullRecovery => Continuation::Recovery,
+        };
         let current_owner = self.program.config.actors[actor].name.as_str();
         let (following, guarded) = match &continuation {
             Continuation::Authored(rotation) if window.is_none() => {

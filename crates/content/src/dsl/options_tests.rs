@@ -11,6 +11,7 @@ fn options_compile_exact_expressions_and_documented_defaults() {
             trials: 1000,
             relative_duration_us: 300_000,
             input_delay_us: 0,
+            rotation_timing: RotationTiming::Normal,
             seed: 42,
             crit: CriticalPolicy::Random,
             start_fons: None,
@@ -20,7 +21,13 @@ fn options_compile_exact_expressions_and_documented_defaults() {
             duration_specified: true,
         }
     );
-    let script = parse_nte("options duration=100ms+3us input_delay=20.125ms iteration=max(1,2+3) seed=9007199254740991 crit=random start_fons=0 workers=64*2;").unwrap();
+    assert!(
+        serde_json::to_value(&options)
+            .unwrap()
+            .get("rotation_timing")
+            .is_none()
+    );
+    let script = parse_nte("options duration=100ms+3us input_delay=20.125ms rotation_timing=full_recovery iteration=max(1,2+3) seed=9007199254740991 crit=random start_fons=0 workers=64*2;").unwrap();
     let options = compile_options(&script).unwrap();
     assert_eq!(
         options,
@@ -28,6 +35,7 @@ fn options_compile_exact_expressions_and_documented_defaults() {
             trials: 5,
             relative_duration_us: 100_003,
             input_delay_us: 20_125,
+            rotation_timing: RotationTiming::FullRecovery,
             seed: 9_007_199_254_740_991,
             crit: CriticalPolicy::Random,
             start_fons: Some(0),
@@ -77,6 +85,8 @@ fn invalid_options_fail_without_coercion_rounding_or_silent_defaults() {
         "duration=1 workers=129",
         "duration=1 workers=false",
         "duration=1 input_delay=-1ms",
+        "duration=1 rotation_timing=fast",
+        "duration=1 rotation_timing=1",
         "duration=1 input_delay=0.1us",
         "duration=1 mode=unknown",
         "duration=1 mode=research",
