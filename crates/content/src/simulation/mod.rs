@@ -50,8 +50,6 @@ mod validation;
 pub(crate) mod vitals;
 
 pub use fraction::ExactFraction;
-pub use model::GameInitialResources;
-pub use model::GameStopPolicy;
 pub use model::{
     ActionMetadata, ActionMetadataOccurrence, GameActionAdmissionOrder, GameActionCommand,
     GameActorConfig, GameActorDamageEvent, GameActorDamageReceipt, GameActorHpCostEvent,
@@ -68,6 +66,7 @@ pub use model::{
     OrdinaryHitEnergyBasis, PlayerInput, PlayerInputReceipt, ResearchActionMetadata,
     ResearchCritPolicy, ResearchCritRollPolicy, ResearchFixedCritRate, StochasticCritPolicy,
 };
+pub use model::{GameActionTiming, GameInitialResources, GameStopPolicy};
 pub use model::{
     GameActorCombatTransitionEvent, GameActorCombatTransitionReceipt, GameActorInterruptEvent,
     GameActorInterruptReceipt, GameActorParryEvent, GameActorParryReceipt, GameActorTenacityEvent,

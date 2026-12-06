@@ -20,6 +20,13 @@ for its canonical request and executed export. Source injection uses that same
 boundary. Inputs still run native admission and can enqueue earlier-priority
 descendants; each causal closure settles before the next sequential input.
 
+The independent `action_timing` field defaults to `explicit` for native
+requests. Where an action accepts caller-supplied hit and recovery times,
+those times apply under either admission order. Live source and its exported
+request select `source` to apply the owner's modeled hit times, recovery and
+follow-up windows. For example, Zero's first Normal hits 216,710 microseconds
+after the press in this mode.
+
 Action-bound explicit parry assumptions retain `after_action {command_index}`
 in the canonical request. They derive owner/time from the supported parent and
 enter ProcCallback priority only after that input is admitted. Native replay

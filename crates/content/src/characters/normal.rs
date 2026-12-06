@@ -17,6 +17,21 @@ pub(crate) fn at_boundary(stage: usize, started: Option<u64>, now: u64) -> usize
     if continues_at(started, now) { stage } else { 0 }
 }
 
+pub(crate) fn queued_stage(
+    stage: usize,
+    recovery: Option<u64>,
+    gate: Option<u64>,
+    now: u64,
+) -> usize {
+    if recovery
+        .is_some_and(|end| now == end || (now < end && gate.is_some_and(|start| start <= now)))
+    {
+        stage
+    } else {
+        0
+    }
+}
+
 pub(crate) fn continues_at(started: Option<u64>, now: u64) -> bool {
     started == Some(now)
 }
@@ -53,7 +68,7 @@ impl RuntimeState {
             Self::Blackbird(s) => ordinary!(s),
             Self::Skia(s) => ordinary!(s),
             Self::Haniel(s) if s.clock.is_some() => {
-                at_boundary(s.normal_stage, s.normal_started_us, now)
+                super::haniel::clock::controls::normal_stage(s, now, true)
             }
             Self::Haniel(s) => ordinary!(s),
             Self::Fadia(s) if s.full_kit && s.lilith_until_us.is_some_and(|end| now < end) => {
@@ -63,7 +78,7 @@ impl RuntimeState {
             Self::Lacrimosa(s) => ordinary!(s),
             Self::Zankou(s) => ordinary!(s),
             Self::Hathor(s) if s.clock.is_some() => {
-                at_boundary(s.normal_stage, s.normal_started_us, now)
+                super::hathor::clock::controls::normal_stage(s, now, true)
             }
             Self::Hathor(s) => ordinary!(s),
             Self::Shinku(s) => ordinary!(s),

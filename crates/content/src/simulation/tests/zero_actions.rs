@@ -54,6 +54,44 @@ fn request() -> GameScenarioRequest {
 }
 
 #[test]
+fn zero_normal_contact_and_followup_are_independent_of_admission_order() {
+    let mut packet = serde_json::to_value(request()).unwrap();
+    assert!(packet.get("action_timing").is_none());
+    packet["actions"][0]["recovery_us"] = json!(900_000);
+    packet["actions"][0]["hit_delay_us"] = json!(100_000);
+    let mut second = packet["actions"][0].clone();
+    second["timestamp_us"] = json!(282_772);
+    packet["actions"].as_array_mut().unwrap().push(second);
+
+    for order in ["scheduled", "after_settled_events"] {
+        packet["action_admission_order"] = json!(order);
+        for timing in [None, Some("explicit"), Some("source")] {
+            let mut input = packet.clone();
+            if let Some(timing) = timing {
+                input["action_timing"] = json!(timing);
+            }
+            let req = serde_json::from_value(input).unwrap();
+            let report = run_game_scenario_report(&req, &Default::default()).unwrap();
+            if timing == Some("source") {
+                assert!(report.execution_completed, "{:?}", report.halt_diagnostic);
+                let contacts: Vec<_> = report.hit_receipts.iter().map(|hit| hit.time_us).collect();
+                assert_eq!(contacts, [216_710, 466_566, 731_519]);
+            } else {
+                assert_eq!(report.quality, ntesim_contracts::Quality::Incomplete);
+                assert_eq!(report.hit_receipts.len(), 1);
+                assert_eq!(report.hit_receipts[0].time_us, 100_000);
+                let rejected = report.rejected_action.unwrap();
+                assert_eq!(rejected.command_index, 1);
+                assert!(matches!(
+                    rejected.reason,
+                    GameAdmissionReason::Recovery { until_us: 900_000 }
+                ));
+            }
+        }
+    }
+}
+
+#[test]
 fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
     let result = PreparedSourceScenario::new(
         "options duration=12 crit=fixed;
@@ -67,6 +105,10 @@ fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
     .run(42)
     .unwrap();
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(
+        serde_json::to_value(&result.request).unwrap()["action_timing"],
+        "source"
+    );
     let starts: Vec<_> = result
         .occurrences
         .iter()

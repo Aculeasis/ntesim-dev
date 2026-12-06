@@ -278,6 +278,7 @@ export interface ScenarioRequest {
   start_fons?: number;
   seed: number;
   action_admission_order?: 'scheduled' | 'after_settled_events';
+  action_timing?: 'explicit' | 'source';
   active_actor_index: number;
   actors: Actor[];
   targets: Target[];

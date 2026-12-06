@@ -244,6 +244,11 @@ impl Trial<'_> {
         let Some(descriptor) = owner.projection.public_actions.get(action) else {
             return Ok(None);
         };
+        // A plunge can share the Melee ability ID with a grounded combo.
+        // Its landing input has no bound transition to the next ground section.
+        if action == "plunge" {
+            return Ok(Some(runtime.locked_until_us));
+        }
         let mut candidate = descriptor.command.clone();
         candidate.set_timestamp_us(self.execution.state.current_time_us);
         let Ok(command) = crate::registry::source_command(
@@ -255,11 +260,6 @@ impl Trial<'_> {
             return Ok(None);
         };
         let ability = match &command {
-            GameActionCommand::InvokeAbility {
-                damage_effect_id, ..
-            } if crate::characters::hotori::plunge::is_packet(damage_effect_id) => {
-                return Ok(Some(runtime.locked_until_us));
-            }
             GameActionCommand::InvokeAbility { ability_id, .. } => ability_id.as_str(),
             GameActionCommand::PlayerInput {
                 input: PlayerInput::Jump,

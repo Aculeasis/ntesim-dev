@@ -2,6 +2,8 @@
 
 The October player `Hathor_Melee_001..004` and `Hathor_AppearMelee` sections connect the next grounded input at 299995, 800440, 699989 and 1049915 µs or 300196 µs after entry. The existing hitlag projection applies. Normal5 names an Appear section, so its ordinary restart retains completion while that selector remains unresolved. Cyclone uses its existing Power and stage gates. Held and airborne branches retain their own predicates and output rules.
 
+The same window governs the live `.hathor.normal` query and a delayed press. The model treats the exported `EndLink.LinkValue` as an exclusive end at 1099139, 1415988, 1249114 and 1761019 µs respectively, or 1099186 µs after entry. Both ends advance on the owner's hitlag-adjusted clock. Ordinary recovery retains its queued continuation, and a later idle press restarts the chain.
+
 Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
 
 Native identity: `character:1025`.

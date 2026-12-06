@@ -2,6 +2,8 @@
 
 The October player `Haniel_melee_001..004` and `Haniel_Appear_Melee` sections connect the next Normal at 305512, 601404, 416374 and 613063 µs or 416667 µs after entry. Apply reached pause. Terminal restart uses completion, and the earlier Normal gates affect caster admission only. Cannon and autonomous Hootie deliveries retain their existing lifetimes. This evidence leaves the native timing of externally interrupted cannon charge unresolved.
 
+The model uses the same section window for the live `.haniel.normal` query and the actual press. The exported `EndLink.LinkValue` closes the four windows at 894491, 620063, 1116806 and 699438 µs, and the entry window at 894491 µs. The model treats that end as exclusive. For Normal2 a delayed press can still select Normal3 at 620062 µs. At 620063 µs admission rejects the press on recovery grounds. The next opportunity is the ordinary 722267 µs boundary. These coordinates assume rate-one playback.
+
 Native character `1020`. Shareable scripts select `haniel.full_kit_v1`,
 which includes the ordinary action clock, charged Cannon, secondary actions
 and both passive effects. [Example rotations](../../../../examples/haniel-continuing-energy.nte)
@@ -65,8 +67,8 @@ A connected Ace Sweep, QTE or Cannon leg adds 0.297 s, 0.210 s or 0.020 s
 respectively to caster recovery, once per packet. Burst and QTE lock
 switching for 4.037446 s and 1.112165 s respectively.
 
-- Exactly queued Basic inputs advance the five-stage chain and loop after
-  stage five. Idle, another action or field exit resets it. An admitted
+- A Basic input inside its modeled section window or at ordinary recovery
+  advances the five-stage chain. It loops after stage five. Idle, another action or field exit resets it. An admitted
   interrupt or cancel removes unissued contacts and notifies. A launched
   Cannon ricochet can finish after a switch.
 - Skill cooldown starts 0.684620 s into the cast and lasts 20 s, or 16 s

@@ -15,6 +15,35 @@ fn run(source: &str) -> SourceScenarioReport {
 }
 
 #[test]
+fn adjacent_plunge_waits_for_recovery_instead_of_the_next_grounded_section() {
+    for (owner, normal_gate, recovery) in [
+        ("adler", 298_851, 1_080_578),
+        ("aurelia", 524_831, 1_006_006),
+    ] {
+        let opening = format!(
+            "options duration=5 crit=fixed;
+            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active {owner}; {owner} attack;"
+        );
+        let normal = run(&format!("{opening} {owner} attack;"));
+        assert_eq!(normal.occurrences[1].started_us, normal_gate, "{owner}");
+        let plunge = run(&format!(
+            "{opening} {owner} plunge[airtime=0.25s,height_bonus%=0.5];"
+        ));
+        assert_eq!(plunge.occurrences[1].started_us, recovery, "{owner}");
+        super::assert_native_replay(&plunge);
+        let mut early = plunge.request;
+        early.actions[1].set_timestamp_us(normal_gate);
+        early.input_time_contexts.clear();
+        let replay =
+            crate::simulation::run_game_scenario_report(&early, &Default::default()).unwrap();
+        let rejected = serde_json::to_value(replay.rejected_action).unwrap();
+        assert_eq!(rejected["reason"]["kind"], "recovery", "{owner}");
+        assert_eq!(rejected["reason"]["until_us"], recovery, "{owner}");
+    }
+}
+
+#[test]
 fn source_remaining_plunges_preserve_owner_airtime_contacts_and_aoe_across_cycles() {
     for (owner, delay) in [
         ("adler", 650_169),

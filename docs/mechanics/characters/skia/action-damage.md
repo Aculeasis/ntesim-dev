@@ -2,6 +2,8 @@
 
 The October player `Skia_Melee_001..004` sections bind consecutive Normals at 299696, 665497, 846395 and 867857 µs. Stage five and other inputs retain existing completion. The visible Appear section needs a verified join to normal versus shadow entry. Skill shadow and Ultimate packet timing retain their separate existing dispatch rules.
 
+The public Normal currently has an 800000 µs fallback recovery. It ends stages three and four before their JumpSection candidates, so the simulator actually permits the next Normal at 800000 µs in both cases. This part of the chain still depends on the fallback.
+
 `character:1008` uses live ATK and Lakshana damage. Ultimate Energy and Esper Cycle are the shared gauges. Fang Thrust locks, Tailed and Gnaw are combat state.
 
 ## Packets and resources

@@ -208,6 +208,7 @@ pub(crate) fn scenario_request(config: &CompiledConfiguration) -> GameScenarioRe
         absolute_limit_us: crate::execution::ExecutionLimits::default().max_horizon_us,
         schema_version: 1,
         action_admission_order: Default::default(),
+        action_timing: Default::default(),
         source_exhausted: false,
         source_halt: None,
         input_time_contexts: Vec::new(),

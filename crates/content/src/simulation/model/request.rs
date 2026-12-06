@@ -438,6 +438,9 @@ pub struct GameScenarioRequest {
         skip_serializing_if = "GameActionAdmissionOrder::is_scheduled"
     )]
     pub action_admission_order: GameActionAdmissionOrder,
+    /// Live scripts and their replays opt into owner-authored action timing.
+    #[serde(default, skip_serializing_if = "GameActionTiming::is_explicit")]
+    pub action_timing: GameActionTiming,
     /// Executed source reached its end; autonomous effects may outlive a time boundary.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub source_exhausted: bool,
@@ -519,7 +522,7 @@ impl GameStopPolicy {
 
 impl GameScenarioRequest {
     pub(crate) fn uses_source_timing(&self) -> bool {
-        self.action_admission_order == GameActionAdmissionOrder::AfterSettledEvents
+        self.action_timing == GameActionTiming::Source
     }
 
     pub(crate) fn aim_target(&self, command_index: usize) -> usize {
@@ -538,6 +541,20 @@ pub enum GameActionAdmissionOrder {
 impl GameActionAdmissionOrder {
     fn is_scheduled(&self) -> bool {
         *self == Self::Scheduled
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum GameActionTiming {
+    #[default]
+    Explicit,
+    Source,
+}
+
+impl GameActionTiming {
+    fn is_explicit(&self) -> bool {
+        *self == Self::Explicit
     }
 }
 

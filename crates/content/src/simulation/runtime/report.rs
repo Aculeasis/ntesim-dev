@@ -12,6 +12,7 @@ pub(super) fn source_quality(
     use ntesim_contracts::{HypothesisId, Quality};
     if request.action_admission_order
         != crate::simulation::GameActionAdmissionOrder::AfterSettledEvents
+        || !request.uses_source_timing()
     {
         return Quality::Incomplete;
     }

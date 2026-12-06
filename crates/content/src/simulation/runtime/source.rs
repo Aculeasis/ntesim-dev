@@ -155,6 +155,7 @@ impl PreparedSourceScenario {
         }
         request.action_admission_order =
             crate::simulation::GameActionAdmissionOrder::AfterSettledEvents;
+        request.action_timing = crate::simulation::GameActionTiming::Source;
         let required_actions = actions::declare_assumptions(&config, &mut request)?;
         {
             #[cfg(feature = "performance-diagnostics")]

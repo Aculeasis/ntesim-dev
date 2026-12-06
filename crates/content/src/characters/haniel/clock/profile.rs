@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn select(
     ctx: &mut CastContext<'_>,
     charged: bool,
-    continued: bool,
+    stage: usize,
 ) -> Result<Plan, String> {
     let secondary = if super::super::secondary::accepted(ctx.request) {
         super::super::secondary::select(ctx)?
@@ -16,10 +16,6 @@ pub(super) fn select(
         match ctx.ability_id {
             "GA_Haniel_Melee" => {
                 let state = ctx.actor.character.haniel_mut()?;
-                if !continued {
-                    state.normal_stage = 0;
-                }
-                let stage = state.normal_stage;
                 if charged && stage != 0 {
                     return Err(
                     "Haniel Cannon charge requires Normal1/entry rather than a queued later stage"

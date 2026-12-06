@@ -45,7 +45,7 @@ pub(crate) struct GameSimulatorState {
     pub(crate) receipt_model_assumptions: BTreeMap<String, String>,
     pub(crate) execution_model_assumptions: BTreeMap<String, String>,
     pub(crate) current_time_us: u64,
-    pub(in crate::simulation) action_admission_order: crate::simulation::GameActionAdmissionOrder,
+    action_timing: crate::simulation::GameActionTiming,
     pub(crate) mode_clock: ntesim_core::kernel::timing::RuntimeModeClock,
     pub(crate) cinematic_casts: BTreeMap<usize, crate::simulation::pause::CinematicCast>,
     pub(crate) replay_clocks: BTreeMap<
@@ -210,7 +210,7 @@ impl GameSimulatorState {
     ) -> Result<u64, crate::simulation::rejection::AdmissionFailure> {
         // A caller-timed packet can have no live animation. Live source and its
         // replays still wait for cinematic release after ordinary recovery ends.
-        if self.action_admission_order == crate::simulation::GameActionAdmissionOrder::Scheduled
+        if self.action_timing == crate::simulation::GameActionTiming::Explicit
             && actor.locked_until_us <= self.current_time_us
         {
             return Ok(recovery_us);
@@ -659,7 +659,7 @@ impl GameSimulatorState {
                 .map(crate::simulation::CombatStaminaReport::new),
             execution_model_assumptions: BTreeMap::new(),
             current_time_us: 0,
-            action_admission_order: request.action_admission_order,
+            action_timing: request.action_timing,
             mode_clock: Default::default(),
             cinematic_casts: Default::default(),
             replay_clocks: Default::default(),

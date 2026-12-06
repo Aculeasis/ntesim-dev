@@ -358,26 +358,27 @@ pub(super) fn admit_ability(
         state.current_time_us,
     )?;
 
-    let recovery_override = crate::registry::held_recovery_override(
-        request,
-        &state.actors[cmd.actor_idx],
-        &cmd.ability_id,
-        request.hold_inputs.get(&command_index).copied(),
-        state.current_time_us,
-    )?
-    .or(
-        if crate::characters::hotori::plunge::is_packet(&cmd.damage_effect_id) {
-            None
-        } else {
-            crate::registry::recovery_lock_override(
-                request,
-                config,
-                &state.actors[cmd.actor_idx],
-                &cmd.ability_id,
-                state.current_time_us,
-            )?
-        },
-    );
+    let actor = &state.actors[cmd.actor_idx];
+    let recovery_override = if crate::characters::hotori::plunge::is_packet(&cmd.damage_effect_id)
+        || (request.uses_source_timing() && request.plunge_inputs.contains_key(&command_index))
+    {
+        None
+    } else {
+        crate::registry::held_recovery_override(
+            request,
+            actor,
+            &cmd.ability_id,
+            request.hold_inputs.get(&command_index).copied(),
+            state.current_time_us,
+        )?
+        .or(crate::registry::recovery_lock_override(
+            request,
+            config,
+            actor,
+            &cmd.ability_id,
+            state.current_time_us,
+        )?)
+    };
     let timepiece_cost = state.actors[cmd.actor_idx]
         .timepiece()
         .map(|_| crate::characters::hotori::timepiece::ability_cost(&cmd.ability_id));

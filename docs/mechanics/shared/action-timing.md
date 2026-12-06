@@ -6,6 +6,8 @@ Consecutive authored actions use the owner's transition for the next input. This
 
 Bind a playable ability and section to its montage, notify and input condition. Record the source version, offset, clock and eligibility. Use separate values for contact, input buffering, transition, switch lock and cinematic release. The simulated deadline can be stored in exact microseconds even when its client binding is provisional. Treat video timings as approximate observations and include contact pause only where the model has already reached its cause.
 
+A grounded Normal transition requires the corresponding next ground section. An authored plunge can share that Normal's ability ID and still has its own landing input. Its press uses ordinary recovery until an owner-specific transition into plunge is established.
+
 
 Responsibility: native admission-to-hit/recovery/cancel timing and progress/pause policy for reached processes.
 

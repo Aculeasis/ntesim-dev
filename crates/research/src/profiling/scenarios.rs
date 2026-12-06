@@ -272,6 +272,7 @@ pub fn build_pilot_scenario(
         schema_version: 1,
         stop: Default::default(),
         action_admission_order: Default::default(),
+        action_timing: Default::default(),
         source_exhausted: false,
         source_halt: None,
         input_time_contexts: Vec::new(),

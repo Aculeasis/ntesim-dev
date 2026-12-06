@@ -1,17 +1,58 @@
 //! Source cancel gates and committed paid player controls.
 use super::*;
+
+// JumpSection's frame threshold and exclusive notify end, in montage microseconds.
+fn normal_gate(state: &super::super::skill::State, now: u64) -> Option<u64> {
+    let action = state.clock.as_ref()?.active.as_ref()?;
+    let (open, close) = match action.kind {
+        Kind::Normal(stage) => *[
+            (305_512, 894_491),
+            (601_404, 620_063),
+            (416_374, 1_116_806),
+            (613_063, 699_438),
+        ]
+        .get(stage)?,
+        Kind::Entry => (416_667, 894_491),
+        _ => return None,
+    };
+    let start = action.start.checked_add(action.pause)?;
+    if now >= start.checked_add(close)? {
+        return None;
+    }
+    start.checked_add(open)
+}
+
+pub(crate) fn normal_stage(
+    state: &super::super::skill::State,
+    now: u64,
+    source_timing: bool,
+) -> usize {
+    let gate = if source_timing {
+        normal_gate(state, now)
+    } else {
+        None
+    };
+    crate::characters::normal::queued_stage(state.normal_stage, state.normal_started_us, gate, now)
+}
+
 pub(crate) fn recovery(
     req: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
     now: u64,
 ) -> Option<(u64, crate::HypothesisId)> {
-    if !super::super::secondary::accepted(req) {
-        return None;
-    }
     let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
         return None;
     };
+    if input == "GA_Haniel_Melee"
+        && req.uses_source_timing()
+        && let Some(gate) = normal_gate(state, now)
+    {
+        return Some((gate, MODEL));
+    }
+    if !super::super::secondary::accepted(req) {
+        return None;
+    }
     let Some(action) = state.clock.as_ref()?.active.as_ref() else {
         return (input == "jump").then_some((now, super::super::secondary::MODEL));
     };
@@ -34,13 +75,6 @@ pub(crate) fn recovery(
         }
     };
     let gate = match (action.kind, input) {
-        (Kind::Normal(stage), "GA_Haniel_Melee") if req.uses_source_timing() => {
-            [305_512, 601_404, 416_374, 613_063]
-                .get(stage)
-                .copied()
-                .unwrap_or(normal_recovery)
-        }
-        (Kind::Entry, "GA_Haniel_Melee") if req.uses_source_timing() => 416_667,
         (Kind::Normal(stage), "jump") => [208125, 522308, 439603, 758749, 831093][stage],
         (Kind::Entry, "jump") => 208_125,
         (Kind::Skill, "jump") => 1_229_058,

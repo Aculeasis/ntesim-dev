@@ -38,6 +38,65 @@ fn source_next_normal_tracks_two_continuing_chains_for_every_released_owner() {
 }
 
 #[test]
+fn guarded_and_delayed_normals_continue_the_same_open_section() {
+    for (owner, packet) in [
+        ("haniel", "GE_Player_Haniel_Melee2_Damage"),
+        ("hathor", "GE_Player_Hathor_Melee2_Damage"),
+    ] {
+        let opening = format!(
+            "options duration=5 crit=fixed;
+            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active {owner}; {owner} attack;"
+        );
+        let tap = run(&format!("{opening} {owner} attack;"));
+        let gate = tap.occurrences[1].started_us;
+        for (next, offset) in [
+            (format!("if .{owner}.normal==2 {{{owner} attack;}}"), 0),
+            (format!("delay(1us); {owner} attack;"), 1),
+        ] {
+            let result = run(&format!("{opening} {next}"));
+            assert!(
+                result.report.execution_completed,
+                "{owner}: {:?}",
+                result.diagnostic
+            );
+            assert_eq!(result.request.actions.len(), 2, "{owner}: {next}");
+            assert_eq!(
+                result.request.actions[1].timestamp_us(),
+                gate + offset,
+                "{owner}: {next}"
+            );
+            assert!(
+                result
+                    .report
+                    .hit_receipts
+                    .iter()
+                    .any(|hit| { hit.command_index == Some(1) && hit.damage_effect_id == packet }),
+                "{owner}: {next}"
+            );
+            super::assert_native_replay(&result);
+        }
+    }
+}
+
+#[test]
+fn haniel_second_section_closes_before_ordinary_recovery() {
+    let opening = "options duration=5 crit=fixed;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active haniel; haniel attack:2;";
+    let inside = run(&format!("{opening} delay(18658us); haniel attack;"));
+    assert!(inside.report.execution_completed, "{:?}", inside.diagnostic);
+    assert_eq!(inside.request.actions[2].timestamp_us(), 305_512 + 620_062);
+    assert!(inside.report.hit_receipts.iter().any(|hit| {
+        hit.command_index == Some(2) && hit.damage_effect_id == "GE_Player_Haniel_Melee3_Damage"
+    }));
+    let closed = run(&format!("{opening} delay(18659us); haniel attack;"));
+    let rejected = serde_json::to_value(&closed.report.rejected_action).unwrap();
+    assert_eq!(rejected["reason"]["until_us"], 305_512 + 722_267);
+    super::assert_native_replay(&closed);
+}
+
+#[test]
 fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
     let result = run("options duration=8 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

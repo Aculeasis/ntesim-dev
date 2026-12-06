@@ -227,19 +227,13 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.record_hypothesis(super::secondary::MODEL)?;
     }
     let charged = super::cannon::input(ctx)?;
-    let continued = crate::characters::normal::continues_at(
-        ctx.actor.character.haniel_mut()?.normal_started_us,
+    let stage = controls::normal_stage(
+        ctx.actor.character.haniel_mut()?,
         ctx.time_us,
-    ) || ctx
-        .actor
-        .character
-        .haniel_mut()?
-        .normal_started_us
-        .is_some()
-        && controls::recovery(ctx.request, ctx.actor, "GA_Haniel_Melee", ctx.time_us)
-            .is_some_and(|(deadline, _)| deadline == ctx.time_us);
+        ctx.request.uses_source_timing(),
+    );
     stop(ctx.actor, ctx.queue, ctx.time_us)?;
-    let (kind, hits, recovery, landing) = profile::select(ctx, charged, continued)?;
+    let (kind, hits, recovery, landing) = profile::select(ctx, charged, stage)?;
     let start = ctx
         .time_us
         .checked_add(landing)
