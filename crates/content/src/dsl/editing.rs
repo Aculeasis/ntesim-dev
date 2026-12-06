@@ -2,16 +2,17 @@
 
 use super::{
     configuration::failure,
-    number::{canonical_decimal, input_decimal},
+    number::{ExactNumber, canonical_decimal, input_decimal},
     validation::Diagnostic,
     *,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const ALLOWED: [&str; 6] = [
+const ALLOWED: [&str; 7] = [
     "iteration",
     "duration",
+    "input_delay",
     "seed",
     "crit",
     "start_fons",
@@ -40,6 +41,12 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     let number = input_decimal(text)?;
     if name == "duration" {
         Ok(json!(number.to_microseconds()? as f64 / 1e6))
+    } else if name == "input_delay" {
+        Ok(json!(
+            number
+                .multiply(&ExactNumber::from(1_000))?
+                .to_safe_integer()?
+        ))
     } else {
         Ok(json!(number.to_safe_integer()?))
     }
@@ -81,10 +88,17 @@ pub fn edit_options(
         if !ALLOWED.contains(&name.as_str()) {
             return Err(fail(format!("Unsupported option '{name}'.")));
         }
-        if same_value(before_values.get(name), value) {
+        let authored = script.options.iter().find(|option| &option.key == name);
+        let reset_delay = name == "input_delay" && value.as_u64() == Some(0) && authored.is_some();
+        if !reset_delay && same_value(before_values.get(name), value) {
             continue;
         }
-        let replacement = if value.is_null() && (name == "start_fons" || name == "duration") {
+        let replacement = if name == "input_delay" {
+            let micros = value.as_u64().ok_or_else(|| {
+                fail("Input delay requires a nonnegative microsecond count.".into())
+            })?;
+            (micros > 0).then(|| format!("{micros}us"))
+        } else if value.is_null() && (name == "start_fons" || name == "duration") {
             None
         } else if let Some(number) = value.as_number() {
             Some(canonical_decimal(&number.to_string()).map_err(fail)?)
@@ -96,7 +110,7 @@ pub fn edit_options(
         } else {
             return Err(fail(format!("Invalid option value for {name}.")));
         };
-        if let Some(option) = script.options.iter().find(|option| &option.key == name) {
+        if let Some(option) = authored {
             let start = if replacement.is_some() {
                 option.value_range.offset
             } else {
@@ -148,6 +162,7 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
     json!({
         "iteration": options.trials,
         "duration": options.duration_specified.then_some(options.relative_duration_us as f64 / 1e6),
+        "input_delay": options.input_delay_us,
         "seed": options.seed,
         "crit": options.crit,
         "start_fons": options.start_fons,

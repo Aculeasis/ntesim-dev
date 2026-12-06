@@ -596,6 +596,8 @@ impl PreparedSourceScenario {
             incoming_locations,
             replay_actions: Vec::new(),
             occurrences: Vec::new(),
+            pending_delay_us: 0,
+            has_player_input: false,
             diagnostic: None,
             failure_code: DiagnosticCode::Evaluation,
         };
@@ -660,6 +662,8 @@ struct Trial<'a> {
     locations: Vec<SourceLocation>,
     incoming_locations: Vec<SourceLocation>,
     occurrences: Vec<SourceOccurrence>,
+    pending_delay_us: u64,
+    has_player_input: bool,
     diagnostic: Option<Diagnostic>,
     failure_code: DiagnosticCode,
 }
@@ -716,6 +720,7 @@ impl Trial<'_> {
                     Input::Wait(_) => SourceOccurrenceKind::Wait,
                     Input::WaitUntil(_) => SourceOccurrenceKind::WaitUntil,
                     Input::WaitForEnergy(_) => SourceOccurrenceKind::WaitForEnergy,
+                    Input::Delay(_) => SourceOccurrenceKind::Delay,
                 },
                 started_us: self.execution.state.current_time_us,
                 completed_us: None,
@@ -762,6 +767,13 @@ impl Trial<'_> {
                 action,
                 params,
             } => self.action(actor, action, params, occurrence.loc, rotation),
+            Input::Delay(duration_us) => {
+                self.pending_delay_us = self
+                    .pending_delay_us
+                    .checked_add(*duration_us)
+                    .ok_or("Input delay exceeds the supported time range.")?;
+                Ok(())
+            }
             Input::Wait(value) | Input::WaitUntil(value) => {
                 let time = value.number()?.to_microseconds()?;
                 let now = self.execution.state.current_time_us;

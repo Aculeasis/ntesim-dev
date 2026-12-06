@@ -6,6 +6,7 @@ const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talen
 fn native_compilation_retains_live_source_without_running_or_unrolling_loops() {
     for rotation in [
         "while .time<10 {mint attack; wait_for_energy(1);}",
+        "mint attack; delay(20.125ms); mint attack;",
         "while 1 {}",
     ] {
         let source = format!("{PREFIX}{rotation}");
@@ -37,6 +38,9 @@ fn closed_invalid_waits_and_counts_keep_valid_party_and_exact_expression_ranges(
         "wait(-1);",
         "wait();",
         "wait_for_energy(1/2);",
+        "delay(-1ms);",
+        "delay(0.1us);",
+        "delay();",
         "repeat (1-0.0000000000000000001) {}",
         "for i in 0..(3/2) {}",
         "for i in -9007199254740992..0 {}",

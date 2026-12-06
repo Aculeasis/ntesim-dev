@@ -103,6 +103,7 @@ impl Symbols<'_> {
                     "wait",
                     "wait_until",
                     "wait_for_energy",
+                    "delay",
                 ]
                 .contains(&callee.as_str())
                 {

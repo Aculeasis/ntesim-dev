@@ -377,6 +377,12 @@ impl<'a> RotationCompiler<'a> {
     }
 
     fn expression_statement(&mut self, expression: &Expression) -> Result<(), Diagnostic> {
+        if matches!(&expression.kind, ExpressionKind::Call { callee, .. } if callee == "delay") {
+            return Err(failure(
+                "delay() requires live source execution.".into(),
+                &expression.loc,
+            ));
+        }
         if let ExpressionKind::Call { callee, args } = &expression.kind
             && ["wait", "wait_until", "wait_for_energy"].contains(&callee.as_str())
         {

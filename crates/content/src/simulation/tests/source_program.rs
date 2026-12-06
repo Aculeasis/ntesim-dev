@@ -5,14 +5,151 @@ use crate::simulation::{PreparedSourceScenario, SourceOccurrenceKind, SourceScen
 const PREFIX: &str = "options duration=20 iteration=1 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
 
 fn run(rotation: &str) -> SourceScenarioReport {
+    run_script(&format!("{PREFIX}{rotation}"))
+}
+
+fn run_script(source: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(
-        &format!("{PREFIX}{rotation}"),
+        source,
         CompileLimits::default(),
         &ExecutionLimits::default(),
     )
     .unwrap()
     .run(42)
     .unwrap()
+}
+
+#[test]
+fn source_input_delay_offsets_each_press_without_losing_followup_timing() {
+    fn times(result: &SourceScenarioReport) -> Vec<u64> {
+        assert!(
+            result.report.success && result.report.execution_completed,
+            "{:?}",
+            result.diagnostic
+        );
+        super::assert_native_replay(result);
+        result
+            .request
+            .actions
+            .iter()
+            .map(|command| command.timestamp_us())
+            .collect()
+    }
+
+    let baseline = times(&run("mint attack:3;"));
+    let shifted = vec![baseline[0], baseline[1] + 20_000, baseline[2] + 40_000];
+    for rotation in [
+        "mint attack; delay(20ms); mint attack; delay(20000us); mint attack;",
+        "repeat 2 {mint attack; delay(0.02s);} mint attack;",
+        "mint attack; delay(20ms); if .time<2 {mint attack;} else {mint skill;} delay(20ms); mint attack;",
+        "mint attack; if .time<2 {delay(20ms); mint attack;} delay(20ms); mint attack;",
+        "mint attack; if .time<2 {delay(20ms);} mint attack; delay(20ms); mint attack;",
+    ] {
+        assert_eq!(times(&run(rotation)), shifted, "{rotation}");
+    }
+    let configured = PREFIX.replace("duration=20", "duration=20 input_delay=20ms");
+    for rotation in [
+        "mint attack; mint attack; mint attack;",
+        "mint attack, attack, attack;",
+        "mint attack:3;",
+    ] {
+        assert_eq!(
+            times(&run_script(&format!("{configured}{rotation}"))),
+            shifted
+        );
+    }
+    let stacked = run_script(&format!(
+        "{configured} mint attack; delay(15ms); delay(15ms); mint attack:2;"
+    ));
+    assert_eq!(
+        times(&stacked),
+        [baseline[0], baseline[1] + 50_000, baseline[2] + 70_000]
+    );
+    let explicit_zero = PREFIX.replace("duration=20", "duration=20 input_delay=0ms");
+    super::assert_same_combat(
+        &run("mint attack:3;").report,
+        &run_script(&format!("{explicit_zero} mint attack:3;")).report,
+    );
+
+    let switch = PREFIX.replace(
+        "target hp",
+        "zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp",
+    );
+    let baseline = times(&run_script(&format!("{switch} mint attack; zero attack;")));
+    let configured = switch.replace("duration=20", "duration=20 input_delay=20ms");
+    let switched = run_script(&format!(
+        "{configured} mint attack; delay(5ms); zero attack;"
+    ));
+    assert_eq!(
+        times(&switched),
+        [baseline[0], baseline[1] + 25_000, baseline[2] + 45_000]
+    );
+}
+
+#[test]
+fn source_delayed_press_uses_settled_state_and_stops_before_admission() {
+    let prefix = PREFIX.replace("start_energy=0", "start_energy=0 start_hp=1000");
+    let source = prefix.replace(
+        "active mint",
+        "incoming mint at=6.18 damage=100; active mint",
+    );
+    let result = run_script(&format!(
+        "{source} mint skill; wait_until(6.175); if .mint.hp==1000 {{delay(20ms); mint skill;}} else {{mint attack;}}
+        if .mint.hp!=900 {{let assertion_failure=1/0;}}"
+    ));
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    let Some(crate::simulation::GameActionCommand::InvokeAbility {
+        timestamp_us,
+        ability_id,
+        ..
+    }) = result.request.actions.last()
+    else {
+        panic!("expected the previously selected Skill");
+    };
+    assert_eq!(
+        (*timestamp_us, ability_id.as_str()),
+        (6_195_000, "GA_Mint019_Skill")
+    );
+    super::assert_native_replay(&result);
+
+    let horizon = PREFIX.replace("duration=20", "duration=10ms");
+    let result = run_script(&format!("{horizon} delay(20ms); mint attack;"));
+    assert!(result.report.success && result.report.execution_completed);
+    assert_eq!(result.report.absolute_elapsed_us, 10_000);
+    assert!(result.request.actions.is_empty());
+    assert_eq!(
+        result.report.input_time.intervals[0].cause,
+        crate::simulation::GameTimeCause::InputDelay
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_delay_requires_a_following_input_and_wait_keeps_its_idle_tail() {
+    for suffix in ["", "wait(1);", "let x=.time; mint attack;"] {
+        let result = run(&format!("mint attack; delay(20ms); {suffix}"));
+        assert!(!result.report.execution_completed, "{suffix}");
+        let diagnostic = result.diagnostic.as_ref().unwrap();
+        assert_eq!(diagnostic.loc, result.occurrences[1].loc);
+        assert!(
+            diagnostic
+                .message
+                .contains("requires a following player input")
+        );
+        super::assert_native_replay(&result);
+    }
+    let prefix = PREFIX.replace("duration=20", "stop=victory");
+    let baseline = run_script(&format!("{prefix} mint attack;"));
+    let waited = run_script(&format!("{prefix} mint attack; wait(2s);"));
+    assert_eq!(
+        waited.report.absolute_elapsed_us,
+        baseline.report.absolute_elapsed_us + 2_000_000
+    );
+    super::assert_native_replay(&waited);
 }
 
 #[test]

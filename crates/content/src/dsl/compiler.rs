@@ -117,6 +117,16 @@ fn compile(
     limits: CompileLimits,
 ) -> Result<CompiledScript, Diagnostic> {
     let loc = &script.options[0].loc;
+    if config.options.input_delay_us != 0 {
+        let option = script
+            .options
+            .iter()
+            .find(|option| option.key == "input_delay");
+        return Err(failure(
+            "input_delay requires live source execution.".into(),
+            option.map_or(loc, |option| &option.value.loc),
+        ));
+    }
     if limits.max_steps == 0
         || limits.max_steps > 1_000_000
         || limits.max_actions == 0

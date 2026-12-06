@@ -9,6 +9,7 @@ pub enum GameTimeCause {
     AuthoredWait,
     WaitUntil,
     EnergyGate,
+    InputDelay,
     ScriptExhaustion,
     Idle,
 }
@@ -26,6 +27,7 @@ pub enum GameTimeContextKind {
     Wait { command_index: usize },
     WaitUntil { command_index: usize },
     Energy { required: u64 },
+    InputDelay,
 }
 
 /// Resolved source continuation boundaries retained by native replay. These
@@ -61,6 +63,7 @@ impl GameTimeContext {
                 return Err("Invalid or overlapping source input-time context.".into());
             }
             match context.context {
+                GameTimeContextKind::InputDelay => {}
                 GameTimeContextKind::Energy { required } => {
                     if required > request.actors[context.actor_index].energy_capacity {
                         return Err("Input-time energy threshold exceeds actor capacity.".into());

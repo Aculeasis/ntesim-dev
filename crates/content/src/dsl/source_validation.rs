@@ -254,7 +254,7 @@ fn validate_block<'a>(
             }
             StatementKind::Expression(expression) => {
                 if let ExpressionKind::Call { callee, args } = &expression.kind
-                    && ["wait", "wait_until", "wait_for_energy"].contains(&callee.as_str())
+                    && ["delay", "wait", "wait_until", "wait_for_energy"].contains(&callee.as_str())
                 {
                     if args.len() != 1 {
                         return Err(super::configuration::failure(

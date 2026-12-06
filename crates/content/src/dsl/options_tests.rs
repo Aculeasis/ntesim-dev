@@ -10,6 +10,7 @@ fn options_compile_exact_expressions_and_documented_defaults() {
         CompiledOptions {
             trials: 1000,
             relative_duration_us: 300_000,
+            input_delay_us: 0,
             seed: 42,
             crit: CriticalPolicy::Random,
             start_fons: None,
@@ -19,13 +20,14 @@ fn options_compile_exact_expressions_and_documented_defaults() {
             duration_specified: true,
         }
     );
-    let script = parse_nte("options duration=100ms+3us iteration=max(1,2+3) seed=9007199254740991 crit=random start_fons=0 workers=64*2;").unwrap();
+    let script = parse_nte("options duration=100ms+3us input_delay=20.125ms iteration=max(1,2+3) seed=9007199254740991 crit=random start_fons=0 workers=64*2;").unwrap();
     let options = compile_options(&script).unwrap();
     assert_eq!(
         options,
         CompiledOptions {
             trials: 5,
             relative_duration_us: 100_003,
+            input_delay_us: 20_125,
             seed: 9_007_199_254_740_991,
             crit: CriticalPolicy::Random,
             start_fons: Some(0),
@@ -41,6 +43,19 @@ fn options_compile_exact_expressions_and_documented_defaults() {
     );
     let script = parse_nte("options duration=1 workers=0;").unwrap();
     assert_eq!(compile_options(&script).unwrap().workers, Some(0));
+    for (duration, expected_us) in [
+        ("0ms", 0),
+        ("0.02s", 20_000),
+        ("20ms", 20_000),
+        ("20000us", 20_000),
+        ("0.02", 20_000),
+    ] {
+        let script = parse_nte(&format!("options duration=1 input_delay={duration};")).unwrap();
+        assert_eq!(
+            compile_options(&script).unwrap().input_delay_us,
+            expected_us
+        );
+    }
 }
 
 #[test]
@@ -61,6 +76,8 @@ fn invalid_options_fail_without_coercion_rounding_or_silent_defaults() {
         "duration=1 workers=1.5",
         "duration=1 workers=129",
         "duration=1 workers=false",
+        "duration=1 input_delay=-1ms",
+        "duration=1 input_delay=0.1us",
         "duration=1 mode=unknown",
         "duration=1 mode=research",
         "duration=1 mode=strict",

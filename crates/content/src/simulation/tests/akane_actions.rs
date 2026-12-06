@@ -181,6 +181,35 @@ fn akane_stage_two_jump_waits_for_cinematic_release() {
 }
 
 #[test]
+fn akane_delayed_jump_starts_after_cinematic_release() {
+    let source = "options duration=30 iteration=1 crit=fixed;
+        akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;
+        target hp=100000000 def=0 resist%=0; active akane;
+        akane burst; wait(5); akane burst; akane jump;";
+    let baseline = run_script(source);
+    let delayed =
+        run_script(&source.replace("burst; akane jump;", "burst; delay(20ms); akane jump;"));
+    for result in [&baseline, &delayed] {
+        assert!(
+            result.report.success && result.report.execution_completed,
+            "{:?}",
+            result.diagnostic
+        );
+        super::assert_native_replay(result);
+    }
+    let jump = |result: &SourceScenarioReport| {
+        result
+            .report
+            .trace
+            .iter()
+            .find(|event| event.event_kind == "jump")
+            .unwrap()
+            .time_us
+    };
+    assert_eq!(jump(&delayed), jump(&baseline) + 20_000);
+}
+
+#[test]
 fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
     let res = run_script(
         "options duration=15 iteration=1 crit=random;\n\

@@ -18,11 +18,14 @@ export function LanguageReference() {
         ranged/melee form. attack and burst follow that form.
       </p>
       <p>
-        Time uses seconds; s, ms and us suffixes are accepted. wait adds an interval; wait_until
-        waits until an absolute time. Variables use let or const; conditions use if/else; loops use
-        repeat, while or for let. Use <code>for i in 0..6</code> for counters 0 through 5 and{' '}
-        <code>for i in 1..=6</code> for 1 through 6. Numeric built-ins include min, max, clamp, abs,
-        floor and ceil.
+        Time uses seconds by default and accepts s, ms and us. Use <code>delay(20ms)</code> for
+        hesitation between button presses. Use <code>wait()</code> for an idle interval after the
+        action completes. <code>wait_until()</code> waits until an absolute time.
+      </p>
+      <p>
+        Variables use let or const, conditions use if/else, and loops use repeat, while or for let.
+        Use <code>for i in 0..6</code> for counters 0 through 5 and <code>for i in 1..=6</code> for
+        1 through 6. Numeric built-ins include min, max, clamp, abs, floor and ceil.
       </p>
       <p>
         Use the lowercase catalog identifier for each character, weapon and cartridge. Repeated add

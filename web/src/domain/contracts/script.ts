@@ -75,6 +75,7 @@ export interface PartyInspection {
 export interface CompiledOptions {
   trials: number;
   relative_duration_us: number;
+  input_delay_us: number;
   duration_specified: boolean;
   seed: number;
   crit: 'fixed' | 'random';

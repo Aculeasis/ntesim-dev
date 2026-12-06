@@ -274,7 +274,13 @@ impl PreparedExecution {
         let context = context.filter(|context| context.start_us <= now);
         let runtime = &self.state.actors[actor_index];
         let recovery = crate::characters::source_choices::completion_deadline(runtime, now);
-        if recovery > now {
+        if let Some(context) =
+            context.filter(|context| context.context == GameTimeContextKind::InputDelay)
+        {
+            interval.cause = GameTimeCause::InputDelay;
+            interval.actor_index = context.actor_index;
+            interval.source = Some(context.source.clone());
+        } else if recovery > now {
             interval.cause = action_cause(request, self.active_input);
             interval.command_index = self.active_input;
             interval.end_us = interval.end_us.min(recovery);
@@ -308,6 +314,9 @@ impl PreparedExecution {
                         available: self.state.actors[context.actor_index]
                             .combat_energy_whole(now)?,
                     });
+                }
+                GameTimeContextKind::InputDelay => {
+                    unreachable!("input delay takes precedence over recovery")
                 }
             }
         } else if let Some(wait) = &self.pending_energy_wait {

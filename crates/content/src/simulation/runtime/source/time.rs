@@ -3,6 +3,55 @@ use crate::dsl::SourceLocation;
 use crate::simulation::{GameTimeContext, GameTimeContextKind, GameTimeSource};
 
 impl Trial<'_> {
+    pub(super) fn advance_input_delay(&mut self, loc: &SourceLocation) -> Result<bool, String> {
+        let local = std::mem::take(&mut self.pending_delay_us);
+        let scenario = if self.has_player_input {
+            self.program.config.options.input_delay_us
+        } else {
+            0
+        };
+        self.has_player_input = true;
+        let duration = local
+            .checked_add(scenario)
+            .ok_or("Input delay exceeds the supported time range.")?;
+        if duration == 0 {
+            return Ok(true);
+        }
+        let deadline = self
+            .execution
+            .state
+            .current_time_us
+            .checked_add(duration)
+            .ok_or("Input delay exceeds the supported time range.")?;
+        let context = self.begin_time_context(GameTimeContextKind::InputDelay, loc);
+        let result = self.settle_input_delay(deadline);
+        self.end_time_context(context);
+        result
+    }
+
+    fn settle_input_delay(&mut self, deadline: u64) -> Result<bool, String> {
+        self.advance(deadline)?;
+        while self.execution.success
+            && self.execution.execution_completed
+            && !self.victory()
+            && !self.time_completed()
+        {
+            let now = self.execution.state.current_time_us;
+            let release =
+                crate::simulation::pause::player_input_deadline(&self.execution.state, now)?;
+            if release <= now {
+                return Ok(true);
+            }
+            let next = self
+                .execution
+                .queue
+                .peek()
+                .map_or(release, |event| event.time_us.max(now).min(release));
+            self.advance(next)?;
+        }
+        Ok(false)
+    }
+
     pub(super) fn begin_time_context(
         &mut self,
         context: GameTimeContextKind,

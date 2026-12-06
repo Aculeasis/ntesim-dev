@@ -6,6 +6,8 @@ fn numeric_form_inputs_preserve_exact_integer_and_microsecond_boundaries() {
     for (name, input, expected) in [
         ("duration", "1e-6", json!(0.000001)),
         ("duration", ".5", json!(0.5)),
+        ("input_delay", "20.125", json!(20_125)),
+        ("input_delay", "0", json!(0)),
         ("iteration", "1e3", json!(1000)),
         ("seed", "9007199254740991", json!(9_007_199_254_740_991u64)),
         ("start_fons", " ", json!(null)),
@@ -14,6 +16,8 @@ fn numeric_form_inputs_preserve_exact_integer_and_microsecond_boundaries() {
     }
     for (name, input) in [
         ("duration", "0.0000001"),
+        ("input_delay", "0.0001"),
+        ("input_delay", "-1"),
         ("seed", "1.00000000000000001"),
         ("seed", "-1"),
         ("iteration", ""),
@@ -55,6 +59,35 @@ fn edited_microsecond_options_stay_decimal_source_literals() {
     let edited = edit_options(source, &changes).unwrap();
     assert!(edited.contains("seed=1000"));
     assert!(parse_nte(&edited).is_ok());
+}
+
+#[test]
+fn settings_input_delay_is_exact_and_zero_omits_or_removes_it() {
+    let source = include_str!("../../../../presets/studio/s1.nte");
+    let clear = serde_json::from_value(json!({"input_delay": 0})).unwrap();
+    assert_eq!(edit_options(source, &clear).unwrap(), source);
+    let set = serde_json::from_value(json!({"input_delay": 20_125})).unwrap();
+    let edited = edit_options(source, &set).unwrap();
+    assert_eq!(
+        edited,
+        source.replace("seed=42;", "seed=42 input_delay=20125us;")
+    );
+    assert_eq!(
+        super::inspection::prepare(&edited)
+            .unwrap()
+            .1
+            .options
+            .input_delay_us,
+        20_125
+    );
+    for edited in [edited.clone(), edited.replace("20125us", "0ms")] {
+        assert_eq!(
+            edit_options(&edited, &clear).unwrap(),
+            source.replace("seed=42;", "seed=42 ;")
+        );
+    }
+    let invalid = serde_json::from_value(json!({"input_delay": 1.25, "seed": 7})).unwrap();
+    assert!(edit_options(source, &invalid).is_err());
 }
 
 #[test]

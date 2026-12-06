@@ -210,6 +210,13 @@ impl Trial<'_> {
         let descriptor = descriptors
             .get(action)
             .ok_or_else(|| format!("Unsupported {action} model for {actor}."))?;
+        if !self.advance_input_delay(loc)? {
+            return Ok(());
+        }
+        self.occurrences
+            .last_mut()
+            .expect("current occurrence")
+            .started_us = self.execution.state.current_time_us;
         if actor_index != self.execution.state.active_actor_index {
             let switch = descriptors
                 .get("swap")
@@ -242,6 +249,9 @@ impl Trial<'_> {
                 return Ok(());
             }
             if action == "swap" {
+                return Ok(());
+            }
+            if !self.advance_input_delay(loc)? {
                 return Ok(());
             }
         }

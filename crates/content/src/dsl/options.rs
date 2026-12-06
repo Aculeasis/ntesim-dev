@@ -30,6 +30,7 @@ pub struct CompiledOptions {
     pub combat_stamina: Option<crate::simulation::CombatStaminaProfile>,
     pub trials: u64,
     pub relative_duration_us: u64,
+    pub input_delay_us: u64,
     pub seed: u64,
     pub crit: CriticalPolicy,
     pub start_fons: Option<u64>,
@@ -53,6 +54,7 @@ pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnosti
         combat_stamina: None,
         trials: 1000,
         relative_duration_us: 0,
+        input_delay_us: 0,
         seed: 42,
         crit: CriticalPolicy::Random,
         start_fons: None,
@@ -176,14 +178,23 @@ fn apply_option(
         }
         return Ok(());
     }
-    if !["iteration", "duration", "seed", "start_fons", "workers"].contains(&key) {
+    if ![
+        "iteration",
+        "duration",
+        "input_delay",
+        "seed",
+        "start_fons",
+        "workers",
+    ]
+    .contains(&key)
+    {
         return Err(error(format!("Unsupported option '{key}'."), &option.loc));
     }
     let value = evaluator
         .evaluate(&option.value, &EmptyContext)
         .map_err(Diagnostic::from)?;
     let number = value.number().map_err(fail)?;
-    let integer = if key == "duration" {
+    let integer = if matches!(key, "duration" | "input_delay") {
         number.to_microseconds()
     } else {
         number.to_safe_integer()
@@ -198,6 +209,7 @@ fn apply_option(
             compiled.relative_duration_us = integer;
             compiled.duration_specified = true;
         }
+        "input_delay" => compiled.input_delay_us = integer,
         "seed" => compiled.seed = integer,
         "start_fons" => compiled.start_fons = Some(integer),
         "workers" if integer <= 128 => compiled.workers = Some(integer as u8),

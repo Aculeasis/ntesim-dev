@@ -13,6 +13,7 @@ export interface SourceOccurrence {
     | 'target_gauge'
     | 'wait'
     | 'wait_until'
+    | 'delay'
     | 'wait_for_energy';
   started_us: number;
   completed_us: number | null;

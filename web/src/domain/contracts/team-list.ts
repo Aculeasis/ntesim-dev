@@ -5,12 +5,14 @@ export type TeamActor = Pick<
   ActorInspection,
   'character_id' | 'awakening' | 'level' | 'weapon' | 'set'
 >;
+// Saved calculations retain the options reported by the engine that ran them.
+type TeamOptions = Omit<CompiledOptions, 'input_delay_us'> & { input_delay_us?: number };
 export interface TeamEntry {
   id: string;
   label: string;
   source_sha256: string;
   actors: TeamActor[];
-  options: CompiledOptions | null;
+  options: TeamOptions | null;
   targets: Target[];
   quality: string;
   dps: { status: 'ready'; mean: number } | { status: 'unavailable'; reason: string };

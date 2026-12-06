@@ -28,6 +28,7 @@ pub enum Input<'a> {
     Wait(Value),
     WaitUntil(Value),
     WaitForEnergy(Value),
+    Delay(u64),
 }
 
 #[derive(Debug, PartialEq)]
@@ -88,6 +89,7 @@ pub struct Rotation<'a> {
     evaluator: Evaluator,
     max_inputs: usize,
     inputs: usize,
+    pending_delay: Option<&'a SourceLocation>,
 }
 
 impl<'a> Rotation<'a> {
@@ -117,6 +119,7 @@ impl<'a> Rotation<'a> {
             evaluator: Evaluator::new(max_steps),
             max_inputs,
             inputs: 0,
+            pending_delay: None,
         }
     }
 
@@ -146,7 +149,9 @@ impl<'a> Rotation<'a> {
                     }
                     continue;
                 }
-                Frame::Statements(statements) => statements.first(),
+                Frame::Statements(statements) => {
+                    statements.iter().find(|stmt| !is_delay_statement(stmt))
+                }
                 Frame::LeaveScope => {
                     depth -= 1;
                     continue;
@@ -162,7 +167,7 @@ impl<'a> Rotation<'a> {
                     if body.is_empty() {
                         continue;
                     }
-                    body.first()
+                    body.iter().find(|stmt| !is_delay_statement(stmt))
                 }
                 Frame::Loop { .. } => return None,
             };
@@ -358,6 +363,16 @@ impl<'a> Rotation<'a> {
     ) -> Result<Option<Input<'a>>, EvaluationError> {
         let loc = &statement.loc;
         self.evaluator.tick(loc)?;
+        if matches!(
+            statement.kind,
+            StatementKind::Set { .. }
+                | StatementKind::Variable { .. }
+                | StatementKind::Assignment { .. }
+        ) || (matches!(statement.kind, StatementKind::Expression(_))
+            && !is_delay_statement(statement))
+        {
+            self.require_delay_input()?;
+        }
         match &statement.kind {
             StatementKind::Set { destination, value } => {
                 return Ok(Some(Input::Set {
@@ -382,7 +397,7 @@ impl<'a> Rotation<'a> {
             }
             StatementKind::Expression(expr) => {
                 if let ExpressionKind::Call { callee, args } = &expr.kind
-                    && ["wait", "wait_until", "wait_for_energy"].contains(&callee.as_str())
+                    && ["delay", "wait", "wait_until", "wait_for_energy"].contains(&callee.as_str())
                 {
                     if args.len() != 1 {
                         return Err(Self::error(
@@ -394,6 +409,14 @@ impl<'a> Rotation<'a> {
                     return Ok(Some(match callee.as_str() {
                         "wait" => Input::Wait(value),
                         "wait_until" => Input::WaitUntil(value),
+                        "delay" => {
+                            let duration_us = value
+                                .number()
+                                .and_then(ExactNumber::to_microseconds)
+                                .map_err(|message| Self::error(message, &args[0].loc))?;
+                            self.pending_delay.get_or_insert(loc);
+                            Input::Delay(duration_us)
+                        }
                         _ => Input::WaitForEnergy(value),
                     }));
                 }
@@ -456,6 +479,16 @@ impl<'a> Rotation<'a> {
         Ok(None)
     }
 
+    fn require_delay_input(&self) -> Result<(), EvaluationError> {
+        if let Some(loc) = self.pending_delay {
+            return Err(Self::error(
+                "delay() requires a following player input.",
+                loc,
+            ));
+        }
+        Ok(())
+    }
+
     /// Samples only fields actually reached by exact, short-circuit evaluation.
     /// Work is bounded even for empty loops and arbitrarily many zero-time waits.
     pub fn next(
@@ -506,6 +539,7 @@ impl<'a> Rotation<'a> {
                 }
                 Frame::Action(actor, action, count) => {
                     self.evaluator.tick(&action.loc)?;
+                    self.pending_delay = None;
                     if count > 1 {
                         self.frames.push(Frame::Action(actor, action, count - 1));
                     }
@@ -541,7 +575,7 @@ impl<'a> Rotation<'a> {
                 return Err(EvaluationError {
                     code: validation::DiagnosticCode::ActionLimit,
                     message: format!(
-                        "Script input budget exhausted: limit {} inputs (actions and waits).",
+                        "Script input budget exhausted: limit {} inputs (actions, waits and delays).",
                         self.max_inputs
                     ),
                     loc: loc.clone(),
@@ -551,8 +585,14 @@ impl<'a> Rotation<'a> {
             self.inputs += 1;
             return Ok(Some(Occurrence { index, loc, input }));
         }
+        self.require_delay_input()?;
         Ok(None)
     }
+}
+
+fn is_delay_statement(statement: &Statement) -> bool {
+    matches!(&statement.kind, StatementKind::Expression(expression)
+        if matches!(&expression.kind, ExpressionKind::Call { callee, .. } if callee == "delay"))
 }
 
 #[cfg(test)]

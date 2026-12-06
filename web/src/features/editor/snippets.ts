@@ -17,6 +17,7 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
     ['Silent Garden Arc (Camellia Society)', 'baicang arc;'],
     ['Lacrimosa forms', 'lacrimosa special, attack:5, special, attack:5;'],
     ['wait', 'wait(0.5);'],
+    ['delay', 'delay(20ms);'],
     ['Set Cycle energy', 'set mint.res.cycle = 100;'],
     ['repeat', 'repeat 2 {\n  mint attack:5;\n  wait(0.5);\n}'],
     ['for range', 'for i in 0..6 {\n  mint attack;\n  wait(0.5 + i * 0.1);\n}'],

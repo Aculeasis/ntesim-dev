@@ -140,6 +140,7 @@ pub enum SourceOccurrenceKind {
     Wait,
     WaitUntil,
     WaitForEnergy,
+    Delay,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

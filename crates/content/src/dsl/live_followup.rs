@@ -154,6 +154,9 @@ impl<'a> Preview<'a> {
                     return self.scan(*tail);
                 };
                 let rest = Cursor::Statements(rest, depth, tail);
+                if is_delay_statement(statement) {
+                    return self.scan(rest);
+                }
                 match &statement.kind {
                     StatementKind::ActionList { actor, actions } => {
                         Some(self.action(actor, actions.first()?, depth))
@@ -212,16 +215,19 @@ impl<'a> Preview<'a> {
 }
 
 fn starts_with_input(body: &[Statement]) -> bool {
-    match body.first().map(|statement| &statement.kind) {
-        Some(StatementKind::ActionList { .. }) => true,
-        Some(StatementKind::If {
+    let Some(statement) = body.first() else {
+        return false;
+    };
+    match &statement.kind {
+        StatementKind::ActionList { .. } => true,
+        StatementKind::If {
             then_branch,
             else_branch,
             ..
-        }) => {
+        } => {
             starts_with_input(then_branch) || else_branch.as_deref().is_some_and(starts_with_input)
         }
-        Some(StatementKind::While { body, .. }) => starts_with_input(body),
-        _ => false,
+        StatementKind::While { body, .. } => starts_with_input(body),
+        _ => is_delay_statement(statement),
     }
 }
