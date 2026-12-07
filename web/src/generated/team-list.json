@@ -60,7 +60,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -142,7 +141,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -229,7 +227,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -306,7 +303,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -383,7 +379,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -455,7 +450,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -532,7 +526,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -619,7 +612,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -696,7 +688,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -773,7 +764,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -850,7 +840,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -937,7 +926,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1019,7 +1007,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1101,7 +1088,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1178,7 +1164,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1255,7 +1240,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1337,7 +1321,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1409,7 +1392,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1481,7 +1463,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1558,7 +1539,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1630,7 +1610,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1712,7 +1691,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1789,7 +1767,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1866,7 +1843,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },
@@ -1938,7 +1914,6 @@
         "input_delay_us": 0,
         "relative_duration_us": 120000000,
         "seed": 42,
-        "start_fons": 250000,
         "stop": "time",
         "trials": 1000
       },

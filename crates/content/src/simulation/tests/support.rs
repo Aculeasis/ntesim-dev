@@ -277,7 +277,6 @@ pub(crate) fn sample_s1_request() -> GameScenarioRequest {
         source_halt: None,
         input_time_contexts: Vec::new(),
         content_id: "ntesim-current".into(),
-        start_fons: None,
         combat_stamina: None,
         model_assumptions: BTreeMap::from([(
             crate::simulation::metadata::NORMAL_PHYSICAL_HYPOTHESIS_ID
@@ -523,7 +522,6 @@ pub(super) fn gear_zone_modifiers_for_element(
         packet_group_id: None,
         command_index: 0,
         config: &req.actors[0],
-        start_fons: None,
         ability_id: "GA_Test",
         action_metadata: &action_metadata,
         target: &state.targets[target_index],

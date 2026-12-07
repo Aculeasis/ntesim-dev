@@ -791,7 +791,6 @@ pub struct DamageContext<'a> {
     pub(crate) packet_group_id: Option<&'a str>,
     pub(crate) command_index: usize,
     pub(crate) config: &'a GameActorConfig,
-    pub(crate) start_fons: Option<u64>,
     pub(crate) ability_id: &'a str,
     pub(crate) action_metadata: &'a crate::simulation::metadata::ActionMetadata,
     pub(crate) target: &'a TargetRuntime,

@@ -17,6 +17,7 @@ fn studio_request(set_count: u32) -> crate::build::studio_projection::Request {
         weapon_id: None,
         weapon_level: None,
         weapon_max_level: None,
+        weapon_fons: None,
         refinement: 1,
         set_id: Some(SET_ID.into()),
         set_count,

@@ -11,7 +11,6 @@ fn numeric_form_inputs_preserve_exact_integer_and_microsecond_boundaries() {
         ("swap_delay", "60.375", json!(60_375)),
         ("iteration", "1e3", json!(1000)),
         ("seed", "9007199254740991", json!(9_007_199_254_740_991u64)),
-        ("start_fons", " ", json!(null)),
     ] {
         assert_eq!(parse_option_input(name, input).unwrap(), expected);
     }
@@ -36,22 +35,14 @@ fn option_edits_preserve_comments_crlf_rotation_and_unicode_ranges() {
         "# 😀\r\n{}",
         include_str!("../../../../presets/studio/s1.nte").replace('\n', "\r\n")
     );
-    let changes =
-        serde_json::from_value(json!({"duration":21.000001,"iteration":7,"start_fons":0})).unwrap();
+    let changes = serde_json::from_value(json!({"duration":21.000001,"iteration":7})).unwrap();
     let edited = edit_options(&source, &changes).unwrap();
     assert_eq!(
         edited,
         source
             .replace("iteration=1000", "iteration=7")
             .replace("duration=20", "duration=21.000001")
-            .replace("seed=42;", "seed=42 start_fons=0;")
     );
-    let removed = edit_options(
-        &edited,
-        &serde_json::from_value(json!({"start_fons":null})).unwrap(),
-    )
-    .unwrap();
-    assert!(!removed.contains("start_fons="));
 }
 
 #[test]
@@ -106,10 +97,9 @@ fn settings_edit_live_and_invalid_rotation_drafts_without_execution() {
     let prefix = "# 😀\r\noptions duration=(10+10) seed=1+1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; active mint;";
     for rotation in ["while 1 {}", "wait(-1);", "while .time<10 {mint attack;}"] {
         let source = format!("{prefix}\r\n{rotation}");
-        let changes =
-            serde_json::from_value(json!({"duration":20,"seed":3,"start_fons":0})).unwrap();
+        let changes = serde_json::from_value(json!({"duration":20,"seed":3})).unwrap();
         let edited = edit_options(&source, &changes).unwrap();
-        assert_eq!(edited, source.replace("seed=1+1", "seed=3 start_fons=0"));
+        assert_eq!(edited, source.replace("seed=1+1", "seed=3"));
         let changes = serde_json::from_value(json!({"duration":null,"stop":"victory"})).unwrap();
         let victory = edit_options(&edited, &changes).unwrap();
         assert!(victory.contains("stop=victory"));

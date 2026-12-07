@@ -21,8 +21,9 @@ fn projection_actor() -> GameActorConfig {
     .unwrap()
 }
 
-fn mamen_proc() -> GearProcConfig {
+fn mamen_proc(fons: Option<u64>) -> GearProcConfig {
     GearProcConfig::MamenFons {
+        fons,
         cosmos_bonus_per_stack: Ratio {
             numerator: 1,
             denominator: 40,
@@ -74,7 +75,7 @@ fn mamen_projection_binds_five_refinements_with_independent_oracles() {
             "Increases Cosmos DMG by <lv>{1}</> for every <lv>{0}</> Fons the wearer holds, up to <lv>10</> stacks."
         );
         assert!(report.get("fons_input").is_some());
-        assert!(report["compiled_proc"].get("fons_held").is_none());
+        assert!(report["compiled_proc"].get("fons").is_none());
         let proc: GearProcConfig = serde_json::from_value(report["compiled_proc"].clone()).unwrap();
         assert!(matches!(proc, GearProcConfig::MamenFons { .. }));
         assert_eq!(actor.gear_procs.len(), 1);
@@ -82,11 +83,11 @@ fn mamen_projection_binds_five_refinements_with_independent_oracles() {
 }
 
 #[test]
-fn mamen_projection_does_not_create_a_weapon_local_fons_balance() {
+fn mamen_projection_preserves_authored_weapon_fons() {
     let tables = projection_tables();
     let mut actor = projection_actor();
     actor.weapon_tier = 3;
-    actor.gear_procs = vec![mamen_proc()];
+    actor.gear_procs = vec![mamen_proc(Some(0))];
     let report =
         crate::weapons::mamen::projection::project(&tables, 1, "ntesim-current", &mut actor, &[0])
             .unwrap();
@@ -96,8 +97,8 @@ fn mamen_projection_does_not_create_a_weapon_local_fons_balance() {
     );
     assert_eq!(report["compiled_proc"]["fons_per_stack"], 100_000);
     assert_eq!(report["compiled_proc"]["max_stacks"], 10);
-    assert!(report["compiled_proc"].get("fons_held").is_none());
-    assert!(report["replaced_proc"].get("fons_held").is_none());
+    assert_eq!(report["compiled_proc"]["fons"], 0);
+    assert_eq!(report["replaced_proc"]["fons"], 0);
 }
 
 #[test]
@@ -131,8 +132,12 @@ fn mamen_validate_config_accepts_legal_proc_and_rejects_bad_inputs() {
     let limits = ExecutionLimits::default();
     let mut actor = research_request().actors[0].clone();
     actor.weapon_id = "weapon:fork_mamen".into();
-    actor.gear_procs = vec![mamen_proc()];
-    crate::gear::validate_config(&actor, 0, 40_000_000, &limits).unwrap();
+    actor.gear_procs = vec![mamen_proc(Some(crate::MAX_SAFE_INTEGER + 1))];
+    assert!(
+        crate::gear::validate_config(&actor, 0, 40_000_000, &limits)
+            .unwrap_err()
+            .contains("safe integer")
+    );
 
     actor.weapon_id = "weapon:fork_Kite".into();
     assert!(
@@ -142,10 +147,10 @@ fn mamen_validate_config_accepts_legal_proc_and_rejects_bad_inputs() {
     );
 
     actor.weapon_id = "weapon:fork_mamen".into();
-    actor.gear_procs = vec![mamen_proc()];
+    actor.gear_procs = vec![mamen_proc(Some(250_000))];
     crate::gear::validate_config(&actor, 0, 40_000_000, &limits).unwrap();
 
-    let mut zero_step = mamen_proc();
+    let mut zero_step = mamen_proc(Some(250_000));
     if let GearProcConfig::MamenFons { fons_per_stack, .. } = &mut zero_step {
         *fons_per_stack = 0;
     }
@@ -156,7 +161,7 @@ fn mamen_validate_config_accepts_legal_proc_and_rejects_bad_inputs() {
             .contains("positive fons_per_stack")
     );
 
-    let mut zero_cap = mamen_proc();
+    let mut zero_cap = mamen_proc(Some(250_000));
     if let GearProcConfig::MamenFons { max_stacks, .. } = &mut zero_cap {
         *max_stacks = 0;
     }
@@ -167,7 +172,7 @@ fn mamen_validate_config_accepts_legal_proc_and_rejects_bad_inputs() {
             .contains("positive max_stacks")
     );
 
-    let mut zero_bonus = mamen_proc();
+    let mut zero_bonus = mamen_proc(Some(250_000));
     if let GearProcConfig::MamenFons {
         cosmos_bonus_per_stack,
         ..
@@ -188,10 +193,9 @@ fn mamen_validate_config_accepts_legal_proc_and_rejects_bad_inputs() {
 
 fn cosmos_fixture() -> GameScenarioRequest {
     let mut req = research_request();
-    req.start_fons = Some(250_000);
     req.stochastic_crit = None;
     req.actors[0].weapon_id = "weapon:fork_mamen".into();
-    req.actors[0].gear_procs = vec![mamen_proc()];
+    req.actors[0].gear_procs = vec![mamen_proc(Some(250_000))];
     req.actors[0].static_stats.damage_bonus = Ratio {
         numerator: 1,
         denominator: 10,
@@ -204,11 +208,10 @@ fn cosmos_fixture() -> GameScenarioRequest {
 }
 
 #[test]
-fn mamen_uses_party_fons_for_wearer_only_across_a_real_cosmos_party_rotation() {
+fn mamen_each_wearer_uses_its_own_fons_across_a_real_cosmos_party_rotation() {
     let mut req = super::chiz_actions::request();
-    req.start_fons = Some(250_000);
     req.actors[0].weapon_id = "weapon:fork_mamen".into();
-    req.actors[0].gear_procs = vec![mamen_proc()];
+    req.actors[0].gear_procs = vec![mamen_proc(Some(250_000))];
     req.actors[0].static_stats.damage_bonus = Ratio {
         numerator: 1,
         denominator: 10,
@@ -218,8 +221,7 @@ fn mamen_uses_party_fons_for_wearer_only_across_a_real_cosmos_party_rotation() {
     let mut edgar = req.actors[0].clone();
     edgar.slot = 1;
     edgar.character_id = "character:1021".into();
-    edgar.weapon_id.clear();
-    edgar.gear_procs.clear();
+    edgar.gear_procs = vec![mamen_proc(Some(400_000))];
     req.actors.push(edgar);
     req.relative_duration_us = 6_000_000;
     req.actions.extend([
@@ -262,11 +264,12 @@ fn mamen_uses_party_fons_for_wearer_only_across_a_real_cosmos_party_rotation() {
     ]);
 
     let mut baseline = req.clone();
-    baseline.actors[0].gear_procs.clear();
+    for actor in &mut baseline.actors {
+        actor.gear_procs.clear();
+    }
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let bare_report = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true, "{report}");
-    assert_eq!(req.start_fons, Some(250_000));
 
     let cosmos_hits = |report: &Value, actor_index| {
         report["hit_receipts"]
@@ -299,16 +302,16 @@ fn mamen_uses_party_fons_for_wearer_only_across_a_real_cosmos_party_rotation() {
     let edgar_hits = cosmos_hits(&report, 1);
     let edgar_baseline_hits = cosmos_hits(&bare_report, 1);
     assert_eq!(edgar_hits.len(), 7);
-    assert_eq!(
-        edgar_hits
-            .iter()
-            .map(|hit| hit["non_crit_damage"].clone())
-            .collect::<Vec<_>>(),
-        edgar_baseline_hits
-            .iter()
-            .map(|hit| hit["non_crit_damage"].clone())
-            .collect::<Vec<_>>()
-    );
+    // Edgar's four stacks add 1/10 on top of the original 1/10 damage bonus.
+    for (boosted, bare) in edgar_hits.iter().zip(&edgar_baseline_hits) {
+        let boosted: ExactFraction =
+            serde_json::from_value(boosted["non_crit_damage"].clone()).unwrap();
+        let bare: ExactFraction = serde_json::from_value(bare["non_crit_damage"].clone()).unwrap();
+        assert_eq!(
+            boosted.numerator * bare.denominator * 11,
+            bare.numerator * boosted.denominator * 12
+        );
+    }
     assert!(has_assumption_id(
         &report["resolved_model_assumption_ids"],
         "weapons.contemplative_cat_v1"
@@ -366,7 +369,7 @@ fn mamen_stacks_cap_at_ten_and_floor_at_the_fons_threshold() {
     // 1000000 -> min(10, 10) = 10 stacks -> bonus 10/40 = 1/4 -> M = 27/20 -> D = 675.
     // 9999999 -> min(10, 99) = 10 stacks -> 675 (cap holds far past the threshold).
     let mut req = cosmos_fixture();
-    for (start_fons, expected_cosmos) in [
+    for (fons, expected_cosmos) in [
         (0, 550),
         (99_999u64, 550u64),
         (100_000, 563),
@@ -374,15 +377,15 @@ fn mamen_stacks_cap_at_ten_and_floor_at_the_fons_threshold() {
         (1_000_000, 675),
         (9_999_999, 675),
     ] {
-        req.start_fons = Some(start_fons);
+        req.actors[0].gear_procs = vec![mamen_proc(Some(fons))];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         let hits = rounded(&report);
-        assert_eq!(hits[1], expected_cosmos, "start_fons {start_fons}");
+        assert_eq!(hits[1], expected_cosmos, "fons {fons}");
         assert!(
             hits.iter()
                 .enumerate()
                 .all(|(i, hit)| i == 1 || *hit == 550),
-            "start_fons {start_fons}"
+            "fons {fons}"
         );
     }
 }
@@ -392,6 +395,7 @@ fn mamen_tier_five_per_stack_bonus_applies_exactly() {
     // Hand-derived: 200000 Fons -> 2 stacks x 9/200 = 18/200 = 9/100;
     // M_bonus = 1 + 1/10 + 9/100 = 119/100; D = 500 x 119/100 = 595 exact.
     let mut req = cosmos_fixture();
+    req.actors[0].gear_procs = vec![mamen_proc(Some(200_000))];
     if let GearProcConfig::MamenFons {
         cosmos_bonus_per_stack,
         ..
@@ -402,7 +406,6 @@ fn mamen_tier_five_per_stack_bonus_applies_exactly() {
             denominator: 200,
         };
     }
-    req.start_fons = Some(200_000);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(rounded(&report), vec![550, 595, 550, 550, 550, 550]);
 }
@@ -413,10 +416,10 @@ fn mamen_cap_falsifier_two_million_fons_stays_ten_stacks() {
     // stacks = min(10, floor(2000000/100000)) = min(10, 20) = 10 -> T1 +25% additive.
     // M_bonus = 1 + 1/10 + 10/40 = 1 + 1/10 + 1/4 = 27/20; D = 500 x 27/20 = 675 exact.
     let mut req = cosmos_fixture();
-    req.start_fons = Some(2_000_000);
+    req.actors[0].gear_procs = vec![mamen_proc(Some(2_000_000))];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let hits = rounded(&report);
-    assert_eq!(hits[1], 675, "start_fons 2000000 must stay at 10 stacks");
+    assert_eq!(hits[1], 675, "fons=2000000 must stay at 10 stacks");
     assert!(
         hits.iter()
             .enumerate()
@@ -426,9 +429,9 @@ fn mamen_cap_falsifier_two_million_fons_stays_ten_stacks() {
 }
 
 #[test]
-fn mamen_missing_party_fons_fails_only_when_passive_damage_is_reached() {
+fn mamen_missing_weapon_fons_fails_only_when_passive_damage_is_reached() {
     let mut req = cosmos_fixture();
-    req.start_fons = None;
+    req.actors[0].gear_procs = vec![mamen_proc(None)];
     crate::gear::validate_config(
         &req.actors[0],
         0,
@@ -439,12 +442,33 @@ fn mamen_missing_party_fons_fails_only_when_passive_damage_is_reached() {
     assert!(
         run_game_scenario(&req, &ExecutionLimits::default())
             .unwrap_err()
-            .contains("explicit party start_fons")
+            .contains("explicit weapon fons")
     );
 
     let mut unreachable = req;
-    unreachable.actors[0].gear_procs.clear();
-    assert!(run_game_scenario(&unreachable, &ExecutionLimits::default()).is_ok());
+    unreachable.actions.clear();
+    unreachable.action_metadata.clear();
+    let report = run_game_scenario(&unreachable, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], true);
+
+    let source = include_str!("../../../../../examples/contemplative-cat-cycles.nte")
+        .replace(" fons=250000", "");
+    let result = crate::simulation::PreparedSourceScenario::new(
+        &source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(!result.report.execution_completed);
+    assert!(
+        result
+            .diagnostic
+            .unwrap()
+            .message
+            .contains("explicit weapon fons")
+    );
 }
 
 #[test]

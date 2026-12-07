@@ -47,14 +47,13 @@ are planned.
 | seed | 42 | Nonnegative exact integer; trial i uses seed+i |
 | crit | random | `random` rolls critical hits for eligible damage. `fixed` disables those rolls. |
 | stop | time | `time` stops at duration or all-target defeat. `victory` stops at all-target defeat or when the rotation ends |
-| start_fons | Explicit when reached by a Fons-dependent model | Nonnegative exact integer party balance, including explicit zero; shared by every reached consumer |
 | workers | Automatic | Exact integer from `0` through `128`. In Studio, `0` uses the automatic worker count and `1` through `128` set the count for a fresh run. |
 | stamina_capacity | Explicit profile, no default | Positive account combat-stamina capacity |
 | initial_stamina | Explicit with the profile | Nonnegative starting amount, no greater than capacity |
 | stamina_use_efficiency% | Explicit with the profile | Positive multiplier of the source action cost |
 | stamina_recovery_rate | Explicit with the profile | Nonnegative units recovered per real second; explicit zero is valid |
 
-For example, `options iteration=1000 duration=120 seed=42 start_fons=250000 workers=4;`
+For example, `options iteration=1000 duration=120 seed=42 workers=4;`
 starts a fresh Studio run with four Web Workers, including the worker that
 aggregates results. Studio resumes a stopped run on one worker. The native CLI
 accepts the same script.
@@ -81,7 +80,7 @@ Riposte do not themselves imply an assumed successful Parry.
 
 With `stop=victory`, the simulator finishes successfully when all targets are defeated or when the script reaches its end. The report includes the final action's input window, any final authored wait, and effects that resolve through that endpoint. Add a final `wait` to measure later ticks or delayed hits. A safety limit that cuts off an unfinished input gives an incomplete result. The simulator rejects unsupported damage dependencies. Documented irrelevant omissions follow the [DPS scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary).
 
-The party Fons balance is readable as `.team.fons` when `start_fons` is declared. It is distinct from Chiz's combat Grains and Grain Loans. Combat changes to Fons require an owner-defined rule; no spend/gain is inferred from those combat resources. Missing Fons fails when a reached dependency needs it, rather than silently supplying zero. In victory mode, `.duration` exposes the independent absolute execution safety limit, including its default when no duration is authored. An authored duration does not replace that victory safety limit.
+In victory mode, `.duration` exposes the independent absolute execution safety limit, including its default when no duration is authored. An authored duration does not replace that victory safety limit.
 
 ## Characters and equipment
 
@@ -100,7 +99,7 @@ for the character slugs, weapon IDs and cartridge titles.
 | talent=normal,skill,burst | Three purchased talent levels; effective bonuses follow the selected effects |
 | qte=X | Required purchased Support Skill level. X must evaluate to a legal positive integer for the declared character progression. Resonance bonuses apply separately. |
 | add weapon=name refine=X | Equip one compatible weapon; optional lvl=current/cap defaults to 80/80 |
-| options start_fons=X | Optional nonnegative exact integer; required when a reached Fons-dependent model needs it |
+| add weapon=fork_mamen refine=X fons=Y | Set the fixed Fons input for Contemplative Cat. The exact integer range is 0 through 9,007,199,254,740,991. Use `fons=0` for zero stacks. If combat reaches the passive without a value, execution reports a diagnostic. |
 | add cartridge=name count=X | Equip set pieces; set bonuses follow their thresholds |
 
 awakening=3 equals awakening=[1,2,3]. Selection order does not affect execution, and compiled requests sort effect indices while source roundtrips preserve the authored text. All 24 released characters accept arbitrary selections for their currently modeled actions and effects. Individual awakenings require their exact effect index, resonance_3 activates at three selected effects, and resonance_6 activates at six. This selection support preserves each owner's partial mechanics and does not complete unsupported effect producers. Multiple cartridge sets require legal total piece capacity and are **pending**.
@@ -452,7 +451,7 @@ before initialization, including default zero savings/debt and three stocks.
 `skill[hold=10s,stocks=3]` reserves the extra stock for native held Full.
 Native admission checks capacities before payment. [Rust source checks](../crates/content/src/simulation/tests/source_stocks.rs)
 exercise both routes across two dummies and two continuing cycles, preserving
-stock refills, the existing15000 loan debt and explicit shared Fons. Stock types,
+stock refills and the existing15000 loan debt. Stock types,
 missing duration and native capacity errors remain distinct; scheduled export
 retains the typed reservation. Use `start_skill_stocks` to set the initial pool.
 
@@ -605,7 +604,6 @@ input. Reading fields consumes no RNG.
 | .name.res.resource_name | Owner-specific resource or counter |
 | .name.mods.mod_name | Remaining duration of a documented timed modifier; absent/expired is zero, unknown names fail |
 | .name.state_name.active | Owner-documented state flag, including .hotori.time_stop.active |
-| .team.fons | Explicit immutable party starting Fons balance |
 | .team.stamina, .team.staminamax | Exact shared combat stamina and capacity; require a declared complete account profile |
 
 Vitals use effective Max HP, including live set stacks. Support readiness
@@ -737,7 +735,7 @@ character_field = "lvl=" level | "awakening=" awakening | "talent=" triple
                   | "qte=" expression | pair ;
 awakening    = integer | "[" [ integer { "," integer } [ "," ] ] "]" ;
 weapon       = name "add" "weapon=" name weapon_field { weapon_field } ";" ;
-weapon_field = "refine=" integer | "lvl=" level ;
+weapon_field = "refine=" integer | "lvl=" level | "fons=" expression ;
 cartridge    = name "add" "cartridge=" name "count=" integer ";" ;
 stats        = name "add" "stats" pair { pair } ";" ;
 target       = "target" pair { pair } ";" ;

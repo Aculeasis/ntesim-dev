@@ -72,7 +72,6 @@ for (const script of curated) {
   assert.equal(entry.options.relative_duration_us, 120_000_000);
   assert.equal(entry.options.seed, 42);
   assert.equal(entry.options.crit, 'random');
-  assert.equal(entry.options.start_fons, 250000);
   assert.deepEqual(entry.targets, [
     {
       airborne_until_us: 0,
@@ -96,6 +95,9 @@ for (const script of curated) {
   const { party, diagnostics } = engine.inspectScript(script.source);
   assert.deepEqual(diagnostics, []);
   assert.equal(party.actors.length, 4);
+  if (script.id === 'chiz-charge') {
+    assert.equal(party.actors[0].weapon.id, 'weapon:fork_mamen');
+  }
   assert.ok(
     !rosters.has(
       party.actors
@@ -129,6 +131,7 @@ for (const script of curated) {
     assert.equal(a.purchased_qte_level, 8);
     assert.equal(a.weapon.level, 80);
     assert.equal(a.weapon.refinement, 1);
+    assert.equal(a.weapon.fons, a.weapon.id === 'weapon:fork_mamen' ? 1_000_000 : undefined);
     const count =
       character.rarity === 'A' || character.slug === 'chiz' || character.slug === 'zero'
         ? 6

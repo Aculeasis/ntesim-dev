@@ -1379,7 +1379,6 @@ fn iroi_a4_modifies_only_regression_lamb_ai_skill_ratios_not_tap_skill_or_qte() 
             packet_group_id: None,
             command_index: 0,
             config: &req.actors[0],
-            start_fons: None,
             ability_id,
             action_metadata: &metadata.action,
             target: &state.targets[0],

@@ -1,10 +1,10 @@
 # Chiz A6 · Charge
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42 start_fons=250000;
+options iteration=1000 duration=120 seed=42;
 # chiz: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 chiz char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8;
-chiz add weapon=fork_mamen refine=1 lvl=80/80;
+chiz add weapon=fork_mamen refine=1 fons=1000000 lvl=80/80;
 chiz add cartridge=lostradiance count=4;
 chiz add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 cosmos%=0.4;
 # jiuyuan: 15 useful lines; recipe=crit; main=cd:.6.

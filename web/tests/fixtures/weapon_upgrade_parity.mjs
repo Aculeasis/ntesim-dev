@@ -23,10 +23,10 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
     const progression = progressionCases[index++ % progressionCases.length];
     const character = characters.find(({ id }) => catalog.characters[id].group === weapon.group);
     assert.ok(character, weaponId);
-    // Explicit zero permits Fons-dependent passive reads without inventing funds.
-    const source = `options iteration=1 duration=4 crit=fixed start_fons=0;
+    const fons = weaponId === 'weapon:fork_mamen' ? ' fons=0' : '';
+    const source = `options iteration=1 duration=4 crit=fixed;
       ${character.slug} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      ${character.slug} add weapon=${weaponId.split(':')[1]} lvl=${progression} refine=1;
+      ${character.slug} add weapon=${weaponId.split(':')[1]} lvl=${progression} refine=1${fons};
       target hp=100000000 def=0 resist%=0 boss=false;
       active ${character.slug}; ${character.slug} attack;`;
     const compiled = engine.compileScript(source);

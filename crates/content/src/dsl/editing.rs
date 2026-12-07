@@ -10,7 +10,7 @@ use super::{
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const ALLOWED: [&str; 9] = [
+const ALLOWED: [&str; 8] = [
     "iteration",
     "duration",
     "input_delay",
@@ -18,7 +18,6 @@ const ALLOWED: [&str; 9] = [
     "rotation_timing",
     "seed",
     "crit",
-    "start_fons",
     "stop",
 ];
 
@@ -41,7 +40,7 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     if is_named_policy(name) {
         return Ok(Value::String(text.into()));
     }
-    if (name == "start_fons" || name == "duration") && text.trim().is_empty() {
+    if name == "duration" && text.trim().is_empty() {
         return Ok(Value::Null);
     }
     let number = input_decimal(text)?;
@@ -128,7 +127,7 @@ pub fn edit_options(
             let policy = value.as_str().unwrap_or_default();
             let timing = RotationTiming::from_name(policy).map_err(fail)?;
             (!timing.is_normal()).then(|| policy.into())
-        } else if value.is_null() && (name == "start_fons" || name == "duration") {
+        } else if value.is_null() && name == "duration" {
             None
         } else if let Some(number) = value.as_number() {
             Some(canonical_decimal(&number.to_string()).map_err(fail)?)
@@ -197,7 +196,6 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
         "rotation_timing": options.rotation_timing,
         "seed": options.seed,
         "crit": options.crit,
-        "start_fons": options.start_fons,
         "stop": options.stop,
     })
 }

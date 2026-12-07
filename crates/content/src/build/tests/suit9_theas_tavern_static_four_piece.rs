@@ -199,6 +199,7 @@ fn studio_request() -> StudioRequest {
         weapon_id: None,
         weapon_level: None,
         weapon_max_level: None,
+        weapon_fons: None,
         refinement: 1,
         set_id: None,
         set_count: 0,

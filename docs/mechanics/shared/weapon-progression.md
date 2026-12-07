@@ -53,5 +53,5 @@ cached source bindings and exact rational stat sums. Breakthrough checks compare
 all 357 selected terminal packs/caps with the original source, reject levels above
 each nonterminal cap and preserve exact rational stat sums. Actual Worker checks
 compile every supported weapon across a representative spread of breakthrough stages in native/WASM and
-compare execution, aggregation and replay. Those scripts declare `start_fons=0` explicitly for reached Fons-dependent
-passive reads; they do not infer funds or alter Chiz's combat resources.
+compare execution, aggregation and replay. The Contemplative Cat cases declare
+`fons=0` on the weapon to exercise the passive with zero stacks.

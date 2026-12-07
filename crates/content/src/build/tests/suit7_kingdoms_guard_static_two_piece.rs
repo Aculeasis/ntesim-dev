@@ -18,6 +18,7 @@ fn studio_request(set_count: u32) -> Request {
         weapon_id: None,
         weapon_level: None,
         weapon_max_level: None,
+        weapon_fons: None,
         refinement: 1,
         set_id: Some("set:Suit7".into()),
         set_count,

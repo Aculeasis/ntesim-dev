@@ -7,6 +7,8 @@ export interface SearchItem {
 }
 import { CATALOG } from '../../domain/catalog';
 
+const CONTEMPLATIVE_CAT_EQUIPMENT = 'chiz add weapon=fork_mamen refine=1 fons=1000000;';
+
 export const CODE_SNIPPETS: Record<string, [string, string][]> = {
   actions: [
     ['attack', 'mint attack:2;'],
@@ -36,7 +38,7 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
       'mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 +params=[start_energy=50];',
     ],
     ['Simulation options', 'options iteration=1000 duration=20 seed=42;'],
-    ['Party starting Fons', 'options iteration=1000 duration=20 start_fons=250000;'],
+    ['Contemplative Cat Fons', CONTEMPLATIVE_CAT_EQUIPMENT],
   ],
   targets: [
     ['Dummy target', 'target lvl=80 hp=10000000 def=1080 resist%=0.2;'],
@@ -70,7 +72,9 @@ export function buildSearchItems(category: string, query = ''): SearchItem[] {
           : name.toLowerCase().replace(/[^a-z0-9]/g, '');
       const equipment =
         category === 'weapons' ? `weapon=${scriptId} refine=5` : `cartridge=${scriptId} count=4`;
-      return { name, id, category, description: scriptId, code: `mint add ${equipment};` };
+      const code =
+        id === 'weapon:fork_mamen' ? CONTEMPLATIVE_CAT_EQUIPMENT : `mint add ${equipment};`;
+      return { name, id, category, description: scriptId, code };
     });
   } else {
     items = (CODE_SNIPPETS[category] || []).map(([name, code]) => ({

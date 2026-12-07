@@ -31,7 +31,6 @@ pub struct PartyInspection {
     pub schema_version: u32,
     pub content_id: String,
     pub active_actor_index: usize,
-    pub start_fons: Option<u64>,
     pub actors: Vec<ActorInspection>,
     pub model_assumption_ids: Vec<String>,
 }
@@ -69,6 +68,8 @@ pub struct WeaponInspection {
     pub level: u32,
     pub max_level: u32,
     pub refinement: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fons: Option<u64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -83,7 +84,6 @@ impl PartyInspection {
             schema_version: 1,
             content_id: "ntesim-current".into(),
             active_actor_index: config.active_actor_index,
-            start_fons: config.options.start_fons,
             model_assumption_ids: config.model_assumptions.keys().cloned().collect(),
             actors: config
                 .actors
@@ -108,6 +108,10 @@ impl PartyInspection {
                             level: compiled.weapon_level.unwrap_or(80),
                             max_level: compiled.weapon_max_level.unwrap_or(80),
                             refinement: actor.weapon_tier,
+                            fons: actor.gear_procs.iter().find_map(|proc| match proc {
+                                crate::simulation::GearProcConfig::MamenFons { fons, .. } => *fons,
+                                _ => None,
+                            }),
                         }),
                         set: actor.set_id.as_ref().map(|id| SetInspection {
                             id: id.clone(),

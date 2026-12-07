@@ -18,7 +18,7 @@ globalThis.fetch = async () => {
 try {
   await assert.rejects(optionInput('mode', 'research'), /Unsupported option 'mode'/);
   assert.equal(await optionInput('crit', 'random'), 'random');
-  assert.equal(await optionInput('start_fons', ''), null);
+  await assert.rejects(optionInput('start_fons', '0'), /Unsupported option 'start_fons'/);
   await assert.rejects(optionInput('seed', '1.5'), /integer/);
   const engine = await loadEngine();
   const source =
@@ -33,6 +33,14 @@ try {
     swap_delay: await optionInput('swap_delay', '60.375'),
   };
   const delayed = engine.editOptions(source, changes);
+  const catSource =
+    'options duration=3; chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1; chiz add weapon=fork_mamen refine=1 fons=1000000; target hp=1000 def=0 resist%=0; active chiz; chiz attack;';
+  const editedCat = engine.editOptions(catSource, changes);
+  assert.equal(
+    editedCat,
+    catSource.replace('duration=3;', 'duration=3 input_delay=20.125ms swap_delay=60.375ms;'),
+  );
+  assert.equal(engine.inspectScript(editedCat).party.actors[0].weapon.fons, 1_000_000);
   assert.equal(
     delayed,
     source.replace('duration=3;', 'duration=3 input_delay=20.125ms swap_delay=60.375ms;'),
@@ -55,6 +63,7 @@ try {
       createElement(SettingsDialog, { options, onApply() {}, onClose() {} }),
     );
     assert.match(markup, /Swap delay \(ms\)<input[^>]*id="setting-swap_delay"/);
+    assert.doesNotMatch(markup, /Starting party Fons|setting-start_fons/);
     assert.equal(markup.match(/id="setting-swap_delay"[^>]*value="([^"]*)"/)?.[1], value);
   }
   assert.equal(

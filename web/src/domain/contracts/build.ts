@@ -10,6 +10,7 @@ export interface ActorProjectionRequest {
   weapon_id?: string;
   weapon_level?: number;
   weapon_max_level?: number;
+  weapon_fons?: number;
   refinement: number;
   set_id?: string;
   set_count: number;

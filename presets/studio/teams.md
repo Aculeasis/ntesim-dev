@@ -16,7 +16,8 @@ The common target is a level-80 stationary Boss dummy: current/max HP
 duration 10 seconds and Discord reduction fraction 0.1. Control susceptibility
 is an explicit scenario assumption, independent of Boss eligibility. There are
 no incoming attacks, movement, forced successful parries or Critical Dodges.
-Shared starting Fons is explicitly 250000, including Chiz's Arc dependency.
+Standard teams that equip Contemplative Cat declare `fons=1000000` on `fork_mamen` for ten stacks.
+The saved Team List DPS for Chiz Charge was calculated with 250,000 Fons.
 Energy starts at each character's cap. Resources and cooldowns continue
 between rotation rounds. Absolute playback continues during Time Stop; the
 relative duration and ordinary World timers pause under the current timer policy.

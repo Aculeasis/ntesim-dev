@@ -210,11 +210,16 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
                     == weapon.group
             })
             .unwrap();
+        let fons = if weapon.native_id == "fork_mamen" {
+            " fons=0"
+        } else {
+            ""
+        };
         for refinement in 1..=5 {
             let source = format!(
-                "options duration=5 crit=random start_fons=0;
+                "options duration=5 crit=random;
                 {} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-                {} add weapon={} refine={refinement};
+                {} add weapon={} refine={refinement}{fons};
                 target hp=100000000 def=1080 resist%=0.2; active {}; {} attack;",
                 owner.slug,
                 owner.slug,

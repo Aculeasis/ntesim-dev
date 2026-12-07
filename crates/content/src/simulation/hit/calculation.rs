@@ -336,7 +336,6 @@ pub(super) fn evaluate(
         packet_group_id: metadata.binding.energy_group_id.as_deref(),
         command_index,
         config: actor_config,
-        start_fons: request.start_fons,
         ability_id,
         action_metadata: &metadata.action,
         target,

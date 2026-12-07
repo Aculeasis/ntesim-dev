@@ -562,7 +562,7 @@ fn apply_declaration(
             Ok(())
         }
         DeclarationKind::Stats { pairs, .. } => drafts[index].stats(pairs, constants, evaluator),
-        _ => drafts[index].equip(declaration, catalog),
+        _ => drafts[index].equip(declaration, catalog, constants, evaluator),
     }
 }
 

@@ -169,7 +169,7 @@ fn compile(
         })
     };
     let mut options = json!({ "iteration":config.options.trials, "duration":config.options.relative_duration_us as f64 / 1e6,
-        "seed":config.options.seed, "crit":config.options.crit, "start_fons":config.options.start_fons });
+        "seed":config.options.seed, "crit":config.options.crit });
     if let Some(workers) = config.options.workers {
         options["workers"] = json!(workers);
     }
@@ -221,7 +221,6 @@ pub(crate) fn scenario_request(config: &CompiledConfiguration) -> GameScenarioRe
         model_assumptions: config.model_assumptions.clone(),
         relative_duration_us: config.options.relative_duration_us,
         stop: config.options.stop,
-        start_fons: config.options.start_fons,
         combat_stamina: config.options.combat_stamina.clone(),
         seed: config.options.seed,
         stochastic_crit: None,

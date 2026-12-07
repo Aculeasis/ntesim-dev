@@ -162,10 +162,10 @@ fn source_edgar_start_keys_validation() {
 
 #[test]
 fn source_chiz_start_stocks_and_time_refill() {
-    let script = "options duration=8 crit=fixed start_fons=500000;
+    let script = "options duration=8 crit=fixed;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=1;
         target hp=100000000 def=0 resist%=0; active chiz;
-        if .chiz.res.skill_stocks!=1 || .team.fons!=500000 {let assertion_failure=1/0;}
+        if .chiz.res.skill_stocks!=1 {let assertion_failure=1/0;}
         wait_until(3);
         if .chiz.res.skill_stocks!=2 {let assertion_failure=1/0;}
         wait_until(6);
@@ -188,7 +188,7 @@ fn source_chiz_start_stocks_validation() {
         "start_skill_stocks=2",
     ] {
         let script = format!(
-            "options duration=1 crit=fixed start_fons=0;
+            "options duration=1 crit=fixed;
             chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {valid};
             target hp=1000 def=0 resist%=0; active chiz;"
         );
@@ -204,7 +204,7 @@ fn source_chiz_start_stocks_validation() {
         "start_stocks=1",
     ] {
         let script = format!(
-            "options duration=1 crit=fixed start_fons=0;
+            "options duration=1 crit=fixed;
             chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {invalid};
             target hp=1000 def=0 resist%=0; active chiz;"
         );
@@ -213,7 +213,7 @@ fn source_chiz_start_stocks_validation() {
         );
     }
 
-    let script = "options duration=1 crit=fixed start_fons=0;
+    let script = "options duration=1 crit=fixed;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=4;
         target hp=1000 def=0 resist%=0; active chiz;";
     let errors = PreparedSourceScenario::new(script, Default::default(), &Default::default())
@@ -227,7 +227,7 @@ fn source_chiz_start_stocks_validation() {
         errors
     );
 
-    let non_chiz = "options duration=1 crit=fixed start_fons=0;
+    let non_chiz = "options duration=1 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=0;
         target hp=1000 def=0 resist%=0; active mint;";
     let errors = PreparedSourceScenario::new(non_chiz, Default::default(), &Default::default())
@@ -319,49 +319,17 @@ fn source_zankou_start_kindling_validation() {
 }
 
 #[test]
-fn source_fons_shared_consumer_and_distinct_separation() {
-    // Missing start_fons when queried diagnoses
-    let query_missing = "options duration=1 crit=fixed;
+fn source_rejects_retired_team_fons_query() {
+    let source = "options duration=1 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=1000 def=0 resist%=0; active mint;
         if .team.fons!=0 {let assertion_failure=1/0;}";
-    let result =
-        PreparedSourceScenario::new(query_missing, Default::default(), &Default::default())
-            .unwrap()
-            .run(42)
-            .unwrap();
+    let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
+        .unwrap()
+        .run(42)
+        .unwrap();
     assert!(!result.report.success);
-    assert!(
-        result
-            .diagnostic
-            .unwrap()
-            .message
-            .contains("Missing options start_fons required by .team.fons.")
-    );
-
-    // Explicit zero: start_fons=0 retains zero and does not fail
-    let query_zero = "options duration=1 crit=fixed start_fons=0;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=1000 def=0 resist%=0; active mint;
-        if .team.fons!=0 {let assertion_failure=1/0;}";
-    let zero_res = run(query_zero);
-    assert!(zero_res.report.success && zero_res.report.execution_completed);
-
-    // Contemplative Cat with Chiz: Grains and Loans do not mutate team Fons
-    let script = "options duration=5 crit=fixed start_fons=250000;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=500 start_loans=100;
-        chiz add weapon=fork_mamen refine=1;
-        target hp=100000000 def=0 resist%=0; active chiz;
-        if .team.fons!=250000 || .chiz.res.grains!=500 || .chiz.res.loans!=100 {let assertion_failure=1/0;}
-        chiz attack:3;
-        wait_until(2);
-        if .team.fons!=250000 {let assertion_failure=1/0;}";
-    let cat_res = run(script);
-    assert!(
-        cat_res.report.success && cat_res.report.execution_completed,
-        "diag: {:?}, halt: {:?}",
-        cat_res.diagnostic,
-        cat_res.report.halt_diagnostic
-    );
-    assert_replay(&cat_res);
+    let diagnostic = result.diagnostic.unwrap();
+    assert!(diagnostic.message.contains(".team.fons"), "{diagnostic:?}");
+    assert_eq!(diagnostic.loc.line, 4);
 }

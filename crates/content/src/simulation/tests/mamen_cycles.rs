@@ -14,8 +14,7 @@ fn mamen_native_cycles_keep_fons_separate_from_grain_and_bonus_on_the_wearer() {
         let source = include_str!("../../../../../examples/contemplative-cat-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
         let req = live_source_request(&source);
-        let mut zero_fons = req.clone();
-        zero_fons.start_fons = Some(0);
+        let zero_fons = live_source_request(&source.replace("fons=250000", "fons=0"));
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         let baseline = run_game_scenario(&zero_fons, &ExecutionLimits::default()).unwrap();
         assert_eq!(
@@ -24,7 +23,6 @@ fn mamen_native_cycles_keep_fons_separate_from_grain_and_bonus_on_the_wearer() {
             report["rejected_action"]
         );
         assert_eq!(baseline["execution_completed"], true);
-        assert_eq!(req.start_fons, Some(250_000));
         assert_eq!(report["final_actor_states"][1]["spent_energy"], 200);
         // Two real five-stage Chiz chains grant 2 * 5 * 450 Grain.
         assert_eq!(

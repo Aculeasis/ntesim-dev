@@ -39,7 +39,7 @@ The [queue](../../openspec/README.md) owns remaining source bindings,
 native batch/report integration and final Studio migration.
 
 [finance-control.nte](finance-control.nte) checks Chiz's declared savings/principal,
-forty continuing exact interest credits and unchanged shared Fons. It emits no
+forty continuing exact interest credits. It emits no
 damage inputs; it is a resource/transport fixture. Run it through the same CLI:
 
 ```text

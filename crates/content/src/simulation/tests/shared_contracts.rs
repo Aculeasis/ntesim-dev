@@ -221,7 +221,6 @@ fn zankou_a6_uses_active_dot_stacks_on_each_target_with_a_twenty_stack_cap() {
             packet_group_id: None,
             command_index: 0,
             config: &req.actors[0],
-            start_fons: None,
             ability_id: "GA_Zankou_Skill",
             action_metadata: &action_metadata,
             target: &state.targets[target_index],
@@ -380,7 +379,6 @@ fn jiuyuan_a1_queries_generic_live_target_status_counts_in_its_owner() {
         packet_group_id: None,
         command_index: 0,
         config: &req.actors[0],
-        start_fons: None,
         ability_id: "GA_Kuhara_Melee",
         action_metadata: &super::support::declared_test_action(
             "GA_Kuhara_Melee",
@@ -941,7 +939,6 @@ fn owner_ratio_bonus_applies_only_to_the_named_packet_and_not_sibling_damage() {
             packet_group_id: None,
             command_index: 0,
             config: &req.actors[0],
-            start_fons: None,
             ability_id: "GA_Skia_Skill",
             action_metadata: &super::support::declared_test_action(
                 "GA_Skia_Skill",

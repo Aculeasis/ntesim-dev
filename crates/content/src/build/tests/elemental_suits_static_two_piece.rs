@@ -88,6 +88,7 @@ fn studio_request(set_id: &str, set_count: u32) -> crate::build::studio_projecti
         weapon_id: None,
         weapon_level: None,
         weapon_max_level: None,
+        weapon_fons: None,
         refinement: 1,
         set_id: Some(set_id.into()),
         set_count,

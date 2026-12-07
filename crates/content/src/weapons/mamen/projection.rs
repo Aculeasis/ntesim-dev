@@ -52,7 +52,15 @@ pub(crate) fn project(
     if fons_per_stack == 0 {
         return Err("Contemplative Cat requires a positive fons_per_stack".into());
     }
+    let fons = positions.first().and_then(|&index| {
+        let GearProcConfig::MamenFons { fons, .. } = actor.gear_procs[index] else {
+            return None;
+        };
+        fons
+    });
+    super::validate_fons(&actor.weapon_id, fons)?;
     let proc = GearProcConfig::MamenFons {
+        fons,
         cosmos_bonus_per_stack: ratio(parameters.fraction("buff_mamen_CosmosUp")?)?,
         fons_per_stack,
         max_stacks: 10,
@@ -65,7 +73,7 @@ pub(crate) fn project(
         json!({"runtime_execution_validated":true,
         "hypothesis_id":crate::weapons::mamen::HYPOTHESIS_ID,
         "scope":crate::weapons::mamen::HYPOTHESIS_ID.description(),
-        "fons_input":"Explicit party start_fons is read at combat time; projection does not create a weapon-local balance.",
+        "fons_input":"The passive uses the equipped weapon's explicit Fons input.",
         "passive_description":{"key":"buff_fork_mamen_effect","localized":EXPECTED_DESCRIPTION}}),
     )
 }

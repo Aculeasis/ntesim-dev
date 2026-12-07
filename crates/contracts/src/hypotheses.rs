@@ -1776,7 +1776,7 @@ static HYPOTHESES: [Hypothesis; 478] = [
     },
     Hypothesis {
         id: "weapons.contemplative_cat_v1",
-        description: "Contemplative Cat adds stacks times its frozen refinement Cosmos ratio to the additive damage-bonus zone of the wearer's Cosmos packets, where stacks = min(10, floor(start_fons / 100000)). The explicit party-wide starting Fons balance is shared by every reached consumer; zero is valid and a missing value fails only when this passive is reached. Global release availability remains unverified in the frozen catalog.",
+        description: "Contemplative Cat adds stacks times its frozen refinement Cosmos ratio to the additive damage-bonus zone of the wearer's Cosmos packets, where stacks = min(10, floor(fons / 100000)). The configured Fons count belongs to the wearer's weapon and stays fixed throughout the run. Zero is valid and a missing value fails only when this passive is reached. Global release availability remains unverified in the frozen catalog.",
     },
     Hypothesis {
         id: "weapons.crowbar_v1",
@@ -2136,7 +2136,7 @@ static HYPOTHESES: [Hypothesis; 478] = [
     },
     Hypothesis {
         id: "chiz.normal_grain_v1",
-        description: "Each admitted Chiz Normal stage grants its level-selected Grain once at its first positive actual HP-loss packet. Native child pulses and additional recipients retain the parent command identity and cannot grant again, including after later inputs or field exit. Zero rounded HP loss and cancelled delivery grant nothing; a later positive packet of that same input remains eligible until the first grant. At level 80 each of five ordinary inputs grants 450, totaling 2250 for twelve damage packets; selected A4 multiplies each grant by 1.2, totaling 2700. Selected A1/A5 capacity and initial balance remain independent. Grain is capped combat currency, separate from party Fons and Ultimate Energy. Acquisition cadence and positive-HP eligibility follow the reviewed Chiz collection model; remaining Branch, held Skill, loans and market execution are outside this slice.",
+        description: "Each admitted Chiz Normal stage grants its level-selected Grain once at its first positive actual HP-loss packet. Native child pulses and additional recipients retain the parent command identity and cannot grant again, including after later inputs or field exit. Zero rounded HP loss and cancelled delivery grant nothing; a later positive packet of that same input remains eligible until the first grant. At level 80 each of five ordinary inputs grants 450, totaling 2250 for twelve damage packets; selected A4 multiplies each grant by 1.2, totaling 2700. Selected A1/A5 capacity and initial balance remain independent. Grain is capped combat currency, separate from account currency and Ultimate Energy. Acquisition cadence and positive-HP eligibility follow the reviewed Chiz collection model; remaining Branch, held Skill, loans and market execution are outside this slice.",
     },
     Hypothesis {
         id: "weapons.good_boy_v2",

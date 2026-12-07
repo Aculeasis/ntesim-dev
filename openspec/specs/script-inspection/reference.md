@@ -12,10 +12,10 @@ Native `ntesim inspect-script SCRIPT.nte` and WASM `invoke("inspect_script", {"s
 
 `PartyInspection` contains:
 
-- `schema_version` (currently 1), `content_id`, zero-based `active_actor_index`, optional `start_fons` (null and zero differ), and ordered `actors` in authored slot order.
+- `schema_version` (currently 1), `content_id`, zero-based `active_actor_index`, and ordered `actors` in authored slot order.
 - `model_assumption_ids`: reached configuration/equipment assumption IDs, without descriptions. They do not certify unsupported future runtime branches.
 - Each actor's zero-based `slot`, canonical `character_id`, declaration `loc`, `level`, `max_level`, explicit awakening selection, three purchased `talent_levels` in Normal/Skill/Burst order and separate `purchased_qte_level`.
-- Optional `weapon` (`id`, effective declared/default `level`, `max_level`, `refinement`) and `set` (`id`, `count`); absence is null. No character/equipment names, descriptions, catalogs or asset payloads are embedded.
+- Optional `weapon` (`id`, effective declared/default `level`, `max_level`, `refinement`) and `set` (`id`, `count`); absence is null. The Contemplative Cat weapon includes the authored integer `fons` when set, including zero. No character/equipment names, descriptions, catalogs or asset payloads are embedded.
 - `static_stats`: the same typed `GameActorStaticStats` supplied to native execution, including base/final ATK, HP/DEF, crit, damage/element/healing/shield and intensity fields. Existing serde defaults for omitted zero-valued fields apply. Exact `Ratio { numerator, denominator }` values retain their units; HP/DEF keep engine-owned integer settlement. `charge_efficiency` is the projected full multiplier, not an additive bonus.
 - `build_decomposition`: typed native attribute contributions from character,
   weapon, set, authored additions and unconditional character/weapon passives.
@@ -32,7 +32,7 @@ Static stats include authored additions and declared unconditional equipment eff
 Native `compile-script` and WASM `compile_source` return `SourceCompileResponse { compiled, party, options, diagnostics }`. Both use one parsed configuration. Successful compilation supplies the same party as inspection. If configuration succeeds but rotation validation fails, `compiled` is null, `party` and effective typed `options` remain available and diagnostics explain the failure. Configuration failure leaves all three null. A retained party never authorizes running a failed compilation. Native `validate-script` and WASM `validate_source` return diagnostic arrays.
 
 `options` uses the Rust `CompiledOptions` contract: exact integer trial count,
-seed and microsecond horizon, mode/critical/stop policies, optional Fons/stamina,
+seed and microsecond horizon, mode/critical/stop policies, optional stamina,
 and `duration_specified`. An unspecified victory safety horizon is not an
 authored duration. Compiled artifact loading verifies these options against the
 source together with party and executable identity.

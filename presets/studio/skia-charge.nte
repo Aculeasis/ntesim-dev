@@ -1,6 +1,6 @@
 # Skia · Charge
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42 start_fons=250000;
+options iteration=1000 duration=120 seed=42;
 # skia: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 skia char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8;

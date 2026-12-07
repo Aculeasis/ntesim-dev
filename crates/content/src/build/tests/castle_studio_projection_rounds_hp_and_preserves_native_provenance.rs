@@ -12,6 +12,7 @@ fn castle_studio_projection_rounds_hp_and_preserves_native_provenance() {
         weapon_id: Some("weapon:fork_Castle".into()),
         weapon_level: Some(80),
         weapon_max_level: Some(80),
+        weapon_fons: None,
         refinement: 5,
         set_id: None,
         set_count: 0,

@@ -62,7 +62,6 @@ pub struct CompiledOptions {
     pub rotation_timing: RotationTiming,
     pub seed: u64,
     pub crit: CriticalPolicy,
-    pub start_fons: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workers: Option<u8>,
     pub stop: StopPolicy,
@@ -88,7 +87,6 @@ pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnosti
         rotation_timing: RotationTiming::Normal,
         seed: 42,
         crit: CriticalPolicy::Random,
-        start_fons: None,
         workers: None,
         stop: StopPolicy::Time,
         duration_specified: false,
@@ -218,7 +216,6 @@ fn apply_option(
         "input_delay",
         "swap_delay",
         "seed",
-        "start_fons",
         "workers",
     ]
     .contains(&key)
@@ -247,7 +244,6 @@ fn apply_option(
         "input_delay" => compiled.input_delay_us = integer,
         "swap_delay" => compiled.swap_delay_us = integer,
         "seed" => compiled.seed = integer,
-        "start_fons" => compiled.start_fons = Some(integer),
         "workers" if integer <= 128 => compiled.workers = Some(integer as u8),
         "workers" => return Err(fail("workers must be between 0 and 128.".into())),
         _ => unreachable!("supported numeric option"),

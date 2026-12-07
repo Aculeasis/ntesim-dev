@@ -35,7 +35,6 @@ struct Context<'a> {
     scopes: &'a [BTreeMap<String, Variable>],
     clock: u64,
     duration: u64,
-    fons: Option<u64>,
 }
 
 impl ExpressionContext for Context<'_> {
@@ -57,13 +56,6 @@ impl ExpressionContext for Context<'_> {
         {
             ["time"] => self.clock,
             ["duration"] => self.duration,
-            ["team", "fons"] => {
-                return self
-                    .fons
-                    .ok_or_else(|| "Missing options start_fons required by .team.fons.".to_owned())
-                    .and_then(|n| ExactNumber::decimal(&n.to_string()))
-                    .map(Value::Number);
-            }
             _ => {
                 return Err(format!(
                     "Field .{} is unsupported outside a live observation condition.",
@@ -153,7 +145,6 @@ impl<'a> RotationCompiler<'a> {
             scopes: &self.scopes,
             clock: self.clock,
             duration: self.request.relative_duration_us,
-            fons: self.request.start_fons,
         };
         self.evaluator
             .evaluate(expression, &context)

@@ -74,7 +74,6 @@ fn sakiri_typed_defeat_and_debuff_parameters_preserve_caps_and_expiry() {
             packet_group_id: None,
             command_index: 0,
             config: &req.actors[0],
-            start_fons: None,
             ability_id: "GA_Sagiri_Skill",
             action_metadata: &action_metadata,
             target: &state.targets[0],

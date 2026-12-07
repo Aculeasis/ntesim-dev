@@ -1,6 +1,6 @@
 # Legal A0 source baseline; two continuing 150s periods, no combat resets.
 # Uses Far Side of the Moon, Zero companion entry for Remora/Perfect Pitch, and Sonic Boom Stage 2.
-options duration=300 seed=42 start_fons=0
+options duration=300 seed=42
  stamina_capacity=200 initial_stamina=200 stamina_use_efficiency%=1 stamina_recovery_rate=10;
 akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
 akane add weapon=fork_prism refine=1;

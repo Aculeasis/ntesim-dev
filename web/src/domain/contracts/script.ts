@@ -51,7 +51,13 @@ export interface ActorInspection {
   awakening: number[];
   talent_levels: [number, number, number];
   purchased_qte_level: number;
-  weapon: { id: string; level: number; max_level: number; refinement: number } | null;
+  weapon: {
+    id: string;
+    level: number;
+    max_level: number;
+    refinement: number;
+    fons?: number;
+  } | null;
   set: { id: string; count: number } | null;
   static_stats: StaticStats;
   charge_efficiency: Ratio;
@@ -68,7 +74,6 @@ export interface PartyInspection {
   schema_version: number;
   content_id: string;
   active_actor_index: number;
-  start_fons: number | null;
   actors: ActorInspection[];
   model_assumption_ids: string[];
 }
@@ -82,7 +87,6 @@ export interface CompiledOptions {
   seed: number;
   crit: 'fixed' | 'random';
   stop: 'time' | 'victory';
-  start_fons: number | null;
   workers?: number;
   combat_stamina?: CombatStaminaProfile;
 }

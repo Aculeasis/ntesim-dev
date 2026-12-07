@@ -38,9 +38,9 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Activation and trigger mechanics
 
-The executable `weapons.contemplative_cat_v1` model reads one explicit party-wide `options start_fons` balance at damage delivery. It grants the wearer `min(10, floor(Fons / 100000))` stacks, each adding the selected refinement's Cosmos ratio to the ordinary damage-bonus zone. Zero is valid. A missing balance diagnoses when the passive is reached; projection never invents a weapon-local wallet. This is a continuous stat predicate with no ICD, duration, refresh or switch reset. Other elements and other party members receive no passive damage bonus.
+The executable `weapons.contemplative_cat_v1` model reads the wearer's explicit `fons` input from the equipped `fork_mamen` at damage delivery. It grants the wearer `min(10, floor(Fons / 100000))` stacks, each adding the selected refinement's Cosmos ratio to the ordinary damage-bonus zone. Zero is valid. A missing input produces a diagnostic when the passive is reached. This is a continuous stat predicate with no ICD, duration, refresh or switch reset. Other elements and other party members receive no passive damage bonus.
 
-Fons remains the authored account-currency assumption for the whole run. Chiz's combat Grain, loans and Ultimate Energy cannot replace or mutate it. No native combat currency gain/spend or account farming is inferred for the stationary-dummy scenario. Frozen Global release applicability remains unverified; the accepted model is explicit in projection and combat provenance.
+The authored Fons count is fixed for the whole run. Chiz's combat Grain, loans and Ultimate Energy cannot replace or mutate it. No native combat currency gain/spend or account farming is inferred for the stationary-dummy scenario. Frozen Global release applicability remains unverified; the accepted model is explicit in projection and combat provenance.
 
 ## Reference calculation
 

@@ -1,0 +1,23 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Inspection without execution
+
+Inspection SHALL return the complete ordered canonical party and exact compiled static stats and initial resources without executing the rotation. Each inspected character SHALL expose its purchased QTE level separately from the Normal, Skill and Burst levels. An authored Contemplative Cat `fons` value SHALL appear on the wearer's inspected weapon, including explicit zero. Party and compiled scenario options SHALL omit `start_fons`.
+
+#### Scenario: Configuration with an unbounded rotation loop
+- **GIVEN** a valid party configuration is followed by a syntactically valid unbounded loop
+- **WHEN** the source is inspected
+- **THEN** party information is returned without unrolling the loop or advancing combat state
+
+#### Scenario: Inspect distinct character investments
+- **GIVEN** two characters explicitly declare different legal QTE levels and identical Normal, Skill and Burst levels
+- **WHEN** the source is inspected
+- **THEN** each character reports its own purchased QTE level
+
+#### Scenario: Inspect explicit zero on Contemplative Cat
+- **GIVEN** a party equips Contemplative Cat with `fons=0`
+- **WHEN** its source is inspected or compiled
+- **THEN** the party exposes `fons: 0` on that actor's weapon and omits the former party-level and compiled option fields
+- **AND** if the declaration omits `fons`, the inspected weapon omits `fons`

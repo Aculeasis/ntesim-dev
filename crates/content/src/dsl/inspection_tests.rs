@@ -1,10 +1,76 @@
 use super::{compiler::*, inspection::*, validation::DiagnosticCode};
 
-const CONFIG: &str = "options duration=20 start_fons=0;\n\
+const CONFIG: &str = "options duration=20;\n\
 mint char lvl=80/80 awakening=0 talent=1,2,3 qte=6 start_energy=0 start_cycle=20;\n\
 mint add stats atk%=0.1+0.2 atk=10.1 hp=150;\n\
 target hp=10000000 def=0 resist%=0;\n\
 active mint;\n";
+
+#[test]
+fn contemplative_cat_fons_is_exact_and_retained_on_the_weapon() {
+    let source = |equipment: &str| {
+        format!(
+            "options duration=5;\n\
+             chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\n\
+             chiz add weapon={equipment};\n\
+             target hp=100000000 def=0 resist%=0; active chiz; chiz attack;"
+        )
+    };
+    for (field, expected) in [
+        ("", None),
+        (" fons=0", Some(0)),
+        (" fons=10*100000", Some(1_000_000)),
+        (" fons=9007199254740991", Some(crate::MAX_SAFE_INTEGER)),
+    ] {
+        let response = super::source::compile_response(&SourceRequest {
+            source: source(&format!("fork_mamen refine=1{field}")),
+            limits: Default::default(),
+        });
+        assert!(
+            response.diagnostics.is_empty(),
+            "{:?}",
+            response.diagnostics
+        );
+        let json = serde_json::to_value(response).unwrap();
+        assert_eq!(
+            json["party"]["actors"][0]["weapon"]
+                .get("fons")
+                .and_then(|n| n.as_u64()),
+            expected
+        );
+        let request = &json["compiled"]["request"];
+        assert!(
+            request["actors"][0]["gear_procs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|proc| proc["kind"] == "mamen_fons"
+                    && proc.get("fons").and_then(|n| n.as_u64()) == expected)
+        );
+        assert!(request.get("start_fons").is_none());
+        assert!(json["options"].get("start_fons").is_none());
+        assert!(json["party"].get("start_fons").is_none());
+    }
+
+    for equipment in [
+        "fork_mamen refine=1 fons=-1",
+        "fork_mamen refine=1 fons=1.00000000000000001",
+        "fork_mamen refine=1 fons=9007199254740992",
+        "fork_mamen refine=1 fons=0 fons=1",
+        "fork_kite refine=1 fons=0",
+    ] {
+        let response = inspect_response(&InspectionRequest {
+            source: source(equipment),
+        });
+        assert!(response.party.is_none(), "{equipment}");
+        assert_eq!(response.diagnostics[0].loc.line, 3, "{equipment}");
+        let message = response.diagnostics[0].message.to_lowercase();
+        assert!(
+            message.contains("fons") || message.contains("integer"),
+            "{message}"
+        );
+    }
+}
 
 #[test]
 fn inspection_compiles_street_boxer_permanent_crit_at_four_pieces_without_execution() {
@@ -61,7 +127,6 @@ fn inspection_returns_exact_static_party_without_executing_or_lowering_rotation(
     let party = response.party.unwrap();
     assert_eq!(party.schema_version, 1);
     assert_eq!(party.content_id, "ntesim-current");
-    assert_eq!(party.start_fons, Some(0));
     assert_eq!(party.active_actor_index, 0);
     assert_eq!(party.actors.len(), 1);
     let actor = &party.actors[0];
@@ -150,7 +215,6 @@ fn inspected_equipped_party_matches_every_native_execution_actor_in_authored_ord
         party.active_actor_index,
         compiled.request.active_actor_index
     );
-    assert_eq!(party.start_fons, compiled.request.start_fons);
 }
 
 #[test]

@@ -287,7 +287,6 @@ fn zone_modifiers(
         packet_group_id: None,
         command_index: 0,
         config: &req.actors[0],
-        start_fons: None,
         ability_id: "GA_Test",
         action_metadata: &action_metadata,
         target: &state.targets[target_index],

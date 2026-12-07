@@ -11,7 +11,6 @@ const fields = [
   ['rotation_timing', 'Rotation timing'],
   ['input_delay', 'Input delay (ms)'],
   ['swap_delay', 'Swap delay (ms)'],
-  ['start_fons', 'Starting party Fons'],
   ['stop', 'Stop policy'],
 ];
 const choices: Record<string, [string, string][]> = {
@@ -48,7 +47,6 @@ export function SettingsDialog({
     rotation_timing: options.rotation_timing ?? 'normal',
     input_delay: formatDelay(options.input_delay_us),
     swap_delay: formatDelay(options.swap_delay_us),
-    start_fons: options.start_fons === null ? '' : String(options.start_fons),
     stop: options.stop,
   });
   const [error, setError] = useState('');

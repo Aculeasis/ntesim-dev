@@ -125,7 +125,7 @@ mod tests {
     fn repeated_battle_entry_callback_never_regrants_initial_or_already_claimed_capacity() {
         let mut req = crate::dsl::compiler::compile_scenario(
             "options duration=1; chiz char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
-             chiz add weapon=fork_mamen refine=1;
+             chiz add weapon=fork_mamen refine=1 fons=0;
              target hp=100000000 def=1080 resist%=0; active chiz;",
             Default::default(),
         )

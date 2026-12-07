@@ -71,6 +71,8 @@ pub enum GearProcConfig {
         ult_duration_us: u64,
     },
     MamenFons {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fons: Option<u64>,
         cosmos_bonus_per_stack: Ratio,
         fons_per_stack: u64,
         max_stacks: u32,

@@ -54,7 +54,11 @@ pub(super) fn project(
         let proc = catalog["weapon_procs"][weapon.to_ascii_lowercase()]
             .get(request.refinement.saturating_sub(1) as usize)
             .ok_or_else(|| format!("Equipped weapon passive is unsupported: {weapon}."))?;
-        procs.push(serde_json::from_value(proc.clone()).map_err(|error| error.to_string())?);
+        let mut proc = serde_json::from_value(proc.clone()).map_err(|error| error.to_string())?;
+        if let GearProcConfig::MamenFons { fons, .. } = &mut proc {
+            *fons = request.weapon_fons;
+        }
+        procs.push(proc);
     }
     if let Some(set) = &request.set_id {
         for effect in catalog["sets"][set]

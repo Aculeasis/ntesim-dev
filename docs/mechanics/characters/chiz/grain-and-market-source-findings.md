@@ -35,6 +35,6 @@ The simulated chart has 14 half-second entries. The values come from `DT_Chiicha
 
 ## Outside the model
 
-- Barren's account Fons rewards depend on target eligibility, daily/total rewards and Tycoon progression. The dummy model uses authored `start_fons`, including for [Contemplative Cat](../../weapons/mamen/passive.md). A live reward crossing one of its 100,000-Fons thresholds could change damage.
+- Barren's account Fons rewards depend on target eligibility, daily/total rewards and Tycoon progression. The dummy model uses the `fons` authored on [Contemplative Cat](../../weapons/mamen/passive.md) to evaluate its damage bonus. A live reward crossing one of its 100,000-Fons thresholds could change damage.
 - The client describes Burst access in Debt with unused loans. The modeled Burst can still start a market after all credit is drawn because the decoded Burst ability exposes no verified admission gate for that case.
 - TimeSlomo enemy dilation is outside the stationary-target model. Incoming events use authored times.

@@ -119,7 +119,6 @@ fn packet_kit_crit_bonus(req: &GameScenarioRequest, state: &GameSimulatorState) 
         packet_group_id: None,
         command_index: 0,
         config: &req.actors[0],
-        start_fons: None,
         ability_id: "GA_Oneiroi_Melee",
         action_metadata: &action_metadata,
         target: &state.targets[0],

@@ -279,7 +279,6 @@ pub fn build_pilot_scenario(
         content_id: "ntesim-current".into(),
         model_assumptions: preview_action_assumptions,
         relative_duration_us: horizon_us,
-        start_fons: None,
         combat_stamina: None,
         seed,
         stochastic_crit: Some(research_crit),

@@ -28,6 +28,8 @@ pub struct Request {
     pub weapon_id: Option<String>,
     pub weapon_level: Option<u32>,
     pub weapon_max_level: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon_fons: Option<u64>,
     pub refinement: u32,
     pub set_id: Option<String>,
     pub set_count: u32,
@@ -269,6 +271,10 @@ fn project_static_weapon_charge(
 
 pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Response, String> {
     crate::registry::validate_awakening_selection(&request.character_id, &request.awakening)?;
+    crate::weapons::mamen::validate_fons(
+        request.weapon_id.as_deref().unwrap_or_default(),
+        request.weapon_fons,
+    )?;
     if request.content_id != "ntesim-current" {
         return Err(format!(
             "unsupported studio package identity: {}",
@@ -586,6 +592,7 @@ mod tests {
             weapon_id: None,
             weapon_level: None,
             weapon_max_level: None,
+            weapon_fons: None,
             refinement: 1,
             set_id: None,
             set_count: 0,
@@ -1147,6 +1154,7 @@ mod tests {
             weapon_id: Some("weapon:fork_Arachne".into()),
             weapon_level: Some(80),
             weapon_max_level: Some(80),
+            weapon_fons: None,
             refinement,
             set_id: None,
             set_count: 0,

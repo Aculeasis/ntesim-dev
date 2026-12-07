@@ -4,9 +4,10 @@ use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
+use crate::MAX_SAFE_INTEGER;
+
 const MAX_BITS: u64 = 4096;
 const MAX_LITERAL_DIGITS: usize = 1000;
-const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 /// Numeric form input may use a sign, leading decimal point or exponent. Scripts
 /// keep the smaller decimal grammar; normalization never passes through f64.

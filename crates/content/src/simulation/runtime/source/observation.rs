@@ -36,10 +36,6 @@ impl ExpressionContext for Observation<'_> {
             }
             ["actor", "energy"] => return self.energy(self.state.active_actor_index),
             ["target", "hp"] => self.state.targets[0].hp_current,
-            ["team", "fons"] => self
-                .request
-                .start_fons
-                .ok_or("Missing options start_fons required by .team.fons.")?,
             ["team", field @ ("stamina" | "staminamax")] => {
                 let stamina = self.state.combat_stamina.as_ref().ok_or_else(|| {
                     format!("Missing combat stamina profile required by .team.{field}.")

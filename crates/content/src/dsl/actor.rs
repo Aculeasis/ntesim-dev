@@ -131,6 +131,7 @@ impl ActorDraft {
                 weapon_id: None,
                 weapon_level: None,
                 weapon_max_level: None,
+                weapon_fons: None,
                 refinement: 1,
                 set_id: None,
                 set_count: 0,
@@ -263,6 +264,8 @@ impl ActorDraft {
         &mut self,
         declaration: &Declaration,
         catalog: &Catalog,
+        scope: &Bindings,
+        evaluator: &mut Evaluator,
     ) -> Result<(), Diagnostic> {
         let fail = |message| failure(message, &declaration.loc);
         match &declaration.kind {
@@ -276,15 +279,22 @@ impl ActorDraft {
                 if self.request.weapon_id.is_some() {
                     return Err(fail("Duplicate weapon declaration.".into()));
                 }
-                if let Some((key, _)) = extra_fields.first() {
-                    return Err(fail(format!("Unknown weapon parameter '{key}'.")));
+                let weapon = catalog.resolve("weapon", weapon_id).map_err(fail)?;
+                for (key, expression) in extra_fields {
+                    if key != "fons" || weapon != crate::weapons::mamen::WEAPON_ID {
+                        return Err(fail(format!(
+                            "Unknown parameter '{key}' for weapon '{weapon}'."
+                        )));
+                    }
+                    self.request.weapon_fons =
+                        Some(integer(&evaluate(expression, scope, evaluator)?).map_err(fail)?);
                 }
                 let refinement =
                     refinement.ok_or_else(|| fail("weapon requires refine.".into()))?;
                 if !(1..=5).contains(&refinement) {
                     return Err(fail("refine must be in 1..5.".into()));
                 }
-                self.request.weapon_id = Some(catalog.resolve("weapon", weapon_id).map_err(fail)?);
+                self.request.weapon_id = Some(weapon);
                 self.request.refinement = refinement;
                 self.request.weapon_level = Some(level.as_ref().map_or(80, |l| l.current));
                 self.request.weapon_max_level = Some(level.as_ref().map_or(80, |l| l.cap));

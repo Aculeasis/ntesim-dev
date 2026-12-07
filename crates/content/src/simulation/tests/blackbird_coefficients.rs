@@ -88,7 +88,6 @@ fn blackbird_relative_upgrades_select_primary_packets_and_exclude_extra_siblings
                 packet_group_id: None,
                 command_index: 0,
                 config: &request.actors[0],
-                start_fons: None,
                 ability_id: ability,
                 action_metadata: &action,
                 target: &state.targets[0],

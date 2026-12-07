@@ -425,9 +425,6 @@ pub struct GameScenarioRequest {
     /// Victory ends on all-target defeat or at the exhausted script's last input boundary.
     #[serde(default, skip_serializing_if = "GameStopPolicy::is_time")]
     pub stop: GameStopPolicy,
-    /// Explicit party-wide starting Fons balance. Missing remains distinct from zero.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub start_fons: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub combat_stamina: Option<super::super::CombatStaminaProfile>,
     #[serde(default)]

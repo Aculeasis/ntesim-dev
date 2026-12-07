@@ -49,7 +49,7 @@ fn source_chiz_normal_only_applies_a2_and_r3_from_battle_entry() {
 
 #[test]
 fn source_chiz_grain_availability_owns_mode_and_market_repays_before_savings() {
-    let prefix = "options duration=20 crit=random start_fons=123456;
+    let prefix = "options duration=20 crit=random;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=500 start_loans=100;
         target hp=100000000 def=0 resist%=0; active chiz;";
     for (starting_grain, expected_grain, mode_check) in [
@@ -80,8 +80,7 @@ fn source_chiz_grain_availability_owns_mode_and_market_repays_before_savings() {
             || .chiz.mods.market<=0 || .chiz.mods.market>7 {{let assertion_failure=1/0;}}
         while .chiz.mods.market>0 {{wait(.chiz.mods.market);}}
         if .chiz.market.active || .chiz.mods.market!=0
-            || .chiz.res.grains!=400 || .chiz.res.loans!=0
-            || .team.fons!=123456 {{let assertion_failure=1/0;}}"
+            || .chiz.res.grains!=400 || .chiz.res.loans!=0 {{let assertion_failure=1/0;}}"
     ));
     assert!(
         result.report.success && result.report.execution_completed,

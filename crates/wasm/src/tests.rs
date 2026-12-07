@@ -6,10 +6,22 @@ use serde_json::Value;
 
 #[test]
 fn wide_resource_transport_preserves_native_decimal_components_in_json_and_binary() {
-    let source = "options duration=150 crit=fixed start_fons=0;
+    let source = "options duration=150 crit=fixed;
         chiz char lvl=80/80 awakening=2 talent=8,8,8 qte=8 start_energy=0;
-        chiz add weapon=fork_mamen refine=1;
+        chiz add weapon=fork_mamen refine=1 fons=0;
         target hp=100000000 def=1080 resist%=0; active chiz; chiz attack;";
+    let input = serde_json::to_vec(&serde_json::json!({
+        "action": "inspect_script", "payload": {"source": source}
+    }))
+    .unwrap();
+    let inspected = dispatch_invoke(&input).unwrap().data;
+    let native_inspection = ntesim_content::dsl::inspection::inspect_response(
+        &ntesim_content::dsl::inspection::InspectionRequest {
+            source: source.into(),
+        },
+    );
+    assert_eq!(inspected, serde_json::to_value(native_inspection).unwrap());
+    assert_eq!(inspected["party"]["actors"][0]["weapon"]["fons"], 0);
     let mut request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -38,7 +50,7 @@ fn wide_resource_transport_preserves_native_decimal_components_in_json_and_binar
 fn combat_resource_deposits_preserve_decimal_components_in_json_and_binary() {
     let mut request = ntesim_content::dsl::compiler::compile_scenario(
         "options duration=3; chiz char lvl=80/80 awakening=5 talent=8,8,8 qte=8;
-         chiz add weapon=fork_mamen refine=1;
+         chiz add weapon=fork_mamen refine=1 fons=0;
          target hp=100000000 def=1080 resist%=0; active chiz;",
         Default::default(),
     )

@@ -75,7 +75,6 @@ fn zankou_kindling_uses_packet_identity_and_magic_ultra_requires_a4() {
                     packet_group_id: None,
                     command_index: 0,
                     config: &req.actors[0],
-                    start_fons: None,
                     ability_id: "GA_Zankou_UltraSkill",
                     action_metadata: &super::support::declared_test_action(
                         "GA_Zankou_UltraSkill",

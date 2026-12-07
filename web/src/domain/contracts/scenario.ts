@@ -84,6 +84,7 @@ export type GearProc =
   | { kind: 'rishi_atk'; atk_bonus: Ratio }
   | {
       kind: 'mamen_fons';
+      fons?: number;
       cosmos_bonus_per_stack: Ratio;
       fons_per_stack: number;
       max_stacks: number;
@@ -282,7 +283,6 @@ export interface ScenarioRequest {
   content_id: string;
   relative_duration_us: number;
   stop?: 'time' | 'victory';
-  start_fons?: number;
   seed: number;
   action_admission_order?: 'scheduled' | 'after_settled_events';
   action_timing?: 'explicit' | 'source';

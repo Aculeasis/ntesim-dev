@@ -87,7 +87,6 @@ fn reviewed_weapon_assumptions_survive_no_action_runs_and_enforce_strict_accepta
         actor.character_id = adapter.preview_character_id.into();
         actor.gear_procs.clear();
         gear::project_gear(&tables, &mut scenario, &projection).unwrap();
-        scenario.start_fons = Some(0);
         let report = run_game_scenario(&scenario, &ExecutionLimits::default()).unwrap();
         assert!(
             has_assumption_id(&report["resolved_model_assumption_ids"], id.as_str()),

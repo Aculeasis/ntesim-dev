@@ -1,6 +1,6 @@
 use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
 
-const SOURCE: &str = "options duration=50 crit=random seed=42 start_fons=1234;
+const SOURCE: &str = "options duration=50 crit=random seed=42;
     chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_grains=0 start_loans=0 start_energy=0;
     target hp=100000000 def=0 resist%=0;
     target hp=100000000 def=0 resist%=0; active chiz;
@@ -9,7 +9,7 @@ const SOURCE: &str = "options duration=50 crit=random seed=42 start_fons=1234;
         if .chiz.res.skill_stocks!=3 {let assertion_failure=1/0;}
         chiz skill[stocks=stocks,hold=10s];
         wait(12);
-        if .chiz.res.loans!=15000 || .chiz.res.skill_stocks!=3 || .team.fons!=1234 {let assertion_failure=1/0;}
+        if .chiz.res.loans!=15000 || .chiz.res.skill_stocks!=3 {let assertion_failure=1/0;}
         stocks=3;
     }";
 
@@ -209,7 +209,7 @@ fn source_chiz_reserves_native_stocks_and_continues_refills_and_debt_between_cyc
     );
     super::assert_native_replay(&result);
     let scheduled=crate::dsl::compiler::compile_scenario(&SOURCE.replace("if .chiz.res.skill_stocks!=3 {let assertion_failure=1/0;}","")
-        .replace("if .chiz.res.loans!=15000 || .chiz.res.skill_stocks!=3 || .team.fons!=1234 {let assertion_failure=1/0;}",""), Default::default()).unwrap().request;
+        .replace("if .chiz.res.loans!=15000 || .chiz.res.skill_stocks!=3 {let assertion_failure=1/0;}",""), Default::default()).unwrap().request;
     assert_eq!(
         scheduled
             .hold_inputs
