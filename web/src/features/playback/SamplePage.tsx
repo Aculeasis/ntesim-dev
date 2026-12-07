@@ -118,11 +118,11 @@ export function SamplePage({
         {error && <p role="alert">{error}</p>}
         <ReplayStage playback={playback} />
       </section>
-      <EventLog key={report.seed} playback={playback} />
+      <EventLog key={`event-log-${report.seed}`} playback={playback} />
       <SourceView execution={execution} event={playback.state.last} />
       <StatePanel playback={playback} />
       <ReportTools
-        key={report.seed}
+        key={`report-tools-${report.seed}`}
         compiled={result.compiled}
         execution={execution}
         controller={controller}

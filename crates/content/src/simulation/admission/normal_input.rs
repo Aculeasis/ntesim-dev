@@ -58,7 +58,7 @@ pub(super) fn select(
     )?;
     if let Some(role) = role {
         metadata.action.input_role = Some(role);
-        metadata.action.primary_slot = None;
+        metadata.action.primary_slot = PrimaryActionSlot::from_input_role(role);
         metadata.action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
         metadata.action.gameplay_tags.clear();
         metadata.action.input_role_provenance = Some(MetadataProvenance::AcceptedModelHypothesis {

@@ -1,6 +1,6 @@
 # Akane Rin · Stain / Blackbird / Elyms / Linko
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42;
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # akane: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 akane char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
@@ -49,12 +49,14 @@ while 1 {
       akane swap;
     }
     # End the old form, then fill Cycle with the ordinary Skill for Stain.
-    blackbird swap;
-    if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
-    if .blackbird.skill.ready { blackbird skill; }
-    if .blackbird.burst.ready && !.blackbird.transformed.active { blackbird burst; }
-    akane swap;
-    next_support = .time + 21;
+    if .blackbird.skill.ready || .blackbird.burst.ready {
+      blackbird swap;
+      if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
+      if .blackbird.skill.ready { blackbird skill; }
+      if .blackbird.burst.ready && !.blackbird.transformed.active { blackbird burst; }
+      akane swap;
+    }
+    next_support = .time + 18;
   }
   # Use Linko's shred and forced Support Skill as they come up.
   if .linko.burst.ready || .linko.skill.ready {

@@ -53,7 +53,7 @@ pub enum InputActionRole {
 }
 
 impl PrimaryActionSlot {
-    pub(super) fn from_input_role(role: InputActionRole) -> Option<Self> {
+    pub(in crate::simulation) fn from_input_role(role: InputActionRole) -> Option<Self> {
         match role {
             InputActionRole::Normal => Some(Self::Normal),
             InputActionRole::RedirectSkill => Some(Self::Skill),

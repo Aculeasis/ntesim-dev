@@ -4,16 +4,16 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "4bfe8fb7e310e0bd2778500ddd54fe5572ededd55d9e6225de66b3a3cbfe91c0",
-  "wasm_sha256": "0fcd96890f2ebba84c2ce98ac588decb6225f270caeed038e1c86326487b58b3",
-  "generator_sha256": "0155ddd03eb961fb16c7cd1900f146699b7c2cf47fa1aaa76fd5b3c3ca183163",
+  "engine_source_sha256": "771e9c5a4a799945531e6ec2ca1c40d071abf6044b24efb8f1fb2eb247713ca9",
+  "wasm_sha256": "e1f501571199dc4334d581a013dd21ea8e596ba965b55133ca18bacdb4b6384f",
+  "generator_sha256": "bca75f59b0789354774c2976f3bfb889755cd05afd4b436f4682956aef998581",
   "entries": [
     {
       "id": "nanally-blossom",
       "label": "Nanally · Blossom / Hotori / Zero / Jiuyuan",
-      "dps": { "status": "ready", "mean": 30275.851708333335 },
+      "dps": { "status": "ready", "mean": 30246.106183333286 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "84d0bd2805e8540fc63c7e5ae755a3e08533c085bac271041c710c644fa63b48",
+      "source_sha256": "f7387f73cbe8304bc6fb13c8fbe8fb3940a6f397f2fadeb273ce1e512cd7edd1",
       "actors": [
         {
           "character_id": "character:1010",
@@ -61,6 +61,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -87,9 +89,9 @@
     {
       "id": "zankou-insight",
       "label": "Zankou · Insight / Daffodill A3 [3,4,5]",
-      "dps": { "status": "ready", "mean": 50145.7613166666 },
+      "dps": { "status": "ready", "mean": 47669.53585000005 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "51c5502e5327d85905820c514e31fc62b82c9ca75640de5937de542d25668332",
+      "source_sha256": "bdcbdfce90dcf2e7473352be879841aaac16a53d1229a907df21cf54c4491cf9",
       "actors": [
         {
           "character_id": "character:1036",
@@ -142,6 +144,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -168,9 +172,9 @@
     {
       "id": "zankou-blackbird",
       "label": "Zankou · Insight / Daffodill A3 / Blackbird",
-      "dps": { "status": "ready", "mean": 57681.23862500004 },
+      "dps": { "status": "ready", "mean": 62748.66948333342 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "30851094b65d0154ae42440e62fa3a6d5ef71dda371e0a1dd34e24d9ac2ceb8f",
+      "source_sha256": "eca5bdc68b686994aba2ead0508bebb868c98d830ba61a5cf9ddb744754bdef6",
       "actors": [
         {
           "character_id": "character:1036",
@@ -228,6 +232,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -254,9 +260,9 @@
     {
       "id": "nanally-hexed",
       "label": "Nanally · Hexed / Linko",
-      "dps": { "status": "ready", "mean": 30282.61095000003 },
+      "dps": { "status": "ready", "mean": 30256.580433333336 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "adb81ec1d3a09092319f6d3e6d290f937a3429547def2d0381df02db694f5d93",
+      "source_sha256": "5787db2b7cc7ebeee9548bd6d5e2daa45e299b3f42ccac93535a17c319793a80",
       "actors": [
         {
           "character_id": "character:1010",
@@ -304,6 +310,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -330,9 +338,9 @@
     {
       "id": "nanally-dream",
       "label": "Nanally · Hexed / Iroi",
-      "dps": { "status": "ready", "mean": 22975.33324999997 },
+      "dps": { "status": "ready", "mean": 24239.75284166667 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "ac6c54302f5664bd9ca425fd592dbe30d367697ed3d2c70da59f03c554e31676",
+      "source_sha256": "b1f63dbb6692caa79c4f53bb62df86babc7494e626dff18906320bad15329f92",
       "actors": [
         {
           "character_id": "character:1010",
@@ -380,6 +388,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -406,9 +416,9 @@
     {
       "id": "hotori-blossom",
       "label": "Hotori · Blossom",
-      "dps": { "status": "ready", "mean": 34827.75281666665 },
+      "dps": { "status": "ready", "mean": 34578.811525000005 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "01f8b4916b7cfa728ba52232e182522f644478bc04428d86ff0e8bc138c984f9",
+      "source_sha256": "3ccb5e4c633ed95193a8e91d1785f8a03cd270a658b96203051aa8355c550769",
       "actors": [
         {
           "character_id": "character:1052",
@@ -451,6 +461,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -477,9 +489,9 @@
     {
       "id": "mint-blossom",
       "label": "Mint · Blossom",
-      "dps": { "status": "ready", "mean": 22094.918408333328 },
+      "dps": { "status": "ready", "mean": 21697.483275000017 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "6a6e81eca4df360e78ab1802f7850ae873e22077f8420973ab92273869cacc21",
+      "source_sha256": "5d4708152254044dcf7d8c3224c38b2d7ec883fbf005f3c4da9800aa11189020",
       "actors": [
         {
           "character_id": "character:1019",
@@ -527,6 +539,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -553,9 +567,9 @@
     {
       "id": "zankou-break",
       "label": "Zankou A1 · Break / Daffodill A2",
-      "dps": { "status": "ready", "mean": 53196.12604166668 },
+      "dps": { "status": "ready", "mean": 55209.4976916667 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "146608e15ad440b5b2bfee0cbbd1b5adbccbd2c2b4b40aa735b03ac827770ad4",
+      "source_sha256": "8abdde498fcdbac9bddaa8de27da19ca1d65780beca3b62d529ff972bcbbee3e",
       "actors": [
         {
           "character_id": "character:1036",
@@ -613,6 +627,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -639,9 +655,9 @@
     {
       "id": "zankou-hexed",
       "label": "Zankou · Hexed",
-      "dps": { "status": "ready", "mean": 43176.669641666704 },
+      "dps": { "status": "ready", "mean": 45764.97448333331 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "294144d5da5ef177c3148e7835369b9fcecb629f906b2d562762c4f62b25ce23",
+      "source_sha256": "cc15402692143adc0fc191f109392f24c1f00e78a30c9869e3f43ebba1e9356e",
       "actors": [
         {
           "character_id": "character:1036",
@@ -689,6 +705,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -715,9 +733,9 @@
     {
       "id": "lacrimosa-quickswap",
       "label": "Lacrimosa · Quickswap / Nova",
-      "dps": { "status": "ready", "mean": 38455.54759166663 },
+      "dps": { "status": "ready", "mean": 42538.13677500002 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "e951423942a9e79794875c7023e2d49682d097396d201b6377ea2f933cfba7cf",
+      "source_sha256": "64ca94d9c6536ac5b21283855fa0115b05a9f57052137ef7087a9fa51f190e8d",
       "actors": [
         {
           "character_id": "character:1004",
@@ -765,6 +783,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -791,9 +811,9 @@
     {
       "id": "lacrimosa-scorch",
       "label": "Lacrimosa · Scorch / Zankou",
-      "dps": { "status": "ready", "mean": 49327.59798333335 },
+      "dps": { "status": "ready", "mean": 61385.62950833336 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "9787c846c8e48878ccf489bdfab7769c407f095e82d9f7d9bae5261f131d4ae3",
+      "source_sha256": "ad29cbc63f4ef2882780c9b61e3a9f758486994d0f5296cd8897b7e7d900d6a7",
       "actors": [
         {
           "character_id": "character:1004",
@@ -841,6 +861,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -867,9 +889,9 @@
     {
       "id": "baicang-scorch",
       "label": "Baicang · Scorch / Adler",
-      "dps": { "status": "ready", "mean": 19194.12920000001 },
+      "dps": { "status": "ready", "mean": 19309.685908333362 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "a499dc237641fbcfae275b93b2fad7f426d2661ce4359f9fd7d2ba762ac9420d",
+      "source_sha256": "7ea700126418e86f686ad7bc191ccc997bf2c3fc52d882113d25f65aebca9322",
       "actors": [
         {
           "character_id": "character:1023",
@@ -927,6 +949,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -953,9 +977,9 @@
     {
       "id": "baicang-linko",
       "label": "Baicang · Scorch / Linko",
-      "dps": { "status": "ready", "mean": 33539.70194166669 },
+      "dps": { "status": "ready", "mean": 33691.540383333355 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "56139b1a46623df4b5437e789fd8f80e388904796634abf57d09cf0fffbf26ee",
+      "source_sha256": "57db0abf39057c9b497277cbe3dbe21f9bb827a904ceb18ee759e0a26c9ad11d",
       "actors": [
         {
           "character_id": "character:1023",
@@ -1008,6 +1032,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1034,9 +1060,9 @@
     {
       "id": "blackbird-nova",
       "label": "Blackbird · Nova",
-      "dps": { "status": "ready", "mean": 37702.78882500002 },
+      "dps": { "status": "ready", "mean": 40413.283566666665 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "fca16759bce9234f24e0e7feac28abd62ca2d3384415e52a287bdee34b5c7df1",
+      "source_sha256": "769c9ad92f2b05f59fb7de05128d2b627c1b5258a036c69ea7af88e63fbd5a70",
       "actors": [
         {
           "character_id": "character:1042",
@@ -1089,6 +1115,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1115,9 +1143,9 @@
     {
       "id": "exe-nova",
       "label": "Exe · Nova / Blackbird / Sakiri / Linko",
-      "dps": { "status": "ready", "mean": 50050.14509166668 },
+      "dps": { "status": "ready", "mean": 62412.18849166662 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "11bef2f928ba9903d6c7e7a4ccdf33814bd352bb9c64434c3fba49f8528b756c",
+      "source_sha256": "087bf686369970dc94e4c82fc83bcee51f31d965b6a29f1eb751034d673d9fc1",
       "actors": [
         {
           "character_id": "character:1074",
@@ -1165,6 +1193,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1191,9 +1221,9 @@
     {
       "id": "blackbird-stain",
       "label": "Blackbird · Stain / Chaos",
-      "dps": { "status": "ready", "mean": 41691.81589999996 },
+      "dps": { "status": "ready", "mean": 43057.018158333325 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "99aa6f0fafffa8fa1e97eb8ac64940a9c6811b567d5b9f21f850052ec9b7682f",
+      "source_sha256": "53e197f71876cd53120044eca1992e45a4de293fd33d935e6161686cca81133c",
       "actors": [
         {
           "character_id": "character:1042",
@@ -1241,6 +1271,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1267,9 +1299,9 @@
     {
       "id": "blackbird-hathor",
       "label": "Blackbird · Stain / Hathor",
-      "dps": { "status": "ready", "mean": 40036.060000000005 },
+      "dps": { "status": "ready", "mean": 39639.1620416667 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "15e3768188b04529e6c407968530f8cd1c200c31f95b7f748204ee354cf286df",
+      "source_sha256": "cb181b86021ab755e65e50631fe316bfa0fd07ca4a4deee34805e5d27ef85d05",
       "actors": [
         {
           "character_id": "character:1042",
@@ -1322,6 +1354,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1348,9 +1382,9 @@
     {
       "id": "akane-stain",
       "label": "Akane Rin · Stain / Blackbird / Elyms / Linko",
-      "dps": { "status": "ready", "mean": 76548.97525833339 },
+      "dps": { "status": "ready", "mean": 73962.37835833343 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "f66f202c81b21402d0b2566f57884b20386a5f4ee35c810df139f60e0bde1798",
+      "source_sha256": "aab747e736c37dda4f34f070d1b26b900d9b2777d2e4c4b77adfef8e2c2a64d4",
       "actors": [
         {
           "character_id": "character:1057",
@@ -1393,6 +1427,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1419,9 +1455,9 @@
     {
       "id": "chaos-remora",
       "label": "Chaos · Remora / Stain",
-      "dps": { "status": "ready", "mean": 28116.193516666677 },
+      "dps": { "status": "ready", "mean": 29051.096999999965 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "d72594bb8935d0357beb06febc411a2ce7c00051f0088cf823a75a4f4e78b763",
+      "source_sha256": "41923c77d2c9e929fba50862244c6b7d07536c054d584592132e74a56bac4858",
       "actors": [
         {
           "character_id": "character:1071",
@@ -1464,6 +1500,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1490,9 +1528,9 @@
     {
       "id": "shinku-charge",
       "label": "Shinku · Charge",
-      "dps": { "status": "ready", "mean": 24875.84129166666 },
+      "dps": { "status": "ready", "mean": 35528.28895833333 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "0347b33e74b4631016a57b2cc4dd2b20e8755745e600add209827c28dcce5246",
+      "source_sha256": "2386a90256b18aefc94b88784e606282bd0f62110d55115383c243d22173abee",
       "actors": [
         {
           "character_id": "character:1076",
@@ -1540,6 +1578,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1566,9 +1606,9 @@
     {
       "id": "shinku-elyms",
       "label": "Shinku · Charge / Akane / Elyms",
-      "dps": { "status": "ready", "mean": 65166.024341666714 },
+      "dps": { "status": "ready", "mean": 66092.18626666667 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "ad49972788213ac0c90c9e151caca139823c66c72d6bfcb5ec326bf314498870",
+      "source_sha256": "7339a622fbaf4a47ca2f7fff8d9bdbf475e9a8ad66073f44b3b5a18fb3c386a6",
       "actors": [
         {
           "character_id": "character:1076",
@@ -1611,6 +1651,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1637,9 +1679,9 @@
     {
       "id": "shinku-standard-charge",
       "label": "Shinku · Charge / Non-limited Supports",
-      "dps": { "status": "ready", "mean": 32789.353375000006 },
+      "dps": { "status": "ready", "mean": 33453.15147499999 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "a7637fdb1563ed67fa46d70c95fccce9b501a0d191ee113481d25a213c1cbafb",
+      "source_sha256": "a77ccb489344fcd1fdf45b4ee23803de313a6bd2ba0c0fc665345d6bd6f2e74f",
       "actors": [
         {
           "character_id": "character:1076",
@@ -1692,6 +1734,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1718,15 +1762,21 @@
     {
       "id": "chiz-charge",
       "label": "Chiz A6 · Charge",
-      "dps": { "status": "ready", "mean": 21961.29723333331 },
+      "dps": { "status": "ready", "mean": 23791.028891666672 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "7360298ddd1fe14e5af5dc66d92f11f8d507ada6013bc692e2e09c942af15233",
+      "source_sha256": "7460e131a2a53a22b6fb7e61b617e028948efa37d178722b4c2d0df9004966af",
       "actors": [
         {
           "character_id": "character:1073",
           "awakening": [1, 2, 3, 4, 5, 6],
           "level": 80,
-          "weapon": { "id": "weapon:fork_mamen", "level": 80, "max_level": 80, "refinement": 1 },
+          "weapon": {
+            "fons": 1000000,
+            "id": "weapon:fork_mamen",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
           "set": { "count": 4, "id": "set:Suit6" }
         },
         {
@@ -1768,6 +1818,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1794,9 +1846,9 @@
     {
       "id": "aurelia-charge",
       "label": "Aurelia · Charge",
-      "dps": { "status": "ready", "mean": 11716.192116666673 },
+      "dps": { "status": "ready", "mean": 11732.399558333349 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "019a4a53aa49ed12a1f4eeb14fd23abdf51b4982a24584d5cf3c63e531af3094",
+      "source_sha256": "0425e0d6e75d62f564cfae98d4ca927a2bfb11955a73483f2992555dfa47ff1b",
       "actors": [
         {
           "character_id": "character:1070",
@@ -1844,6 +1896,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [
@@ -1870,9 +1924,9 @@
     {
       "id": "skia-charge",
       "label": "Skia · Charge",
-      "dps": { "status": "ready", "mean": 11524.351091666673 },
+      "dps": { "status": "ready", "mean": 11644.931000000015 },
       "quality": "bounded_hypothesis",
-      "source_sha256": "e95db346cd9d77d72de5068e5e38863ae540095b00ccb7eba125d44dbde97e36",
+      "source_sha256": "2a0ddc87941d906367fde997ea688431ff5517b1f575004c79e74fc9a2654d67",
       "actors": [
         {
           "character_id": "character:1008",
@@ -1915,6 +1969,8 @@
         "relative_duration_us": 120000000,
         "seed": 42,
         "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
         "trials": 1000
       },
       "targets": [

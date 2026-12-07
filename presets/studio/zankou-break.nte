@@ -1,6 +1,6 @@
 # Zankou A1 · Break / Daffodill A2
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42;
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # zankou: 15 useful lines; recipe=bi; main=bi:180.
 # C: bi,cr,dmg; III x4: bi,atk; IV: bi,atk; II: bi / atk.
 zankou char lvl=80/80 awakening=[5] talent=8,8,8 qte=8;

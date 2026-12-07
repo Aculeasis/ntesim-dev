@@ -1,6 +1,6 @@
 # Exe · Nova / Blackbird / Sakiri / Linko
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42;
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # exe: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 exe char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
@@ -37,8 +37,15 @@ while 1 {
     if .linko.burst.ready { linko burst[sync="sakiri,blackbird,exe"]; }
     if .linko.skill.ready { linko skill[sync="exe"]; }
   }
-  # Ordinary Redirect fills Blackbird's Cycle for Exe's Nova entry.
+  # Finish the old form and prepare the next Nova on the same visit.
   blackbird swap;
+  if .blackbird.transformed.active {
+    # Build enhanced Redirect permission through the modeled Normal chain, then finish the form.
+    while .blackbird.transformed.active && !.blackbird.skill.ready { blackbird attack; }
+    if .blackbird.transformed.active && .blackbird.skill.ready { blackbird skill; }
+    if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
+  }
+  # Ordinary Redirect fills Blackbird's Cycle for Exe's Nova entry.
   if .blackbird.skill.ready { blackbird skill; }
   exe swap;
   if .blackbird.burst.ready {
@@ -52,15 +59,8 @@ while 1 {
     if .exe.burst.ready && !.exe.shader_compile.active { exe burst; }
     if .exe.skill.ready { exe skill; }
     if .exe.res.cycle >= 100 && !.exe.shader_compile.active { break; }
-    exe attack;
+    # Branch into Network Penetration from the fourth Normal.
+    exe attack:4, attack[hold=50ms];
   }
   sakiri swap;
-  if .blackbird.transformed.active {
-    blackbird swap;
-    # Build enhanced Redirect permission through the modeled Normal chain, then finish the form.
-    while .blackbird.transformed.active && !.blackbird.skill.ready { blackbird attack; }
-    if .blackbird.transformed.active && .blackbird.skill.ready { blackbird skill; }
-    if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
-    sakiri swap;
-  }
 }

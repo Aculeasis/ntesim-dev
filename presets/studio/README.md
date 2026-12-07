@@ -11,17 +11,18 @@ bundling artifact; edit the `.nte` files and catalog rather than its contents.
 The editor, language reference, default draft and Worker tests use this bundle.
 Saved user drafts remain their own source artifacts.
 
-Team list contains complete four-character compositions and S5, the historical
-control and default preset. Older partial S1/S2/S3 and Baicang examples remain
-non-selectable regression sources. The language reference is also outside the
-menu. Native request fixtures in `examples/*game-scenario.json` do not generate
-these scripts or define the menu.
+Team list contains complete four-character compositions, with Nanally Blossom
+as the default preset. S5 is a non-selectable historical control. Older partial
+S1/S2/S3 and Baicang examples remain non-selectable regression sources. The
+language reference is also outside the menu. Native request fixtures in
+`examples/*game-scenario.json` do not generate these scripts or define the menu.
 
-The curated scripts use 1,000 iterations, 120 relative seconds, level-80 characters
-and Arcs, purchased talents 8/8/8 and fifteen useful console substat lines per
-character. [Builds, rotations, investment exceptions and model limits](teams.md)
-explain their exact conditions and dated sources. Each `.nte` file contains the
-complete build and continuing rotation; loading it never starts a simulation.
+The curated scripts use 1,000 iterations, 120 relative seconds, `swap_delay=200ms`,
+level-80 characters and Arcs, purchased talents 8/8/8 and fifteen useful console
+substat lines per character. Each `.nte` file contains the complete build and
+continuing rotation. Loading it never starts a simulation.
+[Builds, rotations, investment exceptions and model limits](teams.md) explain
+their exact conditions and dated sources.
 
 Generate current display values with `python tools/check.py -- node tools/web.mjs
 teams`, then run `teams-check` through the same wrapper. See the

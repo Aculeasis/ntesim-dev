@@ -1,6 +1,6 @@
 # Shinku · Charge / Non-limited Supports
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42;
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # shinku: 15 useful lines; recipe=crit; main=cr:.3.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 shinku char lvl=80/80 awakening=[] talent=8,8,8 qte=8;

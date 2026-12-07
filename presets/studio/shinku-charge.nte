@@ -1,6 +1,6 @@
 # Shinku · Charge
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42;
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # shinku: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 shinku char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
@@ -32,15 +32,17 @@ active shinku;
 while 1 {
   # Shinku supplies Cycle for Remora, leaving Zero's Skill for Blossom.
   # Start the support pass near the end of Shinku's Burst cooldown.
-  while .shinku.burst.cd > 7.5 || .shinku.res.cycle < 100 {
+  while .shinku.burst.cd > 5 || .shinku.res.cycle < 100 {
     if .shinku.skill.ready { shinku skill; }
     else { shinku attack; }
   }
   hathor swap;
   if .hathor.burst.ready { hathor burst; }
   zero swap;
+  if .zero.burst.ready { zero burst; }
   if .zero.skill.ready { zero skill; }
   iroi swap;
+  if .iroi.burst.ready { iroi burst; }
   if .iroi.skill.ready { iroi skill; }
 
   shinku swap;

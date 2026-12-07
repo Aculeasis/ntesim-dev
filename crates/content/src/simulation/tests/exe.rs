@@ -1,7 +1,9 @@
 use crate::characters::exe;
 use crate::simulation::{
     ExactFraction, GameActionCommand, GameActorInterruptEvent, GameActorParryEvent, GameHoldInput,
-    PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport, run_game_scenario_report,
+    PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport,
+    metadata::{InputActionRole, PrimaryActionSlot},
+    run_game_scenario_report,
 };
 
 fn execute(source: &str) -> SourceScenarioReport {
@@ -112,6 +114,13 @@ fn exe_can_cut_a_normal_tail_and_resolve_a_held_finish_against_one_dummy() {
     assert_eq!(report.final_target_states[0].hp_current, 0);
     assert!(report.final_target_states[1].hp_current > 0);
     assert!(report.final_target_states[2].hp_current > 0);
+    let branch = report
+        .metadata_catalog
+        .iter()
+        .find(|metadata| metadata.packet.damage_effect_id == exe::BRANCH)
+        .unwrap();
+    assert_eq!(branch.action.input_role, Some(InputActionRole::Normal));
+    assert_eq!(branch.action.primary_slot, Some(PrimaryActionSlot::Normal));
     let finish = report
         .hit_receipts
         .iter()

@@ -1,6 +1,6 @@
 # Shinku · Charge / Akane / Elyms
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42;
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # shinku: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 shinku char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
@@ -57,8 +57,10 @@ while 1 {
   if .iroi.skill.ready { iroi skill; }
 
   # Start Cadenza just before Shinku returns.
-  akane swap;
-  if !.akane.cadenza.active && .akane.burst.ready { akane burst; }
+  if !.akane.cadenza.active && .akane.burst.ready {
+    akane swap;
+    akane burst;
+  }
   shinku swap;
   while !.shinku.burst.ready {
     if .shinku.energy < 60 && .shinku.skill.ready { shinku skill; }
@@ -87,6 +89,8 @@ while 1 {
   }
   if .akane.skill.ready { akane skill; }
   while !.elyms.support.ready && !.elyms.burst.ready {
+    if .akane.skill.ready { akane skill; }
+    if .akane.cadenza.active && .akane.burst.ready && .akane.mods.cadenza <= 5 { akane burst; }
     akane attack;
   }
   elyms swap;

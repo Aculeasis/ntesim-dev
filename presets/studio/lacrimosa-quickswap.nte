@@ -1,6 +1,6 @@
 # Lacrimosa · Quickswap / Nova
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
-options iteration=1000 duration=120 seed=42;
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # lacrimosa: 15 useful lines; recipe=crit; main=cd:.6.
 # C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
 lacrimosa char lvl=80/80 awakening=[] talent=8,8,8 qte=8 +params=[technique=tomato];
@@ -44,10 +44,12 @@ while 1 {
   if .lacrimosa.burst.ready { lacrimosa burst; }
   if .lacrimosa.skill.ready {
     lacrimosa skill;
-    sakiri swap;
-    if .sakiri.skill.ready { sakiri skill; }
-    else { sakiri attack; }
-    if .sakiri.burst.ready { sakiri burst; }
+    # Switch during the cast only when Sakiri has an action or an earned entry.
+    if .sakiri.skill.ready || .sakiri.burst.ready || .sakiri.support.ready {
+      sakiri swap;
+      if .sakiri.burst.ready { sakiri burst; }
+      if .sakiri.skill.ready { sakiri skill; }
+    }
   }
   lacrimosa attack;
 }
