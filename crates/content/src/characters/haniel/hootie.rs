@@ -291,3 +291,27 @@ pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(
     }
     Ok(())
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::Spawn(spawn) => spawn.timer_clock(),
+            Self::Expire { .. } => ClockDomain::ObjectLifetime,
+            Self::Ensemble { .. } | Self::Extra { .. } => ClockDomain::World,
+        }
+    }
+    pub(crate) fn immediate_at_same_timestamp(&self) -> bool {
+        !matches!(
+            self,
+            Self::Ensemble { .. } | Self::Extra { .. } | Self::Expire { .. }
+        )
+    }
+    pub(crate) fn project_pause(&mut self, shift: impl Fn(&mut u64)) {
+        match self {
+            Self::Expire { until, .. } => shift(until),
+            Self::Extra { token, .. } => shift(&mut token.until),
+            _ => {}
+        }
+    }
+}

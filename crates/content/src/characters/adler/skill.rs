@@ -400,21 +400,19 @@ pub(crate) fn apply_blessing_shield(
     Ok(())
 }
 
-pub(crate) fn shield_owner(shield_id: &str) -> Option<usize> {
+fn shield_owner(shield_id: &str) -> Option<usize> {
     shield_id
         .strip_prefix("adler.blessing:")
         .and_then(|index| index.parse().ok())
 }
 
-pub(crate) fn is_a4_shield(
-    request: &crate::simulation::GameScenarioRequest,
+pub(crate) fn shield_break_overflow_model(
+    config: &crate::simulation::GameActorConfig,
+    owner: usize,
     shield_id: &str,
-) -> bool {
-    shield_owner(shield_id).is_some_and(|owner| {
-        request.actors.get(owner).is_some_and(|actor| {
-            actor.character_id == "character:1033" && actor.awakening.has_effect(4)
-        })
-    })
+) -> Option<crate::HypothesisId> {
+    (shield_owner(shield_id) == Some(owner) && config.awakening.has_effect(4))
+        .then_some(A4_OVERFLOW_HYPOTHESIS_ID)
 }
 
 pub(crate) fn recipient_modifiers(
@@ -793,9 +791,10 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
 
 pub(crate) fn transfer_party_shield(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    granter_index: usize,
     new_active_actor: usize,
 ) -> Result<(), String> {
-    if ctx.state.actors[new_active_actor].hp == 0 {
+    if ctx.state.actors[new_active_actor].hp == 0 || ctx.state.actors[granter_index].hp == 0 {
         return Ok(());
     }
     let interception = ctx
@@ -806,45 +805,40 @@ pub(crate) fn transfer_party_shield(
         return Ok(());
     }
     let now_us = ctx.state.current_time_us;
-    for (granter_index, granter) in ctx.request.actors.iter().enumerate() {
-        if granter.character_id != "character:1033" || ctx.state.actors[granter_index].hp == 0 {
+    let shield_id = blessing_shield_id(granter_index);
+    let actor_count = ctx.state.actors.len();
+    for other in 0..actor_count {
+        if other == new_active_actor {
             continue;
         }
-        let shield_id = blessing_shield_id(granter_index);
-        let actor_count = ctx.state.actors.len();
-        for other in 0..actor_count {
-            if other == new_active_actor {
-                continue;
-            }
-            if let Some(pos) = ctx.state.actors[other]
-                .shields
-                .iter()
-                .position(|s| s.id == shield_id && s.remaining_hp > 0 && s.expires_at_us > now_us)
-            {
-                let shield = ctx.state.actors[other].shields.remove(pos);
-                crate::runtime_api::record_hypothesis_id(
-                    ctx.request,
-                    &mut ctx.state.execution_model_assumptions,
-                    HypothesisId::AdlerBlessingPartyInterceptionV1,
-                )?;
-                let max_hp = crate::simulation::state::effective_hp_max(
-                    &ctx.state.buffs,
-                    ctx.state.actors[new_active_actor].hp_max_base,
-                    &ctx.state.actors[new_active_actor].hp_max_static_bonus,
-                    new_active_actor,
-                    ctx.state.actors[new_active_actor].hp_max,
-                )?;
-                let duration_remaining = shield.expires_at_us.saturating_sub(now_us);
-                crate::simulation::state::replace_actor_shield(
-                    &mut ctx.state.actors[new_active_actor],
-                    max_hp,
-                    now_us,
-                    &shield.id,
-                    &shield.source,
-                    shield.remaining_hp,
-                    duration_remaining,
-                )?;
-            }
+        if let Some(pos) = ctx.state.actors[other]
+            .shields
+            .iter()
+            .position(|s| s.id == shield_id && s.remaining_hp > 0 && s.expires_at_us > now_us)
+        {
+            let shield = ctx.state.actors[other].shields.remove(pos);
+            crate::runtime_api::record_hypothesis_id(
+                ctx.request,
+                &mut ctx.state.execution_model_assumptions,
+                HypothesisId::AdlerBlessingPartyInterceptionV1,
+            )?;
+            let max_hp = crate::simulation::state::effective_hp_max(
+                &ctx.state.buffs,
+                ctx.state.actors[new_active_actor].hp_max_base,
+                &ctx.state.actors[new_active_actor].hp_max_static_bonus,
+                new_active_actor,
+                ctx.state.actors[new_active_actor].hp_max,
+            )?;
+            let duration_remaining = shield.expires_at_us.saturating_sub(now_us);
+            crate::simulation::state::replace_actor_shield(
+                &mut ctx.state.actors[new_active_actor],
+                max_hp,
+                now_us,
+                &shield.id,
+                &shield.source,
+                shield.remaining_hp,
+                duration_remaining,
+            )?;
         }
     }
     Ok(())

@@ -103,10 +103,9 @@ pub(crate) fn validate_inputs(
     if !request.actors.iter().any(|actor| actor.character_id == ID) {
         return Ok(());
     }
-    for (index, action) in request.actions.iter().enumerate() {
+    for action in &request.actions {
         let GameActionCommand::InvokeAbility {
             actor_index,
-            ability_id,
             damage_effect_id,
             ..
         } = action
@@ -127,13 +126,25 @@ pub(crate) fn validate_inputs(
             }
             _ => {}
         }
-        if request.hold_inputs.contains_key(&index)
-            && (ability_id != MELEE
-                || damage_effect_id != NORMAL
-                || request.plunge_inputs.contains_key(&index))
-        {
-            return Err("Exe hold requires a grounded Basic Attack input".into());
-        }
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        command: index,
+        ability_id,
+        damage_effect_id,
+        ..
+    } = *ctx;
+    if ability_id != MELEE
+        || damage_effect_id != NORMAL
+        || request.plunge_inputs.contains_key(&index)
+    {
+        return Err("Exe hold requires a grounded Basic Attack input".into());
     }
     Ok(())
 }

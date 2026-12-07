@@ -146,7 +146,7 @@ fn heal(
             ..Default::default()
         }),
     });
-    crate::weapons::wrong_gate::on_healing(ctx, owner, recipient, settlement.gross)
+    crate::gear::on_healing(ctx, owner, recipient, settlement.gross)
 }
 pub(crate) fn skill_heal(
     ctx: &mut CallbackContext<'_>,

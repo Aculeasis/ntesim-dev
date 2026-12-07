@@ -20,28 +20,32 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     if accepted(req) && (!super::gaze::accepted(req) || !super::power::accepted(req)) {
         return Err("Hathor held_skill_v1 requires gaze_v1 and tap_power_v1".into());
     }
-    for (&index, hold) in &req.hold_inputs {
-        if let Some(crate::simulation::GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            ..
-        }) = req.actions.get(index)
-            && req.actors[*actor_index].character_id == "character:1025"
-        {
-            let branch = ability_id == "GA_Hathor_Melee"
-                && super::branch::accepted(req)
-                && req.branch_inputs.contains_key(&index);
-            if (!accepted(req) && !branch)
-                || (ability_id != "GA_Hathor_Skill" && !branch)
-                || hold.moving
-                || hold.reserved_stocks.is_some()
-            {
-                return Err("Hathor held Skill requires held_skill_v1 and canonical stationary unreserved Skill; held Normal requires branch_v1 and branch_inputs".into());
-            }
-        }
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request: req,
+        command: index,
+        input: hold,
+        ability_id,
+        ..
+    } = *ctx;
+    let branch = ability_id == "GA_Hathor_Melee"
+        && super::branch::accepted(req)
+        && req.branch_inputs.contains_key(&index);
+    if (!accepted(req) && !branch)
+        || (ability_id != "GA_Hathor_Skill" && !branch)
+        || hold.moving
+        || hold.reserved_stocks.is_some()
+    {
+        return Err("Hathor held Skill requires held_skill_v1 and canonical stationary unreserved Skill; held Normal requires branch_v1 and branch_inputs".into());
     }
     Ok(())
 }
+
 pub(super) fn plan(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> {
     let Some(hold) = ctx.request.hold_inputs.get(&ctx.command_index) else {
         return Ok(None);

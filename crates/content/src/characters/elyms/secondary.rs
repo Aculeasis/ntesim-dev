@@ -84,30 +84,30 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
             );
         }
     }
-    for (&command, hold) in &request.hold_inputs {
-        let Some(crate::simulation::GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            damage_effect_id,
-            ..
-        }) = request.actions.get(command)
-        else {
-            continue;
-        };
-        if request.actors[*actor_index].character_id != "character:1090" {
-            continue;
-        }
-        if ability_id != "GA_Elyms_Melee"
-            || damage_effect_id != "GE_Player_Elyms_Melee1_Damage"
-            || hold.moving
-            || hold.reserved_stocks.is_some()
-            || request.plunge_inputs.contains_key(&command)
-        {
-            return Err(
-                "Elyms held Normal requires canonical stationary unreserved Normal without plunge"
-                    .into(),
-            );
-        }
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        command,
+        input: hold,
+        ability_id,
+        damage_effect_id,
+        ..
+    } = *ctx;
+    if ability_id != "GA_Elyms_Melee"
+        || damage_effect_id != "GE_Player_Elyms_Melee1_Damage"
+        || hold.moving
+        || hold.reserved_stocks.is_some()
+        || request.plunge_inputs.contains_key(&command)
+    {
+        return Err(
+            "Elyms held Normal requires canonical stationary unreserved Normal without plunge"
+                .into(),
+        );
     }
     Ok(())
 }

@@ -403,3 +403,39 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
     }
     Ok(())
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            if let Some(form) = &mut self.form {
+                form.pause_world(delta)?;
+            }
+            self.bird.pause_world(from, delta)?;
+        }
+        if world && let Some(deadline) = &mut self.skill_permission_until_us {
+            future(deadline, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        future(&mut self.qte_switch_until_us, start, duration)?;
+        self.clock.global_freeze(owner, start, duration)?;
+        Ok(())
+    }
+}

@@ -12,27 +12,17 @@ pub(crate) fn max_hp_bonus(awakening: &ntesim_data::AwakeningSelection) -> crate
     }
 }
 
-pub(crate) fn owned_max_hp_bonus(
-    character_id: &str,
+pub(crate) fn static_hp(
     awakening: &ntesim_data::AwakeningSelection,
-) -> crate::formula::Ratio {
-    if character_id == "character:1021" {
-        max_hp_bonus(awakening)
-    } else {
-        crate::formula::Ratio::zero()
-    }
-}
-
-pub(crate) fn project_max_hp(
-    base_hp: u64,
-    hp_percent: crate::formula::Ratio,
-    hp_flat: crate::formula::Ratio,
-) -> Result<u64, String> {
-    let base = ExactFraction::new(u128::from(base_hp), 1)?;
-    let percent = ExactFraction::from_ratio(hp_percent)?;
-    base.mul(ExactFraction::new(1, 1)?.add(percent)?)?
-        .add(ExactFraction::from_ratio(hp_flat)?)?
-        .round_u64()
+) -> Option<crate::build::CharacterStaticHp> {
+    let bonus = max_hp_bonus(awakening);
+    (bonus.numerator != 0).then_some(crate::build::CharacterStaticHp {
+        bonus,
+        native_source: "1021AwakenEffect.json Effect5 / DT_EdgarEffectFigure Buff_Edgar_Star5_HPMaxUP",
+        studio_source: "typed Rust Edgar owned_max_hp_bonus; Global Effect5 / Buff_Edgar_Star5_HPMaxUP",
+        missing_base_hp: "Edgar A5 build requires base-HP provenance",
+        settlement: "native build base HP, HP percent and flat contributions plus Edgar A5 in one additive percent settlement, rounded once to nearest integer, ties upward",
+    })
 }
 
 pub(crate) fn validate_max_hp(
@@ -53,7 +43,7 @@ pub(crate) fn validate_max_hp(
         .map_err(
             |_| "Edgar A5 MaxHP provenance mismatch: HP percent pool omits the A5 contribution",
         )?;
-    let expected = project_max_hp(base_hp, hp_percent, hp_flat)?;
+    let expected = crate::build::project_max_hp(base_hp, hp_percent, hp_flat)?;
     let expected_runtime = actor
         .hp_max_base
         .mul(ExactFraction::new(1, 1)?.add(actor.hp_max_static_bonus)?)?
@@ -135,4 +125,40 @@ pub(crate) fn damage_bonus(
     }
 
     Ok(dmg_bonus)
+}
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            future(&mut self.key_ready_us, from, delta)?;
+            future(&mut self.dodge_immune_until_us, from, delta)?;
+        }
+        if object {
+            future(&mut self.finnegan_wake_until_us, from, delta)?;
+        }
+        if object && let Some(field) = &mut self.field {
+            future(&mut field.until, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
 }

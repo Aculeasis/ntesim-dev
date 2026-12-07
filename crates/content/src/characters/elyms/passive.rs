@@ -3,7 +3,6 @@ use super::parameters::PARAMETERS;
 use crate::callbacks::ContentEvent;
 use crate::execution::CausalPriority;
 use crate::runtime_api::CallbackContext;
-use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameCausalTrigger, GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
@@ -112,20 +111,16 @@ pub(crate) fn on_remora_created(
         let fire_at = abs_now
             .checked_add(PARAMETERS.passive1_remora_delay_us)
             .ok_or("Elyms Remora Enhancement deadline overflow")?;
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: fire_at,
-            priority: CausalPriority::ProcCallback,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(ContentEvent::Elyms(
-                super::events::Event::RemoraEnhancement {
-                    owner,
-                    target,
-                    command,
-                    generation,
-                },
-            )),
-        });
+        ctx.enqueue_content(
+            fire_at,
+            CausalPriority::ProcCallback,
+            ContentEvent::Elyms(super::events::Event::RemoraEnhancement {
+                owner,
+                target,
+                command,
+                generation,
+            }),
+        )?;
     }
     Ok(())
 }

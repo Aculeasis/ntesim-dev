@@ -431,3 +431,17 @@ pub(crate) fn interrupt(
     receipt.recovery_after_us = now;
     Ok(receipt)
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::A5Impulse { owner, command }
+            | Self::Transition { owner, command }
+            | Self::Bloodfeast { owner, command } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
+}

@@ -203,3 +203,57 @@ pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, 
 pub(crate) fn crit_bonus(_ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
     ExactFraction::new(0, 1)
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::{anchor, future};
+
+        if world {
+            future(&mut self.a2_cooldown_until_us, from, delta)?;
+        }
+        if world {
+            for deadline in self.lamb_cooldowns.values_mut() {
+                future(deadline, from, delta)?;
+            }
+            if let Some(time) = &mut self.last_off_field_us {
+                anchor(time, delta)?;
+            }
+        }
+        if object {
+            future(&mut self.dream_end_us, from, delta)?;
+        }
+        if object && self.dream_active && self.dream_release_us <= from {
+            anchor(&mut self.dream_release_us, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_dream_release(&mut self, start: u64, duration: u64) -> Result<(), String> {
+        if self.dream_active {
+            crate::simulation::timer_state::shift_runtime_deadline(
+                &mut self.dream_release_us,
+                start,
+                duration,
+            )?;
+        }
+        Ok(())
+    }
+}

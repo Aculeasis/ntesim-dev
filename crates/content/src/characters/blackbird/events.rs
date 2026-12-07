@@ -196,3 +196,31 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         }
     }
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::BurstBuff {
+                actor_index,
+                command_index,
+                ..
+            }
+            | Self::SkillPermission {
+                actor_index,
+                command_index,
+                ..
+            }
+            | Self::SupportMalice {
+                actor_index,
+                command_index,
+                ..
+            }
+            | Self::SkillHeal {
+                actor_index,
+                command_index,
+            } => crate::simulation::timer_policy::action(*actor_index, *command_index, false),
+            _ => ClockDomain::World,
+        }
+    }
+}

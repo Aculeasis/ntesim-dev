@@ -66,3 +66,68 @@ pub(crate) fn damage_bonus(
 
     Ok(dmg_bonus)
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::{anchor, future};
+
+        if world {
+            if let Some(deadline) = &mut self.healing_next_us {
+                future(deadline, from, delta)?;
+            }
+            for train in self
+                .vile_ash_trains
+                .values_mut()
+                .chain(self.heartwrench_trains.values_mut())
+            {
+                if train.deadline_us > from {
+                    anchor(&mut train.next_tick_us, delta)?;
+                    anchor(&mut train.deadline_us, delta)?;
+                }
+            }
+        }
+        if world {
+            future(&mut self.form_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.paid_burst_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.free_inferno_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.hunt_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.hunt_retained_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.delusion_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.delusion_retained_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.r6_enhancement_until_us, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
+}

@@ -1,5 +1,8 @@
-use crate::build::{finish_weapon_projection, ratio, receipt, weapon_seconds_to_us};
-use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
+use crate::build::{
+    StaticHpContribution, StaticHpRequest, StudioStaticHpEvidence, finish_weapon_projection, ratio,
+    receipt, weapon_seconds_to_us,
+};
+use crate::simulation::{GameActorConfig, GearProcConfig};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -85,10 +88,27 @@ pub(crate) fn compile_native_weapon(
     Ok(native)
 }
 
-pub(crate) fn add_base_hp_ratio(
-    derived_hp: ExactFraction,
-    native_base_hp: ExactFraction,
-    weapon_hp_ratio: ExactFraction,
-) -> Result<ExactFraction, String> {
-    derived_hp.add(native_base_hp.mul(weapon_hp_ratio)?)
+pub(crate) fn static_hp(
+    request: &StaticHpRequest<'_>,
+) -> Result<Option<StaticHpContribution>, String> {
+    let native_report = compile_native_weapon(
+        request.tables,
+        request.schema_version,
+        request.content_id,
+        request.weapon_id,
+        request.refinement,
+    )?;
+    let parameter = native_report["parameters"][0].clone();
+    Ok(Some(StaticHpContribution {
+        bonus: receipt(&parameter["selected"]["value"])?,
+        parameter,
+        native_report,
+        settlement: "native derived HP plus base HP times the Arachne HP ratio, rounded once to nearest integer, ties upward",
+        with_awakening_settlement: "native build HP plus base HP times Arachne HP ratio and Edgar A5 HP ratio, rounded once to nearest integer, ties upward",
+        studio: Some(StudioStaticHpEvidence {
+            hypothesis: super::HYPOTHESIS_ID,
+            id: "eternal_waltz_static_hp_projection",
+            settlement: "Arachne HP ratio is added to the existing HPMaxUp domain before native max-HP projection",
+        }),
+    }))
 }

@@ -18,18 +18,16 @@ fn validate_build_identity(
 fn project_awakening_hp(
     actor: &mut crate::simulation::GameActorConfig,
     stats: &mut GameActorStaticStats,
-    owner_hp_bonus: Ratio,
+    owner_hp: CharacterStaticHp,
     original_hp: u64,
     original_hp_max: u64,
 ) -> Result<Value, String> {
-    let base_hp = stats
-        .base_hp
-        .ok_or("Edgar A5 build requires base-HP provenance")?;
-    let final_hp = crate::characters::edgar::awakenings::project_max_hp(
+    let base_hp = stats.base_hp.ok_or(owner_hp.missing_base_hp)?;
+    let final_hp = project_max_hp(
         base_hp,
         ratio(
             ExactFraction::from_ratio(stats.hp_percent)?
-                .add(ExactFraction::from_ratio(owner_hp_bonus)?)?,
+                .add(ExactFraction::from_ratio(owner_hp.bonus)?)?,
         )?,
         stats.hp_flat,
     )?;
@@ -45,11 +43,11 @@ fn project_awakening_hp(
         "base_hp": base_hp,
         "hp_percent_excluding_edgar_a5": stats.hp_percent,
         "hp_flat": stats.hp_flat,
-        "a5_hp_percent": owner_hp_bonus,
+        "a5_hp_percent": owner_hp.bonus,
         "hp_before": original_hp_max,
         "hp_after": final_hp,
-        "source": "1021AwakenEffect.json Effect5 / DT_EdgarEffectFigure Buff_Edgar_Star5_HPMaxUP",
-        "settlement": "native build base HP, HP percent and flat contributions plus Edgar A5 in one additive percent settlement, rounded once to nearest integer, ties upward"
+        "source": owner_hp.native_source,
+        "settlement": owner_hp.settlement
     }))
 }
 
@@ -59,11 +57,8 @@ fn project_static_weapon_hp(
     actor: &mut crate::simulation::GameActorConfig,
     stats: &mut GameActorStaticStats,
     report: &Value,
+    owner_hp_bonus: Ratio,
 ) -> Result<(Option<Value>, Option<Value>), String> {
-    let owner_hp_bonus = crate::characters::edgar::awakenings::owned_max_hp_bonus(
-        &actor.character_id,
-        &actor.awakening,
-    );
     let mut awakening_hp_receipt = None;
     let original_hp = actor.initial_hp;
     let full_hp = original_hp == actor.initial_hp_max;
@@ -271,44 +266,39 @@ pub fn compile(
         let original_hp = actor.initial_hp;
         let original_hp_max = actor.initial_hp_max;
         let full_hp = original_hp == original_hp_max;
-        let owner_hp_bonus = crate::characters::edgar::awakenings::owned_max_hp_bonus(
-            &actor.character_id,
-            &actor.awakening,
-        );
+        let owner_hp = crate::registry::static_hp(&actor.character_id, &actor.awakening);
+        let owner_hp_bonus = owner_hp.map_or_else(Ratio::zero, |owner| owner.bonus);
         let (static_hp_weapon, mut awakening_hp_receipt) =
-            project_static_weapon_hp(tables, request, actor, &mut stats, &report)?;
-        let static_gear_receipt = if static_hp_weapon.is_some() {
-            static_hp_weapon
-        } else if request.gear_projection.as_ref().is_some_and(|projection| {
-            matches!(projection.policy, GearProjectionPolicy::NativeWeaponCurveV1)
-                && actor.weapon_id.eq_ignore_ascii_case("weapon:fork_Arachne")
-        }) {
-            let native = crate::weapons::eternal_waltz::projection::compile_native(
+            project_static_weapon_hp(tables, request, actor, &mut stats, &report, owner_hp_bonus)?;
+        let contribution = if static_hp_weapon.is_none()
+            && request.gear_projection.as_ref().is_some_and(|projection| {
+                matches!(projection.policy, GearProjectionPolicy::NativeWeaponCurveV1)
+            }) {
+            super::gear::project_static_hp(&StaticHpRequest {
                 tables,
-                request.schema_version,
-                &scenario.content_id,
-                actor,
-            )?;
-            let parameters = native["parameters"]
-                .as_array()
-                .ok_or("Eternal Waltz parameters missing")?;
-            let hp_bonus = receipt(&parameters[0]["selected"]["value"])?;
+                schema_version: request.schema_version,
+                content_id: &scenario.content_id,
+                weapon_id: &actor.weapon_id,
+                refinement: actor.weapon_tier,
+                party: Some(&request.scenario.actors),
+            })?
+        } else {
+            None
+        };
+        let static_gear_receipt = if let Some(contribution) = contribution {
             let base_hp = receipt(&report["known_attributes"]["HPMaxBase"]["receipt"])?;
             let current_hp_exact = receipt(&report["known_derived_stats"]["hp_receipt"])?;
-            let compiled_hp = crate::weapons::eternal_waltz::projection::add_base_hp_ratio(
-                current_hp_exact,
-                base_hp,
-                hp_bonus,
-            )?;
-            let compiled_hp = crate::weapons::eternal_waltz::projection::add_base_hp_ratio(
+            let compiled_hp = add_base_hp_ratio(current_hp_exact, base_hp, contribution.bonus)?;
+            let compiled_hp = add_base_hp_ratio(
                 compiled_hp,
                 base_hp,
                 ExactFraction::from_ratio(owner_hp_bonus)?,
             )?;
             let final_hp = compiled_hp.round_u64()?;
-            stats.hp_percent = ratio(ExactFraction::from_ratio(stats.hp_percent)?.add(hp_bonus)?)?;
+            stats.hp_percent =
+                ratio(ExactFraction::from_ratio(stats.hp_percent)?.add(contribution.bonus)?)?;
             let current_hp_after = if full_hp { final_hp } else { original_hp };
-            if owner_hp_bonus.numerator != 0 {
+            if let Some(owner_hp) = owner_hp {
                 awakening_hp_receipt = Some(json!({
                     "awakening": actor.awakening,
                     "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
@@ -317,14 +307,14 @@ pub fn compile(
                     "a5_hp_percent": owner_hp_bonus,
                     "hp_before": original_hp_max,
                     "hp_after": final_hp,
-                    "source": "1021AwakenEffect.json Effect5 / DT_EdgarEffectFigure Buff_Edgar_Star5_HPMaxUP",
-                    "settlement": "native build HP plus base HP times Arachne HP ratio and Edgar A5 HP ratio, rounded once to nearest integer, ties upward"
+                    "source": owner_hp.native_source,
+                    "settlement": contribution.with_awakening_settlement
                 }));
             }
             let receipt = json!({
                 "weapon_id": actor.weapon_id,
                 "refinement": actor.weapon_tier,
-                "native_parameter": parameters[0],
+                "native_parameter": contribution.parameter,
                 "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
                 "compiled_hp_before_settlement": {"numerator":compiled_hp.numerator.to_string(),
                     "denominator":compiled_hp.denominator.to_string()},
@@ -333,101 +323,22 @@ pub fn compile(
                 "current_hp_before": original_hp,
                 "current_hp_after": current_hp_after,
                 "current_hp_policy": if full_hp {"full build vitals remain full"} else {"explicit current HP is preserved"},
-                "settlement": "native derived HP plus base HP times the Arachne HP ratio, rounded once to nearest integer, ties upward"
+                "settlement": contribution.settlement
             });
             stats.hp = final_hp;
             actor.initial_hp_max = final_hp;
             actor.initial_hp = current_hp_after;
             Some(receipt)
-        } else if request.gear_projection.as_ref().is_some_and(|projection| {
-            matches!(projection.policy, GearProjectionPolicy::NativeWeaponCurveV1)
-                && actor
-                    .weapon_id
-                    .eq_ignore_ascii_case("weapon:fork_koinobori")
-        }) {
-            let distinct_elements = request
-                .scenario
-                .actors
-                .iter()
-                .map(|a| {
-                    Ok(ntesim_data::character::definition(&a.character_id)?
-                        .element
-                        .key())
-                })
-                .collect::<Result<BTreeSet<_>, String>>()?;
-            if distinct_elements.len() >= 3 {
-                let native = crate::weapons::koinobori::projection::compile_native(
-                    tables,
-                    request.schema_version,
-                    &scenario.content_id,
-                    actor,
-                )?;
-                let parameters = native["parameters"]
-                    .as_array()
-                    .ok_or("A Time Will Come parameters missing")?;
-                let hp_param = parameters
-                    .iter()
-                    .find(|p| p["name_id"].as_str() == Some("buff_koinobori_HpMaxUp"))
-                    .ok_or("buff_koinobori_HpMaxUp parameter missing")?;
-                let hp_bonus = receipt(&hp_param["selected"]["value"])?;
-                let base_hp = receipt(&report["known_attributes"]["HPMaxBase"]["receipt"])?;
-                let current_hp_exact = receipt(&report["known_derived_stats"]["hp_receipt"])?;
-                let compiled_hp = crate::weapons::koinobori::projection::add_base_hp_ratio(
-                    current_hp_exact,
-                    base_hp,
-                    hp_bonus,
-                )?;
-                let compiled_hp = crate::weapons::koinobori::projection::add_base_hp_ratio(
-                    compiled_hp,
-                    base_hp,
-                    ExactFraction::from_ratio(owner_hp_bonus)?,
-                )?;
-                let final_hp = compiled_hp.round_u64()?;
-                stats.hp_percent =
-                    ratio(ExactFraction::from_ratio(stats.hp_percent)?.add(hp_bonus)?)?;
-                let current_hp_after = if full_hp { final_hp } else { original_hp };
-                if owner_hp_bonus.numerator != 0 {
-                    awakening_hp_receipt = Some(json!({
-                        "awakening": actor.awakening,
-                        "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
-                        "hp_percent_excluding_edgar_a5": stats.hp_percent,
-                        "hp_flat": stats.hp_flat,
-                        "a5_hp_percent": owner_hp_bonus,
-                        "hp_before": original_hp_max,
-                        "hp_after": final_hp,
-                        "source": "1021AwakenEffect.json Effect5 / DT_EdgarEffectFigure Buff_Edgar_Star5_HPMaxUP",
-                        "settlement": "native build HP plus base HP times Koinobori team HP ratio and Edgar A5 HP ratio, rounded once to nearest integer, ties upward"
-                    }));
-                }
-                let receipt = json!({
-                    "weapon_id": actor.weapon_id,
-                    "refinement": actor.weapon_tier,
-                    "native_parameter": hp_param,
-                    "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
-                    "compiled_hp_before_settlement": {"numerator":compiled_hp.numerator.to_string(),
-                        "denominator":compiled_hp.denominator.to_string()},
-                    "hp_before": stats.hp,
-                    "hp_after": final_hp,
-                    "current_hp_before": original_hp,
-                    "current_hp_after": current_hp_after,
-                    "current_hp_policy": if full_hp {"full build vitals remain full"} else {"explicit current HP is preserved"},
-                    "settlement": "native derived HP plus base HP times the koinobori HP ratio when team has at least 3 distinct elements, rounded once to nearest integer, ties upward"
-                });
-                stats.hp = final_hp;
-                actor.initial_hp_max = final_hp;
-                actor.initial_hp = current_hp_after;
-                Some(receipt)
-            } else {
-                None
-            }
         } else {
-            None
+            static_hp_weapon
         };
-        if owner_hp_bonus.numerator != 0 && static_gear_receipt.is_none() {
+        if static_gear_receipt.is_none()
+            && let Some(owner_hp) = owner_hp
+        {
             awakening_hp_receipt = Some(project_awakening_hp(
                 actor,
                 &mut stats,
-                owner_hp_bonus,
+                owner_hp,
                 original_hp,
                 original_hp_max,
             )?);

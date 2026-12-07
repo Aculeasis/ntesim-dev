@@ -119,3 +119,20 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         Event::SupportFinish { owner, .. } => super::support::finish(ctx, owner),
     }
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::SkillFinish { owner, command, .. }
+            | Self::Warrant { owner, command, .. }
+            | Self::EnterForm { owner, command, .. }
+            | Self::VerdictRead { owner, command, .. }
+            | Self::VerdictCommit { owner, command, .. }
+            | Self::SupportFinish { owner, command, .. } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
+}

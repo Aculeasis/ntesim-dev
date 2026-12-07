@@ -8,6 +8,32 @@ use crate::simulation::state::ActorRuntime;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use ntesim_core::execution::CausalPriority;
 
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        command,
+        input,
+        metadata,
+        timestamp_us,
+        ..
+    } = *ctx;
+    let metadata = metadata.ok_or("hold packet metadata missing")?;
+    if metadata.action.ability_id != "GA_Jin_Melee"
+        || metadata.packet.damage_effect_id != "GE_Player_Jin_Melee1_Damage"
+        || request.plunge_inputs.contains_key(&command)
+        || input.moving
+        || input.reserved_stocks.is_some()
+    {
+        return Err("Hotori hold requires an ordinary stationary attack input".into());
+    }
+    timestamp_us
+        .checked_add(input.duration_us)
+        .ok_or("Hotori hold deadline overflow")?;
+    Ok(())
+}
+
 pub(crate) const MODEL: HypothesisId = HypothesisId::HotoriKatanaV1;
 
 const ALL_IN_RANGE: HypothesisId = HypothesisId::HotoriAoeAllInRangeDummyV1;
@@ -461,5 +487,24 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
             owner,
             mode_generation,
         } => clear_marker(ctx, owner, mode_generation),
+    }
+}
+
+impl Event {
+    pub(crate) fn mode_clock_key(&self) -> (usize, u64) {
+        match self {
+            Self::Count {
+                owner,
+                mode_generation,
+            }
+            | Self::Finisher {
+                owner,
+                mode_generation,
+            }
+            | Self::Clear {
+                owner,
+                mode_generation,
+            } => (*owner, *mode_generation),
+        }
     }
 }

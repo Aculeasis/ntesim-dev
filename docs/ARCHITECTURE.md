@@ -18,9 +18,13 @@ Runtime modules, types, commands and output fields use domain names rather than 
 
 Implemented character transitions live under `content/src/characters/<character>/`; equipment transitions belong to their named modules under `content/src/weapons/` and `content/src/sets/`. A small equipment owner may be one `<owner>.rs` file. Promote it to `<owner>/mod.rs` with focused state, trigger, callback and projection modules when those responsibilities need independent changes; do not create empty folders or one-function files merely for symmetry. Native scalar tables and legality stay in data. Do not add empty executable adapters for catalog-only items: absence remains explicit.
 
-The content registry dispatches by stable native IDs. Typed character and equipment state belongs to its adapter; the shared actor does not acquire per-kit fields. Content schedules typed `ContentEvent` callbacks through contexts carrying simulation time, queue and sequence, never through ambient time or IO. Scenario execution owns admission and hit settlement separately and retains exact packet receipts and quality boundaries.
+The content registry dispatches by stable native IDs. Typed character and equipment state belongs to its adapter. Owners enqueue typed `ContentEvent` callbacks through the runtime context, which assigns the sequence and preserves queue insertion policy. Scenario execution owns admission and hit settlement separately and retains exact packet receipts and quality boundaries.
+
+Field transitions reset shared input state once and dispatch kit exit and entry through the registry. Party-wide shield transfers run before the incoming owner's entry hook. Party entry observers, equipment switch effects and automatic entry actions then retain their causal order.
 
 Equipment owners keep runtime hooks, configuration/deadline validation and native projection together. `gear/validation.rs` routes typed proc variants and checks shared uniqueness/deadline bounds; owner-specific legality stays in the owner. `build/gear.rs` registers native weapon projectors once for both build compilation and Studio catalog generation. Studio obtains character primary packets through the content registry. Keep the explicit causal order of equipment hooks.
+
+Native and Studio build projection consume typed static HP contributions from the character and weapon adapters. The build layer combines exact contributions against native base HP and rounds the completed value once. A team-dependent projection uses the authored party when the build request supplies it.
 
 `simulation/hit/` separates delivery eligibility, speculative statuses, exact calculation, RNG and committed effects. Character-specific target restrictions dispatch through registry hooks. Metadata separates public types, native resolution, owner binding and research declarations; request, energy and report models have separate modules. A pre-hit status contributes speculatively and commits only when damage connects; target defeat and resource callbacks retain their delivery order.
 
@@ -35,6 +39,8 @@ Integer simulation time, stable event ordering and explicit clock domains. Asset
 Execution is event-driven: advance directly to the next queued event, readiness/transition deadline, wait endpoint or horizon. Timestamp precision does not imply per-frame/per-microsecond iteration, and authored resource/state waits must not introduce fixed-rate polling. Preserve real periodic mechanics as events; [the execution contract](../openspec/specs/script-execution/reference.md#event-driven-time-advancement) owns the detailed wake-up and sparse-gap checks.
 
 The live source integration exposes one real elapsed combat-time axis for DSL waits/horizons, scenario timestamps, reports and DPS, distinct from host execution time. Content owns Hotori Time Stop and other mode-specific process progress/pause policies, remaining lifetimes and resource/combo transitions. Core's independently tested local-clock services remain internal tools, not additional public clocks.
+
+The executor determines which clocks paused. Each kit projects its cached timer deadlines and phase anchors, and typed callbacks supply their own domain and mode-generation identity. The queue retains causal priority, pause overlap, replay remapping and generation binding.
 
 ## Interfaces
 

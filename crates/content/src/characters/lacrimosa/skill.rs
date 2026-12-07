@@ -503,3 +503,47 @@ pub(crate) fn on_discord(
         None,
     )
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::{anchor, future};
+
+        if world {
+            self.sleep_in.pause_world(from, delta)?;
+        }
+        if world {
+            future(&mut self.bat_evade_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.baicang_tag_until_us, from, delta)?;
+        }
+        if world {
+            for carrier in self.nightmare.values_mut() {
+                anchor(&mut carrier.deadline_us, delta)?;
+                anchor(&mut carrier.grid_origin_us, delta)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        _owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        self.gift.pause_action(start, duration)?;
+        if let Some((deadline, _)) = &mut self.next_normal {
+            future(deadline, start, duration)?;
+        }
+        Ok(())
+    }
+}

@@ -67,24 +67,6 @@ pub(crate) fn timing(action: &str) -> Option<(u64, u64, u64)> {
 }
 
 pub(crate) fn validate_inputs(request: &GameScenarioRequest) -> Result<(), String> {
-    for (&index, input) in &request.hold_inputs {
-        if let Some(GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            damage_effect_id,
-            ..
-        }) = request.actions.get(index)
-            && request.actors[*actor_index].character_id == "character:1072"
-            && (ability_id != NORMAL
-                || damage_effect_id != "GE_Player_Radio072_Melee1_Damage"
-                || input.moving
-                || request.plunge_inputs.contains_key(&index))
-        {
-            return Err(format!(
-                "Linko hold at command {index} requires a stationary Normal."
-            ));
-        }
-    }
     for (&index, selections) in &request.linko_sync_inputs {
         let Some(GameActionCommand::InvokeAbility {
             actor_index,
@@ -565,4 +547,27 @@ pub(super) fn tune(
             ]),
         },
     )
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        command: index,
+        input,
+        ability_id,
+        damage_effect_id,
+        ..
+    } = *ctx;
+    if ability_id != NORMAL
+        || damage_effect_id != "GE_Player_Radio072_Melee1_Damage"
+        || input.moving
+        || request.plunge_inputs.contains_key(&index)
+    {
+        return Err(format!(
+            "Linko hold at command {index} requires a stationary Normal."
+        ));
+    }
+    Ok(())
 }

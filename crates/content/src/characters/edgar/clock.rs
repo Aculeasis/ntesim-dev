@@ -80,27 +80,30 @@ pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
         == Some(MODEL.description())
 }
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    for (&command, hold) in &req.hold_inputs {
-        if let Some(crate::simulation::GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            damage_effect_id,
-            ..
-        }) = req.actions.get(command)
-            && req.actors[*actor_index].character_id == "character:1021"
-            && (!accepted(req)
-                || ability_id != SKILL
-                || damage_effect_id != SKILL_PACKET
-                || hold.moving
-                || hold.reserved_stocks.is_some())
-        {
-            return Err(
-                "Edgar held input requires full_kit_v1 and canonical stationary Skill".into(),
-            );
-        }
-    }
     super::secondary::validate(req)
 }
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request: req,
+        input: hold,
+        ability_id,
+        damage_effect_id,
+        ..
+    } = *ctx;
+    if !accepted(req)
+        || ability_id != SKILL
+        || damage_effect_id != SKILL_PACKET
+        || hold.moving
+        || hold.reserved_stocks.is_some()
+    {
+        return Err("Edgar held input requires full_kit_v1 and canonical stationary Skill".into());
+    }
+    Ok(())
+}
+
 fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
     match &event.data {
         GameEventData::HitDelivery { metadata, .. } => metadata
@@ -661,5 +664,21 @@ impl Clock {
         self.lag
             .add_freeze(owner, start, duration)
             .map_err(|error| error.to_string())
+    }
+}
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::Action { owner, command, .. } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            Self::FieldExpiry { .. } => ClockDomain::ObjectLifetime,
+            _ => ClockDomain::World,
+        }
+    }
+    pub(crate) fn immediate_at_same_timestamp(&self) -> bool {
+        !matches!(self, Self::FieldTick { .. })
     }
 }

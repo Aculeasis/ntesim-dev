@@ -346,6 +346,12 @@ impl RuntimeState {
             _ => Err("Skia runtime extension unavailable".into()),
         }
     }
+    pub(crate) fn lacrimosa(&self) -> Result<&super::lacrimosa::skill::State, String> {
+        match self {
+            Self::Lacrimosa(state) => Ok(state),
+            _ => Err("expected Lacrimosa runtime state".into()),
+        }
+    }
     pub(crate) fn lacrimosa_mut(&mut self) -> Result<&mut super::lacrimosa::skill::State, String> {
         match self {
             Self::Lacrimosa(state) => Ok(state),
@@ -463,5 +469,87 @@ impl RuntimeState {
             Self::Elyms(state) => Ok(state),
             _ => Err("Elyms runtime extension unavailable".into()),
         }
+    }
+}
+
+impl RuntimeState {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        object: bool,
+    ) -> Result<(), String> {
+        match self {
+            Self::Mint(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Iroi(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Daffodil(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Nanally(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Edgar(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Blackbird(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Skia(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Haniel(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Fadia(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Lacrimosa(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Zankou(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Hathor(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Shinku(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Baicang(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Aurelia(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Chaos(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Chiz(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Sakiri(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Jiuyuan(state) => state.pause_owner_timers(from, delta, world, object),
+            Self::Adler(state) if world => state.pause_owner_timers(from, delta, world, object),
+            Self::Akane(state) if world => state.pause_owner_timers(from, delta, world, object),
+            _ => Ok(()),
+        }
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Self::Iroi(state) = self {
+            state.pause_dream_release(start, duration)?;
+        }
+        if let Some((_, Some(anchor_us))) = self.normal_chain_fields() {
+            crate::simulation::timer_state::anchor(anchor_us, duration)?;
+        }
+        match self {
+            Self::Aurelia(state) => state.pause_owner_action(owner, start, duration),
+            Self::Mint(state) => state.pause_owner_action(owner, start, duration),
+            Self::Nanally(state) => state.pause_owner_action(owner, start, duration),
+            Self::Lacrimosa(state) => state.pause_owner_action(owner, start, duration),
+            Self::Iroi(state) => state.pause_owner_action(owner, start, duration),
+            Self::Hathor(state) => state.pause_owner_action(owner, start, duration),
+            Self::Haniel(state) => state.pause_owner_action(owner, start, duration),
+            Self::Fadia(state) => state.pause_owner_action(owner, start, duration),
+            Self::Edgar(state) => state.pause_owner_action(owner, start, duration),
+            Self::Daffodil(state) => state.pause_owner_action(owner, start, duration),
+            Self::Zankou(state) => state.pause_owner_action(owner, start, duration),
+            Self::Blackbird(state) => state.pause_owner_action(owner, start, duration),
+            Self::Chaos(state) => state.pause_owner_action(owner, start, duration),
+            Self::Baicang(state) => state.pause_owner_action(owner, start, duration),
+            Self::Chiz(state) => state.pause_owner_action(owner, start, duration),
+            Self::Akane(state) => state.pause_owner_action(owner, start, duration),
+            Self::Jiuyuan(state) => state.pause_owner_action(owner, start, duration),
+            _ => Ok(()),
+        }
+    }
+
+    pub(crate) fn pause_special_mode(
+        &mut self,
+        owner: usize,
+        from: u64,
+        end: u64,
+        clock: &ntesim_core::kernel::timing::RuntimeModeClock,
+    ) -> Result<(), String> {
+        if let Self::Hotori(state) = self {
+            state.timepiece.pause_world(owner, from, end, clock)?;
+        }
+        Ok(())
     }
 }

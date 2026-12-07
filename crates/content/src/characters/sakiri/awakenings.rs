@@ -83,3 +83,22 @@ pub(crate) fn on_team_defeat(
     }
     Ok(())
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            for deadline in &mut self.a3_kill_bonus_deadlines {
+                future(deadline, from, delta)?;
+            }
+        }
+        Ok(())
+    }
+}

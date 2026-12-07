@@ -47,12 +47,7 @@ pub(crate) fn validate(
         return Err("Chaos Verdict continuation requires neutral_verdict_v1".into());
     }
     for (index, command) in request.actions.iter().enumerate() {
-        let GameActionCommand::InvokeAbility {
-            actor_index,
-            timestamp_us,
-            ..
-        } = command
-        else {
+        let GameActionCommand::InvokeAbility { actor_index, .. } = command else {
             continue;
         };
         if request.actors[*actor_index].character_id != "character:1071" {
@@ -67,34 +62,47 @@ pub(crate) fn validate(
         ) {
             return Err("Chaos Verdict requires a held canonical Normal input, not a caller-selected branch row".into());
         }
-        let Some(input) = request.hold_inputs.get(&index) else {
-            continue;
-        };
-        if packet.action.ability_id != ABILITY
-            || packet.packet.damage_effect_id != "GE_Player_Chaos_Melee1_Damage"
-            || request.plunge_inputs.contains_key(&index)
-            || input.moving
-        {
-            return Err(
-                "Chaos neutral held input requires stationary canonical Normal without plunge"
-                    .into(),
-            );
-        }
-        if input.duration_us != 0
-            && (!accepted(request)
-                || (input.duration_us < 1_000_000
-                    && !((super::cancel::accepted(request, super::cancel::COMBO)
-                        && input.duration_us >= 200_000)
-                        || (super::cancel::accepted(request, super::cancel::CONTINUATION)
-                            && input.duration_us >= 100_000))))
-        {
-            return Err("Chaos held Verdict requires neutral_verdict_v1 and at least1s; short combo holds require a matching owner binding and duration threshold".into());
-        }
-        timestamp_us
-            .checked_add(input.duration_us)
-            .and_then(|time| time.checked_add(2_100_000))
-            .ok_or("Chaos Verdict deadline overflow")?;
     }
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        command: index,
+        input,
+        metadata,
+        timestamp_us,
+        ..
+    } = *ctx;
+    let Some(packet) = metadata else {
+        return Ok(());
+    };
+    if packet.action.ability_id != ABILITY
+        || packet.packet.damage_effect_id != "GE_Player_Chaos_Melee1_Damage"
+        || request.plunge_inputs.contains_key(&index)
+        || input.moving
+    {
+        return Err(
+            "Chaos neutral held input requires stationary canonical Normal without plunge".into(),
+        );
+    }
+    if input.duration_us != 0
+        && (!accepted(request)
+            || (input.duration_us < 1_000_000
+                && !((super::cancel::accepted(request, super::cancel::COMBO)
+                    && input.duration_us >= 200_000)
+                    || (super::cancel::accepted(request, super::cancel::CONTINUATION)
+                        && input.duration_us >= 100_000))))
+    {
+        return Err("Chaos held Verdict requires neutral_verdict_v1 and at least1s; short combo holds require a matching owner binding and duration threshold".into());
+    }
+    timestamp_us
+        .checked_add(input.duration_us)
+        .and_then(|time| time.checked_add(2_100_000))
+        .ok_or("Chaos Verdict deadline overflow")?;
     Ok(())
 }
 

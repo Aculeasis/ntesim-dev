@@ -874,12 +874,16 @@ impl PreparedExecution {
             });
             return Ok(true);
         }
-        let recovery_override = crate::registry::recovery_lock_override(
+        let recovery_override = crate::registry::input_recovery(
             request,
             &request.actors[old_actor],
             &self.state.actors[old_actor],
-            "switch_actor",
+            &crate::runtime_api::RecoveryInput {
+                ability: "switch_actor",
+                ..Default::default()
+            },
             self.state.current_time_us,
+            crate::runtime_api::RecoveryPhase::Admission,
         )?;
         let timing = match self
             .state

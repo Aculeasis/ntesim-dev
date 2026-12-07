@@ -136,7 +136,7 @@ fn apply_team_heal_atk(
         }
     }
 
-    crate::weapons::wrong_gate::on_healing(
+    crate::gear::on_healing(
         ctx,
         source_actor_index,
         recipient_actor_index,

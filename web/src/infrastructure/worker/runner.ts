@@ -4,6 +4,7 @@ import type { WorkerRequest, WorkerResponse } from './protocol';
 import type { TrialResult, TrialSample } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import { MIN_FLUSH_INTERVAL, MAX_FLUSH_INTERVAL, FLUSH_COST_RATIO } from './pool';
+import { assembleTrialResult } from './trial_result';
 
 export async function runScript(
   wasm: NtesimWasm,
@@ -57,19 +58,15 @@ export async function runScript(
     const now = performance.now();
     let flushed = false;
     if (first && update.aggregate) {
-      result = {
+      result = assembleTrialResult({
         party,
         compiled,
-        request: first.request,
-        report: first.report,
-        actionLocations: first.action_locations,
-        occurrences: first.occurrences,
+        execution: first,
         samples,
         trials: compiled.trials,
         aggregate: update.aggregate,
-        warnings: [],
         partial: offset < compiled.trials,
-      };
+      });
       const isDue =
         offset === 1 ||
         offset === compiled.trials ||

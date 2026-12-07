@@ -83,72 +83,64 @@ pub(crate) fn validate_stock_selection(
     Ok(())
 }
 
-pub(crate) fn validate(
-    request: &GameScenarioRequest,
-    packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
-) -> Result<(), String> {
+pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
     if finish::accepted(request) && !accepted(request) {
         return Err("Chiz held Full requires held_skill_v1".into());
     }
     if accepted(request) && !super::accepted(request) {
         return Err("Chiz held Skill requires pressed Skill model".into());
     }
-    for (&command, input) in &request.hold_inputs {
-        let Some(crate::simulation::GameActionCommand::InvokeAbility {
-            actor_index,
-            timestamp_us,
-            ..
-        }) = request.actions.get(command)
-        else {
-            continue;
-        };
-        if request.actors[*actor_index].character_id != "character:1073" {
-            continue;
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        input,
+        metadata,
+        timestamp_us,
+        ..
+    } = *ctx;
+    if let Some(stocks) = input.reserved_stocks {
+        if !matches!(stocks, 2 | 3) || input.duration_us == 0 {
+            return Err("Chiz held Skill reserves exactly2 or3 stocks on a positive hold".into());
         }
-        if let Some(stocks) = input.reserved_stocks {
-            if !matches!(stocks, 2 | 3) || input.duration_us == 0 {
-                return Err(
-                    "Chiz held Skill reserves exactly2 or3 stocks on a positive hold".into(),
-                );
-            }
-            if stocks == 3 && !finish::accepted(request) {
-                return Err("Chiz three-stock reservation requires held_full_v1".into());
-            }
+        if stocks == 3 && !finish::accepted(request) {
+            return Err("Chiz three-stock reservation requires held_full_v1".into());
         }
-        let packet = packets[command]
-            .as_ref()
-            .ok_or("Chiz held Skill metadata missing")?;
-        if packet.action.ability_id == "GA_Chiichan073_Melee"
-            && super::super::barren::accepted(request)
-            && input.reserved_stocks.is_none()
-        {
-            continue;
-        }
-        if packet.action.ability_id != ABILITY
-            || packet.packet.damage_effect_id != super::super::primary_packet(ABILITY).unwrap()
-        {
-            return Err("Chiz hold requires canonical Skill input".into());
-        }
-        if input.moving {
-            return Err("Chiz held Skill has no moving input binding".into());
-        }
-        if input.duration_us == 0 {
-            continue;
-        }
-        if !accepted(request) {
-            return Err("Chiz held Skill requires accepted held_skill_v1".into());
-        }
-        if input.duration_us < 2_313_136 && !finish::accepted(request) {
-            return Err(
-                "Chiz admitted two-stock hold requires stationary duration at least2313136us"
-                    .into(),
-            );
-        }
-        timestamp_us
-            .checked_add(input.duration_us)
-            .and_then(|time| time.checked_add(EXIT))
-            .ok_or("Chiz hold deadline overflow")?;
     }
+    let packet = metadata.ok_or("Chiz held Skill metadata missing")?;
+    if packet.action.ability_id == "GA_Chiichan073_Melee"
+        && super::super::barren::accepted(request)
+        && input.reserved_stocks.is_none()
+    {
+        return Ok(());
+    }
+    if packet.action.ability_id != ABILITY
+        || packet.packet.damage_effect_id != super::super::primary_packet(ABILITY).unwrap()
+    {
+        return Err("Chiz hold requires canonical Skill input".into());
+    }
+    if input.moving {
+        return Err("Chiz held Skill has no moving input binding".into());
+    }
+    if input.duration_us == 0 {
+        return Ok(());
+    }
+    if !accepted(request) {
+        return Err("Chiz held Skill requires accepted held_skill_v1".into());
+    }
+    if input.duration_us < 2_313_136 && !finish::accepted(request) {
+        return Err(
+            "Chiz admitted two-stock hold requires stationary duration at least2313136us".into(),
+        );
+    }
+    timestamp_us
+        .checked_add(input.duration_us)
+        .and_then(|time| time.checked_add(EXIT))
+        .ok_or("Chiz hold deadline overflow")?;
     Ok(())
 }
 

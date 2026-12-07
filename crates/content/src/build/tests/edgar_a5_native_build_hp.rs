@@ -129,10 +129,12 @@ fn edgar_a5_native_build_preserves_full_and_damaged_hp_and_uses_frozen_scalar() 
     // Cache-only Effect5 rationale declares +20%; the independent HP checks above
     // and owned bonus below exercise the executable rule.
     assert_eq!(
-        crate::characters::edgar::awakenings::owned_max_hp_bonus(
+        crate::registry::static_hp(
             "character:1021",
             &ntesim_data::AwakeningSelection::prefix(5)
-        ),
+        )
+        .unwrap()
+        .bonus,
         Ratio {
             numerator: 1,
             denominator: 5
@@ -143,12 +145,9 @@ fn edgar_a5_native_build_preserves_full_and_damaged_hp_and_uses_frozen_scalar() 
 #[test]
 fn non_edgar_a5_does_not_receive_edgar_hp_when_static_weapon_hp_projects() {
     for character_id in ["character:1019", "character:1039"] {
-        assert_eq!(
-            crate::characters::edgar::awakenings::owned_max_hp_bonus(
-                character_id,
-                &ntesim_data::AwakeningSelection::prefix(5)
-            ),
-            Ratio::zero(),
+        assert!(
+            crate::registry::static_hp(character_id, &ntesim_data::AwakeningSelection::prefix(5))
+                .is_none(),
             "Arachne and Koinobori static HP projection must not apply Edgar A5 to {character_id}"
         );
     }

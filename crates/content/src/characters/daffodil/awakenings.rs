@@ -67,3 +67,41 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
         ExactFraction::new(0, 1)
     }
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            future(&mut self.dodge_immune_until_us, from, delta)?;
+            if let Some(deadline) = &mut self.phantom.expires_at_us {
+                future(deadline, from, delta)?;
+            }
+            for cap in self.discord_caps.values_mut() {
+                future(&mut cap.expires_at_us, from, delta)?;
+            }
+        }
+        if world {
+            future(&mut self.insight_until_us, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
+}

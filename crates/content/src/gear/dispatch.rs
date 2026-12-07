@@ -28,6 +28,15 @@ pub(crate) fn on_switch(
     crate::weapons::bit_game::on_switch(ctx, previous_actor)
 }
 
+pub(crate) fn on_healing(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    source: usize,
+    recipient: usize,
+    gross: u64,
+) -> Result<(), String> {
+    crate::weapons::wrong_gate::on_healing(ctx, source, recipient, gross)
+}
+
 pub(crate) fn on_reaction_participation(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     participants: [usize; 2],

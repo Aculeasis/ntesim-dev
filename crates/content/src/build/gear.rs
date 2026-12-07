@@ -20,6 +20,10 @@ type TimedProjector = fn(
 enum WeaponProjector {
     Plain(PlainProjector),
     Timed(TimedProjector),
+    WithStaticHp {
+        project: PlainProjector,
+        static_hp: fn(&StaticHpRequest<'_>) -> Result<Option<StaticHpContribution>, String>,
+    },
 }
 
 pub(super) struct WeaponAdapter {
@@ -118,7 +122,10 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Eternal Waltz",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::EternalWaltz { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::eternal_waltz::projection::project),
+        projector: WeaponProjector::WithStaticHp {
+            project: crate::weapons::eternal_waltz::projection::project,
+            static_hp: crate::weapons::eternal_waltz::projection::static_hp,
+        },
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_wushoutieyu",
@@ -238,7 +245,10 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "A Time Will Come",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::KoinoboriStats { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::koinobori::projection::project),
+        projector: WeaponProjector::WithStaticHp {
+            project: crate::weapons::koinobori::projection::project,
+            static_hp: crate::weapons::koinobori::projection::static_hp,
+        },
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_GoldRecord",
@@ -461,6 +471,13 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
 ];
 
 impl WeaponAdapter {
+    fn matches_weapon(&self, id: &str) -> bool {
+        if self.case_sensitive {
+            id == self.weapon_id
+        } else {
+            id.eq_ignore_ascii_case(self.weapon_id)
+        }
+    }
     pub(super) fn project(
         &self,
         tables: &BTreeMap<String, Value>,
@@ -471,7 +488,7 @@ impl WeaponAdapter {
     ) -> Result<Value, String> {
         let positions = proc_positions(actor, self.matches_proc, self.label)?;
         match self.projector {
-            WeaponProjector::Plain(project) => {
+            WeaponProjector::Plain(project) | WeaponProjector::WithStaticHp { project, .. } => {
                 project(tables, schema_version, content_id, actor, &positions)
             }
             WeaponProjector::Timed(project) => project(
@@ -483,6 +500,19 @@ impl WeaponAdapter {
                 &positions,
             ),
         }
+    }
+}
+
+pub(super) fn project_static_hp(
+    request: &StaticHpRequest<'_>,
+) -> Result<Option<StaticHpContribution>, String> {
+    match WEAPON_ADAPTERS
+        .iter()
+        .find(|adapter| adapter.matches_weapon(request.weapon_id))
+        .map(|adapter| &adapter.projector)
+    {
+        Some(WeaponProjector::WithStaticHp { static_hp, .. }) => static_hp(request),
+        _ => Ok(None),
     }
 }
 
@@ -551,13 +581,7 @@ pub(crate) fn project_gear(
             GearProjectionPolicy::NativeWeaponCurveV1 => {
                 let adapter = WEAPON_ADAPTERS
                     .iter()
-                    .find(|adapter| {
-                        if adapter.case_sensitive {
-                            actor.weapon_id == adapter.weapon_id
-                        } else {
-                            actor.weapon_id.eq_ignore_ascii_case(adapter.weapon_id)
-                        }
-                    })
+                    .find(|adapter| adapter.matches_weapon(&actor.weapon_id))
                     .ok_or_else(|| {
                         format!(
                             "unsupported native weapon passive projection for {}",

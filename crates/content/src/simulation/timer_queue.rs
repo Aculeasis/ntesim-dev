@@ -186,29 +186,9 @@ impl EventQueue {
         });
         cancelled
     }
-    fn hotori_mode_key(event: &GameEventData) -> Option<(usize, u64)> {
-        use crate::callbacks::ContentEvent;
-        use crate::characters::hotori::{katana, timepiece};
+    fn mode_clock_key(event: &GameEventData) -> Option<(usize, u64)> {
         match event {
-            GameEventData::Content(ContentEvent::HotoriTimepiece(
-                timepiece::Event::ModeEntry { owner, generation }
-                | timepiece::Event::ModeDeadline { owner, generation }
-                | timepiece::Event::Playback { owner, generation },
-            )) => Some((*owner, *generation)),
-            GameEventData::Content(ContentEvent::HotoriKatana(
-                katana::Event::Count {
-                    owner,
-                    mode_generation,
-                }
-                | katana::Event::Finisher {
-                    owner,
-                    mode_generation,
-                }
-                | katana::Event::Clear {
-                    owner,
-                    mode_generation,
-                },
-            )) => Some((*owner, *mode_generation)),
+            GameEventData::Content(event) => event.mode_clock_key(),
             _ => None,
         }
     }
@@ -219,7 +199,7 @@ impl EventQueue {
             };
         }
         if let Some(context) =
-            Self::hotori_mode_key(event).and_then(|mode| self.mode_contexts.get(&mode))
+            Self::mode_clock_key(event).and_then(|mode| self.mode_contexts.get(&mode))
         {
             return ClockDomain::Action {
                 context: *context,
@@ -251,7 +231,7 @@ impl EventQueue {
         // Mode setup schedules its finite callbacks before admission commits.
         let events = self.drain().collect::<Vec<_>>();
         for event in events {
-            if Self::hotori_mode_key(&event.data) == Some(target) {
+            if Self::mode_clock_key(&event.data) == Some(target) {
                 self.detached_domains.remove(&event.seq);
                 let domain = self.domain(&event.data);
                 self.push_on(domain, event);

@@ -797,7 +797,11 @@ impl GameSimulatorState {
             actor_summaries.push(GameActorStateSummary {
                 slot: i,
                 character_id: request.actors[i].character_id.clone(),
-                attack_mode: crate::characters::player_inputs::attack_mode(a).into(),
+                attack_mode: crate::characters::player_inputs::attack_mode(
+                    &request.actors[i].character_id,
+                    a,
+                )
+                .into(),
                 hp: a.hp,
                 hp_max: effective_hp_max(
                     &self.buffs,

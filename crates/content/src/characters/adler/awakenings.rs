@@ -23,3 +23,20 @@ pub(crate) struct State {
     pub(crate) riposte_ready: bool,
     pub(super) riposte_pause_pending: Option<usize>,
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        _world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        for deadline in self.skill_deadlines.values_mut() {
+            future(deadline, from, delta)?;
+        }
+        Ok(())
+    }
+}

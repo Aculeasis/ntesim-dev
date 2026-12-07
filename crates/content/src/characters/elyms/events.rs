@@ -104,3 +104,30 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         } => super::passive::on_delayed_remora(ctx, owner, target, command, generation),
     }
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::ActionAddE { owner, command, .. }
+            | Self::ActionManage { owner, command, .. }
+            | Self::SkillFinish { owner, command, .. } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
+    pub(crate) fn immediate_at_same_timestamp(&self) -> bool {
+        !matches!(
+            self,
+            Self::ActionAddE { .. }
+                | Self::ActionManage { .. }
+                | Self::SkillFinish { .. }
+                | Self::ExpirePowerE1 { .. }
+                | Self::ExpirePowerE2 { .. }
+                | Self::ExpireOpticalIllusion { .. }
+                | Self::ExpireQAtkBuff { .. }
+                | Self::RemoraEnhancement { .. }
+        )
+    }
+}

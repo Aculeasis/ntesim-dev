@@ -69,8 +69,11 @@ pub(super) fn admit(
         }));
     }
     let config = &ctx.request.actors[actor_index];
-    let mode_before =
-        crate::characters::player_inputs::attack_mode(&ctx.state.actors[actor_index]).to_owned();
+    let mode_before = crate::characters::player_inputs::attack_mode(
+        &config.character_id,
+        &ctx.state.actors[actor_index],
+    )
+    .to_owned();
     crate::characters::player_inputs::validate(&config.character_id, input)?;
     let key = match input {
         PlayerInput::Special => "special",
@@ -78,12 +81,17 @@ pub(super) fn admit(
         PlayerInput::Jump => "jump",
         PlayerInput::Arc => unreachable!(),
     };
-    let recovery_override = crate::registry::recovery_lock_override(
+    let recovery_override = crate::registry::input_recovery(
         ctx.request,
         config,
         &ctx.state.actors[actor_index],
-        key,
+        &crate::runtime_api::RecoveryInput {
+            ability: key,
+            direction: ctx.request.dash_directions.get(&command_index).copied(),
+            ..Default::default()
+        },
         ctx.state.current_time_us,
+        crate::runtime_api::RecoveryPhase::Admission,
     )?;
     if let Some(failure) = crate::registry::resource_admission_failure(
         ctx.request,
@@ -153,18 +161,8 @@ pub(super) fn admit(
         }
         return Ok(result);
     }
-    if config.character_id == "character:1004" {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut assumptions,
-            crate::characters::lacrimosa::skill::FORM_HYPOTHESIS_ID,
-        )?;
-    } else if crate::characters::player_inputs::aim_packet(&config.character_id).is_some() {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut assumptions,
-            crate::characters::player_inputs::AIM_HYPOTHESIS_ID,
-        )?;
+    if let Some(model) = crate::characters::player_inputs::mode_hypothesis(&config.character_id) {
+        crate::runtime_api::record_hypothesis_id(ctx.request, &mut assumptions, model)?;
     }
     let attack_mode_after = commit_mode_input(
         ctx,
@@ -220,13 +218,18 @@ fn special_action(
     actor_index: usize,
     input: PlayerInput,
 ) -> Result<Option<(GameActionCommand, super::metadata::ActionPacketMetadata)>, String> {
+    let config = &ctx.request.actors[actor_index];
     let Some((ability, packet)) = (input == PlayerInput::Special)
-        .then(|| crate::characters::player_inputs::special_ability(&ctx.state.actors[actor_index]))
+        .then(|| {
+            crate::characters::player_inputs::special_ability(
+                &config.character_id,
+                &ctx.state.actors[actor_index],
+            )
+        })
         .flatten()
     else {
         return Ok(None);
     };
-    let config = &ctx.request.actors[actor_index];
     let array_index = normal_coordinate(config, ability)?;
     let (atk_rate, scaling_stat) = coefficient(ctx.request, config, ability, packet, array_index)?;
     let command = GameActionCommand::InvokeAbility {
@@ -333,9 +336,10 @@ fn commit_mode_input(
     let actor = &mut ctx.state.actors[actor_index];
     actor.locked_until_us = locked_until_us;
     actor.last_action_start_us = time;
-    crate::characters::player_inputs::apply(actor, input, ctx.request);
-    crate::registry::on_player_input(ctx.request, &ctx.request.actors[actor_index], actor, input)?;
-    Ok(crate::characters::player_inputs::attack_mode(actor).to_owned())
+    let config = &ctx.request.actors[actor_index];
+    crate::characters::player_inputs::apply(actor, input, &config.character_id, ctx.request)?;
+    crate::registry::on_player_input(ctx.request, config, actor, input)?;
+    Ok(crate::characters::player_inputs::attack_mode(&config.character_id, actor).to_owned())
 }
 
 fn admit_arc(
@@ -363,8 +367,11 @@ fn admit_arc(
     }
     let mut assumptions = std::collections::BTreeMap::new();
     crate::runtime_api::record_hypothesis_id(ctx.request, &mut assumptions, arc.hypothesis())?;
-    let mode =
-        crate::characters::player_inputs::attack_mode(&ctx.state.actors[actor_index]).to_owned();
+    let mode = crate::characters::player_inputs::attack_mode(
+        &config.character_id,
+        &ctx.state.actors[actor_index],
+    )
+    .to_owned();
     let actor = &mut ctx.state.actors[actor_index];
     actor
         .ability_cooldowns
@@ -443,6 +450,7 @@ fn record(
         time_us: ctx.state.current_time_us,
         attack_mode_before: mode_before,
         attack_mode_after: crate::characters::player_inputs::attack_mode(
+            &ctx.request.actors[actor_index].character_id,
             &ctx.state.actors[actor_index],
         )
         .into(),

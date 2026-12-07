@@ -50,40 +50,34 @@ fn validate_plan(
     Ok(())
 }
 
-fn absorb_broken_blessings(
+fn absorb_broken_shield_overflow(
     request: &crate::simulation::GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
-    broken_blessings: &[String],
+    broken_shields: &[String],
     residual: &mut u64,
 ) -> Result<Vec<super::GameIncomingEffectAbsorptionReceipt>, String> {
-    if broken_blessings.is_empty() {
-        return Ok(Vec::new());
-    }
-    crate::runtime_api::record_hypothesis_id(
-        request,
-        &mut state.execution_model_assumptions,
-        crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID,
-    )?;
     let mut absorbed_by_effects = Vec::new();
     let mut seen_sources = std::collections::BTreeSet::new();
-    for broken_shield in broken_blessings {
-        let Some(source_actor_index) = crate::characters::adler::skill::shield_owner(broken_shield)
-        else {
+    for broken_shield in broken_shields {
+        let Some(overflow) = crate::registry::shield_break_overflow(request, broken_shield) else {
             continue;
         };
-        if !seen_sources.insert(source_actor_index) {
+        if !seen_sources.insert(overflow.owner) {
             continue;
         }
-        let Some(cap) =
-            crate::characters::adler::skill::a4_overflow_cap(request, state, source_actor_index)?
-        else {
+        crate::runtime_api::record_hypothesis_id(
+            request,
+            &mut state.execution_model_assumptions,
+            overflow.model,
+        )?;
+        let Some(cap) = overflow.cap(request, state)? else {
             continue;
         };
         let amount = (*residual).min(cap);
         *residual -= amount;
         absorbed_by_effects.push(super::GameIncomingEffectAbsorptionReceipt {
-            effect_id: crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.into(),
-            source_actor_index,
+            effect_id: overflow.model.into(),
+            source_actor_index: overflow.owner,
             broken_shield: broken_shield.clone(),
             amount,
         });
@@ -111,14 +105,13 @@ fn settle_living_share(
     let absorbed = vitals
         .absorb_shields(if immune { 0 } else { delivered_damage })
         .map_err(|error| format!("incoming shield absorption failed: {error:?}"))?;
-    let broken_blessings = absorbed
+    let broken_shields = absorbed
         .iter()
         .filter(|entry| {
             !vitals
                 .shields()
                 .iter()
                 .any(|shield| shield.id == entry.shield)
-                && crate::characters::adler::skill::is_a4_shield(ctx.request, &entry.shield)
         })
         .map(|entry| entry.shield.clone())
         .collect::<Vec<_>>();
@@ -129,7 +122,7 @@ fn settle_living_share(
         delivered_damage - shield_absorbed
     };
     let absorbed_by_effects =
-        absorb_broken_blessings(ctx.request, ctx.state, &broken_blessings, &mut residual)?;
+        absorb_broken_shield_overflow(ctx.request, ctx.state, &broken_shields, &mut residual)?;
     let resolution = crate::registry::settle_incoming_hp(
         crate::runtime_api::IncomingHpContext {
             request: ctx.request,

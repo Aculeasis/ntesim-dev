@@ -333,7 +333,7 @@ pub(crate) fn heal_tick(
             }),
         });
     }
-    crate::weapons::wrong_gate::on_healing(ctx, actor_index, target_index, gross_heal)?;
+    crate::gear::on_healing(ctx, actor_index, target_index, gross_heal)?;
     let next_tick_us = ctx
         .state
         .current_time_us

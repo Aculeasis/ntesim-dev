@@ -51,6 +51,23 @@ pub(crate) fn dream_active(state: &State, now: u64) -> bool {
     state.dream_active && now < state.dream_end_us
 }
 
+pub(crate) fn on_field_change(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    owner: usize,
+    entered: bool,
+) -> Result<(), String> {
+    let now = ctx.state.current_time_us;
+    let actor = &mut ctx.state.actors[owner];
+    let is_living = actor.hp > 0;
+    update_off_field_moon(
+        &ctx.request.actors[owner],
+        actor.character.iroi_mut()?,
+        now,
+        is_living,
+        entered,
+    )
+}
+
 pub(crate) fn update_off_field_moon(
     config: &GameActorConfig,
     state: &mut State,

@@ -291,10 +291,8 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
         })?;
         additives.insert(property.into(), value);
     }
-    let edgar_hp_bonus = crate::characters::edgar::awakenings::owned_max_hp_bonus(
-        &request.character_id,
-        &request.awakening,
-    );
+    let owner_hp = crate::registry::static_hp(&request.character_id, &request.awakening);
+    let edgar_hp_bonus = owner_hp.map_or_else(Ratio::zero, |owner| owner.bonus);
     if edgar_hp_bonus.numerator != 0 {
         let existing = additives
             .get("HPMaxUp")
@@ -308,39 +306,35 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
             )?)?,
         );
     }
-    let mut eternal_waltz_receipt = None;
-    if request
-        .weapon_id
-        .as_deref()
-        .is_some_and(|weapon| weapon.eq_ignore_ascii_case("weapon:fork_Arachne"))
-    {
-        let native = crate::weapons::eternal_waltz::projection::compile_native_weapon(
+    let mut static_hp_evidence = None;
+    if let Some(weapon_id) = request.weapon_id.as_deref()
+        && let Some(contribution) = super::gear::project_static_hp(&StaticHpRequest {
             tables,
-            1,
-            &request.content_id,
-            request.weapon_id.as_deref().unwrap_or_default(),
-            request.refinement,
-        )?;
-        let parameters = native["parameters"]
-            .as_array()
-            .ok_or("Eternal Waltz parameters missing")?;
-        let hp_bonus = receipt(&parameters[0]["selected"]["value"])?;
+            schema_version: 1,
+            content_id: &request.content_id,
+            weapon_id,
+            refinement: request.refinement,
+            party: None,
+        })?
+        && let Some(evidence) = contribution.studio
+    {
         let hp_percent_before = additives
             .get("HPMaxUp")
             .map(receipt)
             .transpose()?
             .unwrap_or(ExactFraction::new(0, 1)?);
-        let hp_percent_after = hp_percent_before.add(hp_bonus)?;
+        let hp_percent_after = hp_percent_before.add(contribution.bonus)?;
         additives.insert("HPMaxUp".into(), exact_receipt(ratio(hp_percent_after)?)?);
-        eternal_waltz_receipt = Some(json!({
+        let receipt = json!({
             "weapon_id":request.weapon_id,
             "refinement":request.refinement,
-            "native_parameter":parameters[0],
-            "native_parameter_report":native,
+            "native_parameter":contribution.parameter,
+            "native_parameter_report":contribution.native_report,
             "hp_percent_before":exact_receipt(ratio(hp_percent_before)?)?,
             "hp_percent_after":exact_receipt(ratio(hp_percent_after)?)?,
-            "settlement":"Arachne HP ratio is added to the existing HPMaxUp domain before native max-HP projection"
-        }));
+            "settlement":evidence.settlement
+        });
+        static_hp_evidence = Some((evidence, receipt));
     }
     let static_hp_weapon = project_static_weapon_hp(tables, request, &mut additives)?;
     let good_boy_charge = project_static_weapon_charge(tables, request, &mut additives)?;
@@ -440,8 +434,8 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
     if good_boy_charge.is_some() {
         add_assumption(crate::weapons::good_boy::HYPOTHESIS_ID);
     }
-    if eternal_waltz_receipt.is_some() {
-        add_assumption(crate::weapons::eternal_waltz::HYPOTHESIS_ID);
+    if let Some((evidence, _)) = &static_hp_evidence {
+        add_assumption(evidence.hypothesis);
     }
     model_assumptions.extend(public_actions::initial_assumptions(&request.character_id));
     if request.base_overrides.atk.is_some()
@@ -478,9 +472,9 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
         attributes,
         &projected,
     )?;
-    if let Some(receipt) = eternal_waltz_receipt {
+    if let Some((descriptor, receipt)) = static_hp_evidence {
         let weapon_evidence = json!({
-            "id":"eternal_waltz_static_hp_projection",
+            "id":descriptor.id,
             "native_base_hp":attributes["HPMaxBase"],
             "native_hp_percent":attributes["HPMaxUp"],
             "projected_hp":projected["derived"]["hp_receipt"],
@@ -492,7 +486,7 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
             return Err("native stat evidence must be an array".into());
         }
     }
-    if edgar_hp_bonus.numerator != 0 {
+    if let Some(owner_hp) = owner_hp {
         if let Some(items) = evidence.as_array_mut() {
             items.push(json!({
                 "id":"edgar_a5_max_hp_projection",
@@ -502,7 +496,7 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
                 "hp_flat":exact_receipt(ratio(optional("HPMaxAdd")?)?)?,
                 "edgar_a5_hp_percent":edgar_hp_bonus,
                 "final_hp":static_stats.hp,
-                "source":"typed Rust Edgar owned_max_hp_bonus; Global Effect5 / Buff_Edgar_Star5_HPMaxUP"
+                "source":owner_hp.studio_source
             }));
         } else {
             return Err("native stat evidence must be an array".into());

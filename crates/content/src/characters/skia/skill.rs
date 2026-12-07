@@ -301,3 +301,21 @@ fn shadow_packet(
         metadata: std::sync::Arc::new(metadata),
     })
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            future(&mut self.gnaw_until_us, from, delta)?;
+            future(&mut self.pack_until_us, from, delta)?;
+        }
+        Ok(())
+    }
+}

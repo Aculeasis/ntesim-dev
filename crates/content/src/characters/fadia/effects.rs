@@ -461,7 +461,7 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                     ..Default::default()
                 }),
             });
-            crate::weapons::wrong_gate::on_healing(ctx, owner, owner, heal.gross)?;
+            crate::gear::on_healing(ctx, owner, owner, heal.gross)?;
         }
         Event::Expire {
             owner,
@@ -550,4 +550,16 @@ pub(crate) fn connected(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::Heal { owner, command, .. } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
 }

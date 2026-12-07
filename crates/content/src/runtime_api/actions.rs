@@ -56,6 +56,29 @@ pub(crate) struct PlungeInputContext<'a> {
     pub(crate) timestamp_us: u64,
 }
 
+pub(crate) struct HeldAbilityContext<'a> {
+    pub(crate) request: &'a GameScenarioRequest,
+    pub(crate) command: usize,
+    pub(crate) input: &'a crate::simulation::GameHoldInput,
+    pub(crate) ability_id: &'a str,
+    pub(crate) damage_effect_id: &'a str,
+    pub(crate) timestamp_us: u64,
+    pub(crate) metadata: Option<&'a crate::simulation::metadata::ActionPacketMetadata>,
+}
+
+#[derive(Default)]
+pub(crate) struct RecoveryInput<'a> {
+    pub(crate) ability: &'a str,
+    pub(crate) hold: Option<crate::simulation::GameHoldInput>,
+    pub(crate) direction: Option<crate::simulation::GameDashDirection>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RecoveryPhase {
+    Lookahead,
+    Admission,
+}
+
 /// A reached owner decision needs settled equal-time HP before extending
 /// recovery or spending resources. Its two-phase callback uses this barrier
 /// once, then commits in ProcCallback before these ordinary inputs resume.

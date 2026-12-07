@@ -313,3 +313,32 @@ pub(crate) fn on_field_exit(
         .remove_owned_buff("mint.passive2_def", "mint.passive2", actor_index);
     Ok(())
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world && let Some(deadline) = &mut self.a1_guard_until_us {
+            future(deadline, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
+}

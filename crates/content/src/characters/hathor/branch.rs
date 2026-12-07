@@ -48,16 +48,14 @@ pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
 }
 /// Entry Branch holds bind to the owner's automatic attack through the switch
 /// command index rather than an InvokeAbility.
-pub(crate) fn entry_hold(req: &GameScenarioRequest, index: usize) -> bool {
-    matches!(
-        req.actions.get(index),
-        Some(GameActionCommand::SwitchActor {
-            target_actor_index,
-            ..
-        }) if req.actors[*target_actor_index].character_id == "character:1025"
-    ) && accepted(req)
-        && req.branch_inputs.contains_key(&index)
-        && req.hold_inputs.contains_key(&index)
+pub(crate) fn validate_held_entry(req: &GameScenarioRequest, index: usize) -> Result<(), String> {
+    if accepted(req) && req.branch_inputs.contains_key(&index) {
+        Ok(())
+    } else {
+        Err(format!(
+            "hold_inputs index {index} must identify an InvokeAbility"
+        ))
+    }
 }
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     if !req.branch_inputs.is_empty() && !accepted(req) {

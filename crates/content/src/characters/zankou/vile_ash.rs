@@ -327,32 +327,39 @@ fn sync_status(
     Ok(())
 }
 
+pub(crate) fn active_trains(
+    actor: &crate::simulation::state::ActorRuntime,
+    target: usize,
+    now: u64,
+) -> impl Iterator<Item = &VileAshTrain> {
+    let trains = match &actor.character {
+        crate::characters::RuntimeState::Zankou(state) if actor.hp != 0 => {
+            Some([&state.heartwrench_trains, &state.vile_ash_trains])
+        }
+        _ => None,
+    };
+    trains
+        .into_iter()
+        .flatten()
+        .filter_map(move |trains| trains.get(&target))
+        .filter(move |train| train.stacks > 0 && train.kind.active_at(now, train.deadline_us))
+}
+
 pub(crate) fn carriers(
     actor: &crate::simulation::state::ActorRuntime,
     target: usize,
     now: u64,
-) -> Vec<VileAshApplication> {
-    let crate::characters::RuntimeState::Zankou(state) = &actor.character else {
-        return Vec::new();
-    };
-    if actor.hp == 0 {
-        return Vec::new();
-    }
-    [&state.heartwrench_trains, &state.vile_ash_trains]
-        .into_iter()
-        .filter_map(|trains| trains.get(&target))
-        .filter(|train| train.stacks > 0 && train.kind.active_at(now, train.deadline_us))
-        .map(|train| VileAshApplication {
-            kind: train.kind,
-            actor_index: train.actor_index,
-            command_index: train.command_index,
-            metadata: train.metadata.clone(),
-            k_native: train.k_native,
-            scaling_stat: train.scaling_stat,
-            stacks: train.stacks,
-            target: None,
-        })
-        .collect()
+) -> impl Iterator<Item = VileAshApplication> {
+    active_trains(actor, target, now).map(|train| VileAshApplication {
+        kind: train.kind,
+        actor_index: train.actor_index,
+        command_index: train.command_index,
+        metadata: train.metadata.clone(),
+        k_native: train.k_native,
+        scaling_stat: train.scaling_stat,
+        stacks: train.stacks,
+        target: None,
+    })
 }
 
 pub(crate) fn target_defeated(ctx: &mut CallbackContext<'_>, target: usize) -> Result<(), String> {

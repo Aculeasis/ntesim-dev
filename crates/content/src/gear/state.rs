@@ -216,3 +216,38 @@ pub(crate) fn initialize(
     }
     Ok(assumptions)
 }
+
+impl RuntimeState {
+    pub(crate) fn pause_world_timers(&mut self, from: u64, delta: u64) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        future(&mut self.be_happy.ready_at_us, from, delta)?;
+        future(&mut self.bopu.ready_at_us, from, delta)?;
+        future(&mut self.demon_blade.ready_at_us, from, delta)?;
+        future(&mut self.far_side_moon.ready_at_us, from, delta)?;
+        future(&mut self.mind_royale.ready_at_us, from, delta)?;
+        future(&mut self.moon.ready_at_us, from, delta)?;
+        future(&mut self.noros.ready_at_us, from, delta)?;
+        future(&mut self.spider.ready_at_us, from, delta)?;
+        future(&mut self.whale.ready_at_us, from, delta)?;
+        future(&mut self.bit_game.off_field_ready_at_us, from, delta)?;
+        future(&mut self.bit_game.on_field_ready_at_us, from, delta)?;
+        future(&mut self.black_book.arc_active_until_us, from, delta)?;
+        future(&mut self.police_rat.arc_active_until_us, from, delta)?;
+        future(&mut self.rishi.field_until_us, from, delta)?;
+        if let Some(deadline) = &mut self.bittercake.next_trigger_us {
+            future(deadline, from, delta)?;
+        }
+        if let Some(deadline) = &mut self.tiger_tally.left_talisman_until_us {
+            future(deadline, from, delta)?;
+        }
+        if let Some(deadline) = &mut self.tiger_tally.right_talisman_until_us {
+            future(deadline, from, delta)?;
+        }
+        if let Some(proc) = &mut self.nakupeda {
+            future(&mut proc.ready_at_us, from, delta)?;
+        }
+        self.good_boy.pause_world(from, delta)?;
+        Ok(())
+    }
+}

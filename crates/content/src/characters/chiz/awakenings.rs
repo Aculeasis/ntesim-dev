@@ -43,3 +43,36 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
     }
     ExactFraction::new(0, 1)
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        if world && let Some(finance) = &mut self.finance {
+            finance.pause_world(from, delta)?;
+        }
+        if world && let Some(pressed) = &mut self.pressed {
+            pressed.pause_world(from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        if let Some(pressed) = &mut self.pressed {
+            pressed.pause_action(owner, start, duration)?;
+        }
+        Ok(())
+    }
+}

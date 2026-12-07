@@ -144,6 +144,45 @@ pub(crate) enum Event {
 }
 
 impl Timepiece {
+    pub(crate) fn pause_world(
+        &mut self,
+        owner: usize,
+        from: u64,
+        end: u64,
+        clock: &ntesim_core::kernel::timing::RuntimeModeClock,
+    ) -> Result<(), String> {
+        use ntesim_core::kernel::timing::{ClockDomain, PauseOwner};
+        let shift = |deadline: &mut u64| {
+            crate::simulation::timer_state::shift_runtime_deadline(deadline, from, end - from)
+        };
+        self.settle_to(from)?;
+        self.settled_until_us = end;
+        if let Some(deadline) = &mut self.rewind_until_us {
+            shift(deadline)?;
+        }
+        if let Some(deadline) = &mut self.a3_until_us {
+            shift(deadline)?;
+        }
+        shift(&mut self.a3_icd_until_us)?;
+        if let Some(mode) = &mut self.mode {
+            let domain = ClockDomain::Action {
+                context: PauseOwner {
+                    owner,
+                    generation: mode.root_command_index as u64,
+                },
+                advance_during_active_stop: true,
+            };
+            if !clock.progresses(domain) {
+                shift(&mut mode.entry_us)?;
+                shift(&mut mode.end_us)?;
+                shift(&mut self.switch_locked_until_us)?;
+                if let Some(deadline) = &mut self.katana_next_input_us {
+                    shift(deadline)?;
+                }
+            }
+        }
+        Ok(())
+    }
     pub(crate) fn rewinding(&self, now: u64) -> bool {
         self.rewind_until_us.is_some_and(|end| now < end)
     }
@@ -981,4 +1020,24 @@ pub(crate) fn on_team_target_defeated(
         });
     }
     Ok(())
+}
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::ModeEntry { .. } | Self::ModeDeadline { .. } | Self::Playback { .. } => {
+                ClockDomain::Absolute
+            }
+            _ => ClockDomain::World,
+        }
+    }
+    pub(crate) fn mode_clock_key(&self) -> Option<(usize, u64)> {
+        match self {
+            Self::ModeEntry { owner, generation }
+            | Self::ModeDeadline { owner, generation }
+            | Self::Playback { owner, generation } => Some((*owner, *generation)),
+            _ => None,
+        }
+    }
 }

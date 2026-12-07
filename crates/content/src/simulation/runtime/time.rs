@@ -77,56 +77,24 @@ impl PreparedExecution {
             }
         }
         for (owner_index, actor) in self.state.actors.iter_mut().enumerate() {
-            crate::simulation::timer_state::owner_timers(
-                &mut actor.character,
-                from_us,
-                delta,
-                world_paused,
-                object_paused,
-            )?;
-            let shift = |deadline: &mut u64| -> Result<(), String> {
-                if *deadline > from_us {
-                    *deadline = deadline
-                        .checked_add(delta)
-                        .ok_or("paused timer projection overflow")?;
-                }
-                Ok(())
+            actor
+                .character
+                .pause_owner_timers(from_us, delta, world_paused, object_paused)?;
+            let shift = |deadline: &mut u64| {
+                crate::simulation::timer_state::shift_runtime_deadline(deadline, from_us, delta)
             };
             if world_paused {
-                crate::simulation::timer_state::gear_timers(&mut actor.equipment, from_us, delta)?;
+                actor.equipment.pause_world_timers(from_us, delta)?;
                 shift(&mut actor.switch_cooldown_until_us)?;
                 for shield in &mut actor.shields {
                     shift(&mut shield.expires_at_us)?;
                 }
-                if let crate::characters::RuntimeState::Hotori(owner) = &mut actor.character {
-                    let timepiece = &mut owner.timepiece;
-                    timepiece.settle_to(from_us)?;
-                    timepiece.settled_until_us = end_us;
-                    if let Some(deadline) = &mut timepiece.rewind_until_us {
-                        shift(deadline)?;
-                    }
-                    if let Some(deadline) = &mut timepiece.a3_until_us {
-                        shift(deadline)?;
-                    }
-                    shift(&mut timepiece.a3_icd_until_us)?;
-                    if let Some(mode) = &mut timepiece.mode {
-                        let domain = ntesim_core::kernel::timing::ClockDomain::Action {
-                            context: ntesim_core::kernel::timing::PauseOwner {
-                                owner: owner_index,
-                                generation: mode.root_command_index as u64,
-                            },
-                            advance_during_active_stop: true,
-                        };
-                        if !self.state.mode_clock.progresses(domain) {
-                            shift(&mut mode.entry_us)?;
-                            shift(&mut mode.end_us)?;
-                            shift(&mut timepiece.switch_locked_until_us)?;
-                            if let Some(deadline) = &mut timepiece.katana_next_input_us {
-                                shift(deadline)?;
-                            }
-                        }
-                    }
-                }
+                actor.character.pause_special_mode(
+                    owner_index,
+                    from_us,
+                    end_us,
+                    &self.state.mode_clock,
+                )?;
             }
             if actor
                 .action_clock
@@ -134,18 +102,9 @@ impl PreparedExecution {
             {
                 shift(&mut actor.locked_until_us)?;
                 shift(&mut actor.switch_action_locked_until_us)?;
-                if let crate::characters::RuntimeState::Iroi(state) = &mut actor.character
-                    && state.dream_active
-                    && state.dream_release_us > from_us
-                {
-                    shift(&mut state.dream_release_us)?;
-                }
-                crate::simulation::timer_state::owner_action(
-                    &mut actor.character,
-                    owner_index,
-                    from_us,
-                    delta,
-                )?;
+                actor
+                    .character
+                    .pause_owner_action(owner_index, from_us, delta)?;
             }
         }
         if world_paused && let Some(stamina) = &mut self.state.combat_stamina {

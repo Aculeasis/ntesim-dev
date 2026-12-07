@@ -629,3 +629,21 @@ impl Clock {
             .map_err(|error| error.to_string())
     }
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::Montage { owner, command, .. } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            Self::Actor { owner, source, .. } => {
+                crate::simulation::timer_policy::action(*owner, source.command(), false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
+    pub(crate) fn immediate_at_same_timestamp(&self) -> bool {
+        !matches!(self, Self::LambAi { .. })
+    }
+}

@@ -49,14 +49,11 @@ pub(crate) fn committed(
         owner: actor,
         generation: command as u64,
     };
-    let active_stop = match &state.actors[actor].character {
-        crate::characters::RuntimeState::Hotori(owner) => {
-            is_ultimate
-                || owner.timepiece.mode_active(state.current_time_us)
-                || owner.timepiece.rewinding(state.current_time_us)
-        }
-        _ => false,
-    };
+    let character_id = &request.actors[actor].character_id;
+    let kit = crate::registry::lookup_kit(character_id);
+    let (active_stop, mode_generation) = kit.map_or((false, None), |kit| {
+        kit.action_stop_policy(&state.actors[actor], is_ultimate, state.current_time_us)
+    });
     if let Some(ntesim_core::kernel::timing::ClockDomain::Action { context, .. }) =
         state.actors[actor].action_clock
     {
@@ -65,10 +62,8 @@ pub(crate) fn committed(
     if active_stop {
         queue.allow_active_stop(context);
     }
-    if is_ultimate
-        && let crate::characters::RuntimeState::Hotori(owner) = &state.actors[actor].character
-    {
-        queue.bind_mode(owner.timepiece.mode_generation, context);
+    if let Some(generation) = mode_generation {
+        queue.bind_mode(generation, context);
     }
     state.mode_clock.register_action(context, active_stop);
     state.actors[actor].action_clock = Some(ntesim_core::kernel::timing::ClockDomain::Action {
@@ -80,29 +75,15 @@ pub(crate) fn committed(
         .get(request.aim_target(command))
         .is_some_and(|target| target.is_boss);
     let binding = crate::characters::cinematics::action_binding(
-        &request.actors[actor].character_id,
+        character_id,
         primary_slot,
         ability,
         damage_effect_id,
         is_boss,
     )?;
     let binding = if is_ultimate && request.uses_source_timing() {
-        match request.actors[actor].character_id.as_str() {
-            "character:1003" if ability == "GA_Sagiri_UltraSkill" => {
-                Some(crate::characters::sakiri::timing::BURST_RELEASE)
-            }
-            "character:1046" => Some(crate::characters::zero::AUTHORED_CINEMATIC_RELEASE),
-            "character:1004" => crate::characters::lacrimosa::source_cinematic_release(
-                &state.actors[actor],
-                ability,
-            )
-            .or(binding),
-            "character:1036" => {
-                crate::characters::zankou::clock::cinematic_release(&state.actors[actor])
-                    .or(binding)
-            }
-            _ => binding,
-        }
+        kit.and_then(|kit| kit.source_cinematic_release(&state.actors[actor], ability))
+            .or(binding)
     } else {
         binding
     };

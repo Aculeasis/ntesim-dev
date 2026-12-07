@@ -39,6 +39,12 @@ try {
       stages.includes(count === 1 ? 'Running 1 / 7' : `Simulating across ${count} workers...`),
     );
     assert.deepEqual(result.samples, baseline.samples);
+    controller.setWorkerCount(1);
+    const sequential =
+      count === 1 ? result : await controller.execute('SIMULATE_NTE', { source: configuredSource });
+    assert.deepEqual(result.report, sequential.report);
+    assert.deepEqual(result.aggregate.metrics, sequential.aggregate.metrics);
+    assert.equal(result.partial, false);
   }
 } finally {
   controller.terminateWorker();

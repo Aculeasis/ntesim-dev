@@ -364,20 +364,18 @@ pub(super) fn admit_ability(
     {
         None
     } else {
-        crate::registry::held_recovery_override(
-            request,
-            actor,
-            &cmd.ability_id,
-            request.hold_inputs.get(&command_index).copied(),
-            state.current_time_us,
-        )?
-        .or(crate::registry::recovery_lock_override(
+        crate::registry::input_recovery(
             request,
             config,
             actor,
-            &cmd.ability_id,
+            &crate::runtime_api::RecoveryInput {
+                ability: &cmd.ability_id,
+                hold: request.hold_inputs.get(&command_index).copied(),
+                ..Default::default()
+            },
             state.current_time_us,
-        )?)
+            crate::runtime_api::RecoveryPhase::Admission,
+        )?
     };
     let timepiece_cost = state.actors[cmd.actor_idx]
         .timepiece()

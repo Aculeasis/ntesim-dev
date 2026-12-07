@@ -99,6 +99,41 @@ fn jiuyuan_natural_pact_two_off_field_cycles_keep_endpoints_ownership_and_live_n
 }
 
 #[test]
+fn jiuyuan_pact_keeps_its_tick_phase_and_maturity_during_an_ally_cinematic() {
+    let source = "options duration=42 crit=fixed;
+        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        target hp=100000000 def=0 resist%=0 boss=false;
+        active jiuyuan; jiuyuan skill; wait_until(4); haniel swap; haniel burst; wait_until(39);";
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.execution_completed,
+        "{:?}",
+        result.report.halt_diagnostic
+    );
+    super::assert_native_replay(&result);
+
+    let report = serde_json::to_value(result.report).unwrap();
+    let hits = attachments(&report);
+    assert_eq!(hits.len(), 31);
+    assert_eq!(hits[2]["time_us"], 3_166_614);
+    // The 4,237,614us pause began 166,614us before the next tick.
+    assert_eq!(hits[3]["time_us"], 8_404_228);
+    assert_eq!(hits[30]["time_us"], 34_404_228);
+    assert_eq!(
+        hits[30]["damage_effect_id"],
+        "GE_Player_Kuhara_BudEnd_Damage"
+    );
+}
+
+#[test]
 fn jiuyuan_pact_reapplication_is_inert_and_a_dead_target_stops_its_train() {
     let source = SOURCE.replace("wait_until(31)", "wait_until(17)");
     let req = crate::dsl::compiler::compile_scenario(&source, Default::default())

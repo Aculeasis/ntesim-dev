@@ -8,6 +8,33 @@ use crate::simulation::{
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangCancelWindowsV1;
 
+pub(crate) fn commit_input_mode(
+    request: &GameScenarioRequest,
+    actor: &mut ActorRuntime,
+    input: PlayerInput,
+) -> Result<(), String> {
+    let locked_until_us = actor.locked_until_us;
+    let last_action_start_us = actor.last_action_start_us;
+    let state = actor.character.baicang_mut()?;
+    state.riposte_ready = false;
+    if input == PlayerInput::Dash {
+        state.normal_stage = 0;
+        state.normal_started_us = None;
+        state.heavy_dodge_until_us = locked_until_us.saturating_add(2_000_000);
+        state.cancel_window = None;
+        state.clock.end_action();
+        state.derived_skill_stage = 3;
+        state.derived_skill_stage_expires_at_us = locked_until_us.saturating_add(2_000_000);
+        if super::words::accepted(request)
+            || super::riposte::accepted(request)
+            || !request.hold_inputs.is_empty()
+        {
+            state.dodge_immune_until_us = last_action_start_us.saturating_add(350_000);
+        }
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Window {
     pub(super) skill_at_us: Option<u64>,

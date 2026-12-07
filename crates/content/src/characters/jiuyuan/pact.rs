@@ -113,22 +113,18 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.target_index..ctx.target_index + 1
     };
     for target_index in recipients {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: ctx.hit_time_us,
-            priority: CausalPriority::ProcCallback,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::JiuyuanPactApply(
-                Application {
-                    actor_index: ctx.actor_index,
-                    command_index: ctx.command_index,
-                    target_index,
-                    seed: seed.clone(),
-                    end: end.clone(),
-                    bud_boom: bud_boom.clone(),
-                },
-            )),
-        });
+        ctx.enqueue_content(
+            ctx.hit_time_us,
+            CausalPriority::ProcCallback,
+            crate::callbacks::ContentEvent::JiuyuanPactApply(Application {
+                actor_index: ctx.actor_index,
+                command_index: ctx.command_index,
+                target_index,
+                seed: seed.clone(),
+                end: end.clone(),
+                bud_boom: bud_boom.clone(),
+            }),
+        )?;
     }
     Ok(())
 }
@@ -334,18 +330,15 @@ fn schedule_tick(
     planted_us: u64,
     time_us: u64,
 ) -> Result<(), String> {
-    crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue.push(ScheduledGameEvent {
+    ctx.enqueue_content(
         time_us,
-        priority: CausalPriority::ProcCallback,
-        seq: *ctx.sequence,
-        data: GameEventData::Content(crate::callbacks::ContentEvent::JiuyuanPactTick {
+        CausalPriority::ProcCallback,
+        crate::callbacks::ContentEvent::JiuyuanPactTick {
             actor_index,
             target_index,
             planted_us,
-        }),
-    });
-    Ok(())
+        },
+    )
 }
 
 pub(crate) fn tick(
@@ -567,19 +560,15 @@ fn schedule_close(
     generation: u64,
     closes_at_us: u64,
 ) -> Result<(), String> {
-    crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue.push(ScheduledGameEvent {
-        time_us: closes_at_us,
-        priority: CausalPriority::ProcCallback,
-        seq: *ctx.sequence,
-        data: GameEventData::Content(crate::callbacks::ContentEvent::JiuyuanPactClose {
+    ctx.enqueue_content(
+        closes_at_us,
+        CausalPriority::ProcCallback,
+        crate::callbacks::ContentEvent::JiuyuanPactClose {
             actor_index,
             target_index,
             generation,
-        }),
-    });
-
-    Ok(())
+        },
+    )
 }
 
 pub(crate) fn close(

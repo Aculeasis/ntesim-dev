@@ -124,6 +124,37 @@ class ArchitectureTests(unittest.TestCase):
         studio = (ROOT / 'crates/content/src/build/studio.rs').read_text(encoding='utf-8')
         self.assertNotRegex(studio, r'crate::characters::\w+::primary_packet')
 
+    def test_field_lifecycle_dispatches_through_kit_hooks(self):
+        root = ROOT / 'crates/content/src'
+        characters = (root / 'characters/mod.rs').read_text(encoding='utf-8')
+        self.assertNotRegex(characters, r'fn on_field_(?:entry|exit)\b')
+        dispatch = (root / 'registry/dispatch.rs').read_text(encoding='utf-8')
+        entry = dispatch.split('fn on_field_entry(', 1)[1].split('\npub(crate) fn ', 1)[0]
+        self.assertLess(entry.index('kit.before_field_entry('), entry.index('kit.on_field_entry('))
+        self.assertLess(entry.index('kit.on_field_entry('), entry.index('kit.on_party_entry('))
+
+    def test_timer_and_incoming_settlement_use_owner_boundaries(self):
+        root = ROOT / 'crates/content/src'
+        paths = ('simulation/timer_state.rs', 'simulation/timer_queue.rs', 'simulation/incoming.rs')
+        exports = reexports(root)
+        for name in paths:
+            path = root / name
+            refs = owner_references(path.read_text(encoding='utf-8'),
+                                    module=module_path(path, root), exports=exports)
+            with self.subTest(path=name):
+                self.assertFalse(any(ref.startswith('crate::characters::') for ref in refs), refs)
+        remora = (root / 'characters/elyms/passive.rs').read_text(encoding='utf-8')
+        self.assertIn('ctx.enqueue_content(', remora)
+        self.assertNotRegex(remora, r'ctx\.(?:queue|sequence)\b')
+
+    def test_character_healing_dispatches_through_gear(self):
+        root = ROOT / 'crates/content/src/characters'
+        for name in ('edgar/effects.rs', 'edgar/skill.rs', 'fadia/effects.rs', 'iroi/callback.rs'):
+            with self.subTest(path=name):
+                source = (root / name).read_text(encoding='utf-8')
+                self.assertIn('crate::gear::on_healing(', source)
+                self.assertNotIn('wrong_gate::on_healing', source)
+
     def test_ordinary_verifiers_keep_caches_inside_the_product(self):
         for path in (ROOT / "tools").glob("verify_*.py"):
             with self.subTest(file=path.relative_to(ROOT)):

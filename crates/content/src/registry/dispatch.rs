@@ -135,6 +135,13 @@ pub(crate) fn lookup_kit(character_id: &str) -> Option<&'static dyn CharacterKit
     }
 }
 
+pub(crate) fn static_hp(
+    character: &str,
+    awakening: &ntesim_data::AwakeningSelection,
+) -> Option<crate::build::CharacterStaticHp> {
+    lookup_kit(character).and_then(|kit| kit.static_hp(awakening))
+}
+
 pub(crate) fn skill_gear_trigger_on_finish(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
@@ -329,7 +336,7 @@ pub(crate) fn held_normal_override(
         })
 }
 
-pub(crate) fn held_recovery_override(
+fn held_recovery_override(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
     ability: &str,
@@ -589,13 +596,60 @@ pub(crate) fn on_committed_player_input(
     Ok(())
 }
 
-pub(crate) fn recovery_lock_override(
+pub(crate) fn validate_source_held_opener(
+    config: &GameActorConfig,
+    actor: &ActorRuntime,
+    command: &crate::simulation::GameActionCommand,
+    hold: crate::simulation::GameHoldInput,
+    now: u64,
+) -> Result<bool, String> {
+    if let crate::simulation::GameActionCommand::InvokeAbility { ability_id, .. } = command
+        && let Some(kit) =
+            lookup_kit(&config.character_id).filter(|kit| kit.held_starts_with_normal(ability_id))
+    {
+        kit.validate_held_opener(actor, hold, now)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+pub(crate) fn input_recovery(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &ActorRuntime,
-    ability_id: &str,
+    input: &crate::runtime_api::RecoveryInput<'_>,
+    now_us: u64,
+    phase: crate::runtime_api::RecoveryPhase,
+) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+    use crate::runtime_api::RecoveryPhase;
+    let held = if input.hold.is_some()
+        && phase == RecoveryPhase::Lookahead
+        && lookup_kit(&config.character_id)
+            .is_some_and(|kit| kit.held_starts_with_normal(input.ability))
+    {
+        Ok(None)
+    } else {
+        held_recovery_override(request, actor, input.ability, input.hold, now_us)
+    };
+    match phase {
+        RecoveryPhase::Lookahead => match held {
+            Ok(Some(gate)) => Ok(Some(gate)),
+            _ => ordinary_input_recovery(request, config, actor, input, now_us),
+        },
+        RecoveryPhase::Admission => Ok(held?.or(ordinary_input_recovery(
+            request, config, actor, input, now_us,
+        )?)),
+    }
+}
+
+fn ordinary_input_recovery(
+    request: &GameScenarioRequest,
+    config: &GameActorConfig,
+    actor: &ActorRuntime,
+    input: &crate::runtime_api::RecoveryInput<'_>,
     now_us: u64,
 ) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+    let ability_id = input.ability;
     if ability_id == "switch_actor"
         && actor.single_support_start_us == Some(actor.last_action_start_us)
         && let Some(profile) =
@@ -620,7 +674,7 @@ pub(crate) fn recovery_lock_override(
         return Ok(Some(value));
     }
     Ok(lookup_kit(&config.character_id)
-        .and_then(|kit| kit.recovery_lock_override(request, actor, ability_id, now_us)))
+        .and_then(|kit| kit.recovery_for_input(request, actor, input, now_us)))
 }
 
 pub(crate) fn validate_parry(
@@ -1107,19 +1161,6 @@ pub(crate) fn validate_action_inputs(
     request: &GameScenarioRequest,
     packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
 ) -> Result<(), String> {
-    for (&command, input) in &request.hold_inputs {
-        if input.reserved_stocks.is_none() {
-            continue;
-        }
-        let Some(crate::simulation::GameActionCommand::InvokeAbility { actor_index, .. }) =
-            request.actions.get(command)
-        else {
-            return Err("hold reserved_stocks requires an InvokeAbility".into());
-        };
-        lookup_kit(&request.actors[*actor_index].character_id)
-            .ok_or("hold reserved_stocks has no supported owner")?
-            .validate_hold_stock_selection(input)?;
-    }
     crate::characters::blackbird::form::validate_inputs(request)?;
     crate::characters::chaos::form::validate(request)?;
     crate::characters::chaos::support::validate(request)?;
@@ -1131,8 +1172,8 @@ pub(crate) fn validate_action_inputs(
     crate::characters::chaos::warrant::validate(request)?;
     crate::characters::chaos::verdict::validate(request, packets)?;
     crate::characters::baicang::cancel::validate(request)?;
-    crate::characters::blackbird::branches::validate_inputs(request, packets)?;
-    crate::characters::chiz::pressed::held::validate(request, packets)?;
+    crate::characters::blackbird::branches::validate_packets(packets)?;
+    crate::characters::chiz::pressed::held::validate(request)?;
     crate::characters::chiz::cancel::validate(request)?;
     crate::characters::chiz::market::validate(request)?;
     crate::characters::chiz::secondary::validate(request)?;
@@ -1150,6 +1191,7 @@ pub(crate) fn validate_action_inputs(
     crate::characters::hathor::clock::validate(request)?;
     crate::characters::hathor::gaze::validate(request)?;
     crate::characters::hathor::held::validate(request)?;
+    validate_holds(request, packets)?;
     crate::characters::hathor::branch::validate(request)?;
     crate::characters::linko::skill::validate_inputs(request)?;
     crate::characters::exe::combat::validate_inputs(request)?;
@@ -1166,7 +1208,64 @@ pub(crate) fn validate_action_inputs(
     {
         return Err("incoming dummy source requires a supported contact observer or explicit before_defense basis".into());
     }
-    crate::characters::baicang::hold::validate_inputs(request, packets)
+    Ok(())
+}
+
+fn validate_holds(
+    request: &GameScenarioRequest,
+    packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+) -> Result<(), String> {
+    use crate::simulation::GameActionCommand::{InvokeAbility, SwitchActor};
+
+    for (&command, input) in &request.hold_inputs {
+        let action = request.actions.get(command);
+        if input.reserved_stocks.is_some() && !matches!(action, Some(InvokeAbility { .. })) {
+            return Err("hold reserved_stocks requires an InvokeAbility".into());
+        }
+        match action {
+            Some(InvokeAbility {
+                actor_index,
+                timestamp_us,
+                ability_id,
+                damage_effect_id,
+                ..
+            }) => {
+                let kit =
+                    lookup_kit(&request.actors[*actor_index].character_id).ok_or_else(|| {
+                        if input.reserved_stocks.is_some() {
+                            "hold reserved_stocks has no supported owner".into()
+                        } else {
+                            format!("hold_inputs index {command} has no supported owner binding")
+                        }
+                    })?;
+                kit.validate_hold_stock_selection(input)?;
+                kit.validate_held_ability(&crate::runtime_api::HeldAbilityContext {
+                    request,
+                    command,
+                    input,
+                    ability_id,
+                    damage_effect_id,
+                    timestamp_us: *timestamp_us,
+                    metadata: packets[command].as_ref(),
+                })?;
+            }
+            Some(SwitchActor {
+                target_actor_index, ..
+            }) => {
+                let kit = lookup_kit(&request.actors[*target_actor_index].character_id)
+                    .ok_or_else(|| {
+                        format!("hold_inputs index {command} must identify an InvokeAbility")
+                    })?;
+                kit.validate_held_entry(request, command)?;
+            }
+            _ => {
+                return Err(format!(
+                    "hold_inputs index {command} must identify an InvokeAbility"
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn validate_plunge_binding(
@@ -1842,7 +1941,14 @@ pub(crate) fn on_field_entry(
     actor: usize,
     trigger: crate::simulation::GameCausalTrigger,
 ) -> Result<(), String> {
-    crate::characters::on_field_entry(ctx, actor)?;
+    for owner in 0..ctx.request.actors.len() {
+        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+            kit.before_field_entry(ctx, owner, actor)?;
+        }
+    }
+    if let Some(kit) = lookup_kit(&ctx.request.actors[actor].character_id) {
+        kit.on_field_entry(ctx, actor)?;
+    }
     for owner in 0..ctx.request.actors.len() {
         if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
             kit.on_party_entry(ctx, owner, actor, trigger)?;
@@ -1895,7 +2001,8 @@ pub(crate) fn on_field_exit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor: usize,
 ) -> Result<(), String> {
-    crate::characters::on_field_exit(ctx, actor)?;
+    ctx.state.actors[actor].aiming = false;
+    ctx.state.actors[actor].character.reset_normal_chain();
     lookup_kit(&ctx.request.actors[actor].character_id)
         .map_or(Ok(()), |kit| kit.on_field_exit(ctx, actor))
 }
@@ -2170,4 +2277,92 @@ pub(crate) fn attached_dot_stacks(
                 .checked_add(stacks)
                 .ok_or_else(|| "attached DoT stack count overflow".into())
         })
+}
+
+pub(crate) struct ShieldBreakOverflow {
+    pub(crate) owner: usize,
+    pub(crate) model: crate::HypothesisId,
+    kit: &'static dyn CharacterKit,
+}
+
+impl ShieldBreakOverflow {
+    pub(crate) fn cap(
+        &self,
+        request: &GameScenarioRequest,
+        state: &crate::simulation::state::GameSimulatorState,
+    ) -> Result<Option<u64>, String> {
+        self.kit
+            .shield_break_overflow_cap(request, state, self.owner)
+    }
+}
+
+pub(crate) fn shield_break_overflow(
+    request: &GameScenarioRequest,
+    shield: &str,
+) -> Option<ShieldBreakOverflow> {
+    request
+        .actors
+        .iter()
+        .enumerate()
+        .find_map(|(owner, config)| {
+            let kit = lookup_kit(&config.character_id)?;
+            let model = kit.shield_break_overflow_model(config, owner, shield)?;
+            Some(ShieldBreakOverflow { owner, model, kit })
+        })
+}
+
+pub(crate) fn active_dot_effects(
+    request: &GameScenarioRequest,
+    state: &crate::simulation::state::GameSimulatorState,
+    target: usize,
+    now: u64,
+) -> usize {
+    request
+        .actors
+        .iter()
+        .zip(&state.actors)
+        .fold(0usize, |count, (config, actor)| {
+            count.saturating_add(
+                lookup_kit(&config.character_id)
+                    .map_or(0, |kit| kit.active_dot_effects(actor, target, now)),
+            )
+        })
+}
+
+pub(crate) enum DotSpreadDonor {
+    VileAsh(crate::characters::zankou::vile_ash::VileAshApplication),
+    Nightmare(crate::characters::lacrimosa::dot::NightmareApplication, u32),
+    Adler(usize),
+}
+
+impl DotSpreadDonor {
+    pub(crate) fn spread(
+        self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    ) -> Result<(), String> {
+        match self {
+            Self::VileAsh(application) => {
+                crate::characters::zankou::vile_ash::apply(ctx, application)
+            }
+            Self::Nightmare(application, stacks) => {
+                crate::characters::lacrimosa::dot::spread(ctx, application, stacks)
+            }
+            Self::Adler(owner) => crate::characters::adler::skill::spread_train(ctx, owner),
+        }
+    }
+}
+
+pub(crate) fn dot_spread_donors(
+    request: &GameScenarioRequest,
+    state: &crate::simulation::state::GameSimulatorState,
+    target: usize,
+    now: u64,
+) -> Vec<DotSpreadDonor> {
+    let mut donors = Vec::new();
+    for (owner, (config, actor)) in request.actors.iter().zip(&state.actors).enumerate() {
+        if let Some(kit) = lookup_kit(&config.character_id) {
+            kit.dot_spread_donors(owner, actor, target, now, &mut donors);
+        }
+    }
+    donors
 }

@@ -23,7 +23,7 @@ fn eternal_waltz_native_hp_ratio_is_added_against_base_hp_not_derived_hp() {
 
     let base_hp = ExactFraction::new(10_000, 1).unwrap();
     let derived_hp_with_other_hp_percent = ExactFraction::new(12_000, 1).unwrap();
-    let projected = crate::weapons::eternal_waltz::projection::add_base_hp_ratio(
+    let projected = crate::build::add_base_hp_ratio(
         derived_hp_with_other_hp_percent,
         base_hp,
         ExactFraction::new(1, 5).unwrap(),
@@ -33,7 +33,7 @@ fn eternal_waltz_native_hp_ratio_is_added_against_base_hp_not_derived_hp() {
     assert_ne!(projected, ExactFraction::new(14_400, 1).unwrap());
 
     for (tier, ratio, expected) in [(1, (1, 5), 12_000), (5, (8, 25), 13_200)] {
-        let projected = crate::weapons::eternal_waltz::projection::add_base_hp_ratio(
+        let projected = crate::build::add_base_hp_ratio(
             base_hp,
             base_hp,
             ExactFraction::new(ratio.0, ratio.1).unwrap(),

@@ -1,6 +1,38 @@
 use super::*;
 use crate::simulation::GameActorConfig;
 
+pub(crate) struct StaticHpRequest<'a> {
+    pub(crate) tables: &'a BTreeMap<String, Value>,
+    pub(crate) schema_version: u32,
+    pub(crate) content_id: &'a str,
+    pub(crate) weapon_id: &'a str,
+    pub(crate) refinement: u32,
+    pub(crate) party: Option<&'a [GameActorConfig]>,
+}
+
+pub(crate) struct StaticHpContribution {
+    pub(crate) bonus: ExactFraction,
+    pub(crate) parameter: Value,
+    pub(crate) native_report: Value,
+    pub(crate) settlement: &'static str,
+    pub(crate) with_awakening_settlement: &'static str,
+    pub(crate) studio: Option<StudioStaticHpEvidence>,
+}
+
+pub(crate) struct StudioStaticHpEvidence {
+    pub(crate) hypothesis: crate::HypothesisId,
+    pub(crate) id: &'static str,
+    pub(crate) settlement: &'static str,
+}
+
+pub(crate) fn add_base_hp_ratio(
+    derived_hp: ExactFraction,
+    native_base_hp: ExactFraction,
+    hp_ratio: ExactFraction,
+) -> Result<ExactFraction, String> {
+    derived_hp.add(native_base_hp.mul(hp_ratio)?)
+}
+
 pub(crate) fn weapon_wearer_item<'a>(
     tables: &'a BTreeMap<String, Value>,
     character_id: &str,

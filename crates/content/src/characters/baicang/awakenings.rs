@@ -200,3 +200,59 @@ pub(crate) fn recipient_modifiers(
     }
     Ok(value)
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::{anchor, future};
+
+        if object && self.domain_until_us > from {
+            anchor(&mut self.domain_start_us, delta)?;
+        }
+        if world {
+            for word in &mut self.stored_words {
+                future(&mut word.expiry_us, from, delta)?;
+            }
+            for deadline in &mut self.a2_stack_expiries {
+                future(deadline, from, delta)?;
+            }
+        }
+        if object {
+            future(&mut self.domain_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.power_word_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.fatal_hit_immune_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.dodge_immune_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.heavy_dodge_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.skia_assist_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.derived_skill_stage_expires_at_us, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        self.clock.global_freeze(owner, start, duration)?;
+        Ok(())
+    }
+}

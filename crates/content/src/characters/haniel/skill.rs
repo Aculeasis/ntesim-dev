@@ -267,6 +267,47 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world && let Some(token) = &mut self.token {
+            future(&mut token.until, from, delta)?;
+        }
+        if world && let Some(deadline) = &mut self.riposte_ready_us {
+            future(deadline, from, delta)?;
+        }
+        if object && let Some(deadline) = &mut self.hootie_until_us {
+            future(deadline, from, delta)?;
+        }
+        if world && let Some(deadline) = &mut self.paranormal_ace_until_us {
+            future(deadline, from, delta)?;
+        }
+        if world {
+            future(&mut self.harmony_ready_us, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod parameter_tests {
     use super::team_atk_ratio;

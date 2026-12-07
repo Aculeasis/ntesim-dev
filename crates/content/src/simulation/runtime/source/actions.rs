@@ -258,14 +258,14 @@ impl Trial<'_> {
         }
         if action == "attack"
             && let Some(hold) = params.hold
-            && let crate::characters::RuntimeState::Zankou(state) =
-                &self.execution.state.actors[actor_index].character
-        {
-            crate::characters::zankou::normal::validate_held_opener(
-                state,
+            && crate::registry::validate_source_held_opener(
+                &self.request.actors[actor_index],
+                &self.execution.state.actors[actor_index],
+                &descriptor.command,
                 hold,
                 self.execution.state.current_time_us,
-            )?;
+            )?
+        {
             // Both native stages belong to the same press and source occurrence.
             self.admit_descriptor(
                 actor_index,

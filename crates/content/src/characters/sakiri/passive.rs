@@ -55,23 +55,9 @@ pub(crate) fn scorch_dot_final_bonus(
     if !scorch_active {
         return Ok(None);
     }
-    let mut handles: usize = 1; // Active Scorch carrier (`Buff_Reaction_5_new`) carries `State.Damage.Dot`.
-    for (actor_index, config) in request.actors.iter().enumerate() {
-        let Some(actor) = state.actors.get(actor_index) else {
-            continue;
-        };
-        let foreign_stacks = crate::registry::lookup_kit(&config.character_id).map_or(0, |kit| {
-            kit.attached_dot_stacks(actor, target_index, now_us)
-        });
-        if foreign_stacks > 0 {
-            handles = handles.saturating_add(1);
-        }
-        if config.character_id == "character:1036" {
-            let zankou_trains =
-                crate::characters::zankou::vile_ash::carriers(actor, target_index, now_us).len();
-            handles = handles.saturating_add(zankou_trains);
-        }
-    }
+    // The active Scorch carrier adds one effect to the owner-managed count.
+    let handles =
+        crate::registry::active_dot_effects(request, state, target_index, now_us).saturating_add(1);
     let capped = handles.min(SCORCH_DOT_MAX_HANDLES) as u128;
     Ok(Some(ExactFraction::new(capped, 4)?))
 }

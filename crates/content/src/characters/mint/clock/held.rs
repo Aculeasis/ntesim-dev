@@ -1,7 +1,6 @@
 //! Section-local hold thresholds, finite paid opportunities and one End lifecycle.
 use super::{Clock, Event, Kind, Marker, due, profile::Hit, push};
 use crate::runtime_api::{CallbackContext, CastContext};
-use crate::simulation::{GameActionCommand, GameScenarioRequest};
 
 const OPEN: &[Hit] = &[
     (super::super::hold::EVADE1, 302511),
@@ -35,39 +34,35 @@ pub(super) fn pending_begin(
         .filter(|release| time < *release)
         .map(|_| (progress, time)))
 }
-pub(super) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    for (&command, hold) in &req.hold_inputs {
-        let Some(GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            timestamp_us,
-            ..
-        }) = req.actions.get(command)
-        else {
-            continue;
-        };
-        if req.actors[*actor_index].character_id != "character:1019" {
-            continue;
-        }
-        if !super::accepted(req)
-            || ability_id != "GA_Mint019_Melee"
-            || hold.moving
-            || hold.reserved_stocks.is_some()
-        {
-            return Err(
-                "Mint hold requires canonical stationary Normal without reserved stocks".into(),
-            );
-        }
-        if hold.duration_us > 0 && req.combat_stamina.is_none() {
-            return Err("Mint hold requires explicit combat stamina".into());
-        }
-        timestamp_us
-            .checked_add(hold.duration_us)
-            .and_then(|t| t.checked_add(616639))
-            .ok_or("Mint held deadline overflow")?;
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request: req,
+        input: hold,
+        ability_id,
+        timestamp_us,
+        ..
+    } = *ctx;
+    if !super::accepted(req)
+        || ability_id != "GA_Mint019_Melee"
+        || hold.moving
+        || hold.reserved_stocks.is_some()
+    {
+        return Err(
+            "Mint hold requires canonical stationary Normal without reserved stocks".into(),
+        );
     }
+    if hold.duration_us > 0 && req.combat_stamina.is_none() {
+        return Err("Mint hold requires explicit combat stamina".into());
+    }
+    timestamp_us
+        .checked_add(hold.duration_us)
+        .and_then(|t| t.checked_add(616639))
+        .ok_or("Mint held deadline overflow")?;
     Ok(())
 }
+
 pub(super) fn schedule(ctx: &mut CastContext<'_>, clock: &Clock) -> Result<(), String> {
     let action = clock.active.as_ref().ok_or("Mint hold clock missing")?;
     let mut markers = Vec::new();

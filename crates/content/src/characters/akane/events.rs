@@ -81,3 +81,21 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         Event::SkillFinish { owner, .. } => crate::gear::on_successful_skill_finish(ctx, owner),
     }
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::ModeOvertone { owner, command, .. }
+            | Self::ModeReverb { owner, command, .. }
+            | Self::SyncedBuffs { owner, command, .. }
+            | Self::SkillFinish { owner, command, .. } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
+    pub(crate) fn immediate_at_same_timestamp(&self) -> bool {
+        !matches!(self, Self::PerfectPitchTick { .. })
+    }
+}

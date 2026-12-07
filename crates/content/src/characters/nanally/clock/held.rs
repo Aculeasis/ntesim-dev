@@ -39,36 +39,36 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
             return Err("Nanally heavy rows are owner-selected; use canonical held Normal".into());
         }
     }
-    for (&command, input) in &request.hold_inputs {
-        let Some(GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            damage_effect_id,
-            timestamp_us,
-            ..
-        }) = request.actions.get(command)
-        else {
-            continue;
-        };
-        if request.actors[*actor_index].character_id != "character:1010" {
-            continue;
-        }
-        if ability_id != "GA_Nanally_Melee"
-            || damage_effect_id != "GE_Player_Nanally_Melee1_Damage"
-            || input.moving
-            || input.reserved_stocks.is_some()
-            || request.plunge_inputs.contains_key(&command)
-        {
-            return Err(
-                "Nanally held input requires canonical stationary unreserved Normal without plunge"
-                    .into(),
-            );
-        }
-        timestamp_us
-            .checked_add(input.duration_us)
-            .and_then(|time| time.checked_add(3_706_608))
-            .ok_or("Nanally held action deadline overflow")?;
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        command,
+        input,
+        ability_id,
+        damage_effect_id,
+        timestamp_us,
+        ..
+    } = *ctx;
+    if ability_id != "GA_Nanally_Melee"
+        || damage_effect_id != "GE_Player_Nanally_Melee1_Damage"
+        || input.moving
+        || input.reserved_stocks.is_some()
+        || request.plunge_inputs.contains_key(&command)
+    {
+        return Err(
+            "Nanally held input requires canonical stationary unreserved Normal without plunge"
+                .into(),
+        );
     }
+    timestamp_us
+        .checked_add(input.duration_us)
+        .and_then(|time| time.checked_add(3_706_608))
+        .ok_or("Nanally held action deadline overflow")?;
     Ok(())
 }
 

@@ -285,44 +285,21 @@ impl Trial<'_> {
             GameActionCommand::SwitchActor { .. } => "switch_actor",
             _ => return Ok(None),
         };
-        if ability == "dash"
-            && direction == Some(GameDashDirection::Back)
-            && matches!(
-                runtime.character,
-                crate::characters::RuntimeState::Daffodil(_)
-            )
-        {
-            return Ok(
-                crate::characters::daffodil::clock::cancel::recovery_for_input(
-                    &self.request,
-                    runtime,
-                    ability,
-                    now,
-                    Some(true),
-                )
-                .map(|(deadline, _)| deadline),
-            );
-        }
-        // A Zankou hold starts at the ordinary Normal gate. Its branch uses
-        // native held recovery only after that opening stage has run.
-        if hold.is_some()
-            && !(action == "attack"
-                && matches!(
-                    runtime.character,
-                    crate::characters::RuntimeState::Zankou(_)
-                ))
-            && let GameActionCommand::InvokeAbility { .. } = &command
-            && let Ok(Some((deadline, _))) =
-                crate::registry::held_recovery_override(&self.request, runtime, ability, hold, now)
-        {
-            return Ok(Some(deadline));
-        }
-        let gate = crate::registry::recovery_lock_override(
+        let hold = match command {
+            GameActionCommand::InvokeAbility { .. } => hold,
+            _ => None,
+        };
+        let gate = crate::registry::input_recovery(
             &self.request,
             &self.request.actors[actor],
             runtime,
-            ability,
+            &crate::runtime_api::RecoveryInput {
+                ability,
+                hold,
+                direction,
+            },
             now,
+            crate::runtime_api::RecoveryPhase::Lookahead,
         )?
         .map(|(deadline, _)| deadline);
         if ability == "switch_actor" {

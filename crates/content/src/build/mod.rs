@@ -21,6 +21,7 @@ pub use model::{
 mod receipts;
 pub(crate) use receipts::{integer, nearest_integer, ratio, receipt};
 mod stats;
+pub(crate) use stats::{CharacterStaticHp, project_max_hp};
 pub use stats::{element_attribute, project};
 mod actions;
 #[cfg(test)]
@@ -37,7 +38,8 @@ mod gear;
 mod weapon_projection;
 pub(crate) use gear::project_gear;
 pub(crate) use weapon_projection::{
-    WeaponParameters, compile_weapon_values, finish_weapon_projection, weapon_seconds_to_us,
+    StaticHpContribution, StaticHpRequest, StudioStaticHpEvidence, WeaponParameters,
+    add_base_hp_ratio, compile_weapon_values, finish_weapon_projection, weapon_seconds_to_us,
     weapon_wearer_item,
 };
 mod assumptions;

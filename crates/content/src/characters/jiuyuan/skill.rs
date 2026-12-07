@@ -369,3 +369,41 @@ pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
     }
     Ok(())
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        _from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::anchor;
+
+        if world {
+            for pact in self.pacts.values_mut() {
+                anchor(&mut pact.planted_us, delta)?;
+                anchor(&mut pact.matures_us, delta)?;
+                anchor(&mut pact.deadline_us, delta)?;
+                if let crate::characters::jiuyuan::pact::PactPhase::Closing { closes_at_us } =
+                    &mut pact.phase
+                {
+                    anchor(closes_at_us, delta)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        _owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(action) = &mut self.normal_action {
+            action.pause(start, duration)?;
+        }
+        Ok(())
+    }
+}

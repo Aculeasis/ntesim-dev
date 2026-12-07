@@ -1,3 +1,4 @@
+use crate::registry::DotSpreadDonor;
 use crate::runtime_api::CallbackContext;
 
 pub(crate) fn schedule(
@@ -36,28 +37,15 @@ pub(crate) fn apply(
         return Ok(());
     }
     // Capture every donor before applying any copy, including to the donor.
-    let carriers = ctx
-        .state
-        .actors
-        .iter()
-        .flat_map(|a| super::vile_ash::carriers(a, from_target, now_us))
-        .collect::<Vec<_>>();
-    let blood = ctx
-        .state
-        .actors
-        .iter()
-        .filter_map(|a| crate::characters::lacrimosa::dot::spread_carrier(a, from_target, now_us))
-        .collect::<Vec<_>>();
-    let adler = ctx
-        .state
-        .actors
-        .iter()
-        .enumerate()
-        .filter_map(|(owner, actor)| {
-            crate::characters::adler::skill::spread_source(actor, from_target, now_us)
-                .then_some(owner)
-        })
-        .collect::<Vec<_>>();
+    let mut donors =
+        crate::registry::dot_spread_donors(ctx.request, ctx.state, from_target, now_us);
+    donors.sort_by_key(|donor| match donor {
+        DotSpreadDonor::VileAsh(_) => 0,
+        DotSpreadDonor::Nightmare(_, _) => 1,
+        DotSpreadDonor::Adler(_) => 2,
+    });
+    let before_scorch = donors.partition_point(|donor| !matches!(donor, DotSpreadDonor::Adler(_)));
+    let mut donors = donors.into_iter();
     let existing_scorch = ctx
         .state
         .reactions
@@ -66,12 +54,8 @@ pub(crate) fn apply(
         .filter(|s| s.expires_at_us > now_us)
         .cloned();
     let mut copied = 0;
-    for carrier in carriers.into_iter().take(4) {
-        super::vile_ash::apply(ctx, carrier)?;
-        copied += 1;
-    }
-    for (carrier, stacks) in blood.into_iter().take(4 - copied) {
-        crate::characters::lacrimosa::dot::spread(ctx, carrier, stacks)?;
+    for donor in donors.by_ref().take(before_scorch.min(4)) {
+        donor.spread(ctx)?;
         copied += 1;
     }
     if copied < 4
@@ -107,8 +91,8 @@ pub(crate) fn apply(
         }
         copied += 1;
     }
-    for owner in adler.into_iter().take(4 - copied) {
-        crate::characters::adler::skill::spread_train(ctx, owner)?;
+    for donor in donors.take(4 - copied) {
+        donor.spread(ctx)?;
         copied += 1;
     }
     if copied > 0 {

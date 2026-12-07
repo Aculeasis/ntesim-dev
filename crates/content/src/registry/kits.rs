@@ -10,6 +10,44 @@ use ntesim_data::reaction_values::ReactionResult;
 use std::sync::Arc;
 pub(super) struct AdlerKit;
 impl CharacterKit for AdlerKit {
+    fn shield_break_overflow_model(
+        &self,
+        config: &GameActorConfig,
+        owner: usize,
+        shield: &str,
+    ) -> Option<crate::HypothesisId> {
+        crate::characters::adler::skill::shield_break_overflow_model(config, owner, shield)
+    }
+    fn shield_break_overflow_cap(
+        &self,
+        request: &GameScenarioRequest,
+        state: &crate::simulation::state::GameSimulatorState,
+        owner: usize,
+    ) -> Result<Option<u64>, String> {
+        crate::characters::adler::skill::a4_overflow_cap(request, state, owner)
+    }
+    fn aim_packet(&self) -> Option<&'static str> {
+        Some("GE_Player_Adler_Aim_Damage")
+    }
+    fn commit_input_mode(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        if input != crate::simulation::PlayerInput::Arc {
+            actor.character.reset_normal_chain();
+        }
+        Ok(())
+    }
+    fn before_field_entry(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+        entering: usize,
+    ) -> Result<(), String> {
+        crate::characters::adler::skill::transfer_party_shield(ctx, owner, entering)
+    }
     fn recovery_lock_override(
         &self,
         request: &GameScenarioRequest,
@@ -24,6 +62,21 @@ impl CharacterKit for AdlerKit {
     }
     fn attached_dot_stacks(&self, actor: &ActorRuntime, target: usize, now: u64) -> u32 {
         crate::characters::adler::skill::attached_dot_stacks(actor, target, now)
+    }
+    fn active_dot_effects(&self, actor: &ActorRuntime, target: usize, now: u64) -> usize {
+        usize::from(self.attached_dot_stacks(actor, target, now) != 0)
+    }
+    fn dot_spread_donors(
+        &self,
+        owner: usize,
+        actor: &ActorRuntime,
+        target: usize,
+        now: u64,
+        donors: &mut Vec<super::DotSpreadDonor>,
+    ) {
+        if crate::characters::adler::skill::spread_source(actor, target, now) {
+            donors.push(super::DotSpreadDonor::Adler(owner));
+        }
     }
 
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -112,6 +165,16 @@ impl CharacterKit for AdlerKit {
 
 pub(super) struct AkaneKit;
 impl CharacterKit for AkaneKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        _ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        // The reached Rhythm Wave action resolves the hold.
+        Ok(())
+    }
     fn skill_gear_trigger_on_finish(&self, request: &GameScenarioRequest) -> bool {
         crate::characters::akane::clock::accepted(request)
     }
@@ -258,6 +321,18 @@ impl CharacterKit for AkaneKit {
 
 pub(super) struct ElymsKit;
 impl CharacterKit for ElymsKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn aim_packet(&self) -> Option<&'static str> {
+        Some("GE_Player_Elyms_Aim_Damage")
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::elyms::secondary::validate_hold(ctx)
+    }
     fn skill_gear_trigger_on_finish(&self, request: &GameScenarioRequest) -> bool {
         crate::characters::elyms::clock::accepted(request)
     }
@@ -375,11 +450,19 @@ impl CharacterKit for ElymsKit {
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         crate::characters::elyms::skill::on_hit(ctx)
     }
+    fn on_field_entry(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        actor: usize,
+    ) -> Result<(), String> {
+        crate::characters::elyms::skill::on_field_entry(ctx, actor)
+    }
     fn on_field_exit(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
     ) -> Result<(), String> {
+        crate::characters::elyms::skill::on_field_exit(ctx, actor)?;
         crate::characters::elyms::clock::exit(ctx, actor)
     }
     fn damage_bonus(
@@ -420,6 +503,15 @@ impl CharacterKit for ElymsKit {
 
 pub(super) struct ExeKit;
 impl CharacterKit for ExeKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::exe::combat::validate_hold(ctx)
+    }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::exe::primary_packet(ability)
     }
@@ -790,6 +882,24 @@ impl CharacterKit for AureliaKit {
 
 pub(super) struct BaicangKit;
 impl CharacterKit for BaicangKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn commit_input_mode(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        crate::characters::baicang::cancel::commit_input_mode(request, actor, input)?;
+        Ok(())
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::baicang::hold::validate_hold(ctx)
+    }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
@@ -1057,6 +1167,15 @@ impl CharacterKit for BaicangKit {
 
 pub(super) struct BlackbirdKit;
 impl CharacterKit for BlackbirdKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::blackbird::branches::validate_hold(ctx)
+    }
     fn resource_admission_failure(
         &self,
         _request: &GameScenarioRequest,
@@ -1268,6 +1387,15 @@ impl CharacterKit for BlackbirdKit {
 
 pub(super) struct ChaosKit;
 impl CharacterKit for ChaosKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::chaos::verdict::validate_hold(ctx)
+    }
     fn reads_owned_status_counts(&self) -> bool {
         true
     }
@@ -1461,6 +1589,15 @@ impl CharacterKit for ChaosKit {
 
 pub(super) struct ChizKit;
 impl CharacterKit for ChizKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::chiz::pressed::held::validate_hold(ctx)
+    }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
@@ -1682,6 +1819,32 @@ impl CharacterKit for ChizKit {
 
 pub(super) struct DaffodilKit;
 impl CharacterKit for DaffodilKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn recovery_for_input(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        input: &crate::runtime_api::RecoveryInput<'_>,
+        now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        let back =
+            (input.direction == Some(crate::simulation::GameDashDirection::Back)).then_some(true);
+        crate::characters::daffodil::clock::cancel::recovery_for_input(
+            request,
+            actor,
+            input.ability,
+            now,
+            back,
+        )
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::daffodil::held::validate_hold(ctx)
+    }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
@@ -1891,6 +2054,21 @@ impl CharacterKit for DaffodilKit {
 
 pub(super) struct EdgarKit;
 impl CharacterKit for EdgarKit {
+    fn static_hp(
+        &self,
+        awakening: &ntesim_data::AwakeningSelection,
+    ) -> Option<crate::build::CharacterStaticHp> {
+        crate::characters::edgar::awakenings::static_hp(awakening)
+    }
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::edgar::clock::validate_hold(ctx)
+    }
     fn incoming_damage_immune(&self, actor: &ActorRuntime, now: u64) -> bool {
         crate::characters::edgar::clock::immune(actor, now)
     }
@@ -2108,6 +2286,9 @@ impl CharacterKit for EdgarKit {
 
 pub(super) struct FadiaKit;
 impl CharacterKit for FadiaKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
     fn recovery_lock_override(
         &self,
         req: &GameScenarioRequest,
@@ -2284,6 +2465,10 @@ impl CharacterKit for FadiaKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
     ) -> Result<(), String> {
+        ctx.state.actors[owner]
+            .character
+            .fadia_mut()?
+            .lilith_until_us = None;
         crate::characters::fadia::clock::stop(&mut ctx.state.actors[owner], ctx.queue)?;
         let state = ctx.state.actors[owner].character.fadia_mut()?;
         state.normal_stage = 0;
@@ -2337,6 +2522,16 @@ impl CharacterKit for FadiaKit {
 
 pub(super) struct HanielKit;
 impl CharacterKit for HanielKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        _ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        // The ordinary clock validates the canonical Cannon or plunge binding.
+        Ok(())
+    }
     fn recovery_lock_override(
         &self,
         req: &GameScenarioRequest,
@@ -2522,6 +2717,23 @@ impl CharacterKit for HanielKit {
 
 pub(super) struct HathorKit;
 impl CharacterKit for HathorKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::hathor::held::validate_hold(ctx)
+    }
+
+    fn validate_held_entry(
+        &self,
+        request: &GameScenarioRequest,
+        command: usize,
+    ) -> Result<(), String> {
+        crate::characters::hathor::branch::validate_held_entry(request, command)
+    }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
@@ -2696,6 +2908,10 @@ impl CharacterKit for HathorKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
     ) -> Result<(), String> {
+        ctx.state.actors[owner]
+            .character
+            .hathor_mut()?
+            .emergency_delivery_until_us = 0;
         crate::characters::hathor::burst::clear(ctx, owner)?;
         ctx.state.actors[owner]
             .character
@@ -2762,6 +2978,29 @@ impl CharacterKit for HathorKit {
 
 pub(super) struct HotoriKit;
 impl CharacterKit for HotoriKit {
+    fn action_stop_policy(
+        &self,
+        actor: &ActorRuntime,
+        ultimate: bool,
+        now: u64,
+    ) -> (bool, Option<u64>) {
+        let Some(timepiece) = actor.timepiece() else {
+            return (false, None);
+        };
+        (
+            ultimate || timepiece.mode_active(now) || timepiece.rewinding(now),
+            ultimate.then_some(timepiece.mode_generation),
+        )
+    }
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::hotori::katana::validate_hold(ctx)
+    }
     fn on_player_input(
         &self,
         _request: &GameScenarioRequest,
@@ -2888,6 +3127,35 @@ impl CharacterKit for HotoriKit {
 
 pub(super) struct IroiKit;
 impl CharacterKit for IroiKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn commit_input_mode(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        let state = actor.character.iroi_mut()?;
+        state.riposte_ready = false;
+        if crate::characters::iroi::clock::accepted(request)
+            && matches!(
+                input,
+                crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
+            )
+        {
+            state.normal_stage = 0;
+            state.normal_started_us = None;
+        }
+        Ok(())
+    }
+    fn validate_held_ability(
+        &self,
+        _ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        // The reached charged action selects its native timing from the hold.
+        Ok(())
+    }
     fn entry_action(
         &self,
         _request: &GameScenarioRequest,
@@ -2974,11 +3242,19 @@ impl CharacterKit for IroiKit {
         }
         Ok(())
     }
+    fn on_field_entry(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        crate::characters::iroi::resource::on_field_change(ctx, owner, true)
+    }
     fn on_field_exit(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
     ) -> Result<(), String> {
+        crate::characters::iroi::resource::on_field_change(ctx, owner, false)?;
         crate::characters::iroi::clock::stop(
             &mut ctx.state.actors[owner],
             ctx.queue,
@@ -3089,6 +3365,9 @@ impl CharacterKit for IroiKit {
 
 pub(super) struct JiuyuanKit;
 impl CharacterKit for JiuyuanKit {
+    fn aim_packet(&self) -> Option<&'static str> {
+        Some("GE_Player_Kuhara_AimAttack_Damage")
+    }
     fn reads_owned_status_counts(&self) -> bool {
         true
     }
@@ -3250,6 +3529,49 @@ impl CharacterKit for JiuyuanKit {
 
 pub(super) struct LacrimosaKit;
 impl CharacterKit for LacrimosaKit {
+    fn source_cinematic_release(
+        &self,
+        actor: &ActorRuntime,
+        ability: &str,
+    ) -> Option<crate::characters::cinematics::Release> {
+        crate::characters::lacrimosa::source_cinematic_release(actor, ability)
+    }
+    fn commit_input_mode(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        if input == crate::simulation::PlayerInput::Dash {
+            let locked_until_us = actor.locked_until_us;
+            let state = actor.character.lacrimosa_mut()?;
+            state.bat_evade_until_us = locked_until_us;
+            state.normal_stage = 0;
+            state.normal_started_us = None;
+        }
+        Ok(())
+    }
+    fn supports_special_input(&self) -> bool {
+        true
+    }
+    fn special_input(&self, actor: &ActorRuntime) -> Option<(&'static str, &'static str)> {
+        let state = actor.character.lacrimosa().ok()?;
+        Some((
+            "GA_Lacrimosa_Melee",
+            if state.melee {
+                "GE_Player_Lacrimosa_Pan_Damage"
+            } else {
+                "GE_Player_Lacrimosa_SwitchModB_Damage"
+            },
+        ))
+    }
+    fn input_mode(&self, actor: &ActorRuntime) -> Option<&'static str> {
+        let state = actor.character.lacrimosa().ok()?;
+        Some(if state.melee { "melee" } else { "ranged" })
+    }
+    fn input_mode_hypothesis(&self) -> Option<crate::HypothesisId> {
+        Some(crate::characters::lacrimosa::skill::FORM_HYPOTHESIS_ID)
+    }
     fn select_source_command(
         &self,
         _request: &GameScenarioRequest,
@@ -3304,6 +3626,23 @@ impl CharacterKit for LacrimosaKit {
     }
     fn attached_dot_stacks(&self, actor: &ActorRuntime, target: usize, now: u64) -> u32 {
         crate::characters::lacrimosa::dot::attached_dot_stacks(actor, target, now)
+    }
+    fn active_dot_effects(&self, actor: &ActorRuntime, target: usize, now: u64) -> usize {
+        usize::from(self.attached_dot_stacks(actor, target, now) != 0)
+    }
+    fn dot_spread_donors(
+        &self,
+        _owner: usize,
+        actor: &ActorRuntime,
+        target: usize,
+        now: u64,
+        donors: &mut Vec<super::DotSpreadDonor>,
+    ) {
+        if let Some((application, stacks)) =
+            crate::characters::lacrimosa::dot::spread_carrier(actor, target, now)
+        {
+            donors.push(super::DotSpreadDonor::Nightmare(application, stacks));
+        }
     }
 
     fn packet_cycle_grant(
@@ -3385,6 +3724,15 @@ impl CharacterKit for LacrimosaKit {
 
 pub(super) struct LinkoKit;
 impl CharacterKit for LinkoKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::linko::skill::validate_hold(ctx)
+    }
     fn classify_ally_support(
         &self,
         owner: &ActorRuntime,
@@ -3561,6 +3909,24 @@ impl CharacterKit for LinkoKit {
 
 pub(super) struct MintKit;
 impl CharacterKit for MintKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn commit_input_mode(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        _input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        actor.character.mint_mut()?.riposte_ready = false;
+        Ok(())
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::mint::clock::held::validate_hold(ctx)
+    }
     fn select_source_command(
         &self,
         _request: &GameScenarioRequest,
@@ -3678,11 +4044,19 @@ impl CharacterKit for MintKit {
         }
         Ok(())
     }
+    fn on_field_entry(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        crate::characters::mint::skill::on_field_entry(ctx, owner)
+    }
     fn on_field_exit(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
     ) -> Result<(), String> {
+        crate::characters::mint::skill::on_field_exit(ctx, owner)?;
         crate::characters::mint::clock::stop(
             &mut ctx.state.actors[owner],
             ctx.queue,
@@ -3782,6 +4156,34 @@ impl CharacterKit for MintKit {
 
 pub(super) struct NanallyKit;
 impl CharacterKit for NanallyKit {
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn aim_packet(&self) -> Option<&'static str> {
+        Some("GE_Player_Nanally_BranchPraojectile_Damage")
+    }
+    fn commit_input_mode(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        _input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        actor.character.nanally_mut()?.riposte_ready = false;
+        Ok(())
+    }
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        crate::characters::nanally::skill::on_field_exit(ctx, owner)
+    }
+    fn validate_held_ability(
+        &self,
+        ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::nanally::clock::held::validate_hold(ctx)
+    }
     fn entry_action(
         &self,
         _request: &GameScenarioRequest,
@@ -3973,6 +4375,23 @@ impl CharacterKit for NanallyKit {
 
 pub(super) struct SakiriKit;
 impl CharacterKit for SakiriKit {
+    fn source_cinematic_release(
+        &self,
+        _actor: &ActorRuntime,
+        ability: &str,
+    ) -> Option<crate::characters::cinematics::Release> {
+        (ability == "GA_Sagiri_UltraSkill")
+            .then_some(crate::characters::sakiri::timing::BURST_RELEASE)
+    }
+    fn commit_input_mode(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        _input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        actor.character.sakiri_mut()?.riposte_ready = false;
+        Ok(())
+    }
     fn recovery_lock_override(
         &self,
         request: &GameScenarioRequest,
@@ -4091,6 +4510,13 @@ impl CharacterKit for SakiriKit {
 
 pub(super) struct ShinkuKit;
 impl CharacterKit for ShinkuKit {
+    fn on_field_entry(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        crate::characters::shinku::passive::on_field_entry(ctx, owner)
+    }
     fn recovery_lock_override(
         &self,
         request: &GameScenarioRequest,
@@ -4413,6 +4839,54 @@ impl CharacterKit for SkiaKit {
 
 pub(super) struct ZankouKit;
 impl CharacterKit for ZankouKit {
+    fn source_cinematic_release(
+        &self,
+        actor: &ActorRuntime,
+        _ability: &str,
+    ) -> Option<crate::characters::cinematics::Release> {
+        crate::characters::zankou::clock::cinematic_release(actor)
+    }
+    fn supports_jump(&self) -> bool {
+        true
+    }
+    fn held_starts_with_normal(&self, ability: &str) -> bool {
+        ability == "GA_Zankou_Melee"
+    }
+    fn validate_held_opener(
+        &self,
+        actor: &ActorRuntime,
+        hold: crate::simulation::GameHoldInput,
+        now: u64,
+    ) -> Result<(), String> {
+        crate::characters::zankou::normal::validate_held_opener(
+            actor.character.zankou()?,
+            hold,
+            now,
+        )
+    }
+    fn active_dot_effects(&self, actor: &ActorRuntime, target: usize, now: u64) -> usize {
+        crate::characters::zankou::vile_ash::active_trains(actor, target, now).count()
+    }
+    fn dot_spread_donors(
+        &self,
+        _owner: usize,
+        actor: &ActorRuntime,
+        target: usize,
+        now: u64,
+        donors: &mut Vec<super::DotSpreadDonor>,
+    ) {
+        donors.extend(
+            crate::characters::zankou::vile_ash::carriers(actor, target, now)
+                .map(super::DotSpreadDonor::VileAsh),
+        );
+    }
+    fn validate_held_ability(
+        &self,
+        _ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+    ) -> Result<(), String> {
+        // The reached Normal opener validates its form and held input.
+        Ok(())
+    }
     fn observe_cycle_hit(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -4644,6 +5118,16 @@ impl CharacterKit for ZankouKit {
 
 pub(super) struct ZeroKit;
 impl CharacterKit for ZeroKit {
+    fn source_cinematic_release(
+        &self,
+        _actor: &ActorRuntime,
+        _ability: &str,
+    ) -> Option<crate::characters::cinematics::Release> {
+        Some(crate::characters::zero::AUTHORED_CINEMATIC_RELEASE)
+    }
+    fn supports_jump(&self) -> bool {
+        true
+    }
     fn resource_admission_failure(
         &self,
         request: &GameScenarioRequest,

@@ -9,6 +9,23 @@ use crate::simulation::{
     events::{GameEventData, ScheduledGameEvent},
     state::{ActorRuntime, GameSimulatorState, TargetRuntime},
 };
+
+fn enqueue_content(
+    queue: &mut BinaryHeap,
+    sequence: &mut u64,
+    time_us: u64,
+    priority: crate::execution::CausalPriority,
+    event: crate::callbacks::ContentEvent,
+) -> Result<(), String> {
+    super::increment_sequence(sequence)?;
+    queue.push(ScheduledGameEvent {
+        time_us,
+        priority,
+        seq: *sequence,
+        data: GameEventData::Content(event),
+    });
+    Ok(())
+}
 pub struct CastContext<'a> {
     pub(crate) world_time_us: u64,
     pub(crate) origins: &'a mut crate::simulation::Origins,
@@ -183,6 +200,14 @@ fn resolve_child_packet(
 }
 
 impl CastContext<'_> {
+    pub(crate) fn enqueue_content(
+        &mut self,
+        time_us: u64,
+        priority: crate::execution::CausalPriority,
+        event: crate::callbacks::ContentEvent,
+    ) -> Result<(), String> {
+        enqueue_content(self.queue, self.sequence, time_us, priority, event)
+    }
     pub(crate) fn set_primary_timing(&mut self, delay: u64, recovery: u64) -> Result<(), String> {
         let impact = self
             .time_us
@@ -874,6 +899,14 @@ pub(crate) struct FinishDamage {
 }
 
 impl CallbackContext<'_> {
+    pub(crate) fn enqueue_content(
+        &mut self,
+        time_us: u64,
+        priority: crate::execution::CausalPriority,
+        event: crate::callbacks::ContentEvent,
+    ) -> Result<(), String> {
+        enqueue_content(self.queue, self.sequence, time_us, priority, event)
+    }
     pub(crate) fn settle_healing(
         &mut self,
         source_actor: usize,

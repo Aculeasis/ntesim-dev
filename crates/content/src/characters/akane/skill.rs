@@ -2,7 +2,7 @@ use super::parameters::PARAMETERS;
 use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
-use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+use crate::simulation::events::GameEventData;
 use crate::simulation::rejection::AdmissionFailure;
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{GameActionCommand, GameAdmissionReason, GameScenarioRequest};
@@ -281,18 +281,15 @@ fn push_event(
     progress: u64,
     event: super::events::Event,
 ) -> Result<(), String> {
-    crate::runtime_api::increment_sequence(ctx.sequence)?;
     let time_us = ctx
         .time_us
         .checked_add(progress)
         .ok_or("Akane event deadline overflow")?;
-    ctx.queue.push(ScheduledGameEvent {
+    ctx.enqueue_content(
         time_us,
-        priority: crate::execution::CausalPriority::ProcCallback,
-        seq: *ctx.sequence,
-        data: GameEventData::Content(ContentEvent::Akane(event)),
-    });
-    Ok(())
+        crate::execution::CausalPriority::ProcCallback,
+        ContentEvent::Akane(event),
+    )
 }
 
 fn redirect_primary_target(ctx: &mut CastContext<'_>, target: usize) {
@@ -766,4 +763,59 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        _world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        match &mut self.mode {
+            crate::characters::akane::skill::Mode::Overtone { until_us, .. } => {
+                future(until_us, from, delta)?;
+            }
+            crate::characters::akane::skill::Mode::ReverbField {
+                until_us,
+                pull_until_us,
+                ..
+            } => {
+                future(until_us, from, delta)?;
+                future(pull_until_us, from, delta)?;
+            }
+            crate::characters::akane::skill::Mode::None => {}
+        }
+        future(&mut self.rhythm_wave_ready_at_us, from, delta)?;
+        future(&mut self.cadenza_started_us, from, delta)?;
+        future(&mut self.cadenza_unlock_us, from, delta)?;
+        future(&mut self.cadenza_until_us, from, delta)?;
+        future(&mut self.stage2_ready_at_us, from, delta)?;
+        future(&mut self.anthem_until_us, from, delta)?;
+        future(&mut self.a1_until_us, from, delta)?;
+        future(&mut self.a4_until_us, from, delta)?;
+        future(&mut self.r6_until_us, from, delta)?;
+        if let Some(next_tick) = &mut self.perfect_pitch_next_tick_us {
+            future(next_tick, from, delta)?;
+        }
+        for deadline in self.perfect_pitch_icd_until_us.values_mut() {
+            future(deadline, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
 }

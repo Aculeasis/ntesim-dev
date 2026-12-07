@@ -1,6 +1,6 @@
 use crate::runtime_api::{
-    ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitContext,
-    HitModifiers, RecipientContext,
+    ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HeldAbilityContext,
+    HitContext, HitModifiers, RecipientContext,
 };
 use crate::simulation::metadata::{ActionPacketMetadata, PacketMetadata};
 use crate::simulation::state::{ActorRuntime, TargetRuntime};
@@ -9,9 +9,29 @@ use ntesim_data::reaction_values::ReactionResult;
 use std::sync::Arc;
 
 pub(crate) trait CharacterKit: Sync {
+    fn static_hp(
+        &self,
+        _awakening: &ntesim_data::AwakeningSelection,
+    ) -> Option<crate::build::CharacterStaticHp> {
+        None
+    }
     /// Live attached carriers outside the shared buff stack manager.
     fn attached_dot_stacks(&self, _actor: &ActorRuntime, _target: usize, _now: u64) -> u32 {
         0
+    }
+
+    fn active_dot_effects(&self, _actor: &ActorRuntime, _target: usize, _now: u64) -> usize {
+        0
+    }
+
+    fn dot_spread_donors(
+        &self,
+        _owner: usize,
+        _actor: &ActorRuntime,
+        _target: usize,
+        _now: u64,
+        _donors: &mut Vec<super::DotSpreadDonor>,
+    ) {
     }
 
     fn select_source_command(
@@ -46,6 +66,56 @@ pub(crate) trait CharacterKit: Sync {
             Ok(())
         }
     }
+    fn validate_held_ability(&self, ctx: &HeldAbilityContext<'_>) -> Result<(), String> {
+        Err(format!(
+            "hold_inputs index {} has no supported owner binding",
+            ctx.command
+        ))
+    }
+    fn validate_held_entry(
+        &self,
+        _request: &GameScenarioRequest,
+        command: usize,
+    ) -> Result<(), String> {
+        Err(format!(
+            "hold_inputs index {command} must identify an InvokeAbility"
+        ))
+    }
+    fn held_starts_with_normal(&self, _ability: &str) -> bool {
+        false
+    }
+    fn validate_held_opener(
+        &self,
+        _actor: &ActorRuntime,
+        _hold: crate::simulation::GameHoldInput,
+        _now: u64,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+    fn recovery_for_input(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        input: &crate::runtime_api::RecoveryInput<'_>,
+        now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        self.recovery_lock_override(request, actor, input.ability, now)
+    }
+    fn action_stop_policy(
+        &self,
+        _actor: &ActorRuntime,
+        _ultimate: bool,
+        _now: u64,
+    ) -> (bool, Option<u64>) {
+        (false, None)
+    }
+    fn source_cinematic_release(
+        &self,
+        _actor: &ActorRuntime,
+        _ability: &str,
+    ) -> Option<crate::characters::cinematics::Release> {
+        None
+    }
     fn resource_admission_failure(
         &self,
         _request: &GameScenarioRequest,
@@ -66,6 +136,33 @@ pub(crate) trait CharacterKit: Sync {
         &self,
         _request: &GameScenarioRequest,
         _actor: &ActorRuntime,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+    fn supports_jump(&self) -> bool {
+        false
+    }
+    fn aim_packet(&self) -> Option<&'static str> {
+        None
+    }
+    fn supports_special_input(&self) -> bool {
+        self.aim_packet().is_some()
+    }
+    fn special_input(&self, _actor: &ActorRuntime) -> Option<(&'static str, &'static str)> {
+        None
+    }
+    fn input_mode(&self, _actor: &ActorRuntime) -> Option<&'static str> {
+        None
+    }
+    fn input_mode_hypothesis(&self) -> Option<crate::HypothesisId> {
+        self.aim_packet()
+            .map(|_| crate::characters::player_inputs::AIM_HYPOTHESIS_ID)
+    }
+    fn commit_input_mode(
+        &self,
+        _request: &GameScenarioRequest,
+        _actor: &mut ActorRuntime,
+        _input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
         Ok(())
     }
@@ -154,6 +251,21 @@ pub(crate) trait CharacterKit: Sync {
     ) -> Result<(), String> {
         Ok(())
     }
+    fn before_field_entry(
+        &self,
+        _ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        _owner: usize,
+        _entering: usize,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+    fn on_field_entry(
+        &self,
+        _ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        _owner: usize,
+    ) -> Result<(), String> {
+        Ok(())
+    }
     fn on_party_entry(
         &self,
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -193,6 +305,22 @@ pub(crate) trait CharacterKit: Sync {
         _ctx: &crate::runtime_api::IncomingHpContext<'_>,
     ) -> Result<(), String> {
         Ok(())
+    }
+    fn shield_break_overflow_model(
+        &self,
+        _config: &GameActorConfig,
+        _owner: usize,
+        _shield: &str,
+    ) -> Option<crate::HypothesisId> {
+        None
+    }
+    fn shield_break_overflow_cap(
+        &self,
+        _request: &GameScenarioRequest,
+        _state: &crate::simulation::state::GameSimulatorState,
+        _owner: usize,
+    ) -> Result<Option<u64>, String> {
+        Ok(None)
     }
     fn entry_action(
         &self,

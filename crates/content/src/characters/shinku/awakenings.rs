@@ -155,3 +155,24 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
     };
     effect_bonus.add(resonance_bonus)
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            future(&mut self.surging_crimson_until_us, from, delta)?;
+            future(&mut self.paid_burst_until_us, from, delta)?;
+            future(&mut self.skill_rage_ready_us, from, delta)?;
+            future(&mut self.passive1_aoe_icd_until_us, from, delta)?;
+            future(&mut self.watch_next_tick_us, from, delta)?;
+        }
+        Ok(())
+    }
+}

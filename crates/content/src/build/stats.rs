@@ -1,5 +1,26 @@
 use super::*;
 
+#[derive(Clone, Copy)]
+pub(crate) struct CharacterStaticHp {
+    pub(crate) bonus: Ratio,
+    pub(crate) native_source: &'static str,
+    pub(crate) studio_source: &'static str,
+    pub(crate) missing_base_hp: &'static str,
+    pub(crate) settlement: &'static str,
+}
+
+pub(crate) fn project_max_hp(
+    base_hp: u64,
+    hp_percent: Ratio,
+    hp_flat: Ratio,
+) -> Result<u64, String> {
+    let base = ExactFraction::new(u128::from(base_hp), 1)?;
+    let percent = ExactFraction::from_ratio(hp_percent)?;
+    base.mul(ExactFraction::new(1, 1)?.add(percent)?)?
+        .add(ExactFraction::from_ratio(hp_flat)?)?
+        .round_u64()
+}
+
 pub(super) const STATIC_ATTRIBUTES: &[&str] = &[
     "AtkBase",
     "AtkUp",

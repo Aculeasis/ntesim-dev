@@ -103,3 +103,38 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
     }
     ExactFraction::new(0, 1)
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            future(&mut self.cadenza_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.crescendo_expires_at_us, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        _owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if let Some(window) = &mut self.riposte_normal_window {
+            future(&mut window.start, start, duration)?;
+            future(&mut window.end, start, duration)?;
+        }
+        Ok(())
+    }
+}

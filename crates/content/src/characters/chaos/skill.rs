@@ -251,3 +251,35 @@ pub(crate) fn before_hit(ctx: &mut crate::runtime_api::HitContext<'_>) -> Result
     }
     Ok(())
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        _from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        if world && let Some(form) = &mut self.form {
+            form.pause_world(delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        future(&mut self.burst_switch_until_us, start, duration)?;
+        future(&mut self.burst_immunity_until_us, start, duration)?;
+        future(&mut self.verdict_immunity_until_us, start, duration)?;
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
+}

@@ -38,8 +38,7 @@ fn require_evolved(request: &GameScenarioRequest) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn validate_inputs(
-    request: &GameScenarioRequest,
+pub(crate) fn validate_packets(
     packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
 ) -> Result<(), String> {
     for (index, packet) in packets.iter().enumerate() {
@@ -54,74 +53,44 @@ pub(crate) fn validate_inputs(
             ));
         }
     }
-    for (&index, input) in &request.hold_inputs {
-        if crate::characters::hathor::branch::entry_hold(request, index) {
-            continue;
-        }
-        let Some(crate::simulation::GameActionCommand::InvokeAbility {
-            actor_index,
-            timestamp_us,
-            ..
-        }) = request.actions.get(index)
-        else {
-            return Err(format!(
-                "hold_inputs index {index} must identify an InvokeAbility"
-            ));
-        };
-        let character = request.actors[*actor_index].character_id.as_str();
-        if matches!(
-            character,
-            "character:1023"
-                | "character:1010"
-                | "character:1071"
-                | "character:1073"
-                | "character:1054"
-                | crate::characters::hotori::CHARACTER_ID
-                | "character:1057"
-                | "character:1036"
-                | "character:1021"
-                | "character:1020"
-                | "character:1025"
-                | "character:1019"
-                | "character:1075"
-                | "character:1090"
-                | "character:1074"
-                | "character:1072"
-        ) {
-            continue;
-        }
-        if character != "character:1042" {
-            return Err(format!(
-                "hold_inputs index {index} has no supported owner binding"
-            ));
-        }
-        if input.moving {
-            return Err("Blackbird held Normal has no movement-intent branch".into());
-        }
-        if input.duration_us >= HOLD_US && !accepted(request) {
-            return Err("Blackbird held branches require branches_v1".into());
-        }
-        let metadata = packets[index]
-            .as_ref()
-            .ok_or("hold packet metadata missing")?;
-        if !matches!(
-            metadata.action.ability_id.as_str(),
-            "GA_BlackBird_Melee" | "GA_BlackBird_Evolve_Melee"
-        ) || super::primary_packet(&metadata.action.ability_id)
-            != Some(metadata.packet.damage_effect_id.as_str())
-            || request.plunge_inputs.contains_key(&index)
-        {
-            return Err(format!(
-                "hold_inputs index {index} has no supported owner Normal binding"
-            ));
-        }
-        timestamp_us
-            .checked_add(input.duration_us)
-            .and_then(|time| time.checked_add(1_500_000))
-            .ok_or("Blackbird hold deadline overflow")?;
-        if accepted(request) {
-            require(request)?;
-        }
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request,
+        command: index,
+        input,
+        metadata,
+        timestamp_us,
+        ..
+    } = *ctx;
+    if input.moving {
+        return Err("Blackbird held Normal has no movement-intent branch".into());
+    }
+    if input.duration_us >= HOLD_US && !accepted(request) {
+        return Err("Blackbird held branches require branches_v1".into());
+    }
+    let metadata = metadata.ok_or("hold packet metadata missing")?;
+    if !matches!(
+        metadata.action.ability_id.as_str(),
+        "GA_BlackBird_Melee" | "GA_BlackBird_Evolve_Melee"
+    ) || super::primary_packet(&metadata.action.ability_id)
+        != Some(metadata.packet.damage_effect_id.as_str())
+        || request.plunge_inputs.contains_key(&index)
+    {
+        return Err(format!(
+            "hold_inputs index {index} has no supported owner Normal binding"
+        ));
+    }
+    timestamp_us
+        .checked_add(input.duration_us)
+        .and_then(|time| time.checked_add(1_500_000))
+        .ok_or("Blackbird hold deadline overflow")?;
+    if accepted(request) {
+        require(request)?;
     }
     Ok(())
 }

@@ -10,7 +10,7 @@ use crate::simulation::{
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod controls;
-mod held;
+pub(crate) mod held;
 mod profile;
 pub(crate) mod secondary;
 pub(crate) mod source;
@@ -130,7 +130,7 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     tenacity::validate(req)?;
     secondary::validate(req)?;
     if !accepted(req) {
-        return held::validate(req);
+        return Ok(());
     }
     for (command, action) in req.actions.iter().enumerate() {
         if let GameActionCommand::InvokeAbility {
@@ -154,7 +154,7 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
             );
         }
     }
-    held::validate(req)
+    Ok(())
 }
 fn due(clock: &Clock, action: &Action, progress: u64) -> Result<u64, String> {
     clock

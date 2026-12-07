@@ -1,7 +1,7 @@
 //! Canonical held Normal and paid Displaced Edge retain the owner montage.
 use super::clock::{self, Kind};
 use crate::runtime_api::NormalActionOverride;
-use crate::simulation::{GameActionCommand, GameScenarioRequest, state::ActorRuntime};
+use crate::simulation::{GameScenarioRequest, state::ActorRuntime};
 
 pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::DaffodilHeldNormalV1;
 pub(crate) const PRIMARY: &str = "GE_Player_Daffodill_Branch5_Damage";
@@ -15,31 +15,32 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     if accepted(req) && !super::secondary::accepted(req) {
         return Err("Daffodil held/suspended Normal requires secondary_actions_v1".into());
     }
-    for (&command, hold) in &req.hold_inputs {
-        let Some(GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            damage_effect_id,
-            ..
-        }) = req.actions.get(command)
-        else {
-            continue;
-        };
-        if req.actors[*actor_index].character_id != "character:1054" {
-            continue;
-        }
-        if !accepted(req)
-            || ability_id != "GA_Daffodill_Melee"
-            || damage_effect_id != "GE_Player_Daffodill_Melee1_Damage"
-            || hold.moving
-            || hold.reserved_stocks.is_some()
-            || req.plunge_inputs.contains_key(&command)
-        {
-            return Err("Daffodil held Normal requires its canonical Normal, held_normal_v1 and no moving/stocks/plunge branch".into());
-        }
+    Ok(())
+}
+
+pub(crate) fn validate_hold(
+    ctx: &crate::runtime_api::HeldAbilityContext<'_>,
+) -> Result<(), String> {
+    let crate::runtime_api::HeldAbilityContext {
+        request: req,
+        command,
+        input: hold,
+        ability_id,
+        damage_effect_id,
+        ..
+    } = *ctx;
+    if !accepted(req)
+        || ability_id != "GA_Daffodill_Melee"
+        || damage_effect_id != "GE_Player_Daffodill_Melee1_Damage"
+        || hold.moving
+        || hold.reserved_stocks.is_some()
+        || req.plunge_inputs.contains_key(&command)
+    {
+        return Err("Daffodil held Normal requires its canonical Normal, held_normal_v1 and no moving/stocks/plunge branch".into());
     }
     Ok(())
 }
+
 pub(crate) fn replacement(
     req: &GameScenarioRequest,
     _actor: &ActorRuntime,

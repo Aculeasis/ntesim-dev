@@ -642,3 +642,15 @@ impl Clock {
             .map_err(|error| error.to_string())
     }
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::SkillCooldown { owner, command } | Self::FinisherCheck { owner, command } => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
+}

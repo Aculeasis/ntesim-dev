@@ -76,3 +76,18 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         }
     }
 }
+
+impl Event {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use ntesim_core::kernel::timing::ClockDomain;
+        match self {
+            Self::HeldPhase { owner, command, .. }
+            | Self::PressSettlement { owner, command }
+            | Self::PressPause { owner, command, .. }
+            | Self::Market(super::market::Event::Enter { owner, command }) => {
+                crate::simulation::timer_policy::action(*owner, *command, false)
+            }
+            _ => ClockDomain::World,
+        }
+    }
+}

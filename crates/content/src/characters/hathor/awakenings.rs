@@ -105,3 +105,44 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
         ExactFraction::new(0, 1)
     }
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        _object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world && let Some(gaze) = &mut self.gaze {
+            gaze.pause_world(from, delta)?;
+        }
+        if world && let Some(deadline) = &mut self.riposte_ready_us {
+            future(deadline, from, delta)?;
+        }
+        if world {
+            future(&mut self.riposte_reward_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.emergency_delivery_until_us, from, delta)?;
+        }
+        if world && let Some(burst) = &mut self.burst {
+            burst.pause_world(from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(clock) = &mut self.clock {
+            clock.global_freeze(owner, start, duration)?;
+        }
+        Ok(())
+    }
+}

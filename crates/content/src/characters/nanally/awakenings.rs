@@ -64,3 +64,45 @@ pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, Strin
         ExactFraction::new(0, 1)
     }
 }
+
+impl State {
+    pub(crate) fn pause_owner_timers(
+        &mut self,
+        from: u64,
+        delta: u64,
+        world: bool,
+        object: bool,
+    ) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        if world {
+            future(&mut self.authority_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.authority_recast_unlock_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.fair_duel_ready_us, from, delta)?;
+        }
+        if object {
+            future(&mut self.underboss_until_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.a1_ready_us, from, delta)?;
+        }
+        if world {
+            future(&mut self.a3_ready_us, from, delta)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pause_owner_action(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        self.clock.global_freeze(owner, start, duration)?;
+        Ok(())
+    }
+}

@@ -11,6 +11,7 @@ import {
 } from './parallel_schedule';
 import { SourceTrialError } from './controller';
 import { cancelParallelRequests, sendWorkerRequest } from './parallel_transport';
+import { assembleTrialResult } from './trial_result';
 
 let nextRunKeyId = 1;
 
@@ -159,19 +160,15 @@ export async function executeParallelNte(options: {
 
       if (first && !isLast && isDue && lastSnapshot) {
         publishedFirst = true;
-        const resultSnapshot = {
+        const resultSnapshot = assembleTrialResult({
           party,
           compiled,
-          request: first.request,
-          report: first.report,
-          actionLocations: first.action_locations,
-          occurrences: first.occurrences,
+          execution: first,
           trials: totalTrials,
           aggregate: lastSnapshot,
-          warnings: [],
           partial: true,
           samples: allSamples.slice(),
-        };
+        });
         callbacks.onUpdate?.(resultSnapshot);
         if (!isAlive()) return;
         flushInterval = nextFlushInterval(performance.now() - flushStart);
@@ -316,19 +313,15 @@ export async function executeParallelNte(options: {
   }
   if (!isAlive()) return;
 
-  const finalResult = {
+  const finalResult = assembleTrialResult({
     party,
     compiled,
-    request: first.request,
-    report: first.report,
-    actionLocations: first.action_locations,
-    occurrences: first.occurrences,
+    execution: first,
     samples: allSamples,
     trials: totalTrials,
     aggregate: finalAggregate,
-    warnings: [],
     partial: false,
-  };
+  });
   finish();
   callbacks.onProgress?.(100, `Completed ${totalTrials} / ${totalTrials}`);
   callbacks.onUpdate?.(finalResult);
