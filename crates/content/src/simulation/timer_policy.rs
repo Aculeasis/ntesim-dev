@@ -32,6 +32,7 @@ pub(crate) fn immediate_callback(event: &GameEventData) -> bool {
                 | IroiBudCopyCheck { .. }
                 | LinkoXiaozhenPulse { .. }
                 | NanallyUnderboss(_)
+                | Exe(_)
                 | Haniel(
                     crate::characters::haniel::hootie::Event::Ensemble { .. }
                         | crate::characters::haniel::hootie::Event::Extra { .. }
@@ -110,6 +111,7 @@ pub(crate) fn domain(event: &GameEventData) -> ClockDomain {
 fn content_domain(event: &crate::callbacks::ContentEvent) -> ClockDomain {
     use crate::callbacks::ContentEvent::*;
     match event {
+        Exe(event) => event.domain(),
         MintClock(event) => event.timer_clock(),
         NanallyClock(event) => event.timer_clock(),
         HathorClock(event) => event.timer_clock(),

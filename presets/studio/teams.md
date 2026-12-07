@@ -134,6 +134,7 @@ ends the run at 120 relative seconds.
 | [Baicang Scorch](baicang-scorch.nte): Baicang / Adler / Sakiri / Daffodill | Baicang → Daffodill is the Scorch handoff; Adler's BI/Kingdom's Guard adds Break pressure. Sakiri refreshes Hedgehog. Build Power Words with actual Normals and spend only available Bursts. |
 | [Baicang Linko](baicang-linko.nte): Baicang / Sakiri / Linko / Daffodill | Daffodill receives Baicang's earned Cycle for Scorch. Linko selects Baicang for Skill and calls Baicang, Sakiri and Daffodill in Oversync during Domain. Baicang's selections generate Silence. |
 | [Blackbird Nova](blackbird-nova.nte): Blackbird / Daffodill / Haniel / Sakiri | Blackbird's instant Cycle → Chaos Daffodill enables Nova before Haniel/Sakiri buffs. Delay the finisher until late in Blackbird's form. Sakiri carries Hedgehog. |
+| [Exe Nova](exe-nova.nte): Exe / Blackbird / Sakiri / Linko | Sakiri `[4]` opens with the ATK buff and carries Hedgehog. Linko selects Exe for Redirect and calls him last in Oversync for Chaos RES reduction. Blackbird supplies the entry Nova for Exe's SS Rating and transforms before his Shader Compile window. Exe uses Dotted Horizon and Diabolos, stays through Shader Compile, and hands earned Cycle to Sakiri for Scorch and Discord. Blackbird returns to unlock enhanced Redirect with her full modeled Normal chain and finish her form. [Prydwen rotation](https://www.prydwen.gg/neverness-to-everness/characters/exe#teams) · [Icy Veins synergy notes](https://www.icy-veins.com/neverness-to-everness/exe-teams) |
 | [Blackbird Stain](blackbird-stain.nte): Blackbird / Iroi / Daffodill / Chaos | Blackbird → Lakshana Chaos spends real Cycle on Stain; Daffodill and Iroi then support the next transformed window. Iroi is the Hedgehog owner. |
 | [Blackbird Hathor](blackbird-hathor.nte): Blackbird / Sakiri / Lacrimosa / Hathor | Blackbird → Hathor enables Stain. Lacrimosa casts Tomato Devil and swaps early to Sakiri for Skill or Basic, then Blackbird takes the field. Hathor taps Skill to shorten her visit. Support passes wait for Blackbird's form to end. |
 | [Akane Rin Stain](akane-stain.nte) · Akane Rin / Blackbird / Elyms / Linko | Elyms uses Skill1 → Skill2 → Ultimate before handing off to Akane for Remora, and carries Hedgehog. Blackbird hands her Skill's Cycle to Akane for Stain and uses her finisher on the next support pass. Linko prioritizes Oversync and calls Akane for String Energy. Akane uses Overtone on the single dummy, spends full String Energy on Synced Resonance and finishes Sonic Boom late in Solo Cadenza. The rotation follows the team roles in the [Elyms guide](https://www.prydwen.gg/neverness-to-everness/characters/elyms#teams) and adapts the swap priorities in the [Akane Rin guide](https://www.prydwen.gg/neverness-to-everness/characters/akane-rin#teams). |
@@ -164,6 +165,10 @@ build, Hotori's paid recording window, Nanally's Underboss held attack and
 reaction-routing order. Invalid or incomplete variants cannot win. Final
 1,000-seed runs use the selected exact sources and current engine; diagnostic
 samples verify actual reactions rather than inferring them from roster names.
+
+Exe's paired 25-seed pilot varied when Blackbird finished her form and who
+received Exe's full Cycle. The highest comparable mean came from
+handing Cycle to Sakiri and moving Blackbird's finisher after Exe's field window.
 
 For Shinku's non-limited support team, single-seed screens varied the Remora
 and Blossom owners, the fourth slot, reaction order, support and Burst timing,

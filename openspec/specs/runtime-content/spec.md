@@ -204,11 +204,12 @@ Echoes on Hold SHALL grant independent 20-world-second team DEF Ignore and Cosmo
 - **AND** Cosmos penetration applies only to Cosmos damage and each window expires before damage at its world-time deadline
 
 ### Requirement: Released Character Registry Includes Akane Rin
-`ntesim-data`, `ntesim-content`, `ntesim-research`, and Studio contracts SHALL include Akane Rin (`character:1057`, slug `akane`, script alias `Akane Rin`) within the released roster (`25` characters, `12650` four-member combinations), supporting `start_string_energy`, live `weapon:fork_prism` pairing, `'akane'` portrait mapping, `akane_hit` energy attribution, and regenerated catalog/name assets while preserving `recommended-gear.csv` unchanged.
+
+`ntesim-data`, `ntesim-content`, `ntesim-research`, and Studio contracts SHALL include Akane Rin (`character:1057`, slug `akane`, script alias `Akane Rin`) within the released roster, supporting `start_string_energy`, live `weapon:fork_prism` pairing, `'akane'` portrait mapping, `akane_hit` energy attribution, and regenerated catalog/name assets while preserving `recommended-gear.csv` unchanged.
 
 #### Scenario: Expanded released roster, research combinations, and DSL catalog
 - **WHEN** callers query released characters, four-character team combinations, resonance parity fixtures, or script catalogs
-- **THEN** `25` released characters and `12650` team combinations are exposed including `character:1057` (`akane` / `Akane Rin`)
+- **THEN** the current released catalog and its four-member combinations include `character:1057` (`akane` / `Akane Rin`)
 - **AND** `presets/research/recommended-gear.csv` remains unchanged
 
 #### Scenario: Far Side of the Moon character pairing and Studio bundle parity
@@ -230,11 +231,12 @@ Shared `Remora` (`Cosmos + Lakshana`) reaction handling SHALL provide an owner-s
 - **AND** Esper Cycle switch reaction counters continue distinguishing Cycle-triggered reactions from passive periodic applications
 
 ### Requirement: Elyms runtime content and identity parity
-`ntesim-data`, `ntesim-content`, `ntesim-research`, and Studio contracts SHALL include Elyms (`character:1090`, slug `elyms`, script alias `Elyms`) as the 25th released character (`12650` four-member combinations), supporting live `weapon:fork_elyms` pairing, `Aim` binding, `FOLLOW_UP_DAMAGE_TAG` on `Remembrance` packets, `elyms_hit` energy attribution, and regenerated `catalog.json`/`names.json` assets while preserving `recommended-gear.csv` unchanged.
+
+`ntesim-data`, `ntesim-content`, `ntesim-research`, and Studio contracts SHALL include Elyms (`character:1090`, slug `elyms`, script alias `Elyms`) in the released roster, supporting live `weapon:fork_elyms` pairing, `Aim` binding, `FOLLOW_UP_DAMAGE_TAG` on `Remembrance` packets, `elyms_hit` energy attribution, and regenerated `catalog.json`/`names.json` assets while preserving `recommended-gear.csv` unchanged.
 
 #### Scenario: Enumerate 25 released characters and 12650 combinations including Elyms
-- **WHEN** `ntesim-data`, `ntesim-research`, `ntesim-wasm`, and Studio catalog/localization tests query released characters and four-character combinations
-- **THEN** `25` released characters and `12650` team combinations are exposed including `character:1090` (`elyms` / `Elyms`)
+- **WHEN** `ntesim-data`, `ntesim-research`, `ntesim-wasm`, and Studio catalog/localization tests query released characters and four-member combinations
+- **THEN** the released catalog and compositions use the current counts from the released roster requirement and include `character:1090` (`elyms` / `Elyms`)
 - **AND** `presets/research/recommended-gear.csv` remains unmodified
 
 #### Scenario: Resolve Elyms trace energy and signature weapon follow-up parity
@@ -363,3 +365,27 @@ Each positive-HP-loss Chaos skill hit attributed to the wearer SHALL build Ether
 - **THEN** each eligible recipient that loses HP counts once after hit settlement, including for off-field wearer damage
 - **AND** another actor's damage and merely summoning a creature grant no stacks
 - **AND** eligible summon damage at or after the exact world-time deadline receives no expired bonus
+
+### Requirement: Released roster and Exe runtime identity
+
+The shared released character catalog SHALL expose 26 characters, including Exe (`character:1074`, slug `exe`, script name `Exe`), and SHALL enumerate 14,950 distinct four-member compositions. Script builds and Studio SHALL expose Exe's Chaos element, Plasma Arc compatibility, supported progression and localized combat actions.
+
+#### Scenario: Compile one Exe build through both entry points
+- **WHEN** a user inspects or runs a legal Exe build in the native CLI or Studio
+- **THEN** both entry points resolve the same identity, progression, talent and awakening selection, legal equipment, actions and starting state
+- **AND** Studio resolves the Exe portrait, localized names and any ordinary-hit energy source label used by the engine
+- **AND** the enumerated four-member compositions include Exe exactly once per unique eligible lineup
+
+#### Scenario: Author the console and equip Exe's Arc
+- **WHEN** an Exe build equips Dotted Horizon, authors its console contribution and declares Diabolos pieces
+- **THEN** the compatible Plasma Arc is accepted, the authored stats count once, and the declared set effects resolve through their existing rules
+
+### Requirement: Exe and Ethereal Bond combat pairing
+
+Exe's eligible Chaos skill hits SHALL advance the existing Dotted Horizon stack effect. Exe's Summon DMG packets SHALL consume the applicable wearer bonus while keeping their own action and source classification.
+
+#### Scenario: Resolve an Exe normal, an Echo and an allied summon
+- **GIVEN** Exe wields Dotted Horizon with active stacks
+- **WHEN** his ordinary attack, a Digital Echo attack and an allied summon attack deal damage
+- **THEN** Exe's qualifying ordinary and Echo packets benefit from the wearer's active summon modifier, and the allied summon receives none of that wearer's modifier
+- **AND** each eligible Chaos skill hit builds stacks only at the existing after-hit boundary under the gear's own trigger and cap rules

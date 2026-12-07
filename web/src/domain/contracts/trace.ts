@@ -35,6 +35,7 @@ export type EnergySource =
   | 'shinku_hit'
   | 'akane_hit'
   | 'elyms_hit'
+  | 'exe_hit'
   | 'zero_a2'
   | 'nanally_a1'
   | 'sakiri_a5'

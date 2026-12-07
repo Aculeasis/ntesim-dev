@@ -138,6 +138,37 @@ pub struct NativeDamageEffectMetadata {
     pub evidence: Option<NativeEvidence>,
 }
 
+pub const SUMMON_DAMAGE_TAG: &str = "State.Damage.Summon";
+
+/// Consumed InheritableAssetTags from the released Iroi lamb GameplayEffects.
+pub fn damage_summon_tag_evidence(
+    native: &NativeDamageEffectMetadata,
+) -> Result<Option<NativeEvidence>, String> {
+    let Some((lamb, action)) = native
+        .effect_id
+        .strip_prefix("GE_Player_Oneiroi_")
+        .and_then(|effect| effect.split_once('_'))
+    else {
+        return Ok(None);
+    };
+    if !matches!(lamb, "GunAI" | "SyringeAI" | "TrumpetAI")
+        || !matches!(
+            action,
+            "Skill1_Damage" | "Skill2_Damage" | "QTE_Guang_Damage" | "QTE_Zhou_Damage"
+        )
+    {
+        return Ok(None);
+    }
+    evidence(
+        &native.content_id,
+        "GameplayEffectAssetTags",
+        &native.effect_id,
+        &serde_json::json!({"InheritableAssetTags": {"CombinedTags": ["State.Damage", SUMMON_DAMAGE_TAG]}}),
+        Some("/InheritableAssetTags/CombinedTags/1"),
+    )
+    .map(Some)
+}
+
 fn rows<'a>(
     tables: &'a BTreeMap<String, Value>,
     name: &str,

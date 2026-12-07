@@ -241,7 +241,7 @@ Action parameters (owner support is required):
 | approach=expression | Mint `attack` only: boolean or exact0/1. True selects the native approach prefix in place of Normal1 and advances to2. False/omission uses the current grounded chain or pending entry prefix; no movement distance is inferred |
 | stocks=expression | Whole per-input reservation for an explicit `hold`; Chiz's native held Skill accepts2 or3. Omission keeps her native two-stock route. This reserves existing stocks and does not set/refill the initial pool |
 | launchable=expression,landing=expression[,height_bonus%=expression] | Hathor held `attack` or explicit entry `swap`; requires `hold` and both choices. `launchable` is boolean/exact0 or1; `landing` is positive real seconds from admission. Height bonus defaults to0 and accepts0..1 for the nonlaunchable falling route. These explicit dummy assumptions do not imply geometry or motion |
-| parry=expression | Assume success after an eligible admitted input: paid `dash` for Blackbird/Hathor/Haniel/Mint, or a distinct charge-backed Daffodil `swap`. Omission/false adds no parry assumption |
+| parry=expression | Assume success after an eligible admitted input. Use a paid `dash` for Blackbird, Hathor, Haniel, Mint or Exe, or a distinct charge-backed Daffodil `swap`. Omission or false adds no parry assumption |
 | dash[back=expression] | Explicit Back Dodge when true, Front Dodge when false; omission preserves native Front. The owner must support the selected direction and native model. Direction does not supply Critical Dodge success or waive stamina, cooldown or recovery |
 
 Adjacent actions use the actual next input's earliest supported gate. The engine
@@ -482,11 +482,12 @@ carrier admits one Power reward for closely spaced cycles and two after longer
 authored waits; neither the input flag nor a switch resets it. Power initially
 reads native zero without requiring an explicit start field.
 
-Native source `dash[parry=true]` supports Blackbird, Hathor and Haniel with the
-same explicit paid stamina and native Dodge admission as an unflagged input.
-It does not set `critical=true`. Ordinary Blackbird receives the existing20
-Malice grant; transformed Blackbird receives one30s Goner permission, consumed
-by the actual Skill. Hathor/Haniel use their existing following-Riposte transition.
+Native source `dash[parry=true]` supports Blackbird, Hathor, Haniel, Mint and Exe
+with the same explicit paid stamina and native Dodge admission as an unflagged
+input. Critical Dodge success uses the separate `critical=true` flag. Ordinary
+Blackbird gains 20 Malice. Transformed Blackbird receives one 30-second Goner
+permission, consumed by the actual Skill. Hathor and Haniel use their existing
+following-Riposte transitions. Exe gains 200 Rating points.
 
 Daffodil `swap[parry=true]` requires a distinct eligible entry with a live Phantom
 Step charge. It retains native Step or qualified Support selection, one charge
@@ -667,6 +668,8 @@ Adler exposes `.res.karma` (whole held stacks, cap 20). Skill spends Karma, whic
 Adler also exposes `.mods.blessing` and `.blessing.active` from his actual positive shield pool, including its living party carrier after a switch. Depletion, expiry or owner death returns zero immediately. Skill source inputs select the existing party-interception model. Edgar exposes `.res.keys` (whole Keys of Truth, default0, cap3), `.mods.finnegans_wake`, `.finnegans_wake.active` and `.out_of_combat.active`. His native full-kit model initializes from party membership, including an idle off-field A1 observer. Burst captures and clears keys at field spawn; one key gives11 ObjectLifetime seconds from spawn, not from cast admission. Explicit nonzero key starts and remaining action choices remain L4/L3 work.
 
 Baicang exposes `.res.words` (unexpired stored Words, default0, cap3 or4 with A3), `.mods.domain` (remaining ObjectLifetime seconds) and `.domain.active`. Activated pending Words no longer occupy the stored pool; individual15s expiries do not share a refreshed pool timer. An announced future domain reads inactive/zero until its native spawn; A0/A5 lifetimes are12/16s. Native build projection selects the existing Word, hitlag and cancellation models. Burst costs120 Ultimate energy; Skill's shared cooldown is14s. Word generation pays its actual nonlethal current-HP cost and notifies equipped HP-consumption consumers once, separately from incoming damage. Remaining owner action choices/start authoring stay in L3/L4.
+
+Exe exposes `.res.frames` and `.res.rating` as exact points, `.res.echoes` as the count of live Digital Echoes, `.mods.shader_compile` as remaining World seconds and `.shader_compile.active` as the current mode state. Use `exe attack[hold=50ms]` in a Normal's hold window for Network Penetration and `exe plunge[airtime=...,height_bonus%=...]` to author an airborne landing. The next Normal after `exe dash[critical=true]` can invoke Zero-Latency Response. A paid `exe dash[parry=true]` supplies the assumed Parry Attack success. Dotted Horizon equips through `weapon=fork_exe`. [Exe timing and resource model](mechanics/characters/exe/action-damage.md) · [Continuing Nova example](../examples/exe-nova-continuing.nte)
 
 Fadia exposes `.mods.lilith`, `.lilith.active` and `.out_of_combat.active`. The 5 s Lilith timer is frozen during her Ultimate cinematic. Expiry, fifth-stage commitment or field exit can end permission before committed hits finish. Native party projection selects her full-kit model for passive membership, Skill and Burst-only scripts.
 

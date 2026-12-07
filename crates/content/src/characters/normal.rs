@@ -94,6 +94,7 @@ impl RuntimeState {
             Self::Akane(s) => ordinary!(s),
             Self::Elyms(s) if s.entry_normal_ready => 0,
             Self::Elyms(s) => ordinary!(s),
+            Self::Exe(s) => ordinary!(s),
         };
         Ok(stage as u64 + 1)
     }

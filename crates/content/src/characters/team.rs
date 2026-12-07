@@ -67,7 +67,8 @@ pub(crate) fn modifiers(
     {
         return Ok(value);
     }
-    crate::registry::recipient_modifiers(ctx, value)
+    let value = crate::registry::recipient_modifiers(ctx, value)?;
+    super::exe::passives::ally_modifiers(ctx, value)
 }
 
 pub(crate) fn on_target_defeated(

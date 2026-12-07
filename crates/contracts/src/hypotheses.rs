@@ -947,6 +947,8 @@ pub enum HypothesisId {
     AdlerActionTimingV1 = 472,
     AureliaActionTimingV1 = 473,
     WeaponsDottedHorizonV1 = 474,
+    ExeCombatV1 = 475,
+    OwnerActionRoleCharacter1074QteV1 = 476,
 }
 
 struct Hypothesis {
@@ -954,7 +956,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 475] = [
+static HYPOTHESES: [Hypothesis; 477] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -2855,9 +2857,17 @@ static HYPOTHESES: [Hypothesis; 475] = [
         id: "weapons.dotted_horizon_v1",
         description: "Ethereal Bond adds wearer ATK and CRIT DMG. Each wearer Chaos skill hit with positive HP loss adds a stack after hit settlement. The wearer's summon-tagged damage receives the bonus. Each wearer has a ten-stack cap and a separate 20-World-second deadline refreshed at cap. The recipient scope follows the release tooltip. Same-time ordering, expiry clock, multiple copies and defeat behavior are bounded models.",
     },
+    Hypothesis {
+        id: "exe.combat_v1",
+        description: "Exe uses release montage markers and trigger actor configurations in the authored stationary-dummy model. Input, hit and spend ordering, unobserved follow-up and lifecycle rules, target selection and world clocks follow the documented Exe mechanics model.",
+    },
+    Hypothesis {
+        id: "owner.action_role.character_1074_qte_v1",
+        description: "Classify this exact frozen character action as QTE because its DT_CharacterAbilityConfig identity names the owner action as QTE while DT_CharacterAbilityEffectConfig has no row; this role is an owner-reviewed model hypothesis for this ability only.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 475] = [
+static PARSE_TABLE: [(&str, HypothesisId); 477] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -3474,6 +3484,7 @@ static PARSE_TABLE: [(&str, HypothesisId); 475] = [
         "energy.efficiency_carry_v1",
         HypothesisId::EnergyEfficiencyCarryV1,
     ),
+    ("exe.combat_v1", HypothesisId::ExeCombatV1),
     (
         "fadia.aoe_all_in_range_dummy_v1",
         HypothesisId::FadiaAoeAllInRangeDummyV1,
@@ -3982,6 +3993,10 @@ static PARSE_TABLE: [(&str, HypothesisId); 475] = [
     (
         "owner.action_role.character_1073_qte_v1",
         HypothesisId::OwnerActionRoleCharacter1073QteV1,
+    ),
+    (
+        "owner.action_role.character_1074_qte_v1",
+        HypothesisId::OwnerActionRoleCharacter1074QteV1,
     ),
     (
         "owner.action_role.character_1075_qte_v1",

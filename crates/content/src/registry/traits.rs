@@ -177,6 +177,7 @@ pub(crate) trait CharacterKit: Sync {
         _config: &GameActorConfig,
         _actor: &ActorRuntime,
         _now: u64,
+        _world: u64,
     ) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }

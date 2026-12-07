@@ -13,7 +13,8 @@ fn source_checkpoints_reconstruct_continuing_scheduler_rng_and_lexical_state() {
             while .hotori.time_stop.active {hotori attack[window=attack];}
             wait_until(period+40); }";
     let incoming = include_str!("../../../../../examples/incoming-shield-cycles.nte");
-    for (source, chunk) in [(mint, 13), (hotori, 3), (incoming, 3)] {
+    let exe = include_str!("../../../../../examples/exe-nova-continuing.nte");
+    for (source, chunk) in [(mint, 13), (hotori, 3), (incoming, 3), (exe, 20)] {
         let program =
             PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
         let full = program.run(42).unwrap();

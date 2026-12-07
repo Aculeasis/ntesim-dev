@@ -199,6 +199,14 @@
       "element": "Cosmos",
       "rarity": "S",
       "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    {
+      "slug": "exe",
+      "id": "character:1074",
+      "name": "Exe",
+      "element": "Chaos",
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
     }
   ],
   "weapons": {

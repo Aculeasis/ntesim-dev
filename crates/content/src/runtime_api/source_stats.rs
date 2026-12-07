@@ -92,6 +92,7 @@ impl CallbackContext<'_> {
             config,
             actor,
             self.state.current_time_us,
+            self.state.mode_clock.relative_us(),
         )?;
         let target_count = self
             .state

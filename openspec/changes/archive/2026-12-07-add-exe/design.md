@@ -1,0 +1,47 @@
+# Design
+
+## Context
+
+The [proposal](proposal.md) covers Exe's playable combat kit. Dotted Horizon already consumes the shared `State.Damage.Summon` packet tag and observes settled Chaos skill hits for its wearer. Nanally's Underboss provides an existing source-backed summon example. The DSL already authors dummy current and maximum HP, `boss`, control immunity and incoming actions. Baicang uses the shared remaining-HP finish path. [Dotted Horizon model](../../../../docs/mechanics/weapons/dotted-horizon/passive.md) · [DSL targets](../../../../docs/NTE_DSL.md#targets)
+
+## Goals / Non-Goals
+
+- Keep mechanics in the shared Rust engine. CLI and Studio use the same build, live-script admission and settlement, with WASM and Worker transport of ordinary catalog and report data.
+- Document which rules are sourced from the December 2 Global client, which ones use a bounded timing policy, and which unresolved dependencies prevent a complete result.
+- The simulation boundary is stationary authored dummies. A3's pull uses the existing control policy and resistance reduction. Screen travel, world interactions and city skills are outside this model.
+
+## Decisions
+
+### Bind catalog and actions to the released client
+
+Extend the character registry, progression and native packet data in `crates/data`. Bind talents, actions, actor state, lifecycle callbacks and live observations in `crates/content`. Use existing contract fields where they fit and extend the Rust contract, Worker and Studio consumers together for any new report value. Use the existing portrait and generated name and catalog pipeline. The released roster count comes from the current registry. Rust research enumeration and native and Worker catalog fixtures should agree on 26 identities and 14,950 combinations. Move the current count to the roster requirement so a future roster change needs one count update in the specs.
+
+Use the December 2 Global client as the source for exact progression, costs, packet rows and montage bindings. The released ability cost is 120 Energy. The reached Support event binds the larger QTE effect. Use exact fixed-unit resource accounting. The score-decay call cadence remains unresolved, so the model applies the recovered tier rates continuously on the World clock. [Implemented source bindings and limits](../../../../docs/mechanics/characters/exe/action-damage.md) · [Launch kit](https://nte-db.pages.dev/en/characters/1074/)
+
+### Use input-specific cancel windows
+
+Build an owner timing profile from the montage sections, notify conditions and reached callers. Follow Blackbird's action-state and input-gate pattern, and Elyms's handling of cinematic release. Index each edge by outgoing action or section, incoming input and owner state. Separate contact timing, next-normal buffering, held branch windows, skill and Ultimate cancels, jump/dodge/move cancels, switch locks, cinematic release and full recovery. Cover the five normal stages, plunge, held branch, riposte, Redirect, Ultimate and Support for their legal successors. A guide's N4-to-hold example is a lead for the branch binding. Check whether other normal stages also permit it and which follow-ups differ during Shader Compile. [Shared timing model](../../../../docs/mechanics/shared/action-timing.md#follow-up-inputs) · [Blackbird timing model](../../../../docs/mechanics/characters/blackbird/action-damage.md) · [Rotation and held branch example](https://gachafans.com/nte/guides/exe-build-and-teams)
+
+The sequential runner presses at the applicable gate after any cinematic release, with authored waits and input delays on the real combat clock. Admission reads current state at the press. A legal cancel invalidates only the outgoing work whose source requires cancellation. Hit deliveries already committed and independently launched Echoes retain their own lifecycle. For an unresolved early transition use the existing action-completion fallback and disclose it in the mechanics reference. One generic cancel offset or full recovery for every pair would misstate both the legal rotations and the DPS denominator.
+
+### Track resources and independent Echoes by owner
+
+Use the existing exact fraction type for Frame and Rating arithmetic and the scheduler's clocks for state transitions. Bind which event grants resources, when the multiplier is sampled, when a spend is committed, and how multi-hit and multi-target deliveries count. Keep Nova's general team reaction Rating gain and Extra Score's floor distinct so the same reaction is processed in source order. Finish the current hit settlement before its triggered resource or cooldown changes affect later deliveries. Use the existing incoming hit, successful Critical Dodge, Parry Attack and completed reaction paths, and bind decay and hit loss to their source clock and scope.
+
+Each accepted spawn increments Exe's own generation counter. That identity is stable across source execution and timestamped replay. The deployed Echo captures the initiating action and Basic Attack talent, reads live damage stats, attacks once after 0.3 seconds of autonomous time and expires after 1.5 seconds of object lifetime. Action cancellation can remove a pending spawn. Already deployed Echoes progress on their own clocks and stop on owner defeat. Apply A5 at an eligible expiry and reduce Redirect only after an Echo attack connects.
+
+### Keep damage classification, summon identity and finish settlement distinct
+
+Declare Summon DMG on Exe's sourced combat packets while retaining Basic, Redirect, Ultimate or Support attribution. Use separate source identity for a Digital Echo and for a confirmed allied deployed summon, because a Summon DMG tag cannot enforce Burst Overclock's per-summon cap or A4's Echo-specific bonus by itself. Verify likely ally sources such as Blackbird's birds, Haniel's Hootie, and Iroi's summons against release effect tags and instance lifecycles. Extend the existing shared tag or attribution only for sourced owners reached by the feature. Retain the Arc's current wearer, settlement and timer rules. Apply the existing Diabolos effects through the declared set and document the Type III console bonus as an authored CRIT Rate contribution of 8 percentage points per qualifying module. [Exe trait and console](https://www.prydwen.gg/neverness-to-everness/characters/exe)
+
+For Network Penetration, resolve the marked target and exact HP threshold through the existing dummy selection model. The release description gives below 15% for non-Boss dummies and below 5% for Boss dummies at six awakenings. Verify whether “lowest HP” compares absolute HP or HP percentage, the sample point for eligibility, Boss precedence when both types qualify, stable ties and the mark-to-finish sequence. Reuse the remaining-HP settlement path at the sourced gate, emit one finish, and extend the active Shader Compile deadline once for a successful execute. Preserve defeat hooks and the ordinary held attack when an execute is unavailable. An ordinary damage scalar would interact with crit and mitigation and can falsify the threshold. [Global kit transcription](https://nte-db.pages.dev/en/characters/1074/) · [Resonance description](https://www.icy-veins.com/neverness-to-everness/exe-profile-skills)
+
+### Verify the rotation that makes the kit matter
+
+The reference rotation uses Exe as the on-field main DPS, Blackbird for fast Cycle setup, and Haniel for Hootie. It follows Nova entry with Data Exfiltration, builds or retains Frames for Mesh Collision, and follows with Basic Attacks and available Redirect casts through Shader Compile. The script runs twice on one clock with one seeded critical stream. The separate A0 baseline builds Rating and Energy through attacks without Nova. [Continuing Nova script](../../../../examples/exe-nova-continuing.nte) · [Icy Veins team guide](https://www.icy-veins.com/neverness-to-everness/exe-teams) · [GachaFans rotation](https://gachafans.com/nte/guides/exe-build-and-teams)
+
+## Risks / Trade-offs
+
+- Release guides describe Echo coefficients but leave attack cadence and count open. Trace clone spawning, attack triggers, lifespan and cap ownership from the release assets. If an unresolved mandatory damage dependency lacks a defensible declared model, keep that reached run incomplete. [Published coefficient and cadence limits](https://ntemeta.com/characters/exe/)
+- Guides disagree on Ultimate cost (100 or 120), and a test-server guide differs from release guides on A5 shockwave scaling and the six-awakening Boss execute percentage. Resolve the release ability and effect bindings first. The released Omega rank curve gives an A2 value of 50%, so check that binding against the ambiguous wording that can read as an additional 50% on top of the SSS value. [Cost discrepancy](https://ntemeta.com/characters/exe/) · [Test-server guide](https://www.ntebuild.com/news/nte-exe-guide) · [Release guide](https://www.prydwen.gg/neverness-to-everness/characters/exe)
+- Burst Overclock's text describes a one-second reduction when the remaining cooldown is at least two seconds. Some guides describe a two-second floor instead. Test the exact two-second boundary against the selected source binding and document the resulting behavior. Verify resource credit per packet versus per cast or hit group, self and ally summon eligibility, and per-source versus per-owner caps before using multi-target receipts for damage comparisons.

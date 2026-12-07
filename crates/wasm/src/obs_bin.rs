@@ -387,6 +387,7 @@ fn encode_energy_source(source: GameEnergySource) -> u8 {
         GameEnergySource::RishiEclipse => 34,
         GameEnergySource::ReactionCharge => 35,
         GameEnergySource::HotoriTimepiece => 36,
+        GameEnergySource::ExeHit => 37,
     }
 }
 
@@ -428,6 +429,7 @@ fn decode_energy_source(tag: u8) -> Result<GameEnergySource, String> {
         34 => Ok(GameEnergySource::RishiEclipse),
         35 => Ok(GameEnergySource::ReactionCharge),
         36 => Ok(GameEnergySource::HotoriTimepiece),
+        37 => Ok(GameEnergySource::ExeHit),
         _ => Err(format!("invalid observation energy source tag: {tag}")),
     }
 }
@@ -536,7 +538,7 @@ mod tests {
     #[test]
     fn roundtrip_full_observations_preserves_variants_and_u128_bins() {
         assert!(decode_energy_source(1).is_err());
-        let all_sources = (0u8..=36)
+        let all_sources = (0u8..=37)
             .filter(|&tag| tag != 1)
             .map(|tag| {
                 let src = decode_energy_source(tag).expect("valid tag");

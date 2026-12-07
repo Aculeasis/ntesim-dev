@@ -106,6 +106,7 @@ pub(crate) fn resolve(character_id: &str, ability_id: &str) -> Option<OwnerActio
         ),
         ("character:1072", "GA_Radio072_QTE") => qte("owner.action_role.character_1072_qte_v1"),
         ("character:1073", "GA_Chiichan073_QTE") => qte("owner.action_role.character_1073_qte_v1"),
+        ("character:1074", "GA_Exe_QTE") => qte("owner.action_role.character_1074_qte_v1"),
         ("character:1075", "GA_Oneiroi_QTE") => qte("owner.action_role.character_1075_qte_v1"),
         ("character:1076", "GA_Shinku_QTE") => qte("owner.action_role.character_1076_qte_v1"),
         ("character:1090", "GA_Elyms_QTE") => qte("owner.action_role.character_1090_qte_v1"),
@@ -153,6 +154,7 @@ pub(crate) fn known_hypotheses() -> std::collections::BTreeMap<&'static str, &'s
         ("character:1075", "GA_Oneiroi_QTE"),
         ("character:1076", "GA_Shinku_QTE"),
         ("character:1090", "GA_Elyms_QTE"),
+        ("character:1074", "GA_Exe_QTE"),
     ];
     actions
         .into_iter()

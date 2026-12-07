@@ -11,6 +11,7 @@ pub(crate) mod cinematics;
 pub(crate) mod daffodil;
 pub(crate) mod edgar;
 pub(crate) mod elyms;
+pub(crate) mod exe;
 pub(crate) mod fadia;
 pub(crate) mod haniel;
 pub(crate) mod hathor;

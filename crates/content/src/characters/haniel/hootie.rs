@@ -9,6 +9,13 @@ pub(crate) const ENSEMBLE: &str = "GE_Player_Haniel_Skill2_Damage";
 pub(crate) const SYMPHONY: &str = "GE_Player_Haniel_Ultraskill2_Damage";
 pub(crate) const EXTRA: &str = "GE_Player_Haniel_UltraSkill_Extra_Damage";
 
+pub(crate) fn summon_instance(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
+    let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
+        return None;
+    };
+    state.hootie_incarnation
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Token {
     pub(crate) until: u64,
@@ -47,10 +54,20 @@ fn enqueue(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
 }
 
 fn is_direct(metadata: &ActionPacketMetadata) -> bool {
-    !matches!(
-        metadata.packet.damage_effect_id.as_str(),
-        ENSEMBLE | SYMPHONY | EXTRA
-    ) && metadata
+    let effect = metadata.packet.damage_effect_id.as_str();
+    if matches!(effect, ENSEMBLE | SYMPHONY | EXTRA) || crate::characters::exe::is_echo(effect) {
+        return false;
+    }
+    // Exe's authored attacks are also classified as Summon DMG.
+    if !effect.starts_with("GE_Player_Exe_")
+        && metadata
+            .packet
+            .semantic_tags
+            .contains(crate::characters::packet_semantics::SUMMON_DAMAGE_TAG)
+    {
+        return false;
+    }
+    metadata
         .packet
         .native_damage_source_category
         .as_deref()
@@ -148,6 +165,7 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
             if state.hootie_until_us == Some(until) {
                 state.hootie_until_us = None;
                 state.hootie_source = None;
+                state.hootie_incarnation = None;
                 state.hootie_atk_add = None;
                 state.harmony = 0;
                 state.harmony_ready_us = 0;

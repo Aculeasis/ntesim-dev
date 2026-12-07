@@ -30,6 +30,10 @@ pub(crate) fn binding(character: &str, ability: &str) -> Result<Release, String>
         "character:1042" => super::blackbird::CINEMATIC_RELEASE,
         "character:1071" => super::chaos::CINEMATIC_RELEASE,
         "character:1073" => super::chiz::CINEMATIC_RELEASE,
+        super::exe::ID => Release::Notify {
+            progress_us: super::exe::CINEMATIC_RELEASE,
+            montage: "Exe_UltralSkill",
+        },
         "character:1054" => super::daffodil::CINEMATIC_RELEASE,
         "character:1021" => super::edgar::CINEMATIC_RELEASE,
         "character:1090" if ability == "GA_Elyms_UltraSkillB" => Release::Notify {

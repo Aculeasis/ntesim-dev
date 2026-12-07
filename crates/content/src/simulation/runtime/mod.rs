@@ -200,6 +200,10 @@ mod devils_blood_tests;
 mod diabolos_tests;
 
 #[cfg(test)]
+#[path = "../tests/exe.rs"]
+mod exe_tests;
+
+#[cfg(test)]
 #[path = "../tests/stain_admission.rs"]
 mod stain_admission_tests;
 

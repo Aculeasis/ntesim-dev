@@ -31,6 +31,7 @@ pub(crate) fn assumptions(
         ],
         ("character:1025", Input::Dodge) => &[hathor::secondary::MODEL],
         ("character:1020", Input::Dodge) => &[haniel::clock::MODEL, haniel::secondary::MODEL],
+        (super::exe::ID, Input::Dodge) => &[super::exe::MODEL],
         ("character:1054", Input::Entry) => &[daffodil::phantom::MODEL],
         _ => return Err(format!("Unsupported parry action for {character}.")),
     };

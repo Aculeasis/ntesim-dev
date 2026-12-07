@@ -859,6 +859,7 @@ pub(crate) struct FinishHitContext<'a> {
     pub request: &'a GameScenarioRequest,
     pub state: &'a GameSimulatorState,
     pub parent_actor: usize,
+    pub parent_command: usize,
     pub target_index: usize,
     pub applied_hp_loss: u64,
     pub metadata: &'a crate::simulation::metadata::ActionPacketMetadata,

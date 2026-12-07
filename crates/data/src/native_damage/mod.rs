@@ -17,6 +17,7 @@ mod chiichan073;
 mod daffodill;
 mod edgar;
 mod elyms;
+mod exe;
 mod fadia;
 mod female046;
 mod haniel;
@@ -48,6 +49,7 @@ const PACKET_GROUPS: &[&[Packet]] = &[
     daffodill::PACKETS,
     edgar::PACKETS,
     elyms::PACKETS,
+    exe::PACKETS,
     fadia::PACKETS,
     female046::PACKETS,
     haniel::PACKETS,
@@ -80,6 +82,7 @@ fn cycle_milli(id: &str) -> Option<u64> {
         .or_else(|| daffodill::cycle_milli(id))
         .or_else(|| edgar::cycle_milli(id))
         .or_else(|| elyms::cycle_milli(id))
+        .or_else(|| exe::cycle_milli(id))
         .or_else(|| fadia::cycle_milli(id))
         .or_else(|| female046::cycle_milli(id))
         .or_else(|| haniel::cycle_milli(id))
@@ -340,6 +343,7 @@ mod tests {
                 || daffodill::cycle_milli(id).is_some()
                 || edgar::cycle_milli(id).is_some()
                 || elyms::cycle_milli(id).is_some()
+                || exe::cycle_milli(id).is_some()
                 || female046::cycle_milli(id).is_some()
                 || fadia::cycle_milli(id).is_some()
                 || haniel::cycle_milli(id).is_some()

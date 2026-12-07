@@ -91,6 +91,18 @@ impl Observation<'_> {
         let now = self.state.current_time_us;
         let result = match kind {
             "res" if field == "cycle" => number(actor.cycle.current()).map(Value::Number),
+            "res"
+                if field == "rating"
+                    && matches!(actor.character, crate::characters::RuntimeState::Exe(_)) =>
+            {
+                let score = actor.character.exe()?.rating(
+                    self.state.mode_clock.relative_us(),
+                    &self.request.actors[index],
+                )?;
+                ntesim_core::kernel::state::wide_fraction(score)
+                    .and_then(ExactNumber::from_rational)
+                    .map(Value::Number)
+            }
             "res" => actor
                 .character
                 .live_resource(field, now)

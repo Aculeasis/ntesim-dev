@@ -289,6 +289,22 @@ fn source_iroi_regression_lamb_ai_and_qte_use_skill_talent_and_single_moon() {
         })
         .collect();
     assert_eq!(qte.len(), 2); // 1 sheep QTE across 2 living dummies
+    for hit in gun1.iter().chain(&qte) {
+        let packet = &result.report.metadata_catalog[hit.metadata_id].packet;
+        assert!(packet.semantic_tags.contains("State.Damage.Summon"));
+        let Some(crate::simulation::metadata::NormalizedMetadataProvenance::Native { evidence_id }) =
+            packet.semantic_provenance
+        else {
+            panic!("a lamb summon tag needs native asset evidence");
+        };
+        let evidence = &result.report.evidence_catalog[evidence_id];
+        assert_eq!(evidence.row, hit.damage_effect_id);
+        assert!(
+            evidence
+                .pointer
+                .ends_with("/InheritableAssetTags/CombinedTags/1")
+        );
+    }
     assert_eq!(
         qte[0].scaling_rate,
         ntesim_core::formula::Ratio {

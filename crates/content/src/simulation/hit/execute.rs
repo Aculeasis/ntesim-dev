@@ -11,6 +11,7 @@ pub(super) fn after_hit(
         request: ctx.request,
         state: ctx.state,
         parent_actor: parent.identity.actor_index,
+        parent_command: parent.identity.command_index,
         target_index: target,
         applied_hp_loss: hp_loss,
         metadata: &parent.metadata,
@@ -89,7 +90,8 @@ pub(super) fn after_hit(
             energy_fanout: None,
             data: Some(GameEventPayload {
                 target_index: Some(target),
-                hp_after: Some(remaining),
+                hp_before: Some(remaining),
+                hp_after: Some(0),
                 ..Default::default()
             }),
         });

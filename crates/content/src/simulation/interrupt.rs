@@ -22,8 +22,11 @@ pub(super) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
             crate::registry::validate_interrupt(request, config)?;
         }
         if let Some(pressure) = event.armor_damage {
-            if config.character_id != "character:1036" {
-                return Err("armor pressure requires Zankou".into());
+            if !matches!(
+                config.character_id.as_str(),
+                "character:1036" | crate::characters::exe::ID
+            ) {
+                return Err("armor pressure requires Zankou or Exe".into());
             }
             super::ExactFraction::from_ratio(pressure)?;
         }
@@ -60,6 +63,7 @@ pub(super) fn settle(
         return Ok(receipt);
     }
     if let Some(pressure) = ctx.request.interrupt_events[event_index].armor_damage
+        && ctx.request.actors[actor_index].character_id == "character:1036"
         && !crate::characters::zankou::combat_passives::armor_pressure(ctx, actor_index, pressure)?
     {
         let actor = &ctx.state.actors[actor_index];

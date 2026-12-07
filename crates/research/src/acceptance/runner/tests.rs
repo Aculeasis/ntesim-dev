@@ -17,7 +17,8 @@ fn acceptance_runner_executes_screening_and_refinement_with_deliverables() {
     let (coverage, conditions, variants_csv) = load_test_fixtures();
 
     let mut req = default_acceptance_request();
-    req.max_compositions_to_evaluate = Some(8);
+    // Include the first Fadia lineup after adding Exe to the released roster.
+    req.max_compositions_to_evaluate = Some(9);
     req.top_candidates_per_scenario = 4;
     req.finalist_seeds = vec![101, 102];
     req.worker_config.max_workers = 2;
@@ -37,8 +38,8 @@ fn acceptance_runner_executes_screening_and_refinement_with_deliverables() {
     assert_eq!(report.status, "INCOMPLETE");
     assert!(!report.game_dps_computed);
     assert!(!report.acceptance_ready);
-    assert_eq!(report.compositions_enumerated, 12650);
-    assert_eq!(report.compositions_processed, 8);
+    assert_eq!(report.compositions_enumerated, 14950);
+    assert_eq!(report.compositions_processed, 9);
     assert!(report.compositions_screened > 0);
     assert!(report.compositions_screened <= report.compositions_processed);
     assert_eq!(
@@ -84,7 +85,7 @@ fn acceptance_runner_executes_screening_and_refinement_with_deliverables() {
     assert!(report.deliverables.is_some());
     assert_eq!(
         report.deliverables.as_ref().unwrap().total_compositions,
-        12650
+        14950
     );
     assert_eq!(report.deliverables.as_ref().unwrap().total_variants, 7);
     assert_eq!(report.deliverables.as_ref().unwrap().total_archetypes, 5);

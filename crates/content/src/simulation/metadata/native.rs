@@ -258,8 +258,16 @@ pub(crate) fn resolve_packet_metadata_tracked(
             ));
         }
     };
-    let (semantic_tags, semantic_provenance) =
-        owner_packet_semantics_tracked(&native.effect_id, accepted_assumptions)?;
+    let (semantic_tags, semantic_provenance) = if let Some(evidence) =
+        ntesim_data::native_action_metadata::damage_summon_tag_evidence(native)?
+    {
+        (
+            BTreeSet::from([crate::characters::packet_semantics::SUMMON_DAMAGE_TAG.into()]),
+            Some(MetadataProvenance::Native { evidence }),
+        )
+    } else {
+        owner_packet_semantics_tracked(&native.effect_id, accepted_assumptions)?
+    };
     Ok(PacketMetadata {
         damage_effect_id: native.effect_id.clone(),
         native_ga_name: native.ga_name.clone(),

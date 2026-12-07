@@ -6,6 +6,11 @@ use num_rational::BigRational;
 impl crate::simulation::state::GameSimulatorState {
     pub(crate) fn live_owner_modifier_us(&self, index: usize, name: &str) -> Result<u64, String> {
         let actor = &self.actors[index];
+        if let RuntimeState::Exe(state) = &actor.character
+            && name == "shader_compile"
+        {
+            return Ok(state.shader_remaining(self.mode_clock.relative_us()));
+        }
         if actor.hp == 0
             && matches!(actor.character, RuntimeState::Zankou(_))
             && matches!(name, "hunt" | "delusion")
@@ -68,6 +73,7 @@ impl crate::simulation::state::GameSimulatorState {
         let actor = &self.actors[index];
         if actor.character.managed_modifier(name).is_some()
             || matches!(actor.character, RuntimeState::Linko(_)) && name == "oversync"
+            || matches!(actor.character, RuntimeState::Exe(_)) && name == "shader_compile"
         {
             return Ok(self.live_owner_modifier_us(index, name)? > 0);
         }
@@ -128,6 +134,10 @@ impl RuntimeState {
 
     pub(crate) fn live_resource(&self, name: &str, now: u64) -> Result<BigRational, String> {
         match self {
+            Self::Exe(state) if name == "frames" => wide_fraction(state.frames()?),
+            Self::Exe(state) if name == "echoes" => wide_fraction(
+                crate::simulation::ExactFraction::new(state.echo_count() as u128, 1)?,
+            ),
             Self::Linko(state) if name == "modulation" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.modulation), 1)?,
             ),

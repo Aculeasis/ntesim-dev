@@ -43,6 +43,14 @@ pub(crate) fn is_coordinated_packet(packet: &str) -> bool {
         || packet == super::riposte::CAT_PACKET
 }
 
+pub(crate) fn active_summon_instance(
+    actor: &crate::simulation::state::ActorRuntime,
+    effect: &str,
+) -> Option<u64> {
+    let state = actor.character.nanally().ok()?;
+    is_coordinated_packet(effect).then_some(state.underboss_generation)
+}
+
 pub(crate) fn is_melee_child(packet: &str) -> bool {
     is_normal_packet(packet) || is_heavy_packet(packet) || packet == super::plunge::CAT_PACKET
 }

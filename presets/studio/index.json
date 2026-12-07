@@ -122,6 +122,12 @@
       "selectable": true
     },
     {
+      "id": "exe-nova",
+      "label": "Exe · Nova / Blackbird / Sakiri / Linko",
+      "file": "exe-nova.nte",
+      "selectable": true
+    },
+    {
       "id": "blackbird-stain",
       "label": "Blackbird · Stain / Chaos",
       "file": "blackbird-stain.nte",

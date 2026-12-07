@@ -33,6 +33,7 @@ pub enum GameEnergySource {
     ShinkuHit,
     AkaneHit,
     ElymsHit,
+    ExeHit,
     ZeroA2,
     NanallyA1,
     SakiriA5,

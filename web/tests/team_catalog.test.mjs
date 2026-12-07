@@ -62,7 +62,7 @@ assert.ok(
   engine.inspectScript(control.source).party.actors.every((a) => a.purchased_qte_level === 8),
 );
 const curated = presets.scripts.filter((s) => s.selectable);
-assert.equal(curated.length, 24);
+assert.equal(curated.length, 25);
 assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
 const rosters = new Set();
 const standard = new Set(['baicang', 'daffodil', 'jiuyuan', 'sakiri', 'fadia', 'hathor']);
@@ -158,6 +158,7 @@ const names = (id) =>
 assert.deepEqual(names('nanally-blossom'), ['hotori', 'jiuyuan', 'nanally', 'zero']);
 assert.deepEqual(names('zankou-insight'), ['daffodil', 'iroi', 'sakiri', 'zankou']);
 assert.deepEqual(names('shinku-elyms'), ['akane', 'elyms', 'iroi', 'shinku']);
+assert.deepEqual(names('exe-nova'), ['blackbird', 'exe', 'linko', 'sakiri']);
 assert.deepEqual(names('shinku-standard-charge'), ['hathor', 'jiuyuan', 'shinku', 'zero']);
 assert.deepEqual(names('akane-stain'), ['akane', 'blackbird', 'elyms', 'linko']);
 const source =

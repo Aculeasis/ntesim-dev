@@ -3,10 +3,13 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { nativeSourceFixtures } from './native_source_fixtures.mjs';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
 import { installFetchFixture, wasmBytes as bytes } from './wasm_loading_fixture.mjs';
 import { validateObservations } from '../src/domain/reports/validation.ts';
+import { parseLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
 import { runNativeSuite } from './native-suite.mjs';
 
 const expected = (await NtesimWasm.create(bytes)).version();
@@ -126,6 +129,59 @@ try {
   assert.deepEqual(
     await request({ id: 112, type: 'SIMULATE_GAME', payload: supportRequest }),
     supportReport,
+  );
+  const exePath = new URL('../../examples/exe-nova-continuing.nte', import.meta.url);
+  const exeSource = readFileSync(exePath, 'utf8');
+  const exeWorker = await request({
+    id: 113,
+    type: 'INVOKE',
+    payload: { action: 'run_script', payload: { source: exeSource } },
+  });
+  assert.equal(exeWorker.status, 'ok');
+  assert.deepEqual(exeWorker, direct.invoke('run_script', { source: exeSource }));
+  assert.equal(exeWorker.data.execution.report.execution_completed, true);
+  const exeCli = fileURLToPath(
+    new URL(
+      process.platform === 'win32' ? '../../target/debug/ntesim.exe' : '../../target/debug/ntesim',
+      import.meta.url,
+    ),
+  );
+  const exeNative = spawnSync(exeCli, ['run-script', fileURLToPath(exePath)], {
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  assert.ifError(exeNative.error);
+  assert.equal(exeNative.status, 0, exeNative.stderr);
+  assert.deepEqual(exeWorker.data, parseLosslessJson(exeNative.stdout));
+  const lambSource = `options duration=12 crit=fixed;
+    iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+    zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    target hp=100000000 def=0 resist%=0; active iroi;
+    iroi skill[hold=400ms]; wait(11);`;
+  const lambWorker = await request({
+    id: 114,
+    type: 'INVOKE',
+    payload: { action: 'run_script', payload: { source: lambSource } },
+  });
+  assert.equal(lambWorker.status, 'ok');
+  const { request: lambRequest, report: lambReport } = lambWorker.data.execution;
+  assert.equal(lambReport.execution_completed, true);
+  validateObservations(lambRequest, lambReport);
+  const lambMetadata = lambReport.metadata_catalog.findIndex(
+    ({ packet }) => packet.damage_effect_id === 'GE_Player_Oneiroi_GunAI_Skill1_Damage',
+  );
+  const lambPacket = lambReport.metadata_catalog[lambMetadata].packet;
+  assert.ok(lambPacket.semantic_tags.includes('State.Damage.Summon'));
+  assert.equal(lambPacket.semantic_provenance.kind, 'native');
+  const otherLambPacket = lambReport.metadata_catalog.find(
+    ({ packet }) => packet.damage_effect_id === 'GE_Player_Oneiroi_GunAI_Skill2_Damage',
+  ).packet;
+  const wrongEvidence = structuredClone(lambReport);
+  wrongEvidence.metadata_catalog[lambMetadata].packet.semantic_provenance =
+    otherLambPacket.semantic_provenance;
+  assert.throws(
+    () => validateObservations(lambRequest, wrongEvidence),
+    /Native packet semantic evidence names a different effect/,
   );
   for (const [index, fixture] of nativeSourceFixtures.entries()) {
     const liveSource = readFileSync(

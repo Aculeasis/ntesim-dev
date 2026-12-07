@@ -11,6 +11,11 @@ pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdCoor
 pub(crate) const ABILITY: &str = "GA_BlackBird_Skill";
 pub(crate) const PACKET: &str = "GE_Player_BlackBird_SkillAssist_Damage";
 
+pub(crate) fn summon_instance(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
+    let bird = &actor.character.blackbird().ok()?.bird;
+    bird.command.map(|_| bird.generation)
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Controller {
     generation: u64,

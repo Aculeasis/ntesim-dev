@@ -10,7 +10,7 @@ pub(crate) const ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::CharacterAdlerSkillDotPacketSemanticsV1;
 pub(crate) const DOT_DAMAGE_TAG: &str = "State.Damage.Dot";
 pub(crate) const FOLLOW_UP_DAMAGE_TAG: &str = "State.Damage.Followup";
-pub(crate) const SUMMON_DAMAGE_TAG: &str = "State.Damage.Summon";
+pub(crate) use ntesim_data::native_action_metadata::SUMMON_DAMAGE_TAG;
 /// Content-owned target-status label; it is not asserted to be the native
 /// GameplayTag name because the frozen tables do not expose that binding.
 pub(crate) const SCORCH_STATUS_TAG: &str = "ntesim.status.scorch";
@@ -22,6 +22,28 @@ pub(crate) struct PacketSemantics {
 }
 
 pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
+    if effect_id.starts_with("GE_Player_Exe_")
+        && ntesim_data::native_damage::cycle_add(
+            ntesim_data::skill_levels::frozen::tables(),
+            effect_id,
+        )
+        .is_ok_and(|value| value.is_some())
+    {
+        return Some(PacketSemantics {
+            tags: &[SUMMON_DAMAGE_TAG],
+            hypothesis_id: super::exe::MODEL,
+        });
+    }
+    let summon_model = match effect_id {
+        super::blackbird::bird::PACKET => Some(super::blackbird::bird::MODEL),
+        _ => None,
+    };
+    if let Some(hypothesis_id) = summon_model {
+        return Some(PacketSemantics {
+            tags: &[SUMMON_DAMAGE_TAG],
+            hypothesis_id,
+        });
+    }
     let (tags, hypothesis_id) = match effect_id {
         "GE_Player_Zankou_Skill3_Damage"
         | "GE_Player_Zankou_Skill3_1_Damage"
@@ -118,9 +140,11 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
             ][..],
             crate::characters::jiuyuan::pact::HYPOTHESIS_ID,
         ),
-        crate::characters::haniel::hootie::ENSEMBLE
-        | crate::characters::haniel::hootie::SYMPHONY
-        | crate::characters::haniel::hootie::EXTRA => (
+        crate::characters::haniel::hootie::ENSEMBLE => (
+            &["State.Damage", FOLLOW_UP_DAMAGE_TAG, SUMMON_DAMAGE_TAG][..],
+            crate::characters::haniel::hootie::HYPOTHESIS,
+        ),
+        crate::characters::haniel::hootie::SYMPHONY | crate::characters::haniel::hootie::EXTRA => (
             &["State.Damage", FOLLOW_UP_DAMAGE_TAG][..],
             crate::characters::haniel::hootie::HYPOTHESIS,
         ),

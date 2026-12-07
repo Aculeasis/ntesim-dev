@@ -35,6 +35,7 @@ pub(crate) fn validate(character: &str, input: PlayerInput) -> Result<(), String
                 | "character:1075"
                 | "character:1072"
                 | "character:1090"
+                | "character:1074"
         ) {
             Ok(())
         } else {

@@ -67,6 +67,7 @@ mod tests {
         for (category, name, id) in [
             ("character", "akane", "character:1057"),
             ("character", "elyms", "character:1090"),
+            ("character", "exe", "character:1074"),
             ("character", "shinku", "character:1076"),
             ("weapon", "fork_door", "weapon:fork_door"),
             ("cartridge", "streetboxer", "set:Suit5"),

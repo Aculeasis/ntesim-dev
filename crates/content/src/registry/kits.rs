@@ -421,6 +421,223 @@ impl CharacterKit for ElymsKit {
     }
 }
 
+pub(super) struct ExeKit;
+impl CharacterKit for ExeKit {
+    fn primary_packet(&self, ability: &str) -> Option<&'static str> {
+        crate::characters::exe::primary_packet(ability)
+    }
+
+    fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
+        Some(&crate::characters::exe::SUPPORT)
+    }
+
+    fn initialize(
+        &self,
+        request: &GameScenarioRequest,
+        config: &GameActorConfig,
+        actor: &mut ActorRuntime,
+    ) -> Result<(), String> {
+        use crate::characters::exe;
+        if request.model_assumptions.contains_key(exe::MODEL.as_str())
+            && config.awakening.has_resonance_3()
+        {
+            let multiplier = ExactFraction::from_ratio(actor.charge_multiplier)?
+                .add(ExactFraction::new(1, 4)?)?;
+            actor.charge_multiplier = crate::formula::Ratio {
+                numerator: u64::try_from(multiplier.numerator)
+                    .map_err(|_| "Exe Charge Efficiency numerator overflow")?,
+                denominator: u64::try_from(multiplier.denominator)
+                    .map_err(|_| "Exe Charge Efficiency denominator overflow")?,
+            };
+        }
+        Ok(())
+    }
+
+    fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
+        crate::characters::exe::combat::on_cast(ctx)
+    }
+
+    fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
+        crate::characters::exe::passives::on_hit(ctx)
+    }
+
+    fn normal_action_override(
+        &self,
+        actor: &ActorRuntime,
+    ) -> Option<crate::runtime_api::NormalActionOverride> {
+        crate::characters::exe::combat::riposte(actor)
+    }
+
+    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
+        let model = crate::characters::exe::MODEL;
+        request
+            .model_assumptions
+            .contains_key(model.as_str())
+            .then_some(model)
+    }
+
+    fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
+        let state = ctx.actor.character.exe_mut()?;
+        state.riposte_ready = true;
+        state.update_rating(ctx.world_time_us, ctx.config, 100);
+        Ok(())
+    }
+
+    fn validate_player_input(
+        &self,
+        request: &GameScenarioRequest,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<Option<crate::HypothesisId>, String> {
+        use crate::simulation::PlayerInput;
+        if input == PlayerInput::Dash && request.combat_stamina.is_none() {
+            return Err("Exe Dodge requires explicit combat stamina".into());
+        }
+        Ok(matches!(input, PlayerInput::Jump | PlayerInput::Dash)
+            .then_some(crate::characters::exe::MODEL))
+    }
+
+    fn validate_plunge(
+        &self,
+        ctx: &crate::runtime_api::PlungeInputContext<'_>,
+    ) -> Result<(), String> {
+        crate::characters::exe::combat::validate_plunge(ctx)
+    }
+
+    fn recovery_lock_override(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        now: u64,
+    ) -> Option<(u64, crate::HypothesisId)> {
+        crate::characters::exe::timing::gate(actor, ability, now)
+    }
+
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        actor: usize,
+    ) -> Result<(), String> {
+        crate::characters::exe::combat::halt(
+            &mut ctx.state.actors[actor],
+            actor,
+            ctx.queue,
+            ctx.state.current_time_us,
+        )
+    }
+
+    fn observes_vitals(&self, request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        request
+            .model_assumptions
+            .contains_key(crate::characters::exe::MODEL.as_str())
+    }
+
+    fn on_vitals_changed(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+        changes: &[crate::simulation::vitals::HpChange],
+        trigger: crate::simulation::GameCausalTrigger,
+    ) -> Result<(), String> {
+        if matches!(
+            trigger,
+            crate::simulation::GameCausalTrigger::IncomingDamage { .. }
+        ) && changes
+            .iter()
+            .any(|change| change.actor_index == owner && !change.combat_losses.is_empty())
+            && ctx.state.actors[owner].hp > 0
+        {
+            ctx.state.actors[owner]
+                .character
+                .exe_mut()?
+                .lower_rating_after_incoming_hit(
+                    ctx.state.mode_clock.relative_us(),
+                    &ctx.request.actors[owner],
+                );
+        }
+        Ok(())
+    }
+
+    fn source_atk_percent(
+        &self,
+        _request: &GameScenarioRequest,
+        config: &GameActorConfig,
+        actor: &ActorRuntime,
+        _now: u64,
+        world: u64,
+    ) -> Result<ExactFraction, String> {
+        crate::characters::exe::atk_percent(actor, config, world)
+    }
+
+    fn damage_bonus(
+        &self,
+        ctx: &DamageContext<'_>,
+        bonus: HitModifiers,
+    ) -> Result<HitModifiers, String> {
+        crate::characters::exe::passives::damage_bonus(ctx, bonus)
+    }
+
+    fn observe_party_hit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+        hit_index: usize,
+        hits: &[crate::simulation::GameHitReceipt],
+    ) -> Result<(), String> {
+        crate::characters::exe::passives::observe_ally_hit(ctx, owner, &hits[hit_index])
+    }
+
+    fn packet_cycle_grant(
+        &self,
+        _request: &GameScenarioRequest,
+        effect: &str,
+        _group: Option<&str>,
+    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
+        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+            .map(|raw| {
+                Ok(crate::runtime_api::PacketCycleGrant {
+                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
+                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
+                })
+            })
+            .transpose()
+    }
+
+    fn finishing_damage(
+        &self,
+        ctx: &crate::runtime_api::FinishHitContext<'_>,
+        owner: usize,
+    ) -> Result<Option<crate::runtime_api::FinishDamage>, String> {
+        crate::characters::exe::passives::finish(ctx, owner)
+    }
+
+    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
+        crate::runtime_api::record_hypothesis_id(
+            request,
+            &mut Default::default(),
+            crate::characters::exe::MODEL,
+        )
+    }
+
+    fn interrupt(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        actor_index: usize,
+        event_index: usize,
+    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
+        crate::characters::exe::combat::interrupt(ctx, actor_index, event_index)
+    }
+
+    fn on_finish(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+        _target: usize,
+    ) -> Result<(), String> {
+        crate::characters::exe::events::extend_shader(ctx, owner)
+    }
+}
+
 pub(super) struct AureliaKit;
 impl CharacterKit for AureliaKit {
     fn recovery_lock_override(
@@ -665,6 +882,7 @@ impl CharacterKit for BaicangKit {
         config: &GameActorConfig,
         actor: &ActorRuntime,
         now: u64,
+        _world: u64,
     ) -> Result<ExactFraction, String> {
         crate::characters::baicang::awakenings::source_atk_percent(
             config,
@@ -2484,6 +2702,7 @@ impl CharacterKit for HathorKit {
         _config: &GameActorConfig,
         actor: &ActorRuntime,
         now: u64,
+        _world: u64,
     ) -> Result<ExactFraction, String> {
         crate::characters::hathor::burst::atk_percent(actor, now)
     }

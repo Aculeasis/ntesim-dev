@@ -23,6 +23,42 @@ pub(crate) enum LambType {
     Trumpet,
 }
 
+fn lamb_packet_type(effect: &str) -> Option<LambType> {
+    let row = effect.strip_prefix("GE_Player_Oneiroi_")?;
+    let (name, action) = row.split_once('_')?;
+    if !matches!(
+        action,
+        "Skill1_Damage" | "Skill2_Damage" | "QTE_Guang_Damage" | "QTE_Zhou_Damage"
+    ) {
+        return None;
+    }
+    Some(match name {
+        "GunAI" => LambType::Gun,
+        "SyringeAI" => LambType::Syringe,
+        "TrumpetAI" => LambType::Trumpet,
+        _ => return None,
+    })
+}
+
+pub(crate) fn summon_instance(
+    actor: &crate::simulation::state::ActorRuntime,
+    effect: &str,
+) -> Option<u64> {
+    let lamb = lamb_packet_type(effect)?;
+    let state = actor.character.iroi().ok()?;
+    let (source, _) = state
+        .regressed_allies
+        .iter()
+        .find(|&(_, kind)| *kind == lamb)?;
+    let trigger = state.regressed_triggers.get(source)?;
+    let generation = match trigger {
+        GameCausalTrigger::Action { command_index } => *command_index,
+        GameCausalTrigger::IncomingDamage { event_index } => *event_index,
+        _ => *source,
+    };
+    Some((generation as u64) * 4 + (*source as u64))
+}
+
 pub(crate) fn lamb_type_for_slot(other_ally_index: usize) -> LambType {
     match other_ally_index % 3 {
         0 => LambType::Gun,

@@ -1,0 +1,30 @@
+# Blackbird supplies Nova, while her birds and Haniel's Hootie can hit off field.
+options iteration=1 duration=100 seed=42 crit=random;
+blackbird char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;
+haniel char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=120;
+exe char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=120;
+exe add weapon=fork_exe lvl=80/80 refine=1;
+exe add cartridge=diabolos count=4;
+exe add stats cr%=0.24;
+target hp=1000000000 def=1080 resist%=0.2 original_atk=1000;
+active haniel;
+
+repeat 2 {
+    if .haniel.skill.ready { haniel skill; }
+    blackbird swap;
+    wait(.blackbird.skill.cd);
+    blackbird skill;
+    wait(.exe.skill.cd);
+    exe swap;
+    exe skill;
+    while .exe.burst.ready == 0 {
+        repeat 5 { exe attack; }
+        if .exe.skill.ready { exe skill; }
+    }
+    exe burst;
+    repeat 5 {
+        repeat 5 { exe attack; }
+        if .exe.skill.ready { exe skill; }
+    }
+    haniel swap;
+}

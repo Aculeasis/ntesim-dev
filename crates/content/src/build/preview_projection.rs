@@ -161,6 +161,17 @@ pub fn project_preview_action(
     let array_index: u32 = array_index
         .try_into()
         .map_err(|_| "native damage coordinate exceeds u32")?;
+    let exe_assumptions = if character_id == crate::characters::exe::ID {
+        crate::characters::exe::source_assumptions()
+    } else {
+        BTreeMap::new()
+    };
+    let mut accepted = model_assumptions.clone();
+    for (id, description) in &exe_assumptions {
+        accepted
+            .entry(id.clone())
+            .or_insert_with(|| description.clone());
+    }
     let packet_projection = super::actions::project_native_packet_coefficient(
         tables,
         &super::actions::PacketCoefficientRequest {
@@ -170,7 +181,7 @@ pub fn project_preview_action(
             damage_effect_id,
             array_index,
             research_metadata: None,
-            model_assumptions,
+            model_assumptions: &accepted,
         },
     )?;
     let report = &packet_projection["native_damage_report"];
@@ -195,7 +206,7 @@ pub fn project_preview_action(
                 (crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.as_str(), crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.description()),
             ])
         } else {
-            BTreeMap::new()
+            exe_assumptions.iter().map(|(id, description)| (id.as_str(), description.as_str())).collect()
         },
         "array_index": packet_projection["array_index"],
         "purchased_skill_level": purchased_skill_level,
@@ -280,7 +291,7 @@ mod tests {
             }
         }
 
-        assert_eq!(projected, 24);
+        assert_eq!(projected, 25);
         assert_eq!(unsupported, BTreeSet::from(["fadia"]));
     }
 

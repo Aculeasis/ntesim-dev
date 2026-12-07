@@ -41,6 +41,7 @@ python tools/openspec.py validate --all --strict --no-interactive --concurrency 
 | Independent calibration and arithmetic checks | [calibration](specs/calibration/spec.md) |
 | Akane behavior | [characters/akane](specs/characters/akane/spec.md) |
 | Elyms behavior | [characters/elyms](specs/characters/elyms/spec.md) |
+| Exe behavior | [characters/exe](specs/characters/exe/spec.md) |
 | Lacrimosa behavior | [characters/lacrimosa](specs/characters/lacrimosa/spec.md) |
 | Linko behavior | [characters/linko](specs/characters/linko/spec.md) |
 | Nanally behavior | [characters/nanally](specs/characters/nanally/spec.md) |

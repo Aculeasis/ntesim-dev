@@ -16,6 +16,7 @@ use ntesim_core::buffs::dispatch::{
 };
 use ntesim_core::combat::exact::{ExactFraction, defense_factor, resistance_factor};
 use ntesim_core::combat::{DamageKind, NegativeResistanceModel};
+use ntesim_data::reaction_values::ReactionResult;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatEsperCycleReactionsV1;
@@ -759,7 +760,7 @@ pub(super) fn admit_on_switch(
     }
     ctx.state.execution_model_assumptions.extend(assumptions);
     let now_us = ctx.state.current_time_us;
-    ctx.state.reactions.record_reaction(result.into());
+    record_esper_cycle(ctx, result)?;
     match result {
         ntesim_data::reaction_values::ReactionResult::Blossom => {
             create_blossom(ctx, now_us, snapshot)
@@ -847,7 +848,7 @@ fn direct_anima_reaction(
     };
     ctx.state.execution_model_assumptions.extend(assumptions);
     let now_us = ctx.state.current_time_us;
-    ctx.state.reactions.record_reaction(result.into());
+    record_esper_cycle(ctx, result)?;
     match result {
         ntesim_data::reaction_values::ReactionResult::Blossom => {
             create_blossom(ctx, now_us, snapshot)
@@ -855,6 +856,20 @@ fn direct_anima_reaction(
         ntesim_data::reaction_values::ReactionResult::Hexed => hexed::apply(ctx, snapshot),
         _ => Ok(()),
     }
+}
+
+fn record_esper_cycle(ctx: &mut EventContext<'_>, result: ReactionResult) -> Result<(), String> {
+    ctx.state.reactions.record_reaction(result.into());
+    crate::characters::exe::passives::reaction(
+        &mut crate::runtime_api::CallbackContext {
+            state: ctx.state,
+            request: ctx.request,
+            queue: ctx.queue,
+            sequence: ctx.sequence,
+            trace: ctx.trace,
+        },
+        &result,
+    )
 }
 
 pub(super) fn apply_status(

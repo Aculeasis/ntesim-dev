@@ -167,6 +167,22 @@ pub const TITLES: &[AbilityTitle] = &[
         title: "Do You Get Deja Vu",
     },
     AbilityTitle {
+        ability_id: "GA_Exe_Melee",
+        title: "Brute-Force Hacking",
+    },
+    AbilityTitle {
+        ability_id: "GA_Exe_QTE",
+        title: "Remote Control",
+    },
+    AbilityTitle {
+        ability_id: "GA_Exe_Skill",
+        title: "Data Exfiltration",
+    },
+    AbilityTitle {
+        ability_id: "GA_Exe_UltraSkill",
+        title: "Mesh Collision",
+    },
+    AbilityTitle {
         ability_id: "GA_Fadia_Melee",
         title: "Wordless Rejection",
     },
@@ -440,7 +456,7 @@ mod tests {
             .map(|row| row.ability_id)
             .collect::<BTreeSet<_>>();
         assert_eq!(ids.len(), TITLES.len());
-        assert_eq!(ids.len(), 104);
+        assert_eq!(ids.len(), 108);
         assert!(
             TITLES
                 .iter()

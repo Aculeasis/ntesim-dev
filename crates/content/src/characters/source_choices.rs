@@ -145,6 +145,7 @@ pub(crate) fn assumptions(character: &str, action: &str, held: bool) -> BTreeMap
         ("character:1090", "attack", true) => {
             &[super::elyms::clock::MODEL, super::elyms::secondary::MODEL]
         }
+        (super::exe::ID, _, _) => &[super::exe::MODEL],
         _ => &[],
     };
     models

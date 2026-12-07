@@ -298,6 +298,19 @@ pub(crate) const ORDINARY_HIT_ENERGY_OWNERS: &[OrdinaryHitEnergyOwner] = &[
         source: GameEnergySource::ElymsHit,
         event_kind: "elyms_ordinary_hit_energy_grant",
     },
+    OrdinaryHitEnergyOwner {
+        character_id: "character:1074",
+        display_name: "Exe",
+        abilities: &[
+            "GA_Exe_Melee",
+            "GA_Exe_Skill",
+            "GA_Exe_UltraSkill",
+            "GA_Exe_QTE",
+        ],
+        hypothesis_id: HypothesisId::ExeCombatV1,
+        source: GameEnergySource::ExeHit,
+        event_kind: "exe_ordinary_hit_energy_grant",
+    },
 ];
 
 pub(crate) const AKANE_HIT_ENERGY_HYPOTHESIS_ID: HypothesisId =

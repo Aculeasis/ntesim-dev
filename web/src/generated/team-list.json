@@ -4,8 +4,8 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "7d29ce5e950e2f6eb0f609b11146d54ffc292199dced95201216e5c713fb442f",
-  "wasm_sha256": "059e83e6bdc0fddda51befb25ac827dfc27e332b455d4a2853459f63e5ba702f",
+  "engine_source_sha256": "7550dd7607a65f8a1006f27e43b8bd137414dc43e4a368db3daca178bfda0915",
+  "wasm_sha256": "716d0a829ac1645c19bafd3028e331e0dec954a18b2ff83f92766e0f33475b71",
   "generator_sha256": "0155ddd03eb961fb16c7cd1900f146699b7c2cf47fa1aaa76fd5b3c3ca183163",
   "entries": [
     {
@@ -1093,6 +1093,83 @@
           "level": 80,
           "weapon": { "id": "weapon:fork_bitgame", "level": 80, "max_level": 80, "refinement": 1 },
           "set": { "count": 4, "id": "set:Suit8" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "start_fons": 250000,
+        "stop": "time",
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": false,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "exe-nova",
+      "label": "Exe · Nova / Blackbird / Sakiri / Linko",
+      "dps": { "status": "ready", "mean": 55365.739425000036 },
+      "quality": "bounded_hypothesis",
+      "source_sha256": "11bef2f928ba9903d6c7e7a4ccdf33814bd352bb9c64434c3fba49f8528b756c",
+      "actors": [
+        {
+          "character_id": "character:1074",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_exe", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit1" }
+        },
+        {
+          "character_id": "character:1042",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_twinbirds",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit3" }
+        },
+        {
+          "character_id": "character:1003",
+          "awakening": [4],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_mofeikesi",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit11" }
+        },
+        {
+          "character_id": "character:1072",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_moon", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit2" }
         }
       ],
       "options": {

@@ -41,6 +41,20 @@ pub(crate) fn resolve(
     ability_id: &str,
     damage_effect_id: &str,
 ) -> Option<OwnerChildPacketBinding> {
+    if character_id == super::exe::ID {
+        let packet_ga_name = match (ability_id, damage_effect_id) {
+            (super::exe::MELEE, super::exe::RIPOSTE) => "GA_Exe_PerfectEvade",
+            (
+                super::exe::SKILL | super::exe::BURST | super::exe::SUPPORT_ABILITY,
+                super::exe::ECHO | super::exe::SHOCKWAVE,
+            ) => super::exe::MELEE,
+            _ => return None,
+        };
+        return Some(OwnerChildPacketBinding {
+            packet_ga_name,
+            hypothesis_id: super::exe::MODEL,
+        });
+    }
     if character_id == super::hotori::CHARACTER_ID
         && ability_id == "GA_Jin_Melee"
         && damage_effect_id == super::hotori::plunge::TIME_STOP

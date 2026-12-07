@@ -1,6 +1,6 @@
 //! Only character identity/aliases, damage element, weapon group consumed by the simulator. No item, audio, world or UI asset dump.
 //! Global DT_Character metadata was checked against the cached source for all
-//! 25 released identities. Preserve Daffodill/Crimson/Akane Rin/Elyms as distinct script aliases;
+//! the released identities. Preserve Daffodill/Crimson/Akane Rin/Elyms as distinct script aliases;
 //! every other native name duplicates the registry slug or is blank (Zankou).
 use super::values::Base;
 use serde_json::{Value, json};
@@ -100,7 +100,7 @@ impl Definition {
             "weapon_group":self.weapon_group.native_key(), "availability":if self.released {"released"} else {"unreleased"}})
     }
 }
-static DEFINITIONS: [Definition; 25] = [
+static DEFINITIONS: [Definition; 26] = [
     Definition::new(
         "1003",
         "sakiri",
@@ -278,6 +278,14 @@ static DEFINITIONS: [Definition; 25] = [
         Base::new(1280, 83, 75, 100),
     ),
     Definition::new(
+        "1074",
+        "exe",
+        true,
+        Element::Chaos,
+        WeaponGroup::Three,
+        Base::new(1260, 85, 73, 120),
+    ),
+    Definition::new(
         "1075",
         "iroi",
         true,
@@ -356,7 +364,12 @@ mod tests {
         );
         assert_eq!(definition("character:1057").unwrap().slug, "akane");
         assert_eq!(definition("character:1090").unwrap().slug, "elyms");
-        assert_eq!(definitions().len(), 25);
+        let exe = definition("character:1074").unwrap();
+        assert_eq!(exe.slug, "exe");
+        assert_eq!(exe.weapon_group, WeaponGroup::Three);
+        assert_eq!(exe.element, Element::Chaos);
+        assert_eq!(exe.base_energy(), 120);
+        assert_eq!(definitions().len(), 26);
         assert!(definition("character:1051").is_err());
         assert!(definition("1003").is_err());
         assert!(WeaponGroup::from_native("ECharacterGroupType::CHARACTER_GROUP_TYPE_SIX").is_err());

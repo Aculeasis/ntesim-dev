@@ -79,6 +79,7 @@ pub fn get_character_profile(slug: &str) -> Result<PreviewCharacterProfile, Stri
         "daffodil" => Ok(crate::characters::daffodil::preview::profile()),
         "edgar" => Ok(crate::characters::edgar::preview::profile()),
         "elyms" => Ok(crate::characters::elyms::preview::profile()),
+        "exe" => Ok(crate::characters::exe::preview::profile()),
         "fadia" => Ok(crate::characters::fadia::preview::profile()),
         "haniel" => Ok(crate::characters::haniel::preview::profile()),
         "hathor" => Ok(crate::characters::hathor::preview::profile()),
@@ -127,6 +128,7 @@ pub fn validate_awakening_selection(
                 | "character:1071"
                 | "character:1072"
                 | "character:1073"
+                | "character:1074"
                 | "character:1075"
                 | "character:1076"
                 | "character:1090"

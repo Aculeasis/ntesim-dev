@@ -140,6 +140,10 @@ pub const RESONANCES: &[ResonanceLevels] = &[
         skills: &[],
     },
     ResonanceLevels {
+        native_id: "1074",
+        skills: &["GA_Exe_Melee", "GA_Exe_Skill", "GA_Exe_UltraSkill"],
+    },
+    ResonanceLevels {
         native_id: "1075",
         skills: &[
             "GA_Oneiroi_Melee",
@@ -222,10 +226,10 @@ mod tests {
             .map(|row| row.native_id)
             .collect::<BTreeSet<_>>();
         assert_eq!(actual, expected);
-        assert_eq!(actual.len(), 25);
+        assert_eq!(actual.len(), 26);
         assert_eq!(
             RESONANCES.iter().map(|row| row.skills.len()).sum::<usize>(),
-            72
+            75
         );
         for row in transport()["rows"].as_object().unwrap().values() {
             assert_eq!(row.as_object().unwrap().len(), 1);

@@ -86,6 +86,7 @@ static CHIZ_KIT: ChizKit = ChizKit;
 static DAFFODIL_KIT: DaffodilKit = DaffodilKit;
 static EDGAR_KIT: EdgarKit = EdgarKit;
 static ELYMS_KIT: ElymsKit = ElymsKit;
+static EXE_KIT: ExeKit = ExeKit;
 static FADIA_KIT: FadiaKit = FadiaKit;
 static HANIEL_KIT: HanielKit = HanielKit;
 static HATHOR_KIT: HathorKit = HathorKit;
@@ -114,6 +115,7 @@ pub(crate) fn lookup_kit(character_id: &str) -> Option<&'static dyn CharacterKit
         "character:1054" => Some(&DAFFODIL_KIT),
         "character:1021" => Some(&EDGAR_KIT),
         "character:1090" => Some(&ELYMS_KIT),
+        crate::characters::exe::ID => Some(&EXE_KIT),
         "character:1039" => Some(&FADIA_KIT),
         "character:1020" => Some(&HANIEL_KIT),
         "character:1025" => Some(&HATHOR_KIT),
@@ -317,6 +319,9 @@ pub(crate) fn held_normal_override(
             crate::characters::RuntimeState::Elyms(_) => {
                 crate::characters::elyms::secondary::held_replacement(request, actor, *input)
             }
+            crate::characters::RuntimeState::Exe(_) => {
+                crate::characters::exe::combat::held(actor, *input, time_us)
+            }
             _ => crate::characters::baicang::hold::replacement(actor, *input, time_us),
         })
 }
@@ -331,6 +336,13 @@ pub(crate) fn held_recovery_override(
     let Some(input) = input else {
         return Ok(None);
     };
+    if matches!(&actor.character, crate::characters::RuntimeState::Exe(_)) {
+        return Ok(if ability == crate::characters::exe::MELEE {
+            crate::characters::exe::timing::held_gate(actor)
+        } else {
+            None
+        });
+    }
     if matches!(&actor.character, crate::characters::RuntimeState::Zankou(_))
         && ability == "GA_Zankou_Melee"
     {
@@ -529,6 +541,12 @@ pub(crate) fn on_committed_player_input(
     ) {
         crate::characters::elyms::secondary::committed_input(ctx, actor, command_index, input)?;
     }
+    if matches!(
+        input,
+        crate::simulation::PlayerInput::Jump | crate::simulation::PlayerInput::Dash
+    ) {
+        crate::characters::exe::combat::control(ctx, actor)?;
+    }
     Ok(())
 }
 
@@ -570,6 +588,13 @@ pub(crate) fn validate_parry(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
 ) -> Result<(), String> {
+    if config.character_id == crate::characters::exe::ID {
+        return crate::runtime_api::record_hypothesis_id(
+            request,
+            &mut Default::default(),
+            crate::characters::exe::MODEL,
+        );
+    }
     if config.character_id == "character:1019" {
         return crate::characters::mint::clock::controls::validate_parry(request);
     }
@@ -606,6 +631,23 @@ pub(crate) fn parry_actor(
     actor: usize,
     event: usize,
 ) -> Result<crate::simulation::GameActorParryReceipt, String> {
+    if ctx.request.actors[actor].character_id == crate::characters::exe::ID {
+        if ctx.state.actors[actor].hp == 0 || ctx.state.active_actor_index != actor {
+            return Err("Exe parry requires a living active actor".into());
+        }
+        ctx.state.actors[actor].character.exe_mut()?.update_rating(
+            ctx.state.mode_clock.relative_us(),
+            &ctx.request.actors[actor],
+            200,
+        );
+        return Ok(crate::simulation::GameActorParryReceipt {
+            event_index: event,
+            actor_index: actor,
+            time_us: ctx.state.current_time_us,
+            malice_granted: ExactFraction::new(0, 1)?,
+            skill_permission_until_us: None,
+        });
+    }
     if ctx.request.actors[actor].character_id == "character:1019" {
         return crate::characters::mint::clock::controls::parry(ctx, actor, event);
     }
@@ -1071,6 +1113,7 @@ pub(crate) fn validate_action_inputs(
     crate::characters::hathor::held::validate(request)?;
     crate::characters::hathor::branch::validate(request)?;
     crate::characters::linko::skill::validate_inputs(request)?;
+    crate::characters::exe::combat::validate_inputs(request)?;
     crate::characters::hathor::burst::validate(request)?;
     crate::characters::hathor::cyclone::validate(request)?;
     crate::characters::hathor::combat::validate(request)?;
@@ -1802,9 +1845,10 @@ pub(crate) fn source_atk_percent(
     config: &GameActorConfig,
     actor: &ActorRuntime,
     now: u64,
+    world: u64,
 ) -> Result<ExactFraction, String> {
     lookup_kit(&config.character_id).map_or(ExactFraction::new(0, 1), |kit| {
-        kit.source_atk_percent(request, config, actor, now)
+        kit.source_atk_percent(request, config, actor, now, world)
     })
 }
 

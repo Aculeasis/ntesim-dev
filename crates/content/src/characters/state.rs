@@ -26,6 +26,7 @@ pub(crate) enum RuntimeState {
     Adler(super::adler::awakenings::State),
     Akane(Box<super::akane::skill::State>),
     Elyms(Box<super::elyms::skill::State>),
+    Exe(Box<super::exe::State>),
 }
 impl RuntimeState {
     pub(crate) fn new(character_id: &str) -> Self {
@@ -55,6 +56,7 @@ impl RuntimeState {
             "character:1033" => Self::Adler(Default::default()),
             "character:1057" => Self::Akane(Default::default()),
             "character:1090" => Self::Elyms(Default::default()),
+            super::exe::ID => Self::Exe(Default::default()),
             _ => Self::Generic,
         }
     }
@@ -88,10 +90,16 @@ impl RuntimeState {
             Self::Adler(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
             Self::Akane(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
             Self::Elyms(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
+            Self::Exe(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
         }
     }
     pub(crate) fn reset_normal_chain(&mut self) {
         match self {
+            Self::Exe(state) => {
+                state.normal_stage = 0;
+                state.normal_started_us = None;
+                state.riposte_ready = false;
+            }
             Self::Generic => {}
             Self::Mint(s) => {
                 s.riposte_ready = false;
@@ -218,6 +226,20 @@ impl RuntimeState {
                 s.normal_stage = 0;
                 s.normal_started_us = None;
             }
+        }
+    }
+
+    pub(crate) fn exe(&self) -> Result<&super::exe::State, String> {
+        match self {
+            Self::Exe(state) => Ok(state),
+            _ => Err("expected Exe runtime state".into()),
+        }
+    }
+
+    pub(crate) fn exe_mut(&mut self) -> Result<&mut super::exe::State, String> {
+        match self {
+            Self::Exe(state) => Ok(state),
+            _ => Err("expected Exe runtime state".into()),
         }
     }
     pub(crate) fn mint_mut(&mut self) -> Result<&mut super::mint::skill::State, String> {

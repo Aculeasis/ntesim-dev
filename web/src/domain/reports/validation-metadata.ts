@@ -144,13 +144,22 @@ export function createMetadataValidator(
       throw new Error('Invalid packet semantic tags.');
     if (semanticTags.length > 0) {
       if (!packet.semantic_provenance) throw new Error('Packet semantic tags have no provenance.');
+      const semanticEvidenceId =
+        packet.semantic_provenance.kind === 'native'
+          ? packet.semantic_provenance.evidence_id
+          : packet.source_evidence_id;
       validateProvenance(
         packet.semantic_provenance,
-        packet.source_evidence_id ?? null,
+        semanticEvidenceId ?? null,
         evidenceCatalog,
         request.content_id,
         resolvedAssumptions,
       );
+      if (
+        packet.semantic_provenance.kind === 'native' &&
+        evidenceCatalog[packet.semantic_provenance.evidence_id].row !== packet.damage_effect_id
+      )
+        throw new Error('Native packet semantic evidence names a different effect.');
       recordResolvedProvenance(packet.semantic_provenance);
     } else if (packet.semantic_provenance) {
       throw new Error('Packet semantic provenance has no resolved tags.');

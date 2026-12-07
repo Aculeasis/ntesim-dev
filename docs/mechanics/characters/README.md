@@ -1,8 +1,8 @@
 # Character mechanics
 
-Frozen cutoff: Global the Global source snapshot of 2026-10-04. Each owner file has one broad responsibility card for action packets, damage rules, and modeled owner effects. Linked JSON/model records are provenance and verification evidence; they remain preserved.
+The Global baseline uses the 2026-10-04 source snapshot. Later release bindings are documented in the relevant owner card. Each card covers action packets, damage rules and modeled owner effects. Linked JSON and model records retain provenance and verification evidence.
 
-The shared build/request/preview and public DSL paths accept canonical individual awakening selections for all 25 owners; ordinary effects are identity-gated, resonance effects are count-gated, integer DSL awakening is prefix sugar, and requests sort selections while source order roundtrips. In each card, source-backed IDs/values are distinguishable from executable model decisions. Text explicitly marked as a hypothesis or bounded model choice is not established native behavior; its checks verify only the named scenarios. A supported slice does not imply whole-kit coverage.
+The shared build, request, preview and public DSL paths accept canonical individual awakening selections for all released owners. Individual effects use the selected awakening identities and resonance effects use the selection count. An integer DSL awakening selects the prefix of that length. Requests sort selections while the source retains its original order. Each card documents source-backed values and labels bounded model choices alongside the scenarios that verify them.
 
 Chaos and Baicang are separate identities: Chaos is `character:1071` (`GA_Chaos071_*`); Baicang is `character:1023` (`GA_Cang_*`). Owner slugs follow the corresponding frozen action models.
 
@@ -18,6 +18,7 @@ Chaos and Baicang are separate identities: Chaos is `character:1071` (`GA_Chaos0
 - [Daffodil](daffodil/action-damage.md)
 - [Edgar](edgar/action-damage.md)
 - [Elyms](elyms/action-damage.md)
+- [Exe](exe/action-damage.md)
 - [Fadia](fadia/action-damage.md)
 - [Haniel](haniel/action-damage.md)
 - [Hathor](hathor/action-damage.md)

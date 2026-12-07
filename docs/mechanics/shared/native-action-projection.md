@@ -92,11 +92,10 @@ still precedes interruption. Unbound owners/models reject before execution.
 The events and receipts survive native build/batch/replay and WASM transport;
 their public source syntax and final Worker presentation remain phase work.
 
-Zankou additionally accepts optional exact `armor_damage` pressure under the
-declared [normalized A3 armor model](../characters/zankou/action-damage.md#current-a3-and-a5-owner-bindings).
-Omitting it keeps forced cancellation; supplied pressure uses the live Hunt/A3
-coefficient and a per-action threshold. This fixture does not infer enemy hits
-or native armor capacity, and other owners reject the additional pressure.
+Zankou and Exe accept optional exact `armor_damage` pressure. Supplied pressure
+uses the owner's per-action threshold and live state. Omitting it requests forced
+cancellation. Both are normalized dummy fixtures with declared thresholds.
+[Zankou's Hunt/A3 rules](../characters/zankou/action-damage.md#current-a3-and-a5-owner-bindings) · [Exe's Shader Compile and resonance rules](../characters/exe/action-damage.md#selected-combat-model)
 
 ## Mint purchased/effective levels
 

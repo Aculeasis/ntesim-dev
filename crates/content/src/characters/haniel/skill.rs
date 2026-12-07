@@ -14,6 +14,7 @@ pub(crate) struct State {
     pub(crate) paranormal_ace_until_us: Option<u64>,
     pub(crate) hootie_atk_add: Option<crate::simulation::ExactFraction>,
     pub(crate) hootie_source: Option<Box<super::owned_packet::Source>>,
+    pub(crate) hootie_incarnation: Option<u64>,
     pub(crate) ace_source: Option<Box<super::owned_packet::Source>>,
     pub(crate) token: Option<Box<super::hootie::Token>>,
     pub(crate) harmony: u8,
