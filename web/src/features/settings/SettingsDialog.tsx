@@ -8,8 +8,9 @@ const fields = [
   ['iteration', 'Iterations'],
   ['seed', 'Seed'],
   ['duration', 'Duration (seconds)'],
-  ['input_delay', 'Input delay (ms)'],
   ['rotation_timing', 'Rotation timing'],
+  ['input_delay', 'Input delay (ms)'],
+  ['swap_delay', 'Swap delay (ms)'],
   ['start_fons', 'Starting party Fons'],
   ['stop', 'Stop policy'],
 ];
@@ -23,6 +24,14 @@ const choices: Record<string, [string, string][]> = {
     ['victory', 'Victory or end of rotation'],
   ],
 };
+
+function formatDelay(microseconds: number): string {
+  const remainder = microseconds % 1000;
+  const milliseconds = (microseconds - remainder) / 1000;
+  const fraction = String(remainder).padStart(3, '0').replace(/0+$/, '');
+  return fraction ? `${milliseconds}.${fraction}` : String(milliseconds);
+}
+
 export function SettingsDialog({
   options,
   onApply,
@@ -32,21 +41,17 @@ export function SettingsDialog({
   onApply: (changes: Record<string, OptionValue>) => void;
   onClose: () => void;
 }) {
-  const delayRemainder = options.input_delay_us % 1000;
-  const delayMilliseconds = (options.input_delay_us - delayRemainder) / 1000;
-  const delayFraction = String(delayRemainder).padStart(3, '0').replace(/0+$/, '');
   const [values, setValues] = useState<Record<string, string>>({
-      iteration: String(options.trials),
-      seed: String(options.seed),
-      duration: options.duration_specified ? String(options.relative_duration_us / 1e6) : '',
-      input_delay: delayFraction
-        ? `${delayMilliseconds}.${delayFraction}`
-        : String(delayMilliseconds),
-      rotation_timing: options.rotation_timing ?? 'normal',
-      start_fons: options.start_fons === null ? '' : String(options.start_fons),
-      stop: options.stop,
-    }),
-    [error, setError] = useState('');
+    iteration: String(options.trials),
+    seed: String(options.seed),
+    duration: options.duration_specified ? String(options.relative_duration_us / 1e6) : '',
+    rotation_timing: options.rotation_timing ?? 'normal',
+    input_delay: formatDelay(options.input_delay_us),
+    swap_delay: formatDelay(options.swap_delay_us),
+    start_fons: options.start_fons === null ? '' : String(options.start_fons),
+    stop: options.stop,
+  });
+  const [error, setError] = useState('');
   const apply = async () => {
     try {
       const changes = Object.fromEntries(
@@ -80,7 +85,9 @@ export function SettingsDialog({
               <input
                 type="number"
                 id={'setting-' + k}
-                aria-describedby={k === 'input_delay' ? 'input-delay-help' : undefined}
+                aria-describedby={
+                  k === 'input_delay' || k === 'swap_delay' ? 'input-delay-help' : undefined
+                }
                 min={k === 'iteration' ? 1 : 0}
                 step={k === 'iteration' || k === 'seed' ? 1 : 'any'}
                 value={values[k]}
@@ -91,8 +98,9 @@ export function SettingsDialog({
         ))}
       </div>
       <p className="chart-note" id="input-delay-help">
-        Adds time before each press after the first. Use <code>delay()</code> for a single late
-        press or <code>wait()</code> for an idle interval after the action completes.
+        Swap delay applies to explicit and implicit switches. Input delay applies to other presses.
+        Both apply after the first press. Use <code>delay()</code> for a single late press or{' '}
+        <code>wait()</code> for an idle interval after the action completes.
       </p>
       <p className="chart-note">Victory mode uses the actual fight length. Duration is optional.</p>
       <p id="settings-error" role="alert">

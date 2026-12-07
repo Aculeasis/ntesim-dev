@@ -198,7 +198,7 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 - **AND** previewing other paths produces no input, effects or diagnostics
 
 #### Scenario: Zero switches while the Skill is still casting
-- **GIVEN** Zero admits his armed Skill at 0 µs in normal rotation timing without a pause, switch restriction, input delay or automatic entry action
+- **GIVEN** Zero admits his armed Skill at 0 µs in normal rotation timing without a pause, switch restriction, authored delay or automatic entry action
 - **WHEN** an immediately following explicit swap or implicit switch brings in an eligible ally
 - **THEN** the switch starts at 500,000 µs, and an eligible subsequent ally action can start at that boundary
 - **AND** if combat advances through 1,131,924 µs without a later interruption or pause, Zero's fourth Skill contact settles there under the original Skill command
@@ -208,7 +208,7 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 - **GIVEN** a Redirect Skill has a provisional early switch opening
 - **WHEN** the source runner reaches an ordinary automatic switch in full recovery mode
 - **THEN** it advances to ordinary recovery before that switch
-- **AND** normal rotation timing with an authored input delay applies that delay to the resolved early switch boundary
+- **AND** normal rotation timing with `swap_delay` applies that delay to the resolved early switch boundary after the first press
 
 ### Requirement: Skill windows in authored scripts
 
@@ -240,7 +240,7 @@ Source validation SHALL reject the retired `window=skill` value with a located d
 
 ### Requirement: Scenario input delay
 
-`options input_delay=<duration>` SHALL accept a nonnegative duration in exact microseconds and default to zero when omitted. Execution SHALL apply it once to each player input after the first, in addition to any local delay. An implicit player switch SHALL count as an input. Automatic combat effects SHALL follow their own timing.
+`options input_delay=<duration>` and `options swap_delay=<duration>` SHALL accept nonnegative durations in exact microseconds and default independently to zero. After the first player input, execution SHALL add `swap_delay` once per explicit or implicit switch press and `input_delay` once per other press. Either delay SHALL add to any local `delay()` attached to that press. Automatic combat effects SHALL follow their own timing.
 
 #### Scenario: Counted inputs and local delay use the scenario option
 - **GIVEN** `options input_delay=20ms` and a chain of three attacks with stable transitions
@@ -250,14 +250,22 @@ Source validation SHALL reject the retired `window=skill` value with a located d
 
 #### Scenario: Switching is a separate player input
 - **GIVEN** the player has already made an input and the next authored ability requires a different active character
-- **WHEN** a scenario input delay is active
-- **THEN** the delay applies at the switch and again at the incoming ability's timing boundary
+- **WHEN** `swap_delay=60ms input_delay=20ms` is active
+- **THEN** the switch receives 60,000 µs at its resolved switch boundary and the incoming ability receives 20,000 µs at its own boundary
+- **AND** an explicit swap to the same incoming character receives the same switch delay
+- **AND** a local delay immediately before the switch adds to the switch press once
 - **AND** a Support Skill triggered by the switch follows its own timing
 
+#### Scenario: A switch is the first player input
+- **GIVEN** both scenario delays are positive
+- **WHEN** the first player input is an explicit switch or an implicit switch before another character's ability
+- **THEN** that switch uses its ordinary timing boundary plus any local `delay()`
+- **AND** if the switch is implicit, the incoming ability is a subsequent press and receives `input_delay`
+
 #### Scenario: Zero and invalid durations
-- **WHEN** the scenario explicitly sets `input_delay=0ms` or omits `input_delay`
-- **THEN** the same source inputs have the same combat outcome for the same seed
-- **AND** a negative or sub-microsecond duration in the option or in `delay()` produces a located diagnostic when validated or evaluated as applicable
+- **WHEN** the scenario explicitly sets either option to `0ms` or omits that option
+- **THEN** those two forms have the same combat outcome for the same seed
+- **AND** a negative or sub-microsecond duration in either option or in `delay()` produces a located diagnostic when validated or evaluated as applicable
 
 ### Requirement: Causal execution of delayed inputs
 

@@ -6,7 +6,10 @@ export type TeamActor = Pick<
   'character_id' | 'awakening' | 'level' | 'weapon' | 'set'
 >;
 // Saved calculations retain the options reported by the engine that ran them.
-type TeamOptions = Omit<CompiledOptions, 'input_delay_us'> & { input_delay_us?: number };
+type TeamOptions = Omit<CompiledOptions, 'input_delay_us' | 'swap_delay_us'> & {
+  input_delay_us?: number;
+  swap_delay_us?: number;
+};
 export interface TeamEntry {
   id: string;
   label: string;

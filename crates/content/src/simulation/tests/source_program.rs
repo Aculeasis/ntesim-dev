@@ -76,14 +76,31 @@ fn source_input_delay_offsets_each_press_without_losing_followup_timing() {
         "zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp",
     );
     let baseline = times(&run_script(&format!("{switch} mint attack; zero attack;")));
-    let configured = switch.replace("duration=20", "duration=20 input_delay=20ms");
-    let switched = run_script(&format!(
-        "{configured} mint attack; delay(5ms); zero attack;"
-    ));
+    let input_only = switch.replace("duration=20", "duration=20 input_delay=20ms");
     assert_eq!(
-        times(&switched),
-        [baseline[0], baseline[1] + 25_000, baseline[2] + 45_000]
+        times(&run_script(&format!(
+            "{input_only} mint attack; zero attack;"
+        ))),
+        [baseline[0], baseline[1], baseline[2] + 20_000]
     );
+    let configured = input_only.replace("duration=20", "duration=20 swap_delay=60ms");
+    for rotation in [
+        "mint attack; delay(5ms); zero attack;",
+        "mint attack; delay(5ms); zero swap; zero attack;",
+    ] {
+        assert_eq!(
+            times(&run_script(&format!("{configured} {rotation}"))),
+            [baseline[0], baseline[1] + 65_000, baseline[2] + 85_000]
+        );
+    }
+
+    let first_switch = times(&run_script(&format!("{switch} zero attack;")));
+    for rotation in ["zero attack;", "zero swap; zero attack;"] {
+        assert_eq!(
+            times(&run_script(&format!("{configured} delay(5ms); {rotation}"))),
+            [first_switch[0] + 5_000, first_switch[1] + 25_000]
+        );
+    }
 }
 
 #[test]

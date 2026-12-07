@@ -41,7 +41,8 @@ are planned.
 | --- | --- | --- |
 | iteration | 1000 | Positive integer trial count |
 | duration | Required for time mode | Positive real combat-time horizon in seconds for `stop=time` |
-| input_delay | `0` | Nonnegative delay added before each player input after the first. Accepts `s`, `ms` and `us` and defaults to seconds without a suffix. |
+| input_delay | `0` | Nonnegative delay before ordinary player inputs after the first press. Accepts `s`, `ms` and `us` and defaults to seconds without a suffix. |
+| swap_delay | `0` | Nonnegative delay before explicit and implicit switch presses after the first press. Uses the same units as `input_delay`. |
 | rotation_timing | `normal` | Use normal input windows, or set `full_recovery` to wait for modeled action completion between inputs. |
 | seed | 42 | Nonnegative exact integer; trial i uses seed+i |
 | crit | random | `random` rolls critical hits for eligible damage. `fixed` disables those rolls. |
@@ -567,7 +568,9 @@ When a different character's input immediately follows an eligible Redirect Skil
 
 Use `delay(duration)` to model hesitation between button presses. The previous action can continue until the delayed press. For example, `mint attack; delay(20ms); mint attack; delay(20ms); mint attack;` starts the second and third attacks 20 ms and 40 ms later when the same transitions remain available. During the added time, hits can land, cooldowns can expire and combo state can change. A reached `delay()` requires a following player input. Multiple local delays before that input add together.
 
-Add `input_delay=20ms` to `options` to delay every player input after the first, including each subsequent press in `attack:3` and an implicit swap. A local `delay(30ms)` adds another 30 ms to its next press. Both forms take an exact duration with `s`, `ms` or `us`. A value without a suffix uses seconds. Delay elapses on the absolute combat clock after the selected input boundary, including any required cinematic release.
+With `options input_delay=20ms swap_delay=60ms`, an action that requires switching characters after the first press adds 60 ms at the switch boundary and 20 ms at the incoming action's boundary. Explicit `swap` also uses `swap_delay`. Each later press in `attack:3` uses `input_delay`. The first player input receives only its local `delay()`, if present. A local `delay(30ms)` adds another 30 ms to its next press. All forms accept exact durations with `s`, `ms` or `us`. A value without a suffix uses seconds. Delay elapses on the absolute combat clock after the selected input boundary, including any required cinematic release.
+
+To reproduce the earlier timing of a script that used `input_delay` for all presses, set `swap_delay` to the same value.
 
 Use `wait(duration)` for intentional idle time after ordinary action completion. A final `wait()` can extend a rotation so later effects have time to settle.
 

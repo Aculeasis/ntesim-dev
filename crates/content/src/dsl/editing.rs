@@ -10,10 +10,11 @@ use super::{
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const ALLOWED: [&str; 8] = [
+const ALLOWED: [&str; 9] = [
     "iteration",
     "duration",
     "input_delay",
+    "swap_delay",
     "rotation_timing",
     "seed",
     "crit",
@@ -46,7 +47,7 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     let number = input_decimal(text)?;
     if name == "duration" {
         Ok(json!(number.to_microseconds()? as f64 / 1e6))
-    } else if name == "input_delay" {
+    } else if matches!(name, "input_delay" | "swap_delay") {
         Ok(json!(
             number
                 .multiply(&ExactNumber::from(1_000))?
@@ -94,19 +95,35 @@ pub fn edit_options(
             return Err(fail(format!("Unsupported option '{name}'.")));
         }
         let authored = script.options.iter().find(|option| &option.key == name);
-        let reset = match name.as_str() {
-            "input_delay" => value.as_u64() == Some(0),
-            "rotation_timing" => value.as_str() == Some("normal"),
-            _ => false,
-        };
-        if !(reset && authored.is_some()) && same_value(before_values.get(name), value) {
+        let is_delay = matches!(name.as_str(), "input_delay" | "swap_delay");
+        let rewrite_authored = authored.is_some_and(|option| {
+            if is_delay {
+                value.as_u64() == Some(0)
+                    || matches!(
+                        option.value.kind,
+                        ExpressionKind::Number {
+                            unit: Some(TimeUnit::Microseconds),
+                            ..
+                        }
+                    )
+            } else {
+                name == "rotation_timing" && value.as_str() == Some("normal")
+            }
+        });
+        if !rewrite_authored && same_value(before_values.get(name), value) {
             continue;
         }
-        let replacement = if name == "input_delay" {
-            let micros = value.as_u64().ok_or_else(|| {
-                fail("Input delay requires a nonnegative microsecond count.".into())
-            })?;
-            (micros > 0).then(|| format!("{micros}us"))
+        let replacement = if is_delay {
+            let micros = value
+                .as_u64()
+                .ok_or_else(|| fail(format!("{name} requires a nonnegative microsecond count.")))?;
+            (micros > 0).then(|| {
+                let milliseconds = format!("{}.{:03}", micros / 1_000, micros % 1_000);
+                format!(
+                    "{}ms",
+                    milliseconds.trim_end_matches('0').trim_end_matches('.')
+                )
+            })
         } else if name == "rotation_timing" {
             let policy = value.as_str().unwrap_or_default();
             let timing = RotationTiming::from_name(policy).map_err(fail)?;
@@ -176,6 +193,7 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
         "iteration": options.trials,
         "duration": options.duration_specified.then_some(options.relative_duration_us as f64 / 1e6),
         "input_delay": options.input_delay_us,
+        "swap_delay": options.swap_delay_us,
         "rotation_timing": options.rotation_timing,
         "seed": options.seed,
         "crit": options.crit,

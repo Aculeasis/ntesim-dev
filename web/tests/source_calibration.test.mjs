@@ -97,11 +97,12 @@ mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=1 def=0 resist%=0; active mint; mint attack;`,
 ]);
 sources.push([
-  'local and scenario input delays retain resolved press times',
-  `options duration=10 crit=fixed input_delay=5ms;
+  'local, ordinary and swap delays retain resolved press times',
+  `options duration=10 crit=fixed input_delay=5ms swap_delay=30ms;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=100000000 def=0 resist%=0; active mint;
-mint attack; delay(20000us); mint attack:2;`,
+mint attack; delay(20000us); zero attack:2;`,
 ]);
 sources.push([
   'victory ends at the final swap with periodic damage pending',

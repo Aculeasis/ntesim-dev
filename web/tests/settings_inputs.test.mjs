@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SettingsDialog } from '../src/features/settings/SettingsDialog.tsx';
 import { optionInput } from '../src/features/settings/option-input.ts';
 import { loadEngine } from '../src/infrastructure/wasm/load.ts';
 
@@ -20,6 +23,46 @@ try {
   const engine = await loadEngine();
   const source =
     'options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; mint attack;';
+  const defaults = engine.compileSource(source).options;
+  assert.equal(defaults.input_delay_us, 0);
+  assert.equal(defaults.swap_delay_us, 0);
+  const zeroSwapDelay = await optionInput('swap_delay', '0');
+  assert.equal(engine.editOptions(source, { swap_delay: zeroSwapDelay }), source);
+  const changes = {
+    input_delay: await optionInput('input_delay', '20.125'),
+    swap_delay: await optionInput('swap_delay', '60.375'),
+  };
+  const delayed = engine.editOptions(source, changes);
+  assert.equal(
+    delayed,
+    source.replace('duration=3;', 'duration=3 input_delay=20.125ms swap_delay=60.375ms;'),
+  );
+  assert.equal(
+    engine.editOptions(
+      delayed.replace('20.125ms', '20125us').replace('60.375ms', '60375us'),
+      changes,
+    ),
+    delayed,
+  );
+  const delayedOptions = engine.compileSource(delayed).options;
+  assert.equal(delayedOptions.input_delay_us, 20_125);
+  assert.equal(delayedOptions.swap_delay_us, 60_375);
+  for (const [options, value] of [
+    [defaults, '0'],
+    [delayedOptions, '60.375'],
+  ]) {
+    const markup = renderToStaticMarkup(
+      createElement(SettingsDialog, { options, onApply() {}, onClose() {} }),
+    );
+    assert.match(markup, /Swap delay \(ms\)<input[^>]*id="setting-swap_delay"/);
+    assert.equal(markup.match(/id="setting-swap_delay"[^>]*value="([^"]*)"/)?.[1], value);
+  }
+  assert.equal(
+    engine.editOptions(delayed, { swap_delay: zeroSwapDelay }),
+    delayed.replace('swap_delay=60.375ms', ''),
+  );
+  await assert.rejects(optionInput('swap_delay', '-1'));
+  await assert.rejects(optionInput('swap_delay', '0.0001'));
   const normal = await optionInput('rotation_timing', 'normal');
   const recovery = await optionInput('rotation_timing', 'full_recovery');
   assert.equal(engine.compileSource(source).options.rotation_timing, undefined);

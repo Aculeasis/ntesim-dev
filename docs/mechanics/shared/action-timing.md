@@ -2,7 +2,9 @@
 
 ## Follow-up inputs
 
-Consecutive authored actions use the owner's transition for the next input. This includes immediate actions chosen by `if` or `while` using settled state at eligible gates. Player input delay defaults to zero. A local `delay()` or `options input_delay` offsets the press on the absolute combat clock after the applicable input window and cinematic release. During the interval, effects settle on their own clocks and admission uses the state at the press. Keep authored waits and observation-only checks at their own boundaries. When available evidence leaves a transition unresolved, use the existing completion policy and name the gap in the owner card.
+Consecutive authored actions use the owner's transition for the next input. This includes immediate actions chosen by `if` or `while` using settled state at eligible gates. After the first press, `options swap_delay` offsets explicit and implicit switch presses, and `options input_delay` offsets other presses. Both default to zero. A local `delay()` adds to the next press. Delay elapses on the absolute combat clock after the applicable input window and cinematic release. During the interval, effects settle on their own clocks and admission uses the state at the press. Keep authored waits and observation-only checks at their own boundaries. When available evidence leaves a transition unresolved, use the existing completion policy and name the gap in the owner card.
+
+The separate swap setting models a possible difference in input latency. Whether the client waits for server confirmation on a swap remains unverified in NTE.
 
 Bind a playable ability and section to its montage, notify and input condition. Record the source version, offset, clock and eligibility. Use separate values for contact, input buffering, transition, switch lock and cinematic release. The simulated deadline can be stored in exact microseconds even when its client binding is provisional. Treat video timings as approximate observations and include contact pause only where the model has already reached its cause.
 

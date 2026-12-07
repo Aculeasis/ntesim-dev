@@ -211,14 +211,22 @@ impl Trial<'_> {
         let descriptor = descriptors
             .get(action)
             .ok_or_else(|| format!("Unsupported {action} model for {actor}."))?;
-        if !self.advance_input_delay(loc)? {
+        let switches_actor = actor_index != self.execution.state.active_actor_index;
+        let options = &self.program.config.options;
+        let ordinary_delay_us = options.input_delay_us;
+        let press_delay_us = if switches_actor || action == "swap" {
+            options.swap_delay_us
+        } else {
+            ordinary_delay_us
+        };
+        if !self.advance_input_delay(press_delay_us, loc)? {
             return Ok(());
         }
         self.occurrences
             .last_mut()
             .expect("current occurrence")
             .started_us = self.execution.state.current_time_us;
-        if actor_index != self.execution.state.active_actor_index {
+        if switches_actor {
             let switch = descriptors
                 .get("swap")
                 .ok_or("Switch descriptor is missing.")?;
@@ -252,7 +260,7 @@ impl Trial<'_> {
             if action == "swap" {
                 return Ok(());
             }
-            if !self.advance_input_delay(loc)? {
+            if !self.advance_input_delay(ordinary_delay_us, loc)? {
                 return Ok(());
             }
         }

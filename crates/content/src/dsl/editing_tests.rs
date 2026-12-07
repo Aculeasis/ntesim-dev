@@ -8,6 +8,7 @@ fn numeric_form_inputs_preserve_exact_integer_and_microsecond_boundaries() {
         ("duration", ".5", json!(0.5)),
         ("input_delay", "20.125", json!(20_125)),
         ("input_delay", "0", json!(0)),
+        ("swap_delay", "60.375", json!(60_375)),
         ("iteration", "1e3", json!(1000)),
         ("seed", "9007199254740991", json!(9_007_199_254_740_991u64)),
         ("start_fons", " ", json!(null)),
@@ -18,6 +19,8 @@ fn numeric_form_inputs_preserve_exact_integer_and_microsecond_boundaries() {
         ("duration", "0.0000001"),
         ("input_delay", "0.0001"),
         ("input_delay", "-1"),
+        ("swap_delay", "0.0001"),
+        ("swap_delay", "-1"),
         ("seed", "1.00000000000000001"),
         ("seed", "-1"),
         ("iteration", ""),
@@ -62,32 +65,40 @@ fn edited_microsecond_options_stay_decimal_source_literals() {
 }
 
 #[test]
-fn settings_input_delay_is_exact_and_zero_omits_or_removes_it() {
+fn settings_delays_are_exact_and_zero_removes_only_the_requested_delay() {
     let source = include_str!("../../../../presets/studio/s1.nte");
-    let clear = serde_json::from_value(json!({"input_delay": 0})).unwrap();
-    assert_eq!(edit_options(source, &clear).unwrap(), source);
-    let set = serde_json::from_value(json!({"input_delay": 20_125})).unwrap();
+    let defaults = serde_json::from_value(json!({"input_delay": 0, "swap_delay": 0})).unwrap();
+    assert_eq!(edit_options(source, &defaults).unwrap(), source);
+    let set = serde_json::from_value(json!({"input_delay": 20_125, "swap_delay": 60_375})).unwrap();
     let edited = edit_options(source, &set).unwrap();
     assert_eq!(
         edited,
-        source.replace("seed=42;", "seed=42 input_delay=20125us;")
+        source.replace(
+            "seed=42;",
+            "seed=42 input_delay=20.125ms swap_delay=60.375ms;"
+        )
     );
-    assert_eq!(
-        super::inspection::prepare(&edited)
-            .unwrap()
-            .1
-            .options
-            .input_delay_us,
-        20_125
-    );
-    for edited in [edited.clone(), edited.replace("20125us", "0ms")] {
-        assert_eq!(
-            edit_options(&edited, &clear).unwrap(),
-            source.replace("seed=42;", "seed=42 ;")
-        );
+    let (_, config) = super::inspection::prepare(&edited).unwrap();
+    assert_eq!(config.options.input_delay_us, 20_125);
+    assert_eq!(config.options.swap_delay_us, 60_375);
+    let old_units = edited
+        .replace("20.125ms", "20125us")
+        .replace("60.375ms", "60375us");
+    assert_eq!(edit_options(&old_units, &set).unwrap(), edited);
+    for (name, literal) in [("input_delay", "20.125ms"), ("swap_delay", "60.375ms")] {
+        let clear = serde_json::from_value(json!({(name): 0})).unwrap();
+        let expected = edited.replace(&format!("{name}={literal}"), "");
+        for variant in [&edited, &edited.replace(literal, "0ms")] {
+            assert_eq!(edit_options(variant, &clear).unwrap(), expected);
+        }
+        let invalid = serde_json::from_value(json!({(name): 1.25, "seed": 7})).unwrap();
+        assert!(edit_options(source, &invalid).is_err());
     }
-    let invalid = serde_json::from_value(json!({"input_delay": 1.25, "seed": 7})).unwrap();
-    assert!(edit_options(source, &invalid).is_err());
+    let set = serde_json::from_value(json!({"input_delay": 1, "swap_delay": 20_000})).unwrap();
+    assert_eq!(
+        edit_options(source, &set).unwrap(),
+        source.replace("seed=42;", "seed=42 input_delay=0.001ms swap_delay=20ms;")
+    );
 }
 
 #[test]

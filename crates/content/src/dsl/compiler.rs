@@ -122,6 +122,7 @@ fn compile(
         .iter()
         .find(|option| match option.key.as_str() {
             "input_delay" => config.options.input_delay_us != 0,
+            "swap_delay" => config.options.swap_delay_us != 0,
             "rotation_timing" => !config.options.rotation_timing.is_normal(),
             _ => false,
         })

@@ -3,10 +3,14 @@ use crate::dsl::SourceLocation;
 use crate::simulation::{GameTimeContext, GameTimeContextKind, GameTimeSource};
 
 impl Trial<'_> {
-    pub(super) fn advance_input_delay(&mut self, loc: &SourceLocation) -> Result<bool, String> {
+    pub(super) fn advance_input_delay(
+        &mut self,
+        configured_delay_us: u64,
+        loc: &SourceLocation,
+    ) -> Result<bool, String> {
         let local = std::mem::take(&mut self.pending_delay_us);
         let scenario = if self.has_player_input {
-            self.program.config.options.input_delay_us
+            configured_delay_us
         } else {
             0
         };
