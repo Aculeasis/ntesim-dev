@@ -9,7 +9,9 @@ fn lunarphase_native_shinku_cycles_separate_base_atk_cosmos_and_defense_zones() 
         (4, 290, 464, 1740),
         (5, 320, 512, 1920),
     ] {
+        // Keep the static compilation horizon past both twenty-second windows.
         let source = include_str!("../../../../../examples/blushing-mirage-cosmos-cycles.nte")
+            .replace("duration=100", "duration=120")
             .replace("refine=1", &format!("refine={tier}"));
         let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
             .unwrap()

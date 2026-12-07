@@ -146,7 +146,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let Some(kit) = lookup_kit(&ctx.config.character_id) else {
         return Ok(());
     };
-    if let Some(profile) = kit.single_packet_support()
+    if let Some(profile) = kit.single_packet_support_for(ctx.request)
         && ctx.ability_id == profile.entry.ability_id
         && matches!(
             ctx.request.actions.get(ctx.command_index),
@@ -258,6 +258,9 @@ pub(crate) fn normal_action_override(
     actor: &ActorRuntime,
     now: u64,
 ) -> Option<crate::runtime_api::NormalActionOverride> {
+    if config.character_id == "character:1020" {
+        return crate::characters::haniel::secondary::replacement(actor, now);
+    }
     if config.character_id == "character:1021" {
         return crate::characters::edgar::secondary::replacement(actor, now);
     }
@@ -336,12 +339,34 @@ pub(crate) fn held_recovery_override(
     let Some(input) = input else {
         return Ok(None);
     };
+    if matches!(
+        &actor.character,
+        crate::characters::RuntimeState::Baicang(_)
+    ) && ability == "GA_Cang_Melee"
+        && input.duration_us >= crate::characters::baicang::hold::THRESHOLD_US
+        && crate::characters::baicang::cancel::accepted(request)
+    {
+        return Ok(Some((
+            actor.locked_until_us,
+            crate::characters::baicang::cancel::HYPOTHESIS_ID,
+        )));
+    }
     if matches!(&actor.character, crate::characters::RuntimeState::Exe(_)) {
         return Ok(if ability == crate::characters::exe::MELEE {
             crate::characters::exe::timing::held_gate(actor)
         } else {
             None
         });
+    }
+    if matches!(&actor.character, crate::characters::RuntimeState::Linko(_)) {
+        return Ok(crate::characters::linko::timing::held_normal_recovery(
+            request, actor, ability, input,
+        ));
+    }
+    if matches!(&actor.character, crate::characters::RuntimeState::Elyms(_)) {
+        return Ok(crate::characters::elyms::clock::cancel::held_recovery(
+            request, actor, ability, input,
+        ));
     }
     if matches!(&actor.character, crate::characters::RuntimeState::Zankou(_))
         && ability == "GA_Zankou_Melee"
@@ -466,12 +491,26 @@ pub(crate) fn on_committed_player_input(
     actor: usize,
     input: crate::simulation::PlayerInput,
 ) -> Result<(), String> {
+    if ctx.request.actors[actor].character_id == "character:1046" {
+        crate::characters::zero::timing::committed_input(ctx, actor, command_index, input)?;
+    }
+    if ctx.request.actors[actor].character_id == "character:1008"
+        && input == crate::simulation::PlayerInput::Dash
+    {
+        crate::characters::skia::timing::committed_dash(ctx, actor, command_index)?;
+    }
+    if ctx.request.actors[actor].character_id == "character:1023" {
+        crate::characters::baicang::cancel::on_committed_input(ctx, actor, command_index, input)?;
+    }
     if ctx.request.actors[actor].character_id == "character:1055"
         && crate::characters::jiuyuan::normal::accepted(ctx.request)
     {
         let runtime = &mut ctx.state.actors[actor];
         crate::characters::jiuyuan::normal::stop(runtime, ctx.queue, actor)?;
         runtime.character.reset_normal_chain();
+    }
+    if ctx.request.actors[actor].character_id == "character:1072" {
+        crate::characters::linko::timing::committed_input(ctx, actor, input)?;
     }
     if ctx.request.actors[actor].character_id == "character:1036" {
         crate::characters::zankou::secondary::committed(ctx, actor, command_index, input)?;
@@ -560,7 +599,7 @@ pub(crate) fn recovery_lock_override(
     if ability_id == "switch_actor"
         && actor.single_support_start_us == Some(actor.last_action_start_us)
         && let Some(profile) =
-            lookup_kit(&config.character_id).and_then(|kit| kit.single_packet_support())
+            lookup_kit(&config.character_id).and_then(|kit| kit.single_packet_support_for(request))
     {
         return Ok(Some((
             actor.switch_action_locked_until_us,
@@ -918,7 +957,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let Some(kit) = lookup_kit(&ctx.config.character_id) else {
         return Ok(());
     };
-    if let Some(profile) = kit.single_packet_support()
+    if let Some(profile) = kit.single_packet_support_for(ctx.request)
         && ctx.damage_effect_id == profile.entry.damage_effect_id
         && ctx.actor.single_support_contact == Some(ctx.command_index)
         && ctx.applied_hp_loss > 0

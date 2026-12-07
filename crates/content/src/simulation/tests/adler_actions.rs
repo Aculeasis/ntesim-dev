@@ -1110,6 +1110,7 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     let source = "options duration=5 crit=fixed stamina_capacity=60 initial_stamina=60
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active adler;
         adler dash[critical=true]; adler attack:2;";
     let result = crate::simulation::PreparedSourceScenario::new(
@@ -1126,14 +1127,16 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
         result.diagnostic
     );
     super::assert_native_replay(&result);
-    assert_eq!(
-        result.report.hit_receipts[0].damage_effect_id,
-        "GE_Player_Adler_PerfectEvadeAttack_Damage"
-    );
-    assert_eq!(
-        result.report.hit_receipts[1].damage_effect_id,
-        "GE_Player_Adler_Melee1_Damage"
-    );
+    let hits = &result.report.hit_receipts;
+    assert_eq!(hits.len(), 4);
+    assert!(hits[..2].iter().all(|hit| {
+        hit.damage_effect_id == "GE_Player_Adler_PerfectEvadeAttack_Damage"
+            && hit.time_us == hits[0].time_us
+    }));
+    assert!(hits[2..].iter().all(|hit| {
+        hit.damage_effect_id == "GE_Player_Adler_Melee1_Damage"
+            && hit.time_us == hits[0].time_us + 1_159_639
+    }));
 }
 
 #[test]
@@ -1341,6 +1344,40 @@ fn adler_burst_interval_volleys_and_callbacks() {
         .find(|e| e["event_kind"] == "adler_a1_karma_grant")
         .unwrap();
     assert_eq!(a1_event["time_us"], 3_343_074);
+}
+
+#[test]
+fn adler_burst_swap_uses_its_switch_release_before_ordinary_recovery() {
+    let opening = "options duration=6 crit=fixed;
+        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active adler; adler burst;";
+    let run = |followup: &str| {
+        let result = crate::simulation::PreparedSourceScenario::new(
+            &format!("{opening} {followup}"),
+            Default::default(),
+            &Default::default(),
+        )
+        .unwrap()
+        .run(42)
+        .unwrap();
+        assert!(result.report.success, "{:?}", result.diagnostic);
+        super::assert_native_replay(&result);
+        result
+    };
+
+    let swap = run("mint swap;");
+    assert_eq!(swap.occurrences[1].started_us, 3_034_063);
+    assert_eq!(swap.report.hits_settled, 10);
+    assert_eq!(run("adler skill;").occurrences[1].started_us, 3_082_138);
+
+    let mut early = swap.request;
+    early.actions[1].set_timestamp_us(3_034_062);
+    early.input_time_contexts.clear();
+    let result = crate::simulation::run_game_scenario_report(&early, &Default::default()).unwrap();
+    let rejected = serde_json::to_value(result.rejected_action).unwrap();
+    assert_eq!(rejected["reason"]["kind"], "recovery");
+    assert_eq!(rejected["reason"]["until_us"], 3_034_063);
 }
 
 #[test]

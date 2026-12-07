@@ -22,6 +22,7 @@ struct Action {
     command: usize,
     start: u64,
     recovery: u64,
+    switch_gate: Option<u64>,
     next_normal: Option<(u64, bool)>,
     jump: u64,
     skill_gate: u64,
@@ -221,6 +222,8 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         recovery: recovery
             .checked_add(landing)
             .ok_or("Fadia landing recovery overflow")?,
+        switch_gate: (ctx.ability_id == super::secondary::ENTRY.ability_id)
+            .then_some(super::secondary::QTE_SWITCH_GATE_US),
         jump: jump
             .checked_add(landing)
             .ok_or("Fadia landing jump overflow")?,

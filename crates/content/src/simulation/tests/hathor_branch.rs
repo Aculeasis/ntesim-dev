@@ -397,28 +397,43 @@ fn hathor_branch_normal_stage_gate_is_checked_against_the_reached_stage() {
 }
 
 #[test]
-fn hathor_branch_switch_interrupt_and_death_cancel_unissued_landings() {
-    for (switch, interrupt, damage, hits) in [
-        (Some(1_500_000), None, None, 1),
-        (None, Some(1_000_000), None, 1),
-        (None, None, Some(1_100_000), 1),
+fn hathor_branch_switch_lock_follows_the_branch_loop_or_fallback_transition() {
+    for (launchable, blocked, next_boundary, legal, hits) in [
+        (true, 3_000_000, 4_000_000, 4_815_813, 2),
+        (false, 1_500_000, 1_853_333, 1_853_333, 1),
     ] {
+        let mut req = request(1);
+        let mut peer = req.actors[0].clone();
+        peer.slot = 1;
+        peer.character_id = "character:1020".into();
+        req.actors.push(peer);
+        let switch = |timestamp_us| GameActionCommand::SwitchActor {
+            timestamp_us,
+            target_actor_index: 1,
+            cooldown_us: 0,
+        };
+        req.actions = vec![normal(0), switch(blocked)];
+        req.hold_inputs.insert(0, hold(1_500_000));
+        req.branch_inputs
+            .insert(0, branch(launchable, 4_000_000, Ratio::zero()));
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(
+            report["rejected_action"]["reason"]["until_us"],
+            next_boundary
+        );
+        req.actions[1] = switch(legal);
+        assert_eq!(run(&req)["hits_settled"], hits);
+    }
+}
+
+#[test]
+fn hathor_branch_interrupt_and_death_cancel_unissued_landings() {
+    for (interrupt, damage) in [(Some(1_500_000), None), (None, Some(1_600_000))] {
         let mut req = request(1);
         req.actions = vec![normal(0)];
         req.hold_inputs.insert(0, hold(1_500_000));
         req.branch_inputs
             .insert(0, branch(true, 2_000_000, Ratio::zero()));
-        if let Some(time) = switch {
-            let mut peer = req.actors[0].clone();
-            peer.slot = 1;
-            peer.character_id = "character:1020".into();
-            req.actors.push(peer);
-            req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: time,
-                target_actor_index: 1,
-                cooldown_us: 0,
-            });
-        }
         if let Some(time) = interrupt {
             req.interrupt_events.push(GameActorInterruptEvent {
                 timestamp_us: time,
@@ -439,7 +454,7 @@ fn hathor_branch_switch_interrupt_and_death_cancel_unissued_landings() {
                 .insert(req.incoming_damage_events.len() - 1, 0);
         }
         let report = run(&req);
-        assert_eq!(report["hits_settled"], hits);
+        assert_eq!(report["hits_settled"], 1);
         assert_eq!(trace_times(&report, "hathor_branch_landing").len(), 0);
         assert_eq!(report["final_actor_states"][0]["energy"], 1);
     }

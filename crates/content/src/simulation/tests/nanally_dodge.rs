@@ -21,6 +21,31 @@ fn run(rotation: &str, duration: u64) -> crate::simulation::SourceScenarioReport
 }
 
 #[test]
+fn nanally_front_dodge_opens_distinct_skill_and_jump_windows() {
+    for (rotation, gate, hits) in [
+        ("nanally dash; nanally skill;", 0, 5),
+        ("nanally dash; nanally jump;", 99_015, 0),
+        ("nanally dash[critical=true]; nanally skill;", 408_630, 5),
+        ("nanally dash[critical=true]; nanally jump;", 99_014, 0),
+    ] {
+        let result = run(rotation, 4);
+        assert_eq!(result.request.actions[1].timestamp_us(), gate);
+        assert_eq!(result.report.hits_settled, hits);
+        assert_eq!(
+            serde_json::to_value(&result.report).unwrap()["combat_stamina"]["total_spent"],
+            serde_json::json!("15/1")
+        );
+        super::assert_native_replay(&result);
+        if gate > 0 {
+            let mut early = result.request;
+            early.actions[1].set_timestamp_us(gate - 1);
+            let report = run_game_scenario_report(&early, &Default::default()).unwrap();
+            assert!(!report.execution_completed);
+        }
+    }
+}
+
+#[test]
 fn nanally_dodge_preserves_next_normal_and_rebases_its_idle_window_without_refunding_stamina() {
     let result = run("nanally attack; nanally dash; nanally attack;", 5);
     assert_eq!(result.report.hits_settled, 2);

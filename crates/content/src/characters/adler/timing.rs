@@ -1,6 +1,10 @@
 //! Rate-one contact and recovery markers from Adler's client montages.
 use crate::runtime_api::CastContext;
-use crate::{HypothesisId, simulation::GameScenarioRequest};
+use crate::{
+    HypothesisId,
+    simulation::{GameActionCommand, GameScenarioRequest},
+};
+use ntesim_core::kernel::timing::ClockDomain;
 
 pub(crate) const MODEL: HypothesisId = HypothesisId::AdlerActionTimingV1;
 pub(super) const AIM: &str = "GE_Player_Adler_Aim_Damage";
@@ -36,7 +40,22 @@ pub(crate) fn continuation(
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
 ) -> Option<(u64, HypothesisId)> {
-    if ability != "GA_Adler_Melee" || !selected(request) || actor.aiming {
+    if !selected(request) {
+        return None;
+    }
+    if ability == "switch_actor" {
+        let ClockDomain::Action { context, .. } = actor.action_clock? else {
+            return None;
+        };
+        let command = request
+            .actions
+            .get(usize::try_from(context.generation).ok()?)?;
+        return (matches!(command, GameActionCommand::InvokeAbility { ability_id, .. }
+            if ability_id == "GA_Adler_UltraSkill")
+            && actor.last_action_start_us < actor.switch_action_locked_until_us)
+            .then_some((actor.switch_action_locked_until_us, MODEL));
+    }
+    if ability != "GA_Adler_Melee" || !request.uses_source_timing() || actor.aiming {
         return None;
     }
     let crate::characters::RuntimeState::Adler(state) = &actor.character else {

@@ -70,6 +70,64 @@ fn chiz_plunge_pays_real_airtime_and_height_scales_damage_without_scaling_grain_
 }
 
 #[test]
+fn chiz_dodge_followups_use_the_reached_direction_and_critical_montage() {
+    for (back, critical, input, ready) in [
+        (false, false, "skill", 0_u64),
+        (true, false, "skill", 164_091),
+        (false, true, "skill", 333_716),
+        (true, true, "skill", 350_074),
+        (false, false, "jump", 82_544),
+        (true, false, "jump", 164_091),
+        (true, true, "jump", 100),
+        (false, false, "attack", 382_780),
+        (true, false, "attack", 384_039),
+    ] {
+        let mut req = request(1);
+        if back {
+            req.dash_directions.insert(0, GameDashDirection::Back);
+        }
+        let next = match input {
+            "skill" => super::chiz_pressed::press(ready),
+            "jump" => GameActionCommand::PlayerInput {
+                timestamp_us: ready,
+                actor_index: 0,
+                input: PlayerInput::Jump,
+                critical_success: false,
+            },
+            "attack" => super::chiz_clock::normal(ready),
+            _ => unreachable!(),
+        };
+        req.actions = vec![dash(0, critical), next];
+        run(&req);
+        if ready > 0 {
+            req.actions[1].set_timestamp_us(ready - 1);
+            let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+            assert_eq!(rejected["rejected_action"]["reason"]["until_us"], ready);
+        }
+    }
+}
+
+#[test]
+fn source_chiz_back_dodge_projects_skill_at_the_ordinary_montage_gate() {
+    let result = crate::simulation::PreparedSourceScenario::new(
+        "options duration=4 stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active chiz;
+        chiz dash[back=1]; chiz skill;",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(0)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.request.actions[1].timestamp_us(), 164_091);
+    assert_eq!(result.report.hit_receipts[0].time_us, 347_389);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn chiz_paid_critical_dodge_has_one_two_request_riposte_and_missing_cost_never_authorizes_it() {
     for back in [false, true] {
         let mut req = request(3);
@@ -163,4 +221,15 @@ fn chiz_cancelled_riposte_retains_already_connected_pause_in_new_skill_avatar() 
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[2]["time_us"], 1_705_582);
     assert_eq!(hits[3]["time_us"], 2_301_842);
+
+    req.actions[2].set_timestamp_us(998_383);
+    let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 998_384);
+    req.actions[2].set_timestamp_us(998_384);
+    let report = run(&req);
+    assert_eq!(report["hits_settled"], 2);
+    assert_eq!(
+        report["hit_receipts"][0]["damage_effect_id"],
+        "GE_Player_Chiichan073_Skill1_1Damage"
+    );
 }

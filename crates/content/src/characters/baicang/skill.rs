@@ -198,12 +198,7 @@ fn handle_melee_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.baicang_mut()?;
-    state.normal_stage = crate::characters::normal::after_gap(
-        state.normal_stage,
-        state.normal_started_us,
-        ctx.time_us,
-    );
-    let stage = state.normal_stage;
+    let stage = next_normal_stage(state, ctx.time_us);
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(if super::words::accepted(ctx.request) {
         ctx.time_us
@@ -243,6 +238,15 @@ fn handle_melee_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+pub(crate) fn next_normal_stage(state: &super::awakenings::State, now: u64) -> usize {
+    if let Some((start, end, stage)) = super::clock::branch_continuation(state)
+        && (start..end).contains(&now)
+    {
+        return stage;
+    }
+    crate::characters::normal::after_gap(state.normal_stage, state.normal_started_us, now)
 }
 
 fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -335,6 +339,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
 
+    if ability_id == "GA_Cang_Skill" && super::cancel::accepted(ctx.request) {
+        super::cancel::drop_unreleased_direct_hits(
+            ctx.actor,
+            ctx.queue,
+            ctx.actor_index,
+            ctx.time_us,
+        );
+    }
     super::entry_jump::on_cast(ctx)?;
     super::support::on_cast(ctx)?;
 

@@ -9,6 +9,7 @@ pub(crate) struct State {
     pub(crate) melee: bool,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
+    pub(crate) next_normal: Option<(u64, HypothesisId)>,
     pub(super) skill_followup_until_world_us: Option<u64>,
     pub(crate) gift: super::gift::State,
     pub(crate) nightmare: std::collections::BTreeMap<usize, super::dot::NightmareTargetState>,
@@ -29,28 +30,31 @@ pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
 // Lacrimosa_Skill_001's Skill.2 notify installs the Melee5 carrier for 1s.
 const SKILL_FOLLOWUP_NOTIFY_US: u64 = 471_370;
 const SKILL_FOLLOWUP_DURATION_US: u64 = 1_000_000;
+// The Melee5 carrier is already active when Skill1 opens AnySkill.
+const SKILL_NORMAL_CANCEL_US: u64 = 586_500;
 
-pub(crate) fn normal_continuation(
+pub(crate) fn recovery_override(
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
+    now: u64,
 ) -> Option<(u64, HypothesisId)> {
     let crate::characters::RuntimeState::Lacrimosa(state) = &actor.character else {
         return None;
     };
-    if ability != "GA_Lacrimosa_Melee" {
-        return None;
+    if let Some(gate) = super::support::followup(actor, ability) {
+        return Some(gate);
     }
-    let start = state.normal_started_us?;
-    let offsets = if state.melee {
-        [712_938, 366_429, 580_860, 549_141]
-    } else {
-        [266_225, 282_232, 635_313, 1_084_468]
-    };
-    let offset = offsets.get(state.normal_stage.checked_sub(1)?)?;
-    (start == actor.last_action_start_us)
-        .then(|| start.checked_add(*offset))
-        .flatten()
-        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+    match ability {
+        "GA_Lacrimosa_Melee" => state.next_normal,
+        // Both ordinary Evade montages admit Skill at frame zero. The
+        // perfect-dodge handler clears the ordinary Evade carrier.
+        "GA_Lacrimosa_Skill" if state.bat_evade_until_us > now => {
+            Some((actor.last_action_start_us, FORM_HYPOTHESIS_ID))
+        }
+        _ => state
+            .next_normal
+            .map(|(_, model)| (actor.locked_until_us, model)),
+    }
 }
 
 fn handle_form_switch(ctx: &mut CastContext<'_>, packet: Option<&str>) -> Result<bool, String> {
@@ -114,6 +118,18 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     };
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
+    if ctx.request.uses_source_timing() && stage < 4 {
+        let offsets = if state.melee {
+            [712_938, 366_429, 580_860, 549_141]
+        } else {
+            [266_225, 282_232, 635_313, 1_084_468]
+        };
+        let deadline = ctx
+            .time_us
+            .checked_add(offsets[stage])
+            .ok_or("Lacrimosa Normal continuation overflow")?;
+        state.next_normal = Some((deadline, CHAIN_HYPOTHESIS_ID));
+    }
     if state.melee {
         ctx.record_hypothesis(FORM_HYPOTHESIS_ID)?;
         let packets: &[&str] = match stage {
@@ -181,6 +197,21 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
 
+    let state = ctx.actor.character.lacrimosa_mut()?;
+    state.next_normal = None;
+    state.bat_evade_until_us = 0;
+    if ability_id != "GA_Lacrimosa_QTE" {
+        ctx.actor.switch_action_locked_until_us = 0;
+    }
+    if ctx.request.uses_source_timing() && ability_id == "GA_Lacrimosa_UltraSkill" {
+        // BP_CantChangePlayerNS ends later than the cinematic in melee form.
+        let switch_lock_us = if state.melee { 4_678_198 } else { 3_957_158 };
+        ctx.actor.switch_action_locked_until_us = ctx
+            .time_us
+            .checked_add(switch_lock_us)
+            .ok_or("Lacrimosa Burst switch gate overflow")?;
+    }
+
     let packet = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
@@ -201,10 +232,15 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .world_time_us
                 .checked_add(SKILL_FOLLOWUP_NOTIFY_US + SKILL_FOLLOWUP_DURATION_US)
                 .ok_or("Lacrimosa Morning Tomato follow-up deadline overflow")?;
-            ctx.actor
-                .character
-                .lacrimosa_mut()?
-                .skill_followup_until_world_us = Some(until);
+            let state = ctx.actor.character.lacrimosa_mut()?;
+            state.skill_followup_until_world_us = Some(until);
+            if ctx.request.uses_source_timing() {
+                let deadline = ctx
+                    .time_us
+                    .checked_add(SKILL_NORMAL_CANCEL_US)
+                    .ok_or("Lacrimosa Morning Tomato input gate overflow")?;
+                state.next_normal = Some((deadline, PACKETS_HYPOTHESIS_ID));
+            }
             ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
         }
     }

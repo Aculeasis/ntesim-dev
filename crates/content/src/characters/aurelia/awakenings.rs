@@ -8,6 +8,7 @@ pub(crate) struct State {
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) riposte_ready: bool,
+    pub(crate) riposte_normal_window: Option<std::ops::Range<u64>>,
     pub(crate) crescendo_stacks: u32,
     pub(crate) crescendo_expires_at_us: u64,
     pub(crate) crescendo_extended_once: bool,
@@ -16,6 +17,17 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(crate) fn legato_stage(&self, now_us: u64) -> usize {
+        if self
+            .riposte_normal_window
+            .as_ref()
+            .is_some_and(|window| window.contains(&now_us))
+        {
+            return 2;
+        }
+        crate::characters::normal::after_gap(self.normal_stage, self.normal_started_us, now_us)
+    }
+
     pub(crate) fn is_in_staccato(&self, time_us: u64) -> bool {
         self.staccato_command.is_some()
             && time_us < self.staccato_entered_us.saturating_add(2_000_000)

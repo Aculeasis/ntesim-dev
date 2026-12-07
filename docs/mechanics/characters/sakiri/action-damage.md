@@ -1,18 +1,14 @@
 # Sakiri action and damage model
 
-The October `Sagiri_Melee_001..004` sections bind consecutive Normals at 542377, 749342, 716605 and 707760 µs. Stage five points to `Melee5_1` inside the existing modeled finisher. The dispatch from that subsection to a fresh chain is unresolved, so restart retains completion. Secondary inputs and launched summon effects follow their existing timing rules.
-
-Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
+The [source input windows](#source-input-windows) cover the ordinary five-stage chain, the `Melee5_1` loop opening, both Skill montages, Burst, Support QTE, and the Riposte follow-ups available in the live DSL.
 
 Native identity: `character:1003`.
 
-**Responsibility:** Sakiri outgoing action packets, modeled action sequencing, and owner-specific damage effects. Frozen cutoff: Global the Global source snapshot of 2026-10-04.
-
-**Model state:** complete selected 8/8 research specification with checked inferences below; current executable partial adapters are narrower. Research readiness, native-fidelity certainty and runtime capability are distinct.
+**Responsibility:** Sakiri outgoing action packets, modeled action sequencing, and owner-specific damage effects. Global source snapshot: 2026-10-04.
 
 **Open questions:** [owner execution and implementation gaps](#unknown-execution-policies).
 
-## Selected complete packet specification
+## Damage packets
 
 **Mixed source/checked inference, October 20.** Normative over historical partial runtime models below. Source inputs: `DT_SkillDamageData`, `DT_SagiriEffectFigure`, `1003AwakenEffect.json`, `DT_CharacterAbilityConfig.json`, permanent owner inputs (optional `sakiri.json`), and verification cases in [owning Rust checks](../../../../crates/content/src/simulation/tests/sakiri_actions.rs). All selected outgoing damage is **Incantation** (`CHARACTER_ELEMENT_TYPE_INCANTATION`), scales with Sakiri's **live ATK**, and evaluates standard crit, DEF, and RES multipliers within each source category. Native 13-coordinate talent arrays are retained; sampled below at **levels 1 / 8 / 9** (coordinate = effective talent minus one). Category A represents Normal/hold/branch/switch, E represents Skill (ground/air), Q represents Burst, H represents Support QTE, X represents plunge, and Z represents Critical Riposte.
 
@@ -40,17 +36,31 @@ Native identity: `character:1003`.
 
 **Action packet totals:** Normal 5-input chain (10 packets: 1 + 2 + 2 + 3 + 2) delivers **6.990 ATK / 20.598 raw energy / 34.299 Cycle / 4.100 Break** at Level 8. Modeled ground Skill (`Devour Whole`: Skill1 + Skill2) delivers **6.855 ATK / 9.300 raw energy / 15.600 Cycle / 1.900 Break**. Modeled direct Burst (`Feast of Gluttony`: 5x UltraSkill1 + UltraSkill2) delivers **15.426 ATK / 0 raw energy / 0 Cycle / 2.498 Break** at Level 8. Air/Hold Skill (Skill3 + Skill4 + Skill5) delivers **6.856 ATK / 14.001 raw energy / 23.400 Cycle / 2.800 Break**. Critical Riposte delivers **3.668 ATK / 5.400 raw energy / 8.900 Cycle / 2.500 Break**. Support QTE delivers **3.428 ATK / 10.900 raw energy / 0 Cycle / 2.500 Break**.
 
-## Selected complete timing specification
+## Action timing
 
-**Mixed native coordinates and real-clock execution:** All action and buff timings progress along one continuous real combat time axis. Source montages advance at 1.0 source units per second, modified by hitstop and pause intervals on positive contact. Overlapping pauses on the same caster take the minimum progress rate rather than serially stacking. Cooldowns and the DPS denominator continue uninterrupted during pauses.
+All action and buff timings progress along one continuous real combat time axis. Source montages advance at 1.0 source units per second, modified by hitstop and pause intervals on positive contact. Overlapping pauses on the same caster take the minimum progress rate rather than serially stacking. Cooldowns and the DPS denominator continue uninterrupted during pauses.
 
-- **Ground Skill (`GA_Sagiri_Skill`, Devour Whole):** Cooldown notify starts at **0.120s** (`AnimNotify_TriggerCooldown`); packets land at **0.150s** (`Skill1`) and **0.450s** (`Skill2`). Cancel window activates at **0.650s** (`BreakSkill_AnySkill`); full montage duration is **1.100s**. Native `CoolDwonCurveTable["GA_Sagiri_Skill"]` / `["GA_Sagiri_Skill2"]` cooldown is **16.0s** (legacy partial tests may still construct explicit 6.0s/12.0s commands), continuing off field.
+- **Ground Skill (`GA_Sagiri_Skill`, Devour Whole):** `Sagiri_Skill_001` requests cooldown at **0.433735s** and sends its damage events at **0.464215s** and **1.249656s**. `AnySkill` opens at **1.666573s** and the ability-end effect starts at **2.086268s**. `CoolDwonCurveTable["GA_Sagiri_Skill"]` and `["GA_Sagiri_Skill2"]` supply **16.0s**. The executable cooldown commits at action admission and continues off field.
 - **Burst (`GA_Sagiri_UltraSkill`, Feast of Gluttony):** Native cooldown **20.0s** (`CoolDwonCurveTable["GA_Sagiri_UltraSkill"]`) starts at commitment. Commit costs **120 energy** (`Sagiri_base.ChargeMax = 120`, `DT_GameplayAbilityCostData["GA_Sagiri_UltraSkill"].GACost = 120`). Direct hits do not generate ordinary energy or Cycle.
-- **Normal Attack chain (`GA_Sagiri_Melee`):** Five input stages progress with hits at 0.140s (stage 1: Melee1), 0.120s / 0.260s (stage 2: Melee2, Melee3), 0.100s / 0.240s (stage 3: Melee8, Melee4), 0.120s / 0.240s / 0.360s (stage 4: Melee5 x3), and 0.100s / 0.300s (stage 5: Melee6, Melee7). Queued full chain completes in **3.200s** (effective total ~4.000s with recovery). An input gap >2.0s resets the chain; legal queued transitions continue.
-- **QTE (`GA_Sagiri_QTE`):** Support switch-in delivers damage at **0.100s**, recovery window **0.600s**. The switch must trigger a qualifying reaction.
-- **Critical Riposte (`GA_Sagiri_Dodge` / `PerfectEvadeAttack`):** Evade counter strike lands at **0.180s**, cancel window **0.600s**, total duration **0.750s**.
+- **Normal Attack chain (`GA_Sagiri_Melee`):** The five consecutive montage sections use the [independent input windows](#source-input-windows). Each stage delivers its modeled packet group together. An input gap greater than two seconds resets the chain.
+- **QTE (`GA_Sagiri_QTE`):** A qualifying Support switch-in uses the **1.249921s** damage request and an independent direct switch limit. See [source input windows](#source-input-windows).
+- **Critical Riposte (`GA_Sagiri_PerfectEvade`, `Atk`):** The damage request is at **0.499897s** in `Sagiri_PerfectEvadeAtk`. Skill and Normal use separate transitions. See [source input windows](#source-input-windows).
 
-## Selected complete state and effect specification
+### Source input windows
+
+The October Global `GA_Sagiri_Melee` CDO maps `Melee1`–`Melee5` and `Melee5_1` to separate montages. The four ordinary advances open at 0.542377, 0.749342, 0.716605 and 0.707760 seconds under the existing rate-one `BP_JumpSection` start plus `nFrame / 60` convention. The fifth section requests `Melee5_1` from 1.433557 to 1.485424. That opening delivers the ordinary first-stage packet and has its own transition to `Melee2` at 0.549715. A press on a section-window endpoint uses completion and the existing two-second Normal-chain gap rule. Skill and Burst use `AnySkill` for their own presses. A direct switch from an ordinary Normal uses ability completion.
+
+`GA_Sagiri_Skill` defaults to `Skill1`; its configured hold transition selects `Skill2`. The latter's `AnySkill` window starts at 2.082660, with the ability-end effect at 2.501917. The live ground Skill and admitted Skill3 packet variant use those respective next-ability gates. Both use completion for a direct switch. The ground 1.320486 Jump marker and the air Jump marker identify the separate Jump permission. Hold admission, native buffered presses and live Jump/landing are unresolved.
+
+`GA_Sagiri_UltraSkill` selects `Sagiri_UltralSkill` and limits switching for the default section. `BP_CantChangePlayerNS` ends at 3.516703. The CDO's `HTGAComponent_AbilityGamePaused` consumes `Common.EndAbilitySkill` at 3.533936. That release also gates player inputs, including direct swap, whose montage restriction has already cleared. Same-owner Normal, Skill and Burst presses additionally use the `AnySkill` gate at 3.533663. Completion is 3.627557.
+
+`GA_Sagiri_QTE` inherits the `QTE` start lock from `GA_QTEBase`. Its explicit `BP_CantChangePlayerNS` interval ends at 1.722958. `AnySkill` opens at 1.776119 and the ability-end effect starts at 1.778848. Sakiri remains the source of the Support hit. The shared switch cooldown and incoming Support qualification are checked separately. The QTE presentation, inherited defense carriers and spawn cleanup also receive their own late end-event tags.
+
+The paid Critical Dodge substitution uses the `Atk` section's direct impact and keeps the existing Dodge commitment rules. The reached `GA_Sagiri_PerfectEvade` event map assigns damage to `Melee.1`; the earlier `Melee.2` event does not request that damage. The attack's initial `BreakSkill_Skill` permits immediate Devour Whole and removes that Riposte's unreached direct hit. A settled hit keeps its damage, energy and owner. Its `BP_JumpSection` targets `GA_Sagiri_Melee/Melee4` at 0.678049 under the same frame convention plus the serialized 0.01-second delay. Burst and direct swap use completion at 1.276153. The separate incoming-hit protection carrier and unmodeled Jump permission supply no additional player-input window.
+
+The source model uses rate-one projection and the saved montage exports for the Global cutoff. Native playback rates, hit conditions, local hitstop parameters, and how the client buffers or consumes a held press remain unresolved. Normal, Skill and Burst keep the existing coincident direct-packet model. The saved Skill floating actor path leaves its early-exit lifetime unresolved. Delivered target statuses and the Burst ally ATK grant have their own World clocks. Directional Dodge follow-ups retain the generic Dodge lock. Entry attack, Eating Mode, branch release, and natural plunge still need separate dispatch and timing evidence.
+
+## Combat state and effects
 
 **Mixed source facts and checked gameplay rules:** Resources, status effects, passives, and forms are modeled as an integrated state machine:
 
@@ -78,49 +88,25 @@ cover a real target defeat, two continuing paid Bursts, off-field persistence,
 source/recipient defeat, exact expiry and source/native replay. Known absent
 effects read zero; unknown names diagnose without creating any buff.
 
-## Selected complete recipient specification
+## Recipients
 
 **All-in-range dummy contract and single-target rules:**
 - **Skill AoE (`GA_Sagiri_Skill`) & Burst AoE (`GA_Sagiri_UltraSkill`):** Under the all-in-range dummy contract, Devour Whole and Feast of Gluttony deliver their full packet trains across all living scenario-declared dummies in ascending target_index order at the primary impact timestamp.
 - **Normal attacks and single-target actions:** Normal attacks Melee1 through Melee7 strike the primary target (dummy index 0). Defeated dummies do not absorb hits.
 
-## Complete implementation handoff and two continuing cycles
+### Continuing rotations
 
-**Complete build and verification reference:** Built under frozen package `global-2026-10-04` using Morpheus (`weapon:fork_mofeikesi`, T1, base ATK 570), Cosmos set (`set:Suit11`), `AtkUp` cartridge, and standard console layout. Verified static stats: Base ATK 1094, compiled ATK 2416.55 (rounds to 2417), HP 19413, DEF 785, CR 0.05, CD 0.50, CE 1.0.
+The [energy rotation](../../../../examples/sakiri-continuing-energy.nte) covers Normal, Skill and paid Burst. The [Suppression rotation](../../../../examples/sakiri-suppression-cycles.nte) compares control-sensitive damage on two targets.
 
-**Two continuing cycles walkthrough (60.0s period, 120.0s total):**
-
-- **Cycle 1 (0.0s - 60.0s):**
-  - **0.000s:** Enters field via QTE (`GA_Sagiri_QTE`), dealing 3.428 ATK (10.900 raw energy).
-  - **1.000s - 4.200s:** Normal Chain Loop 1 (5 inputs, 10 packets: Melee1..Melee7). Delivers 6.990 total ATK, generating ~21.750 raw energy. Accumulated energy: ~29.250.
-  - **5.000s - 6.100s:** Ground Skill cast (`GA_Sagiri_Skill`, Devour Whole). 2 packets deliver 6.855 total ATK, generating ~8.500 raw energy. Nominal cooldown 12.0s triggers. Accumulated energy: ~37.750.
-  - **7.000s - 16.600s:** Normal Chain Loops 2, 3, 4 (15 inputs, 30 packets). Generates ~65.250 raw energy. Energy pool reaches 100.0 cap at ~16.0s (overflow safely tracked).
-  - **17.000s - 18.100s:** Second Skill cast (`GA_Sagiri_Skill`, off CD). Delivers 6.855 ATK.
-  - **19.000s - 21.600s:** Burst cast (`GA_Sagiri_UltraSkill`, Feast of Gluttony). Commits 100.0 energy (pool resets to 0.0). Deals 2 packets for 7.198 total ATK. Triggers +30% ATK buff for 20.0s (until 39.0s).
-  - **22.000s - 60.000s:** Post-burst continuation: 8 Normal chain loops and 3 Skill casts on cooldown. Generates >100 raw energy, refilling energy pool to 100.0 cap by ~45.0s. All cooldowns expire before cycle end.
-
-- **Cycle 2 (60.0s - 120.0s):**
-  - **60.000s:** Commences second cycle from live state with 100.0 energy, ready Skill and Burst.
-  - **60.000s - 62.600s:** Immediate Burst cast (`GA_Sagiri_UltraSkill`). Commits 100.0 energy, re-establishes +30% ATK buff for 20.0s.
-  - **63.000s - 64.100s:** Skill cast (`GA_Sagiri_Skill`), generating ~8.500 energy.
-  - **65.000s - 78.000s:** 4 Normal Chain Loops (40 packets), generating ~87.000 energy.
-  - **80.000s:** Second Skill cast, bringing energy back to 100.0 cap.
-  - **81.000s - 120.000s:** Sustained Normal and Skill rotation maintains uptime and energy readiness, completing 120.0s simulation without resource leakage, state desync, or reset.
-
-## Source facts and executable model
-Frozen table rows and published descriptions establish native IDs, coefficient strings, categories, and stated awakening effects. The rules below separate those inputs from the current executable model; reset and delivery timing marked as a hypothesis are tested implementation policies, not native gameplay evidence. Verification receipts establish only their named scenarios.
-
-## Ordinary Normal chain (current model)
+## Ordinary Normal chain
 Five admitted Normal inputs deliver ten packets in stages [Melee1], [Melee2,Melee3], [Melee8,Melee4], [Melee5,Melee5,Melee5], [Melee6,Melee7]. Descriptions match these ordered native coefficient decompositions at all nine released talent levels. In particular, Melee8 is the small opening packet of stage three, not an eighth input. Native effective talents include Sakiri resonance_3. The input ledger retains the admission binding; hit receipts identify actual native packets.
 
-Execution policy: The chain loops after stage five. A different admitted ability or field exit resets it; a same-actor switch does not. A gap greater than 2 seconds between input starts resets the chain; the exact boundary continues. This tested research convention is not measured animation timing. Stage packets deliver in order at the input's research primary impact time; native packet/travel intervals remain unresolved. Native animation/cancel evidence is not established by this model. Evidence: [`sakiri-normal-chain.json`](../../../../reviews/q10-game-action-binding/sakiri-normal-chain.json).
+Execution policy: The chain loops after stage five. A different admitted ability or field exit resets it; a same-actor switch does not. A gap greater than 2 seconds between input starts resets the chain; the exact boundary continues. This tested research convention is not measured animation timing. Stage packets deliver in order at the input's research primary impact time; native packet/travel intervals remain unresolved. Evidence: [`sakiri-normal-chain.json`](../../../../reviews/q10-game-action-binding/sakiri-normal-chain.json).
 
-## Accepted bounded product models (October 17, 2026)
+## Modeled input and recipient policies
 
-Following client asset extraction and bounded modeling:
 - **Action timing profiles (`sakiri.skill_animation_profile_v1`, `sakiri.burst_animation_profile_v1`):** Action timing uses asset notify coordinates. For Skill (`Sagiri_Skill_001`), TriggerCooldown is at 0.434s, Hit 1 (Skill1) is at 0.464s, Hit 2 (Skill2) is at 1.250s (delta ~0.785s), Jump cancel is at 1.320s, AnySkill cancel is at 1.667s, and Move cancel is at 2.083s. For Burst (`Sagiri_UltralSkill`), six direct hits deliver at 2.583s, 2.717s, 2.850s, 2.983s, 3.116s (spaced every ~133ms) and 3.283s (final slam); cancel windows for Jump, AnySkill, and Move activate at 3.534s.
 - **Multi-target AoE (`sakiri.aoe_all_in_range_dummy_v1`):** Sakiri Devour Whole and Feast of Gluttony deliver their full packet trains to all living scenario-declared dummies under the all-in-range dummy contract: by scenario definition all declared dummies are in range. Targets are delivered in ascending `target_index` order at the primary impact time. Spatial geometry, recipient caps, distribution and falloff remain unresolved.
-
 
 ## Action packets and owner effects
 
@@ -128,7 +114,7 @@ Following client asset extraction and bounded modeling:
 - An explicit `GA_Sagiri_Melee` input may select `GE_Player_Sagiri_AirAttack1_Damage` as one direct packet with Normal coefficients 0.500/0.857/0.925 at levels 1/8/9 and category X. The effective Normal talent coordinate, including resonance_3, supplies the coefficient. This executable input records `sakiri.direct_plunge_packet_v1`, leaves the ordinary chain unchanged, and does not pass through the ordinary-hit energy adapter. Its separate direct-packet energy policy is documented below. Natural jump/plunge legality, cost, recovery and timing remain unresolved.
 - GA_Sagiri_Skill admits GE_Player_Sagiri_Skill1_Damage and delivers two native press hits with child packet GE_Player_Sagiri_Skill2_Damage. Native coefficients at Skill levels 1/8/9 are 1.678/2.876/3.106 (hit 1) and 2.322/3.979/4.298 (hit 2); category E/Incantation metadata stays source-bound.
 - GA_Sagiri_UltraSkill admits GE_Player_Sagiri_UltraSkill1_Damage and delivers six native hits with four additional GE_Player_Sagiri_UltraSkill1_Damage instances and one GE_Player_Sagiri_UltraSkill2_Damage instance. Native coefficients at Burst levels 1/8/9 are 1.200/2.057/2.221 (five hits) and 3.000/5.141/5.553 (one hit); category Q/Incantation metadata stays source-bound.
-- sakiri.skill_burst_packets_v1 discloses ordered coincident delivery on target zero at the admitted impact timestamp. Animation intervals, area coverage, eating mode and complete kit behavior remain pending. See sakiri-skill-burst-packets.json.
+- `sakiri.skill_burst_packets_v1` groups each admitted Skill or Burst packet at the modeled impact time. Both use the all-in-range dummy policy. Eating Mode remains unbound.
 - Resonance 3 activates at awakening >= 3 and adds +1 level to Melee, Skill, and UltraSkill, selecting native coordinate level + 1 without manual overrides.
 - Existing A4 Wishful Reliance grant on Feast of Gluttony (+30% base ATK for 20s to allies, excluding Sakiri), A5 Sensory Collapse, and A3 kill-stack damage bonuses remain preserved as partial kit models. Frozen Effect5 text says Devour Whole making the target airborne fully restores Feast of Gluttony's Ultimate Energy and immediately resets its cooldown; the bounded primary-hit callback tops Sakiri up to capacity with flat restoration, bypassing Charge Efficiency and preserving fractional carry.
 - Canonical arbitrary awakening selections: Effect3 defeat stacks, Effect4 Feast team ATK and Effect5 airborne reset use selected identity. Talent resonance_3 and debuff-conditioned resonance_6 damage use count; all existing timing and recipient hypotheses remain. Existing unsupported owner mechanics remain pending.
@@ -145,16 +131,15 @@ The control object selects 3 World seconds, or 6 with selected A1, from `Sagiri_
 
 `sakiri.support_packets_v1` completes the bound `GA_Sagiri_QTE` packet through
 the existing engine entry path. Squash's saved public description explicitly
-deals one Incantation hit to an area. With no recovered cap, one native packet
-fans out to all living stationary dummies in range at 0.100s. The current
-`support.rs` / `NTE_DSL.md` descriptor uses `0.600s` recovery with no standalone
-cooldown (superseding the historical 15s Support cooldown note). Live owner and
-target stats apply; switching preserves a launched hit, and source defeat
-cancels pending damage and grants.
+deals one Incantation hit to an area. One native packet fans out to all
+living stationary dummies in range. Live source uses the 1.249921-second hit
+and 1.778848-second completion. The explicit timing mode uses a 0.100-second
+hit and 0.600-second recovery. Support admission has no standalone cooldown.
+The owner's live stats and the target's live stats apply. Switching preserves
+a launched hit, and source defeat cancels pending damage and grants.
 
 Frozen `GE_Player_Sagiri_QTE1_Damage` provides Incantation/category H,
-ChargeAdd **10.900**, UnbalValue **2.500** and zero Cycle. These source rows
-and the saved Squash text supersede the earlier summary's Cosmos label,
+ChargeAdd **10.900**, UnbalValue **2.500** and zero Cycle. R3 upgrades only
 7.500 energy and QTE resonance-level claim. The frozen R3 row upgrades only
 Normal/Skill/Burst; purchased QTE levels 1/8/10 therefore deal 2.000/3.428/3.998
 ATK even with three selected awakening effects. Each packet grants once from
@@ -191,7 +176,6 @@ The scenario tests the authored compiled timeline in Rust and browser consumers.
 - Owner supplements: [owning Rust checks](../../../../crates/content/src/simulation/tests/sakiri_actions.rs), [`sakiri-normal-chain.json`](../../../../reviews/q10-game-action-binding/sakiri-normal-chain.json), [`sakiri-skill-burst-packets.json`](../../../../reviews/q10-game-action-binding/sakiri-skill-burst-packets.json).
 - Ordinary-hit energy scenario: [`sakiri-continuing-energy.json`](../../../../reviews/q10-energy-ledger/sakiri-continuing-energy.json).
 - Frozen inputs: `data/extracted/guide_sakiri.json`, `data/extracted/neverness_sagiri.json`, [consumed native damage rows](../../../../crates/data/src/native_damage/sagiri.rs) (original `DT_SkillDamageData` evidence is cache-only), [`sakiri/parameters.rs`](../../../../crates/content/src/characters/sakiri/parameters.rs) (consumed typed parameters; original `DT_SagiriEffectFigure` evidence is cache-only), `1003AwakenEffect` (cache-only awakening source).
-- The owner verifier checks only the scenarios named in the model; a passing check does not promote unresolved rules to facts.
 
 ## Implementation boundary
 
@@ -199,7 +183,7 @@ The consumed constant EffectFigure values live in the owner `parameters.rs`; unu
 
 - Natural AirAttack/plunge dispatch, hold/eating modes (Satiety/Swallow vs weak enemies/props), and A2 (`UltraSkill_Damage_LV2` `TargetMass` scaling) remain unmodeled in anonymous-dummy simulations; Scorch Enhancement (BT >= 2), Impish Trick DEF debuff (BT >= 4), packet Esper Cycle (`HeterochromeAdd`), and 16s Skill cooldown are implemented.
 
-## Full-kit source investigation (October 17–18, 2026)
+## Additional client source bindings
 
 Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/sakiri). Specific current-page comparisons are identified in the findings below.
 
@@ -240,7 +224,7 @@ Source descriptions and selected IDs: `1003AwakenEffect#/rows/1003/AwakenEffectS
 - **Resonance 3:** Increases skill level of Kiroumaru Headbutt (Normal), Devour Whole (Skill), and Feast of Gluttony (Burst) by +1.
 - **Resonance 6:** For each negative effect on target, Sakiri deals +3% increased damage to target, up to +12%.
 
-### A2 traction-mass expression recovered, October 18
+### A2 traction-mass expression
 
 In the initial bundle, `Cau_Sagiri_Lv2DamUp:CustomCalculateBaseMagnitude` (`#/2`, statements 130..825) initializes TargetMass/MassMult/MaxDamUp, reads `Sagiri_lv2_Max`, and on its valid monster branch obtains **HitActor ASC GetTractionMass**, with `Sagiri_lv2_FloatValue` as multiplier. Its returned successful magnitude is `clamp(TargetMass * MassMult, 0, MaxDamUp)`. The saved coordinate-zero rows are **1** for multiplier and **199** for cap. Native traction-mass units and the application modifier/executor are needed before calling this a percentage or final damage multiplier. A named floating-target requirement alone cannot replace that stat read with a boolean bonus.
 
@@ -254,20 +238,20 @@ Saved description source: `guide_sakiri.json`, `skills[4..5]` (the saved extract
 
 Can I Eat This describes Scorch increasing DoT taken by 25% per distinct DoT type, capped at 100%. Impish Trick describes target DEF -10% for 20s after Sakiri inflicts Airborne or Suppress. Distinct type counting is not raw stack counting; native status admission, scope and DEF-shred refresh still require their consumers. This is separate from the A2 traction-mass calculation.
 
-### Scorch enhancement counts effect handles, October 18
+### Scorch enhancement counts effect handles
 
 Initial `Cau_AnHunZhou8_1003:CustomCalculateBaseMagnitude` (`#/2`, warning-free) obtains **HitActor ASC** and counts the returned handles from two **GetActiveEffectsWithAllTags** calls: one container holds both **State.Damage.Dot.Blood and State.Damage.Dot.Spray**, the other holds **State.Damage.Dot**. On a positive summed count its successful expression is **clamp(0.25*(dot_handles + blood_and_spray_handles),0,1)**, using `Reaction_ZhouAn8_DotDamageUP_1003` and `...LimitDotDamageUP_1003` at coordinate 0. It neither sums per-effect stack counts nor explicitly deduplicates the two arrays. Supplied lengths 2 and 1 yield **0.75**, not 0.50 from omitting the second query. The public description's "distinct DoT types" cannot silently replace this located handle-count expression; native tag matching and what effects carry both special tags remain open.
 
 `Buff_Reaction_ZhouAn8_1003#/2/Properties/CustomApplicationModifierInfos` binds it, multiplier 1, to additive **FinalDamageUp**, with **State.Damage.Dot** in both SourceTags and TargetTags requirements. The carrier is HasDuration, scalar 60, AggregateByTarget, limit 1, and requests its own removal on **LEAVE_BATTLE**. This locates zone, filters and a cleanup request, not a universal bonus to every owner's DoT, delivered reaction admission, refresh or actual clocks.
 
-### A5 floating-effect callback and Burst carriers recovered, October 18
+### A5 floating-effect callback and Burst carriers
 
 Initial warning-free **GA_Sagiri_Skill#/5** enters `/4` at 475, calls the montage parent, and with valid avatar player, **IsAuthorityOrAutonomousHybridMode** and **Buff_Sagiri003_Level5** registers **WaitApplySkillEffect(self,2,true)**. Native enum verification identifies **2=floating**. Its OnApplyTo callback (`#/6` → `/4`, 256..302 → 10..251) stores TargetCharacter/SkillEffectType but does not test them again; it requests **Buff_Sagiri003_Level5_1 on the avatar**, after the valid-player cast. This locates an airborne-effect callback rather than an unconditional primary-damage or activation-time refund. Native task filtering, the true argument's behavior, control immunity and repeated target callbacks remain open.
 
 That carrier's `/2` selects **ChargeExecution**, Source/snapshot additive **PParameter3=1**, and declares removal of effects whose owning tags match **CoolDown.Player.UltraSkill.Sagiri**; `/3` requires Con_IsServerOrStandalone and Con_Sagiri_Level5. These are concrete energy-mode and cooldown-removal inputs, not evidence for a one-point energy grant, settled full refill or a real cooldown origin. Preserve the described full-refill requirement and the native execution boundary separately from the existing primary-hit hypothesis.
 
 Initial **GA_Sagiri_UltraSkill#/3** → `/2` calls the montage parent, then requests **Buff_Sagiri003_QDamUp** under **(IsHybridMode AND IsOnlyClient) OR (NOT IsHybridMode AND IsServerOrStandalone)**. The same mode expression gates a separate **Buff_Sagiri003_Level4_1** request when the avatar has Buff_Sagiri003_Level4. Both warning-free magnitude helpers, **Cau_Sagiri_QDamUp** and **Cau_Sagiri_Level4** (`#/2`), return explicit zero for **OwnerActor==HitActor**; on successful other-actor paths they return **owner GetAtkBase * 0.3**. Their separate carriers bind additive **AtkAdd** with configured duration **20**. Base ATK 1000 and final ATK 1500 therefore supply **300** from either helper, not 450 or a recipient-base percentage. These are two distinct conditional requests; native global propagation, coexistence, capture and mode selection are not recovered by simply adding both magnitudes. 
-### Impish Trick control-to-DEF source chain recovered, October 18
+### Impish Trick control-to-DEF source chain
 
 The selected keys already map **GA_Sagiri_Passive_2 to Buff_Sagiri003_Passive1**, while the first public passive uses the internally Passive2-named carrier. Follow these bindings rather than matching public order to native suffixes. Initial warning-free **Buff_Sagiri003_Pas1_1#/1** supplies additive **DefUp** through **Sagiri_Pas1_DefUpAdd=-0.1**, duration **Sagiri_Pas1_DefUpAddDur=20**, AggregateByTarget, limit one; `/2` requires **Con_Sagiri_Pas1**. This is a negative contribution to the target's base-DEF percentage zone, not a separate 0.9 final-DEF multiplier. With base DEF 1000 and other DefUp=0.5 it changes 1500 to **1400**, not 1350. Refresh/expiry/capture remain native policies.
 
@@ -277,21 +261,21 @@ The located callers are **SagiriSkill1Float#/1** and **SagiriSuppressUltraSkill#
 
 The suppress object's warning-free **K2_GetCustomDuration#/1** selects **DurationLevel1** with instigator Buff_Sagiri003_Level1, otherwise HitSuppressParams.Duration, including the failed-instigator-cast fallback. These bind **Sagiri_lv1_Suppress=6** and **Sagiri_Suppress=3**, respectively. The A1 duration selector is now located; actual control clocks and recipient immunity are separate. The targeted player-prefix repair also recovers selected ability declarations but remains partial at inherited parent/movement fields; this passive chain was recovered from saved warning-free effects/functions without relying on that invalid tail.
 
-### R6 negative-effect count and modifier recovered, October 18
+### R6 negative-effect count and modifier
 
 Initial warning-free **Buff_Sagiri003_LevelExtra#/1** binds additive **DamageUpGeneralBase**, multiplier 1, to **Cau_Sagiri_LevelExtra** under **Con_Sagiri_LevelExtra**. The helper (`#/2`) queries **HitActor ASC GetActiveEffectsWithAllTags(State.Debuff)** and returns **min(Sagiri_lvExtra_DamupMax, array length × Sagiri_lvExtra_Damup)** after successful coordinate-5 curve lookups. The constant figure rows are **0.12** and **0.03**, so supplied handle counts 0/1/4/6 give **0/0.03/0.12/0.12**. This is the returned active-effect array's length; it does not explicitly deduplicate debuff types or sum each effect's stacks. The condition (`#/2`) validates SourceActor as player and requires **GetMainCharacterID=1003**, without a second selected-resonance test in that function. Native resonance admission, which effects carry State.Debuff and when the conditional magnitude updates remain open. Source: saved initial assets named above and .
 
-### Suppress marker's own admission predicate recovered, October 18
+### Suppress marker's own admission predicate
 
 Initial warning-free **Con_Sagiri_Effect:CanApplyGameplayEffectContent#/2** casts **TargetActor** to ability character and tests **SkillEffectComponent.GetActiveEffectList contains 10=suppress**, using the verified enum. Its constructed Female/UltraSkill/State.Damage array is unused. It is bound by **GE_Sagiri_UltraSkillSuppress_Effect#/2/Properties/ApplicationRequirements**, a control marker with HasDuration input **Sagiri_lv1_Suppress=6**, target-cap1 and State.AniState.Suppress tags. This is separate from Con_Sagiri_Pas1's passive-marker/hybrid routing above: the marker has its own active-control predicate. It does not prove that every control attempt succeeds or that the ordinary suppression lasts six real seconds; the actual suppress object's A1 duration selector and native control-before-marker ordering remain separate. Sources: `remaining-condition-callers.txt` and `remaining-condition-effects.txt`.
 
-### Skill floating field overlap callbacks recovered, October 18
+### Skill floating field overlap callbacks
 
 Initial **GA_Sagiri_Skill#/8/SpawnActorsInfo/SpawnArray/0** requests **Actor_SagiriSkill_Floating**. Its BeginPlay (`#/7 → ExecuteUbergraph#/5`, 993..1007 → 15..263) calls Actor's parent, separately loads local-client visual assets, waits configured **0.2** and requests **PhysicsFloatingEffect.SetCollisionEnabled(1)**. The overlap event (`#/3 → /5`, 1037..1435) requires owner and OtherActor ability-character casts and **owner.CanAttackTarget(other,null)**, then calls **other.K2_ActivateGameEffectsWithClassByActor(self,owner,GE_Player_Sagiri_Skill4_Float,BufferData(...),null)**. This locates a source/target-aware application request feeding the already recovered Float→passive DEF-debuff chain.
 
 EndOverlap (`#/4 → /5`, 1436..1565) only requires OtherActor's ability-character cast before requesting **OtherActor.SkillEffectComponent.BreakFloatingEffect()**; it does not repeat CanAttackTarget or an explicit source-class filter. EndPlay calls the Actor parent and stops local visual/audio effects, with no explicit all-target control-removal loop. Do not infer immunity success, per-source clearing, repeated damage on every overlap, a real 0.2-second delay or automatic DEF-child removal. The actor has two object-read warnings, while its function streams are complete; invalid inherited defaults are not used. Source: `overlap-and-invisibility-callers.txt`.
 
-### A3 slay-listener routing recovered, October 18
+### A3 slay-listener routing
 
 The repaired join is **Buff_Sagiri003_Level3#/2 → GameplayCue.Display.Sagiri.Lv3 → GC_Sagiri_Passive2**, despite the cue's Passive2 name. **OnWhileActiveEvent#/5 → graph#/1:31** caches MyTarget as player, refreshes its player-state binding and enables Tick. RefreshPlayerState compares that player's current player state to CachePlayerState, removes **OnSlay_Event** from the old valid state and binds it to the new valid state. Tick repeats that comparison; CDO **#/8** declares TickInterval 1, not a one-second buff producer.
 
@@ -299,39 +283,24 @@ The repaired join is **Buff_Sagiri003_Level3#/2 → GameplayCue.Display.Sagiri.L
 
 OnRemove **#/3 → 155** calls OnPlayerStateChange(null), disables Tick and clears player/state, explicitly removing the old slay delegate. This locates an A3 event/recipient/cleanup route, not a digestion-clock rule or complete kill attribution. Sources: `sakiri-shinku-cue-carriers.txt`, `roster-cue-halo-extraction.json`, `cue-supplemental-joins.json` and **DT_SagiriEffectFigure**. All cited reads are warning-free.
 
-### Suppress marker cue removal body checked, October 18
+### Suppress marker cue removal body
 
 The warning-free **GE_Sagiri_UltraSkillSuppress_Effect#/3 → GC_Sagiri_UltraSkillSuppress** join reaches a presentation-only Blueprint body: OnWhile **#/3 → graph#/1:310** returns, while OnRemove **#/2 → 10** casts MyTarget to ability character and spawns the configured Niagara at its rootSocket transform. It does not write the control ledger, remove the separately admitted DEF child, change native suppress duration or apply another Burst packet. The actual SkillEffect Suppress object's 3/6 duration selector and the marker's own active-suppress requirement remain the combat consumers; the displayed effect ending is not independent control-expiry evidence. Sources: `form-wrapper-carriers.txt`, `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`.
 
 ## Unknown execution policies
 
-- **Real timing/admission:** Montage notify coordinates for Skill (`Sagiri_Skill_001`) and Burst (`Sagiri_UltralSkill`) provide serialized markers. Real-time conversion, hitstop, and cancel windows remain subject to the shared 3-method timing barrier.
+- **Real timing/admission:** Native playback and buffering details remain open. The live rate-one gates and their completion fallbacks are recorded under [source input windows](#source-input-windows).
 - **Eating mode & digestion state machine:** Eating mode hold costs, swallow/spit action rules, digestion ticks, and A6 multi-target digestion.
 - **Target airborne detection & A5 reset:** The floating-effect task/callback and selected energy/CD-removal carrier are located above. Native control/task admission, repeated-callback handling, energy-mode settlement and actual cooldown removal remain open.
 - **Spatial geometry & targeting:** Skill AoE and Burst delivery use the all-in-range dummy contract; native geometry is outside product scope.
 
-
-Earlier unresolved policies retained pending an evidenced answer (the new source inventory does not close them):
-
 - Resolve natural jump/plunge dispatch, timing and resource/cancel rules, hold/eating costs and reset rules, Scorch Enhancement trigger/refresh, native Impish Trick control/application ordering and expiry, natural AirAttack energy eligibility, and remaining awakening gates. The DEF child, control callers, magnitude and predicate are located above. The direct one-packet AirAttack input uses `sakiri.direct_plunge_packet_energy_v1` as a tested energy assumption; its exact source row and settlement limits are in the known card. This does not establish natural plunge eligibility.
 
-## Prior findings
-
-- [`reviews/q10-game-action-binding/sakiri-action-binding-model.json`](../../../../reviews/q10-game-action-binding/sakiri-action-binding-model.json) records the current modeled boundary and pending findings.
-- Related owner investigations: [owning Rust checks](../../../../crates/content/src/simulation/tests/sakiri_actions.rs), [`sakiri-normal-chain.json`](../../../../reviews/q10-game-action-binding/sakiri-normal-chain.json), [`sakiri-skill-burst-packets.json`](../../../../reviews/q10-game-action-binding/sakiri-skill-burst-packets.json).
-
-## Research history
-
-- **Current question:** Eating Mode hold/swallow and resource settlement, native A5 floating-task delivery, Scorch handles, and control/debuff application ordering.
-- **Useful source locations:** `GA_Sagiri_Skill`, `GA_Sagiri_UltraSkill`, `SagiriSkill1Float`, `SagiriSuppressUltraSkill`, `Buff_Sagiri003_Pas1_1`, `Cau_Sagiri_LevelExtra`.
-- **Methods already tried:** Saved source graphs now locate the Impish Trick DEF child/predicate/control callers, A1 suppress-duration selector, A5 floating callback and R6 debuff-handle expression. The player-prefix reflection repair recovers selected ability declarations but still fails in inherited Character/movement fields; it supplies no new clean logic payload. The protected native-body route remains exhausted.
-- **Next concrete step:** A3's player-state OnSlay binding/cleanup and Skill-tagged damage carrier are now located despite the Passive2 cue name. Resolve native kill attribution/stack refresh, eating/airborne-task/ChargeExecution settlement and clocks. Do not repeat the player-prefix lane merely to obtain a clean export; continue independent roster dependencies.
-
-## Current rolling Burst ATK audit, November 14
+## Burst ATK grant source
 
 The warning-free `GA_Sagiri_UltraSkill.ExecuteUbergraph_GA_Sagiri_UltraSkill` object2 contains two independent execution-flow branches. Offset125 checks `Buff_Sagiri003_Level4`;446 requests `Buff_Sagiri003_Level4_1` only on that branch. The separate flow at589 reaches826 and requests `Buff_Sagiri003_QDamUp` without an awakening predicate. Both run from K2_ActivateAbility after the parent. Their server/hybrid gates concern native authority, not a second combat prerequisite. No delivered-hit or damage gate appears.
 
-`Cau_Sagiri_QDamUp` and `Cau_Sagiri_Level4`, each object2, return0 at52 for OwnerActor==HitActor; otherwise they read their respective curve at152, source `GetAtkBase` at288, and multiply at396. Current `DT_SagiriEffectFigure` rows `Sagiri_QDamUp_AtkAdd`/`Sagiri_lv4_AtkAdd` are both.30; both `AtkAddDur` rows are20. The distinct carriers have HasDuration, AggregateByTarget and cap1. The ordinary carrier binds additive AtkAdd, not AtkUp or recipient ATK. Raw exports, hash-bearing inspection receipts and the curve summary stay in .
+`Cau_Sagiri_QDamUp` and `Cau_Sagiri_Level4`, each object2, return0 at52 for OwnerActor==HitActor; otherwise they read their respective curve at152, source `GetAtkBase` at288, and multiply at396. Current `DT_SagiriEffectFigure` rows `Sagiri_QDamUp_AtkAdd`/`Sagiri_lv4_AtkAdd` are both.30; both `AtkAddDur` rows are20. The distinct carriers have HasDuration, AggregateByTarget and cap1. The ordinary carrier binds additive AtkAdd, not AtkUp or recipient ATK.
 
 **Demonstrated defect:** the previous adapter gated the ordinary QDamUp grant on A4 and never produced the separate Level4 carrier. Correct behavior is ordinary30% plus an additional30% with exactly A4. Source base1000 gives+300 without A4 and+600 with A4, an isolated+300 difference. Neither grants Sakiri herself ATK. Captured source base includes weapon base through shared build projection; console additions, live ATK-percent buffs and recipient base do not alter this basis.
 
@@ -339,4 +308,4 @@ The current `sakiri.burst_atk_v1` managed model applies each cap1 snapshot at ad
 
 ## Relative combat timer binding
 
-Consumed owner Ultimate action-completion boundary. Explicit modeled fallback: reliable end-of-cinematic notify timing is unavailable. Positive authored owner recovery is authoritative; a zero-recovery research descriptor consumes the shared typed two-second action-recovery fallback, so it cannot silently receive a zero pause. The consumed typed binding is `CINEMATIC_RELEASE` in this owner's Rust module. Successful commitment opens a generation-owned cinematic pause; rejection opens none. Cancellation or defeat clips the executed interval. This ends the cinematic pause independently of continuing buffs, fields or summons. Global timer composition and the source/assumption boundary are defined in [shared clocks](../../shared/clocks-and-action-timing.md).
+The live Burst binds cinematic release to `Common.EndAbilitySkill` in `Sagiri_UltralSkill` at 3.533936 seconds. Explicitly timed research commands use their positive authored action recovery or the shared two-second completion fallback for zero recovery. Successful commitment opens a generation-owned pause. Cancellation or defeat clips its executed interval independently of continuing buffs and fields. Global timer composition is defined in [shared clocks](../../shared/clocks-and-action-timing.md).

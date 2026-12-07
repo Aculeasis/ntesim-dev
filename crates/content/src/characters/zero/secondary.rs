@@ -132,6 +132,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     ctx.record_hypothesis(MODEL)?;
     ctx.actor.character.reset_normal_chain();
     ctx.set_primary_timing(impact, recovery)?;
+    super::timing::track_cast(
+        ctx,
+        (packet == RIPOSTE).then_some(super::timing::Kind::Riposte),
+    )?;
     ctx.scope_primary_aoe(packet)?;
     Ok(true)
 }
@@ -146,6 +150,14 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     let state = ctx.actor.character.zero_mut()?;
+    if ctx.request.uses_source_timing()
+        && ctx.damage_effect_id == RIPOSTE
+        && state
+            .action
+            .is_none_or(|action| action.command != ctx.command_index)
+    {
+        return Ok(());
+    }
     if state.secondary_pause_command != Some(ctx.command_index) {
         ctx.actor.locked_until_us = ctx
             .actor

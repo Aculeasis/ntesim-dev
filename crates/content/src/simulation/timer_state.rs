@@ -47,6 +47,7 @@ pub(crate) fn owner_timers(
         }
         RuntimeState::Daffodil(state) => {
             if world {
+                future(&mut state.dodge_immune_until_us, from, delta)?;
                 if let Some(deadline) = &mut state.phantom.expires_at_us {
                     future(deadline, from, delta)?;
                 }
@@ -340,13 +341,24 @@ pub(crate) fn owner_action(
         anchor(anchor_us, duration)?;
     }
     match state {
+        RuntimeState::Aurelia(state) => {
+            if let Some(window) = &mut state.riposte_normal_window {
+                future(&mut window.start, start, duration)?;
+                future(&mut window.end, start, duration)?;
+            }
+        }
         RuntimeState::Mint(state) => {
             if let Some(clock) = &mut state.clock {
                 clock.global_freeze(owner, start, duration)?;
             }
         }
         RuntimeState::Nanally(state) => state.clock.global_freeze(owner, start, duration)?,
-        RuntimeState::Lacrimosa(state) => state.gift.pause_action(start, duration)?,
+        RuntimeState::Lacrimosa(state) => {
+            state.gift.pause_action(start, duration)?;
+            if let Some((deadline, _)) = &mut state.next_normal {
+                future(deadline, start, duration)?;
+            }
+        }
         RuntimeState::Iroi(state) => {
             if let Some(clock) = &mut state.clock {
                 clock.global_freeze(owner, start, duration)?;

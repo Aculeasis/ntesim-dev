@@ -294,10 +294,13 @@ fn source_shinku_crimson_refreshes_and_expires_across_two_continuing_cycles() {
         let burst_start=.time;
         shinku burst;
         if !.shinku.surging_crimson.active || .shinku.mods.surging_crimson!=burst_start+13-.time {let assertion_failure=1/0;}
+        wait(.shinku.mods.surging_crimson-1);
+        shinku attack;
+        if .shinku.normal!=2 {let assertion_failure=1/0;}
         wait(.shinku.mods.surging_crimson-0.000001);
         if .shinku.mods.surging_crimson!=0.000001 {let assertion_failure=1/0;}
         wait(0.000001);
-        if .shinku.surging_crimson.active || .shinku.mods.surging_crimson {let assertion_failure=1/0;}
+        if .shinku.surging_crimson.active || .shinku.mods.surging_crimson || .shinku.normal!=1 {let assertion_failure=1/0;}
         if .shinku.burst.cd!=7 {let assertion_failure=1/0;}
         repeat 4 {shinku attack:5;}
         if .shinku.energy!=60 {let assertion_failure=1/0;}
@@ -320,18 +323,18 @@ fn source_shinku_skill_to_normal_uses_the_montage_for_each_stance() {
     use crate::simulation::GameActionCommand::InvokeAbility;
 
     for (timing, expected) in [
-        ("normal", [842_716, 766_776]),
-        ("full_recovery", [849_971, 816_811]),
+        ("normal", [[842_716, 299_995], [766_776, 383_513]]),
+        ("full_recovery", [[949_872, 1_100_763], [983_251, 950_479]]),
     ] {
         let result = run(&format!(
             "options duration=30 crit=fixed rotation_timing={timing};
             shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
             target hp=100000000 def=0 resist%=0 boss=true; active shinku;
-            shinku skill, attack;
+            shinku skill, attack:2;
             shinku burst;
             while .shinku.surging_crimson.active && !.shinku.skill.ready {{ shinku attack; }}
             if !.shinku.surging_crimson.active {{ let fail=1/0; }}
-            shinku skill, attack;"
+            shinku skill, attack:2;"
         ));
         assert!(
             result.report.success && result.report.execution_completed,
@@ -341,7 +344,7 @@ fn source_shinku_skill_to_normal_uses_the_montage_for_each_stance() {
         let offsets: Vec<_> = result
             .request
             .actions
-            .windows(2)
+            .windows(3)
             .filter_map(|pair| match pair {
                 [
                     InvokeAbility {
@@ -351,16 +354,62 @@ fn source_shinku_skill_to_normal_uses_the_montage_for_each_stance() {
                     },
                     InvokeAbility {
                         ability_id: next,
-                        timestamp_us: end,
+                        timestamp_us: pre,
                         ..
                     },
-                ] if from == "GA_Shinku_Skill" && next == "GA_Shinku_Melee" => Some(end - start),
+                    InvokeAbility {
+                        ability_id: chained,
+                        timestamp_us: second,
+                        ..
+                    },
+                ] if from == "GA_Shinku_Skill"
+                    && next == "GA_Shinku_Melee"
+                    && chained == "GA_Shinku_Melee" =>
+                {
+                    Some([pre - start, second - pre])
+                }
                 _ => None,
             })
             .collect();
         assert_eq!(offsets, expected, "{timing}");
         super::assert_native_replay(&result);
     }
+}
+
+#[test]
+fn source_shinku_judgment_direct_swap_waits_for_the_switch_fallback() {
+    use crate::simulation::GameActionCommand;
+
+    let result = run("options duration=30 crit=fixed;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active shinku;
+        set shinku.res.menacing_gaze = 8;
+        shinku burst; shinku skill;
+        wait(.shinku.mods.surging_crimson-4);
+        shinku burst; mint swap;");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let judgment = result
+        .request
+        .actions
+        .iter()
+        .find_map(|action| match action {
+            GameActionCommand::InvokeAbility {
+                timestamp_us,
+                damage_effect_id,
+                ..
+            } if damage_effect_id == "GE_Player_Shinku_UltraSkillPre_Rage_Damage" => {
+                Some(*timestamp_us)
+            }
+            _ => None,
+        })
+        .expect("Crimson Judgment admission");
+    assert!(result.request.actions.iter().any(|action| matches!(
+        action,
+        GameActionCommand::SwitchActor { timestamp_us, target_actor_index: 1, .. }
+            if *timestamp_us == judgment + 2_916_667
+    )));
+    super::assert_native_replay(&result);
 }
 
 #[test]

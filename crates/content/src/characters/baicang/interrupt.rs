@@ -98,10 +98,9 @@ pub(crate) fn apply(
     let crate::characters::RuntimeState::Baicang(state) = &actor.character else {
         return Err("Baicang interruption state missing".into());
     };
-    let Some(window) = state
-        .cancel_window
-        .filter(|_| actor.hp > 0 && now <= actor.locked_until_us)
-    else {
+    let Some(window) = state.cancel_window.filter(|window| {
+        window.emission != EmissionKind::Dodge && actor.hp > 0 && now <= actor.locked_until_us
+    }) else {
         return Ok(receipt);
     };
     let cancelled = cancelled_deliveries(ctx, actor_index, window)?;

@@ -11,6 +11,7 @@ fn normal_gate(state: &super::super::awakenings::State, now: u64) -> Option<u64>
             (800_440, 1_415_988),
             (699_989, 1_249_114),
             (1_049_915, 1_761_019),
+            (1_666_424, 2_248_928),
         ]
         .get(stage)?,
         Kind::Entry => (300_196, 1_099_186),
@@ -26,6 +27,15 @@ fn normal_gate(state: &super::super::awakenings::State, now: u64) -> Option<u64>
         return None;
     }
     deadline(open)
+}
+
+pub(super) fn wraps_normal_chain(state: &super::super::awakenings::State, now: u64) -> bool {
+    state
+        .clock
+        .as_ref()
+        .and_then(|clock| clock.active.as_ref())
+        .is_some_and(|action| action.kind == Kind::Normal(4))
+        && normal_gate(state, now).is_some_and(|gate| gate <= now)
 }
 
 pub(crate) fn normal_stage(
@@ -66,20 +76,41 @@ pub(crate) fn recovery(
     let Some(a) = c.active.as_ref() else {
         return (input == "jump").then_some((now, super::super::secondary::MODEL));
     };
-    if matches!(a.kind, Kind::Branch | Kind::BranchFallback) {
-        return (input == "switch_actor").then_some((now, super::super::branch::MODEL));
+    if let Some(landing) = a.landing {
+        if input != "switch_actor" {
+            return None;
+        }
+        let switch = if a.kind == Kind::Branch {
+            // BP_CantChangePlayerNS spans both Branch and its repeating section.
+            landing
+        } else if s.air.is_none() {
+            c.lag
+                .resolve_real_deadline(a.owner, a.start, super::super::branch::FALLBACK)
+                .ok()?
+                .min(landing)
+        } else {
+            now
+        };
+        return Some((switch, super::super::branch::MODEL));
     }
     let progress = match input {
         "jump" => a.jump,
         "switch_actor" => a.switch,
         "GA_Hathor_Skill" if a.kind == Kind::Riposte => 0,
-        "GA_Hathor_Skill" => {
-            if let Kind::Dodge(back) = a.kind {
-                if back { 331_208 } else { 267_501 }
-            } else {
-                a.recovery
-            }
-        }
+        "GA_Hathor_Skill" => match a.kind {
+            Kind::Dodge {
+                critical: false, ..
+            } => 0,
+            Kind::Dodge {
+                back: true,
+                critical: true,
+            } => 331_208,
+            Kind::Dodge {
+                back: false,
+                critical: true,
+            } => 267_501,
+            _ => a.recovery,
+        },
         "dash" | "GA_Hathor_Melee" | "GA_Hathor_UltraSkill" => a.recovery,
         _ => return None,
     };
@@ -90,7 +121,7 @@ pub(crate) fn recovery(
 }
 pub(crate) fn dodging(actor: &ActorRuntime, now: u64) -> bool {
     matches!(&actor.character,crate::characters::RuntimeState::Hathor(s)
-        if s.clock.as_ref().and_then(|c|c.active.as_ref()).is_some_and(|a|matches!(a.kind,Kind::Dodge(_)))
+        if s.clock.as_ref().and_then(|c|c.active.as_ref()).is_some_and(|a|matches!(a.kind,Kind::Dodge { .. }))
         && now<actor.locked_until_us)
 }
 pub(crate) fn committed(
@@ -113,7 +144,19 @@ pub(crate) fn committed(
     if input == crate::simulation::PlayerInput::Dash {
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
-        let recovery = if back { 1_009_564 } else { 996_277 };
+        let critical = matches!(
+            ctx.request.actions.get(command),
+            Some(GameActionCommand::PlayerInput {
+                critical_success: true,
+                ..
+            })
+        );
+        let (recovery, jump) = match (back, critical) {
+            (false, false) => (380_873, 82_544),
+            (true, false) => (382_399, 164_091),
+            (false, true) => (996_277, 82_544),
+            (true, true) => (1_009_564, 0),
+        };
         let a = &mut ctx.state.actors[owner];
         let clock = a
             .character
@@ -126,13 +169,13 @@ pub(crate) fn committed(
             command,
             start: now,
             recovery,
-            jump: if back { 0 } else { 82_544 },
+            jump,
             switch: recovery,
             gate: None,
             landing: None,
             groups: Default::default(),
             contacts: Default::default(),
-            kind: Kind::Dodge(back),
+            kind: Kind::Dodge { back, critical },
             a4_counter: 0,
             positive: false,
             success: false,

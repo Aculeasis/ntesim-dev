@@ -33,14 +33,27 @@ pub(crate) fn committed(
     }
     let back = ctx.request.dash_directions.get(&command)
         == Some(&crate::simulation::GameDashDirection::Back);
-    dodge(ctx, owner, command, now, back)
+    let critical = matches!(
+        ctx.request.actions.get(command),
+        Some(GameActionCommand::PlayerInput {
+            critical_success: true,
+            ..
+        })
+    );
+    let kind = match (critical, back) {
+        (false, false) => DodgeKind::OrdinaryFront,
+        (false, true) => DodgeKind::OrdinaryBack,
+        (true, false) => DodgeKind::CriticalFront,
+        (true, true) => DodgeKind::CriticalBack,
+    };
+    dodge(ctx, owner, command, now, kind)
 }
 fn dodge(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     command: usize,
     start: u64,
-    back: bool,
+    kind: DodgeKind,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
@@ -50,7 +63,7 @@ fn dodge(
         owner,
         command,
         start,
-        kind: Kind::Dodge(back),
+        kind: Kind::Dodge(kind),
         groups: Default::default(),
         contacts: Default::default(),
         cooldown_started: false,
@@ -98,7 +111,7 @@ pub(crate) fn parry(
         owner,
         command,
         now.checked_add(20000).ok_or("Mint delayed Back overflow")?,
-        true,
+        DodgeKind::CriticalBack,
     )?;
     Ok(crate::simulation::GameActorParryReceipt {
         event_index,

@@ -1,5 +1,6 @@
 use super::blackbird_evolved_secondary::{burst, evolve_melee, hits, request as base_request};
 use super::*;
+use crate::characters::blackbird::secondary::{EVOLVE_PLUNGE, PLUNGE};
 use serde_json::{Value, json};
 
 fn request() -> GameScenarioRequest {
@@ -84,6 +85,45 @@ fn blackbird_jump_gate_adds_only_prior_pauses_and_cancels_unemitted_packets() {
     assert_eq!(hits(&report, "GE_Player_BlackBird_Melee3_Damage").len(), 1);
     assert_eq!(report["hits_settled"], 4);
     assert_eq!(malice(&report)["conserved"], true);
+}
+
+#[test]
+fn blackbird_plunge_jump_window_begins_after_landing_and_contact_pause() {
+    for (evolved, packet) in [(false, PLUNGE), (true, EVOLVE_PLUNGE)] {
+        let mut req = request();
+        let start = if evolved { 6_000_000 } else { 0 };
+        let mut plunge = if evolved {
+            req.actions.push(burst(0));
+            evolve_melee(start)
+        } else {
+            ordinary(start)
+        };
+        if let GameActionCommand::InvokeAbility {
+            damage_effect_id, ..
+        } = &mut plunge
+        {
+            *damage_effect_id = packet.into();
+        }
+        req.plunge_inputs.insert(
+            req.actions.len(),
+            crate::simulation::GamePlungeInput {
+                landing_delay_us: 600_000,
+                height_bonus: Ratio::zero(),
+            },
+        );
+        let deadline = start + 600_000 + 149_206 + 128_700;
+        req.actions.extend([plunge, jump(deadline - 1)]);
+        let rejected = run(&req);
+        assert_eq!(rejected["rejected_action"]["reason"]["until_us"], deadline);
+        *req.actions.last_mut().unwrap() = jump(deadline);
+        let report = run(&req);
+        assert_eq!(
+            report["execution_completed"], true,
+            "{}",
+            report["rejected_action"]
+        );
+        assert_eq!(hits(&report, packet).len(), 1);
+    }
 }
 
 #[test]

@@ -13,14 +13,32 @@ pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool
 }
 
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
-    matches!(&actor.character, super::super::RuntimeState::Sakiri(state) if state.riposte_ready)
-        .then_some(NormalActionOverride {
-            packet: PACKET,
-            role: Some(InputActionRole::CriticalRiposte),
-            model: HYPOTHESIS_ID,
-            // Rate-one source .180s impact and .750s recovery.
-            timing: Some((750_000, 180_000)),
-        })
+    let super::super::RuntimeState::Sakiri(state) = &actor.character else {
+        return None;
+    };
+    state.riposte_ready.then_some(NormalActionOverride {
+        packet: PACKET,
+        role: Some(InputActionRole::CriticalRiposte),
+        model: HYPOTHESIS_ID,
+        timing: Some(if state.source_riposte_timing {
+            (
+                super::timing::RIPOSTE_RECOVERY_US,
+                super::timing::RIPOSTE_CONTACT_US,
+            )
+        } else {
+            (750_000, 180_000)
+        }),
+    })
+}
+
+pub(crate) fn arm(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if accepted(ctx.request) {
+        ctx.record_hypothesis(HYPOTHESIS_ID)?;
+        let state = ctx.actor.character.sakiri_mut()?;
+        state.riposte_ready = true;
+        state.source_riposte_timing = ctx.request.uses_source_timing();
+    }
+    Ok(())
 }
 
 pub(crate) fn validate(actor: &ActorRuntime, ability: &str, packet: &str) -> Result<(), String> {
@@ -42,9 +60,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     }
     ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let state = ctx.actor.character.sakiri_mut()?;
+    state.follow_up = None;
     state.riposte_ready = false;
     state.normal_stage = 0;
     state.normal_started_us = None;
+    super::timing::riposte(ctx)?;
     ctx.scope_primary_aoe(PACKET)?;
     Ok(true)
 }

@@ -130,3 +130,33 @@ fn source_power_emergency_flag_follows_native_application_and_expiry() {
     );
     replay(&result);
 }
+
+#[test]
+fn source_power_cyclone_queues_both_skill_transitions_before_recovery() {
+    let text = source(
+        "start_power=6",
+        "hathor burst; hathor skill; hathor skill; hathor skill;",
+    )
+    .replacen("start_energy=0", "start_energy=100", 1);
+    let result = run(&text);
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    let actions = &result.request.actions;
+    assert_eq!(
+        actions[2].timestamp_us() - actions[1].timestamp_us(),
+        1_343_016
+    );
+    assert_eq!(
+        actions[3].timestamp_us() - actions[2].timestamp_us(),
+        1_450_007
+    );
+    let value = serde_json::to_value(&result.report).unwrap();
+    assert_eq!(
+        value["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]["spent"],
+        json!("6/1")
+    );
+    replay(&result);
+}

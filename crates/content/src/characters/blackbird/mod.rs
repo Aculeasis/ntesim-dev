@@ -50,9 +50,12 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
 
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
-    super::cinematics::Release::ActionCompletion;
+    super::cinematics::Release::Notify {
+        progress_us: 5_021_767,
+        montage: "Blackbird_Evolve_UltraSkill",
+    };
 pub(crate) const EVOLVED_CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 5021767,
-        montage: "Blackbird_Evolve_UltraSkill",
+        progress_us: 4_050_000,
+        montage: "Blackbird_UltraSkill",
     };

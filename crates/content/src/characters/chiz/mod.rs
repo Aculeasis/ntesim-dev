@@ -41,8 +41,9 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
 }
 
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
+const CINEMATIC_RELEASE_US: u64 = 4_250_937;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 4250937,
+        progress_us: CINEMATIC_RELEASE_US,
         montage: "char_rabbit_ultraskill_1_Montage",
     };

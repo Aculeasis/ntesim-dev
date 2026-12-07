@@ -21,4 +21,4 @@ The client describes temporary MaxHP reduction at 200% of each Nightmare hit, se
 
 ## Unknown execution policies
 
-The native tick clock, hybrid-server variant selection, fifth-stage settlement and A5 HP changes remain open as described above. See [shared clock policy](../../shared/clocks-and-action-timing.md) for the sim's World timer rules.
+The native tick clock and hybrid-server variant selection remain unresolved. The simulator stops before an A3 fifth-stage hit or A5 Nightmare tick reaches an unsupported settlement on a living target with Nightmare stacks. [Shared World clocks](../../shared/clocks-and-action-timing.md)

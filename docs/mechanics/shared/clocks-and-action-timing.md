@@ -142,7 +142,7 @@ The retrieved ability pause components cover all 25 supported owners (including 
 | [Akane Rin](../characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) | `Common.EndAbilitySkill` at 4.012833 montage seconds for `char_Akane_skill_ultraskill_Montage` and 1.547001 montage seconds for `char_Akane_skill_End_ultraskill_Montage` |
 | [Aurelia](../characters/aurelia/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
 | [Baicang](../characters/baicang/action-damage.md#relative-combat-timer-binding) | `Cang_UltralSkill` Common.EndAbilitySkill at 2.854959 montage seconds |
-| [Blackbird](../characters/blackbird/action-damage.md#relative-combat-timer-binding) | Evolved: `Blackbird_Evolve_UltraSkill` Common.EndAbilitySkill at 5.021767 montage seconds; ordinary transformation: owner action-completion fallback |
+| [Blackbird](../characters/blackbird/action-damage.md#relative-combat-timer-binding) | Transformation: `Blackbird_Evolve_UltraSkill` Common.EndAbilitySkill at 5.021767 montage seconds. Finisher: `Blackbird_UltraSkill` Common.EndAbilitySkill at 4.050000 montage seconds. |
 | [Chaos](../characters/chaos/action-damage.md#relative-combat-timer-binding) | `char_Chaos_skill_ultraskill_Montage` Common.EndAbilitySkill at 4.802493 montage seconds |
 | [Chiz](../characters/chiz/action-damage.md#relative-combat-timer-binding) | `char_rabbit_ultraskill_1_Montage` Common.EndAbilitySkill at 4.250937 montage seconds |
 | [Daffodil](../characters/daffodil/action-damage.md#relative-combat-timer-binding) | `Daffodill_UltraSkill` Common.EndAbilitySkill at 5.099006 montage seconds |
@@ -156,7 +156,7 @@ The retrieved ability pause components cover all 25 supported owners (including 
 | [Jiuyuan](../characters/jiuyuan/action-damage.md#relative-combat-timer-binding) | `Kuhara_UltraSkill` Common.EndAbilitySkill at 5.599441 montage seconds |
 | [Lacrimosa](../characters/lacrimosa/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
 | [Linko](../characters/linko/action-damage.md#relative-combat-timer-binding) | Native final-montage pause release after the Oversync opening and scripted selections |
-| [Mint](../characters/mint/action-damage.md#skill-and-burst-timing) | `Mint_UltraSkill` Common.EndAbilitySkill at 3.903489 montage seconds |
+| [Mint](../characters/mint/action-damage.md#action-timing) | `Mint_UltraSkill` Common.EndAbilitySkill at 3.903489 montage seconds |
 | [Nanally](../characters/nanally/action-damage.md#relative-combat-timer-binding) | `Nanally_UltralSkill` Common.EndAbilitySkill at 3.584608 montage seconds |
 | [Sakiri](../characters/sakiri/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
 | [Shinku](../characters/shinku/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |

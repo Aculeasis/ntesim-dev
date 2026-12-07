@@ -155,6 +155,9 @@ fn project(
         }
     }
     actor.locked_until_us = due(clock, action, profile::recovery(action.kind))?;
+    if let Some(progress) = profile::switch_lock(action.kind) {
+        actor.switch_action_locked_until_us = due(clock, action, progress)?;
+    }
     if matches!(action.kind, Kind::Normal(_)) {
         actor.character.edgar_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
@@ -182,6 +185,9 @@ pub(crate) fn stop(
     };
     if let Some(action) = clock.active.take() {
         queue.retain(|e| !belongs(e, &action));
+        if profile::switch_lock(action.kind).is_some() {
+            actor.switch_action_locked_until_us = 0;
+        }
         if let Kind::Skill(release) = action.kind
             && !action.cooldown_started
         {

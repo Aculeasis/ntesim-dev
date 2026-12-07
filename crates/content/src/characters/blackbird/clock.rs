@@ -71,19 +71,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     clock.tracker.retain_after(ctx.time_us);
     clock.contacts.clear();
-    let hold_us = ctx
-        .request
-        .hold_inputs
-        .get(&ctx.command_index)
-        .filter(|input| input.duration_us >= super::branches::HOLD_US)
-        .map_or(0, |input| input.duration_us);
     clock.action = Some(Action {
         kind: selected.kind,
         owner: ctx.actor_index,
         start_us: ctx
             .time_us
-            .checked_add(hold_us)
-            .ok_or("Blackbird hold start overflow")?,
+            .checked_add(selected.lead_in_us)
+            .ok_or("Blackbird montage start overflow")?,
         recovery: selected.recovery,
         switch_lock: selected.switch_lock,
         jump: selected.jump,
@@ -92,7 +86,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         montage,
         spawn,
     });
-    project(ctx.actor, ctx.queue, &mut clock, ctx.time_us)?;
+    project(ctx.actor, ctx.queue, &mut clock, ctx.time_us, true)?;
     ctx.actor.character.blackbird_mut()?.clock = clock;
     if ctx.ability_id == "GA_BlackBird_Skill" {
         ctx.actor.ability_cooldowns.insert(
@@ -236,6 +230,7 @@ fn project(
     queue: &mut BinaryHeap,
     clock: &mut State,
     now: u64,
+    committing: bool,
 ) -> Result<(), String> {
     let Some(action) = &mut clock.action else {
         return Ok(());
@@ -279,12 +274,13 @@ fn project(
             }
         }
     }
-    let start_us = action.start_us;
     if !seq_times.is_empty() {
         queue.update_events_in_place(
             |event| seq_times.contains_key(&event.seq),
             |projected, event| {
-                if projected > now || now == start_us {
+                // Source packets can enter the queue at admission before a
+                // delayed montage starts. After commitment, keep due work due.
+                if committing || projected > now {
                     Ok(seq_times.get(&event.seq).copied())
                 } else {
                     Ok(None)
@@ -336,6 +332,24 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, cancel: Cancel) -> Result<Opt
         }
     };
     gate_deadline(&state.clock, action, gate).map(Some)
+}
+
+pub(crate) fn burst_switch_gate(actor: &ActorRuntime, now: u64) -> Result<Option<u64>, String> {
+    let crate::characters::RuntimeState::Blackbird(state) = &actor.character else {
+        return Ok(None);
+    };
+    if now > actor.locked_until_us {
+        return Ok(None);
+    }
+    let Some(action) = &state.clock.action else {
+        return Ok(None);
+    };
+    let offset = match action.kind {
+        Kind::Burst => 5_033_333,
+        Kind::Finisher => 4_066_667,
+        _ => return Ok(None),
+    };
+    gate_deadline(&state.clock, action, Gate::At(offset)).map(Some)
 }
 
 /// Earliest deadline across all cancel families; a held branch cannot precede it.
@@ -406,14 +420,35 @@ pub(crate) fn on_input(
         let actor = &mut ctx.state.actors[owner];
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
-        let recovery = if back {
-            if super::form::active(actor) {
-                1_008_023
-            } else {
-                1_009_134
+        let critical = matches!(
+            ctx.request.actions.get(command),
+            Some(crate::simulation::GameActionCommand::PlayerInput {
+                critical_success: true,
+                ..
+            })
+        );
+        let (recovery, jump, skill, movement) = match (critical, back) {
+            (false, false) => (333_716, Gate::At(82_544), Gate::AnySkill, Gate::AnySkill),
+            (false, true) => (
+                329_878,
+                Gate::At(164_091),
+                Gate::At(164_091),
+                Gate::At(617_859),
+            ),
+            (true, false) => (
+                1_004_760,
+                Gate::At(83_202),
+                Gate::At(333_319),
+                Gate::AnySkill,
+            ),
+            (true, true) => {
+                let (recovery, movement) = if super::form::active(actor) {
+                    (1_008_023, 816_114)
+                } else {
+                    (1_009_134, 1_004_758)
+                };
+                (recovery, Gate::At(0), Gate::At(531_889), Gate::At(movement))
             }
-        } else {
-            1_004_760
         };
         let mut clock = std::mem::take(&mut actor.character.blackbird_mut()?.clock);
         clock.action = Some(Action {
@@ -422,13 +457,19 @@ pub(crate) fn on_input(
             start_us: ctx.state.current_time_us,
             recovery,
             switch_lock: None,
-            jump: Gate::At(if back { 0 } else { 83_202 }),
-            skill: Gate::At(if back { 531_889 } else { 333_319 }),
-            movement: Gate::AnySkill,
+            jump,
+            skill,
+            movement,
             montage: Vec::new(),
             spawn: None,
         });
-        project(actor, ctx.queue, &mut clock, ctx.state.current_time_us)?;
+        project(
+            actor,
+            ctx.queue,
+            &mut clock,
+            ctx.state.current_time_us,
+            true,
+        )?;
         actor.character.blackbird_mut()?.clock = clock;
     }
     Ok(())
@@ -513,7 +554,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
                 },
             })
             .map_err(|e| format!("Blackbird hitstop: {e:?}"))?;
-        project(ctx.actor, ctx.queue, &mut clock, ctx.time_us)?;
+        project(ctx.actor, ctx.queue, &mut clock, ctx.time_us, false)?;
     }
     ctx.actor.character.blackbird_mut()?.clock = clock;
     Ok(())

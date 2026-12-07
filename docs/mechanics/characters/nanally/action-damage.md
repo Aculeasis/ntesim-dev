@@ -1,7 +1,5 @@
 # Nanally combat mechanics
 
-The October player `Nanally_Melee_001..004` sections bind Normal continuation at 242827, 308426, 633521 and 981498 µs before local hit pause. Authored hold floors still apply. The Normal5 restart and Underboss actions retain existing completion, delivery and release. A distinct Appear prefix and its native admission are unresolved, so entry does not receive a new inferred transition.
-
 Native owner `character:1010`, Anima. [Execution rules](../../../../openspec/specs/characters/nanally/reference.md) define the dummy model.
 
 ## Damage, energy, Esper Cycle and Break
@@ -28,7 +26,7 @@ The frozen dispatch maps bind direct Skill, Burst and Support to spheres with `M
 
 ## Skill and Underboss
 
-Skill deals five hits and grants Authority (+30 percentage points CRIT DMG) after the first hit. Authority lasts 12 seconds at A0 and ends on switching out. A live Authority can be ended via the Skill input after a separate two-second lock. The ordinary 16-second cooldown starts at its montage marker and keeps running after removal.
+Skill deals five hits and grants Authority (+30 percentage points CRIT DMG) after the first hit. Authority lasts 12 seconds at A0 and ends on switching out. A live Authority can be ended via the Skill input after a separate two-second lock. This input selects the montage-free `GA_Nanally_RemoveSkill` utility. The ordinary 16-second cooldown starts at its montage marker and keeps running after removal.
 
 Burst spends 100 energy, starts a 15-second cooldown and deals seven direct hits before summoning Underboss. The summon lasts six seconds, or nine with A2. Its follow-ups use the Burst talent captured at summoning, while ATK and damage modifiers are sampled at impact.
 
@@ -60,8 +58,13 @@ The passive and awakening bindings come from `DT_CharacterAbilityEffectConfig`, 
 
 ## Timing and limits
 
-- [Action clock](../../../../crates/content/src/characters/nanally/clock/profile.rs) uses montage progress at rate 1 with actor-local contact pauses. Heavy 2 opens its Skill cancel window at progress 0. Real playback speed, pause behavior for rate-only assets, and the precise Dash continuation window remain unverified.
+- The [action clock](../../../../crates/content/src/characters/nanally/clock/profile.rs) projects montage offsets at rate 1 through actor-local contact pauses. The saved October client and `nanally-current` ability bindings reach separate grounded montages for each stage. The `BP_JumpSection` windows for Normal 1, 3 and 4 open their next grounded Normal at 242827, 633521 and 981498 µs in this model. Normal 2's Melee3 notify requires `Buff_Lacrimosa_GiveMeleeModA` on the montage owner, so Nanally uses her existing 870241 µs completion gate for stage 3. Normal 5 also uses completion to restart. Existing hold checks still apply to buffered or held inputs.
+- Ordinary front Dodge opens Skill at progress zero and Jump at 99015 µs. Critical front Dodge opens Skill at 408630 µs and Jump at 99014 µs. These are voluntary `BP_CanBreakSkill` windows in `Nanally_EvadeForward` and `Nanally_PerfectEvadeFront`. Paid Dodge stamina and cooldown still apply. The Dodge-to-Normal and Critical Dodge-to-Riposte notifies carry frame and trigger-delay inputs whose native interaction remains unresolved. Their timing retains the existing fallback, and back Dodge has separate client windows outside the modeled front inputs.
+- The held branches use source hold predicates and the authored real release. Heavy 2 and Riposte open Skill at progress zero, and Riposte also opens Jump at zero. The Riposte protection effects and voluntary input windows use separate asset bindings. Heavy 3's restart and Riposte's Melee3 request carry a native trigger delay, so an earlier tap transition remains unverified. Plunge landing starts a separate action clock at authored touchdown.
+- QTE and Burst retain their direct `BP_CantChangePlayerNS` locks through 1083416 and 3583025 µs of montage progress. Burst input also waits for cinematic release. Shared switch cooldown and incoming QTE readiness still apply. Direct switch after a grounded Normal, held branch, Aim, Dodge, Riposte, Skill, Plunge or plain entry lacks a confirmed exact opening marker. Current completion or input-lock fallbacks remain model policy. `AnySkill` binds ability recovery and the Move marker is used by the existing movement fallback.
+- Aim settles at `Fire_LoopAim`’s projectile request. Flight and native Aim entry/exit remain unresolved, as do the separate `Appear`, `AppearMelee` and parry-entry selectors.
 - Cat montages carry independent hit markers. `NanallyCatSkill` starts its first hit at 48.290ms of Cat montage progress, while the simulator settles all five Cat hits at the player's first Skill impact. The mapping from Cat montage progress to combat time, cancellation and some Cat recipient rules still need runtime evidence.
+- Settled hits and committed costs survive legal cancellation. Pending owner montage deliveries and unlaunched modeled Cat groups cancel with their action. Underboss itself keeps its clock, generation and Nanally attribution through field exit. Authority and A5 clear on exit. The saved notify data leaves the fate of an independently playing Cat montage after its owner exits unresolved.
 - New Buds currently require a living Nanally. Her passive's native global carrier has `CheckSourceDeath=false`, so eligibility for new Buds after her defeat remains uncertain.
 - `Buff_Nanally_ExtraAtkTimes` and `GE_Nanally_CallElement` exist in the assets. The inspected combat montages and awakening bindings do not establish an active caller for their counter or projectile routes. The model omits both.
 - Wall-running and Underboss's pull require geometry. Plunge uses authored flight time and height bonus. No explicit Parry route or distinct approach/entry Normal is modeled.

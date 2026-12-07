@@ -1,9 +1,15 @@
 use crate::HypothesisId;
-use crate::runtime_api::{CastContext, DirectPacketEnergyPolicy, NormalActionOverride};
+use crate::runtime_api::{
+    ActorHitContext, CastContext, DirectPacketEnergyPolicy, NormalActionOverride,
+};
 use crate::simulation::{metadata::InputActionRole, state::ActorRuntime};
+use ntesim_core::kernel::timing::ClockDomain;
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerRiposteV1;
 pub(crate) const PACKET: &str = "GE_Player_Adler_PerfectEvadeAttack_Damage";
+const CONTACT_US: u64 = 349_299;
+const RECOVERY_US: u64 = 1_054_915;
+const CONNECTED_DELAY_US: u64 = 297_000; // Lost progress during 0.3 seconds at 1% speed.
 
 pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
     request
@@ -19,8 +25,7 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
             packet: PACKET,
             role: Some(InputActionRole::CriticalRiposte),
             model: HYPOTHESIS_ID,
-            // Nominal damage offset: .34929872s (349_299 us); recovery 1.054915s + .3s hitstop = 1.354915s (1_354_915 us)
-            timing: Some((1_354_915, 349_299)),
+            timing: Some((RECOVERY_US + 300_000, CONTACT_US)),
         })
 }
 
@@ -45,8 +50,32 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     state.riposte_ready = false;
     state.normal_stage = 0;
     state.normal_started_us = None;
+    if super::timing::selected(ctx.request) {
+        state.riposte_pause_pending = Some(ctx.command_index);
+        ctx.record_hypothesis(super::timing::MODEL)?;
+        ctx.set_primary_timing(CONTACT_US, RECOVERY_US)?;
+    }
     ctx.scope_primary_aoe(PACKET)?;
     Ok(true)
+}
+
+pub(super) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
+    if ctx.actor_index != ctx.active_actor_index
+        || !matches!(ctx.actor.action_clock, Some(ClockDomain::Action { context, .. })
+            if context.generation == ctx.command_index as u64)
+    {
+        return Ok(());
+    }
+    let state = ctx.actor.character.adler_mut()?;
+    if state.riposte_pause_pending == Some(ctx.command_index) {
+        state.riposte_pause_pending = None;
+        ctx.actor.locked_until_us = ctx
+            .actor
+            .locked_until_us
+            .checked_add(CONNECTED_DELAY_US)
+            .ok_or("Adler Riposte recovery overflow")?;
+    }
+    Ok(())
 }
 
 pub(crate) fn direct_packet_energy(

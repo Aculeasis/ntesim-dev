@@ -124,22 +124,12 @@ pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.actor.character.chaos_mut()?.riposte_ready = true;
     Ok(())
 }
-pub(crate) fn on_input(
-    request: &GameScenarioRequest,
-    actor: &mut ActorRuntime,
-    input: PlayerInput,
-) -> Result<(), String> {
+pub(crate) fn on_input(actor: &mut ActorRuntime) -> Result<(), String> {
     let state = actor.character.chaos_mut()?;
     state.riposte_ready = false;
     state.entry_normal_ready = false;
     state.normal_stage = 0;
     state.normal_started_us = None;
-    if input == PlayerInput::Dash && accepted(request) {
-        actor.locked_until_us = actor
-            .last_action_start_us
-            .checked_add(998_284)
-            .ok_or("Chaos front dodge recovery overflow")?;
-    }
     Ok(())
 }
 

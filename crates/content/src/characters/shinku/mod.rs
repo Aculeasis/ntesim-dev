@@ -4,6 +4,7 @@ pub(crate) mod parameters;
 pub(crate) mod passive;
 pub(crate) mod preview;
 pub(crate) mod skill;
+pub(crate) mod timing;
 
 use crate::simulation::ExactFraction;
 use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
@@ -12,14 +13,15 @@ use std::collections::BTreeMap;
 pub(crate) const CHARACTER_ID: &str = "character:1076";
 
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
+    // Both gates fall beyond the lost progress from the 0.4s contact at 0.2x.
     crate::runtime_api::SinglePacketSupport::new(
-        "GA_Shinku_QTE",
-        "GE_Player_Shinku_QTE_Damage",
-        100_000,
-        600_000,
-        600_000,
-        0,
-    );
+            "GA_Shinku_QTE",
+            "GE_Player_Shinku_QTE_Damage",
+            749_846,
+            1_000_094,
+            1_033_039,
+            320_000,
+        );
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

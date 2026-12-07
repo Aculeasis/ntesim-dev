@@ -4,6 +4,8 @@ use crate::simulation::{metadata::InputActionRole, state::ActorRuntime};
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiRiposteV1;
 pub(crate) const PACKET: &str = "GE_Player_Oneiroi_PerfectEvadeAttack_Damage";
+pub(super) const HIT: u64 = 301_596;
+pub(super) const RECOVERY: u64 = 690_811;
 
 pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
     request
@@ -19,8 +21,8 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
             packet: PACKET,
             role: Some(InputActionRole::CriticalRiposte),
             model: HYPOTHESIS_ID,
-            // Rate-one source .30159572s impact and .69081104 + .297 hitstop = .98781104s recovery.
-            timing: Some((987_811, 301_596)),
+            // Completion basis for caller-timed requests outside the native action clock.
+            timing: Some((RECOVERY + 297_000, HIT)),
         })
 }
 

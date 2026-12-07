@@ -97,6 +97,46 @@ fn haniel_second_section_closes_before_ordinary_recovery() {
 }
 
 #[test]
+fn aurelia_riposte_opens_the_third_legato_section_before_ordinary_recovery() {
+    let opening = "options duration=5 crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=10;
+        aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active aurelia;
+        aurelia dash[critical=true]; aurelia attack;";
+    let result = run(&format!(
+        "{opening} if .aurelia.normal==3 {{aurelia attack;}}"
+    ));
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.request.actions.len(), 3);
+    let riposte_start = result.request.actions[1].timestamp_us();
+    let gate = riposte_start + 1_129_515;
+    assert_eq!(result.request.actions[2].timestamp_us(), gate);
+    assert_eq!(
+        result.report.hit_receipts[0].time_us,
+        riposte_start + 406_143
+    );
+    let contacts = &result.report.hit_receipts[1..];
+    assert_eq!(contacts.len(), 3);
+    for (hit, offset) in contacts.iter().zip([151_628, 290_798, 461_245]) {
+        assert_eq!(hit.damage_effect_id, "GE_Player_Mitsuki_Melee3_Damage");
+        assert_eq!(hit.time_us, gate + offset);
+    }
+    super::assert_native_replay(&result);
+
+    let mut early = result.request;
+    early.actions[2].set_timestamp_us(gate - 1);
+    early.input_time_contexts.clear();
+    let replay = crate::simulation::run_game_scenario_report(&early, &Default::default()).unwrap();
+    let rejected = serde_json::to_value(replay.rejected_action).unwrap();
+    assert_eq!(rejected["reason"]["until_us"], gate);
+
+    let closed = run(&format!("{opening} delay(434036us); aurelia attack;"));
+    let rejected = serde_json::to_value(&closed.report.rejected_action).unwrap();
+    assert_eq!(rejected["reason"]["until_us"], riposte_start + 1_610_207);
+    super::assert_native_replay(&closed);
+}
+
+#[test]
 fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
     let result = run("options duration=8 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

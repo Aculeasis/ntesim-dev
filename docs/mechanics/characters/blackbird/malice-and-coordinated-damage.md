@@ -1,10 +1,10 @@
 # Blackbird Malice and coordinated damage
 
-**Responsibility:** Blackbird cycle gauge, Malice-dependent separate damage effects, and marked-target bird coordination. Frozen cutoff: Global the Global source snapshot of 2026-10-04.
+Blackbird's Cycle, Malice, and marked-target bird effects use the Global source snapshot of 2026-10-04. [Action timing and packets](action-damage.md#packet-timing-and-state-rules)
 
-## Selected complete subsystem rules
+## Malice, bird and reaction rules
 
-**Mixed, October19 collection decision.** This section and the [selected action specification](action-damage.md#selected-collection-handoff-october-18-2026) supersede historical unresolved execution alternatives below. Sources are the named native GAs/CDOs/curves and recovered functions retained here, frozen reaction extension row1042 (optional cached source `DT_ReactionExtendDataTable`), and [public full-kit description](https://neverness.app). Previous native, public and video leads already exhausted the two-approach allowance. Missing native methods remain factual limits; the following finite rules are implementation decisions with counterexamples, not claims to have recovered those bodies.
+Sources include native abilities and curves, `DT_ReactionExtendDataTable[1042]`, and the [public kit description](https://neverness.app). The rules below describe the simulator's admission, recipient and ordering policies.
 
 ### Malice and delayed effects
 
@@ -24,7 +24,7 @@ Trigger only after positive applied HP damage by a **different currently active 
 
 Example: marks on targets0,1,2; an ally packet damages all3 at t=1 → one bird/count1/deadline3, not three. Ally hits t=2 do not trigger; hits3,5,7,9 complete five, t=11 cannot produce a sixth even though the mark remains. A later Skill cast re-arms once; its second/third/fourth hits refresh marks but do not each allow five fresh birds. Same-time source callbacks use cast/packet deduplication; a2s boundary is inclusive. Replacing the active ally changes eligibility, not the source controller or its count.
 
-### Ordinary resource/controller execution boundary (2026-10-26)
+### Ordinary Malice and bird delivery
 
 `blackbird.ordinary_malice_v1` binds combat initialization, ordinary Normal gains
 and the ordinary Skill's activation grant to a separate exact Rust ledger.
@@ -32,9 +32,8 @@ and the ordinary Skill's activation grant to a separate exact Rust ledger.
 refreshes, five-count/two-second arbitration, ordinary bird delivery and A6 gain.
 The bird consumes the actual Skill talent coordinate; its retained native row is
 `GE_Player_BlackBird_SkillAssist_Damage` (GAName Skill, category E), including
-level1/8/9 coefficients2/3.428/3.702, charge2, Cycle3.34 and Break.4. Only these
-consumed fields were retained from cached `DT_SkillDamageData`; raw rows remain
-outside Git. Each accepted event names both the source Skill and actual ally hit.
+level 1/8/9 coefficients 2/3.428/3.702, ChargeAdd 2, Cycle 3.34 and Break 0.4.
+Each accepted event names the source Skill and the triggering ally hit.
 
 Independent Rust checks cover the17-packet20.000003 gain, cap excess, zero-HP
 filter, first living recipient, exact partial-spend pool arithmetic, full bird
@@ -42,10 +41,7 @@ AoE, inclusive ICD, five-count exhaustion, source death, off-field ally exclusio
 recast and invalid causal parents. The legal A0
 [native fixture](../../../../examples/blackbird-bird-cycles.nte) executes two
 continuing controllers with equipment, aggregation and seeded full-report replay.
-It explicitly retains caller action clocks. The historical packet boundary is
-preserved when these models are absent; transformed spending/extras,
-Burst/form and transformed-secondary clocks, early cancel gates, transformed QTE, parry and combat-leave/reentry bindings
-remain separate executable gaps. These models do not certify the complete kit.
+The fixture uses caller action clocks. The [action reference](action-damage.md) covers transformed spending, cancels and field transitions.
 
 ### Stain and Nova enhancement
 
@@ -59,14 +55,14 @@ After the initial eligible generation settles, reapply **one** fresh shared Nova
 
 Consistency checks: a no-damage Nova can tick and create one child but has zero Blackbird settlement, not its own tick*20%; a generation with10,000 qualifying HP plus3000 triggering QTE and4000 Nova counts10,000 only; a natural initial+child lineage terminates after two real generations, whereas an unguarded end/reapply loop would never terminate. Native accumulator writer/filter/guard bodies remain unobserved; these explicit filters implement the independently described exclusions and bounded reapplication without disabling the passive.
 
-The executable `blackbird.b2_stain_v1` and `blackbird.b2_nova_v1` implementations now consume this selected Stain/Nova section through the owner accumulator and shared generation-end lifecycle. Source certainty remains unchanged: the native writer/filter/guard bodies above are unobserved. The main [action card](action-damage.md#executable-b2-nova) names independent numeric/causal checks and the native two-cycle fixture. Transformed Malice spending/extras and the remaining action/lifecycle bindings remain required work.
+[Stain and Nova checks](action-damage.md#executable-b2-nova) exercise the owner accumulator and shared generation-end lifecycle.
 
 ## Current model
 
 - A decoded local `GA_BlackBird_Skill` asset proposes +100 **cycle gauge** on activation through `Buff_BlackBird_AddEnergy` / `Cau_Female051SkillAddCharge` and `Female051_SkillEnergy`. The helper's return value is zero; the observed side-effect proposal is distinct. This is not Ultimate Energy. The simulation fills Cycle once on Skill admission. Native Hybrid dispatch and the final gauge write remain unverified.
 - Twelve decoded `Calc_BlackBird_Evolve_*_ExtraCofe` graphs were interpreted with explicit Malice and effective-level inputs. At A0 and normal level 8, eleven successful outputs are `min(current_malice, threshold) * 0.479871`: Melee1 0.541591, Melee2 0.369949, Melee3 0.349951, Melee4 2.258020, Melee5 0.784891, Branch1 0.719900, Branch2 0.673240, AirAttack 0.933204, PerfectAtk 2.099708, QTE 1.666435, Skill 3.250000. All reached level queries use `GA_BlackBird_Melee`; A3 probes add 0.239935. The twelfth, UltraSkill, requires A1; the source path without A1 returns an unassigned local, so the earlier interpreter's zero-at-A0 result is not an explicit successful zero assignment.
 - Each value binds a separate extra damage GE through additive `CoefAdd`; it is not a multiplier on the main hit. Melee1's GE serializes duration 0.1s, period 0.067s, and no immediate periodic execution. These are decoded values, not confirmed execution cadence or tick count.
-- The coordinated-bird public description and figure give a 15s mark, 2s ICD and up to five coordinated attacks. Local cue findings identify `AddAssistPotentialCount` and a `OnCoopMechanismCleared` subscription. The current model keeps per-source/per-target controller fixtures as alternatives, not an asserted native scope.
+- The public description and figure give a 15 s bird mark, 2 s ICD and five coordinated attacks. Cue bindings identify `AddAssistPotentialCount` and `OnCoopMechanismCleared`. The simulator uses one controller per admitted Skill. Native count scope remains unresolved.
 
 ## Provenance and limits
 
@@ -80,7 +76,7 @@ The executable `blackbird.b2_stain_v1` and `blackbird.b2_nova_v1` implementation
 
 That carrier (`asset:1b94d0d675d40cf91d6f8f9cadc10ef90d4f37d88124a7091c46db99d6c0cd67`) carries `Event.Common.OnlyServer`; `/2/Properties/Executions[0]` names `HeterochromeExecution`. Its calculation modifier is additive, captures Source `PParameter1` with `bSnapshot=true`, and uses `Cau_Female051SkillAddCharge` as its custom magnitude. This is a specific scoped modifier/execution declaration, not a recovered final gauge write or proof that the zero helper return itself grants energy. Keep the proposed gauge side effect distinct from Ultimate Energy and continue at the named hybrid-server/execution consumer.
 
-## Extra coefficient branches and delayed request recovered, October 18
+## Extra coefficient branches and delayed request
 
 Warning-free **Calc_BlackBird_Evolve_{AirAttack,Branch1,Branch2,Melee1..5,PerfectAtk,QTE,Skill}_ExtraCofe:CustomCalculateBaseMagnitude#/2** have identical complete graphs after substituting only their helper name and exact action row. Each casts InstigatorActor to player, gets the active BlackbirdLogicObj, reads **p=GetCurrentPotential()**, and takes **c=-DT_BlackBirdEffectFigure:GE_Player_BlackBird_Evolve_<action>_Damage** at coordinate zero (PerfectAtk reads **PerfectEvade**). The explicit branch is **p-c >= 0**: for a stable supplied p, successful magnitude is **(k + (individual Level3 marker ? k3 : 0)) * (p>=c ? c : p)**. The below-threshold branch calls GetCurrentPotential again for its multiplier; a single atomic snapshot is not established. Both gain curves use the instigator's **GA_BlackBird_Melee** level, including QTE and Skill helpers. There is no lower clamp or resource mutation in these graphs. At supplied level 1 and Melee1 threshold 0.541591, p=0.1 yields 0.028 without A3 or 0.042 with A3; p=1 yields 0.15164548 or 0.22746822. These are coefficient inputs before damage settlement, not final damage or a proven pre-cost snapshot.
 
@@ -92,7 +88,7 @@ Sources: original bundles' `Calculation/BlackBird` and `Player/Ability_042_Black
 
 Here **k** is the `DT_BlackBirdEffectFigure:Calc_BlackBird_Evolve_ExtraCofe` curve value and **k3** is `Calc_BlackBird_Evolve_ExtraCofe_Level3`, both at the queried Normal level. Their supplied level1 values are 0.28 and 0.14 respectively; neither value is the resource threshold.
 
-## Bird count, Malice requests and coordination cleanup recovered, October 18
+## Bird count, Malice requests and coordination cleanup
 
 Newly read **GC_BlackBird_Skill_Bird:OnWhileActiveEvent#/3 → ExecuteUbergraph#/1** casts the cue's **EffectContext SourceObject** to player and requests **Buff_BlackBird042_Skill_Count on that player**, before its later MyTarget cast/local-client visual branch. This source is not EffectContext InstigatorActor, and the count request is not guarded by IsLocalClientRole. The warning-free Bird carrier **#/1** lasts 1.5 and aggregates by source/cap1; Skill_Count **#/2** lasts 0.1, is OnlyServer, target-cap1, NeverRefresh/NeverReset, with cue GameplayCue.Display.BlackBird.SkillCount. **GC_BlackBird_Skill_Count:OnWhileActiveEvent#/2 → /1** instead uses **MyTarget player**, requires **IsAuthorityRole** and active BlackbirdLogicObj, then calls **AddAssistPotentialCount()**. With individual **Level6** it additionally reads **BlackBird042_Skill_Bird_Add_Level2=4** at coordinate 0 and calls **AddOrRemovePotential(4,false)**. The misleading Level2 row name does not make this an A2 grant; the graph has no explicit IsTransforming/out-of-form gate. Native bool-argument/resource semantics, cap and active-form policy remain with the method. A count-carrier request or a visual bird is not proof of a delivered coordinated hit.
 
@@ -100,7 +96,7 @@ Newly read **GC_BlackBird_Skill_Bird:OnWhileActiveEvent#/3 → ExecuteUbergraph#
 
 **GC_BlackBird_SkillChangeTarget:OnWhileActiveEvent#/4 → /1** obtains the same **SourceObject player/active logic**, binds **OnCoopMechanismCleared**, then caches MyTarget AbilityCharacter and that logic if the target cast succeeds. Its bound function **#/2** removes all **Buff_BlackBird042_Skill_ChangeTarget** from the cached target when valid; OnRemove#/3 removes the delegate only through a valid cached logic. The subscription precedes that target cast, so the failed-target path does not establish a cached unsubscribe owner. The marker carrier's target cap1/duration row do not reveal whether the native coordination counter/ICD is per target or per source. This is an actual cleanup listener, not a recovered attack scheduler or counter-clear implementation.
 
-The carrier cue tags are located in `cue-blackbird-haniel-tag-callers.txt`; complete cue graphs in  and `cue-blackbird-coordination-functions.txt`, with `blackbird-bird-resource-carriers.txt`, `blackbird-leave-battle-carriers.txt` and `bird-mark-and-haniel-extra-producers.txt`. The subsequent HaloBuffActor recovery rereads these cue CDOs without their initial tail warnings and confirms the matching configured tags; functions and derived fields remain unchanged. Native live registration, repeated callback admission, bird hit selection/ICD/cap and resource settlement remain unresolved.
+The carrier cue tags are located in `cue-blackbird-haniel-tag-callers.txt`; cue graphs in `cue-blackbird-coordination-functions.txt`, with `blackbird-bird-resource-carriers.txt`, `blackbird-leave-battle-carriers.txt` and `bird-mark-and-haniel-extra-producers.txt`. The subsequent HaloBuffActor recovery rereads these cue CDOs without their initial tail warnings and confirms the matching configured tags; functions and derived fields remain unchanged. Native live registration, repeated callback admission, bird hit selection/ICD/cap and resource settlement remain unresolved.
 
 ## Unknown execution policies
 
@@ -110,6 +106,6 @@ The carrier cue tags are located in `cue-blackbird-haniel-tag-callers.txt`; comp
 - Resolve the bird's ICD/cap scope (source, target or mark), trigger eligibility, delivery delay, recipients/cap, refresh/rearm, and already-pending deliveries. Spatial splash shape is outside scope.
 - Montage coordinates are asset units; the 6.1 asset-second Normal sequence does not establish action duration or hit timing. Public video attribution near 540/545 seconds is not a Global combat trace.
 
-## Prior findings
+## Source references
 
-The decoded interpreter remains incomplete and uses explicit Malice/effective-level inputs. See [source provenance policy](../../../SOURCES.md), [source provenance policy](../../../SOURCES.md), and [`blackbird-action-binding-model.json`](../../../../reviews/q10-game-action-binding/blackbird-action-binding-model.json). Reopen on Global-bound dispatch evidence or a controlled trace that distinguishes the policies above.
+The coefficient probe supplies Malice and effective level explicitly. [Source provenance](../../../SOURCES.md) · [Packet-model fixture](../../../../reviews/q10-game-action-binding/blackbird-action-binding-model.json)

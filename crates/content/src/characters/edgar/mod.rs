@@ -158,8 +158,9 @@ pub(crate) fn observe_admission(
 }
 
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
+pub(crate) const BURST_CINEMATIC_RELEASE_US: u64 = 3_402_224;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 3402224,
+        progress_us: BURST_CINEMATIC_RELEASE_US,
         montage: "Edgar_UltraSkill",
     };

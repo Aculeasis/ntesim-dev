@@ -19,10 +19,8 @@ pub(super) const FALLBACK: u64 = 520_000;
 const AIR_CONTACT: u64 = 116_417;
 pub(super) const RECOVERY: u64 = 737_229;
 pub(super) const JUMP: u64 = 549_863;
-pub(super) const SWITCH: u64 = 753_203;
 pub(super) const AIR_RECOVERY: u64 = 584_348;
 pub(super) const AIR_JUMP: u64 = 484_688;
-pub(super) const AIR_SWITCH: u64 = 584_348;
 #[derive(Clone, Debug)]
 pub(crate) struct State {
     pub(super) command: usize,
@@ -272,7 +270,6 @@ fn land(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Result<(
             height: None,
             recovery: RECOVERY,
             jump: JUMP,
-            switch: SWITCH,
             progress: 0,
         },
     )?
@@ -359,7 +356,6 @@ pub(super) fn air_land(
             height: Some(height),
             recovery: AIR_RECOVERY,
             jump: AIR_JUMP,
-            switch: AIR_SWITCH,
             progress: AIR_CONTACT,
         },
     )?
@@ -398,7 +394,6 @@ struct Packet<'a> {
     height: Option<ExactFraction>,
     recovery: u64,
     jump: u64,
-    switch: u64,
     progress: u64,
 }
 fn deliver(
@@ -452,7 +447,6 @@ fn deliver(
             expected: packet.kind,
             recovery: packet.recovery,
             jump: packet.jump,
-            switch: packet.switch,
             group: &group,
             progress: packet.progress,
         },

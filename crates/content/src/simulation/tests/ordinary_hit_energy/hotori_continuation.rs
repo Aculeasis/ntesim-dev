@@ -120,8 +120,8 @@ fn hotori_zero_start_skill_burst_and_continuation_rotation() {
     const SKILL: [(&str, u64, u64); 7] = [
         ("GE_Player_Jin_Skill3_Damage", 343, 1),
         ("GE_Player_Jin_Skill1_Damage", 343, 1),
-        ("GE_Player_Jin_Skill3_Damage", 343, 1),
         ("GE_Player_Jin_Skill1_Damage", 343, 1),
+        ("GE_Player_Jin_Skill3_Damage", 343, 1),
         ("GE_Player_Jin_Skill1_Damage", 343, 1),
         ("GE_Player_Jin_Skill1_Damage", 343, 1),
         ("GE_Player_Jin_Skill2_Damage", 515, 1),
@@ -141,7 +141,7 @@ fn hotori_zero_start_skill_burst_and_continuation_rotation() {
     const NORMAL_CHARGE: [u64; 15] = [
         1251, 2206, 274, 274, 4508, 703, 703, 703, 703, 703, 889, 889, 4160, 1519, 2814,
     ];
-    const SKILL_CHARGE: [u64; 7] = [946, 947, 946, 947, 947, 947, 1421];
+    const SKILL_CHARGE: [u64; 7] = [946, 947, 947, 946, 947, 947, 1421];
 
     let case = CASES
         .iter()

@@ -108,6 +108,34 @@ fn daffodil_dodge_requires_the_declared_paid_profile_and_non_normal_action_consu
             .contains("stamina")
     );
 }
+#[test]
+fn daffodil_dodge_immunity_keeps_its_world_deadline_after_starting_skill() {
+    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
+    for (critical, skill_us, expires_us) in [(false, 0, 350_000), (true, 333_754, 800_000)] {
+        let mut req = request(1);
+        req.model_assumptions
+            .insert(model.into(), model.description().into());
+        req.actions = vec![dash(0, critical), skill(skill_us)];
+        req.incoming_damage_events = vec![
+            GameActorDamageEvent {
+                timestamp_us: expires_us - 1,
+                actor_index: 0,
+                delivered_damage: 23,
+            },
+            GameActorDamageEvent {
+                timestamp_us: expires_us,
+                actor_index: 0,
+                delivered_damage: 17,
+            },
+        ];
+        let report = run(&req);
+        assert_eq!(
+            report["final_actor_states"][0]["hp"],
+            req.actors[0].initial_hp - 17
+        );
+    }
+}
+
 fn switch(time: u64, actor: usize) -> GameActionCommand {
     GameActionCommand::SwitchActor {
         timestamp_us: time,

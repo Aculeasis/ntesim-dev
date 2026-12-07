@@ -633,6 +633,128 @@ fn skia_normal_chain_damage_multiplicity_loop_and_resonance() {
 }
 
 #[test]
+fn source_skia_projects_the_grounded_combo_and_skill_gates() {
+    let setup = "options duration=8 crit=fixed;
+        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active skia;";
+    let run = |rotation: &str| {
+        crate::simulation::PreparedSourceScenario::new(
+            &format!("{setup} {rotation}"),
+            Default::default(),
+            &ExecutionLimits::default(),
+        )
+        .unwrap()
+        .run(42)
+        .unwrap()
+    };
+    let chain = run("skia attack:6;");
+    assert!(chain.report.execution_completed, "{:?}", chain.diagnostic);
+    assert_eq!(
+        chain
+            .request
+            .actions
+            .iter()
+            .map(GameActionCommand::timestamp_us)
+            .collect::<Vec<_>>(),
+        [0, 299_696, 965_193, 1_811_588, 2_679_445, 3_677_931]
+    );
+    super::assert_native_replay(&chain);
+
+    let skill = run("skia attack:4; skia skill;");
+    assert!(skill.report.execution_completed, "{:?}", skill.diagnostic);
+    assert_eq!(
+        skill.request.actions[4].timestamp_us(),
+        1_811_588 + 1_499_692
+    );
+    super::assert_native_replay(&skill);
+
+    let closed = run("skia attack; delay(723415us); skia attack;");
+    assert!(closed.report.execution_completed, "{:?}", closed.diagnostic);
+    assert_eq!(closed.request.actions[1].timestamp_us(), 1_023_111);
+    assert!(closed.report.hit_receipts.iter().any(|hit| {
+        hit.command_index == Some(1) && hit.damage_effect_id == "GE_Player_Skia_Melee1_Damage"
+    }));
+    super::assert_native_replay(&closed);
+
+    let mut early = chain.request;
+    early.actions[3].set_timestamp_us(1_811_587);
+    early.input_time_contexts.clear();
+    let report = run_game_scenario(&early, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["rejected_action"]["reason"]["until_us"], 1_811_588);
+}
+
+#[test]
+fn source_skia_grounded_direct_switch_uses_its_own_fallback() {
+    let result = crate::simulation::PreparedSourceScenario::new(
+        "options duration=5 crit=fixed;
+        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active skia;
+        skia attack:4; mint swap;",
+        Default::default(),
+        &ExecutionLimits::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(
+        result.request.actions[4].timestamp_us(),
+        1_811_588 + 800_000
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_skia_ordinary_dash_admits_ready_skill_at_the_same_timestamp() {
+    let result = crate::simulation::PreparedSourceScenario::new(
+        "options duration=5 crit=fixed;
+        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active skia;
+        skia dash; skia skill;",
+        Default::default(),
+        &ExecutionLimits::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.request.actions[1].timestamp_us(), 0);
+    assert!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .any(|hit| hit.damage_effect_id == "GE_Player_Skia_Skill1_Damage")
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_skia_qte_contact_pauses_recovery_and_direct_switch_separately() {
+    let setup = "options duration=8 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active zero;";
+    for (next, expected) in [("zero swap", 1_530_463), ("skia attack", 1_645_741)] {
+        let result = crate::simulation::PreparedSourceScenario::new(
+            &format!("{setup} skia swap; {next};"),
+            Default::default(),
+            &ExecutionLimits::default(),
+        )
+        .unwrap()
+        .run(42)
+        .unwrap();
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert!(result.report.hit_receipts.iter().any(|hit| {
+            hit.damage_effect_id == "GE_Player_Skia_QTE1_Damage" && hit.time_us == 1_077_783
+        }));
+        assert_eq!(result.request.actions[1].timestamp_us(), expected);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn skia_normal_chain_reset_and_noop_boundaries() {
     for boundary in 0..5 {
         let mut req = request();

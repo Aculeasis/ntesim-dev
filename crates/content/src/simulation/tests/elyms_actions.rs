@@ -1,4 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::{GameActionCommand, PreparedSourceScenario, SourceScenarioReport};
 use serde_json::Value;
 
 fn run_script(source: &str) -> SourceScenarioReport {
@@ -192,6 +192,116 @@ fn elyms_secondary_aim_plunge_riposte_and_qte_dispatch() {
 }
 
 #[test]
+fn elyms_normal_four_jump_cancels_only_its_unissued_contacts() {
+    let result = run_script(
+        "options duration=10 iteration=1 crit=fixed;\n\
+         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         active elyms;\n\
+         elyms attack:4;\n\
+         elyms jump;\n",
+    );
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let fourth: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            matches!(
+                hit.damage_effect_id.as_str(),
+                "GE_Player_Elyms_Melee4_Damage" | "GE_Player_Elyms_Melee4_1_Damage"
+            )
+        })
+        .collect();
+    assert_eq!(fourth.len(), 1);
+    let jump = &result.report.player_input_receipts[0];
+    assert_eq!(jump.time_us - fourth[0].time_us, 178_466 - 86_976);
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn elyms_perfect_evade_jump_and_burst_use_distinct_input_windows() {
+    let source = "options duration=12 iteration=1 crit=fixed stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;\n\
+        elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
+        target hp=100000000 def=0 resist%=0;\n\
+        active elyms;\n\
+        elyms dash[back=true,critical=true];\n\
+        elyms jump;\n";
+    let jump = run_script(source);
+    assert!(jump.report.execution_completed, "{:?}", jump.diagnostic);
+    let inputs = &jump.report.player_input_receipts;
+    assert_eq!(inputs[0].time_us, inputs[1].time_us);
+
+    let burst = run_script(&source.replace("elyms jump;", "elyms attack; elyms burst;"));
+    assert!(burst.report.execution_completed, "{:?}", burst.diagnostic);
+    let riposte = &burst.report.hit_receipts[0];
+    assert_eq!(
+        riposte.damage_effect_id,
+        "GE_Player_Elyms_PerfectEvadeAttack_Damage"
+    );
+    let GameActionCommand::InvokeAbility {
+        timestamp_us: burst_start,
+        ..
+    } = burst.request.actions.last().unwrap()
+    else {
+        panic!("expected Burst after Riposte");
+    };
+    assert_eq!(riposte.time_us, 906_387 + 182_751);
+    assert_eq!(*burst_start, 906_387 + 387_993);
+    super::assert_native_replay(&burst);
+}
+
+#[test]
+fn elyms_switch_after_qte_uses_lock_end_and_projects_hitpause_once() {
+    let result = run_script(
+        "options duration=10 iteration=1 crit=fixed;\n\
+         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         skia char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         active skia;\n\
+         elyms swap;\n\
+         skia swap;\n",
+    );
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let swaps: Vec<_> = result
+        .request
+        .actions
+        .iter()
+        .filter_map(|command| match command {
+            GameActionCommand::SwitchActor { timestamp_us, .. } => Some(*timestamp_us),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(swaps.len(), 2);
+    assert_eq!(swaps[1] - swaps[0], 1_015_589 + 18_000);
+    assert_eq!(
+        result.report.hit_receipts[0].damage_effect_id,
+        "GE_Player_Elyms_QTE_Damage"
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn elyms_redirect_jump_waits_for_cinematic_release() {
+    let result = run_script(
+        "options duration=10 iteration=1 crit=fixed;\n\
+         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         target hp=100000000 def=0 resist%=0;\n\
+         active elyms;\n\
+         elyms skill; elyms skill; elyms jump;\n",
+    );
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let pauses = result.report.timer_pauses.as_ref().unwrap();
+    assert_eq!(pauses.len(), 1);
+    assert_eq!(pauses[0].start_absolute_us, 818_769);
+    assert_eq!(
+        result.report.player_input_receipts[0].time_us,
+        818_769 + 1_719_655
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
     // 1 target at Medium Connection -> ST UltraSkillB + AtkBase team buff + Follow-up + Remembrance pause/resume + Echoes on Hold.
     let st = run_script(
@@ -214,6 +324,18 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
          wait(20.0);\n",
     );
     assert!(st.report.execution_completed, "{:?}", st.diagnostic);
+    let st_pause = st.report.timer_pauses.as_ref().unwrap().last().unwrap();
+    let st_swap = st
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "switch_actor")
+        .unwrap();
+    assert_eq!(st_swap.time_us, st_pause.end_absolute_us);
+    assert_eq!(
+        st_pause.end_absolute_us - st_pause.start_absolute_us,
+        5_499_266
+    );
     let st_json = serde_json::to_value(&st.report).unwrap();
     let st_hits = hits(&st_json);
 
@@ -296,6 +418,18 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
          wait(18);\n";
     let aoe = run_script(aoe_source);
     assert!(aoe.report.execution_completed, "{:?}", aoe.diagnostic);
+    let aoe_pause = aoe.report.timer_pauses.as_ref().unwrap().last().unwrap();
+    let aoe_swap = aoe
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "switch_actor")
+        .unwrap();
+    assert_eq!(aoe_swap.time_us, aoe_pause.end_absolute_us);
+    assert_eq!(
+        aoe_pause.end_absolute_us - aoe_pause.start_absolute_us,
+        5_499_266 + 48_500
+    );
     let aoe_json = serde_json::to_value(&aoe.report).unwrap();
     let aoe_hits = hits(&aoe_json);
     assert!(

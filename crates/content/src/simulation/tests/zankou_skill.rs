@@ -595,6 +595,51 @@ fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
 }
 
 #[test]
+fn ordinary_dodge_and_critical_dodge_use_their_own_input_gates() {
+    let prefix = "options duration=10 crit=fixed stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active zankou;";
+    for (rotation, gate, packet) in [
+        ("dash; zankou attack;", 383_193, Some("Melee1")),
+        ("dash[back=true]; zankou attack;", 382_595, Some("Melee1")),
+        ("dash[back=true]; zankou jump;", 164_091, None),
+        ("dash[back=true,critical=true]; zankou jump;", 0, None),
+        ("dash; zankou skill;", 0, Some("Skill2")),
+        (
+            "dash[critical=true]; zankou skill; zankou attack;",
+            333_754,
+            Some("Skill2"),
+        ),
+    ] {
+        let source = format!("{prefix} zankou {rotation}");
+        let result = crate::simulation::PreparedSourceScenario::new(
+            &source,
+            Default::default(),
+            &Default::default(),
+        )
+        .unwrap()
+        .run(42)
+        .unwrap();
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert_eq!(result.request.actions[1].timestamp_us(), gate, "{rotation}");
+        if let Some(packet) = packet {
+            let first = &result.report.hit_receipts[0];
+            assert_eq!(
+                first.damage_effect_id,
+                format!("GE_Player_Zankou_{packet}_Damage")
+            );
+        }
+        assert!(
+            result.report.hit_receipts.iter().all(|hit| {
+                hit.damage_effect_id != "GE_Player_Zankou_PerfectEvadeAttack_Damage"
+            }),
+            "{rotation}"
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn derived_bloodfeast_and_free_inferno_preserve_canonical_identity_and_real_paid_cost() {
     let rotation = "zankou skill; wait(4); zankou skill; zankou burst; zankou burst;";
     let req = request(1, 1, 35, rotation);
@@ -982,20 +1027,27 @@ fn clock_cancellation_preserves_launched_dots_and_exact_contact_boundary() {
             contacts
         );
     }
-    let mut early = request(1, 1, 15, "zankou skill;");
-    early.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 496_506,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    let report = run(&early);
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-    assert!(transitions(&report).is_empty());
-    assert!(packets(&report, "GE_Player_Zankou_Skill2_1_Damage").is_empty());
+}
+
+#[test]
+fn reality_skill_direct_swap_uses_the_projected_completion_fallback() {
+    let base = request(1, 1, 15, "zankou skill; mint swap;");
+    assert_eq!(base.actions[1].timestamp_us(), 1_025_950);
+    for (at, accepted) in [(1_025_949, false), (1_025_950, true)] {
+        let mut req = base.clone();
+        req.input_time_contexts.clear();
+        req.actions[1].set_timestamp_us(at);
+        let report = run(&req);
+        assert_eq!(report["execution_completed"], accepted, "{report}");
+        assert_eq!(transitions(&report).len(), 1);
+        assert_eq!(
+            packets(&report, "GE_Player_Zankou_Skill2_1_Damage").len(),
+            1
+        );
+        if !accepted {
+            assert_eq!(report["rejected_action"]["reason"]["until_us"], 1_025_950);
+        }
+    }
 }
 
 #[test]
@@ -1028,6 +1080,22 @@ fn support_switch_gate_uses_contact_pause_and_its_exact_native_boundary() {
             assert_eq!(report["rejected_action"]["reason"]["until_us"], 1_335_890);
         }
     }
+    let mut interrupted = base;
+    interrupted
+        .interrupt_events
+        .push(crate::simulation::GameActorInterruptEvent {
+            timestamp_us: 500_000,
+            actor_index: 1,
+            armor_damage: None,
+        });
+    interrupted.actions.push(GameActionCommand::SwitchActor {
+        timestamp_us: 500_001,
+        target_actor_index: 0,
+        cooldown_us: 0,
+    });
+    let report = run(&interrupted);
+    assert_eq!(report["execution_completed"], true, "{report}");
+    assert!(packets(&report, "GE_Player_Zankou_QTE_Damage").is_empty());
 }
 
 #[test]
@@ -1243,16 +1311,18 @@ fn continuing_heartwrench_caps_at_ten_with_live_energy_carry_and_overflow() {
 
 #[test]
 fn held_attacks_continue_the_chain_until_the_two_second_idle_boundary() {
-    for (entry, next_packet, first_packet) in [
+    for (entry, next_packet, first_packet, next_at) in [
         (
             "",
             "GE_Player_Zankou_Melee5_Damage",
             "GE_Player_Zankou_Melee1_Damage",
+            2_145_781,
         ),
         (
             "zankou skill;",
             "GE_Player_Zankou_MagicMelee3_Damage",
             "GE_Player_Zankou_MagicMelee1_Damage",
+            3_502_656,
         ),
     ] {
         for (pause, expected) in [
@@ -1265,6 +1335,9 @@ fn held_attacks_continue_the_chain_until_the_two_second_idle_boundary() {
             let report = run(&req);
             assert_eq!(report["execution_completed"], true, "{rotation}");
             let last_command = req.actions.len() - 1;
+            if pause.is_empty() {
+                assert_eq!(req.actions[last_command].timestamp_us(), next_at);
+            }
             let first_hit = report["hit_receipts"]
                 .as_array()
                 .unwrap()

@@ -31,6 +31,16 @@ impl State {
     pub(super) fn first_skill_emission(&self) -> Option<u64> {
         self.current.as_ref()?.first_skill_emission()
     }
+
+    pub(super) fn gate(&self, start: u64, deadline: Option<u64>) -> Option<u64> {
+        let deadline = deadline?;
+        if self.current.is_none() {
+            return Some(deadline);
+        }
+        self.tracker
+            .resolve_real_deadline(self.owner, start, deadline.checked_sub(start)?)
+            .ok()
+    }
 }
 
 pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
@@ -72,6 +82,24 @@ pub(super) fn normal_gate(
         .ok()
 }
 
+pub(super) fn branch_continuation(state: &super::awakenings::State) -> Option<(u64, u64, usize)> {
+    let window = state.cancel_window?;
+    state.clock.current.as_ref()?;
+    let (progress, end, stage) = window.branch_followup?;
+    let resolve = |offset| {
+        state
+            .clock
+            .tracker
+            .resolve_real_deadline(
+                state.clock.owner,
+                window.start_us,
+                window.hold_us.checked_add(offset)?,
+            )
+            .ok()
+    };
+    Some((resolve(progress)?, resolve(end)?, stage))
+}
+
 pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if !accepted(ctx.request) {
         return Ok(());
@@ -101,6 +129,24 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.time_us,
     )?;
     ctx.actor.character.baicang_mut()?.clock = clock;
+    Ok(())
+}
+
+pub(super) fn capture_dodge(
+    request: &GameScenarioRequest,
+    actor: &mut crate::simulation::state::ActorRuntime,
+    queue: &mut crate::simulation::timer_queue::EventQueue,
+    actor_index: usize,
+    window: super::cancel::Window,
+) -> Result<(), String> {
+    if !accepted(request) {
+        return Ok(());
+    }
+    let mut clock = std::mem::take(&mut actor.character.baicang_mut()?.clock);
+    clock.owner = actor_index;
+    clock.current = Some(Action::dodge(window, actor.locked_until_us));
+    project(actor, queue, &mut clock, actor_index, window.start_us)?;
+    actor.character.baicang_mut()?.clock = clock;
     Ok(())
 }
 

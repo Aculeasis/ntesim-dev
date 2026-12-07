@@ -1,7 +1,5 @@
 # Linko combat model
 
-The October player `char_radio_skill_melee1..4_Montage` sections bind consecutive Normals at 332579, 682873, 350593 and 1580369 µs. Stage five retains ordinary completion. Skill and Ultimate still use the selected teammate or Xiaozhen and preserve sourced cinematic release. The native timing of synced attack selection and a distinct held-branch continuation remain unresolved.
-
 Linko owns Synced Strike damage, including attacks performed by allies during
 Full-Frequency Pulse and Oversync. These attacks use her live stats and
 Spectral Cross talent. The chosen ally supplies the damage element. Xiaozhen
@@ -17,7 +15,8 @@ uses Anima. All Synced Strikes count as follow-up damage.
   release and supplies the choice immediately. Xiaozhen's three strikes and
   finisher use native montage timestamps. An ally strike uses 0.817401 s to impact and 1.002216 s
   to release the pause, using Linko's own Synced Strike montage as a proxy.
-  The remaining recovery advances the battle timer.
+  The remaining recovery advances the battle timer. A connected Xiaozhen
+  finisher adds 0.1485 s to both the selected release and recovery deadlines.
 - `linko burst[sync="sakiri,zero,nanally"]` calls up to three distinct
   teammates in the given order. Omission uses team order. An empty list or a
   solo team goes from the opening directly into the finisher. Each ally strike
@@ -54,6 +53,79 @@ montage. Each ally adds a paused 1.002216 s segment, using Linko's Synced
 Strike montage as a timing proxy. Solo Oversync skips those segments. Field
 lifetime uses battle time and lasts 8 s, or 13 s with six awakenings.
 `.linko.mods.oversync` reports its remaining time.
+
+### Follow-up and direct switch windows
+
+The December 2 exports bind `GA_Radio072_Melee` to
+`char_radio_skill_meleeN_Montage` without a build ID. The table gives montage
+seconds. Normal transitions add the configured frame delay at 60 fps to
+`BP_JumpSection` progress.
+
+| Grounded action | Next Normal | Jump | Redirect | Burst |
+| --- | ---: | ---: | ---: | ---: |
+| Normal 1 | 0.332579 | 0.231121 | 1.017394 | 1.017394 |
+| Normal 2 | 0.682873 | 0.166090 | 0.934875 | 0.934875 |
+| Normal 3 | 0.350593 | 0.168689 | 1.018190 | 1.018190 |
+| Normal 4 | 1.580369 | 0.135418 | 1.497751 | 2.400811 |
+| Normal 5 | Ordinary completion | 0.591212 | 0.754457 | 0.754457 |
+
+The separate Normal 4 Redirect notify uses `BreakSkill_Skill`. Its broader
+`AnySkill` window opens later. Connected final hits in Normals 1, 3, 4 and 5
+project later gates through their configured caster pauses. Authored input
+delay runs after the resolved gate. The current model predicts the first
+accepted press and preserves readiness checks at admission. It retains the
+existing chain reset policy while native input-cache expiration and the
+distance-based `MeleePre` selector remain unbound.
+Normal 4's source completion fallback also reaches its tap Normal gate,
+so an observation between the stages can still precede the fifth tap.
+
+`char_radio_skill_branch_Montage` opens Jump at 0.398500 s after authored
+release. This is after the damage notify and before the delayed caster pause.
+The distinct held opener and the transition from a grounded stage into a new
+hold keep the completion fallback. Plunge uses its authored airtime and
+the selected landing montage's 0.247857 s Jump/AnySkill gate.
+
+`GA_Radio072_Skill` plays `char_radio_skill_skill1_1_Montage_New`, whose Jump
+window opens at 0.178339 s. This permits retirement after the first rocket.
+An admitted Jump preserves the first modeled release, retires future
+montage requests and prevents the scripted selection at the fourth release.
+Its cooldown stays committed. Normal 2 and 4 also lose any unissued hits
+when a legal Jump replaces their montage. In-flight rocket travel and the
+client's own selection instant remain unresolved.
+
+`GA_Radio072_PerfectEvade` plays the Riposte `Atk` section. Its start
+separately opens Jump and Redirect before any damage request. These voluntary
+inputs retire remaining Riposte requests. The protection effect and the
+separate late `Melee1` transition remain outside the modeled follow-up.
+The front/back Critical Dodge acquisitions differ in section timing. The
+simulation retains generic Dodge recovery and requires explicit successful
+Critical Dodge for its Riposte input. Plain `Appear` and parry appearance
+sections have separate selectors. Unqualified entry currently changes field
+ownership directly and does not play those sections.
+
+`GA_Radio072_QTE` uses `char_radio_skill_qte_Montage`. Its direct switch
+restriction ends at 1.015911 s while the ordinary input gate opens at
+1.044023 s. A connected hit at 0.817401 s delays both by 0.120000 s once.
+The alternate `...qte_Montage1` belongs to `GA_Radio072_QTE_BackToLTE` and is
+the separate native selection path. Its switch marker does not apply to
+the qualified incoming Support. The ally selection in the simulator still
+uses the modeled proxy timing described above.
+
+Oversync's opening permits only its SubUltraSkill continuation at 2.800 s
+and carries a switch prohibition. The finisher's prohibition notify ends
+at 2.509208 s, but `Buff_Player_Radio072_SubUltalSkill_Limit` maintains
+`CantChangePlayer` through the 2.566559 s cinematic release. Direct swap
+uses that release after the scripted selections. A connected explosion
+adds one 0.280000 s delay to the release and the ordinary gate, even with
+multiple living targets hit. The switch cooldown on World time and the
+incoming Support qualification apply separately. Oversync's field and
+Xiaozhen's off-field cadence retain their owner and World deadlines.
+
+Direct switches after grounded or held Normal, landing, Dodge, Riposte
+and the Skill variants retain their completion fallback. The reached assets
+provide no independent earliest direct switch for those modeled paths.
+The simulation retains its existing defeat handling and does not expose
+a separate forced interruption for Linko.
 
 ## Resources and progression
 
@@ -98,13 +170,13 @@ reconciles the 0.13 input with the displayed 30% remains unresolved.
   and Charge fanout for the copied strike are unverified.
 - Per-ally animation lengths remain unverified. Manual Overdrive expiry and
   delayed detonation are unmodeled. The scripted sequence always uses the
-  immediate finisher. Early barrage cancellation, projectile travel and mark
+  immediate finisher. Projectile travel, held-opener interruption and mark
   propagation on death remain unbound.
 - Character-specific effects of other borrowed attacks remain unbound.
 
 Sources include the installed client's `DT_SkillDamageData`,
 `CoolDwonCurveTable`, `DT_LinkoEffectFigure`, `1072AwakenEffect`,
 and the Radio Skill and Ultimate montages. See the [official combat
-showcase](https://www.bilibili.com/video/BV1UU4C6kEam/) and the [recorded Baicang
+showcase](https://www.bilibili.com/video/BV1UU4C6kEam/), the [recorded Baicang
 rotation](https://www.reddit.com/r/NevernessToEverness/comments/1wvkypn/baicang_linko_test_42s_d6_serenetti/)
 and the [packet and source tests](../../../../crates/content/src/simulation/tests/linko_actions.rs).

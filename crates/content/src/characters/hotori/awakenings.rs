@@ -9,6 +9,7 @@ pub(crate) struct State {
     pub(crate) timepiece: Timepiece,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
+    pub(crate) jump_gate: Option<super::timing::JumpGate>,
 }
 
 fn mode_records(actor: &crate::simulation::state::ActorRuntime, now_us: u64) -> Option<u32> {

@@ -88,7 +88,15 @@ pub(crate) fn committed(
     )?;
     let binding = if is_ultimate && request.uses_source_timing() {
         match request.actors[actor].character_id.as_str() {
+            "character:1003" if ability == "GA_Sagiri_UltraSkill" => {
+                Some(crate::characters::sakiri::timing::BURST_RELEASE)
+            }
             "character:1046" => Some(crate::characters::zero::AUTHORED_CINEMATIC_RELEASE),
+            "character:1004" => crate::characters::lacrimosa::source_cinematic_release(
+                &state.actors[actor],
+                ability,
+            )
+            .or(binding),
             "character:1036" => {
                 crate::characters::zankou::clock::cinematic_release(&state.actors[actor])
                     .or(binding)
@@ -124,7 +132,11 @@ pub(crate) fn committed(
         ),
         Release::ActionCompletion => (
             {
-                let completion = crate::characters::source_choices::completion_deadline(&state.actors[actor], now);
+                let completion = crate::characters::source_choices::completion_deadline(
+                    &state.actors[actor],
+                    now,
+                    request.uses_source_timing(),
+                );
                 if completion > now { completion } else {
                     now.checked_add(crate::characters::cinematics::FALLBACK_ACTION_RECOVERY_US)
                         .ok_or("modeled owner completion overflow")?

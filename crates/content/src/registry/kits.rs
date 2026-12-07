@@ -17,9 +17,6 @@ impl CharacterKit for AdlerKit {
         ability: &str,
         _now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        if !request.uses_source_timing() {
-            return None;
-        }
         crate::characters::adler::timing::continuation(request, actor, ability)
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
@@ -645,12 +642,12 @@ impl CharacterKit for AureliaKit {
         request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
-        _now: u64,
+        now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
         if !request.uses_source_timing() {
             return None;
         }
-        crate::characters::aurelia::timing::continuation(request, actor, ability)
+        crate::characters::aurelia::timing::continuation(request, actor, ability, now)
     }
     fn on_player_input(
         &self,
@@ -658,8 +655,9 @@ impl CharacterKit for AureliaKit {
         actor: &mut ActorRuntime,
         input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
+        let state = actor.character.aurelia_mut()?;
+        state.riposte_normal_window = None;
         if input == crate::simulation::PlayerInput::Dash {
-            let state = actor.character.aurelia_mut()?;
             state.riposte_ready = false;
             state.normal_stage = 0;
             state.normal_started_us = None;
@@ -744,16 +742,7 @@ impl CharacterKit for AureliaKit {
         crate::characters::aurelia::riposte::direct_packet_energy(ability, packet)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        if crate::characters::aurelia::staccato::on_cast(ctx)? {
-            return Ok(());
-        }
-        if crate::characters::aurelia::riposte::on_cast(ctx)? {
-            return Ok(());
-        }
-        if crate::characters::aurelia::plunge::on_cast(ctx)? {
-            return Ok(());
-        }
-        crate::characters::aurelia::skill::on_cast(ctx)
+        crate::characters::aurelia::on_cast(ctx)
     }
     fn on_field_exit(
         &self,
@@ -1316,11 +1305,11 @@ impl CharacterKit for ChaosKit {
     }
     fn on_player_input(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &mut ActorRuntime,
-        input: crate::simulation::PlayerInput,
+        _input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
-        crate::characters::chaos::secondary::on_input(request, actor, input)
+        crate::characters::chaos::secondary::on_input(actor)
     }
     fn direct_packet_energy(
         &self,
@@ -1860,11 +1849,9 @@ impl CharacterKit for DaffodilKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
     ) -> Result<(), String> {
-        crate::characters::daffodil::clock::stop(
-            &mut ctx.state.actors[owner],
-            ctx.queue,
-            ctx.state.current_time_us,
-        )
+        let actor = &mut ctx.state.actors[owner];
+        actor.character.daffodil_mut()?.dodge_immune_until_us = 0;
+        crate::characters::daffodil::clock::stop(actor, ctx.queue, ctx.state.current_time_us)
     }
     fn break_efficiency_bonus(
         &self,
@@ -2393,12 +2380,6 @@ impl CharacterKit for HanielKit {
             .ok_or("Haniel plunge deadline overflow")?;
         Ok(())
     }
-    fn normal_action_override(
-        &self,
-        actor: &ActorRuntime,
-    ) -> Option<crate::runtime_api::NormalActionOverride> {
-        crate::characters::haniel::secondary::replacement(actor)
-    }
     fn critical_dodge_model(&self, req: &GameScenarioRequest) -> Option<crate::HypothesisId> {
         crate::characters::haniel::secondary::accepted(req)
             .then_some(crate::characters::haniel::secondary::MODEL)
@@ -2781,6 +2762,27 @@ impl CharacterKit for HathorKit {
 
 pub(super) struct HotoriKit;
 impl CharacterKit for HotoriKit {
+    fn on_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        if matches!(
+            input,
+            crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
+        ) {
+            crate::characters::hotori::timing::clear_followups(actor)?;
+        }
+        Ok(())
+    }
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        crate::characters::hotori::timing::clear_followups(&mut ctx.state.actors[owner])
+    }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
@@ -2831,9 +2833,10 @@ impl CharacterKit for HotoriKit {
         now_us: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
         crate::characters::hotori::timepiece::switch_lock(actor, ability_id, now_us)
+            .or_else(|| crate::characters::hotori::timing::jump_gate(actor, ability_id))
             .or_else(|| crate::characters::hotori::katana::recovery_lock(actor, ability_id, now_us))
             .or_else(|| {
-                crate::characters::hotori::skill::normal_continuation(actor, ability_id, now_us)
+                crate::characters::hotori::skill::normal_followup(actor, ability_id, now_us)
                     .filter(|_| request.uses_source_timing())
             })
     }
@@ -3091,15 +3094,24 @@ impl CharacterKit for JiuyuanKit {
     }
     fn recovery_lock_override(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         input: &str,
         _now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
+        if input == "switch_actor"
+            && let Some(gate) = crate::characters::jiuyuan::skill::burst_switch(actor, request)
+        {
+            return Some((
+                gate,
+                crate::characters::jiuyuan::skill::PACKETS_HYPOTHESIS_ID,
+            ));
+        }
         crate::characters::jiuyuan::normal::recovery(actor, input)
     }
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-        crate::characters::jiuyuan::normal::contact(ctx)
+        crate::characters::jiuyuan::normal::contact(ctx)?;
+        crate::characters::jiuyuan::skill::contact(ctx)
     }
     fn on_field_exit(
         &self,
@@ -3264,17 +3276,31 @@ impl CharacterKit for LacrimosaKit {
         actor: &mut ActorRuntime,
         _input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
-        actor.character.lacrimosa_mut()?.gift = Default::default();
+        let state = actor.character.lacrimosa_mut()?;
+        state.gift = Default::default();
+        state.next_normal = None;
+        actor.switch_action_locked_until_us = 0;
         Ok(())
     }
 
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let Ok(state) = actor.character.lacrimosa_mut() {
             state.gift = Default::default();
+            state.next_normal = None;
         }
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::lacrimosa::SUPPORT)
+    }
+    fn single_packet_support_for(
+        &self,
+        request: &GameScenarioRequest,
+    ) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
+        if request.uses_source_timing() {
+            Some(&crate::characters::lacrimosa::SOURCE_SUPPORT)
+        } else {
+            self.single_packet_support()
+        }
     }
     fn attached_dot_stacks(&self, actor: &ActorRuntime, target: usize, now: u64) -> u32 {
         crate::characters::lacrimosa::dot::attached_dot_stacks(actor, target, now)
@@ -3310,7 +3336,7 @@ impl CharacterKit for LacrimosaKit {
                 )
             })
             .or_else(|| {
-                crate::characters::lacrimosa::skill::normal_continuation(actor, ability)
+                crate::characters::lacrimosa::skill::recovery_override(actor, ability, now)
                     .filter(|_| request.uses_source_timing())
             })
     }
@@ -3319,6 +3345,10 @@ impl CharacterKit for LacrimosaKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
     ) -> Result<(), String> {
+        ctx.state.actors[actor]
+            .character
+            .lacrimosa_mut()?
+            .next_normal = None;
         crate::characters::lacrimosa::bat_exit::on_exit(ctx, actor)?;
         crate::characters::lacrimosa::gift::on_exit(
             &mut ctx.state.actors[actor],
@@ -3409,15 +3439,7 @@ impl CharacterKit for LinkoKit {
         ability: &str,
         _now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        crate::characters::linko::skill::normal_continuation(actor, ability)
-            .filter(|_| request.uses_source_timing())
-            .or_else(|| {
-                (ability == "jump" && actor.character.linko().is_ok_and(|state| !state.airborne))
-                    .then_some((
-                        actor.locked_until_us,
-                        crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID,
-                    ))
-            })
+        crate::characters::linko::timing::recovery(request, actor, ability)
     }
     fn critical_dodge_model(&self, _request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
         Some(crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID)
@@ -3465,6 +3487,13 @@ impl CharacterKit for LinkoKit {
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         crate::characters::linko::skill::on_defeat(actor);
+    }
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        actor: usize,
+    ) -> Result<(), String> {
+        crate::characters::linko::timing::leave_field(&mut ctx.state.actors[actor])
     }
     fn on_party_entry(
         &self,
@@ -3949,16 +3978,13 @@ impl CharacterKit for SakiriKit {
         request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
-        _now: u64,
+        now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        if !request.uses_source_timing() {
-            return None;
-        }
-        crate::characters::sakiri::skill::normal_continuation(actor, ability)
+        crate::characters::sakiri::timing::recovery(request, actor, ability, now)
     }
     fn entry_action(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         _state: &crate::simulation::state::GameSimulatorState,
         _old: usize,
         _new: usize,
@@ -3966,9 +3992,28 @@ impl CharacterKit for SakiriKit {
     ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
         Ok(
             qualified_support.then_some(crate::runtime_api::OwnerEntryAction::Support(
-                &crate::characters::sakiri::support::ENTRY,
+                if request.uses_source_timing() {
+                    &crate::characters::sakiri::support::SOURCE_ENTRY
+                } else {
+                    &crate::characters::sakiri::support::ENTRY
+                },
             )),
         )
+    }
+    fn on_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        _input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        crate::characters::sakiri::timing::clear(actor)
+    }
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        actor: usize,
+    ) -> Result<(), String> {
+        crate::characters::sakiri::timing::clear(&mut ctx.state.actors[actor])
     }
     fn normal_action_override(
         &self,
@@ -3984,11 +4029,7 @@ impl CharacterKit for SakiriKit {
             .then_some(crate::characters::sakiri::riposte::HYPOTHESIS_ID)
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        if crate::characters::sakiri::riposte::accepted(ctx.request) {
-            ctx.record_hypothesis(crate::characters::sakiri::riposte::HYPOTHESIS_ID)?;
-            ctx.actor.character.sakiri_mut()?.riposte_ready = true;
-        }
-        Ok(())
+        crate::characters::sakiri::riposte::arm(ctx)
     }
     fn validate_packet_admission(
         &self,
@@ -4060,10 +4101,19 @@ impl CharacterKit for ShinkuKit {
         if !request.uses_source_timing() {
             return None;
         }
-        crate::characters::shinku::skill::normal_continuation(actor, ability, now)
+        crate::characters::shinku::timing::recovery_lock(actor, ability, now)
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::shinku::SUPPORT)
+    }
+    fn on_player_input(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &mut ActorRuntime,
+        _input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        actor.character.shinku_mut()?.action = None;
+        Ok(())
     }
     fn select_source_command(
         &self,
@@ -4084,17 +4134,9 @@ impl CharacterKit for ShinkuKit {
         {
             let in_rage = state.surging_crimson_until_us > *timestamp_us;
             if ability_id == "GA_Shinku_Melee" {
-                let stage = crate::characters::normal::after_gap(
-                    state.normal_stage,
-                    state.normal_started_us,
-                    *timestamp_us,
-                );
-                let recoveries = if in_rage {
-                    crate::characters::shinku::parameters::PARAMETERS.rage_normal_recoveries_us
-                } else {
-                    crate::characters::shinku::parameters::PARAMETERS.normal_recoveries_us
-                };
-                *recovery_us = recoveries[stage % 5];
+                *recovery_us =
+                    crate::characters::shinku::timing::Montage::normal(state, *timestamp_us)
+                        .recovery();
             } else if ability_id == "GA_Shinku_UltraSkill" && !in_rage {
                 let is_boss = request.targets.first().is_some_and(|target| target.is_boss);
                 *recovery_us = if is_boss {
@@ -4120,13 +4162,10 @@ impl CharacterKit for ShinkuKit {
                         *damage_effect_id = "GE_Player_Shinku_UltraSkillPre_Rage_Damage".into();
                         *cooldown_us = 0;
                         *energy_cost = 0;
-                        *recovery_us = if state.crimson_judgment_combo {
-                            crate::characters::shinku::parameters::PARAMETERS
-                                .judgment_combo_recovery_us
-                        } else {
-                            crate::characters::shinku::parameters::PARAMETERS
-                                .judgment_first_recovery_us
-                        };
+                        *recovery_us = crate::characters::shinku::timing::Montage::Judgment {
+                            combo: state.crimson_judgment_combo,
+                        }
+                        .recovery();
                     } else {
                         *damage_effect_id = "GE_Player_Shinku_UltraSkill_Rage_Damage".into();
                         *cooldown_us = 0;
@@ -4266,7 +4305,7 @@ impl CharacterKit for ShinkuKit {
             state.skill_rage_ready_us = 0;
             state.normal_stage = 0;
             state.normal_started_us = None;
-            state.skill_normal_gate = None;
+            state.action = None;
             state.scarlet_descent_casts = 0;
             state.crimson_judgment_stacks = 0;
             state.menacing_gaze_active = false;
@@ -4289,17 +4328,26 @@ impl CharacterKit for ShinkuKit {
 
 pub(super) struct SkiaKit;
 impl CharacterKit for SkiaKit {
+    fn single_packet_support_for(
+        &self,
+        request: &GameScenarioRequest,
+    ) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
+        request
+            .uses_source_timing()
+            .then_some(&crate::characters::skia::SOURCE_SUPPORT)
+            .or_else(|| self.single_packet_support())
+    }
     fn recovery_lock_override(
         &self,
         request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
-        _now: u64,
+        now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
         if !request.uses_source_timing() {
             return None;
         }
-        crate::characters::skia::skill::normal_continuation(actor, ability)
+        crate::characters::skia::timing::recovery(request, actor, ability, now)
     }
     fn packet_cycle_grant(
         &self,
@@ -4608,6 +4656,15 @@ impl CharacterKit for ZeroKit {
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         actor.character.reset_normal_chain();
+        crate::characters::zero::timing::clear(actor);
+    }
+    fn on_field_exit(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        crate::characters::zero::timing::clear(&mut ctx.state.actors[owner]);
+        Ok(())
     }
     fn normal_action_override(
         &self,
@@ -4644,9 +4701,9 @@ impl CharacterKit for ZeroKit {
         request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
-        _now: u64,
+        now: u64,
     ) -> Option<(u64, crate::HypothesisId)> {
-        crate::characters::zero::timing::continuation(request, actor, ability)
+        crate::characters::zero::timing::recovery(request, actor, ability, now)
             .or_else(|| crate::characters::zero::secondary::jump_recovery(actor, ability))
     }
     fn validate_plunge(

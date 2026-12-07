@@ -8,7 +8,7 @@ pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::HotoriSkill
 pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::HotoriAoeAllInRangeDummyV1;
 
-pub(crate) fn normal_continuation(
+pub(crate) fn normal_followup(
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
     now: u64,
@@ -16,23 +16,29 @@ pub(crate) fn normal_continuation(
     let crate::characters::RuntimeState::Hotori(state) = &actor.character else {
         return None;
     };
-    if ability != "GA_Jin_Melee" || state.timepiece.mode_active(now) {
+    if state.timepiece.mode_active(now) {
         return None;
     }
     let start = state.normal_started_us?;
-    let offset =
-        [298_451, 1_048_201, 765_060, 1_130_530].get(state.normal_stage.checked_sub(1)?)?;
-    (start == actor.last_action_start_us)
-        .then(|| start.checked_add(*offset))
-        .flatten()
-        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
+    if start != actor.last_action_start_us {
+        return None;
+    }
+    let stage = state.normal_stage.checked_sub(1)?;
+    let offset = match ability {
+        "GA_Jin_Melee" => [298_451, 1_048_201, 765_060, 1_130_530].get(stage)?,
+        // These explicit Skill gates follow every known request in their section.
+        // Melee2's contacts contribute 39.6 + 9.9 + 9.9 + 14.85 ms of local pause.
+        "GA_Jin_Skill" => [396_259 + 59_400, 1_025_954 + 74_250, 850_609].get(stage)?,
+        _ => return None,
+    };
+    Some((start.checked_add(*offset)?, CHAIN_HYPOTHESIS_ID))
 }
 
 const SKILL_HITS: &[(&str, u64)] = &[
     ("GE_Player_Jin_Skill3_Damage", 181_953),
     ("GE_Player_Jin_Skill1_Damage", 337_641),
-    ("GE_Player_Jin_Skill3_Damage", 410_283),
-    ("GE_Player_Jin_Skill1_Damage", 483_224),
+    ("GE_Player_Jin_Skill1_Damage", 410_283),
+    ("GE_Player_Jin_Skill3_Damage", 483_224),
     ("GE_Player_Jin_Skill1_Damage", 585_734),
     ("GE_Player_Jin_Skill1_Damage", 670_257),
     ("GE_Player_Jin_Skill2_Damage", 955_666),
@@ -53,6 +59,8 @@ const BURST_HITS: &[(&str, u64)] = &[
 
 const SKILL_RECOVERY_US: u64 = 1_408_661;
 const BURST_RECOVERY_US: u64 = 4_604_238;
+// Jin_Skill's Jump notify opens after both Skill.3 pauses and the final Skill.2 pause.
+const SKILL_JUMP_US: u64 = 1_001_047 + 46_000 + 46_000 + 100_000;
 
 pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
     (SKILL_RECOVERY_US, 0, SKILL_HITS[0].1)
@@ -82,6 +90,11 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let stage = state.normal_stage;
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
+    // Melee1's sole request precedes the Jump notify. The other stages either
+    // open Jump during later damage requests or still depend on spawned-actor timing.
+    if stage == 0 {
+        super::timing::set_jump_gate(ctx, 262_790 + 59_400, CHAIN_HYPOTHESIS_ID)?;
+    }
     match stage {
         0 => {}
         1 => {
@@ -175,6 +188,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
 
+    ctx.actor.character.hotori_mut()?.jump_gate = None;
+
     if ability_id == "GA_Jin_Melee" {
         if let Some(packet) = ctx
             .packet_metadata
@@ -202,10 +217,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     match ability_id {
         "GA_Jin_Skill" => {
             super::timepiece::commit_skill(ctx)?;
+            super::timing::set_jump_gate(ctx, SKILL_JUMP_US, PACKETS_HYPOTHESIS_ID)?;
             schedule_train(ctx, SKILL_HITS, PACKETS_HYPOTHESIS_ID)
         }
         "GA_Jin_UltraSkill" => {
             super::timepiece::commit_burst(ctx)?;
+            // Jin_UltraSkill shares this notify for Jump, AnySkill and Move.
+            super::timing::set_jump_gate(ctx, BURST_RECOVERY_US, PACKETS_HYPOTHESIS_ID)?;
             schedule_train(ctx, BURST_HITS, PACKETS_HYPOTHESIS_ID)
         }
         _ => Ok(()),

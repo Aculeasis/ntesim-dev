@@ -36,11 +36,16 @@ pub(crate) fn validate_input(
     }
     Ok(None)
 }
-pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
-    matches!(&actor.character, crate::characters::RuntimeState::Haniel(s) if s.riposte_ready_us.is_some())
-        .then_some(NormalActionOverride { packet: RIPOSTE,
-            role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: MODEL, timing: Some((957_007,400_000)) })
+pub(crate) fn replacement(actor: &ActorRuntime, now: u64) -> Option<NormalActionOverride> {
+    let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
+        return None;
+    };
+    super::clock::controls::riposte_available(state, now).then_some(NormalActionOverride {
+        packet: RIPOSTE,
+        role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
+        model: MODEL,
+        timing: Some((957_007, 400_000)),
+    })
 }
 pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::Plan>, String> {
     let effect = ctx

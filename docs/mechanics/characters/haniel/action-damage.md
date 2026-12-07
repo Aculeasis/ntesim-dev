@@ -58,27 +58,70 @@ packets reach all living dummies. Ace Sweep hits one target, QTE hits up to
 | Skill | 0.345126, 0.719512 | 1.309354 | Jump 1.229058 |
 | Burst | Ace at 2.869166, damage at 3.843514 | 4.240809 | |
 | Plunge | 0.065670 after landing | 0.175616 after landing | |
-| Ace Sweep | 0.400000 | 0.957007 | Skill or Jump 0.514085 |
+| Ace Sweep | 0.400000 | 0.957007 | Skill or Jump from montage start |
 | QTE | 0.708202 | 1.177904 | |
-| Front Dodge | | 0.836769 | Skill 0.333611, Jump 0.094234 |
-| Back Dodge | | 1.005710 | Skill 0.494283, Jump immediate |
+| Front Dodge | | 0.836769 fallback | |
+| Back Dodge | | 1.005710 fallback | |
+| Front Critical Dodge | | 0.836769 | Skill 0.333611, Jump 0.094234, Riposte 0.250000 |
+| Back Critical Dodge | | 1.005710 | Skill 0.494283, Jump from montage start, Riposte 0.500000 |
 
 A connected Ace Sweep, QTE or Cannon leg adds 0.297 s, 0.210 s or 0.020 s
-respectively to caster recovery, once per packet. Burst and QTE lock
-switching for 4.037446 s and 1.112165 s respectively.
+respectively to finite action progress, once per packet.
+
+The saved October 18 player export and the current Haniel export bind
+`GA_Haniel020_PerfectEvade` to `PerfectEvadeFront` or `PerfectEvadeBack`.
+The manifest identifies packages but has no client build ID.
+Their `BP_JumpSection` windows name `Atk` on that
+ability. The simulator projects their 15 and 30 frame thresholds at 60 fps
+and treats the ends at 0.992028 and 0.999802 s as exclusive. The client also
+serializes a 0.033 s transition delay. Its relationship to the buffered
+press and the first frame of `Atk` remains unresolved. The simulated
+Riposte starts on the admitted tap. The ordinary `GA_Haniel_Evade` selects
+`Haniel_evadeforward` and `Haniel_evadeback`. Those montages are absent
+from the saved selection, so ordinary Dodge uses the existing recovery
+fallback for each direction. The front Critical Dodge's `Falling` gate
+does not establish the initiation timing of an authored Plunge.
+
+`char_Haniel_skill_perfectattack_Montage` has a Jump/Skill notify at the
+start in addition to the later 0.514085 s Move/Skill/Jump notify. The model
+uses the nominal rate-one coordinate for the first window. The asset
+serializes a 0.000100 s notify trigger offset. Native tick quantization
+at montage start is unresolved. Before the
+`Branch.1` projectile request at 0.400000 s, those voluntary inputs can
+cancel the pending shot. The simulator resolves projectile travel at
+emission, so a connected shot that already settled retains Haniel's
+attribution and resources. The start event that grants evade protection
+is separate from voluntary cancellation.
+
+Direct swap uses completion fallbacks after the five grounded Normals,
+entry Normal, both Dodge directions and outcomes, Riposte, Plunge, Skill,
+and both Cannon releases. The reached assets lack a precise switch opening
+for these routes. The separate `BP_CantChangePlayerNS` ranges on Burst
+and QTE end at 4.037446 and 1.112165 montage seconds. Burst
+`StartLimitChangePlayer` and the inherited QTE start lock also apply.
+The Burst cinematic releases at 4.237614 s. The direct switch keeps the
+4.240809 s Burst and 1.177904 s QTE completion fallbacks while the full
+native restriction release rule remains unresolved. A connected QTE
+projects both its lock and completion through the same 0.210 s action
+pause. Forced interruption removes the interrupted montage's switch
+restriction, and the shared World switch cooldown is checked separately.
+Skill and Burst retain their committed cooldown rules. Hootie, Ace, and
+already launched Cannon lineage follow their own lifetimes off field.
 
 - A Basic input inside its modeled section window or at ordinary recovery
-  advances the five-stage chain. It loops after stage five. Idle, another action or field exit resets it. An admitted
-  interrupt or cancel removes unissued contacts and notifies. A launched
-  Cannon ricochet can finish after a switch.
+  advances the five-stage chain. It loops after stage five. Idle, another
+  action or field exit resets it. An admitted interrupt or cancel removes
+  unissued contacts and notifies.
 - Skill cooldown starts 0.684620 s into the cast and lasts 20 s, or 16 s
   with A6. An interruption before that marker starts a 3 s cooldown.
   Burst pays its cost and starts its 20 s cooldown at commitment.
 - Dodge requires authored stamina, costs 15, has a 0.9 s cooldown and
-  delays stamina regeneration by 2 s. A successful Critical Dodge arms one
-  tap Basic replacement. Another admitted action or field exit clears it.
-  An authored successful parry during a paid Dodge arms that same response
-  after 0.02 s.
+  delays stamina regeneration by 2 s. A successful Critical Dodge arms
+  one tap Basic replacement for its direction's section window. Another
+  admitted action, forced interruption or field exit clears it. An
+  authored successful parry during a paid Dodge arms the modeled response
+  after 0.02 s and uses ordinary recovery when no Critical Dodge window
+  applies.
 - Plunge requires authored descent time and a height fraction `h` in
   `[0, 1]`. Its coefficient is multiplied by `1 + h`. A qualifying
   reaction switch into Haniel spends the outgoing actor's 100 Cycle and
@@ -92,7 +135,8 @@ recovery. During Ace, release at charge progress strictly between 0.4 s and
 0.5 s can shorten the shot. An earlier release waits until 0.400001 s of
 charge progress. Fire and base recovery follow that gate by 0.044596 s and
 0.195077 s. The Jump gate is 1.220839 s from input for a full shot and
-0.204172 s from the release gate for a shortened shot.
+0.204172 s from the release gate for a shortened shot. The shortened
+`End` section establishes a new action-clock origin at release.
 
 The primary hits the first living dummy. Cannon reads Plot Armor at firing
 as its ricochet limit and keeps all stacks. Each ricochet takes the first

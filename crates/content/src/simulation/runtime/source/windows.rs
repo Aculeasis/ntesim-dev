@@ -106,7 +106,11 @@ impl Trial<'_> {
             let deadline = match window {
                 Some(window) => self.input_window(actor, window)?,
                 None => {
-                    let full = crate::characters::source_choices::completion_deadline(runtime, now);
+                    let full = crate::characters::source_choices::completion_deadline(
+                        runtime,
+                        now,
+                        self.request.uses_source_timing(),
+                    );
                     match &continuation {
                         Continuation::Recovery => full,
                         Continuation::Known(action) => {
@@ -323,10 +327,8 @@ impl Trial<'_> {
         .map(|(deadline, _)| deadline);
         if ability == "switch_actor" {
             Ok(Some(
-                gate.unwrap_or_else(|| {
-                    crate::characters::source_choices::completion_deadline(runtime, now)
-                })
-                .max(runtime.switch_action_locked_until_us),
+                gate.unwrap_or(runtime.locked_until_us)
+                    .max(runtime.switch_action_locked_until_us),
             ))
         } else {
             Ok(gate)

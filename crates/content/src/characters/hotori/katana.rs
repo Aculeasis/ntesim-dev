@@ -17,6 +17,7 @@ struct Stage {
     hits: &'static [(&'static str, u64)],
     marker_us: u64,
     any_recovery_us: u64,
+    jump_us: u64,
     /// Floor of the native queued-next window plus the stage's source pause.
     next_window_us: u64,
 }
@@ -26,6 +27,7 @@ const STAGES: [Stage; 5] = [
         hits: &[("GE_Player_Jin_UltraSkillMelee1_Damage", 183_431)],
         marker_us: 199_812,
         any_recovery_us: 1_017_981,
+        jump_us: 317_459 + 12_000,
         // .09591392 + 13/60 + .012
         next_window_us: 324_580,
     },
@@ -36,6 +38,7 @@ const STAGES: [Stage; 5] = [
         ],
         marker_us: 183_166,
         any_recovery_us: 1_011_180,
+        jump_us: 450_089 + 24_000,
         // .092007264 + 22/60 + .024
         next_window_us: 482_673,
     },
@@ -48,6 +51,7 @@ const STAGES: [Stage; 5] = [
         ],
         marker_us: 225_437,
         any_recovery_us: 1_467_706,
+        jump_us: 666_682 + 60_000,
         // .09848472 + 38/60 + .060
         next_window_us: 791_818,
     },
@@ -60,6 +64,7 @@ const STAGES: [Stage; 5] = [
         ],
         marker_us: 99_513,
         any_recovery_us: 1_342_477,
+        jump_us: 1_341_549 + 100_000,
         // .165074 + 33/60 + .100
         next_window_us: 815_074,
     },
@@ -70,6 +75,7 @@ const STAGES: [Stage; 5] = [
         ],
         marker_us: 240_311,
         any_recovery_us: 422_204,
+        jump_us: 389_408 + 50_000,
         // .4222042 + .050
         next_window_us: 472_204,
     },
@@ -80,6 +86,7 @@ const FINISHER_B4: &str = "GE_Player_Jin_UltraSkillMelee6Pas2_Damage";
 const FINISHER_HIT_US: u64 = 1_457_857;
 const FINISHER_CLEAR_US: u64 = 1_752_009;
 const FINISHER_ANY_US: u64 = 2_136_724;
+const FINISHER_JUMP_US: u64 = 2_124_569 + 16_830;
 const FINISHER_SWITCH_LOCK_US: u64 = 2_160_101;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -295,6 +302,7 @@ fn cast_stage(ctx: &mut CastContext<'_>, index: usize, mode_generation: u64) -> 
         .hold_inputs
         .get(&ctx.command_index)
         .map_or(0, |input| input.duration_us);
+    super::timing::set_jump_gate(ctx, stage.jump_us.max(held_us), MODEL)?;
     let next_input_us = now_us
         .checked_add(stage.next_window_us.max(held_us))
         .ok_or("Hotori Katana next input overflow")?;
@@ -330,6 +338,12 @@ fn cast_finisher(
         ctx.record_hypothesis(ALL_IN_RANGE)?;
     }
     ctx.scope_primary_aoe(packet)?;
+    let held_us = ctx
+        .request
+        .hold_inputs
+        .get(&ctx.command_index)
+        .map_or(0, |input| input.duration_us);
+    super::timing::set_jump_gate(ctx, FINISHER_JUMP_US.max(held_us), MODEL)?;
     let hit_us = now_us
         .checked_add(FINISHER_HIT_US)
         .ok_or("Hotori finisher hit overflow")?;
@@ -357,7 +371,7 @@ fn cast_finisher(
         },
     )?;
     let switch_lock_us = now_us
-        .checked_add(FINISHER_SWITCH_LOCK_US)
+        .checked_add(FINISHER_SWITCH_LOCK_US.max(held_us))
         .ok_or("Hotori finisher switch lock overflow")?;
     let timepiece = &mut ctx.actor.character.hotori_mut()?.timepiece;
     timepiece.katana_next_input_us = None;

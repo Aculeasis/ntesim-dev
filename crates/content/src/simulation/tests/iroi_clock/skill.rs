@@ -100,6 +100,35 @@ fn iroi_clock_late_gun_slows_the_next_montage_without_delaying_its_world_contact
 }
 
 #[test]
+fn iroi_clock_tap_skill_jump_keeps_the_gun_but_cancels_unissued_actors() {
+    let mut req = request(1);
+    req.actions = vec![
+        action(0, "GA_Oneiroi_Skill"),
+        GameActionCommand::PlayerInput {
+            timestamp_us: 519_784,
+            actor_index: 0,
+            input: PlayerInput::Jump,
+            critical_success: false,
+        },
+    ];
+    let failed = run_game_scenario(&req, &Default::default()).unwrap();
+    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 519_785);
+    req.actions[1].set_timestamp_us(519_785);
+    let report = run(&req);
+    let hits = report["hit_receipts"].as_array().unwrap();
+    assert_eq!(hits.len(), 2);
+    assert_eq!(
+        hits[0]["damage_effect_id"],
+        "GE_Player_Oneiroi_Skill_Damage"
+    );
+    assert_eq!(
+        hits[1]["damage_effect_id"],
+        "GE_Player_Oneiroi_Skill_Gun_Damage"
+    );
+    assert_eq!(hits[1]["time_us"], 1_698_827);
+}
+
+#[test]
 fn iroi_clock_tiny_carrier_does_not_double_charge_when_integer_hp_loss_is_positive() {
     for atk in [1000, 1_000_000] {
         let mut req = request(2);

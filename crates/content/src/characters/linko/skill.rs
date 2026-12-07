@@ -23,23 +23,7 @@ pub(crate) const BURST_WAVE: &str = "GE_Player_Radio072_UltraSkill2_Damage";
 pub(crate) const FIELD_PULSE: &str = "GE_Player_Radio072_UltralSkillLTE_AOE_Damage";
 pub(crate) const FIELD_PULSE_A4: &str = "GE_Player_Radio072_UltralSkillLTE_AOE_Level4_Damage";
 pub(crate) const SYNC_TAG: &str = "linko_synced_strike";
-const NORMAL: &str = "GA_Radio072_Melee";
-
-pub(crate) fn normal_continuation(
-    actor: &crate::simulation::state::ActorRuntime,
-    ability: &str,
-) -> Option<(u64, HypothesisId)> {
-    let state = actor.character.linko().ok()?;
-    if ability != NORMAL || state.riposte_ready || state.airborne {
-        return None;
-    }
-    let start = state.normal_started_us?;
-    let offset = [332_579, 682_873, 350_593, 1_580_369].get(state.normal_stage.checked_sub(1)?)?;
-    (start == actor.last_action_start_us)
-        .then(|| start.checked_add(*offset))
-        .flatten()
-        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
-}
+pub(super) const NORMAL: &str = "GA_Radio072_Melee";
 const RIPOSTE: &str = "GA_Radio072_PerfectEvade";
 pub(crate) const RIPOSTE_PACKET: &str = "GE_Player_Radio072_PerfectEvadeAttack_Damage";
 pub(crate) const RIPOSTE_FINISH: &str = "GE_Player_Radio072_PerfectEvadeAttack_1_Damage";
@@ -55,6 +39,7 @@ pub(crate) const BURST_OPEN_US: u64 = 2_800_000;
 const BURST_START_US: u64 = 243_112;
 pub(crate) const ALLY_STRIKE_RELEASE_US: u64 = 1_002_216;
 pub(crate) const BURST_RECOVERY_US: u64 = 2_602_380;
+pub(super) const BURST_RELEASE_US: u64 = 2_566_559;
 const ALLY_STRIKE_IMPACT_US: u64 = 817_401;
 const SKILL_XIAOZHEN_RELEASE_US: u64 = 1_782_790;
 const SKILL_ALLY_RECOVERY_US: u64 = 1_044_023;
@@ -171,6 +156,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .checked_add(717_194)
             .ok_or("Linko held Normal recovery overflow")?;
         ctx.actor.character.reset_normal_chain();
+        super::timing::bind(ctx, super::timing::Kind::Branch(input.duration_us))?;
         ctx.set_primary_timing(delay, recovery)?;
         return ctx.replace_native_primary_packet(BRANCH);
     }
@@ -194,7 +180,11 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         3 => (
             "GE_Player_Radio072_Melee4_1_Damage",
             166_175,
-            1_497_751,
+            if ctx.request.uses_source_timing() {
+                super::timing::NORMAL_FOUR_COMBO_US
+            } else {
+                1_497_751
+            },
             &[
                 ("GE_Player_Radio072_Melee4_2_Damage", 366_884),
                 ("GE_Player_Radio072_Melee4_3_Damage", 649_419),
@@ -208,6 +198,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         4 => ("GE_Player_Radio072_Melee5_Damage", 567_171, 754_457, &[]),
         _ => unreachable!(),
     };
+    super::timing::bind(ctx, super::timing::Kind::Normal(stage))?;
     ctx.set_primary_timing(impact, ready)?;
     if stage != 0 {
         ctx.replace_native_primary_packet(primary)?;
@@ -219,6 +210,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    super::timing::retire(ctx.actor, ctx.queue, ctx.actor_index)?;
     let packet = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
@@ -270,6 +262,7 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .map(|options| options[0])
         .unwrap_or_else(|| (0..ctx.request.actors.len()).find(|&ally| ally != ctx.actor_index));
     let ready = skill_recovery(selected.filter(|&ally| ctx.team_hp_snapshot[ally].0 > 0));
+    super::timing::bind(ctx, super::timing::Kind::Barrage)?;
     ctx.set_primary_timing(SKILL_ROCKETS[0].1, SKILL_SELECTION_US + ready)?;
     for (packet, delay) in SKILL_ROCKETS.into_iter().skip(1) {
         ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.time_us + delay)?;
@@ -293,6 +286,7 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .filter(|&ally| ctx.team_hp_snapshot[ally].0 > 0)
         .collect();
     let selection_end = BURST_OPEN_US + living.len() as u64 * ALLY_STRIKE_RELEASE_US;
+    super::timing::bind(ctx, super::timing::Kind::Burst(selection_end))?;
     ctx.set_primary_timing(BURST_START_US, selection_end + BURST_RECOVERY_US)?;
     ctx.cancel_primary_delivery()?;
     if ctx.targets.len() > 1 {
@@ -378,6 +372,7 @@ pub(crate) fn riposte_binding(effect: &str) -> Option<&'static str> {
 }
 
 fn cast_riposte(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    super::timing::bind(ctx, super::timing::Kind::Riposte)?;
     ctx.set_primary_timing(165_839, 1_333_560)?;
     ctx.cancel_primary_delivery()?;
     for delay in [165_839, 254_858, 500_775] {
@@ -449,6 +444,7 @@ pub(crate) fn on_sync(
     };
     if from_skill {
         let release = ctx.state.current_time_us + skill_release(selected);
+        ctx.state.actors[owner].character.linko_mut()?.action = None;
         ctx.state.actors[owner].locked_until_us =
             ctx.state.current_time_us + skill_recovery(selected);
         crate::simulation::pause::start_finite_cinematic(
@@ -501,6 +497,9 @@ pub(crate) fn on_sync(
         selected.is_none(),
         ALLY_STRIKE_IMPACT_US,
     )?;
+    if from_skill && selected.is_none() {
+        super::timing::bind_xiaozhen(ctx, owner, origin)?;
+    }
     let state = ctx.state.actors[owner].character.linko_mut()?;
     if from_skill {
         state.skill_sync_command = Some(origin);
@@ -513,6 +512,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if ctx.applied_hp_loss == 0 || ctx.actor_index != ctx.active_actor_index {
         return Ok(());
     }
+    super::timing::contact(ctx)?;
     let amount = match ctx.damage_effect_id {
         "GE_Player_Radio072_Melee1_Damage" => 5,
         "GE_Player_Radio072_Melee2_Damage" => 2,

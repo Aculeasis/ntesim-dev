@@ -113,6 +113,33 @@ fn run(req: &GameScenarioRequest) -> Value {
 }
 
 #[test]
+fn blackbird_bursts_release_switch_after_their_cinematics_and_keep_delivered_hits() {
+    for (finisher, boundary, expected_hits) in [(false, 5_455_433, 9), (true, 10_066_667, 16)] {
+        let mut req = request(1);
+        let mut ally = req.actors[0].clone();
+        ally.slot = 1;
+        ally.character_id = "character:1004".into();
+        req.actors.push(ally);
+        req.actions = vec![burst(0)];
+        if finisher {
+            req.actions.push(evolve_ultraskill(6_000_000));
+        }
+        req.actions.push(super::reactions::switch(boundary - 1, 1));
+        let rejected = run(&req);
+        assert_eq!(rejected["rejected_action"]["reason"]["until_us"], boundary);
+        *req.actions.last_mut().unwrap() = super::reactions::switch(boundary, 1);
+        let report = run(&req);
+        assert_eq!(
+            report["execution_completed"], true,
+            "{}",
+            report["rejected_action"]
+        );
+        assert_eq!(report["hits_settled"], expected_hits);
+        assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+    }
+}
+
+#[test]
 fn blackbird_evolve_melee_chain_multiplicities_and_extra_packets() {
     let mut req = request(1);
     // Cast UltraSkill at 0 (takes 100 energy, activates transformation form).

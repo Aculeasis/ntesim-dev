@@ -148,7 +148,7 @@ const CASES: &[Case] = &[
         skill: Some((
             "GA_Jin_Skill",
             "GE_Player_Jin_Skill1_Damage",
-            &[946, 947, 946, 947, 947, 947, 1421],
+            &[946, 947, 947, 946, 947, 947, 1421],
         )),
     },
     Case {

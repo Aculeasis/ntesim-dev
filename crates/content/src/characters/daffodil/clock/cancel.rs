@@ -15,6 +15,12 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     Ok(())
 }
 pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
+    // The charged QTE owns a guarded transition, including its live parry
+    // extension. Its projected deadline must take precedence over the
+    // standalone QTE's AnySkill gate.
+    if kind == Kind::SupportParry {
+        return None;
+    }
     let recovery = profile::recovery(kind);
     let progress = match (kind, input) {
         (Kind::Normal(stage), "GA_Daffodill_Melee") => [253_801, 469_676, 1_296_686, 744_616]
@@ -33,29 +39,32 @@ pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
         (Kind::Branch, "jump") => 1_266_199,
         (Kind::Branch, "GA_Daffodill_Skill") => 1_299_907,
         (Kind::Branch, "dash") => 1_712_559,
+        (Kind::Step, "jump") => 1_366_997,
         (Kind::Plunge, "jump") => 149_206,
         (Kind::Riposte, "jump" | "GA_Daffodill_Skill") => 0,
         (Kind::Support, "jump") => recovery,
-        (Kind::Dodge(back), "jump") => {
-            if back {
-                0
-            } else {
-                82_544
-            }
-        }
-        (Kind::Dodge(back), "GA_Daffodill_Skill") => {
-            if back {
-                494_283
-            } else {
-                333_754
-            }
-        }
+        (Kind::Dodge { back, critical }, "jump") => match (back, critical) {
+            (false, _) => 82_544,
+            (true, false) => 164_091,
+            (true, true) => 0,
+        },
+        (Kind::Dodge { back, critical }, "GA_Daffodill_Skill") => match (back, critical) {
+            (_, false) => 0,
+            (false, true) => 333_754,
+            (true, true) => 494_283,
+        },
         (Kind::Skill(false), "dash") => 1_713_067,
         (Kind::Skill(true), "dash") => 1_599_487,
         (Kind::Burst, "dash") => 5_084_873,
         (Kind::Plunge, "dash") => 750_726,
         (Kind::Support, "dash") => 1_291_110,
-        (Kind::Dodge(true), "dash") => 836_966,
+        (
+            Kind::Dodge {
+                back: true,
+                critical: true,
+            },
+            "dash",
+        ) => 836_966,
         (_, "dash" | "GA_Daffodill_Melee") => recovery,
         (_, "GA_Daffodill_Skill") => recovery,
         _ => return None,
@@ -87,8 +96,13 @@ pub(crate) fn recovery_for_input(
     let clock = state.clock.as_ref()?;
     if super::super::held::accepted(req) {
         if let Some((start, _)) = clock.displaced.filter(|(_, end)| now < *end) {
+            // The selected suspension model uses the PerfectEvadeFront timings.
+            let displaced = Kind::Dodge {
+                back: false,
+                critical: true,
+            };
             return Some((
-                start.checked_add(gate(Kind::Dodge(false), input)?)?,
+                start.checked_add(gate(displaced, input)?)?,
                 super::super::held::MODEL,
             ));
         }
@@ -114,7 +128,10 @@ pub(crate) fn recovery_for_input(
     let Some(action) = &clock.active else {
         return (input == "jump").then_some((now, MODEL));
     };
-    if input == "GA_Daffodill_Melee" && !req.uses_source_timing() {
+    if input == "GA_Daffodill_Melee"
+        && !req.uses_source_timing()
+        && matches!(action.kind, Kind::Normal(_))
+    {
         return due(clock, action, profile::recovery(action.kind))
             .ok()
             .map(|deadline| (deadline, MODEL));

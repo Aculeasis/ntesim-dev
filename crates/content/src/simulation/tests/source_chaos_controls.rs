@@ -137,3 +137,16 @@ fn source_chaos_hold_window_does_not_wait_for_a_longer_authored_hold_or_allow_id
     assert_eq!(idle.occurrences[0].completed_us, None);
     super::assert_native_replay(&idle);
 }
+
+#[test]
+fn source_chaos_ordinary_dash_uses_directional_skill_windows_in_replay() {
+    for (dash, skill_start) in [("dash", 351_263), ("dash[back=1]", 0)] {
+        let text = source(&format!("chaos {dash}; chaos skill;")).replace(
+            "seed=42;",
+            "seed=42 stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;",
+        );
+        let result = run(&text);
+        completed(&result);
+        assert_eq!(result.occurrences[1].started_us, skill_start);
+    }
+}

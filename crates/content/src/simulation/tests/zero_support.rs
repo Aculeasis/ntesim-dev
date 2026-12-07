@@ -146,6 +146,35 @@ fn zero_support_implicit_entry_preserves_recovery_failure() {
 }
 
 #[test]
+fn zero_source_support_separates_swap_release_from_attack() {
+    let prefix = "options duration=3 crit=fixed;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active mint; zero swap;";
+    for (followup, expected) in [("mint swap;", 950_000), ("zero attack;", 1_033_333)] {
+        let result = PreparedSourceScenario::new(
+            &format!("{prefix} {followup}"),
+            Default::default(),
+            &Default::default(),
+        )
+        .unwrap()
+        .run(42)
+        .unwrap();
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert_eq!(result.occurrences[1].started_us, expected);
+        let contacts: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.ability_id == "GA_Female046_QTE")
+            .map(|hit| hit.time_us)
+            .collect();
+        assert_eq!(contacts, [633_333, 883_333]);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn zero_support_launched_followup_keeps_live_off_field_owner_and_native_coordinate() {
     let mut req = request();
     req.active_actor_index = 1;

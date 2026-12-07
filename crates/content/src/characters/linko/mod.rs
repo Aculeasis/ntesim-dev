@@ -3,15 +3,16 @@ mod parameters;
 pub(crate) mod preview;
 pub(crate) mod skill;
 pub(crate) mod synced;
+pub(crate) mod timing;
 
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Radio072_QTE",
         "GE_Player_Radio072_QTE_Damage",
         817_401,
-        1_002_216,
         1_044_023,
-        0,
+        1_015_911,
+        120_000,
     );
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
@@ -43,6 +44,6 @@ pub(crate) fn buff_duration(
 
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::BeforeRecoveryEnd {
-        tail_us: skill::BURST_RECOVERY_US - 2_566_559,
+        tail_us: skill::BURST_RECOVERY_US - skill::BURST_RELEASE_US,
         montage: "char_radio_skill_ultraskill_1_Montage",
     };

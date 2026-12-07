@@ -193,11 +193,63 @@ fn exe_authored_plunge_height_doubles_the_landing_hit_and_dodge_arms_one_riposte
         .map(|hit| hit.damage_effect_id.as_str())
         .collect::<Vec<_>>();
     assert_eq!(contacts, [exe::RIPOSTE, exe::RIPOSTE, exe::NORMAL]);
+    let riposte_start = dodge.request.actions[1].timestamp_us();
     assert_eq!(
-        dodge.report.hit_receipts[1].time_us - dodge.report.hit_receipts[0].time_us,
-        100_000
+        [
+            dodge.report.hit_receipts[0].time_us - riposte_start,
+            dodge.report.hit_receipts[1].time_us - riposte_start,
+        ],
+        [266_667, 366_667]
     );
     crate::simulation::tests::assert_native_replay(&dodge);
+}
+
+#[test]
+fn exe_riposte_cancel_checks_the_spawn_before_the_first_contact() {
+    let setup = "options duration=5 crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=10000000 def=0 resist%=0;
+        active exe; exe dash[critical=true]; exe attack;";
+    for next in ["jump", "skill"] {
+        let result = run(&format!("{setup} exe {next};"));
+        assert_eq!(
+            result.request.actions[2].timestamp_us(),
+            result.request.actions[1].timestamp_us()
+        );
+        assert!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .all(|hit| hit.damage_effect_id != exe::RIPOSTE)
+        );
+        crate::simulation::tests::assert_native_replay(&result);
+    }
+
+    let mut request = run(setup).request;
+    let start = request.actions[1].timestamp_us();
+    for (offset, expected) in [(166_666, 0), (166_668, 2)] {
+        request.interrupt_events = vec![GameActorInterruptEvent {
+            timestamp_us: start + offset,
+            actor_index: 0,
+            armor_damage: None,
+        }];
+        let report = run_game_scenario_report(&request, &Default::default()).unwrap();
+        assert!(report.execution_completed);
+        assert_eq!(
+            report.interrupt_receipts[0].interrupted_command_index,
+            Some(1)
+        );
+        assert_eq!(
+            report
+                .hit_receipts
+                .iter()
+                .filter(|hit| hit.damage_effect_id == exe::RIPOSTE)
+                .count(),
+            expected
+        );
+    }
 }
 
 #[test]

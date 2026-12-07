@@ -1555,3 +1555,122 @@ fn sakiri_plunge_damage_and_multi_target_scope() {
     );
     assert_eq!(hits[1]["target_index"], 1);
 }
+
+fn run_live_sakiri(source: &str) -> crate::simulation::SourceScenarioReport {
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    result
+}
+
+#[test]
+fn sakiri_live_followups_distinguish_skill_normals_and_burst_swap() {
+    let result = run_live_sakiri(
+        "options duration=20 crit=fixed;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        target hp=100000000 def=0 resist%=0; active sakiri;
+        sakiri skill; sakiri attack:5; sakiri attack:2; sakiri burst; mint swap;",
+    );
+    let times: Vec<_> = result
+        .request
+        .actions
+        .iter()
+        .map(|action| action.timestamp_us())
+        .collect();
+    assert_eq!(
+        times
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .collect::<Vec<_>>(),
+        [
+            1_666_573, 542_377, 749_342, 716_605, 707_760, 1_433_557, 549_715, 1_101_246,
+            3_533_936,
+        ],
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn sakiri_live_qte_contact_settles_before_its_independent_switch_gate() {
+    let result = run_live_sakiri(
+        "options duration=8 crit=fixed;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active mint;
+        sakiri swap; mint swap;",
+    );
+    let qte = result
+        .report
+        .hit_receipts
+        .iter()
+        .find(|hit| hit.damage_effect_id == "GE_Player_Sagiri_QTE1_Damage")
+        .unwrap();
+    assert_eq!(qte.time_us, 1_249_921);
+    assert_eq!(result.request.actions[1].timestamp_us(), 1_722_958);
+    super::assert_native_replay(&result);
+
+    let mut early = result.request;
+    early.actions[1].set_timestamp_us(1_722_957);
+    early.input_time_contexts.clear();
+    let replay = crate::simulation::run_game_scenario_report(&early, &Default::default()).unwrap();
+    let rejection = serde_json::to_value(replay.rejected_action).unwrap();
+    assert_eq!(rejection["reason"]["until_us"], 1_722_958);
+}
+
+#[test]
+fn sakiri_live_riposte_reaches_melee_four_or_cancels_pending_contact_with_skill() {
+    let opening = "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=10;
+        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active sakiri;
+        sakiri dash[critical=true]; sakiri attack;";
+    let continued = run_live_sakiri(&format!("{opening} sakiri attack;"));
+    let riposte_start = continued.request.actions[1].timestamp_us();
+    assert_eq!(
+        continued.request.actions[2].timestamp_us(),
+        riposte_start + 678_049
+    );
+    assert_eq!(
+        continued.report.hit_receipts[0].time_us,
+        riposte_start + 499_897
+    );
+    assert_eq!(continued.report.hit_receipts.len(), 4);
+    assert!(
+        continued.report.hit_receipts[1..]
+            .iter()
+            .all(|hit| { hit.damage_effect_id == "GE_Player_Sagiri_Melee5_Damage" })
+    );
+    super::assert_native_replay(&continued);
+
+    let late = run_live_sakiri(&format!("{opening} wait(0.1); sakiri attack;"));
+    assert_eq!(
+        late.report.hit_receipts[1].damage_effect_id,
+        "GE_Player_Sagiri_Melee1_Damage"
+    );
+    super::assert_native_replay(&late);
+
+    let cancelled = run_live_sakiri(&format!("{opening} sakiri skill;"));
+    assert_eq!(
+        cancelled.request.actions[1].timestamp_us(),
+        cancelled.request.actions[2].timestamp_us()
+    );
+    assert!(
+        cancelled
+            .report
+            .hit_receipts
+            .iter()
+            .all(|hit| { hit.damage_effect_id != "GE_Player_Sagiri_PerfectEvadeAttack_Damage" })
+    );
+    super::assert_native_replay(&cancelled);
+}

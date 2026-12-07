@@ -221,14 +221,6 @@ pub(crate) fn handle_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
             variant: selected,
         },
     )?;
-    ctx.actor.switch_action_locked_until_us = ctx
-        .time_us
-        .checked_add(if selected == Variant::Bloodfeast {
-            5_649_767
-        } else {
-            4_799_427
-        })
-        .ok_or("Zankou Ultimate switch overflow")?;
     super::clock::start(
         ctx,
         super::clock::Kind::Burst(selected),

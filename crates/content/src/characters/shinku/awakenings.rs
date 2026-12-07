@@ -13,7 +13,7 @@ pub(crate) struct State {
     pub(crate) skill_rage_ready_us: u64,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
-    pub(crate) skill_normal_gate: Option<super::skill::SkillNormalGate>,
+    pub(crate) action: Option<super::timing::Action>,
     pub(crate) scarlet_descent_casts: u32,
     pub(crate) crimson_judgment_stacks: u32,
     pub(crate) crimson_judgment_combo: bool,

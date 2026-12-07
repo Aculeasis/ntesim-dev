@@ -11,6 +11,7 @@ pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String>
     [(BURST_ATK_MODEL.into(), BURST_ATK_MODEL.description().into())].into()
 }
 pub(crate) mod support;
+pub(crate) mod timing;
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

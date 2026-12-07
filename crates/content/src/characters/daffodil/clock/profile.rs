@@ -77,13 +77,12 @@ pub(super) fn recovery(kind: Kind) -> u64 {
         Kind::Support => 900_691,
         Kind::Step => super::super::phantom::STEP_RECOVERY_US,
         Kind::SupportParry => 900_691,
-        Kind::Dodge(back) => {
-            if back {
-                1_007_068
-            } else {
-                1_014_541
-            }
-        }
+        Kind::Dodge { back, critical } => match (back, critical) {
+            (false, false) => 383_193,
+            (true, false) => 382_595,
+            (false, true) => 1_014_541,
+            (true, true) => 1_007_068,
+        },
     }
 }
 // The selected owner clock adds duration*(1-rate) at each connected request.

@@ -88,6 +88,7 @@ pub(super) fn declare_assumptions<'a>(
                                 &owner.actor.character_id,
                                 &action.action,
                                 action.params.iter().any(|(key, _)| key == "hold"),
+                                request.combat_stamina.is_some(),
                             ),
                         )
                         .map_err(|message| failure(message, &action.loc))?;

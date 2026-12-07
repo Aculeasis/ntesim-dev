@@ -15,33 +15,12 @@ pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
 pub(crate) const DIRECT_PACKET_INPUTS_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::SakiriDirectPlungePacketV1;
 
-pub(crate) fn normal_continuation(
-    actor: &crate::simulation::state::ActorRuntime,
-    ability: &str,
-) -> Option<(u64, HypothesisId)> {
-    let crate::characters::RuntimeState::Sakiri(state) = &actor.character else {
-        return None;
-    };
-    if ability != "GA_Sagiri_Melee" {
-        return None;
-    }
-    let start = state.normal_started_us?;
-    let offset = [542_377, 749_342, 716_605, 707_760].get(state.normal_stage.checked_sub(1)?)?;
-    (start == actor.last_action_start_us)
-        .then(|| start.checked_add(*offset))
-        .flatten()
-        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
-}
-
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
     let actor_idx = ctx.actor_index;
     let ability_id = ctx.ability_id;
     if actor_config.character_id != "character:1003" {
         return Ok(());
-    }
-    if ability_id == "GA_Sagiri_QTE" {
-        super::support::on_cast(ctx)?;
     }
     if ability_id == "GA_Sagiri_Melee" {
         if super::riposte::on_cast(ctx)? {
@@ -51,6 +30,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .packet_metadata
             .map(|packet| packet.damage_effect_id.as_str());
         if packet_id == Some("GE_Player_Sagiri_AirAttack1_Damage") {
+            ctx.actor.character.sakiri_mut()?.follow_up = None;
             ctx.record_hypothesis(DIRECT_PACKET_INPUTS_HYPOTHESIS_ID)?;
             ctx.scope_primary_aoe("GE_Player_Sagiri_AirAttack1_Damage")?;
             return Ok(());
@@ -63,14 +43,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
             ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
             let state = ctx.actor.character.sakiri_mut()?;
-            state.normal_stage = crate::characters::normal::after_gap(
-                state.normal_stage,
-                state.normal_started_us,
-                ctx.time_us,
-            );
-            let stage = state.normal_stage;
+            let wraps_finisher = super::timing::wraps_finisher(state, ctx.time_us);
+            let stage = super::timing::normal_stage(state, ctx.time_us);
             state.normal_stage = (stage + 1) % 5;
             state.normal_started_us = Some(ctx.time_us);
+            super::timing::normal(ctx, stage, wraps_finisher)?;
             let packets: &[&str] = match stage {
                 0 => &["GE_Player_Sagiri_Melee1_Damage"],
                 1 => &[
@@ -102,6 +79,12 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.sakiri_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
+        if ability_id != "GA_Sagiri_Skill" {
+            state.follow_up = None;
+        }
+        if ability_id == "GA_Sagiri_QTE" {
+            super::support::on_cast(ctx)?;
+        }
     }
     let (children, all_packets): (&[&str], &[&str]) = match ctx.ability_id {
         "GA_Sagiri_Skill" => {
@@ -184,7 +167,15 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
     }
 
+    if ability_id == "GA_Sagiri_Skill" {
+        let airborne = ctx
+            .packet_metadata
+            .is_some_and(|packet| packet.damage_effect_id == "GE_Player_Sagiri_Skill3_Damage");
+        super::timing::skill(ctx, airborne)?;
+    }
+
     if ability_id == "GA_Sagiri_UltraSkill" {
+        super::timing::burst(ctx)?;
         ctx.record_hypothesis(super::BURST_ATK_MODEL)?;
         // Separate native ordinary and A4 carriers both use GetAtkBase.
         for a4 in [false, true] {

@@ -36,10 +36,18 @@ pub(crate) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
     }
 }
 
-pub(crate) fn assumptions(character: &str, action: &str, held: bool) -> BTreeMap<String, String> {
+pub(crate) fn assumptions(
+    character: &str,
+    action: &str,
+    held: bool,
+    stamina_profile: bool,
+) -> BTreeMap<String, String> {
     let models: &[HypothesisId] = match (character, action, held) {
         ("character:1033", "dash", _) => &[super::adler::riposte::HYPOTHESIS_ID],
         ("character:1070", "dash", _) => &[super::aurelia::riposte::HYPOTHESIS_ID],
+        ("character:1003", "dash", _) if stamina_profile => {
+            &[super::sakiri::riposte::HYPOTHESIS_ID]
+        }
         ("character:1070", "plunge", _) => &[
             super::aurelia::plunge::HYPOTHESIS_ID,
             crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID,
@@ -194,7 +202,7 @@ pub(crate) fn window_assumptions(
             character,
             "character:1042" | "character:1071" | "character:1054" | "character:1036"
         ) {
-            Ok(assumptions(character, "attack", true))
+            Ok(assumptions(character, "attack", true, false))
         } else {
             Err(format!("Unsupported hold input window for {character}."))
         };
@@ -207,16 +215,24 @@ pub(crate) fn window_assumptions(
             )
         },
     )?;
-    Ok(assumptions(character, "jump", false))
+    Ok(assumptions(character, "jump", false, false))
 }
 
-/// Full source recovery must also pass a later native next-Normal gate.
-/// Hotori's fifth Katana stage is the owner case where Any recovery is earlier.
+/// Full source recovery must also pass later owner-specific next-Normal gates.
 pub(crate) fn completion_deadline(
     actor: &crate::simulation::state::ActorRuntime,
     now_us: u64,
+    source_timing: bool,
 ) -> u64 {
     super::hotori::katana::recovery_lock(actor, "GA_Jin_Melee", now_us)
+        .or_else(|| {
+            super::hotori::skill::normal_followup(actor, "GA_Jin_Melee", now_us)
+                .filter(|_| source_timing)
+        })
+        .or_else(|| {
+            super::lacrimosa::skill::recovery_override(actor, "GA_Lacrimosa_Melee", now_us)
+                .filter(|_| source_timing)
+        })
         .map_or(actor.locked_until_us, |(deadline, _)| {
             actor.locked_until_us.max(deadline)
         })
@@ -264,6 +280,6 @@ pub(crate) fn plunge(
     }
     action
         .model_assumptions
-        .extend(assumptions(character, "plunge", false));
+        .extend(assumptions(character, "plunge", false, false));
     Ok(Some(action))
 }

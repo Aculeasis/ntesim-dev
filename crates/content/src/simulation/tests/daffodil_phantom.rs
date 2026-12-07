@@ -120,6 +120,11 @@ fn awakening_two_admits_only_one_failed_counter_finisher_and_fills_energy() {
 #[test]
 fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
     let mut no_parry = qualified_qte_request(2);
+    let mut early = no_parry.clone();
+    early.actions.push(normal(7_750_341));
+    let rejected = run_game_scenario(&early, &ExecutionLimits::default()).unwrap();
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 7_999_650);
+
     no_parry.actions.push(normal(9_644_677));
     let report = run(&no_parry);
     assert_eq!(effects(&report, 3, APPEAR_SUCCESS).len(), 0);
@@ -133,6 +138,24 @@ fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
         report["final_actor_states"][0]["resources"]["daffodil.phantom_step_charges"]["current"],
         1
     );
+
+    let mut jump_after_step = qualified_qte_request(2);
+    jump_after_step
+        .actions
+        .push(GameActionCommand::PlayerInput {
+            timestamp_us: 9_506_046,
+            actor_index: 0,
+            input: PlayerInput::Jump,
+            critical_success: false,
+        });
+    let rejected = run_game_scenario(&jump_after_step, &ExecutionLimits::default()).unwrap();
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 9_506_047);
+    jump_after_step
+        .actions
+        .last_mut()
+        .unwrap()
+        .set_timestamp_us(9_506_047);
+    run(&jump_after_step);
 
     let mut timely = qualified_qte_request(2);
     timely.parry_events = vec![GameActorParryEvent::At {

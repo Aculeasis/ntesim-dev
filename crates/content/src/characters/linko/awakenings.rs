@@ -20,6 +20,7 @@ pub(crate) struct State {
     pub(crate) riposte_ready: bool,
     pub(crate) airborne: bool,
     pub(crate) normal_started_us: Option<u64>,
+    pub(super) action: Option<super::timing::Action>,
     pub(crate) pet_active: bool,
     pub(crate) pulse_generation: u64,
     pub(crate) pulse_trigger: Option<usize>,

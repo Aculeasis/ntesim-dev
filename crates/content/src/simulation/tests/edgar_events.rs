@@ -84,15 +84,32 @@ fn edgar_field_follows_active_recipient_and_source_death_cancels_remaining_ticks
     req.actions = vec![
         burst(0),
         GameActionCommand::SwitchActor {
-            timestamp_us: 3500000,
+            timestamp_us: 3_402_223,
             target_actor_index: 1,
             cooldown_us: 0,
         },
     ];
+    let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(early["execution_completed"], false);
+    assert_eq!(early["rejected_action"]["reason"]["until_us"], 3_402_224);
+    req.actions[1].set_timestamp_us(3_402_224);
     let r = run(&req);
     assert_eq!(heals(&r, "edgar_field_heal").len(), 10);
     assert_eq!(r["final_actor_states"][0]["hp"], 1000);
     assert_eq!(r["final_actor_states"][1]["hp"], 1000);
+
+    req.interrupt_events = vec![GameActorInterruptEvent {
+        timestamp_us: 3_000_000,
+        actor_index: 0,
+        armor_damage: None,
+    }];
+    req.actions[1].set_timestamp_us(3_000_001);
+    let interrupted = run(&req);
+    assert_eq!(heals(&interrupted, "edgar_field_heal").len(), 10);
+    assert_eq!(interrupted["final_actor_states"][0]["spent_energy"], 100);
+
+    req.interrupt_events.clear();
+    req.actions[1].set_timestamp_us(3_402_224);
     incoming(&mut req);
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 4000000,
@@ -254,6 +271,35 @@ fn edgar_plunge_uses_landing_height_and_one_packet_resource_group() {
         assert_eq!(r["final_actor_states"][0]["energy"], 2);
     }
 }
+#[test]
+fn edgar_scheduled_plunge_does_not_inherit_the_grounded_riposte_gate() {
+    let mut req = request(1);
+    super::blackbird_secondary::stamina(&mut req, 100);
+    let plunge = |time| {
+        super::edgar_full::action(
+            time,
+            "GA_Edgar_Melee",
+            "GE_Player_Edgar_AirAttack_Damage",
+            0,
+        )
+    };
+    req.actions = vec![super::blackbird_secondary::dash(0, true), plunge(33_000)];
+    req.plunge_inputs.insert(
+        1,
+        GamePlungeInput {
+            landing_delay_us: 600_000,
+            height_bonus: Ratio::zero(),
+        },
+    );
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["rejected_action"]["reason"]["until_us"], 1_004_912);
+
+    req.actions[1] = plunge(1_004_912);
+    let report = run(&req);
+    assert_eq!(report["hits_settled"], 1);
+    assert_eq!(report["hit_receipts"][0]["time_us"], 1_654_788);
+}
+
 #[test]
 fn edgar_combat_leave_removes_field_without_an_extra_terminal_heal() {
     let mut req = request(1);

@@ -107,7 +107,14 @@ pub(crate) fn committed(
     if accepted(ctx.request) && input == PlayerInput::Dash {
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
-        super::clock::dodge(ctx, owner, command, back)?;
+        let critical = matches!(
+            ctx.request.actions.get(command),
+            Some(GameActionCommand::PlayerInput {
+                critical_success: true,
+                ..
+            })
+        );
+        super::clock::dodge(ctx, owner, command, back, critical)?;
     }
     Ok(())
 }

@@ -10,6 +10,16 @@ pub(crate) mod skill;
 pub(crate) mod staccato;
 pub(crate) mod timing;
 
+pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(), String> {
+    let state = ctx.actor.character.aurelia_mut()?;
+    let normal_stage = state.legato_stage(ctx.time_us);
+    state.riposte_normal_window = None;
+    if staccato::on_cast(ctx)? || riposte::on_cast(ctx)? || plunge::on_cast(ctx)? {
+        return Ok(());
+    }
+    skill::on_cast(ctx, normal_stage)
+}
+
 pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
     match ability {
         "GA_Mitsuki_Skill" => Some(parameters::PARAMETERS.cadenza_duration_us),

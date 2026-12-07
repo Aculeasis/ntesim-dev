@@ -1,6 +1,6 @@
 # Chiz combat model
 
-The October player `char_rabbit_skill_melee1..4_Montage` connects the grounded chain at 366611, 433878, 683210 and 616006 µs of montage progress. Apply causal hit pause before each gate. Terminal restart uses ordinary completion. The existing paid tap and held Skill continuations keep their stock checks and the separate Barren switch lock. The entry and dodge prefix cannot use the ordinary N1 gate unless its playable section is resolved.
+In PC_140, `char_rabbit_skill_melee1..4_Montage` advances the chain at 366611, 433878, 683210 and 616006 µs plus reached hit pause. Terminal restart uses completion. Tap and hold retain their stock checks. Barren checks its tap limiter separately. The installed hotfix and archive precedence are unverified.
 
 Chiz is Cosmos character `1073` (`Chiichan073`). This card describes the stationary-dummy model. See [Grain, loans and the market](grain-and-market-source-findings.md) for the financial state and its verification limits.
 
@@ -48,11 +48,12 @@ Times are montage progress in seconds unless noted. Connected hits apply owner h
 | No Grain | .183298, .599558 | .919881 |
 | Half Grain | .599893, .966861 | 1.050484 pressed / 1.049910 held |
 | Full Grain | .252173, .751256, .865237, .949679 pressed or .949538 held | 1.500268 pressed / 1.499861 held |
-| Burst | 2.346949 spawn, pulses at +.01/.11/.21/.31, +.49 and +.98 | 3.754213 for Ability/Jump |
+| Burst | 2.346949 spawn, pulses at +.01/.11/.21/.31, +.49 and +.98 | 4.250937 including cinematic release |
 
 - Normal stages continue through recovery +2 action seconds and reset on another action or field exit. Already spawned Normal 4 pulses may finish off field.
 - `attack[hold=0]` selects tap Barren with a .500015 s cue and a 2.5 s admission limiter. Positive hold after a live Normal gate skips the cue and uses the same branch train. Jump during the cue follows its own gate. [Barren scenario](../../../../examples/chiz-barren-inputs.nte)
 - Dodge costs 15 stamina. A declared successful Critical Dodge authorizes one next-Normal Riposte. Plunge takes authored landing time and a height bonus from 0 to 1. Qualified Support uses the outgoing actor's 100 Cycle and delivers one packet.
+- `GA_Chiichan073_Evade` selects the ordinary `FrontEvade` or `BackEvade` montage. The front route admits Skill at its start and Jump at .082544 s. The back route admits both at .164091 s. Their general recovery fallbacks are .382780 and .384039 s. A successful Critical Dodge selects the corresponding `GA_Chiichan073_PerfectEvade` montage. Its front route admits Jump at .082544 s and Skill at .333716 s. The back route admits Jump at .000100 s and Skill at .350074 s. A voluntary Skill or Jump can replace Riposte's `Atk` at .000100 s. Both .000100 s gates include the positive trigger offset on a zero-position notify. The earlier `BP_JumpSection` windows for Dodge to `MeleePre`, Critical Dodge to `Atk` and Riposte to `Melee1` leave the exact input-to-start timing unresolved. Those transitions retain general recovery in the simulator.
 - Skill starts with three stocks by default and refills one every 3 World seconds while below capacity. Presses pay one stock per No → Half → Full stage. A hold reserves two or three stocks. Held Half can spend through 16 pulses starting .2 s after loop entry, with natural end at 3.733333 s. A separate third press reserves one stock and finishes through the .268039 s loop gate without cashing out the remainder. A three-stock hold reaching natural completion cashes out before Full, with no second settlement. Held requests can continue off field. [Buffered Full scenario](../../../../examples/chiz-buffered-held-full.nte)
 - Pressed No and Half Grain admit the next Skill at progress .632043 and .669036. Each replacement keeps live owner hit pause and cancels unreached montage hits, including Half Grain's second hit if the input arrives at its earliest gate.
 - Burst costs 100 Energy and starts a 15 World-second cooldown. Its market marker is at progress 3.420264.
@@ -78,10 +79,12 @@ B2 is bound by `DT_ReactionExtendDataTable[1073]` (`AddChargeValue=4`) and `Buff
 
 ## Relative combat timer binding
 
-`char_rabbit_ultraskill_1_Montage` ends the switch lock at 4.250000 s and fires `Common.EndAbilitySkill` at 4.250937 s. The latter releases the global cinematic pause. Market time begins at its own marker and advances on the World clock, including after a switch. [Shared clocks](../../shared/clocks-and-action-timing.md)
+`char_rabbit_ultraskill_1_Montage` opens its general Skill and Jump window at 3.754213 s, ends its explicit switch restriction at 4.250000 s and fires `Common.EndAbilitySkill` at 4.250937 s. The latter releases the global cinematic pause and gates further player inputs. Market time begins at its own marker and advances on the World clock, including after a switch. [Shared clocks](../../shared/clocks-and-action-timing.md)
+
+`GA_Chiichan073_QTE` inherits `StartLimitChangePlayer` for `QTE`. Its montage's explicit switch restriction runs through 1.650798 s and the simulator projects it through the same contact pause as other Support deadlines. After that restriction, direct swap still uses the general recovery fallback of 1.736720 s with applicable pause and the shared switch cooldown. Normal, Barren, plunge, Dodge, Riposte, and pressed Skill have no established independent direct-swap onset in the reached montages. They use the existing completion fallback. Held Skill keeps its existing avatar-completion fallback and continuing producer clocks. The held Half and Loop Jump notifies belong to the played continuation, whose restrictions on the controllable avatar and cancellation effects are unresolved.
 
 ## Verification limits
 
 - `DT_SkillDamageData` and `DT_SkillTeamChargeRelationData` provide packet values and sharing ratios. Montages provide coordinates and gates. Actual native wall-time pause composition and damage-dependent eligibility for shared channels have not been measured.
 - The client maps each damage effect to its Grain curve. The Normal/Barren per-input grant cadence and the use of one reached Barren route for both inputs are simulator choices. Native per-pulse and per-recipient limits are still unresolved.
-- Appear/Pre has no separate authored route. The model covers its located Normal 1/plunge packets through the corresponding inputs. Enemy displacement, city mechanics and account Fons rewards are outside the stationary-dummy model.
+- Appear/Pre has no separate authored route. The located `MeleePre` section shares Normal 1's packet and has its own next-section frame condition. The model covers its located Normal 1/plunge packets through the corresponding inputs. Enemy displacement, city mechanics and account Fons rewards are outside the stationary-dummy model.

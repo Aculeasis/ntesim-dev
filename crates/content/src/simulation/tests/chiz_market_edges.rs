@@ -183,7 +183,7 @@ fn chiz_market_defeat_cancels_unreached_burst_entry_and_unsettled_financial_tran
 }
 
 #[test]
-fn chiz_market_switch_keeps_chart_running_and_obeys_the_burst_switch_lock() {
+fn chiz_market_switch_keeps_chart_running_and_waits_for_burst_release() {
     let mut req = request(1);
     req.relative_duration_us = 4_300_000;
     let mut ally=crate::dsl::compiler::compile_scenario("options duration=5; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=1080 resist%=0; active mint;",Default::default()).unwrap().request.actors.remove(0);
@@ -192,15 +192,15 @@ fn chiz_market_switch_keeps_chart_running_and_obeys_the_burst_switch_lock() {
     req.actions = vec![
         burst(0),
         GameActionCommand::SwitchActor {
-            timestamp_us: 4_249_999,
+            timestamp_us: 4_250_936,
             target_actor_index: 1,
             cooldown_us: 0,
         },
     ];
     let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 4_250_000);
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 4_250_937);
     req.actions[1] = GameActionCommand::SwitchActor {
-        timestamp_us: 4_250_000,
+        timestamp_us: 4_250_937,
         target_actor_index: 1,
         cooldown_us: 0,
     };
@@ -213,6 +213,6 @@ fn chiz_market_switch_keeps_chart_running_and_obeys_the_burst_switch_lock() {
             .unwrap()
             .iter()
             .any(|event| event["event_kind"] == "chiz_market_price"
-                && event["time_us"].as_u64().unwrap() > 4_250_000)
+                && event["time_us"].as_u64().unwrap() > 4_250_937)
     );
 }

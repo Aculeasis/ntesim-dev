@@ -36,6 +36,62 @@ fn completed(result: &SourceScenarioReport) {
 }
 
 #[test]
+fn source_hotori_ground_combo_keeps_native_gates_beyond_default_recovery() {
+    let result = run("hotori attack, attack, attack, attack, attack;");
+    completed(&result);
+    let starts: Vec<_> = result
+        .occurrences
+        .iter()
+        .map(|action| action.started_us)
+        .collect();
+    assert_eq!(starts, [0, 298_451, 1_346_652, 2_111_712, 3_242_242]);
+
+    let mut early = result.request.clone();
+    early.actions[2].set_timestamp_us(1_346_651);
+    let rejected = run_game_scenario(&early, &ExecutionLimits::default()).unwrap();
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 1_346_652);
+
+    let swap = run("hotori attack, attack; mint swap;");
+    completed(&swap);
+    assert_eq!(swap.occurrences.last().unwrap().started_us, 1_098_451);
+
+    for (attacks, start) in [
+        ("attack", 455_659),
+        ("attack, attack", 1_398_655),
+        ("attack, attack, attack", 2_197_261),
+    ] {
+        let result = run(&format!("hotori {attacks}, skill;"));
+        completed(&result);
+        assert_eq!(result.occurrences.last().unwrap().started_us, start);
+    }
+}
+
+#[test]
+fn source_hotori_jump_uses_outgoing_input_gate_without_consuming_katana_count() {
+    for (opening, start) in [
+        ("hotori attack;", 322_190),
+        ("hotori skill;", 1_193_047),
+        ("hotori plunge[airtime=0.25s,height_bonus%=0.5];", 458_606),
+        ("hotori burst;", 4_604_238),
+        ("hotori burst; hotori attack;", 4_933_697),
+        (
+            "hotori burst; hotori plunge[airtime=0.25s,height_bonus%=0.5];",
+            5_198_150,
+        ),
+    ] {
+        let result = run(&format!("{opening} hotori jump, attack;"));
+        completed(&result);
+        assert_eq!(times(&result, "jump"), [start]);
+        if opening == "hotori burst; hotori attack;" {
+            assert!(result.report.hit_receipts.iter().any(|hit| {
+                hit.damage_effect_id == "GE_Player_Jin_UltraSkillMelee2_Damage"
+                    && hit.time_us == start + 158_106
+            }));
+        }
+    }
+}
+
+#[test]
 fn source_hotori_adjacent_plunge_uses_ordinary_recovery_in_both_modes() {
     let plunge = "hotori plunge[airtime=0.25s,height_bonus%=0.5];";
     for (opening, start, packet) in [
@@ -140,6 +196,22 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
         12_537_037
     );
     assert_eq!(clean_switch.report.final_buff_state.active_actor_index, 1);
+
+    let held_switch = run("hotori burst;
+        while .hotori.time_stop.active {
+            if .hotori.normal==6 {hotori attack[window=swap,hold=2.3s];}
+            else {hotori attack[window=attack];}
+        }
+        mint swap;");
+    completed(&held_switch);
+    assert_eq!(
+        times(&held_switch, "hotori_time_stop_finisher"),
+        [11_834_793]
+    );
+    assert_eq!(
+        held_switch.occurrences.last().unwrap().started_us,
+        12_676_936
+    );
 
     let result =
         run("hotori burst; repeat 11 {hotori attack[window=attack];} hotori attack; mint swap;");

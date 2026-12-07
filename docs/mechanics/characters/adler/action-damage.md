@@ -1,7 +1,5 @@
 # Adler combat model
 
-The retained December `033_adler_new/animation/Skill/Adler_Melee_001..004` exports name the next grounded section. `JumpSection` start plus `nFrame / 60` gives 298851, 217282, 750448 and 915867 µs for consecutive Normals. Normal5 uses its 1002205 µs AnySkill recovery for restart. Skill and Ultimate retain 851610 and 3082138 µs AnySkill and the Ultimate retains its separate switch lock. Keep the existing Riposte and Plunge paths because the `Meleepre` transition condition and ordinary dodge admission have no verified dispatch in the available exports.
-
 Adler is `character:1033`. Packet coefficients and resource inputs come from the installed client's `DT_SkillDamageData`. Timing and routing use `GA_Adler_*`, their montages, `DamageTriggerActorDataTable`, and `BulletActor_AdlerUltraSkill`. Progression effects use `1033AwakenEffect`, `DT_AdlerEffectFigure`, `DT_CharacterAbilityEffectConfig`, and the corresponding carriers.
 
 ## Damage and resources
@@ -44,12 +42,22 @@ Authored times are rate-one montage projections in seconds. Cooldowns and period
 | Normal 5 | 0.599557 | 1.002205 |
 | Liberation | 0.052044 | 0.500000 |
 | Ignorance | 0.050169 after declared landing | 0.195412 after landing |
-| Revelation | 0.349299 after the Normal input following a paid Critical Dodge | 1.354915 with bounded hitstop |
+| Revelation | 0.349299 after the Normal input following a paid Critical Dodge | 1.054915 plus 0.297000 on a connected hit in authored timing |
 | Evil's Bane | Cooldown begins at 0.049439 (16 s). Karma at 0.066641. Skill3 hits at 0.084078 and 0.333907. Blessing at 0.574703. Skill2 hits at 0.683512, including the actor's 0.1 s spawn delay. | 0.851610 |
 | Tranquility | First strikes at 2.185103. Rebound and selected A1/A5 callbacks at 2.343074. Swap at 3.034063. Cooldown 20 s from admission. | 3.082138 |
 | Pristine Reflection | 0.683333 after qualified entry | 1.040435 before connected hitstop |
 
 The DoT ticks at +1 through +10 World seconds from Skill2 arrival. Tranquility captures living targets at admission, with a rebound selected only for a sole living dummy. The rebound uses the projectile's `ReboundEffectContainer` row `UltraSkill_Damage1`.
+
+### Follow-up inputs and direct swap
+
+The December exports bind `GA_Adler_Melee` to `Adler_Melee_001..005`. At rate one, `BP_JumpSection` start plus `nFrame / 60` gives Normal advances at 0.298851, 0.217282, 0.750448 and 0.915867 s, after the outgoing contacts or launches. Normal 5 restarts at 1.002205 s. Approach, swap-entry and Branch selection are outside the grounded profile.
+
+`GA_Adler_UltraSkill` selects `Adler_UltralSkill` and sets `StartLimitChangePlayer` for `Default`. The cinematic release at 3.025935 and the `BP_CantChangePlayerNS` endpoint at 3.034063 precede the 3.082138 general input gate. Direct swap now uses the switch endpoint while the same-owner follow-up still uses ordinary recovery. Both Sunya volleys and the modeled awakening callbacks have settled by the switch endpoint. `GA_Adler_QTE` inherits the `QTE` start switch limit from `GA_QTEBase`; `Adler_QTE` supplies its own 1.003719 switch endpoint and 1.040435 general gate, with the existing 0.320000 connected dilation projection on both. The World switch cooldown and incoming Support qualification are checked separately at admission.
+
+`GA_Adler_PerfectEvade` in `Atk` applies Revelation's direct damage at `Adler_PerfectEvadeAtk`'s `Melee.1` request. The earlier `Melee.2` request applies the owner's defense carrier. The damage effect supplies 0.3 seconds of attacker dilation at 0.01 speed, so the authored model extends recovery once by 0.297000 on the first positive hit. World time continues during that extension. The immediate `Skill` and `Jump` break labels, and the separate delayed `Meleepre` section, leave native voluntary admission and dispatch during the defense carrier unresolved. The simulator keeps the existing completion fallback for those reached follow-ups and models no outgoing standalone Jump input for Adler.
+
+The Aim-shot loop has no earlier bound transition. The Aim-exit shot and ordinary dodge sides need distinct montage dispatch from their current public approximations. The Plunge gate is measured from the selected landing, without converting a grounded Normal transition into a plunge input. `Adler_Skill` has a Jump label before its second direct request, Blessing and the delayed actor's creation. Native Jump admission, Skill cancellation cooldown and the fate of a spawn already requested at that transition remain open. Direct swaps after Normal, Aim, Plunge, Skill, dodge and Revelation use the existing completion fallback. Their montage break labels alone establish no earlier switch deadline. Installed Blessing and Skill ticks keep Adler's ownership after a legal swap, with ticks on the World clock.
 
 ## Effects and passives specification
 
@@ -70,7 +78,7 @@ Blessing snapshots Adler's live DEF at the shield marker. Its capacity is the ro
 
 ## Limits
 
-- Montage markers establish action progress. Normal hitstop, projectile travel, exact cancel windows, and animation-specific entry, approach and Aim-exit attacks remain outside this projection. Normal 3 shot spacing between two markers is modeled. The time at which native Sunya projectiles decide whether to rebound needs an in-game trace.
+- Normal hitstop and projectile travel remain outside this projection. Normal 3 shot spacing between two markers is modeled. The time at which native Sunya projectiles decide whether to rebound needs an in-game trace.
 - Blessing uses one transferable pool. Native shield rounding, shield-efficiency composition, exact recipient handoff, and A4's overflow settlement need incoming-hit observations. The Shield cue reads its target ASC; native assignment of that target through switches remains unverified. R6 follows the active pool in the simulator.
 - Temperance uses uniform seeded outcomes. The client lists three candidates without weights. Native odds and cleanup on Scorch expiry need observation.
 - Skill keeps the selected three initial damage requests. The short description describes one area attack, while the montage and actor routes distinguish the two Skill3 requests and the Skill2 arrival. The exact delivery and contact order are unverified in-game.

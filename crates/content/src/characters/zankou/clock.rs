@@ -15,7 +15,7 @@ pub(crate) enum Kind {
     Plunge(u64),
     Riposte,
     Support,
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
     Burst(super::burst::Variant),
 }
 #[derive(Clone, Debug, Default)]
@@ -101,15 +101,7 @@ fn project(
         },
     )?;
     actor.locked_until_us = due(clock, action, super::profile::recovery(action.kind))?;
-    let switch = match action.kind {
-        Kind::Support => Some(1_015_890),
-        Kind::Skill(super::forms::Variant::Return(false)) => Some(2_250_017),
-        Kind::Skill(super::forms::Variant::Return(true)) => Some(2_249_976),
-        Kind::Burst(super::burst::Variant::Bloodfeast) => Some(5_649_767),
-        Kind::Burst(_) => Some(4_799_427),
-        _ => None,
-    };
-    if let Some(progress) = switch {
+    if let Some(progress) = super::profile::switch_lock(action.kind) {
         actor.switch_action_locked_until_us = due(clock, action, progress)?;
     }
     if matches!(action.kind, Kind::Normal(..) | Kind::Held(_)) {
@@ -184,11 +176,18 @@ pub(crate) fn dodge(
     clock.lag.retain_after(now);
     let back = ctx.request.dash_directions.get(&command)
         == Some(&crate::simulation::GameDashDirection::Back);
+    let critical = matches!(
+        ctx.request.actions.get(command),
+        Some(crate::simulation::GameActionCommand::PlayerInput {
+            critical_success: true,
+            ..
+        })
+    );
     clock.active = Some(Action {
         command,
         owner,
         start: now,
-        kind: Kind::Dodge(back),
+        kind: Kind::Dodge { back, critical },
         modifier: None,
         groups: Default::default(),
         notifies: Default::default(),
@@ -215,6 +214,7 @@ pub(crate) fn stop(
             actor.character.zankou_mut()?.kindling_active_for_ultra = false;
         }
         super::modifiers::action(actor, action.owner, buffs, None, now, now)?;
+        actor.switch_action_locked_until_us = now;
     }
     Ok(())
 }
@@ -262,18 +262,11 @@ pub(crate) fn recovery(
         return (input == "jump").then_some((now, super::forms::MODEL));
     };
     let progress = match input {
-        "switch_actor" => match action.kind {
-            Kind::Skill(super::forms::Variant::Entry(_)) => 0,
-            Kind::Skill(super::forms::Variant::Return(false)) => 2_250_017,
-            Kind::Skill(super::forms::Variant::Return(true)) => 2_249_976,
-            Kind::Support => 1_015_890,
-            Kind::Burst(super::burst::Variant::Bloodfeast) => 5_649_767,
-            Kind::Burst(_) => 4_799_427,
-            _ => super::profile::recovery(action.kind),
-        },
+        "switch_actor" => super::profile::switch_lock(action.kind)
+            .unwrap_or_else(|| super::profile::recovery(action.kind)),
         "GA_Zankou_Skill" => super::profile::skill(action.kind),
         "GA_Zankou_Melee" if request.uses_source_timing() => match action.kind {
-            Kind::Normal(magic, _)
+            Kind::Normal(magic, _) | Kind::Held(magic)
                 if magic != (state.form_at(now) == super::state::Form::Illusion) =>
             {
                 super::profile::recovery(action.kind)

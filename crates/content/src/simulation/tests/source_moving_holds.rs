@@ -26,6 +26,40 @@ fn run(source: &str) -> SourceScenarioReport {
 }
 
 #[test]
+fn source_baicang_heavy_sections_continue_into_the_bound_ground_normal() {
+    for (actions, start, packet) in [
+        (
+            "baicang attack; baicang attack[hold=0.2];",
+            1_899_926,
+            "GE_Player_Cang_Melee3_Damage",
+        ),
+        (
+            "baicang dash; baicang attack[moving=1,hold=0.2];",
+            1_470_505,
+            "GE_Player_Cang_Melee4_Damage",
+        ),
+    ] {
+        let result = run(&format!(
+            "options duration=5 crit=fixed stamina_capacity=100 initial_stamina=100
+            stamina_use_efficiency%=1 stamina_recovery_rate=0;
+            baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=1000000 def=0 resist%=0; active baicang;
+            {actions} baicang attack;"
+        ));
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert_eq!(result.occurrences[2].started_us, start);
+        assert!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .any(|hit| hit.damage_effect_id == packet)
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_moving_heavy_inputs_select_native_branches_and_keep_two_paid_cycles() {
     let result = run(SOURCE);
     assert!(

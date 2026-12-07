@@ -63,7 +63,7 @@ pub(super) enum Kind {
     Plunge,
     Riposte,
     Support,
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Boundary {
@@ -194,6 +194,9 @@ pub(crate) fn stop(
                 );
             emitted || !belongs(event, &action)
         });
+        if matches!(action.kind, Kind::Burst | Kind::Support) {
+            actor.switch_action_locked_until_us = 0;
+        }
         if action.skill && !action.cooldown_started {
             actor.ability_cooldowns.insert(
                 SKILL.into(),
@@ -371,6 +374,7 @@ pub(super) fn accelerate(actor: &mut ActorRuntime, command: usize, now: u64) -> 
     {
         action.kind = Kind::FastCharge;
         action.start = now;
+        action.pause = 0;
     }
     Ok(())
 }
@@ -397,6 +401,12 @@ pub(super) fn pause(
             .locked_until_us
             .checked_add(loss)
             .ok_or("Haniel recovery pause overflow")?;
+        if matches!(action.kind, Kind::Support) {
+            actor.switch_action_locked_until_us = actor
+                .switch_action_locked_until_us
+                .checked_add(loss)
+                .ok_or("Haniel Support switch pause overflow")?;
+        }
     }
     Ok(())
 }
@@ -482,8 +492,10 @@ pub(crate) fn interrupt(
     if command.is_some() {
         stop(actor, ctx.queue, now)?;
         actor.locked_until_us = now;
-        actor.character.haniel_mut()?.normal_stage = 0;
-        actor.character.haniel_mut()?.normal_started_us = None;
+        let state = actor.character.haniel_mut()?;
+        state.normal_stage = 0;
+        state.normal_started_us = None;
+        state.riposte_ready_us = None;
     }
     Ok(crate::simulation::GameActorInterruptReceipt {
         event_index: event,

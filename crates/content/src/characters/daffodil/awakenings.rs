@@ -6,6 +6,7 @@ use crate::simulation::ExactFraction;
 pub(crate) struct State {
     pub(crate) clock: Option<Box<super::clock::Clock>>,
     pub(crate) riposte_ready: bool,
+    pub(crate) dodge_immune_until_us: u64,
     pub(crate) resonance_stacks: u8,
     pub(crate) skill_captures: std::collections::BTreeMap<usize, u8>,
     pub(crate) insight_until_us: u64,

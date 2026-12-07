@@ -10,6 +10,8 @@ pub(crate) struct State {
     pub(crate) a3_kill_bonus_deadlines: Vec<u64>,
     pub(crate) a5_reset_commands: std::collections::BTreeSet<usize>,
     pub(crate) riposte_ready: bool,
+    pub(super) source_riposte_timing: bool,
+    pub(super) follow_up: Option<super::timing::Window>,
 }
 
 pub(crate) fn damage_bonus(

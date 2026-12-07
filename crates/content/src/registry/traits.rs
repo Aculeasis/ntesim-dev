@@ -196,19 +196,25 @@ pub(crate) trait CharacterKit: Sync {
     }
     fn entry_action(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         _state: &crate::simulation::state::GameSimulatorState,
         _old: usize,
         _new: usize,
         qualified_support: bool,
     ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
         Ok(self
-            .single_packet_support()
+            .single_packet_support_for(request)
             .filter(|_| qualified_support)
             .map(|profile| crate::runtime_api::OwnerEntryAction::Support(&profile.entry)))
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         None
+    }
+    fn single_packet_support_for(
+        &self,
+        _request: &GameScenarioRequest,
+    ) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
+        self.single_packet_support()
     }
     fn on_single_support_contact(&self, _actor: &mut ActorRuntime) -> Result<(), String> {
         Ok(())

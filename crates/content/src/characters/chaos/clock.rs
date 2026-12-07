@@ -44,7 +44,7 @@ pub(super) enum Kind {
     Normal(usize, bool),
     AppearNormal,
     Support,
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
     Riposte,
     Plunge,
     Skill,

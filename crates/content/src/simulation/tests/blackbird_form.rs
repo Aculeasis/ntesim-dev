@@ -113,8 +113,8 @@ fn blackbird_primary_form_timing_cost_cooldown_and_hitpause() {
     assert!(team_buff.is_some());
     assert_eq!(team_buff.unwrap()["stat_modifiers"]["atk_percent"], "1/5");
 
-    // After form expires at 21_500_000us, normal is admitted at or after 21_500_000us
-    req.actions = vec![burst(0, 100), normal(21_500_000 + 5_540_254)];
+    // The form's World clock starts after the reached cinematic release.
+    req.actions = vec![burst(0, 100), normal(21_500_000 + 5_443_867)];
     let report2 = run(&req);
     assert_eq!(report2["execution_completed"], true);
     assert_eq!(report2["hits_settled"], 10);
@@ -151,7 +151,7 @@ fn blackbird_primary_form_awakenings_and_resonance() {
 
     let form_ended =
         report_expired["trace"].as_array().unwrap().iter().any(|e| {
-            e["event_kind"] == "blackbird_form_end" && e["time_us"] == 21_500_000 + 5_540_254
+            e["event_kind"] == "blackbird_form_end" && e["time_us"] == 21_500_000 + 5_443_867
         });
     assert!(form_ended);
 
@@ -221,10 +221,10 @@ fn blackbird_primary_form_off_field_pause_and_resume() {
     req.relative_duration_us = 40_000_000;
 
     // Burst at 0 (takes 5.54s recovery).
-    // Switch to actor 1 at 6_000_000us (on-field 6s, 15.5s remaining).
+    // Switch to actor 1 at 6_000_000us, after 556_133us on the form clock.
     // Wait on actor 1 until 16_000_000us.
     // Switch back to Blackbird at 16_000_000us.
-    // Form should resume and expire at 16_000_000 + 15_500_000 = 31_500_000us.
+    // Form should resume with 20_943_867us remaining.
     req.actions = vec![
         burst(0, 100),
         super::reactions::switch(6_000_000, 1),
@@ -246,7 +246,7 @@ fn blackbird_primary_form_off_field_pause_and_resume() {
         .collect();
     assert_eq!(pauses.len(), 1);
     assert_eq!(pauses[0]["time_us"], 6_000_000);
-    assert_eq!(pauses[0]["data"]["duration_us"], 21_040_254);
+    assert_eq!(pauses[0]["data"]["duration_us"], 20_943_867);
 
     let resumes: Vec<_> = report["trace"]
         .as_array()
@@ -264,7 +264,7 @@ fn blackbird_primary_form_off_field_pause_and_resume() {
         .filter(|e| e["event_kind"] == "blackbird_form_end")
         .collect();
     assert_eq!(ends.len(), 1);
-    assert_eq!(ends[0]["time_us"], 37_040_254);
+    assert_eq!(ends[0]["time_us"], 36_943_867);
 }
 
 #[test]
@@ -332,7 +332,7 @@ fn blackbird_primary_form_death_cleans_up_form_but_buffs_persist() {
     req.relative_duration_us = 10_000_000;
 
     req.actions = vec![burst(0, 100)];
-    // Incoming fatal damage at 5_000_000us (after team buff applied at 3_166_927us)
+    // Incoming fatal damage at 5_000_000 World microseconds after the cinematic.
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
         timestamp_us: 5_000_000,
         actor_index: 0,
@@ -355,7 +355,7 @@ fn blackbird_primary_form_death_cleans_up_form_but_buffs_persist() {
         .filter(|e| e["event_kind"] == "blackbird_form_end")
         .collect();
     assert_eq!(ends.len(), 1);
-    assert_eq!(ends[0]["time_us"], 10_540_254);
+    assert_eq!(ends[0]["time_us"], 5_000_000 + 5_443_867);
 
     // Team buff persists on living teammate
     let instances = crate::simulation::tests::support::final_buffs(&report);

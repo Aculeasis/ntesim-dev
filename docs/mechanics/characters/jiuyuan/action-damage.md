@@ -1,7 +1,5 @@
 # Jiuyuan action and damage model
 
-Adjacent Normals now use the already bound `Kuhara_Melee_001..005` continuation and restart offsets of 299995, 533335, 866669, 899952 and 666935 µs before local pauses. The owner exposes a separate Skill and movement gate. Pact and bullet-driven actions still require live resource and state admission. The available records do not establish a general earlier Pact or switch cancel.
-
 The public combat model for Jiuyuan (`character:1055`) uses
 [native packet rows](../../../../crates/data/src/native_damage/kuhara.rs) for
 talent coefficients and raw resource values.
@@ -88,30 +86,73 @@ selected awakenings.
 
 ## Relative combat timer binding
 
-On the public source path, Normal uses separate montage offsets for all
-eleven hits and both bullet awards. The next Normal is ready after 0.299995,
-0.533335, 0.866669, 0.899952 and 0.666935s by stage, before hitstop.
+The installed Global PC exports in `jiuyuan-current` agree with the retained
+October 18 records on the consumed timing markers. The exact installed hotfix
+is unknown. `GA_Kuhara_Melee` selects `Kuhara_Melee_Pre` for the
+distance-based opening and `Kuhara_Melee_001..005` for the grounded
+chain. The public source path uses separate montage offsets for all eleven
+hits and both bullet awards. The corresponding `BP_JumpSection` windows
+and their frame delays project the next Normal at 0.299995, 0.533335,
+0.866669 and 0.899952s for the first four stages. Stage five restarts at
+its 0.666935s general input gate. These coordinates exclude hitstop.
 Positive hits on the last two packets of stage four and on stage five add
 33.333, 33.333 and 66.666ms respectively to markers after their pause onset.
-A fully connected chain reaches its fifth hit at 2.999979s and can start the
-next chain at 3.400218s. Skill and Burst use the stage's skill gate. Dash
-uses the movement gate. Cancellation removes unissued hits and bullet grants.
-Explicitly timed research requests can retain caller-supplied timing.
+A fully connected chain reaches the stage-five hit at 2.999979s and can start the
+next chain at 3.400218s. Skill and Burst use the stage's `AnySkill` gate.
+The modeled Normal-to-Dash transition uses the movement gate. Voluntary
+cancellation and forced interruption remove unissued Normal packets and
+bullet grants. Delivered damage, ammo and established Pacts persist.
+The montage data leave direct swap after each Normal on its existing
+completion fallback. Explicitly timed research requests retain caller-supplied
+timing.
 
-Skill uses fixed cast-relative offsets. Its opener lands at 0.166614s,
-recovery ends at 1.654087s, and the cooldown deadline is 16.149968s from
-admission, including the modeled notify delay. Burst starts a 15s cooldown at
-admission, lands its first hit at 2.5s and ends recovery at 5.600104s.
-`Kuhara_UltraSkill` releases the global cinematic pause at the
-`Common.EndAbilitySkill` marker at 5.599441s. See the
+`GA_Kuhara_Skill` plays `Kuhara_Skill`. Its opener lands at 0.166614s
+and its World cooldown deadline is 16.149968s from admission, including the
+cooldown notify delay. The `AnySkill` gate opens at montage progress
+1.4499224s. The zero-flight dummy projection adds 16.666ms per connected
+projectile emission timestamp and 154.166ms for a connected slam. Simultaneous
+projectiles and multiple victims share one pause at each timestamp. Only later
+montage requests and recovery move. The general recovery gate is 1.449923s
+with no connected pause and 1.654087s with all four pause causes reached.
+The Jump and Move windows open at 1.466143s and 1.800006s of montage
+progress. The Skill section sets `StartLimitChangePlayer` without a confirmed
+matching release interval. Direct switch retains its 1.654087s simulator
+fallback. The modeled projectile train has already been issued at that
+boundary and attached Pacts continue on their own clocks.
+
+Burst starts a 15s cooldown at admission and lands its first hit at 2.5s.
+`GA_Kuhara_UltraSkill` plays `Kuhara_UltraSkill`. Its
+`Common.EndAbilitySkill` event releases the cinematic at 5.599441s and
+`BP_CantChangePlayerNS` releases the separate direct switch restriction at
+5.599719s. General input recovery opens at 5.600104s. The final slam
+and its scheduled Pact settlement can both settle before the direct swap
+gate. The shared World switch cooldown and incoming Support qualification
+also apply.
+
+`GA_Kuhara_QTE` inherits the start switch restriction from `GA_QTEBase`.
+`Kuhara_QTE` ends that restriction at 1.032863s, before its 1.083514s
+general gate. The existing model projects both through the single
+240ms connected pause. The contact and its two-bullet grant have already
+settled if that pause occurs. A plain Appear, a parry Appear and a falling
+entry have distinct montage paths. Ordinary entry has no Jiuyuan action
+carrier in the simulation. See the
 [shared clock rules](../../shared/clocks-and-action-timing.md).
 
-## Limits and open questions
+## Limits
 
-- Full held-fire input and targeting, plunge and Critical Riposte have
-  no public model. Skill and Burst
-  use fixed montage-derived offsets, including a fixed allowance for Skill
-  hitstop. Native hitstop, cancel windows and projectile travel remain open.
+- Aim entry, firing and exit expose separate assets. The aimed packet uses
+  the `Fire_LoopAim` path and its 0.199702s `AnySkill` marker. The generic
+  DSL Aim transition, repeated fire, projectile travel and direct switch
+  retain their existing timing. The ordinary directional Evade montages
+  select different queued `MeleePre` positions and skill windows. Generic
+  Dash retains its existing recovery for follow-ups and switch.
+- Jump, plunge and Critical Riposte have no public Jiuyuan action model.
+  The section transitions for airborne landing and for front/back
+  Perfect Evade remain outside the modeled paths. Full held-fire admission
+  and release remain unresolved. The low-level powered packet train
+  lacks the selected short/long looping section context and keeps its
+  caller timing. The switch lock on the exported BranchCombo montages
+  lacks a reached selection binding to that packet train.
 - The powered packet has zero `HeterochromeAdd`. The client also contains
   `BranchPower_Heterochrome_Show = 3.5`; its gameplay effect is unresolved.
   Native resource admission when only a secondary target takes damage

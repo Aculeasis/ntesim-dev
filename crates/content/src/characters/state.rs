@@ -187,6 +187,7 @@ impl RuntimeState {
             }
             Self::Aurelia(s) => {
                 s.riposte_ready = false;
+                s.riposte_normal_window = None;
                 s.normal_stage = 0;
                 s.normal_started_us = None;
             }

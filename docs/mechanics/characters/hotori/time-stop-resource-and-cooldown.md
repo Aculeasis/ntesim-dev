@@ -35,4 +35,4 @@ Replay runs the owner's skill effects, including applicable buffs, debuffs, heal
 
 ## Reached native cost and pause boundary
 
-The Skill and Burst cost components point at the native Timepiece logic object. The export binds the recording, replay, count and Time Stop entry tags. The game's exact deduction and refund callback timings remain unverified. [Implementation](../../../../crates/content/src/characters/hotori/timepiece.rs)
+The Skill and Burst cost components bind the Timepiece logic object. Native deduction and refund callback timings remain unverified. [Implementation](../../../../crates/content/src/characters/hotori/timepiece.rs)

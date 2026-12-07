@@ -129,14 +129,17 @@ fn haniel_secondary_recovery_is_per_connected_packet_and_another_action_consumes
     assert!(r["combat_stamina"]["spends"].as_array().unwrap().is_empty());
 }
 #[test]
-fn haniel_secondary_front_back_dodge_skill_and_jump_gates_cancel_only_after_admission() {
-    for (back, skill_gate, jump_gate) in [(false, 333_611, 94_234), (true, 494_283, 0)] {
+fn haniel_secondary_only_critical_dodge_uses_the_perfect_dodge_skill_and_jump_gates() {
+    for (back, skill_gate, jump_gate, recovery) in [
+        (false, 333_611, 94_234, 836_769),
+        (true, 494_283, 0, 1_005_710),
+    ] {
         let mut req = request(1);
         if back {
             req.dash_directions.insert(0, GameDashDirection::Back);
         }
         req.actions = vec![
-            super::blackbird_secondary::dash(0, false),
+            super::blackbird_secondary::dash(0, true),
             skill(skill_gate - 1),
         ];
         let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -144,6 +147,14 @@ fn haniel_secondary_front_back_dodge_skill_and_jump_gates_cancel_only_after_admi
         req.actions[1] = skill(skill_gate);
         run(&req);
         req.actions[1] = jump(jump_gate);
+        run(&req);
+        req.actions[0] = super::blackbird_secondary::dash(0, false);
+        for followup in [skill(skill_gate), jump(jump_gate)] {
+            req.actions[1] = followup;
+            let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+            assert_eq!(early["rejected_action"]["reason"]["until_us"], recovery);
+        }
+        req.actions[1] = jump(recovery);
         run(&req);
     }
     let mut req = request(1);
@@ -286,17 +297,82 @@ fn haniel_secondary_support_is_engine_qualified_and_ordinary_entry_has_no_attack
 }
 
 #[test]
-fn haniel_secondary_riposte_skill_gate_includes_its_connected_pause() {
-    let mut req = request(3);
-    req.actions = vec![
-        super::blackbird_secondary::dash(0, true),
-        normal(836_769),
-        skill(1_647_853),
-    ];
-    let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(early["rejected_action"]["reason"]["until_us"], 1_647_854);
-    req.actions[2] = skill(1_647_854);
-    run(&req);
+fn haniel_secondary_critical_dodge_riposte_window_opens_by_direction_and_expires() {
+    for (back, open, close, recovery) in [
+        (false, 250_000, 992_028, 836_769),
+        (true, 500_000, 999_802, 1_005_710),
+    ] {
+        let mut req = request(1);
+        if back {
+            req.dash_directions.insert(0, GameDashDirection::Back);
+        }
+        req.actions = vec![super::blackbird_secondary::dash(0, true), normal(open - 1)];
+        let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(early["rejected_action"]["reason"]["until_us"], open);
+        req.actions[1] = normal(open);
+        let hit = &run(&req)["hit_receipts"][0];
+        assert_eq!(hit["damage_effect_id"], RIPOSTE);
+        assert_eq!(hit["time_us"], open + 400_000);
+        req.actions[1] = normal(close - 1);
+        assert_eq!(run(&req)["hit_receipts"][0]["damage_effect_id"], RIPOSTE);
+        req.actions[1] = normal(close);
+        if back {
+            let closed = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+            assert_eq!(closed["rejected_action"]["reason"]["until_us"], recovery);
+            req.actions[1] = normal(recovery);
+        }
+        assert_eq!(
+            run(&req)["hit_receipts"][0]["damage_effect_id"],
+            "GE_Player_Haniel_Melee1_Damage"
+        );
+    }
+}
+
+#[test]
+fn haniel_secondary_riposte_skill_and_jump_can_cancel_before_projectile_emission() {
+    for followup in [skill(649_999), jump(250_000)] {
+        let mut req = request(1);
+        req.actions = vec![
+            super::blackbird_secondary::dash(0, true),
+            normal(250_000),
+            followup,
+        ];
+        let report = run(&req);
+        assert!(
+            report["hit_receipts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|hit| hit["damage_effect_id"] != RIPOSTE)
+        );
+        req.actions[2] = skill(650_001);
+        assert_eq!(run(&req)["hit_receipts"][0]["damage_effect_id"], RIPOSTE);
+    }
+}
+
+#[test]
+fn haniel_secondary_source_and_replay_use_critical_dodge_and_riposte_gates() {
+    let source = "options duration=5 crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active haniel;
+        haniel dash[back=true,critical=true]; haniel attack; haniel skill;";
+    let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
+        .unwrap()
+        .run(42)
+        .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.request.actions[1].timestamp_us(), 500_000);
+    assert_eq!(result.request.actions[2].timestamp_us(), 500_000);
+    assert!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .all(|hit| { hit.command_index == Some(2) && hit.damage_effect_id != RIPOSTE })
+    );
+    assert_eq!(result.report.hit_receipts.len(), 2);
+    super::assert_native_replay(&result);
 }
 
 #[test]

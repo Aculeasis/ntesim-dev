@@ -5,6 +5,8 @@ use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, sta
 pub(crate) const PLUNGE: &str = "GE_Player_Fadia_AirAttack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Fadia_PerfectEvadeAttack_Damage";
 pub(crate) const QTE: &str = "GE_Player_Fadia_QTE1_Damage";
+// Fadia_QTE ends BP_CantChangePlayerNS before its ordinary ability recovery.
+pub(super) const QTE_SWITCH_GATE_US: u64 = 1_433_797;
 pub(crate) const ENTRY: SupportEntry = SupportEntry {
     ability_id: "GA_Fadia_QTE",
     damage_effect_id: QTE,

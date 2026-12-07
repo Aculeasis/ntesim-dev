@@ -89,7 +89,7 @@ fn source_s5_opening_and_second_skill_apply_zero_defense_ignore() {
         .split_once("# Refresh support skills")
         .unwrap();
     let opening = opening
-        .replace("iteration=1000 duration=120", "iteration=1 duration=35")
+        .replace("iteration=1000 duration=120", "iteration=1 duration=45")
         .replace(
             "zero add cartridge=speedyhedgehog count=4",
             "zero add cartridge=lostradiance count=4",
@@ -110,12 +110,24 @@ fn source_s5_opening_and_second_skill_apply_zero_defense_ignore() {
         result.diagnostic
     );
     assert!(result.diagnostic.is_none());
+    let casts: Vec<_> = result
+        .request
+        .actions
+        .iter()
+        .enumerate()
+        .filter_map(|(index, command)| {
+            matches!(command, GameActionCommand::InvokeAbility { actor_index: 2, ability_id, .. }
+                if ability_id == "GA_Female046_Skill")
+            .then_some(index)
+        })
+        .collect();
+    assert_eq!(casts.len(), 2);
     // The later Skill reaches Zero's 75% execution while both 25% Lost Radiance
     // and 5% Iroi support apply. It must not fail the exact formula at 105%.
     assert!(result.report.hit_receipts.iter().any(|hit| {
         hit.actor_index == 2
             && hit.damage_effect_id == "GE_Player_Female046_Skill_Kill_Damage_lv1"
-            && (26_000_000..30_000_000).contains(&hit.time_us)
+            && hit.command_index == Some(casts[1])
     }));
     super::assert_native_replay(&result);
 }

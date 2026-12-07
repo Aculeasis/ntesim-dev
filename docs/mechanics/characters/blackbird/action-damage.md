@@ -1,14 +1,10 @@
 # Blackbird action and damage model
 
-The October player `BlackBird_Melee1..4` and `Blackbird_Evolve_Melee1..4` JumpSections provide same-form continuation at 380824, 568872, 733921 and 633333 µs and at 448449, 533333, 1000000 and 416668 µs respectively. Add reached hit pause. Terminal restart and cross-form input use AnySkill. The held branch, transformation and finisher retain their selected gates. A separate finisher switch-notify width and the evolved minimum hold remain unverified.
-
-Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
+The October player `BlackBird_Melee1..4` and `Blackbird_Evolve_Melee1..4` JumpSections provide the modeled same-form continuation at 380824, 568872, 733921 and 633333 µs and at 448449, 533333, 1000000 and 416668 µs respectively. Add reached hit pause. Terminal restart and cross-form input use the completion policy. The native held-input arbitration and the use of buffered inputs remain unresolved.
 
 Native identity: `character:1042`.
 
-**Responsibility:** Blackbird outgoing action packets, modeled action sequencing, and owner-specific damage effects. Frozen cutoff: Global the Global source snapshot of 2026-10-04.
-
-**Model state:** selected whole-kit model executes through the Rust/native runner, including transformed secondary actions, held branches, cancel gates, explicit parry and combat transitions. Hypotheses establish the declared implementation model, not observed native behavior. Native source now binds ordinary/evolved holds and supported grounded controls through explicit input windows; parry/combat-state authoring remains Q4-L5.
+**Responsibility:** Blackbird outgoing action packets, modeled action sequencing, and owner-specific damage effects. Global source snapshot: 2026-10-04.
 
 **Open questions:** [owner execution and implementation gaps](#unknown-execution-policies).
 
@@ -48,11 +44,9 @@ replay. A window alone changes no native damage/RNG result; a following tap
 still fails at its real recovery boundary. Explicit parry/combat-state inputs
 and remaining owner source choices stay in Q4-L3/L5.
 
-## Selected collection handoff (October 18, 2026)
+## Packet, timing and state rules
 
-These decisions supersede the historical partial-runtime interpretation below. Native table/asset values are `source`; arithmetic is `derived`; missing dispatch/clock/lifecycle semantics receive explicit checked `inferred` rules. Collection acceptance means a complete selected model, not factual certification of every native body or current executable kit completion. Both the action and [Malice/coordinated subsystem](malice-and-coordinated-damage.md) retain source provenance and earlier failed approaches; do not restart protected-body/extraction campaigns.
-
-### Complete packet specification
+### Damage packets
 
 **Mixed.** Preserve full arrays from [consumed typed damage rows](../../../../crates/data/src/native_damage/blackbird.rs), effective normal/Skill/Burst investment shared with its evolved counterpart, QTE its own investment; R3 adds1 to Normal/Skill/Burst/evolved counterparts, not QTE. All ordinary and Malice-extra packets are **Psyche/ATK**, ordinary live CR/CD (FixedCritRate0 is the no-override sentinel). Coefficients below are level1/8/9 checks. Bird uses Skill talent. Each evolved extra's coefficient calculator explicitly reads **Normal level**, even on Skill/QTE/Burst; this is independent from the primary packet's talent.
 
@@ -93,11 +87,11 @@ Thresholds per **connected primary packet**, not per dummy, are: Melee1 .541591;
 
 Ordinary A2 and R3 coefficient changes bind **CoefModify**, interpreted as relative coefficient multipliers: A2 ordinary Skill ×2, R3 transformation Burst ×2, A1 evolved Skill ×2.5, R3 finishing Burst ×1.5. They do not add1/1.5 directly to the ATK coefficient or multiply the separate Malice CoefAdd a second time. Source calculators return1/1/1.5/.5 with their actual markers; absent marker explicit0 means neutral multiplier1. Individual A3 only changes the Malice-extra gain curve. At base Skill8, A2 gives3.428 per hit (13.712total), not2.714; a bare1000ATK first evolved Skill hit with A1/base1.8 plus Malice-spend3.25 gives main4500 and separate1559.58075, before other zones, not `(1.8+1.5+1.55958075)*1000`. The selected relative interpretation follows CoefModify versus CoefAdd and the repeated percentage descriptions; it corrects historical absolute-add implementations without changing their receipts.
 
-The reaction enhancement's `GE_Reaction_4_new_1042_Damage` is a separate capped **fixed pending-settlement Mental** amount, not another attack coefficient; its complete rule belongs to effects/dependencies. Source review: [ordinary/evolved coefficient helpers](#ordinary-a2-and-resonance-coefficient-consumers-recovered-october-18), [Malice formulas and delayed calls](malice-and-coordinated-damage.md#extra-coefficient-branches-and-delayed-request-recovered-october-18), frozen skill description numbers, [current public full kit](https://neverness.app), `DT_BlackBirdEffectFigure` and named source CDOs in original/supplement bundles. Native and public methods were already tried beyond the two-approach allowance; remaining implementation choices above are finalized, with native certainty retained separately.
+The reaction enhancement's `GE_Reaction_4_new_1042_Damage` is a separate capped **fixed pending-settlement Mental** amount, not another attack coefficient; its complete rule belongs to effects/dependencies. Source review: [ordinary/evolved coefficient helpers](#ordinary-a2-and-resonance-coefficient-consumers), [Malice formulas and delayed calls](malice-and-coordinated-damage.md#extra-coefficient-branches-and-delayed-request), frozen skill description numbers, [current public full kit](https://neverness.app), `DT_BlackBirdEffectFigure` and named source CDOs in original/supplement bundles. Native and public methods were already tried beyond the two-approach allowance; remaining implementation choices above are finalized, with native certainty retained separately.
 
-### Complete timing specification
+### Action timing
 
-**Mixed; selected real-time model.** Native montage coordinates below are source inputs, not measured wall time. Run progress at1 asset second per combat second, adding each connected packet's owner hit pause `duration*(1-rate)` to subsequent montage progress. Ordinary Normal/branch/Skill and evolved Normal1..4/branches use duration.03/rate.01 (**.0297s**); evolved Melee5 actor packets use.03/.5 (**.015s**); plunge/riposte/QTE use.13/.01 (**.1287s**); transformation Burst uses.067/.3 (**.0469s**). Evolved Skill/finisher have no explicit pause entry: selected model adds none. Count pause once per packet, never per dummy or extra packet. Source: corresponding `DT_SkillDamageData.HitPauseData`, `BlackBird_*`/`Blackbird_Evolve_*` montage Notifies, and both GA EffectContainerMaps in original/supplement exports. This reconciles multi-hit pause and usable recovery; it is not the historical fixed800ms-per-input profile.
+Native montage coordinates below are source inputs, not measured wall time. Run progress at1 asset second per combat second, adding each connected packet's owner hit pause `duration*(1-rate)` to subsequent montage progress. Ordinary Normal/branch/Skill and evolved Normal1..4/branches use duration.03/rate.01 (**.0297s**); evolved Melee5 actor packets use.03/.5 (**.015s**); plunge/riposte/QTE use.13/.01 (**.1287s**); transformation Burst uses.067/.3 (**.0469s**). Evolved Skill/finisher have no explicit pause entry: selected model adds none. Count pause once per packet, never per dummy or extra packet. Source: corresponding `DT_SkillDamageData.HitPauseData`, `BlackBird_*`/`Blackbird_Evolve_*` montage Notifies, and both GA EffectContainerMaps in original/supplement exports. This reconciles multi-hit pause and usable recovery; it is not the historical fixed800ms-per-input profile.
 
 | Action | Primary hit progress coordinates | AnySkill recovery coordinate |
 | --- | --- | ---: |
@@ -131,13 +125,13 @@ The executable `blackbird.ordinary_clock_v1` binds ordinary Normal1..5 and Skill
 
 Cancellation uses the **earliest applicable** gate, not always AnySkill. In stage order1..5 ordinary Jump gates are `.18454874,.336276,.36836368,.88835806,.7656156`; Skill gates `.3330773,.50201637,.66792464,.6390141,AnySkill`; Move `.7543125,.7520547,1.0017732,1.3012999,1.2868648`. Evolved Jump `.17306578,.10392535,.17535761,.18590695,.52413434`; Skill `.6442127,.57939017,.9664505,AnySkill,AnySkill`; Move `1.0106286,.7696378,1.752073,1.0549064,1.8475844`. AnySkill also admits the next Normal. Roostcall Jump/Skill/Move `.250451,.66748893,1.010329`; Bestowed Grace `.66632885,1.1999046,AnySkill`; Tidings Jump.8402419/Move1.762101/SkillAnySkill. Ordinary/evolved plunge Jump.149206, Move.77753407/.52225524. Ordinary/evolved riposte Jump/Skill0, Move=AnySkill. Ordinary Skill Jump.288606/Move1.526221; evolved Skill Jump.83597463/Move1.0074825. Transformation Burst Jump/Skill/Move5.044123; finisher all gates4.0833335. QTE ordinary Jump=AnySkill/Move1.3354977; evolved Jump1.274009/Move1.2715421. Add only pauses already caused before the gate. Gates permit early cancellation even before all hits: cancel removes remaining montage-bound requests; already spawned actors and captured extras continue.
 
-Switch is admitted at AnySkill recovery except explicit QTE locks: ordinary1.3445089/evolved1.2669404 progress, transformation Burst5.0333333 progress. Require **both** recovery and lock expiry; finisher conservatively locks through4.0833335 (notify width not recovered). Switch has no extra invented universal delay. Field exit cancels unfinished montage packets, retains spawned effects and pauses form duration. AppearMelee uses Normal1; plunge requires an authored nonnegative airborne/landing interval, charged to DPS time, and cannot be used as a free ground input. Ordinary dodge costs15 stamina; choose front recovery1.00476, Skill cancel.333319, Jump.083202; back recovery1.0091343 (evolved1.008023), Skill.531889, Jump0. Dodge itself has no damage. Explicit successful Critical Dodge grants one next-Normal riposte authorization, cleared by another non-Normal action/exit; explicit parry is a distinct scenario event. This finite authorization is inferred, avoiding an unsupported native expiry number.
+The ordinary and evolved QTE switch locks end at 1.344509 and 1.266940 montage seconds. Both land after their respective attack recovery gates. The transformation and finisher use their distinct [cinematic and switch markers](#relative-combat-timer-binding). Direct switch after a Normal, branch, plunge, Riposte, dodge or ordinary/evolved Skill uses the completion fallback. Those routes lack a confirmed direct-switch admit coordinate. Field exit cancels pending montage requests, retains spawned effects and pauses form duration. AppearMelee uses the Normal1 model. Plunge landing starts its own montage clock after the authored airborne interval. The landing montage's Jump gate is 149206 µs after landing plus any reached hit pause, for either form.
 
 Cooldowns start at accepted action commit on the real axis. Ordinary Skill uses 16s, transformation Burst uses 20s and evolved Skill uses 1s. These have separate handles which survive entering or leaving form. The finishing Burst uses its own action recovery with zero cooldown. Ordinary and alternate Normals, plunge and riposte rely on recovery and admission. Qualified switches own QTE admission. Time-stop and sequence components follow the [relative combat timer binding](#relative-combat-timer-binding).
 
 Extras: finalize the unresolved inherited duration policy as one delayed periodic execution at **primary real hit+.067**, from duration.1/period.067/no immediate. Melee5 alone uses its located intermediate FINISH.033, hence **+.100**. Do not also schedule the unused intermediate on direct routes. Rationale: only one tick fits .1, and a single request must conserve the atomic spent resource; instant-plus-period or direct-plus-intermediate would duplicate it. These are inferred delivery times; the serialized missing parent policy remains a factual limit. Pending packets survive normal field exit/form expiry, cancel on target death/scene termination, and never refund consumed Malice.
 
-### Complete resource and admission specification
+### Resources and admission
 
 **Mixed.** Ultimate Energy has capacity 100 and defaults to 0. Primary `GA_BlackBird_UltraSkill` spends 100 at successful commit and starts its 20s cooldown. The simulation admits the finishing Burst `GA_BlackBird_Evolve_UltraSkill` with live form, 0 Ultimate Energy cost and 0 cooldown. Energy continues accumulating from allied and self hits during form. Form expiry and Malice depletion preserve the Energy pool. Other combat attacks have zero Ultimate Energy admission cost. Ordinary dodge costs 15 stamina from the declared [stamina scenario profile](../../shared/energy-and-gauges.md).
 
@@ -147,7 +141,7 @@ Evolved packets spend only on successful positive primary HP application, using 
 
 Use [shared exact charge/carry, per-packet positive-HP gate, per-ally .6 share and Cycle rules](../../shared/energy-and-gauges.md). Each actor's efficiency applies to its own received energy; multiple recipients do not multiply source energy. Save charge integer/carry/overflow, Cycle integer/carry/overflow and Malice independently across waits, switches, forms and cycle boundaries. Admission also requires living active actor, required target/airborne/riposte/branch authorization, cooldown and recovery; no implicit waiting or resource reset on failure. Burst mesh replacement is a declared successful zero-delay callback in stationary-dummy baseline; native callback timeout2s is a failure diagnostic/incomplete run, not delayed damage. Inferred transaction: reserve energy/CD until successful callback, release reservation on timeout, never count failed execution as a successful comparison.
 
-### Complete passive and awakening specification
+### Passives and awakenings
 
 **Mixed;** source markers/curves are `1042AwakenEffect`, `DT_BlackBirdEffectFigure`, owner GA/CDOs; [public kit](https://neverness.app) resolves the native dispatcher gaps. Enable B2/B4 by breakthrough, individual awakenings by selected identity, R3/R6 by selected count. Do not confuse curve legacy suffix Level2 with the actual Level6 gate.
 
@@ -166,7 +160,7 @@ Use [shared exact charge/carry, per-packet positive-HP gate, per-ally .6 share a
 
 The form's native CritDamage curve is **0**; it is not another .30 on top of R6. Team ATK increases use base ATK, not compiled final ATK; e.g. base1000/final2000 becomes2200, not2400. Heal with base1000 is4000, even if buffed finalATK2200. A5 affects ordinary positive main/extra/bird packets without changing fixed Nova settlement; callback guards prevent the settlement from recursively modifying its already fixed amount. All short-lived source-cast buffs are cap1/refresh, not per-target duplicates; independent external-source stacking follows the shared stat zones. Combat unlock/passive markers are not toggleable omissions at baseline BT6.
 
-### Complete alternate-action and form specification
+### Alternate actions and forms
 
 **Mixed.** Ordinary Normal uses stages1..5 then wraps1; a different action or field exit resets stage. Continuity is allowed through the previous stage's full recovery and until2 action-clock seconds **after recovery**; later input starts at1. This inferred recovery-relative rule replaces historical2s-between-starts, which would reset legal multi-hit chains solely because their own recovery exceeded the gap. Holding after ordinary stages1/2/3 selects Roostcall (one identical packet row); native ordinary hold threshold.2 is used after a legal branch/cancel window. Evolved hold after stage2 selects Bestowed Grace; hold during Bestowed Grace or evolved Skill selects Tidings Unto All. Adopt the same .2s hold threshold for evolved branch admission where source threshold is absent, explicitly inferred from the ordinary input family; hold time elapses on the real axis and cannot manufacture a branch before its gate. A branch replaces, not appends free damage to, an unfinished montage. Completion resets the Normal stage. Plunge uses an authored landing interval/height bonus and its ordinary/evolved row; no airborne loop without a fresh airborne event. Explicit critical dodge consumes the one-use riposte authorization for the current form's row. Public “No Quarter” parry is its own event; never equate all ordinary evades with success.
 
@@ -174,7 +168,7 @@ Successful primary Burst switches ordinary abilities to `GA_BlackBird_Evolve_*` 
 
 Evolved Normal5 **Melee.5_1 at progress.35128844** (not after all6 actor hits) grants a30s cap1/refresh Skill permission. Actual successful transformed parry grants the same permission. Evolved Skill requires permission plus its1s CD; Skill.2 at progress0 removes it and performs A2 heal once. Cancellation after that cannot refund the permission or duplicate the heal. A pending Melee5 actor survives switching/expiry with its6-hit cap and original Malice-spend behavior. Form-loss clears unspent evolved-Skill permission. The optional finisher requires live form and is free. It ends form at commit and delivers seven main packets, with the A1 extra tied to the first packet. The UltraSkill.3 event at finisher progress0 has no matching damage/buff map and does not grant the primary Burst's team buff again. Neither the unbound Transform_test carrier nor class names add another automatic form. Source callback order/permission cleanup are finalized inferences checked against finite replacement lifetime and no use of form-only actions after expiry.
 
-The bird is the only mandatory off-field damage mechanism, specified in [selected subsystem rules](malice-and-coordinated-damage.md#selected-complete-subsystem-rules). Its cast generation/marks survive field exit; owner death stops new coordinated triggers but already committed packets retain normal pending-hit treatment. Fly/long-evade/GSkill movement has no outgoing damage in these tables; overworld flight is combat-ineligible. Stationary-dummy movement itself contributes no damage, but authored dodge/parry/proximity scenarios still pay time/stamina and preserve their actual effects.
+The bird is the only mandatory off-field damage mechanism, specified in [selected subsystem rules](malice-and-coordinated-damage.md#malice-bird-and-reaction-rules). Its cast generation/marks survive field exit; owner death stops new coordinated triggers but already committed packets retain normal pending-hit treatment. Fly/long-evade/GSkill movement has no outgoing damage in these tables; overworld flight is combat-ineligible. Stationary-dummy movement itself contributes no damage, but authored dodge/parry/proximity scenarios still pay time/stamina and preserve their actual effects.
 
 ### Executable ordinary Support
 
@@ -201,21 +195,23 @@ qualifies two entries using two actual outgoing pools without reset, retains
 continuing Malice/Charge and checks aggregation plus seeded full-report replay.
 Transformed Support and remaining form policies remain required owner work.
 
-### Executable Back Dodge intent
+### Executable Dodge intent
 
-The optional native `dash_directions` profile binds Back through
-`inputs.dash_directions_v1` and the existing secondary owner model. Recovery
-captures ordinary1009134us or evolved1008023us at accepted input; Jump is0us,
-Skill531889us, and movement uses AnySkill. Early controls still require the
-existing `blackbird.cancel_gates_v1` binding. Source form is captured once;
-direction has no distance/geometry semantics. Shared15 stamina/.9s cooldown,
-explicit Critical Dodge and its finite next-Normal Riposte permission remain.
-
-Rust checks distinguish both full recoveries, zero-time Jump and the strict
-Skill boundary. The existing two-cycle native plunge/Riposte consumer now
-checks front and back, exact resource conservation, aggregation/replay and
-exclusion of an early counter. Front retains its existing full report and
-source syntax; source lowering follows the supported native owner profiles.
+The October initial and expansion exports bind `GA_BlackBird_Evade` and
+`GA_BlackBird_Evolve_Evade` to their respective `FrontEvade` and `BackEvade`
+montages. Both forms share the ordinary front Jump gate at 82544 µs and completion
+at 333716 µs, and ordinary back Jump/Skill at 164091 µs and completion at
+329878 µs. A successful Critical Dodge selects the corresponding
+`GA_BlackBird_PerfectEvade` montage. Critical front uses Jump at 83202 µs,
+Skill at 333319 µs and completion at 1004760 µs. Critical back uses Jump at
+0 µs, Skill at 531889 µs and ordinary/evolved completion at 1009134/1008023 µs.
+Early controls use `blackbird.cancel_gates_v1`. Each dodge still costs 15 stamina
+and uses the shared 0.9s cooldown. Only the explicit successful Critical Dodge
+grants Riposte. The perfect-evade montages have distinct buffered `Atk` section
+requests with a 33ms delay. Press timing and the delayed start of that route
+remain unbound, so the existing finite next-Normal permission and completion
+fallback still apply. The regular Evade and Riposte montages also have buffered
+Normal section requests whose earliest legal press has not been established.
 
 ### Executable ordinary secondary actions
 
@@ -256,9 +252,9 @@ secondary action and qualified Support models.
 
 The non-hybrid 21.5s on-field real form lifetime is captured at accepted commit;
 its 9 primary contacts use native progress with .067s/.3 owner pauses and
-5.118154s recovery progress (5.540254s total uninterrupted recovery). Form real
-time includes those pauses, stops off field, resumes remaining time on entry and
-ends before equal-time ordinary admission. Cooldowns, team buffs, reactions,
+5.118154s recovery progress (5.540254s total uninterrupted recovery). The form
+clock advances after the cinematic marker, stops off field, resumes remaining
+time on entry and ends before equal-time ordinary admission. Cooldowns, team buffs, reactions,
 bird requests and committed packets keep their own real policies. UltraSkill.3
 at progress 3.166927s applies the 15s team base-ATK 20% buff, replaced by A4's
 25s plus general damage 12%; A6 independently grants own Psyche 25% for 25s.
@@ -276,13 +272,13 @@ A2/A4/A6/R3 effects, off-field pausing/resuming, and input/Support guards. The
 native [fixture](../../../../examples/blackbird-form-cycles.nte) checks 9-hit
 Burst execution, off-field pause, on-field resume and expiration with seeded replay.
 
-### Complete effect specification
+### Combat effects
 
-**Mixed.** The [complete subsystem rules](malice-and-coordinated-damage.md#selected-complete-subsystem-rules) own every Malice extra, mark refresh/rearm, bird trigger/ICD/count, B2 Stain/Nova settlement/cap/filter/reapplication and cleanup rule. Do not use the historical alternative fixtures in place of those decisions. Roostcall applies one target movement restriction/70% speed reduction for5s, refresh not stack; source curve `Branch_SpeedCut=-.7`, duration5. Treat imprisonment as no target movement during that same window, with no extra damage/vulnerability or invented boss-immunity multiplier. Stationary dummies are already in range, so restriction itself contributes zero extra damage; explicit incoming-action scenarios must respect that state.
+**Mixed.** The [complete subsystem rules](malice-and-coordinated-damage.md#malice-bird-and-reaction-rules) own every Malice extra, mark refresh/rearm, bird trigger/ICD/count, B2 Stain/Nova settlement/cap/filter/reapplication and cleanup rule. Do not use the historical alternative fixtures in place of those decisions. Roostcall applies one target movement restriction/70% speed reduction for5s, refresh not stack; source curve `Branch_SpeedCut=-.7`, duration5. Treat imprisonment as no target movement during that same window, with no extra damage/vulnerability or invented boss-immunity multiplier. Stationary dummies are already in range, so restriction itself contributes zero extra damage; explicit incoming-action scenarios must respect that state.
 
 Transformation Burst **UltraSkill.3 at progress3.1669266** applies team ATK+.20 for15s (A4 replaces with25 and adds general damage+.12 for25). It is a buff event, **not a tenth primary hit**. Current living deployed teammates receive it, including off-field actors; it follows recipients through field changes, not a zone/proximity aura. Target cap1 per source, refresh on a later primary Burst; real clock, expiry independent of form pause, source death does not clear the already applied team buff (`GlobalCheckSourceDeath=false`). Later roster changes do not retroactively grant a cast buff. A6 own Psyche+.25 for25 is emitted at that same marker only with A6. A2 form DEF+.20 lasts only the form, A2 heal executes once at evolved Skill's progress0. A5/R6 lifetimes, recipients, replacement and after-hit order are in passives. No phantom form CritDamage is added from the zero curve. These source-bound effects and the linked finite subsystem constitute all damage-relevant owner buffs/debuffs; hitback/flight visuals are not damage packets.
 
-### Complete recipient and dependency specification
+### Recipients and dependencies
 
 **Mixed.** Declared scope is stationary all-in-range living dummies. Native DamageRange/Female051/BlackBird target-type bindings select an **AoE full-coefficient** train for Normal, Roostcall, plunge, riposte, QTE, both Skills and both Bursts. No located numeric recipient cap or splitting rule applies; each request hits each eligible dummy once, sorted by stable target index. Re-evaluate live eligibility at the scheduled primary hit; no target reselection creates additional packets. Each Malice extra captures the corresponding primary connected set and never widens it; one death removes just that pending recipient. Evolved Normal5's actor owns6 total pulses, not6 per target. Resource gains/spends, bird count/ICD and hit pause are once per causal packet, while HP, RES debuffs and Nova accumulators remain per recipient. Bird has one chosen trigger target followed by full AoE to all live dummies. Thus doubling dummies doubles uncapped HP contribution without doubling its5-budget, energy or Malice spend. Plunge height is an explicit0..1 bonus scenario; no coordinates/native geometry are required.
 
@@ -290,36 +286,16 @@ Use [damage/stat zones](../../shared/damage-and-stat-zones.md), [equipment build
 
 Implementation owner state is Malice plus charge/Cycle ledgers, Normal stage/recovery-relative continuation deadline, separate ordinary/evolved cooldowns, live form/permission clocks, one30s evolved-Skill permission, one-use riposte authorization, bird generation/marks/count/deadline, per-source temporary effect handles and per-target B2 Nova accumulator/lineage. Queue entries preserve cast/packet/generation IDs, captured recipients/spend/coefficient/form, real delivery time and critical RNG. Source death disables fresh owner action/controller admission; already cast team buffs/pending packets follow their specified retention. Reactions settle HP before owner after-hit listeners; a delayed extra does not consume Malice again or recurse into itself. These rules name code-level state and causal order without requiring native dispatcher recovery.
 
-### Complete implementation handoff
+### Continuing rotations
 
-**Mixed; independent continuing-state arithmetic checked October19.** Implement the seven selected specifications above and the linked shared dependencies, retaining the named executable-slice evidence only as a bounded reference. No additional native-body recovery is required to implement this model. Factual certainty remains source values plus explicitly labeled lifecycle/timing/filter assumptions; full executable Blackbird parity is still unimplemented. The handoff is not a claim that the current engine produces the following oracle.
+The [form cycle](../../../../examples/blackbird-form-cycles.nte) covers transformation, Evolved Strikes and the finisher. The [bird cycle](../../../../examples/blackbird-bird-cycles.nte) exercises continuing Malice and autonomous hits.
 
-**Legal selected A0 build:** Blackbird80/80 BT6, all four talents8, B2/B4 enabled, no selected awakening; **Crime and Punishment `weapon:fork_twinbirds` T1 level80 BT6**, **Shadow Creed `set:Suit8`**. Declare set count 4 and supply console contributions through `add stats`; the numeric baseline below is preserved without modeling modules.
-
-Static report: character668+weapon570=**baseATK1238**; AtkUp.85, flat420 →2710.3 exact, nearest-integer selected projection **2710**. HP21114, DEF884, CR.59, additional CD1.10, Charge Efficiency1, energy capacity100. [Twinbirds](../../weapons/fork_twinbirds/passive.md) source T1 adds **72 raw CI points** and **.20 Psyche damage**, which this older static compiler omits and the selected model must apply once. Successful **either** Burst commit grants living deployed team CD+.16 and additional wearer+.32 for15 real seconds, refresh not stack, before hits, persists switches; wearer receives+.48 total. The child's explicit15s is selected for the unresolved team custom duration as well; no invented CI-percent duration scaling. Removal/scene cleanup clears the source's passive handles, not retroactively past damage. R6, if selected, adds a distinct.30. [Shadow Creed](../../sets/shadow-creed/passive.md)2pc is already compiled;4pc selects its native **SKILL_REALFINISH** route: successful ordinary/evolved Skill full recovery grants/refreshes one self+.25baseATK for20s, including off-field continuation. Cancellation before successful recovery grants none; never both admission and finish. ATK increment309.5; team Burst increment247.6. These gear rules are active, not neutralized to simplify the oracle.
-
-**Scenario and authored sequence:** one immortal stationary all-in-range dummy, zero RES, declared DEF factor.5, no Break bar, full HP, no incoming attacks/parry/dodge, successful zero-delay mesh callback, no preloaded energy, battle-entry Malice20 and Cycle0. Solo party means no qualified switch/bird trigger/Nova naturally occurs while B2/B4 remain enabled. Repeat the following at offsets **0 and75**, retain every ledger/effect/cooldown at75, simulate through **150s** including waits:
-
-1. Five ordinary five-input chains start at0,5.94036065,11.88072130,17.82108195,23.76144260; within each, next stage starts exactly at its prior AnySkill recovery. All5 finish29.70180325. Wait to32.
-2. Ordinary Skill32, full recovery33.4514912 and set buff through53.4514912. Burst34 spends100, form live34..55.5, all9 primary hits/recovery by39.540254; team ATK marker37.1669266 through52.1669266, weapon CD34..49. Wait to40.
-3. Evolved chain40..46.2484877, permission at its stage5 marker; evolved Skill47..47.8941296 consumes it and refreshes set through67.8941296. Evolved chain48..54.2484877 grants a new permission; evolved Skill54.4..55.2941296 consumes it, refreshes set through75.2941296. Both use all4 main+4 Malice-extra packets. Last delayed extra is before55.5. No permission is conjured by the start of a chain.
-4. Wait for natural form expiry at 55.5s in this rotation. The optional finisher is available while form is active. Ordinary chain56..61.94036065; wait through75. At75 the set still has **.2941296s**, so the next period's first Normal hit75.14994475 receives309.5 ATK. Do not discard that effect at the period boundary. Primary Skill/Burst casts107/109 are beyond prior cooldowns, and the same form sequence repeats at115 onward.
-
-Each75s period has **211 positive HP packets**:102 ordinary Normal,4 Skill,9 transformation Burst,40 evolved Normal,8 evolved Skill,48 separate Malice extras. Total422, including96 extras. Raw energy **178.23/period**; first pre-Burst105.38 reaches100 with5 whole overflow and.38 carry; subsequent72.85 ends **73+.23**. Second period ends **73+.46**, cumulative overflow83, total energy356.46=200spent+83overflow+73.46. No regen/reset/finisher-refund. Cycle ends100+.974 with146 overflow, then100+.948 with393 cumulative overflow; Skill's fill100 is distinct from its packet channels. Malice pre-transform60, two evolved chains+two evolved Skills spend49.999998 leaving10.000002, post-form ordinary chain adds20.000003 →**30.000005 at both boundaries**; the next period's ordinary hits legitimately cap it again. At both boundaries form/Skill permission are absent, ordinary cooldowns expired, all pending packet deliveries completed, and set remaining.2941296 is retained.
-
-Independent event/Fraction audit  passed these values, legal recovery order, permission admission, partial-stock extra(.1→.0479871), bird5-count boundary and Nova cap. Reproduce expected ordinary packet damage as `coefficient*(2710 +1238*(.20*team_ATK_active+.25*set_active))*1.20*(1+.59*(1.10+.48*weapon_CD_active))*.5`; extras substitute their captured `spent*.479871` coefficient. No seeded critical result is asserted by this expectation oracle. **Expected total835904.2480269512, DPS5572.694986846342 over150s**; second period exceeds first by124.3250358 solely from the retained set buff on its first hit. Reading only a reset75s rotation would miss this discriminating carry-over. The receipt is ; all portable inputs, equation and schedule are recorded here without requiring that scratch file.
-
-Implementation acceptance must additionally exercise the explicitly specified alternate branches: two-dummy equal HP scaling with single resource spend/pause; Roostcall/cancelled montage; partial/zero Malice; A1 seven-hit finisher at zero energy with one all-pool extra on the first packet; A2 one4×baseATK heal; A5 post-hit Chaos shred; source-wide bird cap/2s ICD with another active ally; B2 excluded QTE/Nova, cap and one-child lineage; field-exit paused form but running team buff/mark; exact expiry ordering and CLI/browser same scenario. These are concrete rules with values above, not invitations to conduct a new research pass. Required effects cannot be replaced by missing-handler success.
-
-## Source facts and executable model
-Frozen table rows and published descriptions establish native IDs, coefficient strings, categories, and stated awakening effects. The rules below separate those inputs from the current executable model; reset and delivery timing marked as a hypothesis are tested implementation policies, not native gameplay evidence. Verification receipts establish only their named scenarios.
-
-## Ordinary Normal chain (current model)
+## Ordinary Normal chain
 Five admitted ordinary Normal inputs advance stages Melee1 through Melee5 with multiplicities 1,2,4,5,5 (seventeen hits). The chain loops, retaining native effective talent projection including resonance_3. Evolve forms and Malice transitions are not inferred from ordinary input execution.
 
-Execution policy: A different admitted ability or field exit resets the chain; a same-actor switch does not. A gap greater than 2 seconds between input starts resets the chain; the exact boundary continues. This is a tested continuity convention pending animation/cancel evidence. Each stage delivers ordered coincident packets at the research primary impact timestamp; travel and animation intervals remain unresolved in this bounded caller-timing adapter; AoE now follows the grouped primary model below. Native animation/cancel evidence is not established by this model. Evidence: [`blackbird-normal-chain.json`](../../../../reviews/q10-game-action-binding/blackbird-normal-chain.json).
+Execution policy: A different admitted ability or field exit resets the chain; a same-actor switch does not. A gap greater than 2 seconds between input starts resets the chain; the exact boundary continues. This is a tested continuity convention pending animation/cancel evidence. Each stage delivers ordered coincident packets at the research primary impact timestamp; travel and animation intervals remain unresolved in this bounded caller-timing adapter; AoE now follows the grouped primary model below. Evidence: [`blackbird-normal-chain.json`](../../../../reviews/q10-game-action-binding/blackbird-normal-chain.json).
 
-`blackbird.primary_packet_groups_v1` now binds each ordinary Normal/Skill/transformation-Burst packet to all living in-range dummies, with recipients ordered within that packet and one causal resource group. The admitted primary's coefficient/metadata are cloned for additional recipients; child packets retain their own native coefficients. Equal-time packets remain distinct groups. A dead target0 cannot suppress the resource opportunity of a surviving recipient. This is the selected no-geometry AoE model, not proof of native geometry or the still-pending action clocks.
+`blackbird.primary_packet_groups_v1` now binds each ordinary Normal/Skill/transformation-Burst packet to all living in-range dummies, with recipients ordered within that packet and one causal resource group. The admitted primary's coefficient/metadata are cloned for additional recipients; child packets retain their own native coefficients. Equal-time packets remain distinct groups. A dead target0 cannot suppress the resource opportunity of a surviving recipient.
 
 Independent Rust checks retain17 Normal groups/19.564 raw energy,4 Skill groups/7.56 energy,9 Burst groups/no charge and the custom-primary counterexamples (Skill3→1500 per recipient, Burst3→1800 with teamATK, without reprojecting either into the native child coefficient). Native [two-train checks](../../../../examples/blackbird-primary-groups.nte) preserve42 primary groups/84 HP packets through aggregation and exact seed replay. These checks preserve existing caller timing; full kit/form timing and Malice remain required work.
 
@@ -331,9 +307,8 @@ Independent Rust checks give27.097 Cycle versus19.564 Ultimate per17-packet chai
 
 Ordinary Skill activation also executes its independent Cycle fill under `blackbird.skill_cycle_fill_v1`: once after successful admission and before damage, fill the integer pool to100 even on miss, grant only its missing whole amount, preserve exact carry and prior overflow, and ignore packet Cycle gain efficiency. This does not grant Ultimate Energy. Its four connected2.6Cycle packets still accrue into the full pool's overflow. Independent checks retain1.161 from Normal, fill99, then two Skills10.4 each:100 current,20 overflow and.961 carry. Failed cooldown admission after a100Cycle switch spend leaves the pool empty. Native aggregation/replay of [the grouped two-cycle fixture](../../../../examples/blackbird-primary-groups.nte) retains100 current,47 overflow and.994 carry. Ordinary Skill's Malice grant and bird rearm remain required work; this fill does not certify those systems.
 
-## Accepted bounded product models (October 17, 2026)
+## Modeled input and recipient policies
 
-Following client asset extraction and bounded modeling:
 - **Action timing profiles (`blackbird.skill_animation_profile_v1`, `blackbird.burst_animation_profile_v1`):** Action timing uses asset notify coordinates. For Skill (`Blackbird_Skill`), 4 direct hits land at 0.068s, 0.416s, 0.717s, and 0.902s (`Event.Montage.Player.Skill.1`); cancel windows activate at 0.289s (`BreakSkill_Jump`), 1.333s (`BreakSkill_AnySkill`), and 1.526s (`BreakSkill_Move`). For Burst (`Blackbird_Evolve_UltraSkill`), initial hit lands at 3.167s (`UltraSkill.3`) followed by 9 direct hits at 3.218s, 3.458s, 3.707s, 4.149s, 4.251s, 4.350s, 4.450s, 4.550s, and 4.650s (`UltraSkill.1`); cancel windows activate at 5.044s (`BreakSkill_Jump`, `BreakSkill_Skill`, `BreakSkill_Move`) and 5.118s (`BreakSkill_AnySkill`).
 - **Multi-target delivery (`blackbird.aoe_all_in_range_dummy_v1`):** Under the all-in-range dummy contract, declared scenario dummies receive the full packet train for Skill (4x `GE_Player_BlackBird_Skill_Damage`) and Burst (9x `GE_Player_BlackBird_UltraSkill_Damage`) across all living dummies in ascending target_index order at the primary impact time.
 
@@ -391,7 +366,6 @@ This slice checks a zero-energy A0 rotation using the existing adapter policy; i
 - Model and checks: [`reviews/q10-game-action-binding/blackbird-action-binding-model.json`](../../../../reviews/q10-game-action-binding/blackbird-action-binding-model.json).
 - Owner supplements: [owning Rust checks](../../../../crates/content/src/simulation/tests/blackbird_actions.rs), [`blackbird-normal-chain.json`](../../../../reviews/q10-game-action-binding/blackbird-normal-chain.json), [`blackbird-skill-burst-packets.json`](../../../../reviews/q10-game-action-binding/blackbird-skill-burst-packets.json).
 - Frozen inputs: `data/extracted/guide_blackbird.json`, `data/extracted/neverness_blackbird.json`, [consumed typed damage rows](../../../../crates/data/src/native_damage/blackbird.rs) (original `DT_SkillDamageData` export is cache-only), `1042AwakenEffect` (cache-only awakening source), [`blackbird/parameters.rs`](../../../../crates/content/src/characters/blackbird/parameters.rs) (consumed typed parameters; original `DT_BlackBirdEffectFigure` evidence is cache-only).
-- The owner verifier checks only the scenarios named in the model; a passing check does not promote unresolved rules to facts.
 
 ## Executable transformed secondary actions and control events
 
@@ -427,8 +401,11 @@ Skill. The canonical Normal command carries `hold_inputs[index]` with
 `duration_us >= 200000` and `moving=false`; direct branch packet inputs reject.
 The authored command must reach the previous montage's earliest cancel gate.
 It replaces that montage immediately, pays the full hold interval on the real
-axis, and starts branch progress after release. This release policy is inferred;
-the native evolved hold threshold remains unknown. Primary damage uses invested
+axis, and starts branch progress after release. This release policy is inferred.
+The evolved Skill's `BP_JumpSection` specifically requests Branch2 with
+`HoldTime=0.3`, a 0.01s trigger delay and a live evolved-Normal pressed predicate.
+Its native press-to-transition arbitration is unresolved, as are the thresholds
+and earliest recognized presses of the other evolved held routes. Primary damage uses invested
 Normal talent, full AoE and source packet multiplicities, with exact Malice gains
 or spends. Captured extras survive replacement.
 
@@ -436,9 +413,8 @@ or spends. Captured extras survive replacement.
 owner's hit-pause tracker, admitting the earlier of that gate and full recovery.
 An admitted cancel removes pending montage-bound requests. Melee5's six-hit actor
 continues once its spawn coordinate has elapsed, including when its first hit
-applies zero HP. Field exit follows the same ownership policy. Dodge uses the
-selected front profile, paying stamina and preserving its separate Jump/Skill
-gates; an ordinary dodge supplies no riposte authorization.
+applies zero HP. Field exit follows the same ownership policy. Dodge selects the
+profile for the direction and critical outcome of the admitted input.
 
 Typed request `parry_events` (`At` or `AfterAction`) declare successful owner parries under
 `blackbird.explicit_parry_v1`. A living active Blackbird gains20 Malice outside
@@ -470,7 +446,7 @@ The earlier packet, primary-form, bird, Stain and Nova sections retain their
 separate source rationale and independent checks. Historical source-certainty
 gaps below do not mark these executable product models unsupported.
 
-## Full-kit source investigation (October 17–18, 2026)
+## Additional client source bindings
 
 Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/blackbird). Specific current-page comparisons are identified in the findings below.
 
@@ -512,7 +488,7 @@ Source descriptions and selected IDs: `1042AwakenEffect#/rows/1042/AwakenEffectS
 - **Resonance 3:** The modification list grants +1 to `GA_BlackBird_Melee`, `GA_BlackBird_Skill` and `GA_BlackBird_UltraSkill`, plus `Buff_BlackBird042_Level3_extra`. Its description additionally specifies Requies Animarum DMG Ratio +100%, Flammae in Unum +50%, and 20 Malice after Requies Animarum. Effective evolved-action level sharing remains a native binding question.
 - **Resonance 6:** +30% entire team Crit DMG while Blackbird is on the team; the `1042AwakenEffect` description does not require being on field.
 
-### Evolved-Skill healing basis and native resource boundary, October 18
+### Evolved-Skill healing basis and native resource boundary
 
 The expansion's warning-free `Calc_BlackBird_Evolve_Skill_Treat:CustomCalculateBaseMagnitude` (`#/2`, statements 122..522) evaluates `DT_BlackBirdEffectFigure:Buff_BlackBird042_Evolve_Skill_Treat_Level2` at coordinate zero, requires **owner player `Buff_BlackBird042_Level2`**, and multiplies the row's **4.0** by that owner's **GetAtkBase**. It does not use final GetAtk, target MaxHP or the extra-damage coefficient. With base ATK 1000 and final ATK 1500 its successful magnitude is **4000**, not 6000. Native caller, recipient, healing modifiers/clamp and timing remain separate; unsupported failure paths are not successful zero heals.
 
@@ -524,11 +500,11 @@ Saved description source: `guide_blackbird.json`, `skills[4..5]` (the saved extr
 
 Thrushsong describes Stain base bonus 30% for 20s, and a Nova-end extra packet equal to 20% of damage accumulated during Nova, excluding the triggering Support and Nova itself, capped at 1000 times base ATK. It also describes one nonrecursive Nova reapplication and no further buff/debuff scaling of that extra packet. Ever Onward describes 20 Malice on Judgment Upon Me. These are the stated eligibility/cap rules; the linked native pending-damage accumulator, exclusions, delivered reapplication and Malice ledger remain separate unresolved consumers.
 
-### Ordinary A2 and resonance coefficient consumers recovered, October 18
+### Ordinary A2 and resonance coefficient consumers
 
 Initial `GE_Player_BlackBird_Skill_Damage#/2/Properties/CustomApplicationModifierInfos` binds **CoefModify** to `Calc_BlackBird_Level2_SkillCofeAdd`; ordinary `GE_Player_BlackBird_UltraSkill_Damage#/2` binds the same stat to `Calc_BlackBird_Level3Extra_UltraSkillCofeAdd`, both multiplier 1. Their warning-free functions (`#/2`) cast OwnerActor to player, require **Buff_BlackBird042_Level2** or **Buff_BlackBird042_Level3_extra**, respectively, and return the matching coordinate-zero row (**1.0** for both), explicit zero without the marker. The latter is resonance, not individual A3. This locates the selected ordinary coefficient-modification inputs; the native CoefModify composition remains distinct from an additive general damage bonus or a direct +1 ATK coefficient. Existing evolved Malice helpers are already covered by the linked subsystem and were not replaced by these ordinary consumers.
 
-### Evolved coefficients, DEF and mode-dependent duration recovered, October 18
+### Evolved coefficients, DEF and mode-dependent duration
 
 Expansion `GE_Player_BlackBird_Evolve_Skill_Damage#/2` binds **CoefModify** to `Calc_BlackBird_Level1_SkillEvolveCofe`, returning **1.5** with owner `Buff_BlackBird042_Level1`; evolved UltraSkill's `/2` binds it to `Calc_BlackBird_Level3Extra_UltraSkillEvolveCofeAdd`, returning **0.5** with `Buff_BlackBird042_Level3_extra`. Both helpers (`#/2`, warning-free) explicitly return zero without their selected marker. Ordinary A2/ordinary resonance inputs above remain distinct.
 
@@ -536,7 +512,7 @@ Expansion `GE_Player_BlackBird_Evolve_Skill_Damage#/2` binds **CoefModify** to `
 
 The main Transform carrier and its UI carrier use `Calc_BlackBird_Transform`; the separate Transform_UltraSkill carrier uses `Calc_BlackBird_Transform_UltraSkill`. Both warning-free `#/2` helpers read base **16** from `Buff_BlackBird042_UltraSkill_Transform` at coordinate 0. **IsHybridMode(OwnerActor)** selects 16 in both. The other branch adds **5.5** for main/UI (**21.5**) but **10** for the separate UltraSkill carrier (**26**). This locates three configured durations and their mode branch; UI duration is not interchangeable with every transformation timer. Native mode selection, state exit, Malice settlement and actual clocks remain open.
 
-### Skill reset and Burst transformation callback recovered, October 18
+### Skill reset and Burst transformation callback
 
 Initial warning-free **GA_BlackBird_Skill:K2_ActivateAbility** (`#/3` → `/2`, 10..281) obtains the owning player's active BlackbirdLogicObj, requests **ClearAssistPotentialCount()**, then calls the montage parent. Failed player/logic casts return without the reached parent call. This is a caller for the assist-potential counter, not evidence that every Skill clears all Malice. The named native method owns its ledger semantics.
 
@@ -544,10 +520,10 @@ Ordinary **GA_BlackBird_UltraSkill** (`#/2..4`; ) obtains/caches that logic obje
 
 After the successful callback reaches the parent, **Buff_BlackBird042_Level3_extra** gates coordinate-zero row **Buff_BlackBird042_Level3_Extra_Add=20** and request **AddOrRemovePotential(20,true)**. This matches the separately selected resonance_3 description's 20 Malice, not individual A3's 50% consuming-attack coefficient. Native grant/cap and current transform-state interaction remain with the method; this source does not move the grant to initial activation before the mesh callback.
 
-### GSkill flight admission is separate from combat transformation, October 18
+### GSkill flight admission is separate from combat transformation
 
 Initial warning-free **GA_BlackBird_GSkill:K2_CanActivateAbility** (`#/3`) uses ActorInfo.OwnerActor and on its valid player path requires **NOT GetPlayerFightState()**, absence of **State.Property.CantTransformFly**, and movement-mode predicate **mode==3 OR (mode==6 AND valid custom-submode==20)**. A failed gameplay-tag interface cast treats the forbidden-tag test as false; a failed player cast leaves the separate unassigned-return path. These are the reached predicate inputs, not a recovered implementation of fight-state classification or a combat Burst/form entry. Its activation/end graph requests LongEvade_SpeedUP addition/removal and interaction-UI tags; those movement/visual helpers do not establish Malice spending or combat damage. Native stamina/admission and live transition timing remain open. 
-### Damage-trigger caller joins recovered, October 18
+### Damage-trigger caller joins
 
 The [shared actor-table investigation](../../shared/action-timing.md#damage-trigger-actor-configuration-recovered-october-18) joins the saved ability/projectile subobject to its **DamageTriggerActorDataTable** row and its actual effect container. Below, tuple order is **(DelaySpawnTime, DelayTriggerTime, Period, duration, MaxTriggerCount, TriggerOnSpawn)**. These are serialized scheduler inputs, not measured hit times/counts. source ordinals below refer to the saved original bundle objects. Control/support effects are discussed separately from the damage projection.
 
@@ -558,7 +534,7 @@ The [shared actor-table investigation](../../shared/action-timing.md#damage-trig
 
 Evolved Melee.5 binds period 0.12, lifetime 1 and cap 6 to a container containing both Evolve_Melee5_Extra and Evolve_Melee5_Damage, plus control. Preserve the two effect classes and their native conditions; do not infer twelve hits from six triggers or an additional spawn hit. Ordinary Branch.1 separately carries its SpeedCut debuff.
 
-### Evolved Skill permission, consumption event and entry selector recovered, October 18
+### Evolved Skill permission, consumption event and entry selector
 
 Warning-free **GA_BlackBird_Evolve_Skill:K2_CanActivateAbility#/2** checks avatar player's ASC for **Buff_BlackBird042_Evolve_Melee5_Skill**, returning that predicate with empty RelevantTags on a successful cast. The permission carrier (`#/2`) is HasDuration **30**, source-cap1. Its actual producers are **Evolve_Melee#/4/EffectContainerMap/5**, **Melee.5_1 → UseOwner**, and **Buff_BlackBird042_UltraSkill_Transform#/2**, **PARRY_ATTACK → add**; the transform carrier's FINISH removes it. Thus completing the reached Normal event or a delivered parry callback requests permission; this is not an unconditional free evolved Skill.
 
@@ -566,7 +542,7 @@ The evolved Skill's **#/3/EffectContainerMap** requests separate Extra_Damage/di
 
 **GA_BlackBird_Appear:K2_GetTransformMontageSectionName#/1** queries the owning player's active **BlackbirdLogicObj.IsTransforming()**. True appends **_tran** to the supplied SectionName; false or failed player/logic casts returns the unchanged name. The separate ordinary **GA_BlackBird_Evade:K2_TriggerJumpSection#/5 → /2** first returns early while its avatar ASC has **Buff_BlackBird042_UltraSkill_Transform**. Otherwise its valid-player path requests **LongEvade_SpeedUP**, then long-evade section handling; exact LongFrontEvadeEndHasMoveInput starts sprint and ends, exact LongFrontEvadeEnd stops movement and ends. Its activation's CantTransformFly path only displays a HUD message. **Evolve_Evade** instead only forwards activation/end to the relevant parents in its reached overrides. These distinguish actual form/section routes without recovering the native Malice ledger or input arbitration. All cited assets are warning-free. Sources: `additional-evade-and-pan-functions.txt`, `additional-form-and-appear-config.txt`, `additional-form-marker-effects.txt`, `additional-form-and-appear-callers.txt` and `additional-appear-marker-callers.txt`.
 
-### Burst buff alternatives and held-input requirement recovered, October 18
+### Burst buff alternatives and held-input requirement
 
 Warning-free **GA_BlackBird_UltraSkill#/5/EffectContainerMap/2**, **UltraSkill.3 → UseOwner**, requests ordinary **Evolve_UltraSkill_AtkUP**, **AtkUP_Level4**, **Level6_DamUP**, the CD carrier and **DamUP_Level4**. Ordinary ATK's actual condition **Con_BlackBird1042_Level4_1:CanApplyGameplayEffectContent#/2** requires **SourceActor player lacks both Level4 and AtkUP_Level4**; it is not a positive A4 test. The Level4 ATK and damage carriers instead require **SourceActor player has Level4**. Ordinary ATK is additive **AtkUp 0.2 for configured 15**; A4 ATK is **AtkUp 0.2 for configured 25**, and its BEGIN removes all ordinary ATK stacks. A4 damage separately gives additive **DamageUpGeneralBase 0.12 for configured 25**. All three aggregate by target, cap 1, and serialize an GlobalGameplayEffectComponent with CheckSourceDeath=false. Their source/recipient conditions, global component and removal request support alternative ordinary/A4 ATK carriers, not an unconditional combined 40% ATK bonus; actual global recipients, clock and native grant order remain open. Values: `DT_BlackBirdEffectFigure` matching AtkUP/Time and DamUP_Level4 rows.
 
@@ -574,13 +550,13 @@ Other warning-free **Con_BlackBird1042_*#/2** predicates preserve distinct actor
 
 **NeedPressRequirement_BlackBird:CanApplyEffect#/1** gets the mesh owner's ASC, obtains its primary **GA_BlackBird_Evolve_Melee** instance, and returns **IsInputPressed()**. A failed owner-to-player cast explicitly returns true; there is no separate valid-ability-instance branch. Its actual caller is **Blackbird_Evolve_Skill#/20**, a BP_JumpSection application requirement; particle-notify read errors are scoped to other exports. This is a held evolved-Normal input query during a Skill montage, not a measured hold duration or unconditional input consumption. Sources: `blackbird-coefficient-condition-callers.txt`, `blackbird-selected-conditional-carriers.txt`, `blackbird-a4-carrier.txt`, `jiuyuan-and-blackbird-requirement-callers.txt` and `tenth-selected-carrier-callers.txt`.
 
-### Transform-cue exit and Branch source-context paths recovered, October 18
+### Transform-cue exit and Branch source-context paths
 
 Newly read **GC_BlackBird_UltraSkill_Transform:OnRemoveEvent#/3 → ExecuteUbergraph#/1** uses MyTarget player; on its **IsAuthorityRole + active BlackbirdLogicObj** path it requests **RestoreTransform only if NOT IsPendingTransformMeshSwap()**. Separate branches restore weapon visibility/movement settings and remove all Transform_UI, without reusing that authority predicate. OnWhileActiveEvent#/4 instead removes all **Evolve_UltraSkill2_CD** and requests Transform_UI unless IsCloneScene(player state). These are concrete form cleanup/UI requests, not newly recovered Malice spending, restoration completion or one common timer for all form carriers. The main Transform carrier's warning-free #/2 names GameplayCue.Display.BlackBird.UltraSkillTransform; the subsequent HaloBuffActor recovery rereads that cue without its initial tail warning and confirms the matching configured class tag. Source:  and `cue-blackbird-haniel-tag-callers.txt`.
 
-The matching **GC_BlackBird_Branch_SpeedCut:OnWhileActiveEvent#/2 → ExecuteUbergraph#/1** casts MyTarget to AICharacter, reads **EffectCauser from its instance Parameters variable**, casts that causer to player and requests **Branch_SpeedCut1 on the AI attributed to that player**. OnWhile stores the incoming arguments in **K2Node_Event_Parameters**, but the reached BreakGameplayCueParameters reads **Parameters**, not that event local; its recovered derived CDO #/3 has an empty EffectContext/default parameters. No explicit assignment from the incoming parameters to that instance variable appears in the function. Preserve this distinction and native initialization dependency instead of silently using SourceObject or InstigatorActor. **Buff_BlackBird042_Branch_SpeedCut#/2** supplies the BranchSpeedCut cue tag; the repaired cue now confirms that same tag without the initial inherited-tail warning. Source: `cue-blackbird-branch-functions.txt`, with the later `roster-cue-halo-extraction.json`. Bird count/Malice and OnCoopMechanismCleared cleanup are owned by [the updated subsystem](malice-and-coordinated-damage.md#bird-count-malice-requests-and-coordination-cleanup-recovered-october-18).
+The matching **GC_BlackBird_Branch_SpeedCut:OnWhileActiveEvent#/2 → ExecuteUbergraph#/1** casts MyTarget to AICharacter, reads **EffectCauser from its instance Parameters variable**, casts that causer to player and requests **Branch_SpeedCut1 on the AI attributed to that player**. OnWhile stores the incoming arguments in **K2Node_Event_Parameters**, but the reached BreakGameplayCueParameters reads **Parameters**, not that event local; its recovered derived CDO #/3 has an empty EffectContext/default parameters. No explicit assignment from the incoming parameters to that instance variable appears in the function. Preserve this distinction and native initialization dependency instead of silently using SourceObject or InstigatorActor. **Buff_BlackBird042_Branch_SpeedCut#/2** supplies the BranchSpeedCut cue tag; the repaired cue now confirms that same tag without the initial inherited-tail warning. Source: `cue-blackbird-branch-functions.txt`, with the later `roster-cue-halo-extraction.json`. Bird count/Malice and OnCoopMechanismCleared cleanup are owned by [the updated subsystem](malice-and-coordinated-damage.md#bird-count-malice-requests-and-coordination-cleanup).
 
-### Separate transformation-transition cue checked, October 18
+### Separate transformation-transition cue
 
 The repaired **Buff_BlackBird042_UltraSkill_Transform_test#/1 → GameplayCue.Display.BlackBird.UltraTransformtest → GC_BlackBird_UltraSkill_Transform_test** join is present despite its test suffix. The carrier has HasDuration 10000, target cap1; that number is not a proved natural form duration. OnWhile **#/4 → graph#/2:254** requires MyTarget player and IsAuthorityRole, then binds **OnBuildCharacterMeshFinish → Transform** and **OnActivateAbilityEvent → activeability**. It does not directly call Transform at entry. The mesh-finish callback obtains that event player's BlackbirdLogicObj, returns while IsTransforming, otherwise requests **Transform(player_042_Blackbird_evolve_skin)** and **Delay 0.1(true)** before pausing **ordinary Transform**, requesting **Transform_UltraSkill**, then pausing the latter; both timer-pause calls pass **true, selector 2**. The [latent-delay parameter metadata](../../shared/action-timing.md#release-task-and-latent-delay-declarations) identifies the preceding delay as **Duration=0.1, AcceptTimeDilation=true**, not a proven fixed real-time transition wait.
 
@@ -588,33 +564,13 @@ The first delivered activation callback resolves the ability's **ActorInfo.Owner
 
 ## Unknown execution policies
 
-Historical native-certainty notes only. Implementation decisions for these questions are finalized in the selected handoff above; they do not reopen collection or block this owner's8/8 model readiness.
+- Native buffer arbitration, alternate entries, the earliest unbound direct swaps and two-stage Evolved Skill → Tidings remain unresolved. The modeled form and input windows are listed above.
+- Nova reads `GetPendingSettleDamageValue`. Native writer eligibility, exclusions, cap rounding and refresh/settlement ordering remain unresolved. Stain composition and duration use the stated model. [Reaction source parameters](#recovered-stain-and-nova-extension-parameters)
+- ChargeAdd rows supply raw values. Eligibility and delivery-time distribution are modeled. Native bird target selection and Malice dispatch remain bounded. [Bird and Malice limits](malice-and-coordinated-damage.md#unknown-execution-policies)
 
-- **Real timing/admission:** Montage notify coordinates for Skill (`Blackbird_Skill`) and Burst (`Blackbird_Evolve_UltraSkill`) provide serialized markers. Real-time conversion, hitstop, and cancel windows remain subject to the shared 3-method timing barrier.
-- **Evolve & Malice transition ordering:** Cycle-gauge dispatch, Malice consumption rates, and bird summon recipient selection remain open (see [Malice and coordinated damage](malice-and-coordinated-damage.md)).
-- **Nova accumulation & cap settlement:** Calculation graph `Cau_Reaction4_1042` calls `GetPendingSettleDamageValue`; native accumulation filter and cap evaluation details remain an open native consumer question.
-- **Spatial geometry & targeting:** Skill AoE and multi-target Burst delivery use the all-in-range dummy contract; native geometry is outside product scope.
-
-Earlier unresolved policies retained pending an evidenced answer (the new source inventory does not close them):
-
-- Normal chain timing/reset and Evolve/Malice transition ordering remain unknown; see the linked Malice card for cycle-gauge dispatch, captured Malice, extra-GE calls, and bird recipient-cap/selection/distribution questions.
-- The [reaction-extension source owner](#recovered-stain-and-nova-extension-parameters) now binds both serialized entries, the extra GE and its HitActor pending-settlement getter. Resolve native Stain composition/duration and Nova accumulation filters, writer/read capture, exclusions, cap/rounding, end timing, reapplication guard and packet eligibility. The helper only returns the native pending value; adding another ratio operation requires its own evidence, including what that value contains. Source values are available after the skipped-struct repair.
-- Ordinary-hit energy callers remain a tested hypothesis; frozen ChargeAdd rows establish constants only.
-
-## Responsibility cards
+## Related mechanics
 
 - [malice-and-coordinated-damage](malice-and-coordinated-damage.md#unknown-execution-policies) contains the findings and questions for that distinct subsystem.
-
-## Prior findings
-
-- [`reviews/q10-game-action-binding/blackbird-action-binding-model.json`](../../../../reviews/q10-game-action-binding/blackbird-action-binding-model.json) records the current modeled boundary and pending findings.
-- Related owner investigations: [owning Rust checks](../../../../crates/content/src/simulation/tests/blackbird_actions.rs), [`blackbird-normal-chain.json`](../../../../reviews/q10-game-action-binding/blackbird-normal-chain.json), [`blackbird-skill-burst-packets.json`](../../../../reviews/q10-game-action-binding/blackbird-skill-burst-packets.json).
-
-## Research history
-
-- Blackbird8/8 selected handoff complete. Next campaign owner: **Chaos, first open packets block**. Reuse its existing dossiers before acquisitions.
-- Blackbird methods already exhausted: original/supplement client GAs/notifies/bytecode, reaction-extension decode, public guide/frozen numbers and prior video leads. No more native-writer/mesh polishing during collection; the explicit checked models above are ready for later implementation.
-
 
 Source `dash[parry=true]` pays the existing Dodge cost and dispatches the explicit
 parry after that actual input, including after an implicit switch. The flag is
@@ -626,4 +582,18 @@ internal execution error. Defensive cast validation still guards the invariant.
 
 ## Relative combat timer binding
 
-`Blackbird_Evolve_UltraSkill` Common.EndAbilitySkill at 5.021767 montage seconds. This evidence binds only the evolved Ultimate route. The ordinary transformation Ultimate consumes its actual owner action-completion fallback (native profile base recovery5.118154 seconds plus connected local hitlag), rather than borrowing the evolved montage marker. Retrieved serialized notify; selecting it as the global timer release is a model assumption. The consumed typed binding is `CINEMATIC_RELEASE` in this owner's Rust module. Successful commitment opens a generation-owned cinematic pause; rejection opens none. Cancellation or defeat clips the executed interval. This ends the cinematic pause independently of continuing buffs, fields or summons. Global timer composition and the source/assumption boundary are defined in [shared clocks](../../shared/clocks-and-action-timing.md).
+The October ability exports bind `GA_BlackBird_UltraSkill` to the Default section
+of `Blackbird_Evolve_UltraSkill`, with `Common.EndAbilitySkill` at 5.021767
+montage seconds. The replacement finisher `GA_BlackBird_Evolve_UltraSkill` binds
+the Default section of `Blackbird_UltraSkill` on the ordinary player mesh,
+with `Common.EndAbilitySkill` at 4.050000. These markers supply the modeled
+cinematic releases. The ability defaults start a switch restriction in both
+routes and their `BP_CantChangePlayerNS` windows end at 5.033333 and 4.066667
+respectively. The simulator admits a direct switch at the later of the scene
+release and the projected switch window, subject to the shared switch cooldown.
+All primary Burst packets precede this window. A connected transformation
+projects nine 46900 µs pauses, giving the cinematic release at 5443867 µs,
+direct switch at 5455433 µs and ordinary control completion at 5540254 µs.
+The finisher has no selected contact pause. Commitment owns the cinematic by
+cast generation, and defeat or cancellation clips the executed interval.
+Continuing effects keep their own clocks. See [shared clocks](../../shared/clocks-and-action-timing.md).

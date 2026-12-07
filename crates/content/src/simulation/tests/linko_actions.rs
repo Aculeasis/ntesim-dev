@@ -280,23 +280,15 @@ linko plunge[airtime=500ms,height_bonus%=1/2];
 linko dash[critical=true];
 linko attack;
 "#;
-    let result = crate::simulation::PreparedSourceScenario::new(
-        source,
-        Default::default(),
-        &Default::default(),
-    )
-    .unwrap()
-    .run(42)
-    .unwrap();
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?} {:?}",
-        result.diagnostic,
-        result.report.halt_diagnostic
-    );
+    let result = run_source(source);
     let hits = &result.report.hit_receipts;
     assert_eq!(hits.len(), 7);
     assert_eq!(hits[1].damage_effect_id, "GE_Player_Radio072_Branch_Damage");
+    // Branch Jump can start after contact and before the delayed caster pause.
+    assert_eq!(
+        result.request.actions[2].timestamp_us(),
+        result.request.actions[1].timestamp_us() + 300_000 + 398_500
+    );
     assert_eq!(
         hits[2].damage_effect_id,
         "GE_Player_Radio072_AirAttack_Damage"
@@ -318,4 +310,115 @@ linko attack;
         "GE_Player_Radio072_PerfectEvadeAttack_1_Damage"
     );
     super::assert_native_replay(&result);
+
+    let cancelled = run_source(&format!("{source} linko jump;"));
+    let scheduled = &cancelled.request.actions;
+    assert_eq!(scheduled[6].timestamp_us(), scheduled[5].timestamp_us());
+    assert_eq!(cancelled.report.hit_receipts.len(), 3);
+    super::assert_native_replay(&cancelled);
+}
+
+fn run_source(source: &str) -> crate::simulation::SourceScenarioReport {
+    let result = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?} {:?}",
+        result.diagnostic,
+        result.report.halt_diagnostic
+    );
+    result
+}
+
+#[test]
+fn linko_source_normal_four_separates_combo_recovery_and_jump() {
+    let opening = "options duration=8 crit=fixed;
+        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active linko;
+        linko attack:4;";
+    let combo = run_source(&format!("{opening} linko attack;"));
+    let combo_offset =
+        combo.request.actions[4].timestamp_us() - combo.request.actions[3].timestamp_us();
+    assert_eq!(combo_offset, 1_580_369 + 69_300);
+    assert_eq!(combo.report.hit_receipts.len(), 13);
+    super::assert_native_replay(&combo);
+
+    let jump = run_source(&format!("{opening} linko jump;"));
+    let jump_offset =
+        jump.request.actions[4].timestamp_us() - jump.request.actions[3].timestamp_us();
+    assert_eq!(jump_offset, 135_418);
+    assert_eq!(jump.report.hit_receipts.len(), 4);
+    super::assert_native_replay(&jump);
+}
+
+#[test]
+fn linko_source_barrage_jump_keeps_only_the_released_rocket() {
+    let result = run_source(
+        "options duration=4 crit=fixed;
+        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active linko;
+        linko skill[sync=\"xiaozhen\"]; linko jump;
+        if .linko.skill.ready {let fail=1/0;}",
+    );
+    assert_eq!(result.request.actions[1].timestamp_us(), 178_339);
+    assert_eq!(result.report.hit_receipts.len(), 1);
+    assert_eq!(result.report.hit_receipts[0].damage_effect_id, ROCKET);
+    assert_eq!(result.report.hit_receipts[0].time_us, 130_542);
+    super::assert_native_replay(&result);
+
+    let completed = run_source(
+        "options duration=4 crit=fixed;
+        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active linko;
+        linko skill[sync=\"xiaozhen\"]; wait(0); linko jump;",
+    );
+    assert_eq!(
+        completed.request.actions[1].timestamp_us(),
+        783_425 + 1_884_081 + 148_500
+    );
+    assert_eq!(completed.report.hit_receipts.len(), 8);
+    super::assert_native_replay(&completed);
+}
+
+#[test]
+fn linko_source_switch_uses_qte_and_burst_release_gates() {
+    let qte = "options duration=5 crit=fixed;
+        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active sakiri; linko swap;";
+    for (input, gate) in [("sakiri swap", 1_015_911), ("linko attack", 1_044_023)] {
+        let result = run_source(&format!("{qte} {input};"));
+        assert_eq!(result.request.actions[1].timestamp_us(), gate + 120_000);
+        assert!(result.report.hit_receipts.iter().any(|hit| {
+            hit.damage_effect_id == "GE_Player_Radio072_QTE_Damage" && hit.time_us == 817_401
+        }));
+        super::assert_native_replay(&result);
+    }
+
+    let burst = run_source(
+        "options duration=8 crit=fixed;
+        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=100;
+        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active linko;
+        linko burst[sync=\"sakiri\"]; sakiri swap;",
+    );
+    let final_start = 2_800_000 + 1_002_216;
+    assert_eq!(
+        burst.request.actions[1].timestamp_us(),
+        final_start + 2_566_559 + 280_000
+    );
+    let finisher_hits = burst
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.damage_effect_id == FINISH && hit.time_us == final_start + 2_354_017);
+    assert_eq!(finisher_hits.count(), 2);
+    super::assert_native_replay(&burst);
 }

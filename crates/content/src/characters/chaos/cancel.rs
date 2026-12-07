@@ -25,8 +25,11 @@ pub(crate) fn recovery(
         "dash" if super::secondary::accepted(request) => {
             (Family::Movement, super::secondary::MODEL)
         }
-        "GA_Chaos071_Skill" | "GA_Chaos071_UltraSkill" if super::secondary::accepted(request) => {
+        "GA_Chaos071_Skill" if super::secondary::accepted(request) => {
             (Family::Skill, super::secondary::MODEL)
+        }
+        "GA_Chaos071_UltraSkill" if super::secondary::accepted(request) => {
+            (Family::Burst, super::secondary::MODEL)
         }
         "GA_Chaos071_Melee"
             if super::secondary::accepted(request) && request.uses_source_timing() =>

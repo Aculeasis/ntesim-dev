@@ -117,6 +117,27 @@ pub(super) fn windows(kind: Kind) -> Windows {
     }
 }
 
+pub(super) fn ground_normal_continuation(kind: Kind) -> Option<u64> {
+    // Melee2's JumpSection requires Lacrimosa's MeleeModA on the owner.
+    match kind {
+        Kind::Normal(0) => Some(242_827),
+        Kind::Normal(2) => Some(633_521),
+        Kind::Normal(3) => Some(981_498),
+        _ => None,
+    }
+}
+
+pub(super) fn front_dodge_gate(critical: bool, input: &str) -> Option<u64> {
+    // Nanally_EvadeForward and Nanally_PerfectEvadeFront.
+    match (critical, input) {
+        (false, "GA_Nanally_Skill") => Some(0),
+        (false, "jump") => Some(99_015),
+        (true, "GA_Nanally_Skill") => Some(408_630),
+        (true, "jump") => Some(99_014),
+        _ => None,
+    }
+}
+
 pub(super) fn target_cap(kind: Kind) -> usize {
     match kind {
         Kind::Aim => 1,

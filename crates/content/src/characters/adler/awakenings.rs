@@ -21,4 +21,5 @@ pub(crate) struct State {
     pub(crate) skill_deadlines: std::collections::BTreeMap<usize, u64>,
     pub(crate) skill_bonus_by_command: std::collections::BTreeMap<usize, u32>,
     pub(crate) riposte_ready: bool,
+    pub(super) riposte_pause_pending: Option<usize>,
 }

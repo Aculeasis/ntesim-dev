@@ -796,6 +796,7 @@ pub(crate) fn interrupt(
                 generation: command as u64,
             });
         ctx.state.actors[owner].locked_until_us = now;
+        super::timing::clear_followups(&mut ctx.state.actors[owner])?;
         ctx.state.actors[owner]
             .character
             .hotori_mut()?
@@ -809,6 +810,7 @@ pub(crate) fn interrupt(
                 generation: command as u64,
             });
         ctx.state.actors[owner].locked_until_us = now;
+        super::timing::clear_followups(&mut ctx.state.actors[owner])?;
     }
     Ok(crate::simulation::GameActorInterruptReceipt {
         time_us: now,

@@ -1,8 +1,6 @@
 # Edgar
 
-The October `Edgar_Melee_001..004` emit candidate Normal continuations at 266652, 550000, 783025 and 816837 µs before local hit pause. Each notify also specifies a 0.01 s trigger delay. The combined frame and trigger-delay rule remains unverified, so the existing exact completion boundary remains the chain gate. Adjacent supported inputs use the finite clock's existing Skill, Jump and critical-dodge gates. The same follow-up operator preserves emitted Skill effects through the existing cancellation policy.
-
-Native character `1021`, Cosmos. This card describes the build-backed combat model (`edgar.full_kit_v1`). Inputs that select an older research model use the rules of their declared hypotheses.
+Edgar (`character:1021`) deals Cosmos damage. The build-backed combat model uses `edgar.full_kit_v1`.
 
 ## Damage, energy, Esper Cycle and Break
 
@@ -25,7 +23,9 @@ A full Normal chain yields 20.3 energy, 33.801 Cycle and 4.1 Break before modifi
 
 ## Action timing
 
-Coordinates are montage seconds at unit play rate. A connected packet adds owner-only action delay once. A queued Normal at recovery continues the chain. Earlier cancels drop unreleased events.
+Coordinates are montage seconds at unit play rate. A connected packet adds owner-only action delay once. A queued Normal at recovery continues the chain. Earlier cancels drop unreleased montage requests. Normal 3 has two separate effect requests, so a Jump between them preserves the first delivered hit and drops the second request.
+
+The October and installed Global PC exports bind `GA_Edgar_Melee` to `Edgar_Melee_001..005`. The first four `BP_JumpSection` starts plus `nFrame / 60` give candidate gates at 0.266652, 0.550000, 0.783025 and 0.816837 s, before local hit pause. Each also has a 0.01 s trigger delay. The simulator uses queued completion while their interaction is unresolved. Normal 5 restarts the chain. Ordinary Dodge and Riposte retain their separate queued transitions to `Melee1` and `Melee5`. The exact installed hotfix is unknown.
 
 | Action | Damage event | Any-ability gate | Jump gate | Connected action delay |
 | --- | --- | ---: | ---: | --- |
@@ -43,6 +43,12 @@ Coordinates are montage seconds at unit play rate. A connected packet adds owner
 - **Wild Current** enters Loop at .8 s for held inputs. Damage and healing repeat separately at .821980 s and .821711 s plus .6 s per loop, strictly before release. Forced release is at 4.9 s. A tap heals at .867115 s. Tap cooldown starts at .849585 s. A released channel starts cooldown .096741 s after release, and ordinary recovery ends .430891 s after release. Cooldown is 16 s plus 1.676 times elapsed Loop time, capped to 3 s of extra cooldown with A2. Interruption before a cooldown marker or Loop entry incurs 3 s. Interruption after Loop entry settles the base plus accrued extension from the interruption time. Time in the End montage adds no extension.
 - **Dodge** uses the shared stamina profile. Ordinary front/back dodge uses .382994/.382437 s for the any-ability gate, .082544/.164091 s for jump, and immediate Skill cancel. Immunity lasts .35 World seconds for an ordinary dodge and .8 for Critical Dodge. An authored paid Critical Dodge success restores 15 stamina, capped by the stamina pool. Its front/back any-ability gates are 1.004912/1.000811 s and the Skill gates are .328189/.428208 s. One Normal can branch to the follow-up from .033/.010 s through the queued recovery boundary. The follow-up can cancel into Skill immediately or chain into Normal 5 at ordinary recovery.
 - **Burst** spends 100 energy and starts its 20 s cooldown at admission. Its damage and field spawn share the 2.750956 s marker. Cancellation before spawn leaves the key pool intact.
+
+### Direct switch
+
+`Edgar_UltraSkill` starts with a switch restriction and uses `BP_CantChangePlayerNS` through 3.326474 s. Its cinematic releases at `Common.EndAbilitySkill` at 3.402224 s, after the general input gate. Ordinary inputs and a direct switch wait through the release in the full-kit model. An admitted force interruption ends the montage lock and cinematic. Any field already spawned keeps its owner and timers, and the paid Burst and cooldown remain committed.
+
+`GA_Edgar_QTE` inherits the start switch restriction from `GA_QTEBase`, and `Edgar_QTE` supplies a `BP_CantChangePlayerNS` end at 1.336149 s. The owner action clock projects that boundary through the .210 s connected pause. The explicit notify supplies a lower bound. The direct switch keeps the 1.393653 s completion fallback, projected on the same clock, while the inherited restriction's full release rule remains unresolved. Direct switches after grounded or entry Normal, landing, Dodge, Riposte, tap Skill and released held Skill also keep their individual completion fallbacks. For a held Skill, the Loop has no verified switch opening. The World switch cooldown and incoming Support qualification are checked separately.
 
 ## Healing, passives and upgrades
 

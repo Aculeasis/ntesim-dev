@@ -1,7 +1,5 @@
 # Baicang
 
-The current `Cang_Melee_003` and `Cang_Melee_004` export binds grounded continuation at 517241 and 968230 µs before local hit pause. The owner tracker projects only pauses already caused. The first two Normal JumpSections also carry `fDelayTriggerTime`; their interaction with the frame predicate remains unresolved. Those transitions and Normal5 restart keep existing completion. Held branches, Skill-family cancellation, entry jump and the Ultimate retain their existing producer and release rules.
-
 Native owner `character:1023`, Incantation. Values come from the installed client's `DT_SkillDamageData`, `DT_CangEffectFigure`, `1023AwakenEffect`, cost and cooldown tables, and the bound ability, montage and actor assets. [Consumed damage rows](../../../../crates/data/src/native_damage/cang.rs)
 
 ## Damage and gauges
@@ -61,6 +59,31 @@ Offsets are seconds of montage progress except where an actor or World-time dela
 - `attack[hold=0.2]` selects Formless after Normal 1/2 or Unrestrained after Normal 3. After an admitted dodge, movement intent selects the vertical route. The model adds the authored hold duration before release. Dodge costs 15 stamina, has a .9 s cooldown and grants .35 s immunity. A declared Critical Dodge arms one Riposte. `plunge` requires an authored landing delay and height bonus in [0, 1].
 - A hold branch selects Such Crime. A dodge selects Silenced Thought. The latest qualifying route wins and the derived choice expires two seconds after recovery or reset. All three Skill forms use a 14 s cooldown. Explicit Jump uses the selected action gate. An interruption drops unreleased deliveries. Before a Skill producer emits, interruption starts the 3 s cancel cooldown. Spawned attacks and committed costs survive.
 - Qualified Support spends 100 of the outgoing actor's Cycle. The Skia entry and ordinary Support share entry selection. A qualifying ordinary Support takes precedence over Skia's special attack. Lacrimosa's jump can accompany Support.
+
+### Follow-up inputs and direct switches
+
+The saved current `GA_Cang_*` exports bind the named montage sections. `Cang_Skill` uses the October 18 animation export because the current flat export holds a same-named texture. The separately saved `Cang_QTE` animation and the inherited `GA_QTEBase` configuration bind Support's switch limit. The current and transition-audit `Cang_UltralSkill` copies agree on the relevant markers. The current exports lack a build-number receipt.
+
+The following values are montage seconds before causal pause. The owner tracker projects pauses once they have a cause. Buffered input is modeled as an admitted press at the eligible gate. Native queue acceptance before that gate and callback order within a client frame remain unmeasured.
+
+| Outgoing section | Jump | Skill | Grounded Normal continuation |
+| --- | ---: | ---: | --- |
+| `Melee1` / `Melee2` | .223008 / .217669 | .349194 / .349490 | Completion fallback |
+| `Melee3` / `Melee4` | .188398 / .148623 | .417695 / completion | `Melee4` at .517241 / `Melee5` at .968230 |
+| `Melee5` | .381923 | Completion | Restart at completion |
+| `Branch1` / `Branch2` | Release + .436294 / .300989 | Completion | `Melee3` at release + .636202 / `Melee4` at release + .770505 |
+| `Skill` / `SkillA` / `SkillB` | .249464 / .247532 / .247532 | Completion and cooldown | Completion |
+| `FrontEvade` / `PerfectEvadeFront` | .082544 | 0 / .333141 | Completion |
+| `Atk` after Critical Dodge | 0 | 0 | Completion |
+| `AirAttackEnd` | Landing + .082917 | Completion | Completion |
+| `QTE` / `AppearAtk` for Skia entry | 1.356945 / .399466 | Completion | Completion |
+| `Default` Burst | 2.871112 | 2.871112 | Completion |
+
+Grounded continuation uses the reached `BP_JumpSection` and its frame predicate. The two hold branches can enter the listed next Normal only while that section window is open. The first two Normals and Riposte also serialize `fDelayTriggerTime`, whose interaction with the frame predicate remains unresolved. The grounded gates apply to taps. Held attack entry retains the current completion rule because the hold checks use independent native release predicates. The movement marker does not bind a Dodge input. Back Dodge and an exact transition from Critical Dodge into Riposte remain outside these earlier gates. The Fadia assist acts autonomously and grants no input lock. Lacrimosa's entry effect affects the authored plunge profile and supplies no independent action deadline.
+
+An early Normal4 Jump removes only its later unreleased melee hit requests. The first hit and its already-scheduled delay to hit pause survive. An immediate Skill or Jump out of Riposte preserves the admission-time Bless and removes the unreleased direct hit. Branch actors and Skill projectiles already emitted before their legal Jump continue with their own travel and owner. Forced interruption keeps its separate cooldown and producer policy.
+
+`GA_Cang_UltraSkill` ends its `Default` switch limit at 2.866837 s, between cinematic release and the 2.871112 s general input gate. `GA_Cang_QTE` inherits the QTE switch lock and releases it at 1.189169 s, or 1.399169 s with a connected hit. Shared switch cooldown, incoming Support eligibility and ability readiness apply separately. Domain and Word timers continue after the switch. Other direct switches use ordinary completion.
 
 ## Power Words and domain
 

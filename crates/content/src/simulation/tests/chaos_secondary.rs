@@ -43,6 +43,16 @@ fn dash(time: u64, critical: bool) -> GameActionCommand {
         critical_success: critical,
     }
 }
+fn burst(time: u64) -> GameActionCommand {
+    make_action(
+        time,
+        0,
+        "GA_Chaos071_UltraSkill",
+        "GE_Player_Chaos_UltraSkill1_Damage",
+        100,
+        0,
+    )
+}
 fn plunge(req: &mut GameScenarioRequest, time: u64, height: Ratio) {
     req.plunge_inputs.insert(
         req.actions.len(),
@@ -122,8 +132,10 @@ fn chaos_paid_front_dodge_and_two_ripostes_keep_real_time_single_permission_and_
 #[test]
 fn chaos_noncritical_dodge_and_consumed_or_replaced_permission_cannot_create_extra_riposte() {
     let mut req = request(false);
-    req.actions = vec![dash(0, false), normal(998_284)];
-    assert!(hits(&run(&req), RIPOSTE).is_empty());
+    req.actions = vec![dash(0, false), normal(351_263)];
+    let report = run(&req);
+    assert_eq!(report["execution_completed"], true);
+    assert!(hits(&report, RIPOSTE).is_empty());
     req.actions = vec![dash(0, true), normal(998_284), normal(1_661_491)];
     let report = run(&req);
     assert_eq!(
@@ -356,14 +368,17 @@ fn chaos_plunge_combo_uses_real_hold_during_flight_and_strict_landing_progress()
 
 #[test]
 fn chaos_front_dodge_and_normal_movement_cancels_use_reached_exact_gates() {
-    for (input, boundary) in [
-        (crate::simulation::PlayerInput::Jump, 82_544),
-        (crate::simulation::PlayerInput::Dash, 998_284),
+    use crate::simulation::PlayerInput::{Dash, Jump};
+    for (critical, input, boundary) in [
+        (false, Jump, 100_091),
+        (true, Jump, 82_544),
+        (false, Dash, 900_000), // The paid dash cooldown outlasts ordinary recovery.
+        (true, Dash, 998_284),
     ] {
         for time in [boundary - 1, boundary] {
             let mut req = request(false);
             req.actions = vec![
-                dash(0, false),
+                dash(0, critical),
                 GameActionCommand::PlayerInput {
                     timestamp_us: time,
                     actor_index: 0,
@@ -374,10 +389,12 @@ fn chaos_front_dodge_and_normal_movement_cancels_use_reached_exact_gates() {
             assert_eq!(run(&req)["execution_completed"], time == boundary);
         }
     }
-    for time in [333_715, 333_716] {
-        let mut req = request(false);
-        req.actions = vec![dash(0, true), skill(time)];
-        assert_eq!(run(&req)["execution_completed"], time == 333_716);
+    for (critical, boundary) in [(false, 351_263), (true, 333_716)] {
+        for time in [boundary - 1, boundary] {
+            let mut req = request(false);
+            req.actions = vec![dash(0, critical), skill(time)];
+            assert_eq!(run(&req)["execution_completed"], time == boundary);
+        }
     }
     for time in [493_254, 493_255] {
         let mut req = request(false);
@@ -385,6 +402,62 @@ fn chaos_front_dodge_and_normal_movement_cancels_use_reached_exact_gates() {
         let report = run(&req);
         assert_eq!(report["execution_completed"], time == 493_255);
         assert_eq!(report["hits_settled"], 3);
+    }
+}
+
+#[test]
+fn chaos_early_skill_windows_do_not_admit_burst_from_critical_dodge_or_riposte() {
+    for (previous, early, blocked_until, ready) in [
+        (vec![dash(0, true)], 333_716, 998_284, 998_284),
+        (
+            vec![dash(0, true), normal(998_284)],
+            998_384,
+            1_364_491,
+            1_661_491,
+        ),
+    ] {
+        let mut req = request(true);
+        req.actions = previous;
+        req.actions.push(burst(early));
+        assert_eq!(
+            run(&req)["rejected_action"]["reason"]["until_us"],
+            blocked_until
+        );
+        *req.actions.last_mut().unwrap() = burst(ready - 1);
+        let report = run(&req);
+        assert_eq!(report["rejected_action"]["reason"]["until_us"], ready);
+        assert_eq!(report["final_actor_states"][0]["energy"], 100);
+        *req.actions.last_mut().unwrap() = burst(ready);
+        assert_eq!(run(&req)["execution_completed"], true);
+    }
+}
+
+#[test]
+fn chaos_plunge_and_support_admit_jump_at_their_exact_any_skill_boundary() {
+    let mut airborne = request(false);
+    plunge(&mut airborne, 0, Ratio::zero());
+    for (mut req, boundary) in [
+        (airborne, 759_289),
+        (super::chaos_support::request(), 1_376_352),
+    ] {
+        let jump = crate::HypothesisId::ChaosJumpCancelV1;
+        req.model_assumptions
+            .insert(jump.into(), jump.description().into());
+        for time in [boundary - 1, boundary] {
+            req.actions.push(GameActionCommand::PlayerInput {
+                timestamp_us: time,
+                actor_index: 0,
+                input: crate::simulation::PlayerInput::Jump,
+                critical_success: false,
+            });
+            let report = run(&req);
+            assert_eq!(report["execution_completed"], time == boundary);
+            assert_eq!(report["hits_settled"], 3);
+            if time < boundary {
+                assert_eq!(report["rejected_action"]["reason"]["until_us"], boundary);
+            }
+            req.actions.pop();
+        }
     }
 }
 

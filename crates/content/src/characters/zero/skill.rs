@@ -44,12 +44,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.zero_mut()?;
-    state.normal_stage = crate::characters::normal::after_gap(
-        state.normal_stage,
-        state.normal_started_us,
-        ctx.time_us,
-    );
-    let stage = state.normal_stage;
+    let stage = super::timing::normal_stage(state, ctx.time_us);
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
     let packets: &[&str] = match stage {
@@ -78,6 +73,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             super::timing::NORMAL_RECOVERY
         };
         ctx.set_primary_timing(offsets[0], recovery)?;
+        super::timing::track_cast(ctx, Some(super::timing::Kind::Normal(stage)))?;
     }
     if stage != 0 {
         ctx.replace_native_primary_packet(packets[0])?;
@@ -106,6 +102,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if actor_config.character_id != "character:1046" {
         return Ok(());
     }
+    super::timing::replace_cast(ctx)?;
     if super::secondary::on_cast(ctx)? {
         return Ok(());
     }
@@ -136,6 +133,12 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.zero_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
+        let action = match ability_id {
+            "GA_Female046_UltraSkill" => Some(super::timing::Kind::Burst),
+            "GA_Female046_QTE" => Some(super::timing::Kind::Support),
+            _ => None,
+        };
+        super::timing::track_cast(ctx, action)?;
     }
 
     if ability_id == "GA_Female046_Skill" {

@@ -38,6 +38,7 @@ pub(super) struct Spawn {
 
 pub(super) struct Profile {
     pub(super) kind: Kind,
+    pub(super) lead_in_us: u64,
     pub(super) offsets: Vec<u64>,
     pub(super) spawn: Option<Spawn>,
     pub(super) recovery: u64,
@@ -146,6 +147,7 @@ fn profile(kind: Kind, offsets: Vec<u64>, recovery: u64, switch_lock: Option<u64
     let (jump, skill, movement) = gates(kind);
     Profile {
         kind,
+        lead_in_us: 0,
         offsets,
         spawn: matches!(kind, Kind::EvolvedNormal(4)).then_some(EVOLVE_SPAWN),
         recovery,
@@ -161,7 +163,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Profile>, Strin
     let packet = ctx
         .packet_metadata
         .map(|metadata| metadata.damage_effect_id.as_str());
-    if let Some((contact, recovery)) = secondary {
+    if let Some((lead_in_us, contact, recovery)) = secondary {
         let kind = match packet {
             Some(super::super::secondary::PLUNGE) => Kind::Plunge,
             Some(super::super::secondary::EVOLVE_PLUNGE) => Kind::EvolvedPlunge,
@@ -169,7 +171,9 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Profile>, Strin
             Some(super::super::secondary::EVOLVE_RIPOSTE) => Kind::EvolvedRiposte,
             _ => return Err("Blackbird secondary clock requires a native secondary packet".into()),
         };
-        return Ok(Some(profile(kind, vec![contact], recovery, None)));
+        let mut selected = profile(kind, vec![contact], recovery, None);
+        selected.lead_in_us = lead_in_us;
+        return Ok(Some(selected));
     }
     let (kind, offsets, recovery, switch_lock) =
         if packet == Some(super::super::branches::ROOSTCALL_PACKET) {
@@ -235,5 +239,14 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Profile>, Strin
         } else {
             return Ok(None);
         };
-    Ok(Some(profile(kind, offsets, recovery, switch_lock)))
+    let mut selected = profile(kind, offsets, recovery, switch_lock);
+    if matches!(kind, Kind::Roostcall | Kind::BestowedGrace | Kind::Tidings) {
+        selected.lead_in_us = ctx
+            .request
+            .hold_inputs
+            .get(&ctx.command_index)
+            .ok_or("Blackbird branch requires a held Normal")?
+            .duration_us;
+    }
+    Ok(Some(selected))
 }

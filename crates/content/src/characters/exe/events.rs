@@ -89,6 +89,14 @@ pub(crate) enum Event {
         owner: usize,
         source: OwnedAction,
     },
+    RiposteCommit {
+        owner: usize,
+        source: OwnedAction,
+    },
+    RiposteHit {
+        owner: usize,
+        source: OwnedAction,
+    },
     Branch {
         owner: usize,
         target: usize,
@@ -116,6 +124,8 @@ impl Event {
             | Self::EchoExpiry { owner, .. }
             | Self::Shader { owner, .. }
             | Self::BurstCommit { owner, .. }
+            | Self::RiposteCommit { owner, .. }
+            | Self::RiposteHit { owner, .. }
             | Self::Branch { owner, .. }
             | Self::Pull { owner, .. }
             | Self::RedirectCooldown { owner, .. }
@@ -133,12 +143,14 @@ impl Event {
         };
         match self {
             Self::Spawn { owner, source, .. } => start(*owner, source.action.command()),
-            Self::BurstCommit { owner, source } => start(*owner, source.command()),
+            Self::BurstCommit { owner, source } | Self::RiposteCommit { owner, source } => {
+                start(*owner, source.command())
+            }
             Self::Shader { owner, command }
             | Self::Pull { owner, command }
             | Self::RedirectCooldown { owner, command } => start(*owner, *command),
             Self::Branch { owner, source, .. } => start(*owner, source.command()),
-            Self::EchoHit { .. } => ClockDomain::AutonomousActivity {
+            Self::EchoHit { .. } | Self::RiposteHit { .. } => ClockDomain::AutonomousActivity {
                 advance_during_active_stop: false,
             },
             Self::EchoExpiry { .. } => ClockDomain::ObjectLifetime,
@@ -159,6 +171,10 @@ impl Event {
                 ..
             }
             | Self::BurstCommit {
+                owner: actor,
+                source,
+            }
+            | Self::RiposteCommit {
                 owner: actor,
                 source,
             } => *actor == owner && source.command() == command,
@@ -212,6 +228,19 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
     let world = ctx.state.mode_clock.relative_us();
     match event {
         Event::BurstCommit { owner, source } => super::combat::commit_burst(ctx, owner, source)?,
+        Event::RiposteCommit { owner, source } => {
+            if ctx.state.actors[owner].hp > 0 {
+                super::combat::commit_riposte(ctx, owner, source)?;
+            }
+        }
+        Event::RiposteHit { owner, source } => {
+            if ctx.state.actors[owner].hp > 0 {
+                source.with_cast(ctx, owner, 0, |cast| {
+                    cast.schedule_native_aoe_group(RIPOSTE, cast.time_us)?;
+                    Ok(())
+                })?;
+            }
+        }
         Event::Shader { owner, .. } => {
             if ctx.state.actors[owner].hp > 0 {
                 let until = world

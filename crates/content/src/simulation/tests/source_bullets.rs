@@ -131,6 +131,79 @@ fn source_bullets_preload_and_two_skills_remain_separate_from_pact_ticks() {
 }
 
 #[test]
+fn jiuyuan_source_skill_projects_only_reached_contact_pauses() {
+    let connected = source("", "jiuyuan skill; jiuyuan attack;");
+    let immune = connected.replace("resist%=0;", "resist%=1;");
+    for (script, recovery, contacts) in [
+        (
+            connected,
+            1_654_087,
+            [516_593, 649_971, 916_628, 916_628, 1_416_646],
+        ),
+        (
+            immune,
+            1_449_923,
+            [516_593, 633_305, 883_296, 883_296, 1_366_648],
+        ),
+    ] {
+        let result = run(&script);
+        assert_eq!(result.occurrences[1].started_us, recovery);
+        let actual: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                matches!(
+                    hit.damage_effect_id.as_str(),
+                    "GE_Player_Kuhara_Skill2_Damage" | "GE_Player_Kuhara_Skill3_Damage"
+                )
+            })
+            .map(|hit| hit.time_us)
+            .collect();
+        assert_eq!(actual, contacts);
+        replay(&result);
+    }
+}
+
+#[test]
+fn jiuyuan_source_burst_swap_uses_its_own_endpoint_after_cinematic_release() {
+    let rotation = source("", "jiuyuan burst; mint swap;")
+        .replace("start_energy=0", "start_energy=100")
+        .replace(
+            "active jiuyuan;",
+            "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active jiuyuan;",
+        );
+    let result = run(&rotation);
+    assert_eq!(result.occurrences[0].completed_us, Some(5_599_719));
+    assert_eq!(result.occurrences[1].started_us, 5_599_719);
+    assert!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .any(
+                |hit| hit.damage_effect_id == "GE_Player_Kuhara_UltraSkill4_Damage"
+                    && hit.time_us == 5_283_316
+            )
+    );
+    replay(&result);
+
+    let mut early = result.request.clone();
+    early.actions[1].set_timestamp_us(5_599_718);
+    let report = crate::simulation::run_game_scenario_report(&early, &Default::default()).unwrap();
+    assert!(matches!(
+        report.rejected_action.unwrap().reason,
+        crate::simulation::GameAdmissionReason::Recovery {
+            until_us: 5_599_719
+        }
+    ));
+
+    let normal = run(&rotation.replace("mint swap;", "jiuyuan attack;"));
+    assert_eq!(normal.occurrences[1].started_us, 5_600_104);
+    replay(&normal);
+}
+
+#[test]
 fn source_bullets_field_exit_preserves_stock_and_off_field_death_clears_it() {
     let text = source("start_bullets=1", "jiuyuan attack:3;
         if .jiuyuan.res.bullets!=2 {let assertion_failure=1/0;}

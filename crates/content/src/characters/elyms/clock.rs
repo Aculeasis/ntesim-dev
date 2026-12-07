@@ -39,7 +39,7 @@ pub(crate) enum Kind {
     Branch,
     Aim,
     Qte,
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
     Riposte,
     Plunge,
     Skill1,
@@ -47,6 +47,19 @@ pub(crate) enum Kind {
     Skill3 { extra: bool },
     BurstA,
     BurstB,
+}
+
+impl Kind {
+    fn switch_release(self) -> Option<u64> {
+        match self {
+            Self::Qte => Some(profile::QTE_SWITCH_LOCK),
+            Self::Skill2 => Some(profile::SKILL2_SWITCH_LOCK),
+            Self::Skill3 { .. } => Some(profile::SKILL3_SWITCH_LOCK),
+            Self::BurstA => Some(profile::BURSTA_SWITCH_LOCK),
+            Self::BurstB => Some(profile::BURSTB_SWITCH_LOCK),
+            _ => None,
+        }
+    }
 }
 
 pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
@@ -173,23 +186,8 @@ fn project(
     if matches!(action.kind, Kind::Normal(..) | Kind::Crosstalk(..)) {
         actor.character.elyms_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
-    match action.kind {
-        Kind::Qte => {
-            actor.switch_action_locked_until_us = deadline(profile::QTE_SWITCH_LOCK)?;
-        }
-        Kind::Skill2 => {
-            actor.switch_action_locked_until_us = deadline(profile::SKILL2_SWITCH_LOCK)?;
-        }
-        Kind::Skill3 { .. } => {
-            actor.switch_action_locked_until_us = deadline(profile::SKILL3_SWITCH_LOCK)?;
-        }
-        Kind::BurstA => {
-            actor.switch_action_locked_until_us = deadline(profile::BURSTA_SWITCH_LOCK)?;
-        }
-        Kind::BurstB => {
-            actor.switch_action_locked_until_us = deadline(profile::BURSTB_SWITCH_LOCK)?;
-        }
-        _ => {}
+    if let Some(progress) = action.kind.switch_release() {
+        actor.switch_action_locked_until_us = deadline(progress)?;
     }
     Ok(())
 }
@@ -257,7 +255,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), Strin
             offsets.extend(profile::BURSTB_HITS.iter().map(|(_, t)| *t));
             (0, profile::BURSTB_RECOVERY)
         }
-        Kind::Dodge(..) => return Err("Elyms dodge uses secondary input clock".into()),
+        Kind::Dodge { .. } => return Err("Elyms dodge uses secondary input clock".into()),
         _ => return Err("Elyms normal clock stage out of range".into()),
     };
     ctx.record_hypothesis(MODEL)?;
@@ -389,6 +387,13 @@ pub(crate) fn dodge(
     let now = ctx.state.current_time_us;
     let back = ctx.request.dash_directions.get(&command)
         == Some(&crate::simulation::GameDashDirection::Back);
+    let critical = matches!(
+        ctx.request.actions.get(command),
+        Some(crate::simulation::GameActionCommand::PlayerInput {
+            critical_success: true,
+            ..
+        })
+    );
     let actor = &mut ctx.state.actors[owner];
     let mut clock = actor
         .character
@@ -402,12 +407,13 @@ pub(crate) fn dodge(
         command,
         start: now,
         input_start: now,
-        recovery: if back {
-            profile::EVADE_BACK_RECOVERY
-        } else {
-            profile::EVADE_FORWARD_RECOVERY
+        recovery: match (back, critical) {
+            (false, false) => profile::EVADE_FORWARD_RECOVERY,
+            (true, false) => profile::EVADE_BACK_RECOVERY,
+            (false, true) => profile::PERFECT_EVADE_FORWARD_RECOVERY,
+            (true, true) => profile::PERFECT_EVADE_BACK_RECOVERY,
         },
-        kind: Kind::Dodge(back),
+        kind: Kind::Dodge { back, critical },
         groups: BTreeMap::new(),
     });
     project(&clock, actor, ctx.queue, now)?;

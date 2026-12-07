@@ -56,6 +56,8 @@ pub(crate) const RIPOSTE_RECOVERY: u64 = 676_566;
 
 pub(crate) const EVADE_FORWARD_RECOVERY: u64 = 431_326;
 pub(crate) const EVADE_BACK_RECOVERY: u64 = 499_987;
+pub(crate) const PERFECT_EVADE_FORWARD_RECOVERY: u64 = 874_307;
+pub(crate) const PERFECT_EVADE_BACK_RECOVERY: u64 = 875_486;
 
 pub(super) fn pause(effect: &str) -> u64 {
     match effect {

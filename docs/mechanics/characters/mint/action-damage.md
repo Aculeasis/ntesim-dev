@@ -1,7 +1,5 @@
 # Mint
 
-The October `Mint_Melee_001..004` and `Mint_AppearMelee` JumpSections bind Normal continuation at 365930, 198526, 632137 and 199483 µs, and entry continuation at 365931 µs. The clock applies reached source pauses. Approach and terminal restart use ordinary completion. Hold release, paid dodge, redirect and authorized riposte retain their current distinct gates. The relation between live approach geometry and the playable prefix remains unverified.
-
 Mint (`character:1019`) deals ATK-based Anima damage. The [Rust packet table](../../../../crates/data/src/native_damage/mint019.rs) contains the 22 used rows from the Global client's `DT_SkillDamageData` and their full talent curves. `1019AwakenEffect1`, `DT_MintEffectFigure` and the reached ability/effect maps supply the owner effects. The [reviewed A0 build](build-candidate-context.md) records a separate static configuration.
 
 ## Damage, energy and Break
@@ -49,9 +47,9 @@ The A3 descriptions specify Blossom or Hexed. The asset parent declares `BUFF_EV
 - **Blossom Enhancement (breakthrough 2).** `DT_ReactionExtendDataTable/1019` adds 400 units to Vita Pistil damage radius. All eligible dummies are already in range, so the simulator gives it no numeric effect. The source supplies no replacement damage row.
 - **Field DEF (breakthrough 4).** Mint gains +20% DEF on initial field assignment and later entries, and loses the buff on exit or defeat. Authored attacks with `basis=before_defense` read the live value. The companion 30% interruption resistance is unmodeled because interruption is an explicit scenario outcome and the game's armor calculation is unverified.
 
-## Skill and Burst timing
+## Action timing
 
-The [native clock](../../../../crates/content/src/characters/mint/clock.rs) projects montage offsets at a nominal rate of one source unit per real second and applies actor-local hitstop on contact. Native playback rates and undocumented hitstop defaults lack live measurements.
+The [native clock](../../../../crates/content/src/characters/mint/clock.rs) projects montage offsets at a nominal rate of one source unit per real second and applies actor-local hitstop on contact. The bindings use the October 16 PC_140 / logic 566459 acquisition and its expansion. The retained refreshed `GA_Mint019_Skill` and `GA_Mint019_UltraSkill` exports bind the same base Skill and Burst montages. The Nighty Skill export retains the same section and input markers to the source export's precision. Native playback, cache delivery and undocumented hitstop defaults lack live measurements.
 
 | Action | Nominal offsets from input (s) | Recovery (s) |
 | --- | --- | --- |
@@ -61,9 +59,23 @@ The [native clock](../../../../crates/content/src/characters/mint/clock.rs) proj
 | Riposte | .227216 | .443505 |
 | Plunge | .064514 after landing | .333451 after landing |
 
-Skill starts its 6s world cooldown at its notify. An explicit interruption before that notify starts a 3s cancel cooldown. Interrupting before `Display.1` cancels A5 and R6. Each connected Skill hit adds .0495s of lost montage progress, so a connected two-hit cast recovers at .967323s. The scheduled packet-only adapter applies the cast effects on admission because that adapter has no montage phase.
+Skill starts its 6s world cooldown at its notify. An explicit interruption before that notify starts a 3s cancel cooldown. Interrupting before `Display.1` cancels its pending effects. Each connected Skill hit adds .0495s of lost montage progress, so a connected two-hit cast recovers at .967323s. The scheduled packet-only adapter applies the cast effects on admission because that adapter has no montage phase.
 
-Burst starts its 15s cooldown on admission. Its switch gate opens at montage progress 3.792167s. `Mint_UltraSkill/Common.EndAbilitySkill` at 3.903489s supplies the separate [cinematic pause release](../../shared/clocks-and-action-timing.md). Cancellation or defeat clips the remaining pause and pending montage events.
+### Follow-up inputs
+
+- The `Mint_Melee_001..004` JumpSections bind the next grounded Normal at 365930, 198526, 632137 and 199483 µs under the nominal frame model. The same Melee2 transition applies to both `Mint_AppearMelee` and `Mint_PreMelee` at 365931 µs. Normal 5 restarts at ordinary recovery. Jump uses each outgoing section's own `BreakSkill_Jump` window. Authored plunge uses its separate landing condition and `Mint_AirAttackEnd` Jump window at 216850 µs after landing. The source executor uses the ordinary recovery fallback for entering a new plunge from another action.
+- Ordinary paid Dodge uses `GA_Mint019_Evade` and the selected `Mint_FrontEvade` or `Mint_BackEvade` montage. Both have a Skill window at montage start. Jump opens at 82544 µs on Front and 164091 µs on Back. The modeled general recovery uses their AnySkill starts at 333716 and 382863 µs. The 900000 µs world Dodge cooldown is checked independently. The older Move-based Dodge deadlines on other actions remain model assumptions.
+- A declared successful Critical Dodge selects the corresponding `GA_Mint019_PerfectEvade` montage, with Skill at 340205 µs on Front or 448540 µs on Back. Front Jump opens at 82544 µs and Back Jump at the section start. Explicit successful parry enters this Back section after the declared 20000 µs trigger delay. The separate Critical Dodge outcome arms the Riposte. The selected `Mint_PerfectEvadeAtk` Riposte has Skill and Jump windows at section start. A voluntary replacement before its 227216 µs contact drops the pending request. A connected hit has already settled its energy and A1 eligibility.
+- The held Normal prefix reaches its `Begin` check in the selected ground or landing section. `Mint_Skill_001_Begin` supplies Jump at section start and an explicit Redirect Skill window at 1818746 µs, where the model also uses its AnySkill marker for grounded Normal and Burst. Release, natural timer expiry and exhaustion enter `Mint_Skill_001_End`, with Jump at section start and ordinary recovery at 616639 µs. The unbound follow-ups use completion of the named hold timer and End. Native cache input and button-release arbitration remain unresolved.
+- Qualified Support uses `Mint_QTE` after shared eligibility and Cycle settlement. Its AnySkill, Move and Jump windows start together at 1366703 µs. The entry and Support ability maps also contain native auto-targeting routes into AppearMelee. The authored entry Normal, Dodge into MeleePre, Riposte into Melee3 and the Critical Dodge opportunity still lack native dispatch or buffer arbitration for their additional JumpSection delays. The simulation keeps its existing explicit inputs for those routes.
+
+### Direct switch and pending effects
+
+Burst starts its 15s cooldown on admission. Its `BP_CantChangePlayerNS` interval ends at montage progress 3792167 µs. The reached `GA_Mint019_UltraSkill` pause component releases separately on `Mint_UltraSkill/Common.EndAbilitySkill` at 3903489 µs. The runtime checks both deadlines. Support inherits `GA_QTEBase`'s start switch lock and uses the `Mint_QTE` switch notify end at 1333238 µs, projected through the reached Support contact pause. The common switch cooldown and incoming Support checks remain independent.
+
+Direct switch uses ordinary completion for Redirect, Normals, entry and approach attacks, Dodge, Riposte and plunge. Hold waits for its timer and End even though Skill can interrupt it earlier. The Wind effect listens to role exit and montage finish. Held spin hits come from their montage events.
+
+Field exit or forced interruption removes the active action's remaining queued hit requests and releases its stamina suppression. Delivered contacts and their attributed effects persist. Burst cancellation or defeat clips the remaining cinematic pause. The separate `GA_MintActorWind_Skill` effect has a periodic actor-passive caller whose entry and lifetime are outside the modeled Wind spin train.
 
 ## Limits
 

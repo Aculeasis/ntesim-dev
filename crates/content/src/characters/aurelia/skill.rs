@@ -23,9 +23,9 @@ const SKILL_PACKET: &str = "GE_Player_Mitsuki_Skill_Damage";
 const BURST_PACKET: &str = "GE_Player_Mitsuki_UltraSkill_Damage";
 const BURST_FINAL: &str = "GE_Player_Mitsuki_UltraSkill_Damage2";
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+pub(super) fn on_cast(ctx: &mut CastContext<'_>, normal_stage: usize) -> Result<(), String> {
     if ctx.ability_id == "GA_Mitsuki_Melee" {
-        return handle_melee_chain(ctx);
+        return handle_melee_chain(ctx, normal_stage);
     }
     let state = ctx.actor.character.aurelia_mut()?;
     state.normal_stage = 0;
@@ -39,7 +39,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 }
 
-fn handle_melee_chain(ctx: &mut CastContext<'_>) -> Result<(), String> {
+fn handle_melee_chain(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), String> {
     let packet_id = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
@@ -55,13 +55,8 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let timed = timing::selected(ctx);
     let time_us = ctx.time_us;
-    let (stage, cadenza_until) = {
+    let cadenza_until = {
         let state = ctx.actor.character.aurelia_mut()?;
-        let stage = crate::characters::normal::after_gap(
-            state.normal_stage,
-            state.normal_started_us,
-            time_us,
-        );
         state.normal_stage = (stage + 1) % NORMAL_PACKETS.len();
         state.normal_started_us = Some(if timed {
             time_us
@@ -70,7 +65,7 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>) -> Result<(), String> {
         } else {
             time_us
         });
-        (stage, state.cadenza_until_us)
+        state.cadenza_until_us
     };
     let contacts = if !timed && stage == 2 {
         // Explicit research inputs retain their authored delivery time.

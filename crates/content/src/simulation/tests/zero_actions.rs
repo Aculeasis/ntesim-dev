@@ -92,6 +92,31 @@ fn zero_normal_contact_and_followup_are_independent_of_admission_order() {
 }
 
 #[test]
+fn zero_normal_two_jump_cancels_only_its_unissued_contact() {
+    let result = PreparedSourceScenario::new(
+        "options duration=3 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active zero;
+        zero attack:2; zero jump;",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[2].started_us, 498_250);
+    let contacts: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .map(|hit| hit.time_us)
+        .collect();
+    assert_eq!(contacts, [216_710, 466_566]);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
     let result = PreparedSourceScenario::new(
         "options duration=12 crit=fixed;
@@ -135,6 +160,36 @@ fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
         ]
     );
     super::assert_native_replay(&result);
+}
+
+#[test]
+fn zero_burst_swap_waits_for_the_switch_notify_after_ordinary_recovery() {
+    let result = PreparedSourceScenario::new(
+        "options duration=6 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active zero;
+        zero burst; mint swap;",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[1].started_us, 4_169_965);
+    assert_eq!(result.report.hit_receipts.len(), 7);
+    super::assert_native_replay(&result);
+
+    let mut early = result.request.clone();
+    early.actions[1].set_timestamp_us(4_169_964);
+    let rejected = run_game_scenario_report(&early, &Default::default()).unwrap();
+    assert!(matches!(
+        rejected.rejected_action.unwrap().reason,
+        GameAdmissionReason::Recovery {
+            until_us: 4_169_965
+        },
+    ));
 }
 
 #[test]
@@ -1420,7 +1475,7 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
         target hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
         target hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
         active zero; zero dash[back=true,critical=true]; zero attack;
-        zero jump; zero plunge[airtime=500ms,height_bonus%=1/2]; zero attack;";
+        delay(217569us); zero jump; zero plunge[airtime=500ms,height_bonus%=1/2]; zero attack;";
     let prepared = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -1449,16 +1504,16 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
         (
             "GE_Player_Female046_AirAttack_Damage",
             0,
-            2_389_422,
+            1_283_844,
             "39/40",
         ),
         (
             "GE_Player_Female046_AirAttack_Damage",
             1,
-            2_389_422,
+            1_283_844,
             "39/40",
         ),
-        ("GE_Player_Female046_Melee1_Damage", 0, 2_815_849, "23/100"),
+        ("GE_Player_Female046_Melee1_Damage", 0, 1_710_271, "23/100"),
     ];
     assert_eq!(hits.len(), expected.len());
     for (hit, (effect, target, time, rate)) in hits.iter().zip(expected) {
@@ -1482,6 +1537,28 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
         report["final_target_states"][1]["break_state"]["gauge"],
         "34/5"
     );
+
+    let early_jump = crate::simulation::PreparedSourceScenario::new(
+        &source.replace("delay(217569us); ", ""),
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(
+        early_jump.report.execution_completed,
+        "{:?}",
+        early_jump.diagnostic
+    );
+    assert!(
+        early_jump
+            .report
+            .hit_receipts
+            .iter()
+            .all(|hit| { hit.damage_effect_id != "GE_Player_Female046_PerfectEvadeAttack_Damage" })
+    );
+    super::assert_native_replay(&early_jump);
 
     let without_jump = source.replace("zero jump; ", "");
     let rejected = crate::simulation::PreparedSourceScenario::new(

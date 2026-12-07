@@ -6,6 +6,8 @@ use crate::runtime_api::CastContext;
 pub(crate) struct State {
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
+    pub(super) normal_unbound_input_deadline_us: Option<u64>,
+    pub(super) ordinary_dash_started_us: Option<u64>,
     pub(crate) gnaw_until_us: u64,
     pub(crate) gnaw_generation: u64,
     pub(crate) gnaw_command: usize,
@@ -14,25 +16,6 @@ pub(crate) struct State {
 }
 
 pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaNormalChainV1;
-
-pub(crate) fn normal_continuation(
-    actor: &crate::simulation::state::ActorRuntime,
-    ability: &str,
-) -> Option<(u64, HypothesisId)> {
-    let crate::characters::RuntimeState::Skia(state) = &actor.character else {
-        return None;
-    };
-    if ability != "GA_Skia_Melee" {
-        return None;
-    }
-    let start = state.normal_started_us?;
-    let offset = [299_696, 665_497, 846_395, 867_857].get(state.normal_stage.checked_sub(1)?)?;
-    (start == actor.last_action_start_us)
-        .then(|| start.checked_add(*offset))
-        .flatten()
-        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
-}
-
 pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaSkillBurstPacketsV1;
 pub(super) const GNAW_PACKET: &str = "GE_Player_Skia_SkillShadowAtk_Damage";
 pub(super) const FANG_LOCK: &str = "skia.fang_thrust";
@@ -47,6 +30,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     super::entry_state::before_cast(ctx)?;
+    ctx.actor.character.skia_mut()?.ordinary_dash_started_us = None;
     let ability_id = ctx.ability_id;
 
     if ability_id == "GA_Skia_Melee" {
@@ -61,14 +45,12 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
         ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
         let state = ctx.actor.character.skia_mut()?;
-        state.normal_stage = crate::characters::normal::after_gap(
-            state.normal_stage,
-            state.normal_started_us,
-            ctx.time_us,
-        );
-        let stage = state.normal_stage;
+        let stage = super::timing::next_normal(state, ctx.time_us);
         state.normal_stage = (stage + 1) % 5;
         state.normal_started_us = Some(ctx.time_us);
+        if ctx.request.uses_source_timing() {
+            super::timing::set_normal_recovery(ctx.actor, stage, ctx.time_us)?;
+        }
         let packets: &[&str] = match stage {
             0 => &["GE_Player_Skia_Melee1_Damage"],
             1 => &[
@@ -96,6 +78,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.skia_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
+        state.normal_unbound_input_deadline_us = None;
     }
 
     let children: &[&str] = match ctx.ability_id {

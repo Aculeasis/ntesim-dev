@@ -100,8 +100,12 @@ pub(crate) fn recovery(kind: Kind) -> u64 {
         Kind::Plunge(landing) => landing + 281249,
         Kind::Riposte => 387993,
         Kind::Support => 1034234,
-        Kind::Dodge(false) => 1014541,
-        Kind::Dodge(true) => 1007068,
+        Kind::Dodge { back, critical } => match (back, critical) {
+            (false, false) => 383_193,
+            (true, false) => 382_595,
+            (false, true) => 1_014_541,
+            (true, true) => 1_007_068,
+        },
         Kind::Burst(variant) => variant.recovery(),
         Kind::Skill(variant) => variant.recovery(),
         Kind::Normal(..) => unreachable!("Zankou stage outside its finite chain"),
@@ -123,8 +127,19 @@ pub(crate) fn skill(kind: Kind) -> u64 {
         Kind::Plunge(landing) => landing + 281249,
         Kind::Riposte => 0,
         Kind::Support => 1034234,
-        Kind::Dodge(false) => 333754,
-        Kind::Dodge(true) => 494283,
+        Kind::Dodge {
+            critical: false, ..
+        } => 0,
+        Kind::Dodge {
+            back,
+            critical: true,
+        } => {
+            if back {
+                494_283
+            } else {
+                333_754
+            }
+        }
         Kind::Burst(variant) => variant.recovery(),
         Kind::Skill(variant) => variant.recovery(),
         Kind::Normal(..) => unreachable!("Zankou stage outside its finite chain"),
@@ -139,6 +154,8 @@ pub(crate) fn next_normal(kind: Kind) -> u64 {
         Kind::Normal(true, 0) => 280_666,
         Kind::Normal(true, 1) => 880_666,
         Kind::Normal(true, 2) => 1_130_666,
+        Kind::Held(false) => 1_041_554,
+        Kind::Held(true) => 1_392_279,
         _ => recovery(kind),
     }
 }
@@ -158,8 +175,11 @@ pub(crate) fn jump(kind: Kind) -> u64 {
         Kind::Plunge(landing) => landing + 149206,
         Kind::Riposte => 0,
         Kind::Support => 1034234,
-        Kind::Dodge(false) => 82544,
-        Kind::Dodge(true) => 0,
+        Kind::Dodge { back, critical } => match (back, critical) {
+            (false, _) => 82_544,
+            (true, false) => 164_091,
+            (true, true) => 0,
+        },
         Kind::Burst(variant) => variant.recovery(),
         Kind::Skill(variant) => variant.recovery(),
         Kind::Normal(..) => unreachable!("Zankou stage outside its finite chain"),
@@ -181,11 +201,30 @@ pub(crate) fn movement(kind: Kind) -> u64 {
         Kind::Plunge(landing) => landing + 750726,
         Kind::Riposte => 652065,
         Kind::Support => 1034234,
-        Kind::Dodge(false) => 1014541,
-        Kind::Dodge(true) => 836966,
+        Kind::Dodge {
+            back: true,
+            critical,
+        } => {
+            if critical {
+                836_966
+            } else {
+                617_859
+            }
+        }
+        Kind::Dodge { back: false, .. } => recovery(kind),
         Kind::Burst(variant) => variant.recovery(),
         Kind::Skill(variant) => variant.recovery(),
         Kind::Normal(..) => unreachable!("Zankou stage outside its finite chain"),
+    }
+}
+pub(crate) fn switch_lock(kind: Kind) -> Option<u64> {
+    match kind {
+        Kind::Support => Some(1_015_890),
+        Kind::Skill(super::forms::Variant::Return(false)) => Some(2_250_017),
+        Kind::Skill(super::forms::Variant::Return(true)) => Some(2_249_976),
+        Kind::Burst(super::burst::Variant::Bloodfeast) => Some(5_649_767),
+        Kind::Burst(_) => Some(4_799_427),
+        _ => None,
     }
 }
 pub(crate) fn pause(effect: &str) -> u64 {

@@ -29,10 +29,17 @@ pub(crate) fn continuation(
     request: &crate::simulation::GameScenarioRequest,
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
+    now_us: u64,
 ) -> Option<(u64, HypothesisId)> {
     let crate::characters::RuntimeState::Aurelia(state) = &actor.character else {
         return None;
     };
+    if ability == "GA_Mitsuki_Melee"
+        && let Some(window) = &state.riposte_normal_window
+        && now_us < window.end
+    {
+        return Some((window.start, super::riposte::HYPOTHESIS_ID));
+    }
     if !request.model_assumptions.contains_key(MODEL.as_str()) {
         return None;
     }

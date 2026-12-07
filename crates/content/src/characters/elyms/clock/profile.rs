@@ -63,7 +63,7 @@ pub(crate) const RIPOSTE_HIT: u64 = 182_751;
 pub(crate) const RIPOSTE_RECOVERY: u64 = 651_818;
 
 pub(crate) const QTE_HIT: u64 = 747_546;
-pub(crate) const QTE_SWITCH_LOCK: u64 = 1_240_934;
+pub(crate) const QTE_SWITCH_LOCK: u64 = 1_015_589;
 pub(crate) const QTE_RECOVERY: u64 = 1_246_321;
 
 pub(crate) const SKILL1_HITS: &[Hit] = &[
@@ -86,7 +86,7 @@ pub(crate) const SKILL2_HITS: &[Hit] = &[
     ("GE_Player_Elyms_Skill2_1_Damage", 1_186_104),
 ];
 pub(crate) const SKILL2_MANAGE_PROGRESS: u64 = 605_117;
-pub(crate) const SKILL2_SWITCH_LOCK: u64 = 1_669_059;
+pub(crate) const SKILL2_SWITCH_LOCK: u64 = 1_648_661;
 pub(crate) const SKILL2_RECOVERY: u64 = 1_669_059;
 
 pub(crate) const SKILL3_HITS: &[Hit] = &[
@@ -98,8 +98,9 @@ pub(crate) const SKILL3_HITS: &[Hit] = &[
     ("GE_Player_Elyms_Skill3_1_Damage", 1_186_104),
 ];
 pub(crate) const SKILL3_EXTRA_HIT: u64 = 1_186_104;
-pub(crate) const SKILL3_SWITCH_LOCK: u64 = 1_666_238;
+pub(crate) const SKILL3_SWITCH_LOCK: u64 = 1_647_832;
 pub(crate) const SKILL3_RECOVERY: u64 = 1_666_238;
+pub(crate) const REDIRECT_CINEMATIC_RELEASE: u64 = 1_719_655;
 
 pub(crate) const BURSTA_HITS: &[Hit] = &[
     ("GE_Player_Elyms_UltraSkillA1_Damage", 3_124_098),
@@ -107,7 +108,7 @@ pub(crate) const BURSTA_HITS: &[Hit] = &[
     ("GE_Player_Elyms_UltraSkillA1_Damage", 3_544_312),
     ("GE_Player_Elyms_UltraSkillA2_Damage", 4_616_667),
 ];
-pub(crate) const BURSTA_SWITCH_LOCK: u64 = 5_499_266;
+pub(crate) const BURSTA_SWITCH_LOCK: u64 = 5_326_429;
 pub(crate) const BURSTA_RECOVERY: u64 = 5_569_568;
 
 pub(crate) const BURSTB_HITS: &[Hit] = &[
@@ -120,7 +121,7 @@ pub(crate) const BURSTB_HITS: &[Hit] = &[
     ("GE_Player_Elyms_UltraSkillB2_Damage", 4_987_917),
     ("GE_Player_Elyms_UltraSkillB3_Damage", 5_166_667),
 ];
-pub(crate) const BURSTB_SWITCH_LOCK: u64 = 5_499_266;
+pub(crate) const BURSTB_SWITCH_LOCK: u64 = 5_318_717;
 pub(crate) const BURSTB_RECOVERY: u64 = 5_566_667;
 
 pub(crate) const XIETONGA_FIRST_HIT: u64 = 254_680;
@@ -128,6 +129,8 @@ pub(crate) const XIETONGB_FIRST_HIT: u64 = 326_896;
 
 pub(crate) const EVADE_FORWARD_RECOVERY: u64 = 431_326;
 pub(crate) const EVADE_BACK_RECOVERY: u64 = 499_987;
+pub(super) const PERFECT_EVADE_FORWARD_RECOVERY: u64 = 644_758;
+pub(super) const PERFECT_EVADE_BACK_RECOVERY: u64 = 906_387;
 
 pub(super) fn pause(effect: &str) -> Option<(u64, u64, u32)> {
     // (delay_us, duration_real_us, dilated_rate_ppm) -> lost progress matches action-damage.md §4.2

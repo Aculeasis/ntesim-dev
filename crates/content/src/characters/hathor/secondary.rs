@@ -83,14 +83,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
             Some(GameActionCommand::SwitchActor { .. })
         )
     {
-        Some(Plan {
-            kind: Kind::Entry,
-            hits: vec![("GE_Player_Hathor_Melee1_Damage", 216_389)],
-            recovery: 1_100_818,
-            jump: 316_681,
-            switch: 1_100_818,
-            notifies: vec![],
-        })
+        Some(super::clock::appear_melee())
     } else {
         None
     };

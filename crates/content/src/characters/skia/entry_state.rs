@@ -30,8 +30,15 @@ pub(crate) fn is_sneaking(actor: &crate::simulation::state::ActorRuntime, now: u
 }
 
 pub(crate) fn leave(ctx: &mut CallbackContext<'_>, actor: usize) {
-    if let crate::characters::RuntimeState::Skia(state) = &mut ctx.state.actors[actor].character {
+    let now = ctx.state.current_time_us;
+    let runtime = &mut ctx.state.actors[actor];
+    if let crate::characters::RuntimeState::Skia(state) = &mut runtime.character {
         state.gnaw_until_us = 0;
+        state.ordinary_dash_started_us = None;
+        if state.normal_unbound_input_deadline_us.take().is_some() {
+            // A legal switch ends the outgoing Normal's recovery.
+            runtime.locked_until_us = runtime.locked_until_us.min(now);
+        }
     }
     ctx.queue.retain(|event| !matches!(&event.data, GameEventData::Content(
         crate::callbacks::ContentEvent::SkiaEntryState { actor_index, .. }) if *actor_index == actor));

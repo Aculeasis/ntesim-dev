@@ -155,12 +155,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), String> 
         ctx.scale_primary_coefficient(PLUNGE, factor)?;
     }
     let group = ctx.scope_primary_aoe_group(effect)?;
-    if kind == Kind::Support {
-        ctx.actor.switch_action_locked_until_us = ctx
-            .time_us
-            .checked_add(1_015_890)
-            .ok_or("Zankou Support switch overflow")?;
-    }
     let state = ctx.actor.character.zankou_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;
@@ -183,7 +177,6 @@ pub(crate) fn committed(
         state.armor_pressure_halves = None;
         state.normal_stage = 0;
         state.normal_started_us = None;
-        state.riposte_ready = false;
         if input == PlayerInput::Jump {
             state.airborne = true;
         }

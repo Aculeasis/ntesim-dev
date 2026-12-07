@@ -15,8 +15,6 @@ pub(super) struct Action {
     command: usize,
     start: u64,
     recovery: u64,
-    skill: Option<u64>,
-    jump: Option<u64>,
     is_skill: bool,
     first_emission: Option<u64>,
     field_generation: Option<u64>,
@@ -107,14 +105,24 @@ impl Action {
             command: ctx.command_index,
             start: ctx.time_us,
             recovery: ctx.actor.locked_until_us - ctx.time_us,
-            skill: window.skill_at_us.map(|t| t - ctx.time_us),
-            jump: window.jump_at_us.map(|t| t - ctx.time_us),
             is_skill,
             first_emission,
             field_generation: (window.emission == super::super::cancel::EmissionKind::Burst)
                 .then_some(state.domain_generation),
             anchors,
         })
+    }
+
+    pub(super) fn dodge(window: super::super::cancel::Window, recovery: u64) -> Self {
+        Self {
+            command: window.command_index,
+            start: window.start_us,
+            recovery: recovery - window.start_us,
+            is_skill: false,
+            first_emission: None,
+            field_generation: None,
+            anchors: Vec::new(),
+        }
     }
 
     pub(super) fn emitted_at(&self, seq: u64) -> Option<u64> {
@@ -183,10 +191,6 @@ pub(super) fn project(
             .ok_or("Baicang arrival overflow")?;
         seq_times.push((anchor.seq, time));
     }
-    if let Some(window) = &mut state.cancel_window {
-        window.skill_at_us = action.skill.map(resolve).transpose()?;
-        window.jump_at_us = action.jump.map(resolve).transpose()?;
-    }
     if state.normal_started_us == Some(old_recovery) {
         state.normal_started_us = Some(recovery);
     }
@@ -194,6 +198,11 @@ pub(super) fn project(
         state.derived_skill_stage_expires_at_us = recovery
             .checked_add(2_000_000)
             .ok_or("Baicang derived deadline overflow")?;
+    }
+    if state.heavy_dodge_until_us == old_recovery.saturating_add(2_000_000) {
+        state.heavy_dodge_until_us = recovery
+            .checked_add(2_000_000)
+            .ok_or("Baicang Dodge follow-up deadline overflow")?;
     }
     let update_domain =
         action.field_generation == Some(state.domain_generation) && state.domain_start_us > now;

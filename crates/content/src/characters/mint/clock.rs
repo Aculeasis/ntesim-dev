@@ -18,14 +18,22 @@ pub(crate) mod tenacity;
 pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::MintOrdinaryClockV1;
 const SKILL: &str = "GA_Mint019_Skill";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Kind {
+enum DodgeKind {
+    OrdinaryFront,
+    OrdinaryBack,
+    CriticalFront,
+    CriticalBack,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
     Normal(usize),
     Entry,
     Approach,
     Plunge,
     Riposte,
     Support,
-    Dodge(bool),
+    Dodge(DodgeKind),
     Skill,
     Burst,
     Hold,
@@ -190,10 +198,14 @@ pub(crate) fn input_lock(
     let Some(action) = clock.active.as_ref() else {
         return (ability == "jump").then_some((now, MODEL));
     };
+    let gate = secondary::gate(action.kind, ability)?;
     let progress = if ability == "GA_Mint019_Melee" && !req.uses_source_timing() {
+        if action.kind == Kind::Hold {
+            return None;
+        }
         profile::recovery(action.kind)
     } else {
-        secondary::gate(action.kind, ability)
+        gate
     };
     Some((due(clock, action, progress).ok()?, MODEL))
 }

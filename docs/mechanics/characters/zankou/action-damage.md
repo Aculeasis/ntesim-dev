@@ -1,12 +1,8 @@
 # Zankou action and damage model
 
-Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
-
 Native identity: `character:1036`.
 
 **Responsibility:** Zankou outgoing action packets, modeled action sequencing, and owner-specific damage effects. Current work follows the [rolling data policy](../../../../openspec/specs/product-scope/reference.md#rolling-data-policy); dated packages below identify historical inputs.
-
-**Model state:** the current executable owner covers the combat inputs, forms, passive effects, selected awakenings and resonance described below. Native coordinates and scalar inputs remain distinct from the explicitly bounded scheduling, recipient and armor models; passing checks establish their named scenarios, not measured live-client equivalence.
 
 **Open questions:** [owner execution and implementation gaps](#unknown-execution-policies).
 
@@ -49,7 +45,7 @@ Joining those montage keys to their event tags and the player's `EffectContainer
 | Ordinary Soulcross | `Zankou_Skill2` | `Skill4_Damage` x2; `Skill4_1_Damage` x4; `Skill4_2_Damage` x1 | .09001875, .1966165; .6016507, .7222599, .87049174, 1.0069857; 1.86 | 2*.226+4*.459+2.854 = **5.142** |
 | Enhanced Soulcross | `Zankou_PowerSkill2` | `Skill3_Damage` x2; `Skill3_1_Damage` x4; `Skill3_2_Damage` x1 | .090019, .196617; .601651, .72226, .870492, 1.006986; 1.86 | 2*.339+4*.687+4.281 = **7.707** |
 
-These totals exclude summoned-shadow delivery, DoTs, buffs and recipient multipliers. In particular, the executable `Skill3`/`Skill3_2` pair is neither an ordinary Sanguine Dash nor a complete enhanced Soulcross. The original montage binding also resolves the apparent [A6 packet-identity conflict](#force-cleanup-and-per-target-a6-magnitude-recovered-october-18): `Skill3_2_Damage` is the enhanced Soulcross finisher associated with Oblivion, rather than an Inferno Flamenco or Bloodfeast packet. Its located additive `DamageUpGeneralBase` consumer still requires its actual target-stack query at delivery.
+These totals exclude summoned-shadow delivery, DoTs, buffs and recipient multipliers. In particular, the executable `Skill3`/`Skill3_2` pair is neither an ordinary Sanguine Dash nor a complete enhanced Soulcross. The original montage binding also resolves the apparent [A6 packet-identity conflict](#force-cleanup-and-per-target-a6-magnitude): `Skill3_2_Damage` is the enhanced Soulcross finisher associated with Oblivion, rather than an Inferno Flamenco or Bloodfeast packet. Its located additive `DamageUpGeneralBase` consumer still requires its actual target-stack query at delivery.
 
 Both enhanced montages emit `Event.Montage.Player.Skill.2_2`; the player's effect map contains **five** `DotDamage` applications for that event. `OnReceiveEvent` (`#/6`, statements 5..302) applies that container at the independently obtained **Normal** talent level. Enhanced Sanguine Dash emits it at .66205525 asset seconds; enhanced Soulcross emits it at 1.86, together with `Display.1`. The latter maps to `Buff_Zankou_GiveUltraMagic` on the owner. These are configured producers, not evidence that every ordinary Skill grants Heartwrench or that a transition commits at the first direct hit.
 
@@ -61,11 +57,7 @@ The saved `DT_ZankouEffectFigure` export (`e3690dae80a85faed58cf13396f375fa2e8fb
 
 The older `player_036_zankou` export has a scoped **ZanKouLogicObj** decoder error at `bRecycleSummonedCharacter` (invalid bool 235). Its reported `SummonedCharacterLocationObj`, `SummonedCharacterRotationObj` and `SummonedCharacterSkill` values point to the three Ultimate classes; those are incorrect labels from the broken mapping. The current read-only extraction repairs this object using its 37 reflected fields and independently calibrated primitive/compound types. A separate player-CDO movement-array warning does not concern the repaired logic object.
 
-The installed executable and player asset differ from the older acquisition. This is provenance information, not a product admission gate. The user explicitly selected the current client on November 14. Current native field checks repair the decoder; no historical executable, exact patch certificate or multi-version migration is required. Old bytes and findings remain available where useful.
-
 The repaired `ZanKouLogicObj_0` binds `RealUltraSkillClass=GA_Zankou_UltraSkill`, `ForceRealUltraSkillClass=GA_Zankou_UltraSkillForce`, `MagicUltraSkillClass=GA_Zankou_UltraSkillMagic`, the two grant carriers, MagicDur, MagicMelee, Hunt, Delusion and the retain-state carrier. `MeleeSectionArrCanReleaseStrongSkill` is exactly **Melee4, Melee5, Branch1, Atk**. `StrongSkillMagicRemainTime` binds the actual **3.5-second** row; the separate three-second `_Show` value is presentation. Passive entry uses `ZankouSetMagPas2=100` and its own thirty-second cooldown carrier. The A2 reaction counter is a separate configured class.
-
-Raw findings, checked player-event joins, direct-only arithmetic, scoped warnings and parser-layout calibration are retained under . Current asset references, not an exact game version, own these findings. No game code is executed and no client file is modified.
 
 ### Selected finite action and permission model
 
@@ -83,7 +75,7 @@ The ordinary/enhanced Skill mappings and packet coefficients above match the cur
 
 ### Current grants, modifiers and DoT composition
 
-The current player Skill `OnReceiveEvent` (`#/6`, statements528/579) explicitly requires `Buff_Zankou_Level1` before `SpreadDotDamage` at715. Thus **both enhanced Skill spread notifies require selected A1**, including enhanced Soulcross in Illusion. Ordinary Illusion Normal/held spreading remains its separate A0 path. A notify alone does not bypass its receiving function's node guard. The warning-free current receipt is retained in .
+The current player Skill `OnReceiveEvent` (`#/6`, statements528/579) explicitly requires `Buff_Zankou_Level1` before `SpreadDotDamage` at715. Thus **both enhanced Skill spread notifies require selected A1**, including enhanced Soulcross in Illusion. Ordinary Illusion Normal/held spreading remains its separate A0 path. A notify alone does not bypass its receiving function's node guard.
 
 The repaired class configuration identifies Magic as **Bloodfeast Reverie** and Force as the **free enhanced Inferno Flamenco**. The Magic montage emits the five Vile Ash applications and the Force-time grant; its activation removes GiveUltraMagic and MagicDur. Force activation consumes GiveUltraForce and installs the negative-priority HideUltraForce until ability end. The published description supplies the shared-input priority and free-energy rule. The bounded owner admission model gives earned Bloodfeast priority, then an active one-use free Inferno, then ordinary paid Inferno. Paid casts require 120 energy and their twenty-second cooldown; the five-second Force grant bypasses that paid cooldown and costs zero. Expiry is half-open. A rejected input consumes nothing. Field exit cancels Illusion and pending action-derived opportunities; it cannot extend or recreate the real free-cast deadline.
 
@@ -122,9 +114,13 @@ The first positive HP-loss recipient of a direct causal packet admits its Ultima
 
 The executable rate-one profiles live in `zankou/profile.rs`, `forms.rs` and `burst.rs`. Native coordinates are rounded once to microseconds; the owner integrates only sourced positive contact pauses, once per causal packet across dummy recipients. Missing duration adds none. Cooldown, form, DoT, free-grant expiry and DPS denominator keep real time. Rejected inputs leave the predecessor clock and its permissions intact. Replacement/field exit/interrupt removes unborn montage contacts and notifies, preserving already applied DoTs and committed costs/cooldowns.
 
-The retained November player `Zankou_Melee_001..004` and `Zankou_MagicMelee_001..003` montages name the next same-form section in `BP_JumpSection`. At the authored 60-frame convention, the window start plus `nFrame / 60` gives Reality continuation offsets 375551, 463278, 918620 and 880177 µs and Illusion offsets 280666, 880666 and 1130666 µs. Contact pause projects these offsets to real time. The terminal stages have no restart JumpSection and use AnySkill recovery. Held Normal retains its own admission model.
+The retained November player `Zankou_Melee_001..004` and `Zankou_MagicMelee_001..003` montages name the next same-form section in `BP_JumpSection`. At the authored 60-frame convention, the window start plus `nFrame / 60` gives Reality continuation offsets 375551, 463278, 918620 and 880177 µs and Illusion offsets 280666, 880666 and 1130666 µs. The same calculation gives 1041554 µs for Reality `Branch1` into `Melee5` and 1392279 µs for Illusion `Branch2` into `MagicMelee3`. Contact pause projects these offsets to real time. Terminal stages use AnySkill recovery for a fresh Normal. A form change uses the ordinary recovery fallback instead of a previous form's section window. Entry into the held branch retains the existing completion model for its separate hold predicate.
 
-The three Ultimate Blueprints bind their pause component to `Common.EndAbilitySkill`. Inferno and free enhanced Inferno release at 5231242 µs and Bloodfeast at 5983210 µs. Next inputs wait for this release when it trails the cancel gate. Skill-to-Normal uses the existing AnySkill profiles. A dedicated native tap-Melee path out of those Skills and earlier dodge or swap priority from ordinary Normals remain unresolved.
+The two ordinary `GA_Zankou_Evade` sections bind `Zankou_EvadeForward` and `Zankou_EvadeBack`. They both permit Skill at startup. Forward and back Jump open at 82544 and 164091 µs, and ordinary recovery is 383193 and 382595 µs. Earned Critical Dodge uses the distinct `GA_Zankou_PerfectEvade` sections and authorizes one Riposte. Another accepted input ends that permission. The cross-ability JumpSection entries for Dodge into Normal, Critical Dodge into Riposte, and Riposte into Normal include a trigger delay and native section predicates. Their exact input-to-start timing remains unresolved, so those paths use the existing completion policy. The Move markers retain their existing movement fallback role in the simulator. The saved assets do not establish an independent repeat-Dodge admission mechanism from those markers.
+
+The three Ultimate Blueprints bind their pause component to `Common.EndAbilitySkill`. Inferno and free enhanced Inferno release at 5231242 µs and Bloodfeast at 5983210 µs. Next inputs wait for this release when it trails the cancel gate. Skill-to-Normal uses the existing AnySkill profiles. Soulcross requests cleanup of `UltraSkillTimeStop` actors at its own `Common.EndAbilitySkill`. The time-stop producer depends on a conditional inherited spawn, and its effect on the challenge timer is unresolved. The current model keeps its distinct action and switch deadlines.
+
+Direct switch uses the end of the bound `BP_CantChangePlayerNS` interval for Soulcross, Support and Ultimate, with shared switch cooldown, incoming eligibility and cinematic release applied independently. Ordinary Normals, both held branches, Reality Skill, Dodge, Riposte and landed Plunge have no confirmed exact direct-switch window in the retained sources. They use the completion fallback. This places a Reality Skill switch after its final contact at 1025950 µs with the modeled hit pause, instead of treating the missing switch marker as zero. A canceled owner action releases its montage switch lock while the shared switch cooldown continues. The plain `GA_Zankou_Appear` itself has a distinct conditional Normal transition outside the modeled qualified Support path.
 
 | Input | Direct source progress | Base recovery / separate switch gate |
 | --- | --- | --- |
@@ -143,9 +139,6 @@ Both Reality Skill finishers add27000us lost progress; Support adds320000us and 
 Direct area actions reach every eligible living declared dummy in ascending index order. Normal targeting retains its owner-selected primary. Heartwrench/Vile Ash retain independent source/target aggregates and the donor-specific spread rules below. No enemy geometry or summoned-target catalog is inferred.
 
 The [live source checks](../../../../crates/content/src/simulation/tests/source_forms.rs) execute two full held-entry, Illusion, enhanced-Soulcross and paid/free Ultimate sequences, funding the later paid cast from intervening actual hits. They verify live readiness, consumed energy, form transitions and exact native replay. The curated [Insight source](../../../../presets/studio/zankou-insight.nte) adds actual Scorch handoffs, equipped supports and a bounded120-second tail; its measured result belongs to the current engine/source identity.
-
-## Source facts and executable model
-Frozen table rows and published descriptions establish native IDs, coefficient strings, categories, and stated awakening effects. The rules below separate those inputs from the current executable model; reset and delivery timing marked as a hypothesis are tested implementation policies, not native gameplay evidence. Verification receipts establish only their named scenarios.
 
 ## Ordinary Normal chain and DoT scheduling
 
@@ -166,7 +159,6 @@ Silent Sunset recaptures the Scorch payload from Zankou's level, live CI, Incant
 Ordinary Sanguine Dash and ordinary Soulcross do not invent Heartwrench. Enhanced entry applies five stacks at662055us; enhanced Soulcross applies five at1860000us. Each configured Illusion Normal/held contact adds one. Native Normal talent owns the Heartwrench coefficient even when Skill or an owner-specific spread initiates it. The shared thirty-second, one-second, half-open, phase-preserving train uses the same coefficient composition as Vile Ash while retaining a separate cap and metadata. Independent tests cover two applications through actual continuing Reality/Illusion actions, refresh around expiry, native A versus Q talent, one-/multi-target resource deduplication and a real zero-HP pause-free admission.
 
 ## Configured form and removal ability grants
-
 
 **Serialized source facts, not executable form transitions.** The compact effect table (effect_parameters.jsonl) retains the following ordered `AbilitiesGameplayEffectComponent.GrantAbilityConfigs` entries, each at `/4/Properties` of its named record:
 
@@ -194,7 +186,6 @@ Receipt: [`fadia-zankou-ordinary-hits.json`](../../../../reviews/q10-energy-ledg
 - Model and checks: [`reviews/q10-game-action-binding/zankou-action-binding-model.json`](../../../../reviews/q10-game-action-binding/zankou-action-binding-model.json).
 - Owner supplements: [`zankou-dot-producer-model.json`](../../../../reviews/q10-game-action-binding/zankou-dot-producer-model.json), [owning Rust checks](../../../../crates/content/src/simulation/tests/zankou_actions.rs), [`zankou-normal-chain.json`](../../../../reviews/q10-game-action-binding/zankou-normal-chain.json).
 - Frozen inputs: `data/extracted/neverness_zankou.json`, `DT_SkillDamageData` (cache-only source; [consumed Zankou damage rows](../../../../crates/data/src/native_damage/zankou.rs)), `DT_GameplayAbilityTipsData` (cache-only source; [consumed action titles](../../../../crates/data/src/ability_titles.rs)), `1036AwakenEffect` (cache-only awakening source).
-- The owner verifier checks only the scenarios named in the model; a passing check does not promote unresolved rules to facts.
 
 ## Implementation boundary
 
@@ -202,7 +193,7 @@ Consumed EffectFigure parameters remain typed in [parameters.rs](../../../../cra
 
 The combat adapter does not model overworld invisibility, enemy AI, geometry or native armor capacities. Explicit armor-pressure fixtures use the declared normalized model below. Source facts retained in the historical investigation sections explain acquisition and conflicts; they do not override the current executable contract.
 
-## Full-kit source investigation (October 17–18, 2026)
+## Additional client source bindings
 
 Full extraction across client asset data, ability blueprints, and combat tables establishes Zankou's complete native damage packet inventory, passives, and awakening modifiers:
 
@@ -262,7 +253,7 @@ Source descriptions and selected IDs: `1036AwakenEffect#/rows/1036/AwakenEffectS
 - **Reactions:**
   - Binds Reaction 5 (Scorch / Incantation) via `Buff_Reaction_5_new_1036_Add_C`.
 
-### Force cleanup and per-target A6 magnitude recovered, October 18
+### Force cleanup and per-target A6 magnitude
 
 The initial bundle's `GA_Zankou_UltraSkillForce:ExecuteUbergraph_GA_Zankou_UltraSkillForce` (`#/2`) is entered from `K2_ActivateAbility` at statement 217: parent activation, successful avatar-player cast and authority check precede removal of `Buff_Zankou_GiveUltraForce` (382) and request of `Buff_Zankou_HideUltraForce` (429). `K2_OnEndAbility` enters at 576, calls the parent end callback, then reaches the authority-gated removal of HideUltraForce (165). The callback does not branch on its cancellation boolean before that cleanup. This establishes the requested activation/end lifecycle; native ability arbitration, delivery and in-flight packet survival remain open.
 
@@ -284,17 +275,17 @@ Saved description source: `guide_zankou.json`, `skills[4..5]` (the saved extract
 
 Silent Sunset describes a three-stack Scorch limit, one Scorch grant when an ally applies a DoT to a Scorched target, replacement of prior damage/type/duration by the new effect, and recursion suppression. Crimson Reverie describes Cycle Energy set to 100 on combat entry, once per battle with a 30s cooldown, plus 100 Cycle Intensity while on the team. A set-to-100 operation must not be modeled as adding 100, and native combat reset, stack replacement, trigger ownership and event recursion remain open.
 
-### Crimson Reverie stat source recovered, October 18
+### Crimson Reverie stat source
 
 The initial `Buff_Zankou_Passive2#/1/Properties/Modifiers` supplies additive **MagBase**, multiplier 1, through `DT_ZankouEffectFigure:ZankouMagUpPas2=100`. This locates the stated Cycle Intensity contribution as 100 stat points, not a percent ATK or flat Cycle Energy grant. The Infinite, source-aggregated, limit-one carrier has NeverRefresh/NeverReset; it does not contain the separately described combat-entry set-to-100 Energy mutation or its 30-second/once-per-battle guard. Those operations remain with the native combat-entry consumer.
 
-### Hunt damage bonus and repaired dynamic-armor source, October 18
+### Hunt damage bonus and repaired dynamic-armor source
 
 The warning-free `ZankouRealDamUp:CustomCalculateBaseMagnitude` (`#/1`) validates instigator ASC, then returns **ZankouRealDamUpLv1=0.4** with `Buff_Zankou_Level1`, otherwise **ZankouRealDamUp=0.25**, at coordinate 0. `Buff_Zankou_RealDamUp#/2/Properties/CustomApplicationModifierInfos` binds it with multiplier 1 to additive **DamageUpGeneralBase**. This is a 25%/40% source selector, without adding both values. The original expansion export stopped on **DynamicSuperArmorCoefficient**; a targeted schema recovery now decodes that same raw asset through the remaining fields without an object-read warning. Prior recovered properties compare equal.
 
 The separate warning-free `Calc_ZanKouLv3SuperArmor#/2` requires valid owner ASC, `Buff_Zankou_RealDamUp` and `Buff_Zankou_Level3`; it returns **ZankouSuperArmorLv3=0.5** on that path and explicit **1.0** otherwise. The repaired **DynamicSuperArmorCoefficient** explicitly selects this calculator as CustomCalculationClass, with bEnableDynamicSuperArmor=true. The now-visible tail declares **Infinite**, AggregateByTarget, limit **1**; serialized DurationMagnitude=120 is not a 120-second lifetime. This closes the binding and configured lifecycle fields. Native interpretation of the armor coefficient, actual Hunt activation/removal and callback clocks remain open; no game function or constructor was executed to recover these fields.
 
-### Shadow-Skill form selectors and event forwarding recovered, October 18
+### Shadow-Skill form selectors and event forwarding
 
 Initial warning-free **GA_Zankou_Shadow_Skill:K2_GetCustomStartSection#/4** requires a valid non-real-player AbilityCharacter, its active **ZanKouLogicObj**, a player leader and that leader's active logic. Its successful mapping reads **the shadow's bIsMagic**, but **the leader's bCanReleaseStrongSkill**:
 
@@ -307,15 +298,15 @@ The separate warning-free **MS_ZankouShadowSkill:K2_GetStartSectionName#/1**, se
 
 The ability's activation (`#/3 → /2`) calls its montage parent, then requests **HideWithDuration(20,.1)** only for a valid avatar player with **IsRealPlayerCharacter=false**. Its **OnReceiveEvent#/5** similarly forwards to GA_MontageBase only for that non-real-player path. The real-player or failed-avatar branch returns without forwarding. The .1 hide input is not a damage delay, and this shadow override is not the ordinary real player's Skill dispatcher. The player Blueprint's OnCanReleaseStrongAbilityChanged merely refreshes ability extra info; no resource mutation is recovered there. Sources: `alternate-selector-bindings.txt` and `alternate-action-config.txt`. Actual shadow spawn/form admission, shared resource use, hit counts and DoT lifecycle remain native dependencies.
 
-### Shadow Skill target fallback recovered, October 18
+### Shadow Skill target fallback
 
 Warning-free **LockRange_Zankou_ShadowSkill:GetTargets#/1**, bound by **GA_Zankou_Shadow_Skill#/6/Properties/LockTargetInfo/TargetType**, tries OwningActor as the player, gets its leader and the leader's GetAttackTarget. With those validity checks passing it returns **OutActors=[leader attack target]**, empty HitResults and TargetData. Failure of any check reaches the **native GATargetType:GetTargets** parent and forwards its outputs; it does not unconditionally return no target. This is a concrete preferred-target/fallback source route alongside the own-shadow and additional-MS packet selectors above. The native fallback's recipient rules, leader lifetime and effective damage ownership remain open. Source: ; caller references in `spawn-target-caller-refs.txt`.
 
-### Summoned-player and invisible-Skill overrides checked, October 18
+### Summoned-player and invisible-Skill overrides
 
 Warning-free **GA_Zankou_InvisibleSkill:K2_CanActivateAbility#/2** returns **NOT avatar-player.GetPlayerFightState()** on a successful cast, with empty RelevantTags; failed cast leaves its unassigned return. No external binding for this ability was found in the selected saved Properties/bytecode, so it does not establish ordinary in-combat Shadow admission. **SummonedZankou:BPOnBuildCharacterMeshFinish#/4 → /5** calls the native player's mesh-finish parent then **SetAutoCombat(false)**; BeginPlay calls player_036_zankou's parent implementation. Its four object-read warnings remain scoped. These functions supply neither a shared-resource constructor nor an autonomous attack scheduler; native Shadow initialization remains open. Source:  and `overlap-and-invisibility-callers.txt`.
 
-### A2 conditional final-zone and source/summon predicates recovered, October 18
+### A2 conditional final-zone and source/summon predicates
 
 Warning-free **Buff_Zankou_Lv2UltraDamUp#/1/CustomApplicationModifierInfos** binds additive **FinalDamageUp** to **ZankouFinalUltraDamUpLv2=1.5**, with required Source tag **State.Damage.UltraSkill** and condition **Con_ZanKouLv2_ApplyDamUp#/2**. That function accepts a valid GameplayEffect tagged **Ability.Player.Zankou.RealUltra**; a **MagicUltra** effect instead additionally needs valid SourceActor ASC with **individual Level4**. Other/failure paths return an unassigned local. The carrier's own **#/2** requires **SourceActor Level2 AND SourceHasAuthority**; the latter's complete function validates SourceActor then calls HasAuthority. Thus A2 carrier admission, Burst-tag eligibility and the extra A4 Magic-route gate are distinct predicates. The carrier is Infinite, target-cap1; its duration magnitude 600 is not ten minutes of confirmed uptime. The A2 ReactionCnt carrier uses the same source/authority admission, but these declarations alone do not recover Kindling accumulation/consumption or either carrier's producer. Under the shared final-zone rule, isolated input 1.5 corresponds to a 2.5 multiplier, not adding 1.5 ATK coefficients or multiplying damage by 1.5.
 
@@ -325,7 +316,7 @@ The **LevelExtra** family also preserves different contexts: **LvExtraAtkUp** re
 
 Sources: `zankou-shared-condition-callers.txt`, `zankou-shared-conditional-carriers.txt`, `zankou-source-authority-function.txt`, `zankou-conditional-carrier-producers.txt` and `DT_ZankouEffectFigure` named rows. All cited predicate/carrier exports are warning-free; live application is not established by a class name.
 
-### Scorch passive and R6 refresh cue consumers recovered, October 18
+### Scorch passive and R6 refresh cue consumers
 
 The shared supplement resolves the misleading names: **Buff_Zankou_Passive1#/1 → GameplayCue.Display.Reaction.3.1008X → GC_Reaction_ZhouAn_1033**, whose warning-free CDO **#/5** configures **In Character ID=1036**, AcceptCustomDilation=false and bDestroyAtEnd=false. This is a Zankou carrier/class join despite 1008X/1033 in those identifiers. **OnWhileActiveEvent#/4 → graph#/1:1312** casts MyTarget to player, validates its player state, caches it, then subscribes **AsyncTaskCharacterAttacked(player,player,true,true)**. The [native callback parameter metadata](../../shared/buffs-and-callbacks.md#native-task-parameter-declarations-recovered-october-18) now identifies these inputs as **bGlobal=true, bAutoEnd=true**; actual global scope and task lifetime remain native dependencies.
 
@@ -337,7 +328,7 @@ Both **GE_Player_Zankou_DotDamage / DotUltraDamage#/2** declare `GameplayCue.Dis
 
 Sources: `shared-reaction-cue-carriers.txt`, `zankou-scorch-update-carriers.txt`, `shared-cue-extraction.json` and `cue-supplemental-joins.json`. These warning-free requests narrow the open Scorch chain without replacing the separate Vile Ash coefficient owner or native Kindling/combat-entry questions.
 
-### A2 activation and cleanup consumers recovered, October 18
+### A2 activation and cleanup consumers
 
 The repaired **Buff_Zankou_Level2#/1 → GameplayCue.Display.Zankou.Level2 → GC_Zankou_Level2** join locates Kindling's consumption-side caller. OnWhile **#/7 → graph#/1:15** caches MyTarget as player and, after **HasAuthority**, binds that player's activation, ability-end and fight-state delegates, plus ASC OnRemoveAbilityDelegate. **OnActivateAbilityEvent#/3** requires PlayAbility cast with **Ability.UltraSkill**, active **ZanKouLogicObj**, and this exact class/marker expression:
 
@@ -351,23 +342,23 @@ After valid ASC, it reads **Lv2_ReactionCnt**; count >0 requests **Lv2UltraDamUp
 
 **OnAbilityEndEvent#/2** removes all Lv2UltraDamUp only for an UltraSkill whose exact class equals **ForceRealUltraSkillClass OR RealUltraSkillClass**. It does not include the MagicUltraSkillClass arm of the activation expression or branch on cancellation in its reached body. **OnRemoveAbilityCallback#/5** instead resolves the ability from its spec and removes the bonus only for exact **ForceRealUltraSkillClass**, after the UltraSkill/logic checks. **OnFightStateChanged_Event#/4** ignores its bInFight value and removes both ReactionCnt and damage bonus on either delivered transition. OnRemove unbinds all four delegates on the authority path, removes both carriers and clears the player. Native class configuration, event order, effect settlement and the apparent Magic cleanup asymmetry remain explicit; no universal “consume on any Burst and expire on any Burst end” rule follows.
 
-### A5 target marker and R6 damage/slay producers recovered, October 18
+### A5 target marker and R6 damage/slay producers
 
 **Buff_Zankou_Level5#/1 → GC_Zankou_Level5** installs AsyncTaskCharacterAttacked(self,player,false,true) after MyTarget's player cast and **IsAuthorityOrAutonomousHybridMode**. The callback requires valid DamageGE with exact class **GE_Player_Zankou_SkillForce_Damage**, InstigatorCharacter cast to player and an active ZanKouLogicObj on that instigator. If DamagedCharacter lacks **Lv5TargetBeenUnbal**, it requests that marker there attributed to the callback instigator; otherwise it only prints a recache diagnostic. No positive-DamageAmount or confirmed native Break-result check appears. OnRemove clears its player and ends a valid task. The marker (`#/1`) is Infinite, target cap1, DeadRemove, and requests self-removal on **both ENTER_BATTLE and LEAVE_BATTLE**. Together with the previously recovered SkillForce admission predicate this locates target marking/reset requests, while successful Break, hybrid bypass, native battle-event delivery and multiple-source scope remain open.
 
 **Buff_Zankou_LevelExtra#/1 → GC_Zankou_LevelExtra** installs damage and slay-to-actor tasks after the same player/mode gate. Native parameter declarations identify both this damage subscription and A5's as **bGlobal=false, bAutoEnd=true**; the slay factory has only WorldContextObject/InPlayer inputs, so its kill attribution cannot be inferred from an absent global boolean. The damage callback adds each valid DamagedCharacter to **Damaged CharacterSet**, creates **K2_SetTimerForNextTickDelegate(NextTickApplyTargetBuff)** only when its saved handle is invalid, and does not explicitly test DamageGE, damage amount or instigator identity. The next-tick callback iterates a local counter up to the set length without reading/applying to individual target objects; if the set is nonempty it makes **one LevelExtra_AtkUp request on the cached player**, then clears the set and timer handle. This is one request for the collected nonempty batch, not one ATK stack per target. Native task routing, re-entry and accepted stat-effect refresh remain separate from that coalescing graph.
 
-The slay callback validates DeathCharacter and the cached player, then accepts **either Buff_Reaction_5_new_1036 OR ordinary Buff_Reaction_5_new on the dead character's ASC**, without a source filter. It requests **LevelExtra_Update on the cached player**. That carrier's constant duration input is **60**, target cap1; **Con_Zankou_LvExtra_Update#/2** separately requires TargetActor be player and have **LevelExtra**, with no reached explicit false assignment on failed paths. This closes the missing request route to the [R6 Scorch refresh cue](#scorch-passive-and-r6-refresh-cue-consumers-recovered-october-18), while native kill attribution, application/refresh and refresh-method settlement remain open; the refresh argument names are now recovered above. OnRemove ends valid damage/slay tasks, clears the set/timer and cached player. The parent LevelExtra FINISH independently removes Update/AtkUp; these are distinct cleanup routes.
+The slay callback validates DeathCharacter and the cached player, then accepts **either Buff_Reaction_5_new_1036 OR ordinary Buff_Reaction_5_new on the dead character's ASC**, without a source filter. It requests **LevelExtra_Update on the cached player**. That carrier's constant duration input is **60**, target cap1; **Con_Zankou_LvExtra_Update#/2** separately requires TargetActor be player and have **LevelExtra**, with no reached explicit false assignment on failed paths. This closes the missing request route to the [R6 Scorch refresh cue](#scorch-passive-and-r6-refresh-cue-consumers), while native kill attribution, application/refresh and refresh-method settlement remain open; the refresh argument names are now recovered above. OnRemove ends valid damage/slay tasks, clears the set/timer and cached player. The parent LevelExtra FINISH independently removes Update/AtkUp; these are distinct cleanup routes.
 
 Sources: `zankou-awakening-cue-carriers.txt`, `zankou-extra-update-condition.txt`, `zankou-reaction-count-refs.txt`, `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`; all cited functions/carriers are warning-free. The selected owner-folder reference scan finds no additional serialized ReactionCnt producer, so native Cycle-generation remains open rather than inferred from consumption.
 
-### Invisibility state-change removal request checked, October 18
+### Invisibility state-change removal request
 
 The repaired **Buff_Zankou_Invisible#/2 → GC_Zankou_InvisibleSkill** join supplies a nonstandard native call missed by the broad gameplay-call name filter: **ZanKouLogicObj.ServerRemoveInvisibleGE**. OnWhile skips its own body on **IsHybridMode_Server**, rejects an already valid cached player, otherwise caches MyTarget player and applies mesh/material presentation; only **IsLocalClientRole** installs the character-state task. Entered-state callbacks call **ConditionallyRemoveInvisibleGE#/1**; broken-state callbacks have an empty reached branch.
 
 That helper starts CanRemove=false and accepts state bytes **39/14/24/21**. State 17 instead sets it true but can clear it when the valid controller/context/dialogue-target chain resolves a target class derived from the configured **ShoopGoodBaseClass**. The execution-flow continuation then requires CanRemove and active ZanKouLogicObj before ServerRemoveInvisibleGE; it does not directly apply damage, consume Kindling or enforce a native invisibility duration. OnRemove restores presentation, ends a valid state task and clears the cache; world/dialogue presentation is not a combat recovery profile. Native state labels, server RPC admission, effect removal and current action arbitration remain separate. Sources: `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`; the cue and carrier are warning-free.
 
-### ChangeState wrapper separated from form/resource grants, October 18
+### ChangeState wrapper separated from form/resource grants
 
 Warning-free **Buff_Zankou_ChangeState#/1 → GC_Zankou_ChangeState** is an Infinite presentation marker; the scalar 120 is not a 120-second form expiry. OnWhile **#/4 → graph#/1:3110** selects fashion material maps, reads native logic **InvisibleSkillValue** into material opacity and calls **UpdateEmissiveColor(ChangeState,configured color)**. OnRemove **#/3 → 3645** restores the selected materials, requests an appearance emitter, resets its ChangeState color entry and reapplies the native combined emissive color to the mesh/outline. The color/opacity reads and writes do not locate Kindling generation, a Force/Magic ability grant or a second damage packet. The reached wrapper has no explicit such operation; native logic and the already recovered form/grant consumers remain required. Sources: `form-wrapper-carriers.txt`, `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`; all cited reads are warning-free.
 
@@ -375,20 +366,11 @@ Warning-free **Buff_Zankou_ChangeState#/1 → GC_Zankou_ChangeState** is an Infi
 
 Native protected executor bodies, exact native armor capacities and live-client playback traces remain unavailable. Current consumed coordinates, recovered Blueprint requests and explicit scheduling/stack/recipient policies support the bounded combat model above. The optional armor fixture declares pressure rather than inventing enemy attacks. Overworld invisibility, non-player/summoned actor logic and geometry remain outside the simulator's stationary-dummy scope.
 
-## Responsibility cards
+## Related mechanics
 
 - [vile-ash-dot-coefficient](vile-ash-dot-coefficient.md#unknown-execution-policies) contains the findings and questions for that distinct subsystem.
 
-## Prior findings
-
-- [`reviews/q10-game-action-binding/zankou-action-binding-model.json`](../../../../reviews/q10-game-action-binding/zankou-action-binding-model.json) records the current modeled boundary and pending findings.
-- Related owner investigations: [`zankou-dot-producer-model.json`](../../../../reviews/q10-game-action-binding/zankou-dot-producer-model.json), [owning Rust checks](../../../../crates/content/src/simulation/tests/zankou_actions.rs), [`zankou-normal-chain.json`](../../../../reviews/q10-game-action-binding/zankou-normal-chain.json).
-
-## Research history
-
-October17-20 investigations recovered packet rows, form/removal grants, cue calculations and shadow selectors. November14's current-client decode repaired the native logic layout and superseded the old fixed Skill, twelve-second stance, unconditional Vile Ash Burst and unbounded Kindling shortcuts. Raw hashes/inputs and receipts stay outside Git; game-version certification is not required. The current mechanics and named owner checks above supersede historical runtime limitations without relabeling bounded policies as recovered executor code.
-
-### Current A1, Kindling and A4 lifecycle
+## A1, Kindling and A4 lifecycle
 
 A1 sets permanent Hunt to +40% for Zankou and Delusion to +50% DoT critical damage for the team. Both enhanced Skill spreading notifies require selected A1 (`GA_Zankou_Skill.OnReceiveEvent` object 6, offsets 528/579/715). Illusion Normal and held spreading are available at A0. A2 stores one Kindling from actual Scorch or Hexed participation. Without A4, Bloodfeast leaves that stack for the free Inferno. With A4, paid-ready Bloodfeast captures it and both that Bloodfeast and its associated free Inferno get +150% final damage, exactly 2.5 times their unboosted damage. Bloodfeast removes Illusion immediately. Free-cast timeout, combat transitions and defeat clear stored Kindling. Interruption and changing the active character discard captured permissions while preserving paid costs.
 

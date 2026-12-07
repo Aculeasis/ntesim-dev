@@ -125,6 +125,18 @@ fn source_baicang_support_word_refreshes_existing_scorch() {
 }
 
 #[test]
+fn source_baicang_support_direct_swap_uses_its_own_projected_lock() {
+    let result = run("options duration=4 crit=fixed;
+        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=1000000 def=0 resist%=0; active lacrimosa;
+        baicang swap; lacrimosa swap; wait_until(4);");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[1].started_us, 1_399_169);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
     let result = run("options duration=9 crit=fixed;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000 start_energy=120;

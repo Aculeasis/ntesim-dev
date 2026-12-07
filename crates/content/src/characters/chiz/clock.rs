@@ -20,7 +20,7 @@ pub(crate) enum Kind {
     Plunge,
     Riposte,
     Support,
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
     BarrenCue,
     Barren,
     Burst,
@@ -157,6 +157,9 @@ fn project(
         },
     )?;
     actor.locked_until_us = deadline(clock, action, profile::recovery(action.kind))?;
+    if let Some(progress) = profile::switch_lock(action.kind) {
+        actor.switch_action_locked_until_us = deadline(clock, action, progress)?;
+    }
     actor.character.chiz_mut()?.normal_started_us = Some(actor.locked_until_us);
     Ok(())
 }
@@ -169,8 +172,8 @@ pub(crate) fn stop(
     if let Some(clock) = &mut actor.character.chiz_mut()?.clock
         && let Some(action) = clock.action.take()
     {
-        // Only an already reached Normal4 producer survives a living field exit
-        // or montage replacement. Defeat never leaves future owner pulses.
+        // Reached Normal4 and Burst producers survive a living field exit
+        // or montage replacement. Defeat removes their future owner pulses.
         let spawn = match action.kind {
             Kind::Normal(3) => Some(profile::HITS[3][0]),
             Kind::Burst => Some(2_346_949),
@@ -336,6 +339,7 @@ pub(crate) fn dodge(
     owner: usize,
     command: usize,
     back: bool,
+    critical: bool,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
@@ -350,7 +354,7 @@ pub(crate) fn dodge(
         command,
         owner,
         start: now,
-        kind: Kind::Dodge(back),
+        kind: Kind::Dodge { back, critical },
         groups: BTreeMap::new(),
     });
     project(&clock, actor, ctx.queue, now, true)?;

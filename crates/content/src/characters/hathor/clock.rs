@@ -10,6 +10,7 @@ use ntesim_core::kernel::timing::{HitlagCurveWindow, HitlagTracker, HitlagWindow
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod controls;
 mod profile;
+pub(super) use profile::appear_melee;
 pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorOrdinaryClockV1;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
@@ -43,7 +44,7 @@ pub(super) enum Kind {
     Skill,
     Burst,
     Cyclone(u8),
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
     Riposte,
     Support,
     Plunge,
@@ -287,7 +288,6 @@ pub(super) struct Landing<'a> {
     pub(super) expected: Kind,
     pub(super) recovery: u64,
     pub(super) jump: u64,
-    pub(super) switch: u64,
     pub(super) group: &'a str,
     pub(super) progress: u64,
 }
@@ -314,7 +314,7 @@ pub(super) fn branch_landing(
     action.start = now;
     action.recovery = landing.recovery;
     action.jump = landing.jump;
-    action.switch = landing.switch;
+    action.switch = landing.recovery;
     action.gate = None;
     action.landing = None;
     action.groups = BTreeMap::from([(landing.group.to_owned(), landing.progress)]);
@@ -355,11 +355,10 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if super::power::accepted(ctx.request) {
         ctx.record_hypothesis(super::power::MODEL)?;
     }
-    let stage = controls::normal_stage(
-        ctx.actor.character.hathor_mut()?,
-        ctx.time_us,
-        ctx.request.uses_source_timing(),
-    );
+    let state = ctx.actor.character.hathor_mut()?;
+    let source_timing = ctx.request.uses_source_timing();
+    let stage = controls::normal_stage(state, ctx.time_us, source_timing);
+    let wraps_chain = source_timing && controls::wraps_normal_chain(state, ctx.time_us);
     let cyclone = (ctx.ability_id == "GA_Hathor_Skill"
         && super::cyclone::accepted(ctx.request)
         && super::burst::active(ctx.actor, ctx.time_us))
@@ -375,7 +374,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .take()
         .ok_or("Hathor clock missing")?;
     clock.lag.retain_after(ctx.time_us);
-    let plan = profile::select(ctx, stage, cyclone)?;
+    let plan = profile::select(ctx, stage, wraps_chain, cyclone)?;
     let branch = super::branch::opened(ctx, &plan)?;
     if plan.kind == Kind::Burst {
         ctx.record_hypothesis(super::burst::MODEL)?;
@@ -749,10 +748,10 @@ pub(super) fn combo_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
         .lag
         .resolve_real_deadline(a.owner, a.start, end)
         .ok()?;
-    (now >= gate && now <= end).then_some(gate)
+    (now <= end).then_some(gate)
 }
 pub(super) fn combo_stage(actor: &ActorRuntime, now: u64) -> u8 {
-    if combo_gate(actor, now).is_some()
+    if combo_gate(actor, now).is_some_and(|gate| now >= gate)
         && let crate::characters::RuntimeState::Hathor(s) = &actor.character
         && let Some(stage) = s
             .clock

@@ -41,6 +41,7 @@ pub(crate) enum Kind {
     MeleePre,
     Qte,
     Dodge(bool),
+    CriticalDodge(bool),
     Riposte,
     Plunge,
     SkillPress,
@@ -167,22 +168,15 @@ fn project(
     ) {
         actor.character.akane_mut()?.normal_started_us = Some(actor.locked_until_us);
     }
+    actor.switch_action_locked_until_us = match action.kind {
+        Kind::Qte => deadline(profile::QTE_SWITCH_LOCK)?,
+        Kind::SyncedOvertone => deadline(profile::PROSKILL_1_SWITCH_LOCK)?,
+        Kind::SyncedReverb => deadline(profile::PROSKILL_2_SWITCH_LOCK)?,
+        Kind::BurstStage1 => deadline(profile::BURST1_SWITCH_LOCK)?,
+        Kind::BurstStage2 => deadline(profile::BURST2_SWITCH_LOCK)?,
+        _ => 0,
+    };
     match action.kind {
-        Kind::Qte => {
-            actor.switch_action_locked_until_us = deadline(profile::QTE_SWITCH_LOCK)?;
-        }
-        Kind::SyncedOvertone => {
-            actor.switch_action_locked_until_us = deadline(profile::PROSKILL_1_SWITCH_LOCK)?;
-        }
-        Kind::SyncedReverb => {
-            actor.switch_action_locked_until_us = deadline(profile::PROSKILL_2_SWITCH_LOCK)?;
-        }
-        Kind::BurstStage1 => {
-            actor.switch_action_locked_until_us = deadline(profile::BURST1_SWITCH_LOCK)?;
-        }
-        Kind::BurstStage2 => {
-            actor.switch_action_locked_until_us = deadline(profile::BURST2_SWITCH_LOCK)?;
-        }
         Kind::SkillPress => {
             let ready = deadline(profile::SKILL_PRESS_CD_MARKER)?
                 .checked_add(PARAMETERS.skill_cooldown_us)
@@ -240,7 +234,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), Strin
             std::slice::from_ref(&profile::PLUNGE_HIT),
             profile::PLUNGE_RECOVERY,
         ),
-        Kind::Dodge(..) => return Err("Akane dodge uses secondary input clock".into()),
+        Kind::Dodge(..) | Kind::CriticalDodge(..) => {
+            return Err("Akane dodge uses secondary input clock".into());
+        }
         _ => return Err("Akane normal clock stage out of range".into()),
     };
     ctx.record_hypothesis(MODEL)?;
@@ -344,7 +340,8 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    let state = ctx.state.actors[owner].character.akane_mut()?;
+    let actor = &mut ctx.state.actors[owner];
+    let state = actor.character.akane_mut()?;
     state.entry_normal_ready = false;
     state.melee_pre_ready = false;
     state.riposte_ready = false;
@@ -352,6 +349,8 @@ pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), St
         && let Some(action) = clock.action.take()
     {
         ctx.queue.retain(|event| !belongs(event, &action));
+        // BP_CantChangePlayerNS belongs to the outgoing montage.
+        actor.switch_action_locked_until_us = 0;
     }
     Ok(())
 }

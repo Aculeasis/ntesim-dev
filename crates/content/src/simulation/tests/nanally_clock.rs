@@ -33,6 +33,33 @@ fn run(req: &GameScenarioRequest) -> GameScenarioReport {
 }
 
 #[test]
+fn nanally_source_normal2_waits_for_completion_without_lacrimosa_form_effect() {
+    let result = PreparedSourceScenario::new(
+        "options duration=4;
+        nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=1080 resist%=0; active nanally;
+        nanally attack; nanally attack; nanally attack;",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.success && result.report.execution_completed);
+    assert_eq!(result.request.actions[1].timestamp_us(), 242_827);
+    assert_eq!(result.request.actions[2].timestamp_us(), 1_113_068);
+    assert_eq!(
+        result.report.hit_receipts[2].damage_effect_id,
+        "GE_Player_Nanally_Melee3_Damage"
+    );
+    super::assert_native_replay(&result);
+
+    let mut early = result.request;
+    early.actions[2].set_timestamp_us(1_113_067);
+    assert!(!run(&early).execution_completed);
+}
+
+#[test]
 fn nanally_clock_full_chain_projects_source_markers_hitstop_and_the_next_legal_input() {
     let req = request();
     let report = run(&req);

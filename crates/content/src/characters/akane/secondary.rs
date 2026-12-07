@@ -147,21 +147,13 @@ pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_input(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
     input: PlayerInput,
 ) -> Result<(), String> {
     let state = actor.character.akane_mut()?;
     state.riposte_ready = false;
-    if input == PlayerInput::Dash && accepted(request) {
-        // Dodge resets entry state and stages MeleePre (-> Melee2) while keeping chain options clean.
-        state.entry_normal_ready = false;
-        state.melee_pre_ready = true;
-        actor.locked_until_us = actor
-            .last_action_start_us
-            .checked_add(super::clock::profile::EVADE_FORWARD_RECOVERY)
-            .ok_or("Akane Evade recovery overflow")?;
-    } else if input == PlayerInput::Jump {
+    if input == PlayerInput::Jump {
         state.entry_normal_ready = false;
         state.melee_pre_ready = false;
         state.normal_stage = 0;

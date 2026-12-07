@@ -82,7 +82,8 @@ pub(super) fn recovery(kind: Kind) -> u64 {
         Kind::Appear => 1_108_982,
         Kind::Skill(Some(release)) => release + 430_891,
         Kind::Skill(None) => 1_350_100,
-        Kind::Burst => 3_398_164,
+        // AnySkill opens at 3_398_164, before the cinematic releases.
+        Kind::Burst => super::super::BURST_CINEMATIC_RELEASE_US,
         Kind::Plunge => 198_548,
         Kind::Riposte => 901_881,
         Kind::Support => 1_393_653,
@@ -102,6 +103,13 @@ pub(super) fn recovery(kind: Kind) -> u64 {
             back: true,
             critical: true,
         } => 1_000_811,
+    }
+}
+pub(super) fn switch_lock(kind: Kind) -> Option<u64> {
+    match kind {
+        Kind::Burst => Some(3_326_474),
+        Kind::Support => Some(1_336_149),
+        _ => None,
     }
 }
 pub(super) fn pause(effect: &str) -> (u64, u64) {
@@ -199,16 +207,6 @@ pub(super) fn schedule_controls(
         }
         Kind::Burst => {
             schedule(ctx, 2_750_956, ActionEvent::FieldSpawn { coordinate })?;
-            ctx.actor.switch_action_locked_until_us = ctx
-                .time_us
-                .checked_add(3_326_474)
-                .ok_or("Edgar Burst switch lock overflow")?;
-        }
-        Kind::Support => {
-            ctx.actor.switch_action_locked_until_us = ctx
-                .time_us
-                .checked_add(1_336_149)
-                .ok_or("Edgar Support switch lock overflow")?;
         }
         _ => {}
     }

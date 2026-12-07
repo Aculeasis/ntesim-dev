@@ -3,6 +3,7 @@ pub(crate) mod entry_state;
 mod parameters;
 pub(crate) mod preview;
 pub(crate) mod skill;
+pub(crate) mod timing;
 
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
@@ -13,6 +14,13 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         1_210_463,
         0,
     );
+
+pub(crate) const SOURCE_SUPPORT: crate::runtime_api::SinglePacketSupport =
+    crate::runtime_api::SinglePacketSupport {
+        // Both QTE gates fall after the 400 ms contact pause at 20% playback speed.
+        connected_pause_us: 320_000,
+        ..SUPPORT
+    };
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

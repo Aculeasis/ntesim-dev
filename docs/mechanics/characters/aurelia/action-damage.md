@@ -1,7 +1,5 @@
 # Aurelia combat model
 
-The October `GA_Mitsuki_Melee` selects `Mitsuki_Melee1..4`. Its standard grounded section transitions use 434831, 382400 and 959008 µs montage progress before the current contact-pause estimates. The corresponding Skill-family windows are 551012, 579507, 1400855 and 741517 µs. The separate `Melee2_notmove` asset has a different frame offset and lacks a verified runtime selector here. Normal4 restart, Cadenza and Crescendo keep their existing completion. The native timing of the Staccato branch transition and Canon Chorus cinematic release remain unresolved.
-
 Aurelia (`character:1070`, Mitsuki in client assets) deals Psyche damage. The public source runner models Legato, Cadenza Aria, Canon Chorus, qualified Dissonance, authored plunges and Critical Riposte. Staccato is a finite research input.
 
 ## Packet values
@@ -44,7 +42,17 @@ Times are seconds from admission, except plunge offsets, which are measured from
 
 Legato loops after the fourth stage. A different ability, field exit or more than two seconds of idle time after recovery resets the chain. Ordinary third-stage projectiles stay on the locked target. Cadenza selects the powered row for each eligible slot and expands it to the other in-range dummies. The powered coefficient already includes the enhancement. Legato 1/2/4, Skill, Burst, Support, plunge and riposte use the all-in-range dummy model.
 
-Cadenza Aria grants Cadenza at .828678 and becomes ready 15 seconds after its .834835 contact marker. Canon Chorus starts its 15-second cooldown at admission. Its switch gate is 4.810458 seconds. Research invocations without the public timing profile retain authored impact/recovery timing.
+Cadenza Aria grants Cadenza at .828678 and becomes ready 15 seconds after its .834835 contact marker. Canon Chorus starts its 15-second cooldown at admission. Research invocations without the public timing profile retain authored impact/recovery timing.
+
+### Follow-up inputs
+
+- The October `GA_Mitsuki_Melee` selects `Mitsuki_Melee1..4` for the grounded chain. Its `BP_JumpSection` transitions use 434831, 382400 and 959008 µs of montage progress before projected contact pauses. The `BreakSkill_Skill` markers are 551012, 579507, 1400855 and 741517 µs. Normal 4 restarts at ordinary recovery. The position-specific `MeleePre`, `AppearMelee` and `Melee2_notmove` routes are outside the grounded timing profile. Powered Legato 3 uses the same montage and transition as ordinary Legato 3.
+- `GA_Mitsuki_PerfectEvade` selects `Mitsuki_PerfectEvadeAtk` for the Riposte's `Atk` section. Its `BP_JumpSection` targets Legato 3 from .439182 s with 23 frames and .01 s of trigger delay. The rate-one 60 fps model adds those inputs and the existing .297 s contact-pause estimate. A grounded Normal admitted from 1.129515 until 1.563551 s into Riposte starts Legato 3. At the closing timestamp it uses ordinary recovery and restarts the chain. Riposte damage comes from the earlier .356143 s montage request plus the actor's .05 s trigger delay. The `BP_TriggerParryAttack` interval concerns triggered parry and has its own conditions. The separate startup Skill and Jump markers need native arbitration and interruption behavior before they can be used as voluntary cancel gates.
+- Cadenza Aria's grounded AnySkill, Move and Jump markers start at 1.108281 s before its local pause estimate. Plunge uses the `AirAttackEnd` Jump/AnySkill marker at .195412 s plus local pause as its recovery from authored landing. A public plunge uses a separate admission path. Dash and successful Dodge currently use the shared dash recovery. The front/back montages and critical Dodge's side-dependent entry into Riposte have separate windows whose selection and buffering are outside that profile.
+- Canon Chorus has Move, AnySkill and Jump markers at 4.560442 s. Its earlier held Evade transition to `EvadeBranchEntry` requires the held-input selector. Research Staccato uses the finite ride profile. Its native entry-to-loop and release-to-End paths have separate windows, with Jump/AnySkill during Loop and an earlier Jump marker than AnySkill on End. The public profile has no sustained held Evade or release input.
+- Direct switch uses the separately bound `BP_CantChangePlayerNS` ends for Canon Chorus at 4.810458 s and Dissonance at 1.083416 s of montage progress. Dissonance also projects its .32 s pause on contact and retains its separate ordinary recovery. Both remain subject to shared switch readiness. The first direct switch after Legato, Cadenza Aria, plunge, dash, Riposte, or Staccato is unresolved. The simulator uses ordinary completion where no owner switch marker is bound. Qualified QTE admission remains separate from the outgoing actor's switch gate.
+
+The modeled early grounded transitions occur after the outgoing damage requests and preserve the scheduled packets and their owner. Staccato field exit stops pending ride blasts. Separately scheduled Critical Dodge bullets and Harmonics keep their existing owner attribution. Native projectile travel and cleanup across earlier unresolved cancels remain unmeasured.
 
 ## Passives and progression
 
@@ -76,6 +84,6 @@ Cadenza Aria grants Cadenza at .828678 and becomes ready 15 seconds after its .8
 
 ## Relative combat timer binding
 
-Canon Chorus uses the action-completion fallback because a reliable native release notify is unresolved. The cinematic pause clips at cancellation or defeat. [Shared clocks](../../shared/clocks-and-action-timing.md)
+Canon Chorus uses action completion for cinematic release. Its native release marker is unresolved. [Shared clocks](../../shared/clocks-and-action-timing.md)
 
 Source inputs include `DT_PlayerPackData`, `DT_MitsukiEffectFigure`, `1070AwakenEffect`, and the `Mitsuki_Melee1/2/3/4`, `Mitsuki_Skill_001`, `Mitsuki_UltraSkill`, `Mitsuki_QTE`, `Mitsuki_EvadeBranch`, `Mitsuki_PerfectEvadeAtk` and `Mitsuki_AirAttackEnd` montages. [Rust checks](../../../../crates/content/src/simulation/tests/aurelia_actions.rs)

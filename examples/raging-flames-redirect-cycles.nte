@@ -14,6 +14,6 @@ for let i=0; i<2; i=i+1 {
   hathor skill[hold=0]; hathor attack:15;
   hathor skill[hold=0]; hathor attack:15;
   hathor burst;
-  hathor skill; hathor skill;
+  hathor skill; wait(0); hathor skill;
   mint swap; mint attack; wait(11); hathor swap;
 }

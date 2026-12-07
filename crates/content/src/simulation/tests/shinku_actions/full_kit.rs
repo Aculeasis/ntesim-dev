@@ -158,14 +158,16 @@ fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
         "options duration=38 crit=fixed;
         hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60 start_cycle=100;
-        nanally char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=0;
+        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=0;
+        elyms char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active hathor;
         shinku swap;
-        nanally swap;
+        iroi swap;
         shinku swap;
         set shinku.res.menacing_gaze = 8;
         shinku burst;
         if .shinku.res.fading_reason!=12 {let fail=1/0;}
+        # Elyms refreshes Remora for Iroi's copied pistils after the original Bud ends.
         repeat 5 {
             while !.shinku.skill.ready && .shinku.surging_crimson.active {
                 if .shinku.res.fading_reason==12 { wait(0.01); } else { shinku attack; }
@@ -293,9 +295,15 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
     reaction_actor(&mut req, 2, "character:1076", 100, 80); // Shinku (Cosmos, BT 5 >= 2)
     req.actors[2].talent_levels = Some([8, 1, 1]); // Normal Lv8 -> ReactionAOE 685.5%
     req.active_actor_index = 0;
-    // 0->2 triggers Remora (+ Shinku QTE 5.3, recovery 0.6s); 2->1 triggers Blossom; 1->2 puts Shinku on-field before Charge lands.
-    req.actions = vec![switch(0, 2), switch(1_000_000, 1), switch(1_800_000, 2)];
+    // Remora entry commits Shinku's QTE. Its direct switch prohibition outlasts the hit and ability gate.
+    req.actions = vec![switch(0, 2), switch(1_353_038, 1), switch(1_800_000, 2)];
     req.relative_duration_us = 10_000_000;
+    let locked = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(locked["execution_completed"], false);
+    assert_eq!(locked["rejected_action"]["reason"]["until_us"], 1_353_039);
+
+    // Mint triggers Blossom at the legal boundary. Return to Shinku before Charge lands.
+    req.actions[1] = switch(1_353_039, 1);
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -303,6 +311,13 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
+    let qte_hit = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|hit| hit["damage_effect_id"] == "GE_Player_Shinku_QTE_Damage")
+        .expect("Shinku QTE hit");
+    assert_eq!(qte_hit["time_us"], 749_846);
     let aoe_hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()

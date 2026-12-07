@@ -12,6 +12,11 @@ pub(crate) const ENTRY: SupportEntry = SupportEntry {
     packet_model: Some(HYPOTHESIS_ID),
     extra_damage_effects: &[],
 };
+pub(crate) const SOURCE_ENTRY: SupportEntry = SupportEntry {
+    hit_delay_us: 1_249_921,
+    recovery_us: super::timing::QTE_RECOVERY_US,
+    ..ENTRY
+};
 
 pub(crate) fn direct_packet_energy(
     ability: &str,
@@ -35,5 +40,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Err("Sakiri Support requires QTE1 as its admitted primary packet".into());
     }
     ctx.record_hypothesis(HYPOTHESIS_ID)?;
+    super::timing::qte(ctx)?;
     ctx.scope_primary_aoe(ENTRY.damage_effect_id)
 }

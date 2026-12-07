@@ -153,9 +153,52 @@ fn fadia_qualified_support_is_one_native_aoe_packet_and_unqualified_entry_is_non
     assert_eq!(hits[0]["non_crit_damage"], json!("1714/1"));
     assert_eq!(r["final_actor_states"][0]["energy"], 7);
     assert_eq!(r["final_actor_states"][0]["charge_remainder"], json!("3/5"));
+
+    let swap = |timestamp_us| GameActionCommand::SwitchActor {
+        timestamp_us,
+        target_actor_index: 1,
+        cooldown_us: 0,
+    };
+    req.actions.push(swap(1_683_796));
+    let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(r["rejected_action"]["reason"]["until_us"], 1_683_797);
+    req.actions[1] = swap(1_683_797);
+    let r = super::edgar_full::run(&req);
+    assert_eq!(
+        r["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["damage_effect_id"] == QTE)
+            .count(),
+        3
+    );
+    assert_eq!(r["final_buff_state"]["active_actor_index"], 1);
+
+    req.actions[1] = normal(1_683_797);
+    let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(r["rejected_action"]["reason"]["until_us"], 1_726_672);
+
+    req.actions.truncate(1);
     req.actors[1].initial_cycle = 99;
     let r = super::edgar_full::run(&req);
     assert_eq!(r["hits_settled"], 0);
+}
+
+#[test]
+fn fadia_source_leaves_qualified_support_at_the_switch_release() {
+    let source = "options duration=4 crit=fixed;
+        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active skia;
+        fadia swap; skia swap;";
+    let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
+        .unwrap()
+        .run(0)
+        .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[1].started_us, 1_683_797);
+    super::assert_native_replay(&result);
 }
 
 #[test]

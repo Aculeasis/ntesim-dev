@@ -192,7 +192,18 @@ fn haniel_clock_burst_interrupt_before_and_after_ace_keeps_cost_and_existing_buf
     for (time, ace) in [(2_000_000, false), (3_000_000, true)] {
         let mut req = request();
         req.actors[0].initial_energy = 120;
-        req.actions = vec![burst(0)];
+        let mut ally = req.actors[0].clone();
+        ally.slot = 1;
+        ally.character_id = "character:1019".into();
+        req.actors.push(ally);
+        req.actions = vec![
+            burst(0),
+            GameActionCommand::SwitchActor {
+                timestamp_us: time + 1,
+                target_actor_index: 1,
+                cooldown_us: 0,
+            },
+        ];
         req.relative_duration_us = 4_000_000;
         req.interrupt_events = vec![GameActorInterruptEvent {
             timestamp_us: time,

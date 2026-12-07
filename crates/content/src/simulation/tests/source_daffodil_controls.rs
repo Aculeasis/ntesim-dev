@@ -1,4 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::{PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport};
 
 fn source(actions: &str) -> String {
     format!(
@@ -200,4 +200,48 @@ fn source_daffodil_skill_window_preserves_notify_cooldown_and_continuing_energy(
         .find(|hit| hit.command_index == Some(2))
         .unwrap();
     assert_eq!(first.time_us, 887_427);
+}
+
+#[test]
+fn source_daffodil_neutral_dodge_uses_the_ordinary_montage_in_both_directions() {
+    for (dash, recovery_us) in [("dash", 383_193), ("dash[back=true]", 382_595)] {
+        let attack = run(&source(&format!("daffodil {dash}, attack;")));
+        completed(&attack);
+        assert_eq!(attack.occurrences[1].started_us, recovery_us);
+        assert_eq!(attack.report.hit_receipts[0].time_us, recovery_us + 185_308);
+        assert_eq!(
+            attack.report.hit_receipts[0].damage_effect_id,
+            "GE_Player_Daffodill_Melee1_Damage"
+        );
+
+        let skill = run(&source(&format!("daffodil {dash}, skill;")));
+        completed(&skill);
+        assert_eq!(skill.occurrences[1].started_us, 0);
+        assert_eq!(skill.report.hit_receipts[0].time_us, 196_675);
+    }
+
+    let jump = run(&source("daffodil dash[back=true], jump;"));
+    completed(&jump);
+    assert_eq!(jump.occurrences[1].started_us, 164_091);
+
+    let after_recovery = run(&source(
+        "daffodil attack; wait(2.000001); daffodil dash, attack;",
+    ));
+    completed(&after_recovery);
+    let mut followups = after_recovery
+        .occurrences
+        .iter()
+        .filter(|occurrence| occurrence.kind == SourceOccurrenceKind::Action)
+        .skip(1);
+    let dash = followups.next().unwrap();
+    let attack = followups.next().unwrap();
+    assert_eq!(attack.started_us, dash.started_us + 383_193);
+    let hit = after_recovery
+        .report
+        .hit_receipts
+        .iter()
+        .find(|hit| hit.command_index == Some(attack.command_indices[0]))
+        .unwrap();
+    assert_eq!(hit.damage_effect_id, "GE_Player_Daffodill_Melee1_Damage");
+    assert_eq!(hit.time_us, attack.started_us + 185_308);
 }

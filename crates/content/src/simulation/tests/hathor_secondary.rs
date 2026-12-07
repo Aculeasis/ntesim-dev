@@ -147,6 +147,29 @@ fn hathor_secondary_explicit_parry_requires_a_paid_live_dodge_window() {
     r.actions = vec![normal(1_000_000)];
     assert!(run_game_scenario(&r, &ExecutionLimits::default()).is_err());
 }
+
+#[test]
+fn hathor_secondary_ordinary_dodge_uses_directional_jump_and_immediate_skill_windows() {
+    for (back, gate) in [(false, 82_544), (true, 164_091)] {
+        let mut r = request(1);
+        if back {
+            r.dash_directions.insert(0, GameDashDirection::Back);
+        }
+        r.actions = vec![dash(0, false), jump(gate - 1)];
+        assert_eq!(
+            run_game_scenario(&r, &ExecutionLimits::default()).unwrap()["rejected_action"]["reason"]
+                ["until_us"],
+            gate
+        );
+        r.actions[1] = jump(gate);
+        assert_eq!(
+            run(&r)["player_input_receipts"].as_array().unwrap().len(),
+            2
+        );
+        r.actions[1] = skill(0);
+        assert_eq!(run(&r)["hits_settled"], 3);
+    }
+}
 #[test]
 fn hathor_secondary_support_is_qualified_and_keeps_both_packets_and_native_qte_talent() {
     for cycle in [0, 100] {
@@ -260,17 +283,17 @@ fn hathor_secondary_dodge_recovery_and_parry_window_share_continuing_owner_dilat
         armor_damage: None,
     }];
     r.parry_events = vec![GameActorParryEvent::At {
-        timestamp_us: 1_900_000,
+        timestamp_us: 1_300_000,
         actor_index: 0,
     }];
     let report = run(&r);
     assert_eq!(report["hits_settled"], 3);
     assert_eq!(report["hit_receipts"][1]["damage_effect_id"], RIPOSTE);
     assert_eq!(power(&report)["granted"], json!("1/1"));
-    r.actions[2] = normal(1_983_046);
+    r.actions[2] = normal(1_367_642);
     assert_eq!(
         run_game_scenario(&r, &ExecutionLimits::default()).unwrap()["rejected_action"]["reason"]["until_us"],
-        1_983_047
+        1_367_643
     );
 }
 #[test]

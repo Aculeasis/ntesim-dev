@@ -88,13 +88,18 @@ pub(crate) fn apply(
     }
     if let super::RuntimeState::Iroi(state) = &mut actor.character {
         state.riposte_ready = false;
+        if super::iroi::clock::accepted(request)
+            && matches!(input, PlayerInput::Dash | PlayerInput::Jump)
+        {
+            state.normal_stage = 0;
+            state.normal_started_us = None;
+        }
     }
     if matches!(actor.character, super::RuntimeState::Adler(_)) && input != PlayerInput::Arc {
         actor.character.reset_normal_chain();
     }
     match input {
-        PlayerInput::Arc => {}
-        PlayerInput::Jump => super::baicang::cancel::on_jump(actor),
+        PlayerInput::Arc | PlayerInput::Jump => {}
         PlayerInput::Special => actor.aiming = !actor.aiming,
         PlayerInput::Dash => {
             actor.aiming = false;

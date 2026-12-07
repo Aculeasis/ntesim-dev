@@ -4,6 +4,7 @@ use super::*;
 pub(crate) enum Family {
     Jump,
     Skill,
+    Burst,
     Movement,
     Normal,
 }
@@ -22,14 +23,25 @@ fn jump_progress(kind: Kind, recovery: u64) -> u64 {
         Kind::BurstStage2 => 1_526_601,
         Kind::Qte => 1_291_110,
         Kind::Plunge => 216_571,
-        Kind::Riposte => 652_000,
+        Kind::Riposte | Kind::CriticalDodge(true) => 0,
         Kind::Dodge(true) => 166_629,
         Kind::Dodge(false) => 82_544,
+        Kind::CriticalDodge(false) => 63_541,
         _ => recovery,
     }
 }
 
 fn skill_progress(kind: Kind, recovery: u64) -> u64 {
+    match kind {
+        Kind::Riposte => 0,
+        Kind::Dodge(true) => 166_629,
+        Kind::CriticalDodge(false) => 386_396,
+        Kind::CriticalDodge(true) => 440_000,
+        _ => any_skill_progress(kind, recovery),
+    }
+}
+
+fn any_skill_progress(kind: Kind, recovery: u64) -> u64 {
     match kind {
         Kind::Normal(0) | Kind::AppearNormal => 777_845,
         Kind::MeleePre => 886_565,
@@ -41,6 +53,8 @@ fn skill_progress(kind: Kind, recovery: u64) -> u64 {
         Kind::Qte => 1_291_110,
         Kind::Dodge(true) => 383_426,
         Kind::Dodge(false) => 332_778,
+        Kind::CriticalDodge(false) => 397_389,
+        Kind::CriticalDodge(true) => 872_911,
         Kind::BurstStage1 => 4_050_620,
         Kind::BurstStage2 => 1_568_717,
         Kind::SyncedOvertone => 611_652,
@@ -51,7 +65,7 @@ fn skill_progress(kind: Kind, recovery: u64) -> u64 {
     }
 }
 
-fn movement_progress(kind: Kind) -> u64 {
+fn movement_progress(kind: Kind, recovery: u64) -> u64 {
     match kind {
         Kind::Normal(0) | Kind::AppearNormal | Kind::MeleePre => 756_796,
         Kind::Normal(1) => 639_644,
@@ -67,8 +81,8 @@ fn movement_progress(kind: Kind) -> u64 {
         Kind::BurstStage1 => 4_068_734,
         Kind::BurstStage2 => 1_568_717,
         Kind::Dodge(true) => 583_301,
-        Kind::Dodge(false) => profile::EVADE_FORWARD_RECOVERY,
-        _ => 781_518,
+        Kind::CriticalDodge(true) => 769_415,
+        _ => recovery,
     }
 }
 
@@ -84,13 +98,14 @@ pub(crate) fn recovery(
     let family = match ability {
         "jump" => Family::Jump,
         "dash" if super::super::secondary::accepted(request) => Family::Movement,
-        "GA_Akane_Skill" | "GA_Akane_UltraSkill" => Family::Skill,
+        "GA_Akane_Skill" => Family::Skill,
+        "GA_Akane_UltraSkill" => Family::Burst,
         "GA_Akane_Melee" if request.uses_source_timing() => Family::Normal,
         _ => return Ok(None),
     };
     let model = match family {
         Family::Movement => super::super::secondary::MODEL,
-        Family::Jump | Family::Skill | Family::Normal => super::MODEL,
+        Family::Jump | Family::Skill | Family::Burst | Family::Normal => super::MODEL,
     };
     Ok(gate(actor, now, family)?.map(|deadline| (deadline, model)))
 }
@@ -111,12 +126,17 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
             Kind::Normal(1) => 405_125,
             Kind::Normal(2) => 939_690,
             Kind::Normal(3) => 700_000,
+            // BP_JumpSection start plus nFrame / 60, as for the Normal chain.
+            Kind::Dodge(false) => 319_375,
+            Kind::Dodge(true) => 350_055,
+            Kind::CriticalDodge(..) if state.riposte_ready => 250_000,
+            Kind::Riposte => 416_000,
             Kind::SkillPress
             | Kind::SkillHold
             | Kind::SyncedOvertone
             | Kind::SyncedReverb
             | Kind::BurstStage1
-            | Kind::BurstStage2 => skill_progress(action.kind, action.recovery),
+            | Kind::BurstStage2 => any_skill_progress(action.kind, action.recovery),
             _ => return Ok(None),
         };
         return clock
@@ -135,7 +155,8 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
     let progress = match family {
         Family::Jump => jump_progress(action.kind, action.recovery),
         Family::Skill => skill_progress(action.kind, action.recovery),
-        Family::Movement => movement_progress(action.kind),
+        Family::Burst => any_skill_progress(action.kind, action.recovery),
+        Family::Movement => movement_progress(action.kind, action.recovery),
         Family::Normal => unreachable!("Normal uses its section transition"),
     };
     let gate = clock

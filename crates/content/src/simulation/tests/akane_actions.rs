@@ -127,6 +127,71 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
 }
 
 #[test]
+fn akane_directional_dodge_binds_melee_pre_and_critical_riposte() {
+    let setup = "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
+                 stamina_use_efficiency%=1 stamina_recovery_rate=0;
+                 akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;
+                 target hp=100000000 def=0 resist%=0; active akane;";
+    for (dash, attack_us, packet, hit_offset) in [
+        ("dash", 319_375, "GE_Player_Akane_Melee1_Damage", 117_649),
+        (
+            "dash[back=true]",
+            350_055,
+            "GE_Player_Akane_Melee1_Damage",
+            117_649,
+        ),
+        (
+            "dash[critical=true]",
+            250_000,
+            "GE_Player_Akane_PerfectEvadeAttack_Damage",
+            251_899,
+        ),
+        (
+            "dash[back=true,critical=true]",
+            250_000,
+            "GE_Player_Akane_PerfectEvadeAttack_Damage",
+            251_899,
+        ),
+    ] {
+        let result = run_script(&format!("{setup} akane {dash}, attack;"));
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert_eq!(result.occurrences.last().unwrap().started_us, attack_us);
+        let first = &result.report.hit_receipts[0];
+        assert_eq!(first.damage_effect_id, packet);
+        assert_eq!(first.time_us, attack_us + hit_offset);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn akane_riposte_skill_and_jump_can_cancel_before_contact() {
+    for (followup, followup_us, riposte_connects) in [
+        ("skill", 250_000, false),
+        ("jump", 250_000, false),
+        ("burst", 902_000, true),
+    ] {
+        let result = run_script(&format!(
+            "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
+             stamina_use_efficiency%=1 stamina_recovery_rate=0;
+             akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;
+             target hp=100000000 def=0 resist%=0; active akane;
+             akane dash[critical=true], attack, {followup};"
+        ));
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert_eq!(result.occurrences.last().unwrap().started_us, followup_us);
+        assert_eq!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .any(|hit| { hit.damage_effect_id == "GE_Player_Akane_PerfectEvadeAttack_Damage" }),
+            riposte_connects
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn akane_stage_two_jump_waits_for_cinematic_release() {
     for burst in ["burst", "burst[window=jump]"] {
         let result = run_script(&format!(
@@ -369,6 +434,35 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
             .iter()
             .all(|h| h["damage_effect_id"] != "GE_Player_Akane_UpgradeSkill_Damage")
     );
+}
+
+#[test]
+fn akane_synced_resonance_jump_releases_outgoing_switch_lock() {
+    let result = run_script(
+        "options duration=10 crit=fixed;
+         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;
+         zero char lvl=80/80 awakening=0 talent=10,10,10 qte=10;
+         target hp=100000000 def=0 resist%=0; active akane;
+         akane skill; wait(3); akane skill, jump; zero swap;",
+    );
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let jump = result
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "jump")
+        .unwrap();
+    let swap = result
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "switch_actor")
+        .unwrap();
+    assert_eq!(swap.time_us, jump.time_us);
+    assert!(result.report.hit_receipts.iter().any(|hit| {
+        hit.damage_effect_id == "GE_Player_Akane_UpgradeSkill_Damage" && hit.time_us < swap.time_us
+    }));
+    super::assert_native_replay(&result);
 }
 
 #[test]

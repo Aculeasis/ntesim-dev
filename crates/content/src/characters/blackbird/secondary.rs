@@ -149,9 +149,10 @@ pub(crate) fn on_input(
     }
     Ok(())
 }
-pub(crate) fn timing(ctx: &CastContext<'_>) -> Result<Option<(u64, u64)>, String> {
+/// Lead-in from admission to montage start, then montage-local contact and recovery.
+pub(crate) fn timing(ctx: &CastContext<'_>) -> Result<Option<(u64, u64, u64)>, String> {
     match ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()) {
-        Some(PLUNGE) => {
+        Some(packet @ (PLUNGE | EVOLVE_PLUNGE)) => {
             let landing = ctx
                 .request
                 .plunge_inputs
@@ -159,32 +160,13 @@ pub(crate) fn timing(ctx: &CastContext<'_>) -> Result<Option<(u64, u64)>, String
                 .ok_or("Blackbird plunge requires an explicit airborne landing/height profile")?
                 .landing_delay_us;
             Ok(Some((
-                landing
-                    .checked_add(53_784)
-                    .ok_or("Blackbird plunge impact overflow")?,
-                landing
-                    .checked_add(281_249)
-                    .ok_or("Blackbird plunge recovery overflow")?,
+                landing,
+                if packet == PLUNGE { 53_784 } else { 100_643 },
+                281_249,
             )))
         }
-        Some(EVOLVE_PLUNGE) => {
-            let landing = ctx
-                .request
-                .plunge_inputs
-                .get(&ctx.command_index)
-                .ok_or("Blackbird plunge requires an explicit airborne landing/height profile")?
-                .landing_delay_us;
-            Ok(Some((
-                landing
-                    .checked_add(100_643)
-                    .ok_or("Blackbird evolved plunge impact overflow")?,
-                landing
-                    .checked_add(281_249)
-                    .ok_or("Blackbird evolved plunge recovery overflow")?,
-            )))
-        }
-        Some(RIPOSTE) => Ok(Some((282_278, 903_675))),
-        Some(EVOLVE_RIPOSTE) => Ok(Some((225_959, 839_275))),
+        Some(RIPOSTE) => Ok(Some((0, 282_278, 903_675))),
+        Some(EVOLVE_RIPOSTE) => Ok(Some((0, 225_959, 839_275))),
         _ => Ok(None),
     }
 }

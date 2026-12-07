@@ -115,28 +115,42 @@ fn iroi_clock_two_queued_chains_preserve_sixteen_causal_packets_and_moon_across_
 }
 
 #[test]
-fn iroi_clock_launched_normal_three_keeps_all_eight_world_contacts_after_a_skill_cancel() {
+fn iroi_clock_launched_normal_three_keeps_all_eight_world_contacts_after_cancel() {
     let mut req = request(1);
     chain(&mut req, 0);
     req.actions.truncate(3);
     req.actions.push(action(2330586, "GA_Oneiroi_Skill"));
-    let report = run(&req);
-    let times: Vec<_> = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee3_Damage")
-        .map(|hit| hit["time_us"].as_u64().unwrap())
-        .collect();
-    assert_eq!(
-        times,
-        (0..8)
-            .map(|index| 2058938 + index * 100000)
-            .collect::<Vec<_>>()
-    );
-    req.actions[3] = action(2330585, "GA_Oneiroi_Skill");
-    let failed = run_game_scenario(&req, &Default::default()).unwrap();
-    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 2330586);
+    for (followup, boundary) in [
+        (action(2_330_586, "GA_Oneiroi_Skill"), 2_330_586),
+        (
+            GameActionCommand::PlayerInput {
+                timestamp_us: 1_877_740,
+                actor_index: 0,
+                input: PlayerInput::Jump,
+                critical_success: false,
+            },
+            1_877_740,
+        ),
+    ] {
+        req.actions[3] = followup;
+        let report = run(&req);
+        let times: Vec<_> = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee3_Damage")
+            .map(|hit| hit["time_us"].as_u64().unwrap())
+            .collect();
+        assert_eq!(
+            times,
+            (0..8)
+                .map(|index| 2_058_938 + index * 100_000)
+                .collect::<Vec<_>>()
+        );
+        req.actions[3].set_timestamp_us(boundary - 1);
+        let failed = run_game_scenario(&req, &Default::default()).unwrap();
+        assert_eq!(failed["rejected_action"]["reason"]["until_us"], boundary);
+    }
 }
 
 #[test]

@@ -120,7 +120,14 @@ pub(crate) fn committed(
     if input == PlayerInput::Dash {
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
-        super::clock::dodge(ctx, owner, command, back)?;
+        let critical = matches!(
+            ctx.request.actions.get(command),
+            Some(crate::simulation::GameActionCommand::PlayerInput {
+                critical_success: true,
+                ..
+            })
+        );
+        super::clock::dodge(ctx, owner, command, back, critical)?;
     }
     Ok(())
 }
@@ -205,12 +212,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     state.normal_started_us = None;
     super::pressed::reset(ctx.actor)?;
     super::clock::start(ctx, kind, landing, groups)?;
-    if kind == Kind::Support {
-        ctx.actor.switch_action_locked_until_us = ctx
-            .time_us
-            .checked_add(1_650_798)
-            .ok_or("Chiz Support lock overflow")?;
-    }
     Ok(true)
 }
 pub(crate) fn energy(

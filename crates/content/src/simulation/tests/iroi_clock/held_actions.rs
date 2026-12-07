@@ -332,6 +332,16 @@ fn ivory_revival_restores_10_percent_hp_and_re_regresses_on_dream_end() {
         },
     );
 
+    let mut early = req.clone();
+    early.actions[2].set_timestamp_us(2_000_000);
+    let rejected = run_game_scenario(&early, &Default::default()).unwrap();
+    assert_eq!(rejected["execution_completed"], false);
+    assert_eq!(rejected["rejected_action"]["command_index"], 2);
+    assert_eq!(
+        rejected["final_actor_states"][1]["hp"],
+        req.actors[1].initial_hp
+    );
+
     let report = run(&req);
     assert_eq!(
         report["execution_completed"], true,

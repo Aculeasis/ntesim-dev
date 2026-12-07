@@ -18,6 +18,17 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         0,
     );
 
+pub(crate) const SOURCE_SUPPORT: crate::runtime_api::SinglePacketSupport =
+    crate::runtime_api::SinglePacketSupport::new(
+        SUPPORT.entry.ability_id,
+        SUPPORT.entry.damage_effect_id,
+        930_483,
+        1_408_210,
+        1_408_210,
+        // QTE.1's connected hit advances 0.4s at 20% montage speed.
+        320_000,
+    );
+
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
         "GA_Lacrimosa_Melee" => Some("GE_Player_Lacrimosa_Melee1_Damage"),
@@ -41,6 +52,28 @@ pub(crate) fn buff_duration(
     }
 }
 
-// Explicit owner completion fallback; no reliable release notify is bound.
+// Explicit timelines supply their own recovery and packet coordinates.
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::ActionCompletion;
+
+pub(crate) fn source_cinematic_release(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+) -> Option<super::cinematics::Release> {
+    if ability != "GA_Lacrimosa_UltraSkill" {
+        return None;
+    }
+    let super::RuntimeState::Lacrimosa(state) = &actor.character else {
+        return None;
+    };
+    // Both native pause components consume Common.EndAbilitySkill.
+    let (progress_us, montage) = if state.melee {
+        (4_218_461, "Lacrimosa_UltraSkill_ModB")
+    } else {
+        (3_983_503, "Lacrimosa_UltraSkill")
+    };
+    Some(super::cinematics::Release::Notify {
+        progress_us,
+        montage,
+    })
+}

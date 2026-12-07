@@ -17,6 +17,7 @@ pub(crate) struct State {
     pub(crate) skill_extra_hits: std::collections::BTreeSet<usize>,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
+    pub(super) action: Option<super::timing::Action>,
     pub(crate) riposte_ready: bool,
     pub(crate) airborne: bool,
     pub(crate) secondary_pause_command: Option<usize>,

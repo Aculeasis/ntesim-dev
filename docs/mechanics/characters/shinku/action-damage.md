@@ -1,20 +1,12 @@
 # Shinku action and damage model
 
-The October `Shinku_Melee_001..004` and Rage JumpSections bind ordinary Normal continuation at 299995, 500002, 900002 and 783342 µs, and Rage continuation at 333329, 550002, 1333528 and 766589 µs. A stance change before the selected gate uses completion. Ultimate sequence, finisher permissions and other action families keep their existing admission. Native ordinary contact spacing and special-entry dispatch remain unresolved.
-
-The `Shinku_Skill` and `Shinku_Skill_Rage` JumpSections name the matching Melee ability and the `MeleePre` section. Normal rotation timing uses the notify starts at 842716 and 766776 µs for an immediate grounded Normal in the matching stance. The native role of `fDelayTriggerTime=0.01` after input remains unresolved. The model keeps its existing Normal packets. `MeleePre` and Normal1 emit the same melee event tags, with different offsets in Rage. The transition falls back to ordinary completion if the stance changes or the script requests full recovery.
-
-Unchecked means not yet accepted under this checklist, not absence of existing data. For closure format and acceptance rules see the [progress workflow](../../README.md).
-
 Native identity: `character:1076`.
 
-**Responsibility:** Shinku outgoing action packets, modeled action sequencing, and owner-specific damage effects. Frozen cutoff: Global the Global source snapshot of 2026-10-04.
-
-**Model state:** complete selected 8/8 research specification with checked inferences below; current executable partial adapters are narrower. Research readiness, native-fidelity certainty and runtime capability are distinct.
+**Responsibility:** Shinku outgoing action packets, modeled action sequencing, and owner-specific damage effects. Global source snapshot: 2026-10-04.
 
 **Open questions:** [owner execution and implementation gaps](#unknown-execution-policies).
 
-## Selected complete packet specification
+## Damage packets
 
 **Mixed source/checked inference, October 20.** Normative over historical partial runtime models below. Source inputs: `DT_SkillDamageData`, `DT_ShinkuEffectFigure`, `1076AwakenEffect.json`, `DT_CharacterAbilityConfig.json`, permanent owner inputs (optional `shinku.json`), and verification cases in [owning Rust checks](../../../../crates/content/src/simulation/tests/shinku_actions.rs). All selected outgoing damage is **Cosmos** (`CHARACTER_ELEMENT_TYPE_COSMOS`), scales with Shinku's **live ATK**, and evaluates standard crit, DEF, and RES multipliers within each source category. Native 13-coordinate talent arrays are retained; sampled below at **levels 1 / 8 / 9** (coordinate = effective talent minus one). Category A represents Normal/hold/branch/switch, E represents Skill, Q represents Burst, H represents Support QTE, X represents plunge, and Z represents Critical Riposte.
 
@@ -62,17 +54,23 @@ Native identity: `character:1076`.
 
 **Action packet totals:** Normal 5-input chain (10 packets: 1 + 2 + 4 + 2 + 1) delivers **7.238 ATK / 17.600 ChargeAdd / 29.299 Cycle / 3.502 Break** at Level 8. Modeled ordinary Skill (3 packets: Skill1_1 + Skill1_2 + Skill1_3) delivers **2.056 ATK / 5.200 ChargeAdd / 8.700 Cycle / 0.999 Break**. Modeled direct Burst (9 packets: 1x 1, 1x 2, 5x 3, 1x 4, 1x 5) delivers **10.285 ATK / 0 ChargeAdd / 0 Cycle / 1.502 Break**. Scarlet Descent (`Skill1_Rage` + `Skill2_Rage`) delivers **4.113 ATK / 0 ChargeAdd / 8.900 Cycle / 1.100 Break**. Critical Riposte delivers **2.442 ATK / 2.900 ChargeAdd / 4.800 Cycle / 2.500 Break**. Support QTE delivers **3.428 ATK / 5.300 ChargeAdd / 0.000 Cycle / 2.500 Break**.
 
-## Selected complete timing specification
+## Action timing
 
-**Mixed native coordinates and real-clock execution:** All action and buff timings progress along one continuous real combat time axis. Source montages advance at 1.0 source units per second, modified by hitstop and pause intervals on positive contact. Overlapping pauses on the same caster take the minimum progress rate rather than serially stacking. Local hitstop delays montage progress. The paid Burst deadline follows the World clock, and the DPS denominator follows real elapsed time.
+The November 27, 2026 client export binds the following gates to the action and selected montage section. The positive-contact QTE slowdown uses the Action clock. Shared cinematic release and switch cooldown also apply. The paid Burst cooldown follows the World clock. Normal and Skill still use their bounded coincident packets, so the model does not infer a montage hitstop schedule from their damage-row curves.
+
+- **Grounded Normal continuation:** `GA_Shinku_Melee` and `GA_Shinku_Melee_Rage` bind `Melee1` through `Melee4` to the next section at 299995, 500002, 900002 and 783342 µs in ordinary form and 333329, 550002, 1333528 and 766589 µs in Rage. The model adds the serialized `nFrame` at nominal 60 Hz to each `BP_JumpSection` start. These deadlines can exceed the old general fallback. The fifth stage restarts at its 966858 µs `AnySkill` gate. A form change uses completion and begins the new grounded chain from its first stage.
+- **Skill into grounded Normal:** `Shinku_Skill` and `Shinku_Skill_Rage` name the matching Melee ability and `MeleePre` in `BP_JumpSection`. Immediate rotation timing uses the notify starts at 842716 and 766776 µs in the matching form. The native interpretation of `fDelayTriggerTime=0.01` and buffered press arbitration remain unresolved. Within the selected section window, `MeleePre` continues to `Melee2` at 299995 µs in ordinary form and 383513 µs in Rage. The existing Normal packet model supplies its matching contact tags. The first-press gate falls back to completion if the stance changes or the script requests full recovery.
+- **Skill and Burst follow-ups:** The two Skill montages use the `AnySkill` gates at 949872 and 983251 µs for general ability admission. Each Normal stage likewise uses its own `AnySkill` coordinate for general abilities. The outgoing gate and the next ability's cooldown, resources and form requirements are evaluated separately. For direct switch and dash after these Normals and Skills, the existing independent fallback remains because the exports leave the first legal press unresolved. Both fifth-stage montages carry a no-switch state through 649876 µs, earlier than that stage's fallback.
+- **Direct switch after Burst variants:** The default and Boss Burst montages and Dragonflame Verdict carry finite switch prohibitions that end before their cinematic release. Keep the corresponding completion and cinematic gate. The Default and Combo Judgment montages prohibit changing players through their pose ends at 2916667 and 3083333 µs. Use those ends as conservative switch completion if the action has not already been replaced. Their `EndAbilitySkill` events remove the specified effects earlier, but the reached effect component does not establish when the native switch prohibition clears early. The `InputID_UltSkill` JumpSections open at about 0.250 s and 0.416 s. Native re-press buffering, the separate `Combo1` handoff, and authority to end existing actors during a section transition remain unresolved. The current model keeps its distinct Judgment ability-input gate and existing phase admissions.
+- **Secondary and entry paths:** `GA_Shinku_Evade` and its Rage variant distinguish forward and back via joystick selection. Their equivalent form-specific `MeleePre`, Jump and Skill or `AnySkill` notifies do not establish the client dispatch from the simulator's generic dash. Critical evade front/back and Riposte `Atk` select separate sections. Held Branch, `Melee5b`, airborne start/loop/landing, native `Appear` and `AppearMelee`, and on-field Riposte have no equivalent source action path in this model. Their notify data do not establish a general next input or direct switch policy for the modeled sequence.
 
 - **Ordinary Skill (`GA_Shinku_Skill`):** Client `CoolDwonCurveTable` cooldown is **3.0s** (`GA_Shinku_Skill: 3.0`, `GA_Shinku_Skill_Rage: 3.0`). Montage asset notifies start hit 1 (`Skill1_1`) at **0.150s**, hit 2 (`Skill1_2`) at **0.350s**, hit 3 (`Skill1_3`) at **0.742s**, and cancel windows from **0.850s–1.234s** (`shinku.skill_animation_profile_v1`). Does **not** enter Surging Crimson. In Surging Crimson, Skill redirects to **Scarlet Descent (`GA_Shinku_Skill_Rage`)** on its own **3.0s** cooldown, spending **12 Fading Reason**, granting +1 **Crimson Judgment** stack (cap 3, up to 5 casts per stance), and at A5 healing `3.0 * BaseATK`.
 - **Burst (`GA_Shinku_UltraSkill`):** Client `CoolDwonCurveTable` cooldown is **20.0s** (`GA_Shinku_UltraSkill_Rage: 15.0`). `GA_Shinku_UltraSkill` has **`GACost = 0.0`** ordinary `Ultimate Energy` and requires **60.0 `Defiant Spirit`** (`ShinkuQEnergy`, `ShinkuUltraEnergyMax = 60.0`). The 20s paid cooldown starts on commitment and overlaps Surging Crimson, leaving 7 World seconds at natural expiry. Crimson Judgment and Dragonflame Verdict have their own phase permissions and preserve that deadline. The default montage's nine direct hits span **3.283s–6.433s**. The Boss montage has a separate notify train. The simulator uses the same nine-packet damage train for both and selects their recovery clocks separately.
 - **Normal Attack chain (`GA_Shinku_Melee`):** Five ordinary stages progress with 10 hits (`Melee1_1..1_5`). During **Surging Crimson**, Normal attacks execute 5-stage **Tidal Assault** (`Melee1_Rage..Melee5_Rage`, 2 + 1 + 6 + 2 + 1 = 12 hits), building **Fading Reason** (`13 * ChargeAdd / 12.998`, capped at `12`). Branch attacks (`Branch1_1..1_4`, `Branch1..5_Rage`) and plunge attacks are not yet routed.
-- **QTE (`GA_Shinku_QTE`):** The selected bounded Support model uses a 0.100-second impact and 0.600-second recovery. The native packet grants 5.300 `ChargeAdd`, 0.000 Cycle, and 2.500 `UnbalValue` under their respective delivery rules. A qualified reaction switch admits this Support with no independent cooldown.
+- **QTE (`GA_Shinku_QTE`):** The reached `Shinku_QTE` montage emits the hit at 749846 µs, opens its `AnySkill` gate at 1000094 µs, and ends its `BP_CantChangePlayerNS` at 1033039 µs. The damage effect supplies 0.4 seconds at 0.2× Action rate. Both gates lie beyond the slowed interval on a positive HP-loss hit, so the bounded Support adapter adds 320000 µs once to each gate. The Linko-specific check and the native QTE camera/time-stop effects do not supply a modeled timing change. The packet grants 5.300 `ChargeAdd`, 0.000 Cycle, and 2.500 `UnbalValue`. A qualified reaction switch still admits this Support with no independent cooldown.
 - **Critical Riposte (`GA_Shinku_Dodge` / `PerfectEvadeAttack`):** Client packet data gives 2.900 `ChargeAdd` / 4.800 Cycle / 2.500 Break (3.400 / 5.600 / 2.500 in Rage); unmodeled in `ntesim`.
 
-## Selected complete state and effect specification
+## Combat state and effects
 
 ### Live Surging Crimson binding
 
@@ -83,7 +81,7 @@ Source `.shinku.mods.surging_crimson` reads the native damage modifier's remaini
 - **Energy and gauges:** Defiant Spirit has capacity 60. A complete ordinary Normal chain gives 18, High-Speed Breach gives 5, and Support QTE gives 5.3. In Surging Crimson, a complete Tidal Assault chain supplies 13 before the 12-point Fading Reason cap. The simulator allocates the Normal and Skill totals proportionally from packet `ChargeAdd`. The current 35 modeled damage rows agree with the November 27 client export for all 13 talent coefficients, ChargeAdd, HeterochromeAdd, Break, and fixed crit. The separate 18, 5, and 13 totals come from `Shinku_Melee_AddQEnergy`, `Shinku_Skill_AddQEnergy`, and `Shinku_RangeMelee_AddQEnergy`.
 - **Menacing Gaze grants:** The client description's 100% per stack is the base additional damage coefficient, scaling with Basic Attack talent. The simulator applies the consumed stack count once to `Watch_Damage`. Each stack grants 3.75 Defiant Spirit outside Surging Crimson or 3.75 Fading Reason inside it, plus 6.25 Cycle. The same raw 3.75 per stack feeds the ordinary teammate Ultimate Energy distribution. `WatchEx_Damage` grants zero energy and Cycle. The exported row provides 3.75 ChargeAdd, 6.25 HeterochromeAdd, and 0.5 UnbalValue. The stack rule for the energy gauges is based on observed gameplay and the client's Watch effect setup. Directly scaling Break by consumed stacks remains unverified.
 - **Cycle check:** Starting from zero at standard Cycle efficiency, eight stacks plus one ordinary Skill produce 58.70 Cycle. A second Skill at four or five stacks raises the total to 92.40 or 98.65. A Normal stage 1 adds 1.266 and stage 2 adds 3.559. The pair of Skills at eight plus five stacks gives 58.75 Defiant Spirit before additional hits.
-- **Charge interaction:** A connected Lone Stride AoE supplies the selected model's 10 Defiant Spirit or 10 Fading Reason once for the whole emission, before clamping. This uses the packet's raw 10 ChargeAdd. A player measured the Fading Reason refill at about 80%. Ten points are 83⅓% of the 12-point gauge. The simulator excludes Shinku from the reaction's ordinary Ultimate Energy grant. Hathor's BT2 Delay Warning extends Remora from 5s to 12s, giving Blossom more time to trigger Charge. Iroi's Mirror Image adds a separate Vita Bud Copy after three seconds with its own 0.5-second pistil interval. [Charge observation](https://www.taptap.cn/moment/823316795594114448), [Mirror Image](../iroi/action-damage.md#selected-complete-state-and-effect-specification)
+- **Charge interaction:** A connected Lone Stride AoE supplies the selected model's 10 Defiant Spirit or 10 Fading Reason once for the whole emission, before clamping. This uses the packet's raw 10 ChargeAdd. A player measured the Fading Reason refill at about 80%. Ten points are 83⅓% of the 12-point gauge. The simulator excludes Shinku from the reaction's ordinary Ultimate Energy grant. Hathor's BT2 Delay Warning extends Remora from 5s to 12s, giving Blossom more time to trigger Charge. Iroi's Mirror Image adds a separate Vita Bud Copy after three seconds with its own 0.5-second pistil interval. [Charge observation](https://www.taptap.cn/moment/823316795594114448), [Mirror Image](../iroi/action-damage.md#combat-state-and-effects)
 - **Iroi off-field charging:** The October 21 game update confirms that attacks by off-field Iroi can charge Shinku's Ultimate. Player testing links the floating guns from Iroi's held-attack sequence to about 20 Defiant Spirit and a full Fading Reason bar after the sequence. The client identifies the 35-shot Lucid Dream packet as `GE_Player_Oneiroi_Branch5_Damage`, with 0.766 ChargeAdd per shot. Its 35 hits yield 26.81 raw and an ordinary teammate share would be 16.086. The reported bar readings leave the eligible per-hit rule, exact amount, and Fading Reason attribution unresolved. The simulator currently excludes Shinku from ordinary teammate hit-energy grants. [October 21 maintenance notice](https://nte.perfectworld.com/en/article/news/gamenews/20261019/264675.html), [Held-attack measurement](https://www.taptap.cn/moment/833098504992720948)
 - **Surging Crimson / Rage State (`Shinku_Rage_Duration` = 13.0s):** Activated by committing Ultimate (`GA_Shinku_UltraSkill`); cleared on field exit (`CHANGE_ROLE_OUT`) or after `Dragonflame Verdict`'s hits settle (`GA_Shinku_UltraSkill_Rage.EndAbilityRemoveGEs`). Grants base +30% DMG (`Shinku_Rage_DmgUp = 0.30`) and +30% additional DMG at R3 (`Shinku_Rage_DmgUpEx_L3 = 0.30`); `Watch`, `WatchEx`, and `ReactionAOE` receive `+0%` base Rage DMG and `+30%` at R3 (`Calc_Shinku_RageDmgUp`).
 - **A1:** Ignores 12% of the target's DEF (`Shinku_DefIgnore_L1` = 0.12). Modeled.
@@ -98,7 +96,7 @@ Source `.shinku.mods.surging_crimson` reads the native damage modifier's remaini
   - **Passive 2 (`Wrathscale`, BT >= 4):** Grants `+50%` DMG (`Shinku_DmgUp_Pas2 = 0.50`) on `UltraSkill` packets against non-boss targets (`!is_boss`). Modeled.
   - **Passive 3 (`Menacing Gaze`):** After `2.0s` without active Shinku attacks (`UnAttackDuration = 2.0`), enters Menacing Gaze and gains `+1` stack/s (cap 8, 16 at A4) and `+1` on Critical Dodge; cleared off-field unless A3. The next eligible connected hit while Shinku is active consumes all stacks and emits `Watch_Damage`. The November 11 update starts Beyond the Rails stages at maximum stacks. Scripts can set the opening stacks with `set shinku.res.menacing_gaze = 8;`. [Version 1.5 patch notes](https://nte.perfectworld.com/en/article/news/gamenews/20261109/264948.html)
 
-## Selected complete recipient specification
+## Recipients
 
 **All-in-range dummy contract and single-target rules:**
 - **Burst AoE (`GA_Shinku_UltraSkill`):** Under the all-in-range dummy contract, all declared scenario dummies receive the 9 Burst hits in ascending target_index order at each hit's scheduled timestamp.
@@ -109,22 +107,17 @@ Source `.shinku.mods.surging_crimson` reads the native damage modifier's remaini
 
 Under the `ntesim` adapter (`character:1076`), Shinku executes Normal chain (`Melee1_1..1_5`), Tidal Assault (`Melee1_Rage..Melee5_Rage`), Ordinary Skill (`Skill1_1..1_3`, 3.0s CD), Scarlet Descent (`Skill1_Rage`/`Skill2_Rage`, 3.0s CD, 12 Fading Reason), QTE (`QTE_Damage`), Crimson Fury Burst (`60` `Defiant Spirit` / `ShinkuQEnergy`, `0` ordinary `Ultimate Energy`), Crimson Judgment (`UltraSkillPre_Rage`), Dragonflame Verdict (`UltraSkill_Rage`/`UltraSkill2_Rage`, clearing `Surging Crimson` after hits settle), Passive 1 (`Lone Stride`: `BackChargeMul = 1.0`, `1.0s` ICD `ReactionAOE_Damage`, `30s` `+5% ATK` max 10 stacks), Passive 2 (`Wrathscale`: `+50%` `UltraSkill` DMG vs non-boss), Passive 3 (`Menacing Gaze`: `Watch_Damage`, `+1` stack/s after `2.0s`, Critical Dodge `+1`, off-field clear unless A3), and Awakenings A1–A6 / R3 / R6 (`WatchEx_Damage` at A4 16 stacks, `+50% DEF` + `3.0 * BaseATK` Scarlet Descent heal at A5). Remaining unmodeled client actions: `Branch` attacks, `AirAttack`, `PerfectEvadeAttack`, and Boss single-hit `UltraSkill7`.
 
-## Source facts and executable model
-Frozen table rows and published descriptions establish native IDs, coefficient strings, categories, and stated awakening effects. The rules below separate those inputs from the current executable model; reset and delivery timing marked as a hypothesis are tested implementation policies, not native gameplay evidence. Verification receipts establish only their named scenarios.
-
-## Ordinary Normal chain (current model)
+## Ordinary Normal chain
 Five admitted ordinary Normal inputs advance stages Melee1 through Melee5 with multiplicities 1,2,4,2,1 (ten hits). The chain loops, retaining native effective talent projection including resonance_3 and defense ignore passives (A1 12%, A6 27%). Rage mode variants (Melee 6-10) are not inferred from ordinary inputs.
 
-Execution policy: A different admitted ability or field exit resets the chain; a same-actor switch does not. A gap greater than 2 seconds between input starts resets the chain; the exact boundary continues. This is a tested continuity convention pending animation/cancel evidence. Each stage delivers ordered coincident packets at the research primary impact timestamp; travel, AoE and animation intervals remain unresolved. Native animation/cancel evidence is not established by this model. Evidence: [`shinku-normal-chain.json`](../../../../reviews/q10-game-action-binding/shinku-normal-chain.json).
+Execution policy: A different admitted ability or field exit resets the chain. A same-actor switch preserves it. A gap greater than 2 seconds between input starts still resets the bounded chain. Native late-press behavior and packet spacing remain unresolved. Each stage delivers ordered coincident packets at the research primary impact timestamp. The selected timing specification above owns the source continuation gates. Evidence: [`shinku-normal-chain.json`](../../../../reviews/q10-game-action-binding/shinku-normal-chain.json).
 
-## Accepted bounded product models (October 17, 2026)
+## Modeled input and recipient policies
 
-Following client asset extraction and bounded modeling:
-- **Action timing profiles (`shinku.skill_animation_profile_v1`, `shinku.burst_animation_profile_v1`):** Action timing uses asset notify coordinates. For Skill (`Shinku_Skill`), `AnimNotify_TriggerCooldown` is at 0.133s, Hit 1 (Skill1_1) is at 0.150s (`Event.Montage.Player.Skill.1`), Hit 2 (Skill1_2) at 0.350s (`Event.Montage.Player.Skill.2`), and Hit 3 (Skill1_3) at 0.742s (`Event.Montage.Player.Skill.3`); cancel windows activate at 0.850s (`BreakSkill_Jump`), 0.950s (`BreakSkill_AnySkill`), and 1.234s (`BreakSkill_Move`). For Burst (`Shinku_UltraSkill`), direct hits: Hit 1 (UltraSkill1) at 3.283s (`Event.Montage.Player.UltraSkill.1`), Hit 2 (UltraSkill2) at 3.933s (`Event.Montage.Player.UltraSkill.2`), Hits 3 (UltraSkill3 x5) at 4.433s, 4.683s, 4.900s, 5.184s, 5.417s (`Event.Montage.Player.UltraSkill.3`), Hit 4 (UltraSkill4) at 6.199s (`Event.Montage.Player.UltraSkill.4`), and Hit 5 (UltraSkill5) at 6.433s (`Event.Montage.Player.UltraSkill.5`); cancel windows for Move, AnySkill, and Jump activate simultaneously at 7.254s (`BP_CanBreakSkill_C`). Follow-up Rage actions: Crimson Judgment (`Shinku_UltraSkillPre_Rage`) hits at 0.167s and 0.267s, cancels at 0.517s (AnySkill) and 0.701s (Move/Jump); Dragonflame Verdict (`Shinku_UltraSkill_Rage`) hits at 3.450s and 4.450s, cancels at 5.300s (Move/AnySkill/Jump).
+- **Action timing profiles (`shinku.skill_animation_profile_v1`, `shinku.burst_animation_profile_v1`):** Action timing uses asset notify coordinates. For Skill (`Shinku_Skill`), `AnimNotify_TriggerCooldown` is at 0.133s, Hit 1 (Skill1_1) is at 0.150s (`Event.Montage.Player.Skill.1`), Hit 2 (Skill1_2) at 0.350s (`Event.Montage.Player.Skill.2`), and Hit 3 (Skill1_3) at 0.742s (`Event.Montage.Player.Skill.3`); cancel windows activate at 0.850s (`BreakSkill_Jump`), 0.950s (`BreakSkill_AnySkill`), and 1.234s (`BreakSkill_Move`). For Burst (`Shinku_UltraSkill`), direct hits: Hit 1 (UltraSkill1) at 3.283s (`Event.Montage.Player.UltraSkill.1`), Hit 2 (UltraSkill2) at 3.933s (`Event.Montage.Player.UltraSkill.2`), Hits 3 (UltraSkill3 x5) at 4.433s, 4.683s, 4.900s, 5.184s, 5.417s (`Event.Montage.Player.UltraSkill.3`), Hit 4 (UltraSkill4) at 6.199s (`Event.Montage.Player.UltraSkill.4`), and Hit 5 (UltraSkill5) at 6.433s (`Event.Montage.Player.UltraSkill.5`); cancel windows for Move, AnySkill, and Jump activate simultaneously at 7.254s (`BP_CanBreakSkill_C`). Follow-up Rage actions: Crimson Judgment (`Shinku_UltraSkillPre_Rage`) requests its damage actor at 0.167s and a gather at 0.267s, with cancel grants at 0.517s (AnySkill) and 0.701s (Move/Jump); Dragonflame Verdict (`Shinku_UltraSkill_Rage`) requests its damage actors at 3.450s and 4.450s, with cancel grants at 5.300s (Move/AnySkill/Jump).
 - **Multi-target AoE (`shinku.aoe_all_in_range_dummy_v1`):** Shinku High-Speed Breach and Crimson Fury deliver their full packet trains to all living scenario-declared dummies under the all-in-range dummy contract: by scenario definition all declared dummies are in range. Targets are delivered in ascending `target_index` order at the primary impact time. Spatial geometry, recipient caps, distribution and falloff remain unresolved.
 
 ## Action packets and owner effects
-
 
 - GA_Shinku_Melee public primary packet is GE_Player_Shinku_Melee1_1_Damage. Native coefficients at Normal levels 1/8/9 are 0.182/0.312/0.337; category A/COSMOS metadata stays source-bound.  Does not activate Surging Crimson; DEF ignore applies at awakening >= 1 (12%) and awakening >= 6 (27%).
 - GA_Shinku_Skill public primary packet is GE_Player_Shinku_Skill1_1_Damage. Native coefficients at Skill levels 1/8/9 are 0.173/0.296/0.320; category E/COSMOS metadata stays source-bound. Does not activate Surging Crimson; Rage Skill packets (`Skill1_Rage`, `Skill2_Rage`) are separate.
@@ -161,15 +154,14 @@ The [historical continuing-energy receipt](../../../../reviews/q10-energy-ledger
 - Model and checks: [`reviews/q10-game-action-binding/shinku-action-binding-model.json`](../../../../reviews/q10-game-action-binding/shinku-action-binding-model.json).
 - Owner supplements: [owning Rust checks](../../../../crates/content/src/simulation/tests/shinku_actions.rs), [`shinku-normal-chain.json`](../../../../reviews/q10-game-action-binding/shinku-normal-chain.json).
 - Frozen inputs: `data/extracted/guide_shinku.json`, `data/extracted/neverness_shinku.json`, [consumed typed damage rows](../../../../crates/data/src/native_damage/shinku.rs) (original `DT_SkillDamageData` export is cache-only), `1076AwakenEffect` (cache-only awakening source), `DT_GameplayAbilityTipsData` (cache-only source; [consumed action titles](../../../../crates/data/src/ability_titles.rs)), `DT_GameplayAbilityTipsData` (cache-only source; [consumed action titles](../../../../crates/data/src/ability_titles.rs)).
-- The owner verifier checks only the scenarios named in the model; a passing check does not promote unresolved rules to facts.
 
 ## Implementation boundary
 
-Consumed EffectFigure parameters are typed in [`shinku/parameters.rs`](../../../../crates/content/src/characters/shinku/parameters.rs); unconsumed source rows are cache-only. The existing owner model and its remaining implementation limits are preserved.
+[`shinku/parameters.rs`](../../../../crates/content/src/characters/shinku/parameters.rs) supplies the consumed EffectFigure values.
 
-- The explicit Crimson Judgment/Dragonflame Verdict one-packet inputs are executable under the hypothesis above. Their native admission/prerequisites and Rage resource transitions, other Rage variants, Branch1–Branch5, and Evade attacks remain unmodeled.
+- The live model selects Crimson Judgment and Dragonflame Verdict from Rage state. Native input arbitration remains unresolved. Branch1–Branch5 and Evade attacks are outside live dispatch.
 
-## Full-kit source investigation (October 17–18, 2026)
+## Additional client source bindings
 
 Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/shinku). Specific current-page comparisons are identified in the findings below.
 
@@ -215,7 +207,7 @@ Source descriptions and selected IDs: `1076AwakenEffect#/rows/1076/AwakenEffectS
 - **Resonance 3:** Increases the skill level of Basic Attack, Redirect Skill, and Ultimate by +1; increases DMG dealt by an additional +30% while in Surging Crimson.
 - **Resonance 6:** Increases Shinku's Crit Rate by +10% and causes her damage to ignore 15% of the target's DEF.
 
-### Menacing Gaze requirement bodies recovered, October 18
+### Menacing Gaze requirement bodies
 
 The initial bundle's `Con_Shinku_AddWatch:CanApplyGameplayEffectContent` (`#/2`) reads the **instigator ASC**. Presence of `Buff_Shinku076_Level4` explicitly returns true; otherwise successful lookup of `Shinku_Watch_Stack_L0=8` accepts only **current `Buff_Shinku_Watch` count < 8**. This locates the base add predicate; it does not prove the final A4 storage cap or the number of grants per tick.
 
@@ -223,19 +215,19 @@ The initial bundle's `Con_Shinku_AddWatch:CanApplyGameplayEffectContent` (`#/2`)
 
 Individual Effect3 describes off-field Watch persistence. Three-selection resonance_3 describes an additional **30%** during Surging Crimson; the source below explains how eligible ordinary Rage packets reach **60% total**, rather than treating that as a single 60% resonance grant. This research does not change runtime awakening selection.
 
-### Rage bonus class split recovered, October 18
+### Rage bonus class split
 
 `Buff_Shinku_Rage#/2/Properties/CustomApplicationModifierInfos` binds additive DamageUpGeneralBase to `Calc_Shinku_RageDmgUp`, multiplier 1, gated by `Con_Shinku_IsRageDamage`. The warning-free calculator (`#/2`) explicitly treats class-display strings **GE_Player_Shinku_WatchEx_Damage_C**, **GE_Player_Shinku_Watch_Damage_C** and **GE_Player_Shinku_ReactionAOE_Damage_C** separately: they receive only `Shinku_Rage_DmgUpEx_L3=0.3` when the instigator has `Buff_Shinku076_Level3_extra`, otherwise initialized zero. Other packets receive `Shinku_Rage_DmgUp=0.3`, plus the same 0.3 resonance increment when present. Both figure rows are sampled at coordinate 0. Thus ordinary admitted Rage packets give **0.3/0.6**, but those three special classes give **0/0.3**, without/with resonance. A blanket 60% bonus on every Rage-associated packet would be wrong.
 
 `Con_Shinku_IsRageDamage#/2` accepts the same three class strings directly; other effects must satisfy **AssetTagHasAllMatchingGameplayTags([Ability.Player.ShinkuRage])**. This locates packet admission and zone, but the native current-damage getter/capture, effect callback context and Rage state lifecycle remain open.
 
-### Rage logic-object configuration recovered, October 18
+### Rage logic-object configuration
 
 The expansion's `player_076_shinku#/28/Properties`, `ShinkuLogicObj`, sets **UnAttackDuration=2.0**, `ObservationStatusGE=Buff_Shinku_Watch`, and trigger event **Ability.Player.ShinkuWatchDamage**. It binds separate `UltraSkillCostValue`, `AwakeningUltraSkillCostValue` and `SkillCostValue` to **ShinkuUltraEnergyMax**, **ShinkuUltraEnergyMaxL1** and **ShinkuSkillEnergyMax**, each with explicit multiplier 1. Native admission must choose the applicable branch; no cost is inferred from the similarly named ordinary Ultimate Energy capacity.
 
 Configured mesh-state events are `Ability.Player.Shinku.Rage` and `...RageMove`. `EnterStateBreakChangeMeshStates` lists Swimming, Dialogue, Sequence, LevelTransfer and DrivingWaterVehicle. Those declarations are not proof that every switch or two-second attack gap exits Rage. The player export has three warnings; its logic-object fields and warning-free Watch helpers above narrow the source boundary, while the native ShinkuLogicObj still controls resource mutation, callback clocks and input arbitration.
 
-### Rage healing basis recovered, October 18
+### Rage healing basis
 
 `GE_Player_Shinku_Skill1_Rage_Recover#/1` selects `CustomReplyHealthExecution`, supplying a Source/snapshot SkillCoefficient custom magnitude from `Calc_Shinku_Recover`. The latter (`#/2`, warning-free) returns `instigator GetAtkBase * DT_ShinkuEffectFigure#/rows/Shinku_DmgRecoverHpL5`, evaluated at coordinate 0, whose value is **3**. With base ATK 1000 and final ATK 1500 the supplied heal magnitude is **3000**, before native healing modifiers/clamp; it is not 4500 and does not read recipient MaxHP. Native execution recipient, A5 event admission, actual application frequency and rounding remain open.
 
@@ -251,28 +243,28 @@ Saved description source: `guide_shinku.json`, `skills[4..5]` (the saved extract
 
 Lone Stride describes off-field characters sharing the active characters Ultimate Energy gain during Charge. While Shinku is active in Charge, it also describes one area packet starting at 400% ATK, scaled by Normal talent, and self ATK +5% for 30s up to ten stacks, with 1s cooldown. Wrathscale describes Ultimate damage +50% against non-Bosses. Native recipient efficiency/carry, Charge event ownership, recursion, ICD capture and Boss classification remain open; these cannot be replaced by ordinary per-hit energy assumptions.
 
-### Wrathscale damage zone and predicate recovered, October 18
+### Wrathscale damage zone and predicate
 
 `Buff_Shinku_DmgUp_Pas2#/1/Properties/CustomApplicationModifierInfos` supplies additive **DamageUpGeneralBase**, multiplier 1, through `Shinku_DmgUp_Pas2=0.5`. `/2` requires `Con_Shinku_Passive2`, whose warning-free function checks the instigator's `Buff_Shinku076_Passive2`. The modifier's own `Con_Shinku_DmgUp_Pas2#/2` requires a valid effect cast, **AssetTagHasAllMatchingGameplayTags([State.Damage.UltraSkill])**, and **NOT IsBossCharacter(TargetActor)**. This is a located per-packet/non-Boss 50-point bonus in the ordinary damage zone. Existing 20% general plus this 50% gives a 1.70 bonus factor, not 1.80 from multiplying 1.2 by 1.5. Native Boss classification/capture remains open; the tag condition does not grant every Rage or Watch packet an Ultimate bonus.
 
-### Rage duration mode split and A6 coefficient consumers recovered, October 18
+### Rage duration mode split and A6 coefficient consumers
 
 Initial `Buff_Shinku_Rage#/2/Properties/DurationMagnitude` selects `Calc_Shinku_RageDuration`. Its warning-free `#/2` function evaluates `Shinku_Rage_Duration=13` at coordinate 0 when **IsHybridMode(OwnerActor)** is true; otherwise it explicitly returns **22.2**. The current 13-second model corresponds to one source branch, without recovering mode classification or the live pause/expiry clock.
 
 `Calc_Shinku_RageSkillDmgCoef#/2` tests instigator `Buff_Shinku076_Level6`, returns **Shinku_RageSkillDmgCoefL6=0.3** on the successful selected path and explicit zero without it. It is bound with multiplier 1 to **CoefModify** by `GE_Player_Shinku_Skill1_Rage_Damage#/2`, `Skill2_Rage_Damage#/3`, and `UltraSkill2_Rage_Damage`, `UltraSkillPre_Rage_Damage`, `UltraSkill_Rage_Damage`, each `#/2/Properties/CustomApplicationModifierInfos`. This locates A6 on five exact packet classes, including the pre-hit; it is not a universal extra 30% DamageUpGeneralBase or a change to the separately recovered healing basis. Native CoefModify composition and actual packet dispatch remain open.
 
-### RageMove input-release and cleanup source recovered, October 18
+### RageMove input-release and cleanup source
 
 Initial warning-free **GA_Shinku_RageMove#/2** enters `/1` at 1253, calls GA_TriggerGEBase activation, then requests **Buff_Shinku_RageMove** on its avatar only on the authority path. A separate **WaitIntervalTick(self,0.1,0,false)** task is registered directly on the non-authority path, or after the grant path when **IsOnlyStandalone** is true. Thus the reached polling route is not exclusively standalone, and the 0.1 input is not evidence for a universal real-time cadence.
 
 The tick callback (`#/5` → `/1`, 549..1252) reads local player-controller **CacheAbilityInputHistory[1]**, validates its nested AbilityInputHistory index **TailIdx**, and requests end when the selected record's **bPressOrRelease is false**. Invalid controller/history indices return without that end request; no elapsed-duration threshold is tested. The finished callback merely stores its elapsed value. **K2_OnEndAbility** (`#/3` → `/1`, 1344..1505) calls the parent and requests removal of all RageMove stacks after a valid avatar-player cast, without a cancellation branch. This locates a release-history gate and cleanup request, separate from the existing SKILL_BEGIN/role-out carrier events. Native history-slot meaning, event delivery, tick clock and movement/Rage state arbitration remain open; it does not establish a two-second timeout or an end of Rage itself. 
 The ordinary **GA_Shinku_Evade** supplies a separate entry route (warning-free initial export, `#/3` → `/2`, 746..761): after its montage parent it registers **WaitInputRelease(self,0.25,false)**. The [release-task parameter metadata](../../shared/action-timing.md#release-task-and-latent-delay-declarations) identifies these inputs as **AutoTriggerTime=0.25, bTestAlreadyReleased=false**. The OnRelease callback (`#/4` → `/2`, 29..574) requires **bAuto=true**, start section **FrontEvade**, a valid avatar player, **IsInCharacterState(4)=false** and absence of **Buff_FT_Shinku_CantQ**. Only that path requests **Buff_Shinku_RageMove** on the avatar and ends the Evade ability. TimeHeld is stored but not compared in this Blueprint, so the 0.25 task input must not be substituted for a second explicit elapsed-time test; the native task's automatic/release semantics and state-4 meaning remain open. This is not a grant on every ordinary dodge. 
-### Rage pre-action limit and Bean removal request recovered, October 18
+### Rage pre-action limit and Bean removal request
 
 Initial warning-free **GA_Shinku_UltraSkill_Rage_Pre:K2_CanActivateAbility** (`#/8`) accepts the valid owning-player path only while the ASC count of **Buff_Shinku_UltraSkillPreRageLimit < 3**. Its **TriggerJumpSectionImpl** (`#/10` → `/6`, 10..455) requests that limit carrier, calls the montage parent for the requested section, rereads its count, and at **>=3** requests removal of all **Buff_Shinku_UltraRagePreBean** stacks. The carrier request is on section transitions, not in the reached activation override, which only calls the montage parent. Counts 2/3 distinguish admission; the limit reread is not proof of settled mutation before the subsequent check.
 
 The limit carrier (`#/1`) is HasDuration **7**, AggregateByTarget, cap **4**, NeverRefresh/NeverReset, with server/standalone requirement. The separate Bean (`#/2`) is HasDuration **100**, cap **3**, DeadRemove=true, and requests **Buff_Shinku_UltraRage** on FINISH. Do not merge the two counters or infer three pre-action hits from their caps: native grant/stack conventions, whether deliberate removal delivers FINISH, clocks, refresh and already queued attack cleanup remain open. 
-### Damage-trigger caller joins recovered, October 18
+### Damage-trigger caller joins
 
 The [shared actor-table investigation](../../shared/action-timing.md#damage-trigger-actor-configuration-recovered-october-18) joins the saved ability/projectile subobject to its **DamageTriggerActorDataTable** row and its actual effect container. Below, tuple order is **(DelaySpawnTime, DelayTriggerTime, Period, duration, MaxTriggerCount, TriggerOnSpawn)**. These are serialized scheduler inputs, not measured hit times/counts. source ordinals below refer to the saved original bundle objects. Control/support effects are discussed separately from the damage projection.
 
@@ -286,7 +278,7 @@ The [shared actor-table investigation](../../shared/action-timing.md#damage-trig
 
 Rage Burst separates UltraSkillPre_Rage_Damage (period 0.06/cap 4), UltraSkill_Rage_Damage (period 0.1/cap 10), and a distinct single-count UltraSkill2_Rage_Damage follow-up. Gather entries have empty payloads and do not establish another damage packet. These are actor settings, not a proved full Rage rotation or measured hit schedule.
 
-### Rage phase timers and removal cleanup recovered, October 18
+### Rage phase timers and removal cleanup
 
 The repaired **Buff_Shinku_Rage#/2 → GameplayCue.Display.Shinku.Rage → GC_Shinku_Rage** join supplies the phase callers missing from the grant declarations. **OnWhileActiveEvent#/6 → graph#/1:622** caches MyTarget as player. Its **HasAuthority** branch creates two AsyncTaskSetTimer tasks; a separate **IsLocalClientRole** branch creates the attempted-Burst task. The graph explicitly assigns mode-specific inputs rather than relying on its CDO defaults:
 
@@ -300,45 +292,25 @@ Each timer receives **(self,player,time,false,false,-1,true)** and is saved even
 
 OnRemove **#/2 → 3720** restores movement/animation state and ends valid **RageUltraPre/RageUltra** tasks, requests removal of **all UltraRagePre, then UltraRagePreBean, then UltraRage**, and ends a valid TryRageUltra task. No explicit authority gate encloses that cleanup. The previously recovered Bean FINISH→UltraRage request and UltraRage BEGIN→remove Pre/Bean remain separate; successful removal-event re-entry and ordering cannot be assumed atomic. The parent Rage carrier separately requests removal on CHANGE_ROLE_OUT and INTERACTENTRY; its native duration calculator, input arbitration and already active/queued attacks remain open.
 
-### Charge AoE cue-removal request and hit-break animation checked, October 18
+### Charge AoE cue-removal request and hit-break animation
 
 **Buff_Shinku_ReactionAOE#/1 → GC_Shinku_ReactionAOE** supplies **OnRemoveEvent#/2 → graph#/1:10**, rather than an OnWhile damage call. It casts MyTarget to player, builds a container with **DamageRange_Shinku_ReactionAOE** and CDO **GE_Player_Shinku_ReactionAOE_Damage**, makes event data with Instigator=Target=that player, obtains **GA_Shinku_Melee level** through that player's net ID, then calls **MakeEffectContainerSpecFromContainer → ApplyEffectContainerSpec** on its ASC. No explicit role/positive-damage/removal-reason gate appears. The range (`#/1`) declares HalfSize(1500,1500,1500), MaxCount 30 and BindSocketName=BlueprintType_713277695; these do not override the all-in-range scenario's recipient policy. The carrier has HasDuration 0.5, target cap1, NeverRefresh/NeverReset; BEGIN independently requests Reaction_AtkUp with server/standalone admission. Native producer, removal delivery, recipient resolution and energy/damage settlement remain separate from this request.
 
 **WatchEvadeAtk_HitBroken#/2 → GC_Shinku_WatchEvadeAtk_HitBroken** instead rotates a MonsterCharacterBase target toward incoming EffectContext instigator and plays ArmorBrokenMontage at section Default. A native timer input 3 then tests **IsBalancedingState**: true ends the task; otherwise it plays **EndWeak** if montage section index 2 has that name, or stops the montage. OnRemove ends a valid task. This callback contains no explicit native balance/Break-resource write or GE removal. It is not evidence for a universal three-second Break duration, despite the Slomo tag/name. All cited cue reads are warning-free; sources: , `sakiri-shinku-cue-carriers.txt`, `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`.
 
-### Evade-hit slow cue clock inputs recovered, October 18
+### Evade-hit slow cue clock inputs
 
 Warning-free **Buff_Shinku_EvadeAtk_slomo#/2 → GC_Shinku_EvadeAtk_Slomo** joins the target carrier to a separate timeline-driven dilation request. OnWhile **#/6 → graph#/2:235** casts MyTarget to Character and starts its timeline; Update **#/8 → 144** requests **SetCustomTimeDilation(curve output,3,false,true)**. Both serialized curve keys, at 0 and 0.083333, have value **0.66666**, while TimelineLength is **0.5**. The Finished callback **#/7 → 139** returns without restoring dilation; **OnRemoveEvent#/5 → 10** requests **1,3,false,true**. The carrier's HasDuration input is **0.066666**, distinct from either timeline coordinate. Type 3 is TimeDilationBuffEffect under the [native declarations](../../shared/action-timing.md#time-function-parameter-metadata); false/true name bReplicate/bUsedParticle. No role/authority predicate or Mint-specific timer-pause call appears in this body. Native cue delivery/removal, timeline scheduling, clock/dilation composition and restoration must establish actual slow time; do not replace all three source inputs with one assumed real-time deadline. Sources: `remaining-control-cue-carriers.txt`, `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`.
 
-### RageMove wrapper's movement and visual cleanup checked, October 18
+### RageMove wrapper's movement and visual cleanup
 
 The warning-free **Buff_Shinku_RageMove#/2 → GC_Shinku_RageMove** join is separate from the Rage phase/timer cue. OnWhile **#/8 → graph#/5:81** caches MyTarget player, requests configured entry gaits **Running/Sprinting**, saves current movement/wall/vine settings, changes animation mode and overrides those movement inputs. It also changes the weapon's special unequip montage and subscribes camera-view transition presentation. OnRemove **#/6 → 4101** requests configured end gaits **Walking/Running/Sprinting**, restores the saved movement fields, clears that weapon montage and handles mesh/emitter presentation. Its **RemoveEntryStateHideMesh#/9** scans Dialogue/Sequence states and hides the rage mesh; it does not remove a gameplay state or spend a gauge despite the helper's name. These complete functions contain no explicit damage, charge, Rage grant/removal or forced ability activation. The linked carrier's Infinite policy still makes its serialized 200 magnitude/foreign Hathor duration row unsuitable as a RageMove deadline. Native movement/animation arbitration and the separately recovered release-history/end-ability carrier removal remain open; all-in-range combat does not turn traversal speeds or visual timeline lengths into damage timing. Sources: `form-wrapper-carriers.txt`, `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`.
 
 ## Unknown execution policies
 
-- **Real timing/admission:** Montage notify coordinates for Skill (`Shinku_Skill`), Burst (`Shinku_UltraSkill`), and follow-up Rage actions (`Shinku_UltraSkillPre_Rage`, `Shinku_UltraSkill_Rage`) provide serialized markers. Real-time conversion, hitstop, and cancel windows remain subject to the shared 3-method timing barrier.
-- **Surging Crimson & Rage stance transitions:** The [Rage grant declarations](#configured-rage-ability-grants) now locate ability mappings and InputIDs (including -1). Resolve native input arbitration, effective talent mapping, and cancellation/cleanup upon form exit.
-- **Menacing Gaze stack accumulation:** Off-field gain rate, stack consumption, and A4 16-stack Instant Strike detonation conditions.
-- **Spatial geometry & targeting:** Skill AoE and Burst delivery use the all-in-range dummy contract; native geometry is outside product scope.
-
-
-Earlier unresolved policies retained pending an evidenced answer (the new source inventory does not close them):
-
-- The [Rage grant declarations](#configured-rage-ability-grants) are now portable. Resolve native grant/input arbitration, handling of the negative InputID, effective talent mapping and removal during an active Rage action. The base Rage and Ultimate grant removal labels differ; neither supplies natural prerequisites or use limits.
-- Resolve Rage state/cost transitions and Crimson Judgment/Dragonflame Verdict admission prerequisites and use limits, branch timing, and Charge reaction eligibility/recipient/stacking behavior. Their two direct one-packet damage inputs are executable under the explicit hypothesis in the known card; this does not establish when those phases can be reached.
-- Ordinary-hit energy is explicitly outside Charge reaction state; the ordinary caller rules remain a tested hypothesis.
-
-## Prior findings
-
-- [`reviews/q10-game-action-binding/shinku-action-binding-model.json`](../../../../reviews/q10-game-action-binding/shinku-action-binding-model.json) records the current modeled boundary and pending findings.
-- Related owner investigations: [owning Rust checks](../../../../crates/content/src/simulation/tests/shinku_actions.rs), [`shinku-normal-chain.json`](../../../../reviews/q10-game-action-binding/shinku-normal-chain.json).
-
-## Research history
-
-- **Current question:** RageMove task/input history interpretation, native Rage resource mutation and state transitions, and natural packet clocks.
-- **Useful source locations:** `GA_Shinku_Evade`, `GA_Shinku_RageMove`, `GA_Shinku_UltraSkill_Rage_Pre`, RageMove/Bean/Limit carriers and ShinkuLogicObj.
-- **Methods already tried:** Watch/Rage magnitude gates and source carriers, RageMove release-history polling/cleanup and PreRage counter requests are located. The ordinary Evade callback now identifies the bAuto/FrontEvade/state-4/CantQ gate for granting RageMove; its TimeHeld value is not compared.
-- **Next concrete step:** Rage cue now supplies authority-gated phase inputs 9/12 or 13/16 and local attempt 12.9/16.9, ordered cleanup and ReactionAOE OnRemove dispatch. Resolve native timer clocks/lifetime, bean-removal re-entry, ability admission and Watch/Charge producer/recipient/resource settlement. The hit-break cue changes montage state, not the Break ledger; continue remaining independent cue dependencies.
+- Native RageMove input arbitration, form-grant removal during an active action and charge or bean timer lifetimes remain unresolved. [Rage ability grants](#configured-rage-ability-grants)
+- The public model binds the shown Normal, Skill, Burst and QTE gates. Native buffering, exact contact-pause composition, early direct swaps on ordinary actions and independently spawned actor behavior after cancellation remain unverified.
+- Native Charge reaction predicates and packet eligibility remain separate from the ordinary-hit energy model.
 
 ## Relative combat timer binding
 

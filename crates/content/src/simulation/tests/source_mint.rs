@@ -173,6 +173,23 @@ fn source_mint_parry_yields_at_delayed_back_skill_gate_without_a_free_riposte() 
 }
 
 #[test]
+fn source_mint_approach_continues_to_normal_two_with_contact_pause() {
+    let result = run(&source("mint attack[approach=true]; mint attack;"));
+    completed(&result);
+    assert_eq!(result.occurrences[0].completed_us, Some(382_464));
+    assert_eq!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .find(|hit| hit.damage_effect_id == "GE_Player_Mint_Melee3_Damage_New")
+            .unwrap()
+            .time_us,
+        471_978
+    );
+}
+
+#[test]
 fn source_mint_landing_hold_retains_flight_and_hold_bindings_for_each_repetition() {
     let result = run(&source(
         "repeat 2 {

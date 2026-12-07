@@ -1,10 +1,10 @@
 # Character mechanics
 
-The Global baseline uses the 2026-10-04 source snapshot. Later release bindings are documented in the relevant owner card. Each card covers action packets, damage rules and modeled owner effects. Linked JSON and model records retain provenance and verification evidence.
+The Global baseline is the 2026-10-04 source snapshot. Character references identify later client evidence, implemented mechanics and unresolved behavior.
 
-The shared build, request, preview and public DSL paths accept canonical individual awakening selections for all released owners. Individual effects use the selected awakening identities and resonance effects use the selection count. An integer DSL awakening selects the prefix of that length. Requests sort selections while the source retains its original order. Each card documents source-backed values and labels bounded model choices alongside the scenarios that verify them.
+Individual awakening effects use the selected identities. Resonance uses the selection count. An integer DSL awakening selects the first N awakenings in native order. [Character progression](../shared/character-progression.md)
 
-Chaos and Baicang are separate identities: Chaos is `character:1071` (`GA_Chaos071_*`); Baicang is `character:1023` (`GA_Cang_*`). Owner slugs follow the corresponding frozen action models.
+Chaos is `character:1071` (`GA_Chaos071_*`). Baicang is `character:1023` (`GA_Cang_*`).
 
 ## Released owners
 
@@ -34,5 +34,3 @@ Chaos and Baicang are separate identities: Chaos is `character:1071` (`GA_Chaos0
 - [Skia](skia/action-damage.md)
 - [Zankou](zankou/action-damage.md) — also see [Vile Ash DoT coefficient](zankou/vile-ash-dot-coefficient.md)
 - [Zero](zero/action-damage.md)
-
-Read the selected OpenSpec capability and relevant owner reference for current work. Source facts, chosen models and unresolved questions stay in each owner; this index is not a collection campaign or readiness ledger.

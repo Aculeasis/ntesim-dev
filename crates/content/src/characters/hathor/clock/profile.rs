@@ -5,6 +5,7 @@ use ntesim_core::kernel::timing::HitlagRatePoint;
 pub(super) fn select(
     ctx: &mut CastContext<'_>,
     stage: usize,
+    wraps_chain: bool,
     cyclone: Option<u8>,
 ) -> Result<Plan, String> {
     if super::super::air::accepted(ctx.request)
@@ -72,6 +73,9 @@ pub(super) fn select(
     if ctx.ability_id != "GA_Hathor_Melee" {
         return Err("Hathor clock has no action binding".into());
     }
+    if wraps_chain {
+        return Ok(appear_melee());
+    }
     Ok(Plan {
         kind: Kind::Normal(stage),
         hits: NORMAL[stage].to_vec(),
@@ -80,6 +84,16 @@ pub(super) fn select(
         switch: RECOVERY[stage],
         notifies: vec![],
     })
+}
+pub(in crate::characters::hathor) fn appear_melee() -> Plan {
+    Plan {
+        kind: Kind::Entry,
+        hits: vec![("GE_Player_Hathor_Melee1_Damage", 216_389)],
+        recovery: 1_100_818,
+        jump: 316_681,
+        switch: 1_100_818,
+        notifies: vec![],
+    }
 }
 pub(super) type Hit = (&'static str, u64);
 pub(super) const NORMAL: [&[Hit]; 5] = [

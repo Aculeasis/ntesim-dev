@@ -121,10 +121,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             (2_346_949, offset - 2_346_949),
         );
     }
-    ctx.actor.switch_action_locked_until_us = ctx
-        .time_us
-        .checked_add(4_250_000)
-        .ok_or("Chiz Burst switch lock overflow")?;
     ctx.actor.ability_cooldowns.insert(
         BURST.into(),
         ctx.time_us

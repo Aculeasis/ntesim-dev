@@ -1,6 +1,7 @@
 use super::events::Event;
 use super::parameters::PARAMETERS;
 use super::passive;
+use super::timing::{Action, Montage};
 use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
@@ -20,53 +21,6 @@ pub(crate) const PRE_DAWN_REFRESH_HYPOTHESIS_ID: HypothesisId =
 pub(crate) const DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID: HypothesisId =
     HypothesisId::ShinkuDefiantSpiritAndRageV1;
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct SkillNormalGate {
-    cast_us: u64,
-    rage: bool,
-}
-
-pub(crate) fn normal_continuation(
-    actor: &crate::simulation::state::ActorRuntime,
-    ability: &str,
-    now: u64,
-) -> Option<(u64, HypothesisId)> {
-    let crate::characters::RuntimeState::Shinku(state) = &actor.character else {
-        return None;
-    };
-    if ability != "GA_Shinku_Melee" {
-        return None;
-    }
-    let end = state.surging_crimson_until_us;
-    if let Some(gate) = state.skill_normal_gate
-        && gate.cast_us == actor.last_action_start_us
-    {
-        let progress = if gate.rage {
-            PARAMETERS.skill_rage_normal_gate_us
-        } else {
-            PARAMETERS.skill_normal_gate_us
-        };
-        let deadline = gate.cast_us.checked_add(progress)?;
-        return (gate.rage == (now.max(deadline) < end)).then_some((
-            deadline.min(actor.locked_until_us),
-            SKILL_PACKETS_HYPOTHESIS_ID,
-        ));
-    }
-    let start = state.normal_started_us?;
-    if start != actor.last_action_start_us || (start < end && now >= end) {
-        return None;
-    }
-    let offsets = if now < end {
-        [333_329, 550_002, 1_333_528, 766_589]
-    } else {
-        [299_995, 500_002, 900_002, 783_342]
-    };
-    let offset = offsets.get(state.normal_stage.checked_sub(1)?)?;
-    start
-        .checked_add(*offset)
-        .map(|deadline| (deadline.min(actor.locked_until_us), CHAIN_HYPOTHESIS_ID))
-}
-
 pub(crate) fn is_burst_followup(effect_id: &str) -> bool {
     matches!(
         effect_id,
@@ -81,25 +35,27 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         == super::primary_packet("GA_Shinku_Melee")
     {
         ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
-        let in_rage = {
-            let state = ctx.actor.character.shinku_mut()?;
-            state.normal_stage = crate::characters::normal::after_gap(
-                state.normal_stage,
-                state.normal_started_us,
-                ctx.time_us,
-            );
-            state.surging_crimson_until_us > ctx.time_us
+        let montage = Montage::normal(ctx.actor.character.shinku()?, ctx.time_us);
+        let Montage::Normal {
+            stage,
+            rage: in_rage,
+            ..
+        } = montage
+        else {
+            unreachable!();
         };
         if in_rage {
             ctx.record_hypothesis(DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID)?;
         }
-        let stage = {
+        {
             let state = ctx.actor.character.shinku_mut()?;
-            let stage = state.normal_stage;
             state.normal_stage = (stage + 1) % 5;
             state.normal_started_us = Some(ctx.time_us);
-            stage
-        };
+            state.action = ctx.request.uses_source_timing().then_some(Action {
+                start: ctx.time_us,
+                montage,
+            });
+        }
         if in_rage {
             match stage {
                 0 => {
@@ -183,6 +139,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.shinku_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
+        state.action = None;
     }
     Ok(())
 }
@@ -195,13 +152,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
 
-    ctx.actor.character.shinku_mut()?.skill_normal_gate = None;
     if ability_id == "GA_Shinku_Melee" {
         handle_melee(ctx)?;
     } else {
         let state = ctx.actor.character.shinku_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
+        state.action = None;
     }
 
     if matches!(
@@ -294,9 +251,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             return Err("Shinku ordinary Skill train requires the modeled first packet as its admitted primary".into());
         }
         if ctx.request.uses_source_timing() {
-            ctx.actor.character.shinku_mut()?.skill_normal_gate = Some(SkillNormalGate {
-                cast_us: ctx.time_us,
-                rage,
+            ctx.actor.character.shinku_mut()?.action = Some(Action {
+                start: ctx.time_us,
+                montage: Montage::Skill { rage },
             });
         }
     }
@@ -343,6 +300,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 }
                 let shinku = ctx.actor.character.shinku_mut()?;
                 shinku.crimson_judgment_stacks = shinku.crimson_judgment_stacks.saturating_sub(1);
+                if ctx.request.uses_source_timing() {
+                    shinku.action = Some(Action {
+                        start: ctx.time_us,
+                        montage: Montage::Judgment {
+                            combo: shinku.crimson_judgment_combo,
+                        },
+                    });
+                }
                 shinku.crimson_judgment_combo = true;
             }
         } else if packet_id == Some("GE_Player_Shinku_UltraSkill_Rage_Damage") {

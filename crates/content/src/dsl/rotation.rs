@@ -604,6 +604,7 @@ impl<'a> RotationCompiler<'a> {
                 &self.config.actors[index].actor.character_id,
                 &action.action,
                 hold.is_some(),
+                self.config.options.combat_stamina.is_some(),
             ));
         if branch.is_some() && self.config.actors[index].actor.character_id == "character:1025" {
             descriptor

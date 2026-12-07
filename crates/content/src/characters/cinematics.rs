@@ -84,11 +84,11 @@ pub(crate) fn action_binding(
     if character == "character:1090" {
         return Ok(match damage_effect_id {
             "GE_Player_Elyms_Skill2_Damage" => Some(Release::Notify {
-                progress_us: 1_719_655,
+                progress_us: super::elyms::clock::profile::REDIRECT_CINEMATIC_RELEASE,
                 montage: "Elyms_Skill2",
             }),
             "GE_Player_Elyms_Skill3_Damage" => Some(Release::Notify {
-                progress_us: 1_719_655,
+                progress_us: super::elyms::clock::profile::REDIRECT_CINEMATIC_RELEASE,
                 montage: "Elyms_Skill3",
             }),
             _ if primary_slot == Some(crate::simulation::metadata::PrimaryActionSlot::Ultimate) => {

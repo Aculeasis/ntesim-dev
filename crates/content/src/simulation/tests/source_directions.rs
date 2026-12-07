@@ -76,7 +76,8 @@ fn source_hathor_ordinary_inputs_use_two_native_continuing_five_stage_clocks() {
     );
     assert_eq!(result.report.hit_receipts.len(), 26);
     assert_eq!(result.report.hit_receipts[0].time_us, 216_746);
-    assert_eq!(result.report.hit_receipts[13].time_us, 5_772_092);
+    // Melee5 queues AppearMelee, whose first contact differs from an idle Melee1.
+    assert_eq!(result.report.hit_receipts[13].time_us, 5_187_188);
     let report = serde_json::to_value(&result.report).unwrap();
     assert_eq!(report["final_actor_states"][0]["energy"], 44);
     assert_eq!(
@@ -238,6 +239,7 @@ fn source_direction_roundtrip_and_scheduled_export_preserve_explicit_front_and_b
             &scheduled.actors[1].character_id,
             "dash",
             false,
+            scheduled.combat_stamina.is_some(),
         ) {
             assert_eq!(
                 scheduled.model_assumptions.get(&id),

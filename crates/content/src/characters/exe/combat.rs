@@ -74,7 +74,10 @@ const BURST_SPAWNS: &[Spawn] = &[
     (4_550_379, false),
 ];
 const QTE_SPAWNS: &[Spawn] = &[(499_715, false), (700_439, true), (800_234, true)];
-const RIPOSTE_SPAWNS: &[Spawn] = &[(16_758, true), (217_244, true), (417_004, false)];
+const RIPOSTE_SPAWNS: &[Spawn] = &[(16_758, true), (217_244, false), (417_004, true)];
+const RIPOSTE_SPAWN_TIME: u64 = 166_667;
+const RIPOSTE_FIRST_HIT: u64 = 100_000;
+const RIPOSTE_HIT_INTERVAL: u64 = 100_000;
 const SKILL_HITS: &[Contact] = &[
     (REDIRECT, 250_138),
     (REDIRECT, 300_110),
@@ -179,7 +182,10 @@ pub(crate) fn riposte(actor: &ActorRuntime) -> Option<NormalActionOverride> {
             packet: RIPOSTE,
             role: Some(InputActionRole::CriticalRiposte),
             model: MODEL,
-            timing: Some((timing::RIPOSTE_GATES.recovery, 100_000)),
+            timing: Some((
+                timing::RIPOSTE_GATES.recovery,
+                RIPOSTE_SPAWN_TIME + RIPOSTE_FIRST_HIT,
+            )),
         })
 }
 
@@ -272,7 +278,17 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
         }
         Kind::Riposte => {
-            schedule(ctx, &[(RIPOSTE, 100_000), (RIPOSTE, 200_000)], recovery)?;
+            let source = OwnedAction::capture(ctx)?;
+            ctx.set_primary_timing(RIPOSTE_SPAWN_TIME + RIPOSTE_FIRST_HIT, recovery)?;
+            ctx.cancel_primary_delivery()?;
+            events::schedule(
+                ctx,
+                RIPOSTE_SPAWN_TIME,
+                Event::RiposteCommit {
+                    owner: ctx.actor_index,
+                    source,
+                },
+            )?;
             spawns = RIPOSTE_SPAWNS;
         }
         Kind::Skill => {
@@ -332,6 +348,30 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     for &(offset, requires_shader) in spawns {
         schedule_echo_spawn(ctx, offset, requires_shader, kind)?;
+    }
+    Ok(())
+}
+
+pub(super) fn commit_riposte(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    source: OwnedAction,
+) -> Result<(), String> {
+    let first = ctx
+        .state
+        .current_time_us
+        .checked_add(RIPOSTE_FIRST_HIT)
+        .ok_or("Exe Riposte contact overflow")?;
+    let second = first
+        .checked_add(RIPOSTE_HIT_INTERVAL)
+        .ok_or("Exe Riposte contact overflow")?;
+    for (time, source) in [(first, source.clone()), (second, source)] {
+        events::push(
+            ctx.queue,
+            ctx.sequence,
+            time,
+            Event::RiposteHit { owner, source },
+        )?;
     }
     Ok(())
 }

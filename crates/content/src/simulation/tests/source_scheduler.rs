@@ -219,7 +219,7 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
         result.diagnostic
     );
     let gate = &result.occurrences[1];
-    assert_eq!(gate.started_us, 800_000);
+    assert_eq!(gate.started_us, 977_307);
     assert_eq!(gate.completed_us, Some(2_000_000));
     let branch = &result.occurrences[2];
     assert_eq!(branch.started_us, 2_000_000);
@@ -234,7 +234,7 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
         .unwrap();
     assert_eq!(
         (interval.start_us, interval.end_us, interval.duration_us),
-        (800_000, 2_000_000, 1_200_000)
+        (977_307, 2_000_000, 1_022_693)
     );
     assert_eq!(interval.energy.as_ref().unwrap().required, 1);
     assert_eq!(interval.energy.as_ref().unwrap().available, 0);
@@ -245,8 +245,8 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
 #[test]
 fn long_native_recovery_is_not_a_player_idle_warning() {
     let source = "options duration=6 crit=fixed;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist%=0; active sakiri; sakiri attack;";
+        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active lacrimosa; lacrimosa attack;";
     let mut program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let descriptor = program.config.actors[0]

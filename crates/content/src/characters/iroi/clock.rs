@@ -47,6 +47,8 @@ pub(crate) enum Kind {
     },
     Burst,
     Support,
+    Riposte,
+    Plunge,
 }
 #[derive(Clone, Debug)]
 struct Action {
@@ -222,6 +224,14 @@ fn project(
             {
                 return due(clock, action, *progress).map(Some);
             }
+            if matches!(event.data, GameEventData::HitDelivery { .. }) {
+                let progress = match action.kind {
+                    Kind::Riposte => super::riposte::HIT,
+                    Kind::Plunge => super::plunge::HIT,
+                    _ => return Ok(None),
+                };
+                return due(clock, action, progress).map(Some);
+            }
             Ok(None)
         },
     )?;
@@ -260,6 +270,13 @@ pub(crate) fn input_lock(
     let Some(action) = clock.active.as_ref() else {
         return (input == "jump").then_some((now, MODEL));
     };
+    if input == "jump"
+        && let Kind::Branch { stage, hold_us } = action.kind
+        && stage != held::BranchStage::Stage3Full
+        && now < due(clock, action, hold_us).ok()?
+    {
+        return Some((action.start, MODEL));
+    }
     Some((
         due(clock, action, profile::gate(action.kind, input)).ok()?,
         MODEL,
@@ -331,6 +348,20 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         return held::cast_burst(ctx, command);
     }
 
+    if packet_id == Some(super::riposte::PACKET) {
+        let start = ctx.time_us;
+        return cast_secondary(ctx, Kind::Riposte, super::riposte::PACKET, start);
+    }
+    if packet_id == Some(super::plunge::PACKET)
+        && let Some(input) = ctx.request.plunge_inputs.get(&command)
+    {
+        let landing = ctx
+            .time_us
+            .checked_add(input.landing_delay_us)
+            .ok_or("Iroi plunge landing time overflow")?;
+        return cast_secondary(ctx, Kind::Plunge, super::plunge::PACKET, landing);
+    }
+
     if ctx.ability_id == "GA_Oneiroi_Melee"
         || packet_id.is_some_and(super::branch::is_branch_packet)
     {
@@ -366,6 +397,44 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     }
 
     Ok(false)
+}
+
+fn cast_secondary(
+    ctx: &mut CastContext<'_>,
+    kind: Kind,
+    packet: &str,
+    start: u64,
+) -> Result<bool, String> {
+    ctx.record_hypothesis(MODEL)?;
+    let impact_model = if kind == Kind::Riposte {
+        super::riposte::HYPOTHESIS_ID
+    } else {
+        super::plunge::HYPOTHESIS_ID
+    };
+    ctx.record_hypothesis(impact_model)?;
+    let source = OwnedAction::capture(ctx)?;
+    let group = ctx.scope_primary_aoe_group(packet)?;
+    let state = ctx.actor.character.iroi_mut()?;
+    state.normal_stage = 0;
+    state.normal_started_us = None;
+    state.riposte_ready = false;
+    let mut clock = state.clock.take().unwrap_or_default();
+    clock.lag.retain_after(start);
+    if kind == Kind::Riposte {
+        clock.pause_packets.insert(group.clone());
+    }
+    clock.active = Some(Action {
+        owner: ctx.actor_index,
+        command: ctx.command_index,
+        start,
+        kind,
+        source,
+        groups: BTreeSet::from([group]),
+        cooldown_started: false,
+    });
+    project(&clock, ctx.actor, ctx.queue, ctx.time_us, true)?;
+    ctx.actor.character.iroi_mut()?.clock = Some(clock);
+    Ok(true)
 }
 
 fn cast_support(ctx: &mut CastContext<'_>) -> Result<bool, String> {
@@ -434,7 +503,7 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     moon(ctx)?;
-    let Some((duration, delay)) = profile::pause(ctx.damage_effect_id) else {
+    let Some((duration, delay, rate_ppm)) = profile::pause(ctx.damage_effect_id) else {
         return Ok(());
     };
     let Some(mut clock) = ctx.actor.character.iroi_mut()?.clock.take() else {
@@ -453,11 +522,7 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
                     .checked_add(delay)
                     .ok_or("Iroi delayed pause overflow")?,
                 duration_real_us: duration,
-                dilated_rate_ppm: if ctx.damage_effect_id == QTE_PACKET {
-                    300_000
-                } else {
-                    100_000
-                },
+                dilated_rate_ppm: rate_ppm,
             })
             .map_err(|e| format!("Iroi contact pause: {e:?}"))?;
         project(&clock, ctx.actor, ctx.queue, ctx.time_us, false)?;

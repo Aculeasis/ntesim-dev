@@ -98,7 +98,7 @@ fn mint_secondary_front_back_skill_windows_and_paid_dash_cooldown_are_independen
     for (back, gate) in [(false, 340205), (true, 448540)] {
         let mut req = scenario();
         req.actions = vec![
-            input(0, PlayerInput::Dash, false),
+            input(0, PlayerInput::Dash, true),
             action(gate, "GA_Mint019_Skill"),
         ];
         if back {
@@ -117,6 +117,15 @@ fn mint_secondary_front_back_skill_windows_and_paid_dash_cooldown_are_independen
             failed["combat_stamina"]["spends"].as_array().unwrap().len(),
             1
         );
+        req.actions = vec![
+            input(0, PlayerInput::Dash, false),
+            action(0, "GA_Mint019_Skill"),
+        ];
+        let report = run(&req);
+        assert_eq!(
+            hits(&report, "GE_Player_Mint_Skill1_Damage_New")[0]["time_us"],
+            200178
+        );
     }
     let mut req = scenario();
     req.dash_directions.insert(0, GameDashDirection::Back);
@@ -131,6 +140,49 @@ fn mint_secondary_front_back_skill_windows_and_paid_dash_cooldown_are_independen
         failed["combat_stamina"]["spends"].as_array().unwrap().len(),
         1
     );
+}
+
+#[test]
+fn mint_secondary_back_jump_uses_the_admitted_dodge_section() {
+    for (critical, gate) in [(false, 164_091), (true, 0)] {
+        let mut req = scenario();
+        req.dash_directions.insert(0, GameDashDirection::Back);
+        req.actions = vec![
+            input(0, PlayerInput::Dash, critical),
+            input(gate, PlayerInput::Jump, false),
+        ];
+        let report = run(&req);
+        assert_eq!(report["player_input_receipts"][1]["time_us"], gate);
+        assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
+    }
+
+    let mut req = scenario();
+    req.dash_directions.insert(0, GameDashDirection::Back);
+    req.actions = vec![
+        input(0, PlayerInput::Dash, false),
+        input(164_090, PlayerInput::Jump, false),
+    ];
+    let failed = run_game_scenario(&req, &Default::default()).unwrap();
+    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 164_091);
+}
+
+#[test]
+fn mint_secondary_riposte_skill_cancel_preserves_only_the_reached_contact() {
+    for (skill_time, riposte_hits) in [(227_215, 0), (227_217, 1)] {
+        let mut req = scenario();
+        req.actions = vec![
+            input(0, PlayerInput::Dash, true),
+            action(0, "GA_Mint019_Melee"),
+            action(skill_time, "GA_Mint019_Skill"),
+        ];
+        let report = run(&req);
+        assert_eq!(
+            hits(&report, crate::characters::mint::riposte::PACKET).len(),
+            riposte_hits
+        );
+        assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
+        assert_eq!(hits(&report, "GE_Player_Mint_Skill1_Damage_New").len(), 2);
+    }
 }
 
 #[test]

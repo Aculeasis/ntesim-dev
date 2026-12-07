@@ -7,6 +7,7 @@ pub(crate) const TIME_STOP: &str = "GE_Player_Jin_UltraAirAttack_Damage";
 const LANDING_HIT_US: u64 = 32_851;
 const NORMAL_RECOVERY_US: u64 = 340_649;
 const TIME_STOP_RECOVERY_US: u64 = 343_912;
+const NORMAL_JUMP_US: u64 = 149_206 + 59_400;
 
 pub(crate) fn is_packet(packet: &str) -> bool {
     matches!(packet, NORMAL | TIME_STOP)
@@ -57,6 +58,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String
         .request
         .plunge_inputs
         .get(&ctx.command_index)
+        .copied()
         .ok_or("Hotori plunge requires airtime and height_bonus%")?;
     ctx.record_hypothesis(MODEL)?;
     if ctx.targets.len() > 1 {
@@ -67,6 +69,15 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String
         ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(input.height_bonus)?)?,
     )?;
     ctx.scope_primary_aoe(packet)?;
+    let jump_us = input
+        .landing_delay_us
+        .checked_add(if packet == TIME_STOP {
+            TIME_STOP_RECOVERY_US
+        } else {
+            NORMAL_JUMP_US
+        })
+        .ok_or("Hotori plunge Jump gate overflow")?;
+    super::timing::set_jump_gate(ctx, jump_us, MODEL)?;
     let state = ctx.actor.character.hotori_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;

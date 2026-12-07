@@ -273,7 +273,11 @@ impl PreparedExecution {
         }
         let context = context.filter(|context| context.start_us <= now);
         let runtime = &self.state.actors[actor_index];
-        let recovery = crate::characters::source_choices::completion_deadline(runtime, now);
+        let recovery = crate::characters::source_choices::completion_deadline(
+            runtime,
+            now,
+            request.uses_source_timing(),
+        );
         if let Some(context) =
             context.filter(|context| context.context == GameTimeContextKind::InputDelay)
         {

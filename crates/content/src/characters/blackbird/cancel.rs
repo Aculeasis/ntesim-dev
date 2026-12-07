@@ -30,6 +30,10 @@ pub(crate) fn recovery_override(
     ability: &str,
     now: u64,
 ) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+    if ability == "switch_actor" && super::form::accepted(request) {
+        return Ok(super::clock::burst_switch_gate(actor, now)?
+            .map(|deadline| (deadline, super::form::MODEL)));
+    }
     if !accepted(request) {
         return Ok(None);
     }

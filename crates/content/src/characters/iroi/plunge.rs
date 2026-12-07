@@ -3,6 +3,10 @@ use crate::runtime_api::{CastContext, DirectPacketEnergyPolicy};
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiPlungeV1;
 pub(crate) const PACKET: &str = "GE_Player_Oneiroi_AirAttack_Damage";
+pub(super) const HIT: u64 = 117_335;
+pub(super) const JUMP: u64 = 133_479;
+pub(super) const ANY: u64 = 249_879;
+pub(super) const MOVE: u64 = 581_056;
 
 #[allow(dead_code)]
 pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
@@ -33,7 +37,8 @@ pub(crate) fn validate_plunge(
     }
     ctx.timestamp_us
         .checked_add(ctx.input.landing_delay_us)
-        .ok_or("Iroi plunge landing time overflow")?;
+        .and_then(|landing| landing.checked_add(MOVE))
+        .ok_or("Iroi plunge recovery overflow")?;
     Ok(())
 }
 

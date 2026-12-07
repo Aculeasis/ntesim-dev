@@ -1,5 +1,5 @@
 //! Native secondary admissions; input timing remains on the owner clock.
-use super::{Kind, profile::Hit};
+use super::{DodgeKind, Kind, profile::Hit};
 use crate::runtime_api::{CastContext, PlungeInputContext, SupportEntry};
 use crate::simulation::{
     ExactFraction, GameActionCommand, GameScenarioRequest, PlayerInput, state::GameSimulatorState,
@@ -164,33 +164,40 @@ pub(super) fn selection(
     }
     Ok(result)
 }
-pub(super) fn gate(kind: Kind, input: &str) -> u64 {
+pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
     let recovery = super::profile::recovery(kind);
-    match (kind, input) {
+    Some(match (kind, input) {
+        (Kind::Burst, "switch_actor") => 3792167,
+        (Kind::Support, "switch_actor") => 1333238,
+        // Other switches use completion, including an active held branch's timer
+        // and End section. The Hold-to-Skill notify does not govern field exit.
+        (_, "switch_actor") => return None,
+        (Kind::Hold, "GA_Mint019_Melee" | "GA_Mint019_Skill" | "GA_Mint019_UltraSkill") => 1818746,
+        (Kind::Hold, "jump") => 0,
+        (Kind::Hold, _) => return None,
         (Kind::Normal(stage), "GA_Mint019_Melee") => [365_930, 198_526, 632_137, 199_483]
             .get(stage)
             .copied()
             .unwrap_or(recovery),
-        (Kind::Entry, "GA_Mint019_Melee") => 365_931,
+        (Kind::Entry | Kind::Approach, "GA_Mint019_Melee") => 365_931,
         (Kind::Normal(stage), "jump") => [333348, 248494, 516732, 166470, 668227][stage],
         (Kind::Normal(stage), "dash") => [883359, 783545, 1285228, 798570, 1616400][stage],
         (Kind::Skill, "jump") => 684683,
         (Kind::Skill, "dash") => 1202017,
-        (Kind::Burst, "switch_actor") => 3792167,
         (Kind::Entry, "jump") => 416638,
         (Kind::Entry, "dash") => 883359,
         (Kind::Approach, "jump") => 450835,
         (Kind::Approach, "dash") => 916835,
         (Kind::Plunge, "jump") => 216850,
         (Kind::Plunge, "dash") => 865790,
-        (Kind::Riposte, "jump") | (Kind::End, "jump") | (Kind::Hold, "jump") => 0,
-        (Kind::Support, "switch_actor") => 1333238,
-        (Kind::Hold, "dash") => 6049112,
-        (Kind::Hold, _) => 1818746,
-        (Kind::Dodge(false), "jump") => 82544,
-        (Kind::Dodge(false), "GA_Mint019_Skill") => 340205,
-        (Kind::Dodge(true), "dash") => 797188,
-        (Kind::Dodge(true), "GA_Mint019_Skill") => 448540,
+        (Kind::Riposte, "jump" | "GA_Mint019_Skill") | (Kind::End, "jump") => 0,
+        (Kind::Dodge(DodgeKind::OrdinaryFront | DodgeKind::CriticalFront), "jump") => 82544,
+        (Kind::Dodge(DodgeKind::OrdinaryBack), "jump") => 164091,
+        (Kind::Dodge(DodgeKind::CriticalBack), "jump") => 0,
+        (Kind::Dodge(DodgeKind::OrdinaryFront | DodgeKind::OrdinaryBack), "GA_Mint019_Skill") => 0,
+        (Kind::Dodge(DodgeKind::CriticalFront), "GA_Mint019_Skill") => 340205,
+        (Kind::Dodge(DodgeKind::CriticalBack), "dash") => 797188,
+        (Kind::Dodge(DodgeKind::CriticalBack), "GA_Mint019_Skill") => 448540,
         _ => recovery,
-    }
+    })
 }

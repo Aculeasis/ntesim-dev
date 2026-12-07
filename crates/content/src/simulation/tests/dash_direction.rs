@@ -91,9 +91,16 @@ fn chaos_back_dash_pays_stamina_and_keeps_two_real_critical_riposte_cycles() {
 }
 
 #[test]
-fn chaos_back_dash_uses_strict_jump_skill_and_recovery_gates() {
-    for (boundary, kind) in [(100, "jump"), (590_149, "skill"), (795_195, "normal")] {
-        for time in [boundary - 1, boundary] {
+fn chaos_back_dash_uses_separate_ordinary_and_critical_input_gates() {
+    for (critical, boundary, kind) in [
+        (false, 164_091_u64, "jump"),
+        (false, 0, "skill"),
+        (false, 382_863, "normal"),
+        (true, 100, "jump"),
+        (true, 590_149, "skill"),
+        (true, 795_195, "normal"),
+    ] {
+        for time in boundary.checked_sub(1).into_iter().chain([boundary]) {
             let mut req = super::chaos_secondary::request(false);
             let next = if kind == "jump" {
                 GameActionCommand::PlayerInput {
@@ -105,7 +112,7 @@ fn chaos_back_dash_uses_strict_jump_skill_and_recovery_gates() {
             } else {
                 chaos_normal(time, kind == "skill")
             };
-            req.actions = vec![dash(0, false), next];
+            req.actions = vec![dash(0, critical), next];
             req.dash_directions.insert(0, GameDashDirection::Back);
             let report = run(&req);
             assert_eq!(report["execution_completed"], time == boundary);
@@ -117,20 +124,23 @@ fn chaos_back_dash_uses_strict_jump_skill_and_recovery_gates() {
 }
 
 #[test]
-fn blackbird_back_dash_has_zero_jump_gate_and_distinct_skill_gate() {
-    for time in [531_888, 531_889] {
-        let mut req = blackbird_request();
-        req.relative_duration_us = 30_000_000;
-        stamina(&mut req, 100);
-        req.actions = vec![dash(0, false), blackbird_normal(time, true)];
-        req.dash_directions.insert(0, GameDashDirection::Back);
-        let report = run(&req);
-        assert_eq!(
-            report["execution_completed"],
-            time == 531_889,
-            "{}",
-            report["rejected_action"]
-        );
+fn blackbird_back_dash_distinguishes_ordinary_and_critical_control_gates() {
+    for (critical, skill_gate) in [(false, 164_091), (true, 531_889)] {
+        for time in [skill_gate - 1, skill_gate] {
+            let mut req = blackbird_request();
+            req.actions = vec![dash(0, critical), blackbird_normal(time, true)];
+            req.dash_directions.insert(0, GameDashDirection::Back);
+            let report = run(&req);
+            assert_eq!(
+                report["execution_completed"],
+                time == skill_gate,
+                "{}",
+                report["rejected_action"]
+            );
+            if time < skill_gate {
+                assert_eq!(report["rejected_action"]["reason"]["until_us"], skill_gate);
+            }
+        }
     }
     let mut req = blackbird_request();
     stamina(&mut req, 100);
@@ -158,29 +168,30 @@ fn blackbird_back_dash_has_zero_jump_gate_and_distinct_skill_gate() {
 fn blackbird_back_dash_captures_ordinary_and_evolved_recovery() {
     for evolved in [false, true] {
         let start = if evolved { 6_000_000 } else { 0 };
-        let recovery = if evolved { 1_008_023 } else { 1_009_134 };
-        for time in [start + recovery - 1, start + recovery] {
-            let mut req = blackbird_request();
-            stamina(&mut req, 100);
-            if evolved {
-                req.actions
-                    .push(super::blackbird_evolved_secondary::burst(0));
-            }
-            req.dash_directions
-                .insert(req.actions.len(), GameDashDirection::Back);
-            req.actions.push(dash(start, false));
-            req.actions.push(if evolved {
-                super::blackbird_evolved_secondary::evolve_melee(time)
-            } else {
-                blackbird_normal(time, false)
-            });
-            let report = run(&req);
-            assert_eq!(report["execution_completed"], time == start + recovery);
-            if time < start + recovery {
-                assert_eq!(
-                    report["rejected_action"]["reason"]["until_us"],
-                    start + recovery
-                );
+        let critical_recovery = if evolved { 1_008_023 } else { 1_009_134 };
+        for (critical, recovery) in [(false, 329_878), (true, critical_recovery)] {
+            for time in [start + recovery - 1, start + recovery] {
+                let mut req = blackbird_request();
+                if evolved {
+                    req.actions
+                        .push(super::blackbird_evolved_secondary::burst(0));
+                }
+                req.dash_directions
+                    .insert(req.actions.len(), GameDashDirection::Back);
+                req.actions.push(dash(start, critical));
+                req.actions.push(if evolved {
+                    super::blackbird_evolved_secondary::evolve_melee(time)
+                } else {
+                    blackbird_normal(time, false)
+                });
+                let report = run(&req);
+                assert_eq!(report["execution_completed"], time == start + recovery);
+                if time < start + recovery {
+                    assert_eq!(
+                        report["rejected_action"]["reason"]["until_us"],
+                        start + recovery
+                    );
+                }
             }
         }
     }

@@ -5,23 +5,33 @@ pub(crate) enum Family {
     Jump,
     Skill,
     RedirectSkill,
+    Burst,
     Movement,
     Normal,
+    Switch,
 }
 
 fn jump_progress(kind: Kind, recovery: u64) -> u64 {
     match kind {
+        Kind::Normal(0) => 231_503,
+        Kind::Normal(1) => 282_946,
+        Kind::Normal(2) => 1_079_452,
+        Kind::Normal(3) => 178_466,
         Kind::Normal(4) => 769_057,
+        Kind::Crosstalk(0) => 1_001_050,
         Kind::Crosstalk(1) => 561_142,
         Kind::Crosstalk(2) => 933_511,
         Kind::Branch => 549_787,
         Kind::Aim => profile::AIM_RECOVERY,
         Kind::Plunge => 123_557,
         Kind::Riposte => 0,
-        Kind::Dodge(true) => 383_426,
-        Kind::Dodge(false) => 332_778,
+        Kind::Dodge { back, critical } => match (back, critical) {
+            (false, _) => 82_544,
+            (true, false) => 166_629,
+            (true, true) => 0,
+        },
         Kind::Qte => 1_034_234,
-        Kind::Skill1 => 1_084_427,
+        Kind::Skill1 => 282_946,
         Kind::Skill2 => 1_666_549,
         Kind::Skill3 { .. } => 1_666_667,
         Kind::BurstA => 5_322_640,
@@ -44,14 +54,46 @@ fn skill_progress(kind: Kind, recovery: u64) -> u64 {
         Kind::Aim => profile::AIM_RECOVERY,
         Kind::Plunge => 255_141,
         Kind::Riposte => 0,
-        Kind::Dodge(true) => 383_426,
-        Kind::Dodge(false) => 332_778,
+        Kind::Dodge { back, critical } => match (back, critical) {
+            (false, false) => 332_778,
+            (true, false) => 166_629,
+            (false, true) => 333_716,
+            (true, true) => 494_283,
+        },
         Kind::Qte => 1_034_234,
         Kind::Skill1 => 483_052,
         Kind::Skill2 => 1_666_549,
         Kind::Skill3 { .. } => 1_666_667,
         Kind::BurstA => 5_322_640,
         Kind::BurstB => 5_316_667,
+        _ => recovery,
+    }
+}
+
+fn burst_progress(kind: Kind, recovery: u64) -> u64 {
+    match kind {
+        Kind::Normal(2) => 1_598_623,
+        Kind::Normal(3 | 4) => skill_progress(kind, recovery),
+        Kind::Crosstalk(0) => 570_405,
+        Kind::Crosstalk(1) => 549_281,
+        Kind::Crosstalk(2)
+        | Kind::Aim
+        | Kind::Plunge
+        | Kind::Qte
+        | Kind::Skill2
+        | Kind::Skill3 { .. }
+        | Kind::BurstA
+        | Kind::BurstB => skill_progress(kind, recovery),
+        Kind::Dodge {
+            back: false,
+            critical: false,
+        } => 332_778,
+        Kind::Dodge {
+            back: true,
+            critical: false,
+        } => 383_426,
+        Kind::Riposte => 387_993,
+        Kind::Skill1 => 1_084_427,
         _ => recovery,
     }
 }
@@ -67,11 +109,12 @@ fn movement_progress(kind: Kind, recovery: u64) -> u64 {
         Kind::Crosstalk(1) => 1_067_342,
         Kind::Crosstalk(2) => 1_415_258,
         Kind::Branch => 650_035,
-        Kind::Aim => 0,
         Kind::Plunge => 749_160,
         Kind::Riposte => 652_065,
-        Kind::Dodge(true) => 583_301,
-        Kind::Dodge(false) => profile::EVADE_FORWARD_RECOVERY,
+        Kind::Dodge {
+            back: true,
+            critical: true,
+        } => 836_966,
         Kind::Qte => 1_240_934,
         Kind::Skill1 => 1_003_819,
         Kind::Skill2 => 1_666_549,
@@ -95,16 +138,37 @@ pub(crate) fn recovery(
         "jump" => Family::Jump,
         "dash" if super::super::secondary::accepted(request) => Family::Movement,
         "GA_Elyms_Skill" if request.uses_source_timing() => Family::RedirectSkill,
-        "GA_Elyms_Skill" | "GA_Elyms_UltraSkill" => Family::Skill,
-        "GA_Elyms_UltraSkillB" if request.uses_source_timing() => Family::Skill,
+        "GA_Elyms_Skill" => Family::Skill,
+        "GA_Elyms_UltraSkill" | "GA_Elyms_UltraSkillB" => Family::Burst,
         "GA_Elyms_Melee" if request.uses_source_timing() => Family::Normal,
+        "switch_actor" => Family::Switch,
         _ => return Ok(None),
     };
     let model = match family {
         Family::Movement => super::super::secondary::MODEL,
-        Family::Jump | Family::Skill | Family::RedirectSkill | Family::Normal => super::MODEL,
+        Family::Jump
+        | Family::Skill
+        | Family::RedirectSkill
+        | Family::Burst
+        | Family::Normal
+        | Family::Switch => super::MODEL,
     };
     Ok(gate(actor, now, family)?.map(|deadline| (deadline, model)))
+}
+
+pub(crate) fn held_recovery(
+    request: &GameScenarioRequest,
+    actor: &ActorRuntime,
+    ability: &str,
+    input: crate::simulation::GameHoldInput,
+) -> Option<(u64, crate::HypothesisId)> {
+    let state = actor.character.elyms().ok()?;
+    (request.uses_source_timing()
+        && super::accepted(request)
+        && ability == "GA_Elyms_Melee"
+        && input.duration_us >= super::super::parameters::PARAMETERS.hold_threshold_us
+        && !state.riposte_ready)
+        .then_some((actor.locked_until_us, super::MODEL))
 }
 
 pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Option<u64>, String> {
@@ -117,20 +181,16 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
     let Some(action) = &clock.action else {
         return Ok(None);
     };
-    let end = clock
-        .tracker
-        .resolve_real_deadline(action.owner, action.start, action.recovery)
-        .map_err(|error| format!("Elyms gate end deadline: {error:?}"))?;
-    if now >= end {
-        return Ok(None);
-    }
     let progress = match family {
         Family::Jump => jump_progress(action.kind, action.recovery),
         Family::Skill => skill_progress(action.kind, action.recovery),
         Family::RedirectSkill => match action.kind {
-            Kind::Skill1 => profile::SKILL1_ADDE_PROGRESS,
+            Kind::Skill1 if state.connection == super::super::skill::Connection::Weak => {
+                profile::SKILL1_ADDE_PROGRESS
+            }
             _ => skill_progress(action.kind, action.recovery),
         },
+        Family::Burst => burst_progress(action.kind, action.recovery),
         Family::Movement => movement_progress(action.kind, action.recovery),
         Family::Normal => match action.kind {
             Kind::Normal(stage) => [467_471, 499_693, 1_167_938, 548_646]
@@ -143,12 +203,35 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
                 .unwrap_or(action.recovery),
             _ => action.recovery,
         },
+        Family::Switch => match action.kind.switch_release() {
+            Some(progress) => progress,
+            None => return Ok(None),
+        },
     };
-    let gate = clock
-        .tracker
-        .resolve_real_deadline(action.owner, action.start, progress.min(action.recovery))
-        .map_err(|error| format!("Elyms gate deadline: {error:?}"))?;
-    Ok(Some(gate))
+    let deadline = |progress| {
+        clock
+            .tracker
+            .resolve_real_deadline(action.owner, action.start, progress)
+            .map_err(|error| format!("Elyms gate deadline: {error:?}"))
+    };
+    let active_until = match (family, action.kind) {
+        // The ordinary EndAbility marker precedes the timer's release.
+        // Preserve the Jump at the first public input timestamp.
+        (Family::Jump, Kind::Skill2 | Kind::Skill3 { .. }) => profile::REDIRECT_CINEMATIC_RELEASE,
+        _ => action.recovery,
+    };
+    let end = deadline(active_until)?;
+    let jump_opens_at_end = matches!(
+        (family, action.kind),
+        (
+            Family::Jump,
+            Kind::Crosstalk(0) | Kind::Aim | Kind::Skill2 | Kind::Skill3 { .. }
+        )
+    );
+    if now > end || (now == end && !jump_opens_at_end) {
+        return Ok(None);
+    }
+    Ok(Some(deadline(progress.min(action.recovery))?))
 }
 
 pub(crate) fn on_jump(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {

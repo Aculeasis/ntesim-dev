@@ -1,7 +1,10 @@
 //! Finite owner progress and causal cancellation on the shared real axis.
 use crate::runtime_api::{ActorHitContext, CastContext};
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
-use crate::simulation::{events::GameEventData, state::ActorRuntime};
+use crate::simulation::{
+    GameActionCommand, GameDashDirection, GameScenarioRequest, PlayerInput, events::GameEventData,
+    state::ActorRuntime,
+};
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod held;
@@ -252,7 +255,7 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn recovery(
-    request: &crate::simulation::GameScenarioRequest,
+    request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
 ) -> Option<(u64, crate::HypothesisId)> {
@@ -260,19 +263,17 @@ pub(crate) fn recovery(
         return None;
     };
     let clock = &state.clock;
-    let action = clock.action.as_ref()?;
+    let Some(action) = clock.action.as_ref() else {
+        return dodge_recovery(clock, request, input).map(|time| (time, MODEL));
+    };
     let progress = match input {
         "jump" => action.jump,
         "dash" | "special" => action.movement,
         "switch_actor" => action.switch,
         "GA_Nanally_Skill" => action.skill,
-        "GA_Nanally_Melee" if request.uses_source_timing() => match action.kind {
-            Kind::Normal(stage) => [242_827, 308_426, 633_521, 981_498]
-                .get(stage)
-                .copied()
-                .unwrap_or(action.recovery),
-            _ => action.recovery,
-        },
+        "GA_Nanally_Melee" if request.uses_source_timing() => {
+            profile::ground_normal_continuation(action.kind).unwrap_or(action.recovery)
+        }
         "GA_Nanally_Melee" | "GA_Nanally_UltraSkill" => action.recovery,
         _ => return None,
     };
@@ -288,11 +289,32 @@ pub(crate) fn recovery(
         .map(|time| (time, MODEL))
 }
 
+fn dodge_recovery(clock: &Clock, request: &GameScenarioRequest, input: &str) -> Option<u64> {
+    let index = clock.input_command?;
+    let GameActionCommand::PlayerInput {
+        actor_index,
+        timestamp_us,
+        input: PlayerInput::Dash,
+        critical_success,
+    } = request.actions.get(index)?
+    else {
+        return None;
+    };
+    if request.dash_directions.get(&index) == Some(&GameDashDirection::Back) {
+        return None;
+    }
+    let progress = profile::front_dodge_gate(*critical_success, input)?;
+    clock
+        .lag
+        .resolve_real_deadline(*actor_index, *timestamp_us, progress)
+        .ok()
+}
+
 pub(crate) fn input(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     owner: usize,
     command: usize,
-    input: crate::simulation::PlayerInput,
+    input: PlayerInput,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     let state = ctx.state.actors[owner].character.nanally_mut()?;
@@ -301,7 +323,7 @@ pub(crate) fn input(
     end(&mut ctx.state.actors[owner], ctx.queue)?;
     let state = ctx.state.actors[owner].character.nanally_mut()?;
     state.clock.input_command = Some(command);
-    if input == crate::simulation::PlayerInput::Dash && fresh {
+    if input == PlayerInput::Dash && fresh {
         state.heavy_resume = match kind {
             Some(Kind::Heavy(stage @ 0..=1)) => Some(stage + 1),
             Some(Kind::Heavy(_)) => None,

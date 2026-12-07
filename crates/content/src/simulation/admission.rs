@@ -360,7 +360,7 @@ pub(super) fn admit_ability(
 
     let actor = &state.actors[cmd.actor_idx];
     let recovery_override = if crate::characters::hotori::plunge::is_packet(&cmd.damage_effect_id)
-        || (request.uses_source_timing() && request.plunge_inputs.contains_key(&command_index))
+        || request.plunge_inputs.contains_key(&command_index)
     {
         None
     } else {

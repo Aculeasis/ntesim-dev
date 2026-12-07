@@ -206,6 +206,34 @@ fn lacrimosa_rider_requires_normal_input_and_sleep_in_returns_to_morning_tomato(
 }
 
 #[test]
+fn lacrimosa_rider_stops_accepting_slam_before_spin_recovery() {
+    let press = |delay| {
+        gift_source(
+            "rider",
+            &format!(
+                "active lacrimosa; lacrimosa skill[window=attack]; delay({delay}); lacrimosa attack;"
+            ),
+        )
+    };
+    for (delay, accepted) in [("0.604367", true), ("0.604368", false)] {
+        let result =
+            PreparedSourceScenario::new(&press(delay), Default::default(), &Default::default())
+                .unwrap()
+                .run(42)
+                .unwrap();
+        assert_eq!(result.report.execution_completed, accepted);
+        assert_eq!(
+            result.report.hit_receipts.iter().any(|hit| {
+                hit.damage_effect_id == "GE_boss_13_act01_Dmg02_Steal_BP"
+                    && hit.time_us == 2_053_178
+            }),
+            accepted
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn lacrimosa_technique_configuration_rejects_live_and_unknown_values() {
     for (technique, rotation, message) in [
         ("bogus", "active lacrimosa;", "Unknown Lacrimosa technique"),
@@ -272,7 +300,7 @@ fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_sta
             }
         })
         .collect();
-    assert_eq!(skills, [0, 4_148_457, 16_000_000, 20_148_457]);
+    assert_eq!(skills, [0, 3_819_425, 16_000_000, 19_819_425]);
     assert!(
         result
             .report
@@ -296,7 +324,7 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
             "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;
             repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            10_400_000,
+            10_968_936,
         ),
         (
             "80/80",
@@ -315,7 +343,7 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
             "50/50",
             "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            5_200_000,
+            5_484_468,
         ),
     ] {
         let source = format!(
@@ -512,23 +540,125 @@ fn public_lacrimosa_projectiles_apply_one_nightmare_stack_each() {
 
 #[test]
 fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
-    for (time, attack) in [("1.471369", "Melee5"), ("1.471370", "Melee1")] {
+    for (wait, time, attack) in [
+        ("", 586_500, "Melee5"),
+        ("wait_until(1.471369);", 1_471_369, "Melee5"),
+        ("wait_until(1.471370);", 1_471_370, "Melee1"),
+    ] {
         let source = format!(
             "options duration=25 crit=fixed;
             lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active lacrimosa;
-            lacrimosa skill; wait_until({time}); lacrimosa attack;"
+            lacrimosa skill; {wait} lacrimosa attack;"
         );
         let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .unwrap()
             .run(42)
             .unwrap();
         assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        let normal = result.request.actions.iter().find(|action| {
+            matches!(action, GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == "GA_Lacrimosa_Melee")
+        });
+        assert_eq!(normal.map(GameActionCommand::timestamp_us), Some(time));
         assert!(
             result.report.hit_receipts.iter().any(|hit| {
                 hit.damage_effect_id == format!("GE_Player_Lacrimosa_{attack}_Damage")
             })
         );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn lacrimosa_source_inputs_use_the_normal_chain_and_ordinary_evade_gates() {
+    let result = run_gift(
+        "morning",
+        "active lacrimosa; lacrimosa attack:5, dash, skill;",
+    );
+    let actions = &result.request.actions;
+    assert_eq!(
+        actions[4].timestamp_us() - actions[3].timestamp_us(),
+        1_084_468
+    );
+    assert_eq!(actions[6].timestamp_us(), actions[5].timestamp_us());
+
+    let result = run_gift("morning", "active lacrimosa; lacrimosa attack:4, dash;");
+    let actions = &result.request.actions;
+    assert_eq!(
+        actions[4].timestamp_us() - actions[3].timestamp_us(),
+        800_000
+    );
+}
+
+#[test]
+fn lacrimosa_source_burst_separates_cinematic_release_from_direct_swap() {
+    for (setup, release, swap) in [
+        ("", 3_983_503, 3_983_503),
+        ("lacrimosa special;", 4_218_461, 4_678_198),
+    ] {
+        let source = format!(
+            "options duration=30 crit=fixed;
+            lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=120;
+            mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active lacrimosa;
+            {setup} lacrimosa burst; mint swap;"
+        );
+        let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        let [.., burst, switched] = result.request.actions.as_slice() else {
+            panic!("expected a Burst followed by a switch");
+        };
+        assert_eq!(switched.timestamp_us() - burst.timestamp_us(), swap);
+        assert_eq!(
+            result.report.absolute_elapsed_us - result.report.relative_elapsed_us,
+            release
+        );
+        super::assert_native_replay(&result);
+
+        let mut too_early = result.request.clone();
+        too_early.input_time_contexts.clear();
+        too_early
+            .actions
+            .last_mut()
+            .unwrap()
+            .set_timestamp_us(switched.timestamp_us() - 1);
+        let report =
+            crate::simulation::run_game_scenario_report(&too_early, &Default::default()).unwrap();
+        assert!(report.rejected_action.is_some());
+    }
+}
+
+#[test]
+fn lacrimosa_support_delays_each_followup_once_across_connected_targets() {
+    for (followup, time) in [
+        ("adler swap;", 1_728_210),
+        ("let completed = .time; adler swap;", 1_728_210),
+        ("lacrimosa attack;", 1_660_612),
+    ] {
+        let source = format!(
+            "options duration=5 crit=fixed;
+            adler char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
+            active adler; lacrimosa swap; {followup}"
+        );
+        let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        let support: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.damage_effect_id == "GE_Player_Lacrimosa_QTE1_Damage")
+            .collect();
+        assert_eq!(support.len(), 2);
+        assert!(support.iter().all(|hit| hit.time_us == 930_483));
+        assert_eq!(result.request.actions[1].timestamp_us(), time);
         super::assert_native_replay(&result);
     }
 }

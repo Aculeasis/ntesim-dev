@@ -757,6 +757,9 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
     if ctx.applied_hp_loss == 0 || ctx.actor.hp == 0 {
         return Ok(());
     }
+    if ctx.damage_effect_id == super::riposte::PACKET {
+        return super::riposte::on_hit(ctx);
+    }
     let gain = match ctx.damage_effect_id {
         "GE_Player_Adler_Aim_Damage" => 2,
         "GE_Player_Adler_Melee1_Damage"

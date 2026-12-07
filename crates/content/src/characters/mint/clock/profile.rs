@@ -1,4 +1,6 @@
 //! Consumed selected source coordinates, rounded once to nearest microsecond.
+use super::DodgeKind;
+
 pub(super) type Hit = (&'static str, u64);
 pub(super) const NORMAL: [&[Hit]; 5] = [
     &[
@@ -41,13 +43,10 @@ pub(super) fn recovery(kind: super::Kind) -> u64 {
         super::Kind::Plunge => 333451,
         super::Kind::Riposte => 443505,
         super::Kind::Support => 1366703,
-        super::Kind::Dodge(back) => {
-            if back {
-                998398
-            } else {
-                1004085
-            }
-        }
+        super::Kind::Dodge(DodgeKind::OrdinaryFront) => 333_716,
+        super::Kind::Dodge(DodgeKind::OrdinaryBack) => 382_863,
+        super::Kind::Dodge(DodgeKind::CriticalFront) => 1_004_085,
+        super::Kind::Dodge(DodgeKind::CriticalBack) => 998_398,
     }
 }
 pub(super) fn pause(effect: &str) -> (u64, u32, u64) {

@@ -822,34 +822,25 @@ impl PreparedExecution {
         cooldown_us: u64,
     ) -> Result<bool, String> {
         let old_actor = self.state.active_actor_index;
-        if request.actors[old_actor].character_id == "character:1075"
+        let to_regression_ally = request.actors[old_actor].character_id == "character:1075"
             && self.state.actors[old_actor]
                 .character
                 .iroi()
-                .is_ok_and(|s| s.regressed_allies.contains_key(&target_actor_index))
-        {
-            let in_ivory = self.state.actors[old_actor]
+                .is_ok_and(|s| s.regressed_allies.contains_key(&target_actor_index));
+        let revive_iroi_ally = to_regression_ally
+            && self.state.actors[old_actor]
                 .character
                 .iroi()
                 .is_ok_and(|s| s.dream_active && s.dream_is_ivory && !s.revive_used_in_dream);
-            if in_ivory {
-                crate::characters::iroi::regression::revive_regression(
-                    request,
-                    &mut self.state,
-                    &mut self.queue,
-                    old_actor,
-                    target_actor_index,
-                )?;
-            } else {
-                return self.execute_sheep_support(
-                    request,
-                    command_index,
-                    old_actor,
-                    target_actor_index,
-                );
-            }
+        if to_regression_ally && !revive_iroi_ally {
+            return self.execute_sheep_support(
+                request,
+                command_index,
+                old_actor,
+                target_actor_index,
+            );
         }
-        if self.state.actors[target_actor_index].hp == 0 {
+        if self.state.actors[target_actor_index].hp == 0 && !revive_iroi_ally {
             self.rejected_action = Some(crate::simulation::GameRejectedAction {
                 command_index,
                 time_us: self.state.current_time_us,
@@ -908,6 +899,15 @@ impl PreparedExecution {
                 return Ok(false);
             }
         };
+        if revive_iroi_ally {
+            crate::characters::iroi::regression::revive_regression(
+                request,
+                &mut self.state,
+                &mut self.queue,
+                old_actor,
+                target_actor_index,
+            )?;
+        }
         let reaction = crate::simulation::reactions::validate_on_switch(
             request,
             &self.state,

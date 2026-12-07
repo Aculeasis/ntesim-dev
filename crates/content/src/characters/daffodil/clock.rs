@@ -27,7 +27,7 @@ pub(crate) enum Kind {
     Support,
     Step,
     SupportParry,
-    Dodge(bool),
+    Dodge { back: bool, critical: bool },
     Branch,
 }
 #[derive(Clone, Debug, Default)]
@@ -419,12 +419,12 @@ pub(crate) fn dodge(
     owner: usize,
     command: usize,
     back: bool,
+    critical: bool,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     if super::held::accepted(ctx.request)
         && !back
-        && normal_jump_gate(&ctx.state.actors[owner], now).is_some()
-        && now < ctx.state.actors[owner].locked_until_us
+        && normal_jump_gate(&ctx.state.actors[owner], now).is_some_and(|gate| now >= gate)
     {
         crate::runtime_api::record_hypothesis_id(
             ctx.request,
@@ -457,19 +457,19 @@ pub(crate) fn dodge(
     }
     let actor = &mut ctx.state.actors[owner];
     stop(actor, ctx.queue, now)?;
-    actor.character.daffodil_mut()?.normal_stage = 0;
-    actor.character.daffodil_mut()?.normal_started_us = None;
-    let mut clock = actor
-        .character
-        .daffodil_mut()?
-        .clock
-        .take()
-        .ok_or("Daffodil Dodge clock missing")?;
+    let state = actor.character.daffodil_mut()?;
+    state.normal_stage = 0;
+    state.normal_started_us = None;
+    // Buff_CommonEvade_Property and Buff_ExtremeEvade_Property continue on World time.
+    state.dodge_immune_until_us = now
+        .checked_add(if critical { 800_000 } else { 350_000 })
+        .ok_or("Daffodil dodge immunity deadline overflow")?;
+    let mut clock = state.clock.take().ok_or("Daffodil Dodge clock missing")?;
     clock.active = Some(Action {
         owner,
         command,
         start: now,
-        kind: Kind::Dodge(back),
+        kind: Kind::Dodge { back, critical },
         groups: Default::default(),
         contacts: Default::default(),
         skill_started: false,
@@ -479,7 +479,15 @@ pub(crate) fn dodge(
     Ok(())
 }
 pub(crate) fn dodge_immune(actor: &ActorRuntime, now: u64) -> bool {
-    matches!(&actor.character,crate::characters::RuntimeState::Daffodil(state) if state.clock.as_ref().is_some_and(|c|c.displaced.is_some_and(|(_,end)|now<end)||c.active.as_ref().is_some_and(|a|matches!(a.kind,Kind::Dodge(_)))&&now<actor.locked_until_us))
+    let crate::characters::RuntimeState::Daffodil(state) = &actor.character else {
+        return false;
+    };
+    now < state.dodge_immune_until_us
+        || state
+            .clock
+            .as_ref()
+            .and_then(|clock| clock.displaced)
+            .is_some_and(|(_, end)| now < end)
 }
 pub(crate) fn normal_jump_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
     let crate::characters::RuntimeState::Daffodil(state) = &actor.character else {
@@ -487,8 +495,9 @@ pub(crate) fn normal_jump_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
     };
     let clock = state.clock.as_ref()?;
     let action = clock.active.as_ref()?;
+    // The pending input may already have written its own recovery to the actor.
     if !matches!(action.kind, Kind::Normal(_))
-        || now >= actor.locked_until_us
+        || now >= due(clock, action, profile::recovery(action.kind)).ok()?
         || clock.displaced.is_some_and(|(_, end)| now < end)
     {
         return None;

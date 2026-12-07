@@ -77,6 +77,18 @@ fn source_full_recovery_respects_an_explicit_jump_window() {
 }
 
 #[test]
+fn source_blackbird_swap_uses_the_burst_switch_lock() {
+    let source = source("blackbird burst; mint swap;").replacen(
+        "target hp=",
+        "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
+        1,
+    );
+    let result = run(&source);
+    completed(&result);
+    assert_eq!(result.occurrences[1].started_us, 5_455_433);
+}
+
+#[test]
 fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
     let result = run(
         "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100

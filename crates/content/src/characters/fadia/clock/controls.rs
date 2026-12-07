@@ -20,6 +20,7 @@ pub(crate) fn recovery(
     };
     let progress = match input {
         "jump" => action.jump,
+        "switch_actor" => action.switch_gate?,
         "GA_Fadia_Skill" => action.skill_gate,
         "GA_Fadia_Melee" if req.uses_source_timing() => {
             let lilith_active = state.lilith_until_us.is_some_and(|until| now < until);
@@ -76,6 +77,7 @@ pub(crate) fn committed(
             command,
             start: now,
             recovery,
+            switch_gate: None,
             jump,
             skill_gate,
             skill: false,

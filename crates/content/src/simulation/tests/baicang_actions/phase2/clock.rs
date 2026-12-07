@@ -76,6 +76,73 @@ fn causal_normal_chain_uses_three_fourth_normal_hits_at_the_full_recovery_bounda
 }
 
 #[test]
+fn fourth_normal_jump_keeps_the_delivered_hit_and_its_delayed_pause() {
+    let mut req = scenario();
+    req.actions = [0, 1_000_000, 2_000_000, 3_300_000]
+        .into_iter()
+        .map(normal)
+        .collect();
+    req.actions.extend([jump(3_448_623), normal(3_448_624)]);
+    let report = run(&req);
+    assert_eq!(times(&report, "GE_Player_Cang_Melee4_Damage"), [3_433_698]);
+    assert_eq!(
+        times(&report, "GE_Player_Cang_Melee1_Damage"),
+        [184_377, 3_662_701]
+    );
+    req.actions[4] = jump(3_448_622);
+    let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        early["rejected_action"]["reason"],
+        json!({"kind":"recovery","until_us":3_448_623})
+    );
+}
+
+#[test]
+fn riposte_skill_cancel_keeps_bless_and_drops_the_unreleased_hit() {
+    let mut req = scenario();
+    req.actions.clear();
+    dodge(&mut req);
+    req.actions.extend([normal(500_000), skill(500_001)]);
+    let report = run(&req);
+    assert!(times(&report, "GE_Player_Cang_PerfectEvadeAttack_Damage").is_empty());
+    assert_eq!(times(&report, "GE_Player_Cang_SkillA_Damage"), [716_576]);
+    assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
+    assert_eq!(report["final_actor_states"][0]["hp"], 9409);
+}
+
+#[test]
+fn burst_direct_swap_opens_before_jump_and_keeps_the_activated_domain() {
+    let mut req = scenario();
+    req.actors[0].initial_energy = 120;
+    req.actors[0].energy_capacity = 120;
+    let mut ally = req.actors[0].clone();
+    ally.slot = 1;
+    ally.character_id = "character:1004".into();
+    req.actors.push(ally);
+    for (time, complete) in [(2_866_836, false), (2_866_837, true)] {
+        req.actions = vec![
+            burst(0),
+            GameActionCommand::SwitchActor {
+                timestamp_us: time,
+                target_actor_index: 1,
+                cooldown_us: 0,
+            },
+        ];
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(report["execution_completed"], complete);
+        if complete {
+            assert_eq!(times(&report, "GE_Player_Cang_UltraSkill_Damage").len(), 6);
+            assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
+        } else {
+            assert_eq!(
+                report["rejected_action"]["reason"],
+                json!({"kind":"recovery","until_us":2_866_837})
+            );
+        }
+    }
+}
+
+#[test]
 fn exact_jump_and_residual_pause_retime_an_unreleased_actor_but_preserve_its_later_travel() {
     let mut req = scenario();
     req.actions = vec![heavy(0), jump(482_091), skill(482_092), normal(1_547_860)];

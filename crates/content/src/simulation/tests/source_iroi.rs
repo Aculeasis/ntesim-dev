@@ -136,24 +136,57 @@ fn source_iroi_lucid_dream_stage4_spends_10_moon_and_fires_lucid_shots() {
 #[test]
 fn source_iroi_dash_critical_riposte_and_jump_plunge() {
     let script = source(
-        "iroi dash[critical=true]; wait(0.4); iroi attack;
-        iroi jump; iroi plunge[airtime=500ms,height_bonus%=1/2];
+        "iroi dash[critical=true]; wait(0.4); iroi attack; wait(0);
+        iroi jump; iroi plunge[airtime=500ms,height_bonus%=1/2]; iroi jump;
         wait(2);",
     );
     let result = run(&script);
     completed(&result);
 
     let receipts = &result.report.hit_receipts;
-    assert!(
-        receipts
+    let riposte = receipts
+        .iter()
+        .find(|h| h.damage_effect_id == "GE_Player_Oneiroi_PerfectEvadeAttack_Damage")
+        .unwrap();
+    let plunge = receipts
+        .iter()
+        .find(|h| h.damage_effect_id == "GE_Player_Oneiroi_AirAttack_Damage")
+        .unwrap();
+    let actions = &result.request.actions;
+    let riposte_start = actions[riposte.command_index.unwrap()].timestamp_us();
+    let plunge_start = actions[plunge.command_index.unwrap()].timestamp_us();
+    let last_jump = result
+        .report
+        .trace
+        .iter()
+        .rev()
+        .find(|event| event.event_kind == "jump")
+        .unwrap();
+    assert_eq!(riposte.time_us, riposte_start + 301_596);
+    assert_eq!(plunge.time_us, plunge_start + 617_335);
+    assert_eq!(last_jump.time_us, plunge_start + 633_479);
+}
+
+#[test]
+fn source_iroi_riposte_skill_and_jump_cancel_unissued_impact() {
+    for input in ["skill", "jump"] {
+        let result = run(&source(&format!(
+            "iroi dash[critical=true]; wait(0.4); iroi attack, {input}; wait(2);"
+        )));
+        completed(&result);
+        let inputs = result
+            .request
+            .actions
             .iter()
-            .any(|h| h.damage_effect_id == "GE_Player_Oneiroi_PerfectEvadeAttack_Damage")
-    );
-    assert!(
-        receipts
-            .iter()
-            .any(|h| h.damage_effect_id == "GE_Player_Oneiroi_AirAttack_Damage")
-    );
+            .filter(|command| !matches!(command, GameActionCommand::Wait { .. }))
+            .collect::<Vec<_>>();
+        assert_eq!(inputs[1].timestamp_us(), inputs[2].timestamp_us());
+        assert!(
+            !result.report.hit_receipts.iter().any(|hit| {
+                hit.damage_effect_id == "GE_Player_Oneiroi_PerfectEvadeAttack_Damage"
+            })
+        );
+    }
 }
 
 #[test]

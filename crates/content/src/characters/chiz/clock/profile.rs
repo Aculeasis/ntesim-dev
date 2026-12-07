@@ -20,22 +20,30 @@ pub(super) const PAUSE_RATE_PPM: u32 = 10_000;
 
 pub(super) fn recovery(kind: super::Kind) -> u64 {
     match kind {
-        super::Kind::Burst => 3_754_213,
+        super::Kind::Burst => super::super::CINEMATIC_RELEASE_US,
         super::Kind::BarrenCue => 500_015,
         super::Kind::Barren => 1_912_478,
         super::Kind::Normal(stage) => RECOVERY[stage],
         super::Kind::Plunge => 500_015,
         super::Kind::Riposte => 1_026_147,
         super::Kind::Support => 1_736_720,
-        super::Kind::Dodge(back) => {
-            if back {
-                1_012_579
-            } else {
-                998_284
-            }
-        }
+        super::Kind::Dodge { back, critical } => match (back, critical) {
+            (false, false) => 382_780,
+            (true, false) => 384_039,
+            (false, true) => 998_284,
+            (true, true) => 1_012_579,
+        },
     }
 }
+
+pub(super) fn switch_lock(kind: super::Kind) -> Option<u64> {
+    match kind {
+        super::Kind::Support => Some(1_650_798),
+        super::Kind::Burst => Some(4_250_000),
+        _ => None,
+    }
+}
+
 pub(super) fn gate(kind: super::Kind, input: &str) -> Option<u64> {
     match (kind, input) {
         (super::Kind::Normal(stage), "GA_Chiichan073_Melee") => {
@@ -45,10 +53,21 @@ pub(super) fn gate(kind: super::Kind, input: &str) -> Option<u64> {
         (super::Kind::Normal(stage), "jump") => {
             Some([333_817, 248_872, 669_966, 847_815, 842_563][stage])
         }
-        (super::Kind::Riposte, "jump" | "GA_Chiichan073_Skill") => Some(0),
-        (super::Kind::Dodge(back), "jump") => Some(if back { 0 } else { 82_544 }),
-        (super::Kind::Dodge(back), "GA_Chiichan073_Skill") => {
-            Some(if back { 350_074 } else { 333_716 })
+        // The zero-position notifies for Riposte and Critical Back Dodge have
+        // a positive 100 µs trigger offset.
+        (super::Kind::Riposte, "jump" | "GA_Chiichan073_Skill") => Some(100),
+        (super::Kind::Dodge { back, critical }, "jump") => Some(match (back, critical) {
+            (false, _) => 82_544,
+            (true, false) => 164_091,
+            (true, true) => 100,
+        }),
+        (super::Kind::Dodge { back, critical }, "GA_Chiichan073_Skill") => {
+            Some(match (back, critical) {
+                (false, false) => 0,
+                (true, false) => 164_091,
+                (false, true) => 333_716,
+                (true, true) => 350_074,
+            })
         }
         (_, "jump" | "GA_Chiichan073_Skill") => Some(recovery(kind)),
         _ => None,

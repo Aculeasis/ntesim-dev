@@ -192,14 +192,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .time_us
         .checked_add(variant.recovery())
         .ok_or("Zankou Skill recovery overflow")?;
-    ctx.actor.switch_action_locked_until_us = ctx
-        .time_us
-        .checked_add(match variant {
-            Variant::Entry(_) => 0,
-            Variant::Return(false) => 2_250_017,
-            Variant::Return(true) => 2_249_976,
-        })
-        .ok_or("Zankou Skill switch overflow")?;
     let state = ctx.actor.character.zankou_mut()?;
     state.pending_skill = Some(ActiveSkill {
         command: ctx.command_index,
@@ -364,7 +356,9 @@ pub(crate) fn stop(
     now: u64,
 ) -> Result<(), String> {
     super::clock::stop(actor, queue, buffs, now)?;
-    actor.character.zankou_mut()?.pending_skill = None;
+    let state = actor.character.zankou_mut()?;
+    state.pending_skill = None;
+    state.riposte_ready = false;
     Ok(())
 }
 pub(crate) fn field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
@@ -392,7 +386,6 @@ pub(crate) fn field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<
     state.normal_started_us = None;
     state.bloodfeast_ready = false;
     state.airborne = false;
-    state.riposte_ready = false;
     state.hunt_until_us = 0;
     Ok(())
 }

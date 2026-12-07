@@ -205,8 +205,12 @@ fn blackbird_critical_dodge_pays_stamina_and_selects_exactly_one_native_riposte(
 fn blackbird_ordinary_or_failed_dodge_and_intervening_actions_never_create_a_free_counter() {
     let mut req = request(1);
     stamina(&mut req, 100);
-    req.actions = vec![dash(0, false), normal(1_004_760)];
+    req.actions = vec![dash(0, false), normal(333_715)];
+    let rejected = run(&req);
+    assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 333_716);
+    req.actions[1] = normal(333_716);
     let report = run(&req);
+    assert_eq!(report["execution_completed"], true);
     assert!(
         report["hit_receipts"]
             .as_array()

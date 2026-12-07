@@ -4,6 +4,7 @@ use super::*;
 pub(crate) enum Family {
     Jump,
     Skill,
+    Burst,
     Movement,
     Normal,
 }
@@ -29,7 +30,11 @@ pub(crate) fn gate(
         action.recovery
     };
     let end = deadline(clock, action, end_progress)?;
-    if now >= end {
+    // Both montages open Jump and AnySkill on the same notify. Let the input
+    // use that exact boundary while the source action is still current.
+    let jump_opens_at_end =
+        matches!(family, Family::Jump) && matches!(action.kind, Kind::Support | Kind::Plunge);
+    if now > end || (now == end && !jump_opens_at_end) {
         return Ok(None);
     }
     let gate = match family {
@@ -43,16 +48,22 @@ pub(crate) fn gate(
         },
         Family::Jump => jump_progress(action.kind, action.recovery)?,
         Family::Skill => match action.kind {
-            Kind::Dodge(back) => {
-                if back {
-                    590_149
-                } else {
-                    333_716
-                }
-            }
+            Kind::Dodge {
+                back: true,
+                critical: false,
+            } => 0,
+            Kind::Dodge {
+                back: true,
+                critical: true,
+            } => 590_149,
+            Kind::Dodge {
+                back: false,
+                critical: true,
+            } => 333_716,
             Kind::Riposte => 100,
             _ => action.recovery,
         },
+        Family::Burst => action.recovery,
         Family::Movement => match action.kind {
             Kind::Normal(stage, _) => *[473_455, 1_148_914, 587_265, 1_227_315, 1_238_200]
                 .get(stage)
@@ -77,13 +88,17 @@ pub(crate) fn gate(
             Kind::Support => 1_291_110,
             Kind::Plunge => 825_108,
             Kind::Riposte => 366_207,
-            Kind::Dodge(back) => {
-                if back {
+            Kind::Dodge {
+                back: true,
+                critical,
+            } => {
+                if critical {
                     599_939
                 } else {
-                    action.recovery
+                    527_669
                 }
             }
+            Kind::Dodge { back: false, .. } => action.recovery,
         },
     };
     Ok(Some(deadline(clock, action, gate.min(end_progress))?))
@@ -121,13 +136,12 @@ fn jump_progress(kind: Kind, recovery: u64) -> Result<u64, String> {
         }
         Kind::AppearNormal => 263_727,
         Kind::Support => super::super::support::RECOVERY,
-        Kind::Dodge(back) => {
-            if back {
-                100
-            } else {
-                82_544
-            }
-        }
+        Kind::Dodge { back, critical } => match (back, critical) {
+            (false, false) => 100_091,
+            (true, false) => 164_091,
+            (false, true) => 82_544,
+            (true, true) => 100,
+        },
         Kind::Riposte => 100,
         Kind::Plunge => recovery,
         Kind::Skill => 1_324_696,

@@ -91,8 +91,8 @@ fn hotori_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
     }
 
     // Skill (GA_Jin_Skill / GE_Player_Jin_Skill1_Damage)
-    // Delivers 7 hits in the recorded binding order: Skill3, Skill1, Skill3,
-    // Skill1, Skill1, Skill1, Skill2.
+    // Delivers 7 hits in montage order: Skill3, Skill1, Skill1, Skill3,
+    // Skill1, Skill1, Skill2.
     // Coeffs:
     //   Skill1: Lv1 = 0.400, Lv8 = 0.686, Lv9 = 0.740
     //   Skill3: Lv1 = 0.400, Lv8 = 0.686, Lv9 = 0.740
@@ -141,8 +141,8 @@ fn hotori_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         );
         for (index, effect) in [
             "GE_Player_Jin_Skill1_Damage",
-            "GE_Player_Jin_Skill3_Damage",
             "GE_Player_Jin_Skill1_Damage",
+            "GE_Player_Jin_Skill3_Damage",
             "GE_Player_Jin_Skill1_Damage",
             "GE_Player_Jin_Skill1_Damage",
         ]

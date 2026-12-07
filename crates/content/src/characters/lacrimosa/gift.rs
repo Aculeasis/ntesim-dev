@@ -24,6 +24,7 @@ const ACTIVATE_US: u64 = 250_000;
 const COOLDOWN_MARKER_US: u64 = 230_524;
 const EXIT_US: u64 = 1_066_667;
 const RIDER_INPUT_US: u64 = ACTIVATE_US + 248_921;
+const RIDER_INPUT_END_US: u64 = ACTIVATE_US + 853_289;
 const RIDER_SPIN_END_US: u64 = ACTIVATE_US + 1_050_000;
 const RIDER_SLAM_CONTACT_US: u64 = 753_178;
 const RIDER_SLAM_RECOVERY_US: u64 = 1_666_667 + EXIT_US;
@@ -126,7 +127,14 @@ pub(crate) struct State {
 #[derive(Clone, Debug)]
 struct RiderSpin {
     input_at: u64,
+    input_until: u64,
     end_at: u64,
+}
+
+impl RiderSpin {
+    fn accepts_press(&self, now: u64) -> bool {
+        (self.input_at..self.input_until).contains(&now)
+    }
 }
 
 impl State {
@@ -136,6 +144,7 @@ impl State {
         }
         if let Some(spin) = &mut self.rider {
             future(&mut spin.input_at, from, delta)?;
+            future(&mut spin.input_until, from, delta)?;
             future(&mut spin.end_at, from, delta)?;
         }
         Ok(())
@@ -202,7 +211,7 @@ pub(crate) fn select_command(actor: &ActorRuntime, command: &mut GameActionComma
         );
     } else if ability_id == NORMAL
         && let Some(spin) = &state.gift.rider
-        && (spin.input_at..spin.end_at).contains(&now)
+        && spin.accepts_press(now)
     {
         let remaining = spin.end_at - now;
         set_command(
@@ -232,7 +241,7 @@ pub(crate) fn validate_packet(
             .gift
             .rider
             .as_ref()
-            .is_some_and(|spin| (spin.input_at..spin.end_at).contains(&now))
+            .is_some_and(|spin| spin.accepts_press(now))
     {
         return Err("Headless Rider's slam requires an input during its spin.".into());
     }
@@ -261,7 +270,7 @@ pub(crate) fn recovery_override(
         SKILL => gift
             .rider
             .as_ref()
-            .filter(|spin| (spin.input_at..spin.end_at).contains(&now))
+            .filter(|spin| spin.accepts_press(now))
             .map(|spin| (spin.input_at, MODEL)),
         _ => None,
     }
@@ -305,6 +314,7 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     if profile.packet == RIDER {
         gift.rider = Some(RiderSpin {
             input_at: at(RIDER_INPUT_US)?,
+            input_until: at(RIDER_INPUT_END_US)?,
             end_at: at(RIDER_SPIN_END_US)?,
         });
     }

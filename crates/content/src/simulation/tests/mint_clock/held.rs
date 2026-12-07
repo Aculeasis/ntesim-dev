@@ -230,7 +230,7 @@ fn mint_held_interruption_and_death_release_recovery_gate_and_never_revive_packe
 }
 
 #[test]
-fn mint_held_field_exit_cancels_train_and_releases_only_its_stamina_gate() {
+fn mint_held_field_exit_waits_for_completion_independently_of_the_skill_gate() {
     let mut req = held(100, 20);
     let mut ally = crate::dsl::compiler::compile_scenario(
         "options duration=10; zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -248,9 +248,17 @@ fn mint_held_field_exit_cancels_train_and_releases_only_its_stamina_gate() {
         target_actor_index: 1,
         cooldown_us: 0,
     });
+    let failed = run_game_scenario(&req, &Default::default()).unwrap();
+    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 6_591_672);
+    assert_eq!(times(&failed, "GE_Player_Mint_Evade5_Damage").len(), 3);
+    req.actions[1] = GameActionCommand::SwitchActor {
+        timestamp_us: 6_591_672,
+        target_actor_index: 1,
+        cooldown_us: 0,
+    };
     let report = run(&req);
-    assert_eq!(times(&report, "GE_Player_Mint_Evade5_Damage").len(), 3);
-    assert_eq!(report["combat_stamina"]["total_spent"], json!("6/1"));
+    assert_eq!(times(&report, "GE_Player_Mint_Evade5_Damage").len(), 30);
+    assert_eq!(report["combat_stamina"]["total_spent"], json!("60/1"));
     assert_eq!(report["combat_stamina"]["current"], json!("200/1"));
     assert!(
         report["combat_stamina"]
@@ -263,7 +271,7 @@ fn mint_held_field_exit_cancels_train_and_releases_only_its_stamina_gate() {
             .unwrap()
             .iter()
             .filter(|h| h["actor_index"] == 0)
-            .all(|h| h["time_us"].as_u64().unwrap() < 2383779)
+            .all(|h| h["time_us"].as_u64().unwrap() < 6_591_672)
     );
 }
 
