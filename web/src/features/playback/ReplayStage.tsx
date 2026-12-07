@@ -144,14 +144,10 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
       </div>
       <p className="replay-caption" aria-live="polite">
         {s.last
-          ? `${(s.last.time / 1e6).toFixed(3)}s · ${s.last.actor} · ${s.last.action}`
+          ? `${(p.displayTime(s.last.time) / 1e6).toFixed(3)}s · ${s.last.actor} · ${s.last.action}`
           : 'Initial state'}
       </p>
       <RotationLanes playback={p} />
-      <p className="chart-note">
-        Absolute time · shaded intervals pause relative time · A: normal attack / S: skill / B:
-        ultimate
-      </p>
     </div>
   );
 }

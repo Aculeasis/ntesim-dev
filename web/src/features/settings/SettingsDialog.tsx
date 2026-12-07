@@ -1,9 +1,16 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { OptionValue } from '../../domain/contracts/display';
 import type { CompiledOptions } from '../../domain/contracts/script';
 import { Dialog } from '../../components/ui/Dialog';
 import { errorMessage } from '../../components/ui/format';
 import { optionInput } from './option-input';
+
+const delayHelp = (
+  <>
+    Use <code>delay()</code> for a single late press or <code>wait()</code> for an idle interval
+    after the action completes. Leave the field empty to remove this option.
+  </>
+);
 const fields = [
   ['iteration', 'Iterations'],
   ['seed', 'Seed'],
@@ -13,6 +20,12 @@ const fields = [
   ['swap_delay', 'Swap delay (ms)'],
   ['stop', 'Stop policy'],
 ];
+const help: Record<string, ReactNode> = {
+  duration: 'Duration is optional in Victory mode.',
+  input_delay: <>Applies to presses other than switches, after the first press. {delayHelp}</>,
+  swap_delay: <>Applies to explicit and implicit switches, after the first press. {delayHelp}</>,
+  stop: 'Victory mode uses the actual fight length.',
+};
 const choices: Record<string, [string, string][]> = {
   rotation_timing: [
     ['normal', 'Normal'],
@@ -45,8 +58,8 @@ export function SettingsDialog({
     seed: String(options.seed),
     duration: options.duration_specified ? String(options.relative_duration_us / 1e6) : '',
     rotation_timing: options.rotation_timing ?? 'normal',
-    input_delay: formatDelay(options.input_delay_us),
-    swap_delay: formatDelay(options.swap_delay_us),
+    input_delay: options.input_delay_specified ? formatDelay(options.input_delay_us) : '',
+    swap_delay: options.swap_delay_specified ? formatDelay(options.swap_delay_us) : '',
     stop: options.stop,
   });
   const [error, setError] = useState('');
@@ -63,50 +76,64 @@ export function SettingsDialog({
   };
   return (
     <Dialog id="settings-dialog" title="Settings" onClose={onClose}>
-      <div className="settings-grid">
-        {fields.map(([k, label]) => (
-          <label key={k}>
-            {label}
-            {choices[k] ? (
-              <select
-                id={'setting-' + k}
-                value={values[k]}
-                onChange={(e) => setValues({ ...values, [k]: e.target.value })}
-              >
-                {choices[k].map(([v, label]) => (
-                  <option key={v} value={v}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                type="number"
-                id={'setting-' + k}
-                aria-describedby={
-                  k === 'input_delay' || k === 'swap_delay' ? 'input-delay-help' : undefined
-                }
-                min={k === 'iteration' ? 1 : 0}
-                step={k === 'iteration' || k === 'seed' ? 1 : 'any'}
-                value={values[k]}
-                onChange={(e) => setValues({ ...values, [k]: e.target.value })}
-              />
-            )}
-          </label>
-        ))}
-      </div>
-      <p className="chart-note" id="input-delay-help">
-        Swap delay applies to explicit and implicit switches. Input delay applies to other presses.
-        Both apply after the first press. Use <code>delay()</code> for a single late press or{' '}
-        <code>wait()</code> for an idle interval after the action completes.
-      </p>
-      <p className="chart-note">Victory mode uses the actual fight length. Duration is optional.</p>
-      <p id="settings-error" role="alert">
-        {error}
-      </p>
-      <button id="apply-settings" className="run-button" onClick={apply}>
-        Apply to config
-      </button>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void apply();
+        }}
+      >
+        <div className="settings-grid">
+          {fields.map(([k, label]) => {
+            const id = 'setting-' + k;
+            const helpId = help[k] ? id + '-help' : undefined;
+            return (
+              <div className="settings-field" key={k}>
+                <label htmlFor={id} aria-describedby={helpId} tabIndex={helpId ? 0 : undefined}>
+                  {label}
+                  {helpId && (
+                    <span className="settings-help-icon" aria-hidden="true">
+                      ?
+                    </span>
+                  )}
+                </label>
+                {choices[k] ? (
+                  <select
+                    id={id}
+                    value={values[k]}
+                    onChange={(e) => setValues({ ...values, [k]: e.target.value })}
+                  >
+                    {choices[k].map(([v, label]) => (
+                      <option key={v} value={v}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="number"
+                    id={id}
+                    min={k === 'iteration' ? 1 : 0}
+                    step={k === 'iteration' || k === 'seed' ? 1 : 'any'}
+                    value={values[k]}
+                    onChange={(e) => setValues({ ...values, [k]: e.target.value })}
+                  />
+                )}
+                {helpId && (
+                  <div className="settings-tooltip" id={helpId} role="tooltip">
+                    {help[k]}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <p id="settings-error" role="alert">
+          {error}
+        </p>
+        <button id="apply-settings" className="run-button" type="submit">
+          Apply to config
+        </button>
+      </form>
     </Dialog>
   );
 }

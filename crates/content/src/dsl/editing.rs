@@ -40,7 +40,7 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     if is_named_policy(name) {
         return Ok(Value::String(text.into()));
     }
-    if name == "duration" && text.trim().is_empty() {
+    if matches!(name, "duration" | "input_delay" | "swap_delay") && text.trim().is_empty() {
         return Ok(Value::Null);
     }
     let number = input_decimal(text)?;
@@ -97,14 +97,13 @@ pub fn edit_options(
         let is_delay = matches!(name.as_str(), "input_delay" | "swap_delay");
         let rewrite_authored = authored.is_some_and(|option| {
             if is_delay {
-                value.as_u64() == Some(0)
-                    || matches!(
-                        option.value.kind,
-                        ExpressionKind::Number {
-                            unit: Some(TimeUnit::Microseconds),
-                            ..
-                        }
-                    )
+                matches!(
+                    option.value.kind,
+                    ExpressionKind::Number {
+                        unit: Some(TimeUnit::Microseconds),
+                        ..
+                    }
+                )
             } else {
                 name == "rotation_timing" && value.as_str() == Some("normal")
             }
@@ -112,23 +111,21 @@ pub fn edit_options(
         if !rewrite_authored && same_value(before_values.get(name), value) {
             continue;
         }
-        let replacement = if is_delay {
+        let replacement = if value.is_null() && (is_delay || name == "duration") {
+            None
+        } else if is_delay {
             let micros = value
                 .as_u64()
                 .ok_or_else(|| fail(format!("{name} requires a nonnegative microsecond count.")))?;
-            (micros > 0).then(|| {
-                let milliseconds = format!("{}.{:03}", micros / 1_000, micros % 1_000);
-                format!(
-                    "{}ms",
-                    milliseconds.trim_end_matches('0').trim_end_matches('.')
-                )
-            })
+            let milliseconds = format!("{}.{:03}", micros / 1_000, micros % 1_000);
+            Some(format!(
+                "{}ms",
+                milliseconds.trim_end_matches('0').trim_end_matches('.')
+            ))
         } else if name == "rotation_timing" {
             let policy = value.as_str().unwrap_or_default();
             let timing = RotationTiming::from_name(policy).map_err(fail)?;
             (!timing.is_normal()).then(|| policy.into())
-        } else if value.is_null() && name == "duration" {
-            None
         } else if let Some(number) = value.as_number() {
             Some(canonical_decimal(&number.to_string()).map_err(fail)?)
         } else if let Some(text) = value.as_str() {
@@ -191,8 +188,8 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
     json!({
         "iteration": options.trials,
         "duration": options.duration_specified.then_some(options.relative_duration_us as f64 / 1e6),
-        "input_delay": options.input_delay_us,
-        "swap_delay": options.swap_delay_us,
+        "input_delay": options.input_delay_specified.then_some(options.input_delay_us),
+        "swap_delay": options.swap_delay_specified.then_some(options.swap_delay_us),
         "rotation_timing": options.rotation_timing,
         "seed": options.seed,
         "crit": options.crit,

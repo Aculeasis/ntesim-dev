@@ -156,6 +156,19 @@ assert.equal(fanoutEvent.action, 'Mint ordinary hit');
 assert.ok(fanoutEvent.detail.includes('base 3/2'));
 assert.ok(fanoutEvent.detail.includes(english.character('character:1075')));
 assert.ok(fanoutEvent.detail.includes(english.character('character:1019')));
+const formPause = english.event(
+  {
+    time_us: 134_803_000,
+    phase: 'Input',
+    event_kind: 'blackbird_form_pause',
+    active_actor: 0,
+    to_actor: 1,
+    data: { duration_us: 21_488_000 },
+  },
+  [{ slot: 1, character_id: 'blackbird' }],
+);
+assert.match(formPause.detail, /^Blackbird's form timer pauses while off field\./);
+assert.match(formPause.detail, /Remaining form time: 21\.488s\./);
 console.log(
   'Localization: all 26 released identities, typed Rust action titles and fallback behavior match the native catalog',
 );

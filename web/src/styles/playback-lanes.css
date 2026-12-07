@@ -95,8 +95,22 @@
   transform: translateX(-50%);
 }
 
-#combat-timeline {
-  max-height: 620px;
-  overflow: auto;
-  scrollbar-color: #685574 #29232d;
+.rotation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+
+.rotation-legend label {
+  gap: 5px;
+}
+
+.rotation-legend input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent);
 }

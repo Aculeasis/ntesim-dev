@@ -26,8 +26,6 @@ try {
   const defaults = engine.compileSource(source).options;
   assert.equal(defaults.input_delay_us, 0);
   assert.equal(defaults.swap_delay_us, 0);
-  const zeroSwapDelay = await optionInput('swap_delay', '0');
-  assert.equal(engine.editOptions(source, { swap_delay: zeroSwapDelay }), source);
   const changes = {
     input_delay: await optionInput('input_delay', '20.125'),
     swap_delay: await optionInput('swap_delay', '60.375'),
@@ -55,20 +53,47 @@ try {
   const delayedOptions = engine.compileSource(delayed).options;
   assert.equal(delayedOptions.input_delay_us, 20_125);
   assert.equal(delayedOptions.swap_delay_us, 60_375);
-  for (const [options, value] of [
-    [defaults, '0'],
-    [delayedOptions, '60.375'],
+  const zeroes = engine.editOptions(source, {
+    input_delay: await optionInput('input_delay', '0'),
+    swap_delay: await optionInput('swap_delay', '0'),
+  });
+  assert.equal(zeroes, source.replace('duration=3;', 'duration=3 input_delay=0ms swap_delay=0ms;'));
+  for (const [options, input, swap] of [
+    [defaults, '', ''],
+    [delayedOptions, '20.125', '60.375'],
+    [engine.compileSource(zeroes).options, '0', '0'],
   ]) {
     const markup = renderToStaticMarkup(
       createElement(SettingsDialog, { options, onApply() {}, onClose() {} }),
     );
-    assert.match(markup, /Swap delay \(ms\)<input[^>]*id="setting-swap_delay"/);
     assert.doesNotMatch(markup, /Starting party Fons|setting-start_fons/);
-    assert.equal(markup.match(/id="setting-swap_delay"[^>]*value="([^"]*)"/)?.[1], value);
+    assert.doesNotMatch(markup, /chart-note/);
+    for (const name of ['duration', 'input_delay', 'swap_delay', 'stop']) {
+      assert.match(
+        markup,
+        new RegExp(
+          `for="setting-${name}" aria-describedby="setting-${name}-help" tabindex="0">[^<]+<span class="settings-help-icon" aria-hidden="true">\\?</span>`,
+        ),
+      );
+      assert.match(markup, new RegExp(`id="setting-${name}-help" role="tooltip"`));
+    }
+    assert.equal(markup.match(/id="setting-input_delay"[^>]*value="([^"]*)"/)?.[1], input);
+    assert.equal(markup.match(/id="setting-swap_delay"[^>]*value="([^"]*)"/)?.[1], swap);
   }
   assert.equal(
-    engine.editOptions(delayed, { swap_delay: zeroSwapDelay }),
+    engine.editOptions(delayed, { swap_delay: await optionInput('swap_delay', '') }),
     delayed.replace('swap_delay=60.375ms', ''),
+  );
+  assert.equal(
+    engine.editOptions(delayed, { input_delay: await optionInput('input_delay', '') }),
+    delayed.replace('input_delay=20.125ms', ''),
+  );
+  assert.equal(
+    engine.editOptions(delayed, {
+      input_delay: await optionInput('input_delay', ''),
+      swap_delay: await optionInput('swap_delay', ''),
+    }),
+    delayed.replace('input_delay=20.125ms swap_delay=60.375ms', ' '),
   );
   await assert.rejects(optionInput('swap_delay', '-1'));
   await assert.rejects(optionInput('swap_delay', '0.0001'));

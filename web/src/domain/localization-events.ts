@@ -120,7 +120,7 @@ function pushPayloadSummary(
   if (data.count !== undefined) parts.push(`count ${data.count}`);
   if (data.consumed !== undefined) parts.push(`consumed ${data.consumed}`);
   if (data.remaining !== undefined) parts.push(`remaining ${data.remaining}`);
-  if (data.duration_us !== undefined) parts.push(`${formatSeconds(data.duration_us)}s`);
+  if (data.duration_us !== undefined) parts.push(`duration ${formatSeconds(data.duration_us)}s`);
   if (data.delay_us !== undefined) parts.push(`delay ${formatSeconds(data.delay_us)}s`);
   if (data.gross !== undefined || data.applied !== undefined) {
     const gross = data.gross ?? 0;
@@ -218,6 +218,8 @@ export function formatTraceEvent(
       actor: ctx.actor(ev.from_actor ?? ev.active_actor, states),
       reason: data?.reason ?? 'already_active',
     });
+  } else if (ev.event_kind === 'blackbird_form_pause' && data?.duration_us !== undefined) {
+    detail = `${actor}'s form timer pauses while off field. Remaining form time: ${formatSeconds(data.duration_us)}s.`;
   } else if (
     ev.event_kind === 'sakiri_atk_buff' &&
     data?.atk_add &&

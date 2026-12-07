@@ -99,14 +99,26 @@ export function SamplePage({
               ))}
             </select>
           </label>
-          <button id="load-sample" disabled={running || busy} onClick={load}>
-            Load sample
-          </button>
+          <div className="sample-actions">
+            <button type="button" id="load-sample" disabled={running || busy} onClick={load}>
+              Load sample
+            </button>
+            <button
+              type="button"
+              aria-label="Relative combat time"
+              aria-pressed={playback.timeBasis === 'relative'}
+              onClick={() =>
+                playback.setTimeBasis(playback.timeBasis === 'absolute' ? 'relative' : 'absolute')
+              }
+            >
+              {playback.timeLabel} time
+            </button>
+          </div>
         </div>
         {error && <p role="alert">{error}</p>}
         <ReplayStage playback={playback} />
       </section>
-      <EventLog playback={playback} />
+      <EventLog key={report.seed} playback={playback} />
       <SourceView execution={execution} event={playback.state.last} />
       <StatePanel playback={playback} />
       <ReportTools

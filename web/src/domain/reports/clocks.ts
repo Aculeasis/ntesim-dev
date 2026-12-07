@@ -50,8 +50,7 @@ class IntervalIndex {
   }
 }
 
-/** Presentation indexes native pause records; it never identifies abilities or
- * infers a pause from an actor name. Playback geometry stays absolute. */
+/** Index native pause records for replay and report time projections. */
 export class ClockIndex {
   private readonly world: IntervalIndex;
   private readonly cinematic: IntervalIndex;

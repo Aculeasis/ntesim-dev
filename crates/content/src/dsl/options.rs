@@ -58,6 +58,10 @@ pub struct CompiledOptions {
     pub relative_duration_us: u64,
     pub input_delay_us: u64,
     pub swap_delay_us: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub input_delay_specified: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub swap_delay_specified: bool,
     #[serde(default, skip_serializing_if = "RotationTiming::is_normal")]
     pub rotation_timing: RotationTiming,
     pub seed: u64,
@@ -84,6 +88,8 @@ pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnosti
         relative_duration_us: 0,
         input_delay_us: 0,
         swap_delay_us: 0,
+        input_delay_specified: false,
+        swap_delay_specified: false,
         rotation_timing: RotationTiming::Normal,
         seed: 42,
         crit: CriticalPolicy::Random,
@@ -241,8 +247,14 @@ fn apply_option(
             compiled.relative_duration_us = integer;
             compiled.duration_specified = true;
         }
-        "input_delay" => compiled.input_delay_us = integer,
-        "swap_delay" => compiled.swap_delay_us = integer,
+        "input_delay" => {
+            compiled.input_delay_us = integer;
+            compiled.input_delay_specified = true;
+        }
+        "swap_delay" => {
+            compiled.swap_delay_us = integer;
+            compiled.swap_delay_specified = true;
+        }
         "seed" => compiled.seed = integer,
         "workers" if integer <= 128 => compiled.workers = Some(integer as u8),
         "workers" => return Err(fail("workers must be between 0 and 128.".into())),

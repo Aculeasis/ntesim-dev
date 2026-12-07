@@ -4,11 +4,13 @@ import { createPortal } from 'react-dom';
 export function EventTooltip({
   id,
   anchor,
+  timestamp,
   detail,
   onClose,
 }: {
   id: string;
   anchor: HTMLElement;
+  timestamp: string;
   detail: string;
   onClose: () => void;
 }) {
@@ -25,7 +27,7 @@ export function EventTooltip({
         Math.min(above >= 8 ? above : host.bottom + 8, innerHeight - box.height - 8),
       ),
     });
-  }, [anchor, detail]);
+  }, [anchor, timestamp, detail]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -41,6 +43,7 @@ export function EventTooltip({
   }, [onClose]);
   return createPortal(
     <div ref={popup} id={id} className="event-detail" role="tooltip" style={position}>
+      <strong>{timestamp}</strong>
       {detail}
     </div>,
     document.body,

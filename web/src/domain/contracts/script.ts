@@ -82,6 +82,8 @@ export interface CompiledOptions {
   relative_duration_us: number;
   input_delay_us: number;
   swap_delay_us: number;
+  input_delay_specified?: true;
+  swap_delay_specified?: true;
   rotation_timing?: 'normal' | 'full_recovery';
   duration_specified: boolean;
   seed: number;

@@ -16,11 +16,8 @@ import { DamagePanels } from '../src/features/results/DamagePanels';
 import type { TrialResult } from '../src/domain/contracts/trials';
 import { Artwork } from '../src/components/ui/Artwork';
 import { ExactReport } from '../src/features/results/ExactReport';
-import { StatePanel } from '../src/features/playback/StatePanel';
-import { SourceView } from '../src/features/playback/SourceView';
 import { createReplay } from '../src/domain/replay/model';
 import type { ReportBundle } from '../src/domain/contracts/source-report';
-import type { Playback } from '../src/features/playback/usePlayback';
 import { sameObservation } from '../src/domain/reports/identity';
 import { highlightTokens } from '../src/features/editor/highlight';
 import { textareaRange } from '../src/features/editor/CodeEditor';
@@ -34,6 +31,7 @@ import {
   normalizeSource,
 } from '../src/infrastructure/storage/config';
 import { checkStudioReportRoundtrip } from './report-import-cases.mjs';
+import { checkReplayPanels } from './render-helpers';
 const compiled = engine.compileSource(getPresetSource('s5')).compiled!;
 const inspection = engine.inspectScript(getPresetSource('s5')).party!;
 const reportSource =
@@ -55,23 +53,7 @@ for (const text of ['Exact JSON', 'Exact CSV', 'overkill', 'On'])
 assert.doesNotMatch(exactReport, /SHA256|raw receipts/);
 assert.ok(bundle.report_json.includes(bundle.report.input_sha256));
 const model = createReplay(execution.request, execution.report);
-const playback: Playback = {
-  model,
-  state: model.stateAt(model.horizon),
-  playing: false,
-  speed: 1,
-  setSpeed: () => {},
-  seek: () => {},
-  step: () => {},
-  toggle: () => {},
-};
-assert.match(renderToStaticMarkup(<StatePanel playback={playback} />), /Recorded actor states/);
-assert.match(
-  renderToStaticMarkup(
-    <SourceView execution={execution} event={model.events.find((e) => !!e.admitted)!} />,
-  ),
-  /Select source range/,
-);
+checkReplayPanels(model, execution);
 const independent = structuredClone(inspection);
 independent.actors[0].talent_levels = [1, 2, 3];
 assert.match(renderToStaticMarkup(<TeamCards party={independent} />), /Skills 1 \/ 2 \/ 3/);

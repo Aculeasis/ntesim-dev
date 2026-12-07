@@ -8,7 +8,9 @@ fn numeric_form_inputs_preserve_exact_integer_and_microsecond_boundaries() {
         ("duration", ".5", json!(0.5)),
         ("input_delay", "20.125", json!(20_125)),
         ("input_delay", "0", json!(0)),
+        ("input_delay", "", json!(null)),
         ("swap_delay", "60.375", json!(60_375)),
+        ("swap_delay", " ", json!(null)),
         ("iteration", "1e3", json!(1000)),
         ("seed", "9007199254740991", json!(9_007_199_254_740_991u64)),
     ] {
@@ -56,9 +58,10 @@ fn edited_microsecond_options_stay_decimal_source_literals() {
 }
 
 #[test]
-fn settings_delays_are_exact_and_zero_removes_only_the_requested_delay() {
+fn settings_delays_are_exact_and_clear_removes_only_the_requested_delay() {
     let source = include_str!("../../../../presets/studio/s1.nte");
-    let defaults = serde_json::from_value(json!({"input_delay": 0, "swap_delay": 0})).unwrap();
+    let defaults =
+        serde_json::from_value(json!({"input_delay": null, "swap_delay": null})).unwrap();
     assert_eq!(edit_options(source, &defaults).unwrap(), source);
     let set = serde_json::from_value(json!({"input_delay": 20_125, "swap_delay": 60_375})).unwrap();
     let edited = edit_options(source, &set).unwrap();
@@ -77,9 +80,12 @@ fn settings_delays_are_exact_and_zero_removes_only_the_requested_delay() {
         .replace("60.375ms", "60375us");
     assert_eq!(edit_options(&old_units, &set).unwrap(), edited);
     for (name, literal) in [("input_delay", "20.125ms"), ("swap_delay", "60.375ms")] {
-        let clear = serde_json::from_value(json!({(name): 0})).unwrap();
+        let clear = serde_json::from_value(json!({(name): null})).unwrap();
+        let zero = serde_json::from_value(json!({(name): 0})).unwrap();
+        let zeroed = edited.replace(literal, "0ms");
         let expected = edited.replace(&format!("{name}={literal}"), "");
-        for variant in [&edited, &edited.replace(literal, "0ms")] {
+        assert_eq!(edit_options(&edited, &zero).unwrap(), zeroed);
+        for variant in [&edited, &zeroed] {
             assert_eq!(edit_options(variant, &clear).unwrap(), expected);
         }
         let invalid = serde_json::from_value(json!({(name): 1.25, "seed": 7})).unwrap();

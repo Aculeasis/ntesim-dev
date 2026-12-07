@@ -26,21 +26,11 @@ export function checkReplayMeters(wasm, compileNte, engine) {
   assert.equal(balances(2500000)[1], 73);
   assert.deepEqual(balances(0), [100, 37, 100, 0]);
 
-  const noop = () => {};
-  const markup = renderToStaticMarkup(
-    createElement(ReplayStage, {
-      playback: {
-        model,
-        state: model.stateAt(0),
-        playing: false,
-        speed: 1,
-        setSpeed: noop,
-        seek: noop,
-        step: noop,
-        toggle: noop,
-      },
-    }),
-  );
+  function MeterPlayback() {
+    const playback = usePlayback(request, report, true);
+    return createElement(ReplayStage, { playback });
+  }
+  const markup = renderToStaticMarkup(createElement(MeterPlayback));
   assert.equal((markup.match(/role="meter" aria-label="Cycle"/g) ?? []).length, 4);
   assert.match(markup, /aria-valuemax="100" aria-valuenow="37"/);
   assert.match(markup, /transform:scaleX\(0\.37\)/);

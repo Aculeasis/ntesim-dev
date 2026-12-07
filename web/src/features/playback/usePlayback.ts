@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveProgramDeclarations, ScenarioRequest } from '../../domain/contracts/scenario';
 import type { ScenarioReport } from '../../domain/contracts/report';
 import { createReplay } from '../../domain/replay/model';
@@ -14,7 +14,12 @@ export function usePlayback(
   );
   const [cursor, setCursor] = useState({ time: 0, limit: 0 }),
     [playing, setPlaying] = useState(false),
-    [speed, setSpeed] = useState(1);
+    [speed, setSpeed] = useState(1),
+    [timeBasis, setTimeBasis] = useState<'absolute' | 'relative'>('absolute');
+  const displayTime = useCallback(
+    (time: number) => (timeBasis === 'relative' ? model.clocks.relativeAt(time) : time),
+    [model.clocks, timeBasis],
+  );
   const timeRef = useRef(0);
   useEffect(() => {
     setPlaying(false);
@@ -66,6 +71,20 @@ export function usePlayback(
     }
     setPlaying((v) => !v);
   };
-  return { model, state, playing, speed, setSpeed, seek, step, toggle };
+  return {
+    model,
+    state,
+    playing,
+    speed,
+    setSpeed,
+    seek,
+    step,
+    toggle,
+    timeBasis,
+    setTimeBasis,
+    displayTime,
+    displayHorizon: displayTime(model.horizon),
+    timeLabel: timeBasis === 'relative' ? 'Relative' : 'Absolute',
+  };
 }
 export type Playback = ReturnType<typeof usePlayback>;

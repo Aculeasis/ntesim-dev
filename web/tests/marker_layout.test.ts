@@ -16,6 +16,10 @@ assert.deepEqual(markerLayout([0, 1, 2], 0, 100), { rows: [0, 1, 2], count: 3 })
 assert.deepEqual(markerLayout([], 100, 100), { rows: [], count: 1 });
 assert.deepEqual(markerLayout(times, 120e6, 0), { rows: times.map(() => 0), count: 1 });
 assert.deepEqual(markerLayout([0, 50, 100], 100, 100), { rows: [0, 0, 0], count: 1 });
+assert.deepEqual(markerLayout([0, 5, 5, 5, 10], 10, 300), {
+  rows: [0, 0, 1, 2, 0],
+  count: 3,
+});
 console.log(
   'Replay markers: dense S5 actions remain separately clickable at narrow and wide widths',
 );

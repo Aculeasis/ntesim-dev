@@ -1,3 +1,44 @@
+#combat-timeline {
+  max-height: 620px;
+  overflow: auto;
+  overflow-anchor: none;
+  scrollbar-color: #685574 #29232d;
+}
+
+.trace-controls {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.trace-controls input {
+  flex: 1;
+  min-width: 0;
+}
+
+.trace-controls select {
+  max-width: 32%;
+}
+
+@media (max-width: 650px) {
+  .trace-controls {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .trace-controls input {
+    flex-basis: 100%;
+    font-size: 11px;
+  }
+
+  .trace-controls select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    font-size: 11px;
+  }
+}
+
 .sample-log {
   min-width: 690px;
 }
@@ -5,7 +46,7 @@
 .sample-log-header,
 .sample-log-row {
   display: grid;
-  grid-template-columns: 75px repeat(var(--columns), minmax(0, 1fr));
+  grid-template-columns: 94px repeat(var(--columns), minmax(0, 1fr));
 }
 
 .sample-log-header {
@@ -28,6 +69,10 @@
   color: var(--actor, #c2b3ce);
 }
 
+.sample-log-header > span {
+  white-space: nowrap;
+}
+
 .sample-log-row {
   border-bottom: 1px solid #61506766;
 }
@@ -39,7 +84,7 @@
 }
 
 .sample-log-row > div {
-  padding: 6px;
+  padding: 4px 6px;
   border-left: 1px solid #61506766;
   min-width: 0;
 }
@@ -47,10 +92,11 @@
 .log-event {
   display: block;
   width: 100%;
+  height: calc(var(--log-event-stride) - 4px);
   text-align: left;
   background: #3b30412e;
   border: 1px solid #67536e55;
-  padding: 8px 6px;
+  padding: 4px 6px;
   margin-bottom: 4px;
   position: relative;
 }
@@ -61,17 +107,26 @@
   line-height: 1.5;
 }
 
-.log-event > b {
-  font: 12px var(--mono);
-  display: block;
-  color: #84d6b3;
-  margin: 4px 0;
-}
-
 .log-event > small {
   font: 9px var(--mono);
   color: #ae9cbd;
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.log-event > span,
+.log-event > small > span,
+.log-event > small > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-event b {
+  color: #84d6b3;
+  margin-left: auto;
 }
 
 .log-event.event-past {
@@ -97,4 +152,9 @@
   box-shadow: 0 4px 20px #0009;
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+
+.event-detail > strong {
+  display: block;
+  margin-bottom: 4px;
 }
