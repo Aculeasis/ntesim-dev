@@ -183,6 +183,7 @@ pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
         (Kind::Normal(stage), "jump") => [333348, 248494, 516732, 166470, 668227][stage],
         (Kind::Normal(stage), "dash") => [883359, 783545, 1285228, 798570, 1616400][stage],
         (Kind::Skill, "jump") => 684683,
+        (Kind::Skill, crate::characters::redirect_swap::INPUT) => 684_683,
         (Kind::Skill, "dash") => 1202017,
         (Kind::Entry, "jump") => 416638,
         (Kind::Entry, "dash") => 883359,

@@ -61,6 +61,13 @@ const SKILL_RECOVERY_US: u64 = 1_408_661;
 const BURST_RECOVERY_US: u64 = 4_604_238;
 // Jin_Skill's Jump notify opens after both Skill.3 pauses and the final Skill.2 pause.
 const SKILL_JUMP_US: u64 = 1_001_047 + 46_000 + 46_000 + 100_000;
+const SKILL_SWAP_US: u64 = 1_193_047;
+
+pub(crate) fn skill_swap_deadline(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
+    actor
+        .locked_until_us
+        .checked_sub(SKILL_RECOVERY_US.saturating_sub(SKILL_SWAP_US))
+}
 
 pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
     (SKILL_RECOVERY_US, 0, SKILL_HITS[0].1)

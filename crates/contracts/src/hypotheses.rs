@@ -949,6 +949,7 @@ pub enum HypothesisId {
     WeaponsDottedHorizonV1 = 474,
     ExeCombatV1 = 475,
     OwnerActionRoleCharacter1074QteV1 = 476,
+    CombatRedirectSwapV1 = 477,
 }
 
 struct Hypothesis {
@@ -956,7 +957,7 @@ struct Hypothesis {
     description: &'static str,
 }
 
-static HYPOTHESES: [Hypothesis; 477] = [
+static HYPOTHESES: [Hypothesis; 478] = [
     Hypothesis {
         id: "ability_index.primary_action_role_v1",
         description: "Interpret DT_CharacterAbilityConfig.CharacterAbilityList[].Value.AbilityIndex values 1, 2, 3, and 4 as Normal, RedirectSkill, Ultimate, and Qte action roles. This is an explicit model mapping kept separate from AbilityGameplayTag and does not establish native timing, reachability, cost, or weapon trigger semantics.",
@@ -2865,9 +2866,13 @@ static HYPOTHESES: [Hypothesis; 477] = [
         id: "owner.action_role.character_1074_qte_v1",
         description: "Classify this exact frozen character action as QTE because its DT_CharacterAbilityConfig identity names the owner action as QTE while DT_CharacterAbilityEffectConfig has no row; this role is an owner-reviewed model hypothesis for this ability only.",
     },
+    Hypothesis {
+        id: "combat.redirect_swap_v1",
+        description: "Use separately configured direct switch openings for eligible Redirect casts, seeded from the documented Jump windows, with 500 ms for Zero's armed Skill. A legal early switch keeps the outgoing cast's remaining effects on their original clocks. Applicable switch locks and cinematic release still govern admission.",
+    },
 ];
 
-static PARSE_TABLE: [(&str, HypothesisId); 477] = [
+static PARSE_TABLE: [(&str, HypothesisId); 478] = [
     (
         "ability_index.primary_action_role_v1",
         HypothesisId::AbilityIndexPrimaryActionRoleV1,
@@ -3322,6 +3327,10 @@ static PARSE_TABLE: [(&str, HypothesisId); 477] = [
     (
         "combat.packet_cycle_accrual_v1",
         HypothesisId::CombatPacketCycleAccrualV1,
+    ),
+    (
+        "combat.redirect_swap_v1",
+        HypothesisId::CombatRedirectSwapV1,
     ),
     (
         "combat.relative_clock_policy_v1",

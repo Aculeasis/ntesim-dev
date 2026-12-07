@@ -32,6 +32,15 @@ const SKILL_FOLLOWUP_NOTIFY_US: u64 = 471_370;
 const SKILL_FOLLOWUP_DURATION_US: u64 = 1_000_000;
 // The Melee5 carrier is already active when Skill1 opens AnySkill.
 const SKILL_NORMAL_CANCEL_US: u64 = 586_500;
+const MORNING_SWAP_US: u64 = 548_533;
+
+pub(crate) fn morning_swap_deadline(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
+    actor.locked_until_us.checked_sub(
+        super::gift::MORNING_TIMING
+            .0
+            .saturating_sub(MORNING_SWAP_US),
+    )
+}
 
 pub(crate) fn recovery_override(
     actor: &crate::simulation::state::ActorRuntime,

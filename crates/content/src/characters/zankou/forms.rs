@@ -361,13 +361,19 @@ pub(crate) fn stop(
     state.riposte_ready = false;
     Ok(())
 }
-pub(crate) fn field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    stop(
-        &mut ctx.state.actors[owner],
-        ctx.queue,
-        &mut ctx.state.buffs,
-        ctx.state.current_time_us,
-    )?;
+pub(crate) fn field_exit(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    continue_redirect: bool,
+) -> Result<(), String> {
+    if !continue_redirect {
+        stop(
+            &mut ctx.state.actors[owner],
+            ctx.queue,
+            &mut ctx.state.buffs,
+            ctx.state.current_time_us,
+        )?;
+    }
     super::burst::clear(&mut ctx.state.actors[owner])?;
     super::modifiers::clear(
         &mut ctx.state.actors[owner],

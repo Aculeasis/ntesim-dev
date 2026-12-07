@@ -27,6 +27,7 @@ pub(crate) mod packet_semantics;
 pub(crate) mod parry_inputs;
 pub(crate) mod player_inputs;
 mod queries;
+pub(crate) mod redirect_swap;
 pub(crate) mod replay_clock;
 pub(crate) mod resonance;
 pub(crate) mod sakiri;

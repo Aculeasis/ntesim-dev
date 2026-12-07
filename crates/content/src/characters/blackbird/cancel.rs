@@ -16,6 +16,7 @@ pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
 fn family(ability: &str) -> Option<super::clock::Cancel> {
     match ability {
         "jump" => Some(super::clock::Cancel::Jump),
+        crate::characters::redirect_swap::INPUT => Some(super::clock::Cancel::RedirectSwap),
         "dash" => Some(super::clock::Cancel::Movement),
         "GA_BlackBird_Skill" | "GA_BlackBird_Evolve_Skill" => Some(super::clock::Cancel::Skill),
         "GA_BlackBird_Melee" => Some(super::clock::Cancel::Normal(false)),

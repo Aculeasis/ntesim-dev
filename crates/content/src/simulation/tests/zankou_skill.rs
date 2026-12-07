@@ -895,7 +895,7 @@ fn illusion_spread_refreshes_adler_attached_dot_without_restarting_its_native_ph
         "options duration=20 crit=fixed; adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
-        active adler; adler skill; zankou swap; zankou skill; zankou attack;";
+        active adler; adler skill; wait(0); zankou swap; zankou skill; zankou attack;";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -1030,10 +1030,10 @@ fn clock_cancellation_preserves_launched_dots_and_exact_contact_boundary() {
 }
 
 #[test]
-fn reality_skill_direct_swap_uses_the_projected_completion_fallback() {
-    let base = request(1, 1, 15, "zankou skill; mint swap;");
-    assert_eq!(base.actions[1].timestamp_us(), 1_025_950);
-    for (at, accepted) in [(1_025_949, false), (1_025_950, true)] {
+fn reality_skill_direct_swap_uses_the_projected_jump_opening() {
+    let base = request(1, 1, 15, "zankou skill; mint swap; wait(2s);");
+    assert_eq!(base.actions[1].timestamp_us(), 764_301);
+    for (at, accepted) in [(764_300, false), (764_301, true)] {
         let mut req = base.clone();
         req.input_time_contexts.clear();
         req.actions[1].set_timestamp_us(at);
@@ -1045,7 +1045,7 @@ fn reality_skill_direct_swap_uses_the_projected_completion_fallback() {
             1
         );
         if !accepted {
-            assert_eq!(report["rejected_action"]["reason"]["until_us"], 1_025_950);
+            assert_eq!(report["rejected_action"]["reason"]["until_us"], 764_301);
         }
     }
 }

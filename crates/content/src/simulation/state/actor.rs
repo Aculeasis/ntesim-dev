@@ -14,6 +14,7 @@ pub(crate) struct ActorRuntime {
     pub(crate) cycle_ledger: crate::simulation::cycle::Ledger,
     pub(crate) locked_until_us: u64,
     pub(crate) action_clock: Option<ntesim_core::kernel::timing::ClockDomain>,
+    pub(crate) redirect_cast: Option<usize>,
     pub(crate) world_time_us: u64,
     /// Shared switch cooldown, measured on paused World time.
     pub(crate) switch_cooldown_until_us: u64,

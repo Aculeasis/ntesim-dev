@@ -567,6 +567,7 @@ impl GameSimulatorState {
                 .expect("scenario validation requires a legal initial Cycle pool"),
                 locked_until_us: 0,
                 action_clock: None,
+                redirect_cast: None,
                 world_time_us: 0,
                 cycle_ledger: crate::simulation::cycle::Ledger::new(a.initial_cycle),
                 switch_cooldown_until_us: 0,

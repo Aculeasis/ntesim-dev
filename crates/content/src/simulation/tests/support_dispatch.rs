@@ -276,7 +276,7 @@ fn lacrimosa_a6_free_nova_can_trigger_discord_against_live_scorch() {
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active sakiri;
-        lacrimosa swap; lacrimosa skill; aurelia swap; wait(0.1); lacrimosa swap;";
+        lacrimosa swap; lacrimosa skill; wait(0); aurelia swap; wait(0.1); lacrimosa swap;";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),

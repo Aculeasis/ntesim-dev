@@ -112,6 +112,36 @@ fn lacrimosa_gift_uses_native_skill_packets_and_causal_resource_totals() {
             assert_eq!(hit.damage_effect_id, effect);
             assert_eq!(serde_json::to_value(hit).unwrap()["scaling_rate"], rate);
         }
+        let switched = run_gift(
+            name,
+            "active lacrimosa; lacrimosa skill; mint swap; wait(6s);",
+        );
+        assert_eq!(
+            switched.request.actions[1].timestamp_us(),
+            250_000,
+            "{name}"
+        );
+        assert_eq!(switched.report.hit_receipts.len(), hits.len(), "{name}");
+        for (off_field, on_field) in switched.report.hit_receipts.iter().zip(hits) {
+            assert_eq!(off_field.time_us, on_field.time_us, "{name}");
+            assert_eq!(off_field.target_index, on_field.target_index, "{name}");
+            assert_eq!(
+                off_field.damage_effect_id, on_field.damage_effect_id,
+                "{name}"
+            );
+            assert_eq!(
+                (off_field.actor_index, off_field.command_index),
+                (0, Some(0)),
+                "{name}"
+            );
+        }
+        assert!(
+            !switched
+                .report
+                .resolved_model_assumption_ids
+                .contains(crate::characters::redirect_swap::MODEL.as_str(),),
+            "{name}"
+        );
         let owner = &result.report.final_actor_states[0];
         assert_eq!(owner.granted_energy, energy, "{name}");
         assert_eq!(
@@ -139,6 +169,35 @@ fn lacrimosa_gift_uses_native_skill_packets_and_causal_resource_totals() {
                     entry["id"] == "lacrimosa.devilish_gift_atk"
                         && entry["stat_modifiers"]["atk_add"] == "200/1"
                 })
+        );
+    }
+}
+
+#[test]
+fn lacrimosa_morning_tomato_can_swap_early_on_both_casts() {
+    let result = run_gift(
+        "morning",
+        "active lacrimosa; lacrimosa skill; mint swap; wait(2s); lacrimosa swap;
+        lacrimosa attack:5;
+        if !.lacrimosa.skill.ready || .lacrimosa.skill.cd!=0 {let assertion_failure=1/0;}
+        lacrimosa skill; mint swap; wait(2s);
+        if .lacrimosa.skill.ready || .lacrimosa.skill.cd+.time!=16 {let assertion_failure=1/0;}",
+    );
+    let skills: Vec<_> = result.request.actions.iter().enumerate().filter(|(_, action)| {
+        matches!(action, GameActionCommand::InvokeAbility {ability_id, ..} if ability_id == "GA_Lacrimosa_Skill")
+    }).collect();
+    assert_eq!(skills.len(), 2);
+    for (command, cast) in skills {
+        assert_eq!(
+            result.request.actions[command + 1].timestamp_us() - cast.timestamp_us(),
+            548_533
+        );
+        assert!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .any(|hit| hit.command_index == Some(command) && hit.actor_index == 0)
         );
     }
 }

@@ -383,7 +383,7 @@ pub(crate) fn dodge(
     owner: usize,
     command: usize,
 ) -> Result<(), String> {
-    exit(ctx, owner)?;
+    exit(ctx, owner, false)?;
     let now = ctx.state.current_time_us;
     let back = ctx.request.dash_directions.get(&command)
         == Some(&crate::simulation::GameDashDirection::Back);
@@ -421,11 +421,16 @@ pub(crate) fn dodge(
     Ok(())
 }
 
-pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+pub(crate) fn exit(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    continue_redirect: bool,
+) -> Result<(), String> {
     let state = ctx.state.actors[owner].character.elyms_mut()?;
     state.riposte_ready = false;
     state.entry_normal_ready = false;
-    if let Some(clock) = &mut state.clock
+    if !continue_redirect
+        && let Some(clock) = &mut state.clock
         && let Some(action) = clock.action.take()
     {
         ctx.queue.retain(|event| !belongs(event, &action));

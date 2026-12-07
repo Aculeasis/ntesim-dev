@@ -8,6 +8,13 @@ Bind a playable ability and section to its montage, notify and input condition. 
 
 A grounded Normal transition requires the corresponding next ground section. An authored plunge can share that Normal's ability ID and still has its own landing input. Its press uses ordinary recovery until an owner-specific transition into plunge is established.
 
+### Redirect Skill swaps
+
+Each eligible Redirect Skill variant has a separate source timing coordinate for a direct switch. An identified earlier Jump opening supplies the initial estimate. The simulator reads the switch coordinate from the reached owner profile and projects it on the cast clock through applicable pauses. A future measurement can change that coordinate independently of Jump timing. Resolved direct switch windows, owner switch locks, cinematic release and ordinary admission retain priority. A coordinate at or after recovery leaves the prior behavior in place. Zero uses a 500 ms assumption. The owner cards record the variants, coordinates and evidence.
+
+An admitted early switch ends the outgoing character's field time while its original Skill can still issue pending requests. Issued effects keep their normal timing, ownership, targeting and cost settlement. Field-exit transitions for field-only effects and owner-specific termination conditions still apply. The model preserves concurrent work on the existing combat-time axis, with the original owner subject to genuine interruption or defeat.
+
+Chiz held Skills and their buffered Full Grain tap, Iroi's held Transform, Linko's Redirects and Skia's under-roof E keep their prior rules. Lacrimosa's five Devilish Gift selections retain their switch binding to the extracted 250 ms transformation marker. Morning Tomato uses the provisional Jump-derived rule.
 
 Responsibility: native admission-to-hit/recovery/cancel timing and progress/pause policy for reached processes.
 

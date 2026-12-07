@@ -4,9 +4,21 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
 pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::SkiaGnawEntryStateV1;
 const GNAW_PERIOD_US: u64 = 350_000;
+const ACTIVE_SKILL_MONTAGE: &str = "Skia_Skill_001";
 
 pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
     (1_335_873, 15_154_028, 153_592)
+}
+
+pub(crate) fn skill_swap_progress(montage: &str) -> Option<u64> {
+    (montage == ACTIVE_SKILL_MONTAGE).then_some(938_082)
+}
+
+pub(crate) fn skill_swap_deadline(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
+    let (recovery, _, _) = public_skill_timing();
+    actor
+        .locked_until_us
+        .checked_sub(recovery.saturating_sub(skill_swap_progress(ACTIVE_SKILL_MONTAGE)?))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

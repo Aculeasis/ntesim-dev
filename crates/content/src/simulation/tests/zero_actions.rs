@@ -117,6 +117,53 @@ fn zero_normal_two_jump_cancels_only_its_unissued_contact() {
 }
 
 #[test]
+fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
+    let result = PreparedSourceScenario::new(
+        "options duration=4 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target lvl=80 hp=100000000 def=0 resist%=0; active zero;
+        zero skill; hotori swap; wait(2s);",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.occurrences[1].started_us, 500_000);
+    let hits: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.ability_id == "GA_Female046_Skill")
+        .map(|hit| (hit.time_us, hit.actor_index, hit.command_index))
+        .collect();
+    assert_eq!(
+        hits,
+        [147_581, 265_589, 382_343, 1_131_924].map(|time| (time, 0, Some(0)))
+    );
+    assert!(has_assumption_id(
+        &serde_json::to_value(&result.report).unwrap()["resolved_model_assumption_ids"],
+        "combat.redirect_swap_v1",
+    ));
+    super::assert_native_replay(&result);
+
+    let mut request = result.request;
+    request.actions[1].set_timestamp_us(499_999);
+    request.input_time_contexts.clear();
+    let rejected = run_game_scenario_report(&request, &Default::default())
+        .unwrap()
+        .rejected_action
+        .unwrap();
+    assert_eq!(rejected.command_index, 1);
+    assert!(matches!(
+        rejected.reason,
+        GameAdmissionReason::Recovery { until_us: 500_000 }
+    ));
+}
+
+#[test]
 fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
     let result = PreparedSourceScenario::new(
         "options duration=12 crit=fixed;

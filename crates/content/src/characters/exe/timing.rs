@@ -105,6 +105,7 @@ pub(crate) fn gate(
     let gates = active.kind.gates();
     let progress = match next {
         "jump" => gates.jump,
+        crate::characters::redirect_swap::INPUT if active.kind == Skill => 1_250_056,
         "dash" | "move" => gates.movement,
         "switch_actor" => gates.swap,
         SKILL if active.kind == Riposte => 0,

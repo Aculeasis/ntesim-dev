@@ -28,7 +28,7 @@ const RIDER_INPUT_END_US: u64 = ACTIVATE_US + 853_289;
 const RIDER_SPIN_END_US: u64 = ACTIVATE_US + 1_050_000;
 const RIDER_SLAM_CONTACT_US: u64 = 753_178;
 const RIDER_SLAM_RECOVERY_US: u64 = 1_666_667 + EXIT_US;
-const MORNING_TIMING: (u64, u64) = (1_200_000, 0);
+pub(super) const MORNING_TIMING: (u64, u64) = (1_200_000, 0);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) enum Technique {

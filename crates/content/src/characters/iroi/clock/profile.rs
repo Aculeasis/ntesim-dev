@@ -50,6 +50,7 @@ pub(super) fn gate(kind: super::Kind, input: &str) -> u64 {
         },
         super::Kind::Skill => match input {
             "jump" => 519_785,
+            crate::characters::redirect_swap::INPUT => 519_785,
             "dash" => 1_000_372,
             _ => 819_905,
         },

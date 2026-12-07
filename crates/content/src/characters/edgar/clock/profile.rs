@@ -128,6 +128,8 @@ pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
         (Kind::Appear, "jump") => 315_733,
         (Kind::Skill(None), "jump") => 928_624,
         (Kind::Skill(Some(release)), "jump") => release,
+        (Kind::Skill(None), crate::characters::redirect_swap::INPUT) => 928_624,
+        (Kind::Skill(Some(release)), crate::characters::redirect_swap::INPUT) => release,
         (Kind::Plunge, "jump") => 82_917,
         (Kind::Riposte, "jump" | SKILL) => 0,
         (Kind::Dodge { back: false, .. }, "jump") => 82_544,

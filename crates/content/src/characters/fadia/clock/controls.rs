@@ -20,6 +20,7 @@ pub(crate) fn recovery(
     };
     let progress = match input {
         "jump" => action.jump,
+        crate::characters::redirect_swap::INPUT if action.skill => 977_466,
         "switch_actor" => action.switch_gate?,
         "GA_Fadia_Skill" => action.skill_gate,
         "GA_Fadia_Melee" if req.uses_source_timing() => {

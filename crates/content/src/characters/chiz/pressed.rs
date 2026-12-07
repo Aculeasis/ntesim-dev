@@ -824,6 +824,9 @@ pub(super) fn input_gate(actor: &ActorRuntime, input: &str) -> Option<u64> {
         (Kind::Half, "jump") => 659_934,
         (Kind::Full, "jump") => 1_164_855,
         (Kind::HeldFull, "jump") => 1_327_248,
+        (Kind::No, crate::characters::redirect_swap::INPUT) => 714_457,
+        (Kind::Half, crate::characters::redirect_swap::INPUT) => 659_934,
+        (Kind::Full, crate::characters::redirect_swap::INPUT) => 1_164_855,
         _ => return None,
     };
     deadline(action, action.owner, progress).ok()

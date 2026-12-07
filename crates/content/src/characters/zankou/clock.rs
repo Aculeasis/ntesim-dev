@@ -278,6 +278,11 @@ pub(crate) fn recovery(
             Kind::Skill(super::forms::Variant::Entry(true)) => 748_330,
             _ => super::profile::jump(action.kind),
         },
+        crate::characters::redirect_swap::INPUT => match action.kind {
+            Kind::Skill(super::forms::Variant::Entry(false)) => 737_301,
+            Kind::Skill(super::forms::Variant::Entry(true)) => 748_330,
+            _ => return None,
+        },
         "dash" => super::profile::movement(action.kind),
         _ => super::profile::recovery(action.kind),
     };

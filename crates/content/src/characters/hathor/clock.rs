@@ -25,6 +25,7 @@ struct Action {
     recovery: u64,
     jump: u64,
     switch: u64,
+    redirect_swap: Option<u64>,
     /// Pending held-Branch lower bound in actor microseconds from `start`.
     gate: Option<u64>,
     /// Authored real Branch landing; extends the lock without actor dilation.
@@ -66,6 +67,7 @@ pub(super) struct Plan {
     pub(super) recovery: u64,
     pub(super) jump: u64,
     pub(super) switch: u64,
+    pub(super) redirect_swap: Option<u64>,
     pub(super) notifies: Vec<(u64, Boundary)>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -413,6 +415,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         recovery: plan.recovery,
         jump: plan.jump,
         switch: plan.switch,
+        redirect_swap: plan.redirect_swap,
         gate: branch.as_ref().map(|(gate, _)| *gate),
         landing: None,
         groups,

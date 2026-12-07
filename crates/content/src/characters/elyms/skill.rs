@@ -942,7 +942,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    super::clock::exit(ctx, owner)?;
+    super::clock::exit(ctx, owner, false)?;
     super::on_the_line::on_field_exit(ctx, owner)
 }
 

@@ -34,6 +34,8 @@ pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
         (Kind::Normal(stage), "dash") => [383_436, 600_274, 1_849_347, 1_560_915, 1_412_737][stage],
         (Kind::Skill(false), "jump") => 288_606,
         (Kind::Skill(true), "jump") => 208_484,
+        (Kind::Skill(false), crate::characters::redirect_swap::INPUT) => 288_606,
+        (Kind::Skill(true), crate::characters::redirect_swap::INPUT) => 208_484,
         (Kind::Skill(true), "GA_Daffodill_Skill") => 863_285,
         (Kind::Burst, "jump") => 5_086_241,
         (Kind::Branch, "jump") => 1_266_199,

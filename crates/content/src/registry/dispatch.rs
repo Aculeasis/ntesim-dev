@@ -622,6 +622,32 @@ pub(crate) fn input_recovery(
     phase: crate::runtime_api::RecoveryPhase,
 ) -> Result<Option<(u64, crate::HypothesisId)>, String> {
     use crate::runtime_api::RecoveryPhase;
+    if input.ability == "switch_actor" {
+        let existing = ordinary_input_recovery(request, config, actor, input, now_us)?;
+        let deadline = crate::characters::redirect_swap::deadline(
+            request,
+            config,
+            actor,
+            now_us,
+            existing,
+            || {
+                ordinary_input_recovery(
+                    request,
+                    config,
+                    actor,
+                    &crate::runtime_api::RecoveryInput {
+                        ability: crate::characters::redirect_swap::INPUT,
+                        ..Default::default()
+                    },
+                    now_us,
+                )
+                .map(|opening| opening.map(|(time, _)| time))
+            },
+        )?;
+        return Ok(deadline
+            .map(|time| (time, crate::characters::redirect_swap::MODEL))
+            .or(existing));
+    }
     let held = if input.hold.is_some()
         && phase == RecoveryPhase::Lookahead
         && lookup_kit(&config.character_id)
@@ -1926,7 +1952,7 @@ pub(crate) fn on_actor_defeated(
     crate::weapons::dotted_horizon::on_defeat(ctx.state, actor);
     if let Some(kit) = lookup_kit(&ctx.request.actors[actor].character_id) {
         kit.on_defeat(&mut ctx.state.actors[actor]);
-        kit.on_field_exit(ctx, actor)?;
+        kit.on_field_exit(ctx, actor, false)?;
     }
     crate::characters::jiuyuan::pact::on_defeat(ctx, actor)?;
     crate::characters::hathor::power::defeat(ctx, actor)?;
@@ -2000,11 +2026,13 @@ pub(crate) fn source_atk_percent(
 pub(crate) fn on_field_exit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor: usize,
+    continue_redirect: bool,
 ) -> Result<(), String> {
     ctx.state.actors[actor].aiming = false;
     ctx.state.actors[actor].character.reset_normal_chain();
-    lookup_kit(&ctx.request.actors[actor].character_id)
-        .map_or(Ok(()), |kit| kit.on_field_exit(ctx, actor))
+    lookup_kit(&ctx.request.actors[actor].character_id).map_or(Ok(()), |kit| {
+        kit.on_field_exit(ctx, actor, continue_redirect)
+    })
 }
 
 pub(crate) fn resource_summaries(

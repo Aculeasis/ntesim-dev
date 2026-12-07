@@ -19,6 +19,7 @@ pub(super) const BURST_HITS: [u64; 7] = [
     2_168_246, 2_322_894, 2_454_433, 2_609_182, 2_745_711, 2_854_089, 3_749_027,
 ];
 pub(super) const SKILL_RECOVERY: u64 = 1_640_747;
+const SKILL_SWAP: u64 = 500_000;
 pub(super) const BURST_RECOVERY: u64 = 4_169_685;
 pub(super) const NORMAL_RECOVERY: u64 = 800_000;
 pub(super) const NORMAL_END_RECOVERY: u64 = 916_762;
@@ -38,6 +39,12 @@ const NEXT_NORMAL: [(u64, u64); 4] = [
     (750_262, 2_510_935),
 ];
 const BURST_SWITCH: u64 = 4_169_965;
+
+pub(crate) fn skill_swap_deadline(actor: &ActorRuntime) -> Option<u64> {
+    actor
+        .locked_until_us
+        .checked_sub(SKILL_RECOVERY.saturating_sub(SKILL_SWAP))
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {

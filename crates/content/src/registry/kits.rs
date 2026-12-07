@@ -293,8 +293,9 @@ impl CharacterKit for AkaneKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        crate::characters::akane::clock::exit(ctx, actor)
+        crate::characters::akane::clock::exit(ctx, actor, continue_redirect)
     }
     fn damage_bonus(
         &self,
@@ -461,9 +462,10 @@ impl CharacterKit for ElymsKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::elyms::skill::on_field_exit(ctx, actor)?;
-        crate::characters::elyms::clock::exit(ctx, actor)
+        crate::characters::elyms::clock::exit(ctx, actor, continue_redirect)
     }
     fn damage_bonus(
         &self,
@@ -606,7 +608,11 @@ impl CharacterKit for ExeKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
+        if continue_redirect {
+            return Ok(());
+        }
         crate::characters::exe::combat::halt(
             &mut ctx.state.actors[actor],
             actor,
@@ -840,6 +846,7 @@ impl CharacterKit for AureliaKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         ctx.state.actors[actor]
             .character
@@ -910,6 +917,7 @@ impl CharacterKit for BaicangKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         ctx.state.actors[actor]
             .character
@@ -1309,9 +1317,12 @@ impl CharacterKit for BlackbirdKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::blackbird::secondary::on_exit(&mut ctx.state.actors[owner])?;
-        crate::characters::blackbird::clock::on_exit(ctx, owner)?;
+        if !continue_redirect {
+            crate::characters::blackbird::clock::on_exit(ctx, owner)?;
+        }
         crate::characters::blackbird::form::exit(ctx, owner)
     }
     fn observe_party_hit(
@@ -1554,6 +1565,7 @@ impl CharacterKit for ChaosKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::chaos::clock::exit(ctx, owner)
     }
@@ -1780,6 +1792,7 @@ impl CharacterKit for ChizKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         ctx.state.actors[actor].character.chiz_mut()?.riposte_ready = false;
         crate::characters::chiz::passives::field(ctx, actor, false)?;
@@ -2011,10 +2024,14 @@ impl CharacterKit for DaffodilKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         let actor = &mut ctx.state.actors[owner];
         actor.character.daffodil_mut()?.dodge_immune_until_us = 0;
-        crate::characters::daffodil::clock::stop(actor, ctx.queue, ctx.state.current_time_us)
+        if !continue_redirect {
+            crate::characters::daffodil::clock::stop(actor, ctx.queue, ctx.state.current_time_us)?;
+        }
+        Ok(())
     }
     fn break_efficiency_bonus(
         &self,
@@ -2114,11 +2131,15 @@ impl CharacterKit for EdgarKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         let actor = &mut ctx.state.actors[owner];
         actor.character.edgar_mut()?.dodge_immune_until_us = 0;
         actor.character.reset_normal_chain();
-        crate::characters::edgar::clock::stop(actor, ctx.queue, ctx.state.current_time_us)
+        if !continue_redirect {
+            crate::characters::edgar::clock::stop(actor, ctx.queue, ctx.state.current_time_us)?;
+        }
+        Ok(())
     }
     fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
         if crate::characters::edgar::clock::accepted(request) {
@@ -2464,12 +2485,15 @@ impl CharacterKit for FadiaKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         ctx.state.actors[owner]
             .character
             .fadia_mut()?
             .lilith_until_us = None;
-        crate::characters::fadia::clock::stop(&mut ctx.state.actors[owner], ctx.queue)?;
+        if !continue_redirect {
+            crate::characters::fadia::clock::stop(&mut ctx.state.actors[owner], ctx.queue)?;
+        }
         let state = ctx.state.actors[owner].character.fadia_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
@@ -2638,12 +2662,15 @@ impl CharacterKit for HanielKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        crate::characters::haniel::clock::stop(
-            &mut ctx.state.actors[owner],
-            ctx.queue,
-            ctx.state.current_time_us,
-        )?;
+        if !continue_redirect {
+            crate::characters::haniel::clock::stop(
+                &mut ctx.state.actors[owner],
+                ctx.queue,
+                ctx.state.current_time_us,
+            )?;
+        }
         let state = ctx.state.actors[owner].character.haniel_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
@@ -2907,6 +2934,7 @@ impl CharacterKit for HathorKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         ctx.state.actors[owner]
             .character
@@ -2920,11 +2948,14 @@ impl CharacterKit for HathorKit {
         ctx.state
             .buffs
             .remove_owned_buff("hathor.cyclone_def", "character:1025", owner);
-        crate::characters::hathor::clock::stop(
-            &mut ctx.state.actors[owner],
-            ctx.queue,
-            ctx.state.current_time_us,
-        )
+        if !continue_redirect {
+            crate::characters::hathor::clock::stop(
+                &mut ctx.state.actors[owner],
+                ctx.queue,
+                ctx.state.current_time_us,
+            )?;
+        }
+        Ok(())
     }
     fn validate_interrupt(&self, req: &GameScenarioRequest) -> Result<(), String> {
         if crate::characters::hathor::clock::accepted(req) {
@@ -3019,6 +3050,7 @@ impl CharacterKit for HotoriKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::hotori::timing::clear_followups(&mut ctx.state.actors[owner])
     }
@@ -3253,13 +3285,17 @@ impl CharacterKit for IroiKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::iroi::resource::on_field_change(ctx, owner, false)?;
-        crate::characters::iroi::clock::stop(
-            &mut ctx.state.actors[owner],
-            ctx.queue,
-            ctx.state.current_time_us,
-        )
+        if !continue_redirect {
+            crate::characters::iroi::clock::stop(
+                &mut ctx.state.actors[owner],
+                ctx.queue,
+                ctx.state.current_time_us,
+            )?;
+        }
+        Ok(())
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         crate::characters::iroi::dream::defeat(actor);
@@ -3396,6 +3432,7 @@ impl CharacterKit for JiuyuanKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::jiuyuan::normal::stop(&mut ctx.state.actors[owner], ctx.queue, owner)?;
         Ok(())
@@ -3683,6 +3720,7 @@ impl CharacterKit for LacrimosaKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         ctx.state.actors[actor]
             .character
@@ -3840,6 +3878,7 @@ impl CharacterKit for LinkoKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::linko::timing::leave_field(&mut ctx.state.actors[actor])
     }
@@ -4055,14 +4094,18 @@ impl CharacterKit for MintKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::mint::skill::on_field_exit(ctx, owner)?;
-        crate::characters::mint::clock::stop(
-            &mut ctx.state.actors[owner],
-            ctx.queue,
-            ctx.state.current_time_us,
-            ctx.state.combat_stamina.as_mut(),
-        )
+        if !continue_redirect {
+            crate::characters::mint::clock::stop(
+                &mut ctx.state.actors[owner],
+                ctx.queue,
+                ctx.state.current_time_us,
+                ctx.state.combat_stamina.as_mut(),
+            )?;
+        }
+        Ok(())
     }
     fn normal_action_override(
         &self,
@@ -4175,8 +4218,9 @@ impl CharacterKit for NanallyKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        crate::characters::nanally::skill::on_field_exit(ctx, owner)
+        crate::characters::nanally::skill::on_field_exit(ctx, owner, continue_redirect)
     }
     fn validate_held_ability(
         &self,
@@ -4431,6 +4475,7 @@ impl CharacterKit for SakiriKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::sakiri::timing::clear(&mut ctx.state.actors[actor])
     }
@@ -4679,6 +4724,7 @@ impl CharacterKit for ShinkuKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::shinku::passive::on_field_exit(ctx, actor)
     }
@@ -4801,6 +4847,7 @@ impl CharacterKit for SkiaKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::skia::entry_state::leave(ctx, actor);
         Ok(())
@@ -5041,8 +5088,9 @@ impl CharacterKit for ZankouKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        crate::characters::zankou::forms::field_exit(ctx, owner)
+        crate::characters::zankou::forms::field_exit(ctx, owner, continue_redirect)
     }
     fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
         Ok(())
@@ -5146,6 +5194,7 @@ impl CharacterKit for ZeroKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         crate::characters::zero::timing::clear(&mut ctx.state.actors[owner]);
         Ok(())

@@ -25,6 +25,7 @@ struct Profile {
     any_skill_us: u64,
     next_normal: Option<(u64, u64)>,
     swap_us: Option<u64>,
+    redirect_swap_us: Option<u64>,
     model: HypothesisId,
 }
 
@@ -35,6 +36,7 @@ impl Profile {
             any_skill_us,
             next_normal: None,
             swap_us: None,
+            redirect_swap_us: None,
             model,
         }
     }
@@ -68,9 +70,14 @@ const NORMAL: [Profile; 5] = [
 ];
 const LOOP_OPENING: Profile = Profile::normal(983_105, 964_525, 549_715, 1_015_622);
 
-const GROUND_SKILL: Profile =
-    Profile::new(2_086_268, 1_666_573, super::skill::PACKETS_HYPOTHESIS_ID);
-const AIR_SKILL: Profile = Profile::new(2_501_917, 2_082_660, super::skill::PACKETS_HYPOTHESIS_ID);
+const GROUND_SKILL: Profile = Profile {
+    redirect_swap_us: Some(1_320_486),
+    ..Profile::new(2_086_268, 1_666_573, super::skill::PACKETS_HYPOTHESIS_ID)
+};
+const AIR_SKILL: Profile = Profile {
+    redirect_swap_us: Some(2_082_660),
+    ..Profile::new(2_501_917, 2_082_660, super::skill::PACKETS_HYPOTHESIS_ID)
+};
 const BURST: Profile = Profile {
     swap_us: Some(BURST_SWITCH_US),
     ..Profile::new(3_627_557, 3_533_663, super::skill::PACKETS_HYPOTHESIS_ID)
@@ -89,6 +96,18 @@ const RIPOSTE: Profile = Profile {
         super::riposte::HYPOTHESIS_ID,
     )
 };
+
+pub(crate) fn skill_swap_deadline(actor: &ActorRuntime) -> Option<u64> {
+    let crate::characters::RuntimeState::Sakiri(state) = &actor.character else {
+        return None;
+    };
+    let profile = state.follow_up?.profile;
+    actor.locked_until_us.checked_sub(
+        profile
+            .completion_us
+            .saturating_sub(profile.redirect_swap_us?),
+    )
+}
 
 pub(crate) fn recovery(
     request: &GameScenarioRequest,

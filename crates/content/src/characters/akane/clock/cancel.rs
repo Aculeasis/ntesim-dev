@@ -3,6 +3,7 @@ use super::*;
 #[derive(Clone, Copy)]
 pub(crate) enum Family {
     Jump,
+    RedirectSwap,
     Skill,
     Burst,
     Movement,
@@ -97,6 +98,7 @@ pub(crate) fn recovery(
     }
     let family = match ability {
         "jump" => Family::Jump,
+        crate::characters::redirect_swap::INPUT => Family::RedirectSwap,
         "dash" if super::super::secondary::accepted(request) => Family::Movement,
         "GA_Akane_Skill" => Family::Skill,
         "GA_Akane_UltraSkill" => Family::Burst,
@@ -105,7 +107,7 @@ pub(crate) fn recovery(
     };
     let model = match family {
         Family::Movement => super::super::secondary::MODEL,
-        Family::Jump | Family::Skill | Family::Burst | Family::Normal => super::MODEL,
+        _ => super::MODEL,
     };
     Ok(gate(actor, now, family)?.map(|deadline| (deadline, model)))
 }
@@ -154,6 +156,13 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
     }
     let progress = match family {
         Family::Jump => jump_progress(action.kind, action.recovery),
+        Family::RedirectSwap => match action.kind {
+            Kind::SkillPress => 422_076,
+            Kind::SkillHold => 1_229_058,
+            Kind::SyncedOvertone => 588_414,
+            Kind::SyncedReverb => 1_229_058,
+            _ => return Ok(None),
+        },
         Family::Skill => skill_progress(action.kind, action.recovery),
         Family::Burst => any_skill_progress(action.kind, action.recovery),
         Family::Movement => movement_progress(action.kind, action.recovery),
@@ -167,5 +176,5 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
 }
 
 pub(crate) fn on_jump(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    super::exit(ctx, owner)
+    super::exit(ctx, owner, false)
 }

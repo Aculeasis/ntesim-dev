@@ -892,7 +892,7 @@ fn source_adler_blessing_depletion_is_immediately_visible_off_field() {
         mint add stats hp=100000;
         target hp=100000000 def=0 resist%=0; active adler;
         incoming mint at=3 damage=50000;
-        adler skill; mint swap;
+        adler skill; wait(0); mint swap;
         if !.adler.blessing.active {let assertion_failure=1/0;}
         wait_until(3);
         if .adler.blessing.active || .adler.mods.blessing || .mint.hp==0 {let assertion_failure=1/0;}");
@@ -911,7 +911,7 @@ fn source_adler_death_removes_the_off_field_blessing_query() {
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active adler;
         incoming adler at=3 damage=50000;
-        adler skill; mint swap;
+        adler skill; wait(0); mint swap;
         if !.adler.blessing.active {let assertion_failure=1/0;}
         wait_until(3);
         if .adler.hp || .adler.blessing.active || .adler.mods.blessing {let assertion_failure=1/0;}");

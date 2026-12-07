@@ -5,6 +5,7 @@ pub(crate) enum Family {
     Jump,
     Skill,
     RedirectSkill,
+    RedirectSwap,
     Burst,
     Movement,
     Normal,
@@ -136,6 +137,7 @@ pub(crate) fn recovery(
     }
     let family = match ability {
         "jump" => Family::Jump,
+        crate::characters::redirect_swap::INPUT => Family::RedirectSwap,
         "dash" if super::super::secondary::accepted(request) => Family::Movement,
         "GA_Elyms_Skill" if request.uses_source_timing() => Family::RedirectSkill,
         "GA_Elyms_Skill" => Family::Skill,
@@ -149,6 +151,7 @@ pub(crate) fn recovery(
         Family::Jump
         | Family::Skill
         | Family::RedirectSkill
+        | Family::RedirectSwap
         | Family::Burst
         | Family::Normal
         | Family::Switch => super::MODEL,
@@ -183,6 +186,8 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
     };
     let progress = match family {
         Family::Jump => jump_progress(action.kind, action.recovery),
+        Family::RedirectSwap if matches!(action.kind, Kind::Skill1) => 282_946,
+        Family::RedirectSwap => return Ok(None),
         Family::Skill => skill_progress(action.kind, action.recovery),
         Family::RedirectSkill => match action.kind {
             Kind::Skill1 if state.connection == super::super::skill::Connection::Weak => {
@@ -235,5 +240,5 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
 }
 
 pub(crate) fn on_jump(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    super::exit(ctx, owner)
+    super::exit(ctx, owner, false)
 }

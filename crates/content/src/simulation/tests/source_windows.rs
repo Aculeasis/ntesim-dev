@@ -64,6 +64,133 @@ fn source_guarded_inputs_recheck_the_selected_gate_and_keep_authored_waits() {
 }
 
 #[test]
+fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
+    let source = |options, actions| {
+        format!(
+            "options duration=4 crit=fixed {options};
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target lvl=80 hp=100000000 def=0 resist%=0; active zero; {actions} wait(2s);"
+        )
+    };
+    let explicit = run(&source("", "zero skill; hotori swap; hotori attack;"));
+    let implicit = run(&source("", "zero skill; hotori attack;"));
+    let delayed = run(&source("", "zero skill; delay(20ms); hotori attack;"));
+    let full = run(&source(
+        "rotation_timing=full_recovery",
+        "zero skill; hotori attack;",
+    ));
+    let noop = run(&source("", "zero skill; zero swap; hotori attack;"));
+    for (result, switch_at) in [
+        (&explicit, 500_000),
+        (&implicit, 500_000),
+        (&delayed, 520_000),
+        (&full, 1_640_747),
+        (&noop, 1_640_747),
+    ] {
+        completed(result);
+        assert_eq!(result.report.field_times[0].absolute, Some(switch_at));
+        let last_zero = result
+            .report
+            .hit_receipts
+            .iter()
+            .find(|hit| hit.damage_effect_id == "GE_Player_Female046_Skill4_Damage")
+            .unwrap();
+        assert_eq!(
+            (
+                last_zero.time_us,
+                last_zero.actor_index,
+                last_zero.command_index
+            ),
+            (1_131_924, 0, Some(0))
+        );
+        assert!(
+            result
+                .report
+                .trace
+                .iter()
+                .any(|e| e.event_kind == "switch_actor" && e.time_us == switch_at)
+        );
+    }
+    super::assert_same_combat(&explicit.report, &implicit.report);
+    assert!(
+        noop.report
+            .trace
+            .iter()
+            .any(|e| e.event_kind == "switch_actor_noop")
+    );
+}
+
+#[test]
+fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
+    for (owner, extra, actions, start, gate, provisional) in [
+        ("adler", "", "skill", 0, 108_602, true),
+        ("akane", "", "skill[hold=200ms]", 0, 1_229_058, true),
+        ("chaos", "", "skill", 0, 1_054_994, false),
+        ("chiz", "", "skill", 0, 1_074_457, true),
+        ("chiz", "", "skill[hold=10s,stocks=2]", 0, 1_279_881, false),
+        (
+            "chiz",
+            "",
+            "skill[hold=10s,stocks=2], skill",
+            1,
+            325_773,
+            false,
+        ),
+        ("elyms", "", "skill, skill", 1, 1_719_655, false),
+        ("iroi", "", "skill", 0, 519_785, true),
+        (
+            "iroi",
+            "start_cycle=100 start_moon=100",
+            "skill[hold=300ms]",
+            0,
+            600_000,
+            false,
+        ),
+        ("jiuyuan", "", "skill", 0, 1_654_087, false),
+        ("linko", "", "skill", 0, 1_827_448, false),
+        ("nanally", "", "skill", 0, 1_164_219, false),
+        ("skia", "", "skill", 0, 938_082, true),
+    ] {
+        let result = run(&format!(
+            "options duration=30 crit=fixed;
+            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {extra};
+            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=1000000000 def=0 resist%=0 original_atk=1000;
+            active {owner}; {owner} {actions}; hotori swap; wait(2s);"
+        ));
+        assert!(
+            result.report.execution_completed,
+            "{owner}: {:?}",
+            result.diagnostic
+        );
+        let from = result.occurrences[start].started_us;
+        assert_eq!(
+            result.occurrences[start + 1].started_us - from,
+            gate,
+            "{owner}: {actions}"
+        );
+        assert_eq!(
+            result
+                .report
+                .resolved_model_assumption_ids
+                .contains(crate::characters::redirect_swap::MODEL.as_str(),),
+            provisional,
+            "{owner}: {actions}"
+        );
+        completed(&result);
+    }
+    assert_eq!(
+        crate::characters::skia::entry_state::skill_swap_progress("Skia_Skill_001"),
+        Some(938_082)
+    );
+    assert_eq!(
+        crate::characters::skia::entry_state::skill_swap_progress("Skia_Skill_001_UnderRoof"),
+        None
+    );
+}
+
+#[test]
 fn source_full_recovery_respects_an_explicit_jump_window() {
     let source = source("blackbird attack[window=jump]; blackbird jump;");
     let normal = run(&source);

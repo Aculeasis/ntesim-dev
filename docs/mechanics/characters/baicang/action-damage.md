@@ -83,7 +83,7 @@ Grounded continuation uses the reached `BP_JumpSection` and its frame predicate.
 
 An early Normal4 Jump removes only its later unreleased melee hit requests. The first hit and its already-scheduled delay to hit pause survive. An immediate Skill or Jump out of Riposte preserves the admission-time Bless and removes the unreleased direct hit. Branch actors and Skill projectiles already emitted before their legal Jump continue with their own travel and owner. Forced interruption keeps its separate cooldown and producer policy.
 
-`GA_Cang_UltraSkill` ends its `Default` switch limit at 2.866837 s, between cinematic release and the 2.871112 s general input gate. `GA_Cang_QTE` inherits the QTE switch lock and releases it at 1.189169 s, or 1.399169 s with a connected hit. Shared switch cooldown, incoming Support eligibility and ability readiness apply separately. Domain and Word timers continue after the switch. Other direct switches use ordinary completion.
+`GA_Cang_UltraSkill` ends its `Default` switch limit at 2.866837 s, between cinematic release and the 2.871112 s general input gate. `GA_Cang_QTE` inherits the QTE switch lock and releases it at 1.189169 s, or 1.399169 s with a connected hit. Shared switch cooldown, incoming Support eligibility and ability readiness apply separately. Domain and Word timers continue after the switch. Skill, SkillA and SkillB provisionally use the Jump openings listed above on their reached clocks. Their original requests continue after a switch. Other direct switches use ordinary completion.
 
 ## Power Words and domain
 

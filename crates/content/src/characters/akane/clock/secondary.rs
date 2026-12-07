@@ -5,7 +5,7 @@ pub(crate) fn dodge(
     owner: usize,
     command: usize,
 ) -> Result<(), String> {
-    super::exit(ctx, owner)?;
+    super::exit(ctx, owner, false)?;
     let now = ctx.state.current_time_us;
     let back = ctx.request.dash_directions.get(&command)
         == Some(&crate::simulation::GameDashDirection::Back);

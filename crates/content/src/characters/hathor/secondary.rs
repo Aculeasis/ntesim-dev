@@ -62,6 +62,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
             recovery: 1_183_548,
             jump: 0,
             switch: 1_183_548,
+            redirect_swap: None,
             notifies: vec![],
         })
     } else if packet == QTE {
@@ -75,6 +76,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
             recovery: 1_350_067,
             jump: 1_183_819,
             switch: 1_210_463,
+            redirect_swap: None,
             notifies: vec![],
         })
     } else if ctx.ability_id == "GA_Hathor_Melee"

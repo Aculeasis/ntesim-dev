@@ -971,7 +971,9 @@ impl PreparedExecution {
                 sequence: &mut self.seq,
                 trace: &mut self.trace,
             };
-            crate::registry::on_field_exit(&mut context, old_actor)?;
+            let continue_redirect = recovery_override
+                .is_some_and(|(_, model)| model == crate::characters::redirect_swap::MODEL);
+            crate::registry::on_field_exit(&mut context, old_actor, continue_redirect)?;
             crate::registry::on_field_entry(
                 &mut context,
                 target_actor_index,

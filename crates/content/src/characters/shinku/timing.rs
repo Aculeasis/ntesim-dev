@@ -163,3 +163,14 @@ pub(crate) fn recovery_lock(
     };
     Some((deadline, montage.model()))
 }
+
+pub(crate) fn skill_swap_deadline(actor: &ActorRuntime) -> Option<u64> {
+    let action = actor.character.shinku().ok()?.action?;
+    let Montage::Skill { rage } = action.montage else {
+        return None;
+    };
+    let swap_us = if rage { 816_811 } else { 849_972 };
+    actor
+        .locked_until_us
+        .checked_sub(action.montage.recovery().saturating_sub(swap_us))
+}

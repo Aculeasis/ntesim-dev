@@ -117,8 +117,9 @@ with no connected pause and 1.654087s with all four pause causes reached.
 The Jump and Move windows open at 1.466143s and 1.800006s of montage
 progress. The Skill section sets `StartLimitChangePlayer` without a confirmed
 matching release interval. Direct switch retains its 1.654087s simulator
-fallback. The modeled projectile train has already been issued at that
-boundary and attached Pacts continue on their own clocks.
+fallback with all four pauses. Jump opens after ordinary recovery on the same
+clock, so it supplies no earlier switch deadline. The modeled projectile train
+has already been issued at that boundary and attached Pacts continue on their own clocks.
 
 Burst starts a 15s cooldown at admission and lands its first hit at 2.5s.
 `GA_Kuhara_UltraSkill` plays `Kuhara_UltraSkill`. Its

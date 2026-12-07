@@ -339,13 +339,18 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+pub(crate) fn exit(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    continue_redirect: bool,
+) -> Result<(), String> {
     let actor = &mut ctx.state.actors[owner];
     let state = actor.character.akane_mut()?;
     state.entry_normal_ready = false;
     state.melee_pre_ready = false;
     state.riposte_ready = false;
-    if let Some(clock) = &mut state.clock
+    if !continue_redirect
+        && let Some(clock) = &mut state.clock
         && let Some(action) = clock.action.take()
     {
         ctx.queue.retain(|event| !belongs(event, &action));

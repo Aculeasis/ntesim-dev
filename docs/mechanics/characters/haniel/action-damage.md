@@ -94,9 +94,9 @@ attribution and resources. The start event that grants evade protection
 is separate from voluntary cancellation.
 
 Direct swap uses completion fallbacks after the five grounded Normals,
-entry Normal, both Dodge directions and outcomes, Riposte, Plunge, Skill,
-and both Cannon releases. The reached assets lack a precise switch opening
-for these routes. The separate `BP_CantChangePlayerNS` ranges on Burst
+entry Normal, both Dodge directions and outcomes, Riposte, Plunge and both
+Cannon releases. Source timing provisionally uses Skill's Jump opening at
+1229058 µs on the modeled caster clock. The separate `BP_CantChangePlayerNS` ranges on Burst
 and QTE end at 4.037446 and 1.112165 montage seconds. Burst
 `StartLimitChangePlayer` and the inherited QTE start lock also apply.
 The Burst cinematic releases at 4.237614 s. The direct switch keeps the

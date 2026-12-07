@@ -130,8 +130,11 @@ pub(crate) fn apply_authority(ctx: &mut CastContext<'_>) -> Result<(), String> {
 pub(crate) fn on_field_exit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor_index: usize,
+    continue_redirect: bool,
 ) -> Result<(), String> {
-    super::clock::end(&mut ctx.state.actors[actor_index], ctx.queue)?;
+    if !continue_redirect {
+        super::clock::end(&mut ctx.state.actors[actor_index], ctx.queue)?;
+    }
     let actor = ctx
         .state
         .actors

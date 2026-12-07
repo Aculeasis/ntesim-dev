@@ -197,6 +197,19 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 - **THEN** the interpreter uses ordinary completion for that path and executes the authored operation at its normal boundary
 - **AND** previewing other paths produces no input, effects or diagnostics
 
+#### Scenario: Zero switches while the Skill is still casting
+- **GIVEN** Zero admits his armed Skill at 0 µs in normal rotation timing without a pause, switch restriction, input delay or automatic entry action
+- **WHEN** an immediately following explicit swap or implicit switch brings in an eligible ally
+- **THEN** the switch starts at 500,000 µs, and an eligible subsequent ally action can start at that boundary
+- **AND** if combat advances through 1,131,924 µs without a later interruption or pause, Zero's fourth Skill contact settles there under the original Skill command
+- **AND** replay preserves switch time, original cast attribution, resource settlement and causal order
+
+#### Scenario: Full recovery and delays retain their authored timing
+- **GIVEN** a Redirect Skill has a provisional early switch opening
+- **WHEN** the source runner reaches an ordinary automatic switch in full recovery mode
+- **THEN** it advances to ordinary recovery before that switch
+- **AND** normal rotation timing with an authored input delay applies that delay to the resolved early switch boundary
+
 ### Requirement: Skill windows in authored scripts
 
 Source validation SHALL reject the retired `window=skill` value with a located diagnostic. Adjacent supported Skill and Ultimate transitions SHALL be expressible as ordinary actions.

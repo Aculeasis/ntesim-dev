@@ -95,6 +95,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
         recovery: 584_348,
         jump: 484_688,
         switch: 584_348,
+        redirect_swap: None,
         notifies: vec![],
     }))
 }

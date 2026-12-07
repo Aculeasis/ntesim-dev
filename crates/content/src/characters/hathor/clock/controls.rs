@@ -96,6 +96,7 @@ pub(crate) fn recovery(
     let progress = match input {
         "jump" => a.jump,
         "switch_actor" => a.switch,
+        crate::characters::redirect_swap::INPUT => a.redirect_swap?,
         "GA_Hathor_Skill" if a.kind == Kind::Riposte => 0,
         "GA_Hathor_Skill" => match a.kind {
             Kind::Dodge {
@@ -171,6 +172,7 @@ pub(crate) fn committed(
             recovery,
             jump,
             switch: recovery,
+            redirect_swap: None,
             gate: None,
             landing: None,
             groups: Default::default(),

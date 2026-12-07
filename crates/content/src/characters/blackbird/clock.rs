@@ -21,6 +21,7 @@ pub(crate) struct State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Cancel {
     Jump,
+    RedirectSwap,
     Skill,
     Movement,
     Normal(bool),
@@ -316,6 +317,11 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, cancel: Cancel) -> Result<Opt
     };
     let gate = match cancel {
         Cancel::Jump => action.jump,
+        Cancel::RedirectSwap => Gate::At(match action.kind {
+            Kind::Skill => 288_606,
+            Kind::EvolvedSkill => 835_975,
+            _ => return Ok(None),
+        }),
         Cancel::Skill => action.skill,
         Cancel::Movement => action.movement,
         Cancel::Normal(evolved) => {

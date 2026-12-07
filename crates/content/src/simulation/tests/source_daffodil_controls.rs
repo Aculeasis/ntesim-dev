@@ -32,6 +32,62 @@ fn completed(result: &SourceScenarioReport) {
 }
 
 #[test]
+fn redirect_swap_keeps_daffodil_skill_across_reentry_until_actual_interruption() {
+    let rotation = "daffodil skill; lacrimosa swap; delay(200ms); daffodil swap; wait(2s);";
+    let script = source(rotation).replacen(
+        "target hp=",
+        "lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
+        1,
+    );
+    let result = run(&script);
+    completed(&result);
+    assert_eq!(result.occurrences[1].started_us, 288_606);
+    let trace = &result.report.trace;
+    assert!(
+        trace.iter().any(|e| e.event_kind == "switch_actor"
+            && e.time_us == 488_606
+            && e.to_actor == Some(0))
+    );
+    let casts: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.command_index == Some(0) && hit.target_index == 0)
+        .map(|hit| (hit.time_us, hit.actor_index))
+        .collect();
+    assert_eq!(
+        casts,
+        [
+            196_675, 331_903, 670_029, 749_890, 832_625, 916_519, 1_000_193, 1_105_589
+        ]
+        .map(|time| (time, 0))
+    );
+
+    let stopped = run(&script.replacen(
+        "active daffodil;",
+        "interrupt daffodil at=400ms; active daffodil;",
+        1,
+    ));
+    completed(&stopped);
+    let interrupt = &stopped.report.interrupt_receipts[0];
+    assert_eq!(interrupt.interrupted_command_index, Some(0));
+    assert_eq!(interrupt.skill_cooldown_before_us, Some(16_182_290));
+    assert_eq!(
+        interrupt.skill_cooldown_after_us,
+        interrupt.skill_cooldown_before_us
+    );
+    assert_eq!(
+        stopped
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.command_index == Some(0))
+            .count(),
+        4
+    );
+}
+
+#[test]
 fn source_daffodil_followup_expressions_use_the_next_action_scope_and_live_state() {
     let literal = run(&source("daffodil attack:2, attack[hold=200ms];"));
     completed(&literal);

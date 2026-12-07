@@ -29,11 +29,18 @@ pub(super) const SKILL_SECOND_CONTACT: u64 = 333_907;
 pub(super) const SKILL_BLESSING: u64 = 574_703;
 pub(super) const SKILL_ARRIVAL: u64 = 683_512;
 pub(super) const SKILL_RECOVERY: u64 = 851_610;
+const SKILL_SWAP: u64 = 108_602;
 pub(super) const BURST_LAUNCH: u64 = 2_185_103;
 pub(super) const BURST_REBOUND: u64 = 2_343_074;
 pub(super) const BURST_SWAP: u64 = 3_034_063;
 pub(super) const BURST_RECOVERY: u64 = 3_082_138;
 const NEXT_NORMAL: [u64; 4] = [298_851, 217_282, 750_448, 915_867];
+
+pub(crate) fn skill_swap_deadline(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
+    actor
+        .locked_until_us
+        .checked_sub(SKILL_RECOVERY.saturating_sub(SKILL_SWAP))
+}
 
 pub(crate) fn continuation(
     request: &GameScenarioRequest,

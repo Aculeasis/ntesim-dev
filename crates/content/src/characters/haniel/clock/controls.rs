@@ -114,6 +114,7 @@ pub(crate) fn recovery(
         (Kind::Normal(stage), "jump") => [208125, 522308, 439603, 758749, 831093][stage],
         (Kind::Entry, "jump") => 208_125,
         (Kind::Skill, "jump") => 1_229_058,
+        (Kind::Skill, crate::characters::redirect_swap::INPUT) => 1_229_058,
         (Kind::Charge, "jump") => 1_220_839,
         (Kind::FastCharge, "jump") => 204_172,
         (Kind::Riposte, "jump" | SKILL) => 0,

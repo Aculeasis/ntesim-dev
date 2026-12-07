@@ -59,7 +59,7 @@ fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active skia;
-        skia skill;";
+        skia skill; wait(0);";
     let implicit = run(&format!("{prefix} baicang attack;"));
     let explicit = run(&format!("{prefix} baicang swap; baicang attack;"));
     assert!(

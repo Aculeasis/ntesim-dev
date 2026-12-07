@@ -297,6 +297,7 @@ pub(crate) trait CharacterKit: Sync {
         &self,
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,
         _actor: usize,
+        _continue_redirect: bool,
     ) -> Result<(), String> {
         Ok(())
     }

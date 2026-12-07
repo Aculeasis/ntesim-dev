@@ -70,6 +70,8 @@ pub(crate) fn committed(
         context,
         advance_during_active_stop: active_stop,
     });
+    state.actors[actor].redirect_cast =
+        (primary_slot == Some(super::metadata::PrimaryActionSlot::Skill)).then_some(command);
     let is_boss = request
         .targets
         .get(request.aim_target(command))
