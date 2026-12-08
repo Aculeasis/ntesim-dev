@@ -32,7 +32,7 @@ For new capabilities, simulation mechanics changes, and material changes to beha
 2. Explore only the relevant capability, detailed reference, mechanics evidence and current implementation. Draft a focused proposal, behavioral delta, design and verifiable tasks using the standard `spec-driven` schema. `$openspec-propose` is planning-only; use `$openspec-apply-change` when implementation is authorized. A user request to perform the full work already supplies that authorization.
 3. Implement the tasks and keep their checkboxes and artifacts current. Update a requirement's complete block and scenarios under `MODIFIED`; keep supporting reference edits in the same change. Pure refactors/tooling/docs without behavioral changes can declare `skip_specs: true` in `.openspec.yaml`. Do not manufacture requirements for a typo or implementation-only edit.
 4. Run the applicable existing tests and review the diff. `python tools/openspec.py validate --all --strict --no-interactive --concurrency 4` checks documents; `python tools/checkpoint.py run` checks the affected integration boundary. Requirements are not proof of passing tests or verified game facts.
-5. After tracked tasks and checks pass, synchronize and archive. The generated archive skill offers interactive sync choices. For an explicitly authorized complete CLI lifecycle, `python tools/openspec.py archive CHANGE --yes` validates, applies deltas and archives locally without a second confirmation. Avoid archive overrides that bypass validation or skip required spec sync. Then run `python tools/openspec.py validate --archived --strict --no-interactive --concurrency 4` and checkpoint on the final tree before committing.
+5. After tracked tasks and checks pass, synchronize and archive. The generated archive skill offers interactive sync choices. For an explicitly authorized complete CLI lifecycle, `python tools/openspec.py archive CHANGE --yes` validates, applies deltas and archives locally without a second confirmation. Avoid archive overrides that bypass validation or skip required spec sync. Then run `python tools/openspec.py validate --archived --strict --no-interactive --concurrency 4` and checkpoint on the final tree.
 
 Use short behavior requirements with concrete GIVEN/WHEN/THEN scenarios. Keep public formats/limits in a capability's detailed reference, decisions in design/ADRs and source facts/uncertainty/independent calculations in mechanics references. Delete obsolete documents and repair links. Archived OpenSpec changes preserve actual work; do not import pre-migration completion prose as fictional changes.
 
@@ -40,7 +40,7 @@ Use short behavior requirements with concrete GIVEN/WHEN/THEN scenarios. Keep pu
 
 Small, local corrections within an existing capability can be made directly when they require no design decision or coordination across components. Examples include fixing copy, correcting a catalog label, and sorting an existing UI list by display name.
 
-Edit the affected files, run the focused checks for that behavior, and review the diff. If the fix needs a new or revised requirement, update its capability spec directly and run strict OpenSpec validation. Keep the normal pre-commit checkpoint. Direct fixes require no proposal, design, task list, or archive.
+Edit the affected files, run the focused checks for that behavior, and review the diff. If the fix needs a new or revised requirement, update its capability spec directly and run strict OpenSpec validation. Run the normal checkpoint. Direct fixes require no proposal, design, task list, or archive.
 
 ## Evidence and modeling
 
@@ -57,7 +57,7 @@ Record source facts, reasoned model hypotheses, applicability limits and indepen
    Research constructors resolve admitted primary packets through that registry; historical preview effects can be child packets and cannot define executable input identity. Bind research critical eligibility to the admitted effects and use explicit assumption declarations where a research input requires them. Integration examples must either finish scheduled effects or explicitly expect a horizon cutoff. Test unsupported outcomes separately from successful execution.
 3. Add shared reusable behavior to core, character/weapon/set transitions to their owner in content, and orchestration to research. Do not add source-site brands or another preview default.
 4. Connect admission, packet delivery, callbacks, resources/clocks and final receipts in the actual gameplay path. A synthetic service alone does not complete the mechanic.
-5. Check formula values against independent calculations or compatible damage spreadsheets; verify causal logic, invalid inputs and native replay. Keep assumptions/unsupported branches visible. Update the owning card and commit the tested result under the [delivery rules](../AGENTS.md#checks-and-delivery). Use the affected-boundary checks below.
+5. Check formula values against independent calculations or compatible damage spreadsheets; verify causal logic, invalid inputs and native replay. Keep assumptions/unsupported branches visible. Update the owning card and follow the [delivery rules](../AGENTS.md#checks-and-delivery). Use the affected-boundary checks below.
 
 ## Test scope
 

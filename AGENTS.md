@@ -34,9 +34,9 @@ Preserve unrelated edits. Local tools and children share at most four logical CP
 
 Inspect existing coverage before adding tests. Rust tests own mechanics and independent numeric/causal checks; extend the relevant existing boundary. Integration checks need a distinct transport, package, replay or UI risk. Do not introduce test-count or line-count quotas, copied kit suites or new `tools/verify_*.py` scripts.
 
-Run focused checks, review the stable diff, then `python tools/checkpoint.py run` before committing. [Check selection](docs/DEVELOPMENT.md#choosing-checks) owns native, WASM/Worker smoke and browser boundaries. OpenSpec validation checks documents, not simulator correctness. Reuse valid receipts and rerun affected checks after fixes.
+Run focused checks and review the stable diff. Run `python tools/checkpoint.py run` before any requested commit. [Check selection](docs/DEVELOPMENT.md#choosing-checks) owns native, WASM/Worker smoke and browser boundaries. OpenSpec validation checks documents, not simulator correctness. Reuse valid receipts and rerun affected checks after fixes.
 
-Commit coherent changes. Archive completed OpenSpec changes after checks, keeping specs and code consistent. Delete obsolete documentation and repair its consumers rather than creating forwarding stubs. Publication or deployment requires explicit authorization. Report behavior, checks and material limits.
+Archive completed OpenSpec changes after checks, keeping specs and code consistent. Delete obsolete documentation and repair its consumers rather than creating forwarding stubs. Publication or deployment requires explicit authorization. Report behavior, checks and material limits.
 
 When merging a completed branch into `main`, if the branch has only a single commit with a proper message, fast-forward merge it (`--ff-only`). If the branch has multiple commits, use squash merge and create one descriptive commit unless the user explicitly requests another strategy.
 
