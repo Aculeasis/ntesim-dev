@@ -111,8 +111,8 @@ pub(crate) fn deliver_harmonics_hit(
         provenance: provenance.clone(),
     };
     let metadata = crate::simulation::metadata::ActionPacketMetadata {
-        action,
-        packet,
+        action: action.into(),
+        packet: packet.into(),
         binding: crate::simulation::metadata::ActionPacketBinding {
             kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: "GA_Mitsuki070_Passive_1".into(),

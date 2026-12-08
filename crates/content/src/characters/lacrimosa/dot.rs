@@ -356,8 +356,8 @@ impl NightmareApplication {
             per_stack_ratio: coefficient.rate,
             scaling_stat: coefficient.scaling_stat,
             metadata: std::sync::Arc::new(ActionPacketMetadata {
-                action: action.clone(),
-                packet,
+                action: action.clone().into(),
+                packet: packet.into(),
                 binding: ActionPacketBinding {
                     energy_group_id: None,
                     kind: ActionPacketBindingKind::OwnerChild,

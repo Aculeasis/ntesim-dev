@@ -344,8 +344,8 @@ fn resolve_requested_action_packet_uncached(
         return Err("research action metadata declaration was not used by this action".into());
     }
     Ok(ActionPacketMetadata {
-        action,
-        packet,
+        action: action.into(),
+        packet: packet.into(),
         binding,
     })
 }

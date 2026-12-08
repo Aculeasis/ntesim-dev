@@ -408,8 +408,8 @@ fn schedule_an_hun_zhou_two(
         provenance,
     };
     let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
-        action: action_meta,
-        packet,
+        action: action_meta.into(),
+        packet: packet.into(),
         binding: crate::simulation::metadata::ActionPacketBinding {
             energy_group_id: None,
             kind: crate::simulation::metadata::ActionPacketBindingKind::NativeDirect,

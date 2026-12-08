@@ -473,7 +473,7 @@ fn dispatch_critical_dodge(
     let current_time_us = state.current_time_us;
     let active_actor_index = state.active_actor_index;
     let mut gear_assumptions = std::collections::BTreeMap::new();
-    let action_metadata = crate::simulation::metadata::ActionMetadata {
+    let action_metadata = std::sync::Arc::new(crate::simulation::metadata::ActionMetadata {
         categories: std::collections::BTreeSet::new(),
         gameplay_tags: vec![crate::weapons::thief_candy::CRITICAL_DODGE_TAG.into()],
         ability_id: "player_input_dash".into(),
@@ -487,7 +487,7 @@ fn dispatch_critical_dodge(
             id: CRITICAL_DODGE_ID.as_str().into(),
             description: CRITICAL_DODGE_ID.description().into(),
         },
-    };
+    });
     let mut cast = crate::runtime_api::CastContext {
         origins: &mut state.origins,
         command_index,

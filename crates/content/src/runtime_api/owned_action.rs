@@ -1,11 +1,12 @@
 //! Retained admitted identity/talent for later owner packets, without stat snapshots.
 use super::{CallbackContext, CastContext};
 use crate::simulation::metadata::ActionMetadata;
+use std::sync::Arc;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct OwnedAction {
     command: usize,
     coordinate: usize,
-    action: ActionMetadata,
+    action: Arc<ActionMetadata>,
 }
 impl OwnedAction {
     pub(crate) fn command(&self) -> usize {

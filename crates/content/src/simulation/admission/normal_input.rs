@@ -57,11 +57,12 @@ pub(super) fn select(
         &accepted,
     )?;
     if let Some(role) = role {
-        metadata.action.input_role = Some(role);
-        metadata.action.primary_slot = PrimaryActionSlot::from_input_role(role);
-        metadata.action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
-        metadata.action.gameplay_tags.clear();
-        metadata.action.input_role_provenance = Some(MetadataProvenance::AcceptedModelHypothesis {
+        let action = metadata.action_mut();
+        action.input_role = Some(role);
+        action.primary_slot = PrimaryActionSlot::from_input_role(role);
+        action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
+        action.gameplay_tags.clear();
+        action.input_role_provenance = Some(MetadataProvenance::AcceptedModelHypothesis {
             id: model.as_str().into(),
             description: model.description().into(),
         });

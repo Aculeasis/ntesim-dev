@@ -215,7 +215,8 @@ fn metadata(effect: &str) -> ActionPacketMetadata {
             source_evidence: None,
             identity_evidence: None,
             provenance: provenance.clone(),
-        },
+        }
+        .into(),
         packet: PacketMetadata {
             damage_effect_id: effect.into(),
             native_ga_name: None,
@@ -232,7 +233,8 @@ fn metadata(effect: &str) -> ActionPacketMetadata {
             source_evidence: None,
             provenance: provenance.clone(),
             packet_kind: PacketClassification::ArcChain,
-        },
+        }
+        .into(),
         binding: ActionPacketBinding {
             energy_group_id: None,
             kind: ActionPacketBindingKind::OwnerChild,

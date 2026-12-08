@@ -332,22 +332,10 @@ impl GameSimulatorState {
         &mut self,
         assumptions: &[(&str, &str)],
     ) -> Result<Vec<String>, String> {
-        let mut ids = Vec::with_capacity(assumptions.len());
+        let mut ids = Vec::new();
         for &(id, description) in assumptions {
-            match self.receipt_model_assumptions.get(id) {
-                Some(previous) => {
-                    if previous != description {
-                        return Err(format!(
-                            "resolved model assumption has conflicting descriptions: {id}"
-                        ));
-                    }
-                }
-                None => {
-                    self.receipt_model_assumptions
-                        .insert(id.to_owned(), description.to_owned());
-                }
-            }
-            if !ids.iter().any(|existing: &String| existing == id) {
+            self.record_receipt_assumption(id, description)?;
+            if self.record_detail && !ids.iter().any(|existing: &String| existing == id) {
                 ids.push(id.to_owned());
             }
         }
@@ -374,7 +362,7 @@ impl GameSimulatorState {
                         .insert(id.clone(), description);
                 }
             }
-            if !ids.contains(&id) {
+            if self.record_detail && !ids.contains(&id) {
                 ids.push(id);
             }
         }
@@ -382,6 +370,20 @@ impl GameSimulatorState {
             ids.sort();
         }
         Ok(ids)
+    }
+
+    fn record_receipt_assumption(&mut self, id: &str, description: &str) -> Result<(), String> {
+        match self.receipt_model_assumptions.get(id) {
+            Some(previous) if previous != description => Err(format!(
+                "resolved model assumption has conflicting descriptions: {id}"
+            )),
+            Some(_) => Ok(()),
+            None => {
+                self.receipt_model_assumptions
+                    .insert(id.to_owned(), description.to_owned());
+                Ok(())
+            }
+        }
     }
 
     pub(crate) fn intern_provenance(
@@ -398,7 +400,7 @@ impl GameSimulatorState {
                 id,
                 description,
             } => {
-                self.record_receipt_assumptions([(id.clone(), description.clone())])?;
+                self.record_receipt_assumption(id, description)?;
                 Ok(
                     crate::simulation::metadata::NormalizedMetadataProvenance::AcceptedModelHypothesis {
                         hypothesis_id: id.clone(),

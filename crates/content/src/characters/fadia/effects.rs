@@ -297,8 +297,9 @@ fn transfer(
         None,
         &ctx.request.model_assumptions,
     )?;
-    metadata.action.ability_id = ABILITY.into();
-    metadata.action.input_role = Some(crate::simulation::metadata::InputActionRole::Other);
+    let action = metadata.action_mut();
+    action.ability_id = ABILITY.into();
+    action.input_role = Some(crate::simulation::metadata::InputActionRole::Other);
     metadata.binding.kind = crate::simulation::metadata::ActionPacketBindingKind::OwnerChild;
     metadata.binding.initiating_ability_id = ABILITY.into();
     let group = crate::runtime_api::next_packet_group(owner, &mut ctx.state.actors[owner])?;

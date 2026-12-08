@@ -604,8 +604,9 @@ pub(crate) fn settle(
             |_, event| {
                 if let GameEventData::HitDelivery { metadata, .. } = &mut event.data {
                     let meta = std::sync::Arc::make_mut(metadata);
-                    meta.packet.fixed_crit_rate = Some(one);
-                    meta.packet.fixed_crit_rate_provenance = provenance.clone();
+                    let packet = meta.packet_mut();
+                    packet.fixed_crit_rate = Some(one);
+                    packet.fixed_crit_rate_provenance = provenance.clone();
                 }
                 Ok(None)
             },

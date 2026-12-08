@@ -178,8 +178,9 @@ pub(super) fn dispatch_owner_entry(
         u32::try_from(entry.coordinate).map_err(|_| "entry talent coordinate overflow")?;
     let (rate, scaling, mut metadata) =
         prepare_packet(ctx.request, config, entry.ability, entry.effect, coordinate)?;
-    metadata.action.input_role = Some(super::metadata::InputActionRole::Other);
-    metadata.action.primary_slot = None;
+    let action = metadata.action_mut();
+    action.input_role = Some(super::metadata::InputActionRole::Other);
+    action.primary_slot = None;
     let command = GameActionCommand::InvokeAbility {
         timestamp_us: now,
         actor_index,

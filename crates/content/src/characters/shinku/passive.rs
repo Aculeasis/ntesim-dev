@@ -280,7 +280,7 @@ pub(crate) fn remove_a5_def_buff(buffs: &mut BuffManager, actor_index: usize) {
     buffs.remove_owned_buff(A5_DEF_BUFF_ID, "character:1076", actor_index);
 }
 
-fn watch_action_metadata(provenance_id: crate::HypothesisId) -> ActionMetadata {
+fn watch_action_metadata(provenance_id: crate::HypothesisId) -> std::sync::Arc<ActionMetadata> {
     let provenance = MetadataProvenance::AcceptedModelHypothesis {
         id: provenance_id.into(),
         description: provenance_id.description().into(),
@@ -297,6 +297,7 @@ fn watch_action_metadata(provenance_id: crate::HypothesisId) -> ActionMetadata {
         identity_evidence: None,
         provenance,
     }
+    .into()
 }
 
 pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {

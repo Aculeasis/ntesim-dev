@@ -106,29 +106,39 @@ impl EventQueue {
         Self::default()
     }
     pub(crate) fn sync(&mut self, clock: &RuntimeModeClock) -> Result<(), String> {
-        let delta = clock
-            .absolute_us()
+        let now_us = clock.absolute_us();
+        let delta = now_us
             .checked_sub(self.now_us)
             .ok_or("queue clock reversal")?;
         let policy = clock.progression_policy();
         let changed = policy != self.policy;
-        if delta != 0 || changed {
+        // Future running heads keep their absolute times under the same policy.
+        // When time catches up, recheck ties with other domains.
+        if changed
+            || (delta != 0
+                && self
+                    .next_head
+                    .get()
+                    .flatten()
+                    .is_some_and(|(_, head)| head.time_us <= now_us))
+        {
             self.next_head.set(None);
-            for (domain, queue) in &mut self.domains {
-                if queue.running && delta != 0 {
-                    queue.elapsed_us = queue
-                        .elapsed_us
-                        .checked_add(delta)
-                        .ok_or("timer coordinate overflow")?;
-                }
-                if changed {
-                    queue.running = policy.progresses(*domain);
-                }
-            }
-            self.now_us = clock.absolute_us();
-            self.policy = policy;
         }
-        self.domains.retain(|_, queue| !queue.events.is_empty());
+        self.domains.retain(|&domain, queue| {
+            if queue.events.is_empty() {
+                return false;
+            }
+            // A domain has elapsed at most the previous absolute time.
+            if queue.running {
+                queue.elapsed_us += delta;
+            }
+            if changed {
+                queue.running = policy.progresses(domain);
+            }
+            true
+        });
+        self.now_us = now_us;
+        self.policy = policy;
         self.detached_domains.clear();
         Ok(())
     }
@@ -567,6 +577,33 @@ mod tests {
     use crate::callbacks::ContentEvent;
     use ntesim_core::execution::CausalPriority;
     use ntesim_core::kernel::timing::{PauseOwner, RuntimeModeClock};
+
+    #[test]
+    fn advancing_past_a_cached_head_rechecks_equal_time_order() {
+        let mut queue = EventQueue::new();
+        for (domain, time_us, seq) in [(ClockDomain::World, 5, 2), (ClockDomain::Absolute, 8, 1)] {
+            queue.push_on(
+                domain,
+                ScheduledGameEvent {
+                    time_us,
+                    priority: CausalPriority::ProcCallback,
+                    seq,
+                    data: GameEventData::ResumeLiveEnergyWait,
+                },
+            );
+        }
+        assert_eq!(queue.peek().unwrap().sequence, 2);
+
+        let mut clock = RuntimeModeClock::default();
+        clock.advance_to(2).unwrap();
+        queue.sync(&clock).unwrap();
+        assert_eq!(queue.peek().unwrap().time_us, 5);
+
+        clock.advance_to(9).unwrap();
+        queue.sync(&clock).unwrap();
+        assert_eq!(queue.pop().unwrap().seq, 1);
+        assert_eq!(queue.pop().unwrap().seq, 2);
+    }
 
     #[test]
     fn bind_mode_preserves_explicit_action_domains_of_other_events() {

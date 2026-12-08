@@ -212,7 +212,7 @@ fn emit_proc(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
-        &action,
+        &action.into(),
         PACKET,
         &ctx.request.model_assumptions,
     )?;

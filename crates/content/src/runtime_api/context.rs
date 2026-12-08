@@ -40,7 +40,7 @@ pub struct CastContext<'a> {
     pub(crate) active_actor_index: usize,
     pub(crate) target_index: usize,
     pub(crate) ability_id: &'a str,
-    pub(crate) action_metadata: &'a crate::simulation::metadata::ActionMetadata,
+    pub(crate) action_metadata: &'a Arc<crate::simulation::metadata::ActionMetadata>,
     pub(crate) packet_metadata: Option<&'a crate::simulation::metadata::PacketMetadata>,
     pub(crate) hit_time_us: u64,
     pub(crate) time_us: u64,
@@ -82,7 +82,7 @@ impl ChildPacketCacheKey {
 struct ChildPacketCacheEntry {
     base_atk_rate: ntesim_core::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
-    packet: crate::simulation::metadata::PacketMetadata,
+    packet: Arc<crate::simulation::metadata::PacketMetadata>,
     binding: crate::simulation::metadata::ActionPacketBinding,
 }
 
@@ -115,7 +115,7 @@ const MAX_CACHED_CHILD_PACKETS: usize = 4_096;
 fn resolve_child_packet(
     content_id: &str,
     character_id: &str,
-    action_metadata: &crate::simulation::metadata::ActionMetadata,
+    action_metadata: &Arc<crate::simulation::metadata::ActionMetadata>,
     damage_effect_id: &str,
     array_index: u32,
     model_assumptions: &std::collections::BTreeMap<String, String>,
@@ -1126,7 +1126,7 @@ pub struct ActorHitContext<'a> {
     pub(crate) command_index: usize,
     pub(crate) request: &'a GameScenarioRequest,
     pub(crate) execution_assumptions: &'a mut std::collections::BTreeMap<String, String>,
-    pub(crate) action_metadata: &'a crate::simulation::metadata::ActionMetadata,
+    pub(crate) action_metadata: &'a Arc<crate::simulation::metadata::ActionMetadata>,
     pub(crate) target_level: u32,
     pub(crate) queue: &'a mut BinaryHeap,
     pub(crate) sequence: &'a mut u64,

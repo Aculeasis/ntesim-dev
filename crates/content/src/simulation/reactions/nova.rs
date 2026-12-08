@@ -237,10 +237,11 @@ fn settle_extension(
         None,
         "EExecutionDamageTypeEX::DAMAGE_TYPE_MENTAL",
     )?;
-    metadata.action.ability_id = effect.ability_id.into();
-    metadata.action.provenance = provenance.clone();
-    metadata.action.input_role_provenance = Some(provenance.clone());
-    metadata.packet.provenance = provenance.clone();
+    let action = metadata.action_mut();
+    action.ability_id = effect.ability_id.into();
+    action.provenance = provenance.clone();
+    action.input_role_provenance = Some(provenance.clone());
+    metadata.packet_mut().provenance = provenance.clone();
     metadata.binding.initiating_ability_id = effect.ability_id.into();
     metadata.binding.provenance = Some(provenance);
     let mut snapshot = event.snapshot.clone();

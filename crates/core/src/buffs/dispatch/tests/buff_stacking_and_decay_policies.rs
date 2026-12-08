@@ -28,10 +28,14 @@ fn buff_stacking_and_decay_policies() {
     };
 
     manager.apply_buff(buff.clone(), 0, 0).unwrap();
+    assert!(manager.has_due_expiry(2_000_000));
     manager.apply_buff(buff.clone(), 0, 100_000).unwrap();
+    assert!(!manager.has_due_expiry(2_000_000));
     manager.apply_buff(buff.clone(), 0, 200_000).unwrap();
 
     assert_eq!(manager.active_buffs[0].stacks, 3);
+    assert!(!manager.has_due_expiry(2_199_999));
+    assert!(manager.has_due_expiry(2_200_000));
 
     manager.advance_time(2_200_000);
     assert_eq!(manager.active_buffs[0].stacks, 2);
@@ -41,6 +45,7 @@ fn buff_stacking_and_decay_policies() {
 
     manager.advance_time(6_200_000);
     assert!(manager.active_buffs.is_empty());
+    assert!(!manager.has_due_expiry(u64::MAX));
 }
 
 #[test]

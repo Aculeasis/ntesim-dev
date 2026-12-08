@@ -268,7 +268,7 @@ impl Trial<'_> {
             &self.request,
             &self.request.actors[actor],
             runtime,
-            &candidate,
+            candidate,
         ) else {
             return Ok(None);
         };

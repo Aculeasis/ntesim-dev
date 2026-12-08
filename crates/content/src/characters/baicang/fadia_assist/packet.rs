@@ -21,7 +21,7 @@ pub(super) fn prepare(ctx: &CallbackContext<'_>, owner: usize) -> Result<Prepare
         id: HYPOTHESIS_ID.as_str().into(),
         description: HYPOTHESIS_ID.description().into(),
     };
-    let mut action = crate::simulation::metadata::resolve_requested_action_packet(
+    let mut action_metadata = crate::simulation::metadata::resolve_requested_action_packet(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
@@ -31,6 +31,7 @@ pub(super) fn prepare(ctx: &CallbackContext<'_>, owner: usize) -> Result<Prepare
         &ctx.request.model_assumptions,
     )?
     .action;
+    let action = std::sync::Arc::make_mut(&mut action_metadata);
     action.ability_id = ABILITY.into();
     action.native_ability_index = None;
     action.input_role = Some(InputActionRole::Other);
@@ -44,7 +45,7 @@ pub(super) fn prepare(ctx: &CallbackContext<'_>, owner: usize) -> Result<Prepare
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
-        &action,
+        &action_metadata,
         PACKET,
         &ctx.request.model_assumptions,
     )?;

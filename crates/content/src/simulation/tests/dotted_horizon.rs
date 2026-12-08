@@ -56,11 +56,15 @@ fn dotted_horizon_counts_each_recipient_refreshes_at_cap_and_buffs_only_owner_su
     let prepared = crate::simulation::validation::validate_and_resolve(&request, &limits).unwrap();
     let direct = prepared[0].as_deref().unwrap().clone();
     let mut chaos = direct.clone();
-    chaos.packet.element = Some(DamageElement::Chaos);
-    chaos.packet.native_damage_type_ex = "EExecutionDamageTypeEX::DAMAGE_TYPE_CHAOS".into();
+    let packet = chaos.packet_mut();
+    packet.element = Some(DamageElement::Chaos);
+    packet.native_damage_type_ex = "EExecutionDamageTypeEX::DAMAGE_TYPE_CHAOS".into();
     chaos.binding.energy_group_id = Some("dotted-horizon-test-aoe".into());
     let mut summon = direct.clone();
-    summon.packet.semantic_tags.insert(SUMMON_DAMAGE_TAG.into());
+    summon
+        .packet_mut()
+        .semantic_tags
+        .insert(SUMMON_DAMAGE_TAG.into());
 
     let (mut run, _) = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
     run.queue.clear();

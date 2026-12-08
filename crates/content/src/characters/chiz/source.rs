@@ -1,11 +1,12 @@
 //! Captured native action identity shared by committed owner continuations.
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::metadata::ActionMetadata;
+use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub(super) struct Source {
     pub(super) command: usize,
     pub(super) coordinate: usize,
-    pub(super) action: ActionMetadata,
+    pub(super) action: Arc<ActionMetadata>,
 }
 impl Source {
     pub(super) fn capture(ctx: &CastContext<'_>) -> Result<Self, String> {

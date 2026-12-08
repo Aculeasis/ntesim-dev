@@ -212,8 +212,9 @@ fn parry_action_packet(tagged: bool) -> ActionPacketMetadata {
             source_evidence: None,
             identity_evidence: None,
             provenance: provenance.clone(),
-        },
-        packet,
+        }
+        .into(),
+        packet: packet.into(),
         binding: ActionPacketBinding {
             energy_group_id: None,
             kind: ActionPacketBindingKind::ResearchDeclared,
@@ -570,7 +571,7 @@ fn yaodao_input_role_parry_attack_emits_separate_ratio_child() {
         },
     }];
     let mut parent = parry_action_packet(false);
-    parent.action.input_role = Some(InputActionRole::ParryAttack);
+    parent.action_mut().input_role = Some(InputActionRole::ParryAttack);
     let (mut state, mut queue, mut hits, result) = settle_test_parent(&req, parent);
     result.unwrap();
     assert_eq!(hits.len(), 1, "parent hit settles first");

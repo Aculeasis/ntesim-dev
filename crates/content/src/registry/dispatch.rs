@@ -237,9 +237,8 @@ pub(crate) fn source_command(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &ActorRuntime,
-    template: &crate::simulation::GameActionCommand,
+    mut command: crate::simulation::GameActionCommand,
 ) -> Result<crate::simulation::GameActionCommand, String> {
-    let mut command = template.clone();
     if let Some(kit) = lookup_kit(&config.character_id) {
         kit.select_source_command(request, actor, &mut command)?;
     }

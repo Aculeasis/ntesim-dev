@@ -277,9 +277,19 @@ impl PacketMetadata {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ActionPacketMetadata {
-    pub action: ActionMetadata,
-    pub packet: PacketMetadata,
+    pub action: Arc<ActionMetadata>,
+    pub packet: Arc<PacketMetadata>,
     pub binding: ActionPacketBinding,
+}
+
+impl ActionPacketMetadata {
+    pub(crate) fn action_mut(&mut self) -> &mut ActionMetadata {
+        Arc::make_mut(&mut self.action)
+    }
+
+    pub(crate) fn packet_mut(&mut self) -> &mut PacketMetadata {
+        Arc::make_mut(&mut self.packet)
+    }
 }
 
 pub(crate) type SharedPacketMetadata = Arc<ActionPacketMetadata>;

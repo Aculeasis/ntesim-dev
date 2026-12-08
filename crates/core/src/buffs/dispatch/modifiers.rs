@@ -154,6 +154,15 @@ pub enum BuffDuration {
     },
 }
 
+impl BuffDuration {
+    fn expiry(&self) -> Option<u64> {
+        match *self {
+            Self::Permanent => None,
+            Self::Timed { expires_at_us, .. } => Some(expires_at_us),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, tag = "policy", rename_all = "snake_case")]
 pub enum RefreshPolicy {
@@ -281,27 +290,38 @@ impl ActiveBuffInstance {
 use std::hash::BuildHasher;
 
 #[derive(Clone, Copy, Debug, Default, Eq)]
-struct BuffIdBloom(u64);
+struct BuffIndex {
+    id_bloom: u64,
+    earliest_expiry: Option<u64>,
+}
 
-impl PartialEq for BuffIdBloom {
+// The index is derived from the active instances.
+impl PartialEq for BuffIndex {
     fn eq(&self, _other: &Self) -> bool {
         true
     }
 }
 
-impl BuffIdBloom {
+impl BuffIndex {
     fn mask(id: &str) -> u64 {
         let hash = crate::fast_hash::FxBuildHasher.hash_one(id);
         (1u64 << (hash & 63)) | (1u64 << ((hash >> 6) & 63))
     }
 
-    fn insert(&mut self, id: &str) {
-        self.0 |= Self::mask(id);
+    fn insert(&mut self, id: &str, expiry: Option<u64>) {
+        self.id_bloom |= Self::mask(id);
+        self.include_expiry(expiry);
+    }
+
+    fn include_expiry(&mut self, expiry: Option<u64>) {
+        if let Some(expiry) = expiry {
+            self.earliest_expiry = Some(self.earliest_expiry.map_or(expiry, |old| old.min(expiry)));
+        }
     }
 
     fn may_contain(self, id: &str) -> bool {
         let m = Self::mask(id);
-        (self.0 & m) == m
+        (self.id_bloom & m) == m
     }
 }
 
@@ -310,7 +330,7 @@ pub struct BuffManager {
     pub(super) next_instance_id: u64,
     pub(super) active_buffs: Vec<ActiveBuffInstance>,
     #[serde(skip)]
-    id_bloom: BuffIdBloom,
+    index: BuffIndex,
 }
 
 impl BuffManager {
@@ -320,15 +340,33 @@ impl BuffManager {
 
     #[inline]
     pub fn may_have_id(&self, id: &str) -> bool {
-        self.id_bloom.may_contain(id)
+        self.index.may_contain(id)
     }
 
-    fn rebuild_id_bloom(&mut self) {
-        let mut bloom = BuffIdBloom::default();
+    fn rebuild_index(&mut self) {
+        self.index = BuffIndex::default();
         for buff in &self.active_buffs {
-            bloom.insert(&buff.id);
+            self.index.insert(&buff.id, buff.duration.expiry());
         }
-        self.id_bloom = bloom;
+    }
+
+    fn reindex_expiry(&mut self) {
+        self.index.earliest_expiry = self
+            .active_buffs
+            .iter()
+            .filter_map(|b| b.duration.expiry())
+            .min();
+    }
+
+    fn update_expiry(&mut self, previous: Option<u64>, next: Option<u64>) {
+        if let Some(previous) = previous
+            && self.index.earliest_expiry == Some(previous)
+            && next.is_none_or(|next| next > previous)
+        {
+            self.reindex_expiry();
+        } else {
+            self.index.include_expiry(next);
+        }
     }
 
     pub fn remove_owned_buff(&mut self, id: &str, source: &str, owner_actor: usize) -> usize {
@@ -338,7 +376,7 @@ impl BuffManager {
         });
         let removed = before - self.active_buffs.len();
         if removed > 0 {
-            self.rebuild_id_bloom();
+            self.rebuild_index();
         }
         removed
     }
@@ -349,7 +387,7 @@ impl BuffManager {
             .retain(|buff| buff.id != id || buff.source != source || buff.recipient != recipient);
         let removed = before - self.active_buffs.len();
         if removed > 0 {
-            self.rebuild_id_bloom();
+            self.rebuild_index();
         }
         removed
     }
@@ -369,7 +407,7 @@ impl BuffManager {
         });
         let removed = before - self.active_buffs.len();
         if removed > 0 {
-            self.rebuild_id_bloom();
+            self.rebuild_index();
         }
         removed
     }
@@ -432,6 +470,7 @@ impl BuffManager {
         let replace_earliest = def.refresh_policy == RefreshPolicy::IndependentReplaceEarliest;
         let mut independent_stacks = 0u32;
         let mut earliest = None;
+        let mut existing = None;
         for (index, buff) in self
             .active_buffs
             .iter()
@@ -462,6 +501,8 @@ impl BuffManager {
                 independent_stacks = independent_stacks
                     .checked_add(stacks)
                     .ok_or(DispatchError::ArithmeticOverflow)?;
+            } else {
+                existing.get_or_insert(index);
             }
             if replace_earliest
                 && let BuffDuration::Timed { expires_at_us, .. } = buff.duration
@@ -472,7 +513,7 @@ impl BuffManager {
         }
 
         if independent_stacks >= def.max_stacks {
-            if let Some((_, index)) = earliest {
+            if let Some((previous, index)) = earliest {
                 let buff = &mut self.active_buffs[index];
                 buff.duration = BuffDuration::Timed {
                     duration_us: def.duration_us.expect("validated timed replacement"),
@@ -481,16 +522,14 @@ impl BuffManager {
                 buff.stat_modifiers = def.stat_modifiers;
                 buff.source = def.source;
                 buff.owner_actor = owner_actor;
+                self.update_expiry(Some(previous), deadline);
             }
             self.advance_time(now_us);
             return Ok(());
         }
 
-        let existing = self.active_buffs.iter().find(|b| {
-            same_key(b) && b.effective_stacks_at(now_us) > 0 && !b.refresh_policy.is_independent()
-        });
-
-        if let Some(buff) = existing {
+        if let Some(index) = existing {
+            let buff = &self.active_buffs[index];
             match &def.refresh_policy {
                 RefreshPolicy::Extend { max_duration_us } => {
                     if let (BuffDuration::Timed { expires_at_us, .. }, Some(duration_us)) =
@@ -544,17 +583,23 @@ impl BuffManager {
                 .ok_or(DispatchError::ArithmeticOverflow)?;
         }
 
-        self.advance_time(now_us);
+        if self.has_due_expiry(now_us) {
+            self.advance_time(now_us);
+            // Removing prior instances can shift the validated index.
+            if existing.is_some() {
+                existing = self
+                    .active_buffs
+                    .iter()
+                    .position(|b| same_key(b) && !b.refresh_policy.is_independent());
+            }
+        }
 
-        let existing = self
-            .active_buffs
-            .iter_mut()
-            .find(|b| same_key(b) && !b.refresh_policy.is_independent());
-
-        if let Some(buff) = existing {
+        if let Some(index) = existing {
+            let buff = &mut self.active_buffs[index];
             match &def.refresh_policy {
                 RefreshPolicy::Disallow => {}
                 RefreshPolicy::Reset | RefreshPolicy::Extend { .. } => {
+                    let old_expiry = buff.duration.expiry();
                     let refreshed_duration = match (&def.refresh_policy, &buff.duration, deadline) {
                         (
                             RefreshPolicy::Extend { max_duration_us },
@@ -584,12 +629,14 @@ impl BuffManager {
                         _ => BuffDuration::Permanent,
                     };
                     buff.stacks = buff.stacks.saturating_add(stacks).min(buff.max_stacks);
+                    let new_expiry = refreshed_duration.expiry();
                     buff.duration = refreshed_duration;
                     buff.stat_modifiers = def.stat_modifiers;
                     buff.semantic_tags = def.semantic_tags;
                     buff.source_lifetime = def.source_lifetime;
                     buff.source = def.source;
                     buff.owner_actor = owner_actor;
+                    self.update_expiry(old_expiry, new_expiry);
                 }
                 RefreshPolicy::Independent | RefreshPolicy::IndependentReplaceEarliest => {
                     unreachable!()
@@ -607,7 +654,7 @@ impl BuffManager {
                 .next_instance_id
                 .checked_add(1)
                 .ok_or(DispatchError::ArithmeticOverflow)?;
-            self.id_bloom.insert(&def.id);
+            self.index.insert(&def.id, deadline);
             self.active_buffs.push(ActiveBuffInstance {
                 instance_id: self.next_instance_id,
                 stacking_scope: def.stacking_scope,
@@ -629,12 +676,15 @@ impl BuffManager {
     }
 
     pub fn has_due_expiry(&self, now_us: u64) -> bool {
-        self.active_buffs.iter().any(|buff| {
-            matches!(buff.duration, BuffDuration::Timed { expires_at_us, .. } if expires_at_us <= now_us)
-        })
+        self.index
+            .earliest_expiry
+            .is_some_and(|expiry| expiry <= now_us)
     }
 
     pub fn advance_time(&mut self, now_us: u64) {
+        if !self.has_due_expiry(now_us) {
+            return;
+        }
         let before = self.active_buffs.len();
         self.active_buffs.retain_mut(|buff| {
             let BuffDuration::Timed {
@@ -657,7 +707,9 @@ impl BuffManager {
             true
         });
         if self.active_buffs.len() != before {
-            self.rebuild_id_bloom();
+            self.rebuild_index();
+        } else {
+            self.reindex_expiry();
         }
     }
 }

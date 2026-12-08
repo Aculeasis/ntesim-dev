@@ -136,7 +136,7 @@ pub(in crate::simulation) fn cached_reaction_metadata(
     }
     let mut meta = reaction_metadata(effect_id, damage_kind, element.clone(), damage_type_ex)?;
     if let Some(fixed) = fixed_crit_rate {
-        meta.packet.fixed_crit_rate = Some(fixed);
+        meta.packet_mut().fixed_crit_rate = Some(fixed);
     }
     let built = std::sync::Arc::new(meta);
     if let Ok(mut cache) = REACTION_METADATA_CACHE.write() {
@@ -188,7 +188,8 @@ pub(in crate::simulation) fn reaction_metadata(
             source_evidence: None,
             identity_evidence: None,
             provenance: provenance.clone(),
-        },
+        }
+        .into(),
         packet: PacketMetadata {
             damage_effect_id: effect_id.into(),
             native_ga_name: None,
@@ -205,7 +206,8 @@ pub(in crate::simulation) fn reaction_metadata(
             source_evidence: None,
             provenance: provenance.clone(),
             packet_kind: crate::simulation::metadata::PacketClassification::Standard,
-        },
+        }
+        .into(),
         binding: ActionPacketBinding {
             energy_group_id: None,
             kind: ActionPacketBindingKind::OwnerChild,

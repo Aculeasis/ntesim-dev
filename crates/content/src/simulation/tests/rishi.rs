@@ -323,7 +323,7 @@ fn cast_with_role(
         active_actor_index: 0,
         target_index: 0,
         ability_id: "caller-test",
-        action_metadata: &metadata,
+        action_metadata: &metadata.into(),
         packet_metadata: None,
         hit_time_us: time_us,
         world_time_us: time_us,

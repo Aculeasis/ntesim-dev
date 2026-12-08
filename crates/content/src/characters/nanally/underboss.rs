@@ -172,17 +172,14 @@ fn schedule_packets(
         )?;
         let mut metadata = ctx.child_packet_metadata(effect)?;
         // The Global client tags each Underboss effect as summon damage.
-        metadata
-            .packet
-            .semantic_tags
-            .insert(SUMMON_DAMAGE_TAG.into());
-        metadata.packet.semantic_provenance = Some(
-            metadata
-                .binding
-                .provenance
-                .clone()
-                .ok_or("Underboss packet needs its owner binding for summon damage")?,
-        );
+        let provenance = metadata
+            .binding
+            .provenance
+            .clone()
+            .ok_or("Underboss packet needs its owner binding for summon damage")?;
+        let packet = metadata.packet_mut();
+        packet.semantic_tags.insert(SUMMON_DAMAGE_TAG.into());
+        packet.semantic_provenance = Some(provenance);
         packets.push(Packet {
             effect: (*effect).into(),
             rate: coeff.rate,

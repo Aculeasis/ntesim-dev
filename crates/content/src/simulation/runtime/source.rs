@@ -197,7 +197,7 @@ impl PreparedSourceScenario {
                         .as_ref()
                         .expect("required action has initial state")
                         .actors[actor_index],
-                    &descriptor.command,
+                    descriptor.command.clone(),
                 ) {
                     Ok(cmd) => cmd,
                     Err(_) => continue,

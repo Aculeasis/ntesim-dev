@@ -74,7 +74,7 @@ fn with_gear_context(
         active_actor_index: state.active_actor_index,
         target_index: 0,
         ability_id: &action.ability_id,
-        action_metadata: action,
+        action_metadata: &action.clone().into(),
         packet_metadata: packet,
         world_time_us: time_us,
         time_us,

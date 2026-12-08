@@ -199,11 +199,12 @@ impl VitalState {
         }
         let mut remaining = amount;
         let mut absorbed = Vec::new();
-        let indices: Box<dyn Iterator<Item = usize>> = match self.order {
-            ShieldOrder::OldestFirst => Box::new(0..self.shields.len()),
-            ShieldOrder::NewestFirst => Box::new((0..self.shields.len()).rev()),
-        };
-        for index in indices {
+        let count = self.shields.len();
+        for step in 0..count {
+            let index = match self.order {
+                ShieldOrder::OldestFirst => step,
+                ShieldOrder::NewestFirst => count - 1 - step,
+            };
             let shield = &mut self.shields[index];
             let taken = remaining.min(shield.remaining);
             if taken > 0 {

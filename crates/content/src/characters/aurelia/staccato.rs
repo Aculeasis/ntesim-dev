@@ -217,8 +217,8 @@ fn schedule_perfect_bullet(
         provenance: provenance.clone(),
     };
     let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
-        action,
-        packet,
+        action: action.into(),
+        packet: packet.into(),
         binding: crate::simulation::metadata::ActionPacketBinding {
             kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: "GA_Mitsuki_Melee".into(),

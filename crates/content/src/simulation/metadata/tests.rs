@@ -155,7 +155,9 @@ fn exact_owner_child_edges_keep_initiator_packet_evidence() {
         ability_id,
     )
     .unwrap();
-    let action = resolve_action_metadata_with_owner(character_id, &native_action).unwrap();
+    let action = std::sync::Arc::new(
+        resolve_action_metadata_with_owner(character_id, &native_action).unwrap(),
+    );
     let binding =
         crate::characters::action_packet_bindings::resolve(character_id, ability_id, effect_id)
             .unwrap();
@@ -187,6 +189,23 @@ fn exact_owner_child_edges_keep_initiator_packet_evidence() {
     assert_eq!(
         resolved.packet.source_evidence.as_ref().unwrap().table,
         ntesim_data::native_damage::TABLE_NAME
+    );
+
+    let mut overridden = resolve_packet_for_action(
+        "ntesim-current",
+        tables,
+        character_id,
+        &action,
+        effect_id,
+        &assumptions,
+    )
+    .unwrap();
+    assert!(std::sync::Arc::ptr_eq(&resolved.action, &overridden.action));
+    assert!(std::sync::Arc::ptr_eq(&resolved.packet, &overridden.packet));
+    overridden.packet_mut().fixed_crit_rate = Some(ExactFraction::new(1, 1).unwrap());
+    assert_ne!(
+        resolved.packet.fixed_crit_rate,
+        overridden.packet.fixed_crit_rate
     );
 }
 

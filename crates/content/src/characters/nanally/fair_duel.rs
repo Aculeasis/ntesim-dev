@@ -208,8 +208,9 @@ fn emit(
             source_evidence: None,
             identity_evidence: None,
             provenance: provenance.clone(),
-        },
-        packet,
+        }
+        .into(),
+        packet: packet.into(),
         binding: ActionPacketBinding {
             kind: ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: ability.into(),

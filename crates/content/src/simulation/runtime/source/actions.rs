@@ -326,7 +326,7 @@ impl Trial<'_> {
             &self.request,
             &self.request.actors[actor],
             &self.execution.state.actors[actor],
-            &candidate,
+            candidate,
         )?;
         let same_actor_switch = matches!(&command, GameActionCommand::SwitchActor { .. })
             && actor == self.execution.state.active_actor_index;

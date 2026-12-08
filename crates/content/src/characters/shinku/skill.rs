@@ -567,17 +567,12 @@ fn hit_resource_gain(
         }
         _ => return Ok(None),
     };
-    let row = ntesim_data::native_action_metadata::resolve_damage_effect(
+    let scalar = ntesim_data::native_damage::charge_add(
         content_id,
         ntesim_data::skill_levels::frozen::tables(),
         effect_id,
-    )?;
-    let charge_value = row
-        .raw_row
-        .as_ref()
-        .and_then(|r| r.get("ChargeAdd"))
-        .ok_or_else(|| format!("Shinku hit {effect_id} missing ChargeAdd"))?;
-    let scalar = ntesim_data::native::parse_native_scalar(charge_value)?;
+    )?
+    .ok_or_else(|| format!("Shinku hit {effect_id} missing ChargeAdd"))?;
     let native_charge = ExactFraction::new(scalar.numerator(), scalar.denominator())?;
     Ok(Some(native_charge.mul(scale)?))
 }

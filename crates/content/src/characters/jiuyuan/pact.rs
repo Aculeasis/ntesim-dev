@@ -155,7 +155,7 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32,
 fn project(
     request: &crate::simulation::GameScenarioRequest,
     config: &crate::simulation::GameActorConfig,
-    action: Option<&ActionMetadata>,
+    action: Option<&std::sync::Arc<ActionMetadata>>,
     effect: &str,
     coordinate: u32,
 ) -> Result<Packet, String> {
@@ -486,8 +486,9 @@ pub(crate) fn consume_bud(
         .checked_mul(multiplier_den as u64)
         .ok_or("BudBoom ratio denominator overflow")?;
     if is_burst && awakening.has_effect(3) {
-        boom_meta.packet.unbal_value = Some(ExactFraction::new(4, 1)?);
-        boom_meta.packet.unbal_value_provenance = boom_meta.packet.semantic_provenance.clone();
+        let packet = boom_meta.packet_mut();
+        packet.unbal_value = Some(ExactFraction::new(4, 1)?);
+        packet.unbal_value_provenance = packet.semantic_provenance.clone();
     }
 
     let mut app = pact.application.clone();

@@ -1,6 +1,6 @@
 use super::*;
 use std::hash::BuildHasher;
-use std::sync::{LazyLock, RwLock};
+use std::sync::{Arc, LazyLock, RwLock};
 
 type PacketByIdCoords<'a> = (&'a str, &'a str);
 
@@ -43,12 +43,11 @@ struct PacketForActionKey {
     assumptions: AssumptionDeps,
 }
 
+type BoundPacket = (Arc<PacketMetadata>, ActionPacketBinding);
+
 #[derive(Default)]
 struct PacketForActionCache {
-    entries: ntesim_core::FastHashMap<
-        u64,
-        Vec<(PacketForActionKey, (PacketMetadata, ActionPacketBinding))>,
-    >,
+    entries: ntesim_core::FastHashMap<u64, Vec<(PacketForActionKey, BoundPacket)>>,
     count: usize,
 }
 
@@ -58,7 +57,7 @@ impl PacketForActionCache {
         hash: u64,
         coords: PacketForActionCoords<'_>,
         assumptions: &BTreeMap<String, String>,
-    ) -> Option<(&(PacketMetadata, ActionPacketBinding), &AssumptionDeps)> {
+    ) -> Option<(&BoundPacket, &AssumptionDeps)> {
         self.entries.get(&hash)?.iter().find_map(|(k, v)| {
             ((
                 k.content_id.as_str(),
@@ -409,8 +408,8 @@ pub(crate) fn resolve_native_action_packet(
         None,
     )?;
     Ok(ActionPacketMetadata {
-        action,
-        packet,
+        action: action.into(),
+        packet: packet.into(),
         binding,
     })
 }
@@ -471,7 +470,7 @@ pub(crate) fn resolve_packet_for_action(
     content_id: &str,
     tables: &BTreeMap<String, serde_json::Value>,
     character_id: &str,
-    action: &ActionMetadata,
+    action: &Arc<ActionMetadata>,
     damage_effect_id: &str,
     accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<ActionPacketMetadata, String> {
@@ -490,7 +489,7 @@ pub(crate) fn resolve_packet_for_action_tracked(
     content_id: &str,
     tables: &BTreeMap<String, serde_json::Value>,
     character_id: &str,
-    action: &ActionMetadata,
+    action: &Arc<ActionMetadata>,
     damage_effect_id: &str,
     tracked: &mut TrackedAssumptions<'_>,
 ) -> Result<ActionPacketMetadata, String> {
@@ -523,7 +522,10 @@ pub(crate) fn resolve_packet_for_action_tracked(
             damage_effect_id,
         )?;
         let mut local_tracked = TrackedAssumptions::new(accepted_assumptions);
-        let packet = resolve_packet_metadata_tracked(&native, &mut local_tracked)?;
+        let packet = Arc::new(resolve_packet_metadata_tracked(
+            &native,
+            &mut local_tracked,
+        )?);
         let deps = local_tracked.into_deps();
         tracked.record_deps(&deps);
         let binding = resolve_action_packet_binding(
@@ -579,7 +581,7 @@ pub(crate) fn resolve_packet_for_action_tracked(
     )?;
     Ok(ActionPacketMetadata {
         action: action.clone(),
-        packet,
+        packet: packet.into(),
         binding,
     })
 }

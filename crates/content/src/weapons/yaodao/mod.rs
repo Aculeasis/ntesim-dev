@@ -112,7 +112,8 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
             source_evidence: None,
             identity_evidence: None,
             provenance: provenance.clone(),
-        },
+        }
+        .into(),
         packet: PacketMetadata {
             damage_effect_id: PARRY_PACKET_EFFECT_ID.into(),
             native_ga_name: None,
@@ -129,7 +130,8 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
             source_evidence: None,
             provenance: provenance.clone(),
             packet_kind: PacketClassification::SeparateParry,
-        },
+        }
+        .into(),
         binding: ActionPacketBinding {
             energy_group_id: None,
             kind: ActionPacketBindingKind::OwnerChild,

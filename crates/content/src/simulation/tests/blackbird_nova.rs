@@ -176,10 +176,10 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
     nova::observe(&req, &mut state, 0, 1, &metadata, 10000).unwrap();
     nova::observe(&req, &mut state, 1, 1, &metadata, 2500).unwrap();
     for packet in ["ntesim.reaction.nova", PACKET] {
-        metadata.packet.damage_effect_id = packet.into();
+        metadata.packet_mut().damage_effect_id = packet.into();
         nova::observe(&req, &mut state, 0, 2, &metadata, 4000).unwrap();
     }
-    metadata.packet.damage_effect_id = "caller-effect".into();
+    metadata.packet_mut().damage_effect_id = "caller-effect".into();
     state.advance_unpaused_test_clock(5_100_000);
     nova::observe(&req, &mut state, 0, 3, &metadata, 5000).unwrap(); // Half-open expiry.
     for (target, generation, expected) in [(0, 10, 2000), (1, 11, 500)] {

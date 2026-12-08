@@ -15,10 +15,9 @@ impl ExpressionContext for Observation<'_> {
     }
 
     fn field(&self, parts: &[String]) -> Result<Value, String> {
-        let path = parts.iter().map(String::as_str).collect::<Vec<_>>();
-        let value = match path.as_slice() {
-            ["time"] => return seconds(self.state.mode_clock.relative_us()),
-            ["duration"] => {
+        match parts {
+            [field] if field == "time" => seconds(self.state.mode_clock.relative_us()),
+            [field] if field == "duration" => {
                 if !self.options.duration_specified
                     && self.options.stop != crate::simulation::GameStopPolicy::Victory
                 {
@@ -26,69 +25,56 @@ impl ExpressionContext for Observation<'_> {
                         "Field .duration is unavailable without a declared duration.".into(),
                     );
                 }
-                return seconds(
+                seconds(
                     if self.options.stop == crate::simulation::GameStopPolicy::Victory {
                         self.request.absolute_limit_us
                     } else {
                         self.request.relative_duration_us
                     },
-                );
+                )
             }
-            ["actor", "energy"] => return self.energy(self.state.active_actor_index),
-            ["target", "hp"] => self.state.targets[0].hp_current,
-            ["team", field @ ("stamina" | "staminamax")] => {
-                let stamina = self.state.combat_stamina.as_ref().ok_or_else(|| {
-                    format!("Missing combat stamina profile required by .team.{field}.")
-                })?;
-                let value = if *field == "stamina" {
-                    stamina.current
-                } else {
-                    crate::simulation::ExactFraction::from_ratio(stamina.profile.capacity)?
-                };
-                return ExactNumber::from_fraction(value).map(Value::Number);
-            }
-            [
-                name,
-                action @ ("skill" | "burst"),
-                property @ ("ready" | "cd"),
-            ] => {
-                return self.ability_field(name, action, property);
-            }
-            [name, "support", "ready"] => {
-                let index = self.actor_index(name, "support.ready")?;
-                u64::from(crate::simulation::support::ready(
-                    self.request,
-                    self.state,
-                    index,
-                )?)
-            }
-            [name, "arc", "ready"] => {
-                let index = self.actor_index(name, "arc.ready")?;
-                u64::from(crate::simulation::availability::arc(
-                    self.request,
-                    self.state,
-                    index,
-                )?)
-            }
-            [name, kind @ ("res" | "mods"), field] => {
-                return self.owner_field(name, kind, field);
-            }
-            [name, state, "active"] => return self.owner_field(name, "state", state),
-            [name, field] => return self.actor_field(name, field),
-            _ => return Err(format!("Unsupported live field .{}.", parts.join("."))),
-        };
-        Ok(number(value))
+            [name, field] => match (name.as_str(), field.as_str()) {
+                ("actor", "energy") => self.energy(self.state.active_actor_index),
+                ("target", "hp") => Ok(number(self.state.targets[0].hp_current)),
+                ("team", field @ ("stamina" | "staminamax")) => {
+                    let stamina = self.state.combat_stamina.as_ref().ok_or_else(|| {
+                        format!("Missing combat stamina profile required by .team.{field}.")
+                    })?;
+                    let value = if field == "stamina" {
+                        stamina.current
+                    } else {
+                        crate::simulation::ExactFraction::from_ratio(stamina.profile.capacity)?
+                    };
+                    ExactNumber::from_fraction(value).map(Value::Number)
+                }
+                (_, field) => self.actor_field(self.actor_index(parts)?, field),
+            },
+            [_, group, field] => match (group.as_str(), field.as_str()) {
+                (action @ ("skill" | "burst"), property @ ("ready" | "cd")) => {
+                    self.ability_field(self.actor_index(parts)?, action, property)
+                }
+                ("support", "ready") => {
+                    let index = self.actor_index(parts)?;
+                    crate::simulation::support::ready(self.request, self.state, index)
+                        .map(|ready| number(u64::from(ready)))
+                }
+                ("arc", "ready") => {
+                    let index = self.actor_index(parts)?;
+                    crate::simulation::availability::arc(self.request, self.state, index)
+                        .map(|ready| number(u64::from(ready)))
+                }
+                (kind @ ("res" | "mods"), field) => self.owner_field(parts, kind, field),
+                (state, "active") => self.owner_field(parts, "state", state),
+                _ => Err(format!("Unsupported live field .{}.", parts.join("."))),
+            },
+            _ => Err(format!("Unsupported live field .{}.", parts.join("."))),
+        }
     }
 }
 
 impl Observation<'_> {
-    fn owner_field(&self, name: &str, kind: &str, field: &str) -> Result<Value, String> {
-        let path = if kind == "state" {
-            format!("{field}.active")
-        } else {
-            format!("{kind}.{field}")
-        };
-        let index = self.actor_index(name, &path)?;
+    fn owner_field(&self, path: &[String], kind: &str, field: &str) -> Result<Value, String> {
+        let index = self.actor_index(path)?;
         let actor = &self.state.actors[index];
         let now = self.state.current_time_us;
         let result = match kind {
@@ -118,19 +104,21 @@ impl Observation<'_> {
                 .map(|active| number(u64::from(active))),
             _ => unreachable!("closed native query kind"),
         };
-        result.map_err(|message| format!(".{name}.{path}: {message}"))
+        result.map_err(|message| format!(".{}: {message}", path.join(".")))
     }
 
-    fn actor_index(&self, name: &str, field: &str) -> Result<usize, String> {
+    fn actor_index(&self, path: &[String]) -> Result<usize, String> {
+        let name = &path[0];
         self.actors
             .iter()
-            .position(|actor| actor.name == name)
-            .ok_or_else(|| format!("Unknown actor '{name}' in live field .{name}.{field}."))
+            .position(|actor| actor.name == *name)
+            .ok_or_else(|| format!("Unknown actor '{name}' in live field .{}.", path.join(".")))
     }
 
-    fn ability_field(&self, name: &str, action: &str, property: &str) -> Result<Value, String> {
-        let index = self.actor_index(name, &format!("{action}.{property}"))?;
-        let descriptor = self.actors[index]
+    fn ability_field(&self, index: usize, action: &str, property: &str) -> Result<Value, String> {
+        let actor = &self.actors[index];
+        let name = &actor.name;
+        let descriptor = actor
             .projection
             .public_actions
             .get(action)
@@ -141,7 +129,7 @@ impl Observation<'_> {
             self.request,
             &self.request.actors[index],
             &self.state.actors[index],
-            &candidate,
+            candidate,
         )?;
         let GameActionCommand::InvokeAbility {
             ability_id,
@@ -167,8 +155,7 @@ impl Observation<'_> {
         }
     }
 
-    fn actor_field(&self, name: &str, field: &str) -> Result<Value, String> {
-        let index = self.actor_index(name, field)?;
+    fn actor_field(&self, index: usize, field: &str) -> Result<Value, String> {
         let actor = &self.state.actors[index];
         let value = match field {
             "hp" => actor.hp,
@@ -182,7 +169,10 @@ impl Observation<'_> {
             "energymax" => actor.combat_energy_capacity(),
             "onfield" => u64::from(index == self.state.active_actor_index),
             "normal" => actor.character.next_normal(self.state.current_time_us)?,
-            _ => return Err(format!("Unsupported live field .{name}.{field}.")),
+            _ => {
+                let name = &self.actors[index].name;
+                return Err(format!("Unsupported live field .{name}.{field}."));
+            }
         };
         Ok(number(value))
     }

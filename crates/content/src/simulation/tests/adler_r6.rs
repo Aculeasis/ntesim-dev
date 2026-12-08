@@ -5,7 +5,7 @@ use serde_json::json;
 pub(super) fn adler_incantation_packet(
     request: &GameScenarioRequest,
 ) -> crate::simulation::metadata::PacketMetadata {
-    crate::simulation::metadata::resolve_requested_action_packet(
+    let resolved = crate::simulation::metadata::resolve_requested_action_packet(
         &request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         "character:1033",
@@ -14,8 +14,8 @@ pub(super) fn adler_incantation_packet(
         None,
         &request.model_assumptions,
     )
-    .unwrap()
-    .packet
+    .unwrap();
+    std::sync::Arc::unwrap_or_clone(resolved.packet)
 }
 
 #[test]

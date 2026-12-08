@@ -168,29 +168,31 @@ pub(crate) fn finish(
         id: MODEL.as_str().into(),
         description: MODEL.description().into(),
     };
-    metadata.action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
-    metadata.action.gameplay_tags.clear();
-    metadata.action.primary_slot = None;
-    metadata.action.input_role = Some(InputActionRole::Other);
-    metadata.action.native_ability_index = None;
-    metadata.action.source_evidence = None;
-    metadata.action.identity_evidence = None;
-    metadata.action.provenance = provenance.clone();
-    metadata.action.input_role_provenance = Some(provenance.clone());
-    metadata.packet.damage_effect_id = EXECUTE.into();
-    metadata.packet.damage_kind = ntesim_core::combat::DamageKind::True;
-    metadata.packet.element = None;
-    metadata.packet.native_ga_name = None;
-    metadata.packet.native_damage_source_category = None;
-    metadata.packet.native_damage_type_ex = "EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE".into();
-    metadata.packet.fixed_crit_rate = Some(zero);
-    metadata.packet.unbal_value = Some(zero);
-    metadata.packet.semantic_tags.clear();
-    metadata.packet.source_evidence = None;
-    metadata.packet.provenance = provenance.clone();
-    metadata.packet.fixed_crit_rate_provenance = Some(provenance.clone());
-    metadata.packet.unbal_value_provenance = Some(provenance.clone());
-    metadata.packet.semantic_provenance = Some(provenance.clone());
+    let action = metadata.action_mut();
+    action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
+    action.gameplay_tags.clear();
+    action.primary_slot = None;
+    action.input_role = Some(InputActionRole::Other);
+    action.native_ability_index = None;
+    action.source_evidence = None;
+    action.identity_evidence = None;
+    action.provenance = provenance.clone();
+    action.input_role_provenance = Some(provenance.clone());
+    let packet = metadata.packet_mut();
+    packet.damage_effect_id = EXECUTE.into();
+    packet.damage_kind = ntesim_core::combat::DamageKind::True;
+    packet.element = None;
+    packet.native_ga_name = None;
+    packet.native_damage_source_category = None;
+    packet.native_damage_type_ex = "EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE".into();
+    packet.fixed_crit_rate = Some(zero);
+    packet.unbal_value = Some(zero);
+    packet.semantic_tags.clear();
+    packet.source_evidence = None;
+    packet.provenance = provenance.clone();
+    packet.fixed_crit_rate_provenance = Some(provenance.clone());
+    packet.unbal_value_provenance = Some(provenance.clone());
+    packet.semantic_provenance = Some(provenance.clone());
     metadata.binding = ActionPacketBinding {
         energy_group_id: None,
         kind: ActionPacketBindingKind::OwnerChild,

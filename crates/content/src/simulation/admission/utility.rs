@@ -19,11 +19,12 @@ pub(super) fn select(
         id: utility.model.as_str().into(),
         description: utility.model.description().into(),
     };
-    metadata.action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
-    metadata.action.gameplay_tags.clear();
-    metadata.action.primary_slot = None;
-    metadata.action.input_role = Some(InputActionRole::Other);
-    metadata.action.input_role_provenance = Some(provenance.clone());
-    metadata.action.provenance = provenance;
+    let action = metadata.action_mut();
+    action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
+    action.gameplay_tags.clear();
+    action.primary_slot = None;
+    action.input_role = Some(InputActionRole::Other);
+    action.input_role_provenance = Some(provenance.clone());
+    action.provenance = provenance;
     Ok(metadata)
 }

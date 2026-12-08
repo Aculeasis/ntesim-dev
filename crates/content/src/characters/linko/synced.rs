@@ -198,8 +198,9 @@ fn schedule(
             source_evidence: packet.source_evidence.clone(),
             identity_evidence: packet.source_evidence.clone(),
             provenance: packet.provenance.clone(),
-        },
-        packet,
+        }
+        .into(),
+        packet: packet.into(),
         binding: ActionPacketBinding {
             energy_group_id: energy_group,
             kind: ActionPacketBindingKind::NativeDirect,
@@ -511,7 +512,7 @@ pub(crate) fn classify_ally_support(
             .linko()
             .is_ok_and(|linko| super::skill::oversync_remaining_us(linko, world_time_us) > 0)
     {
-        let packet = &mut Arc::make_mut(metadata).packet;
+        let packet = Arc::make_mut(metadata).packet_mut();
         packet
             .semantic_tags
             .extend([SYNC_TAG.into(), FOLLOW_UP_DAMAGE_TAG.into()]);
