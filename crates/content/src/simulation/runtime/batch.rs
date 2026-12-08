@@ -39,14 +39,14 @@ pub struct CompletedSourceTrial {
     pub field_times: Vec<TimeBasisPair<u64>>,
 }
 
-/// These maps own each source or trace kind only once per trial. Integer
-/// damage bins can be merged without changing rounding or summation order.
+/// Damage uses catalog indices during execution. Energy owns each trace kind
+/// once per actor and energy source. Damage bins merge exact integers.
 pub(super) struct BatchReceipts {
     hits_observed: usize,
     input_time_end_us: u64,
     by_actor: Vec<(u128, u64)>,
     by_target: Vec<u128>,
-    by_source: Vec<BTreeMap<String, BTreeMap<String, (u128, u64)>>>,
+    by_metadata: Vec<Vec<(u128, u64)>>,
     bucket_us: u64,
     bins: Vec<u128>,
     actions: Vec<BTreeMap<&'static str, u64>>,
@@ -93,7 +93,7 @@ impl BatchReceipts {
             input_time_end_us: 0,
             by_actor: vec![(0, 0); actors],
             by_target: vec![0; request.targets.len()],
-            by_source: vec![BTreeMap::new(); actors],
+            by_metadata: vec![Vec::new(); actors],
             bucket_us: 1_000_000,
             bins: Vec::new(),
             actions: vec![BTreeMap::new(); actors],
@@ -210,16 +210,22 @@ impl BatchReceipts {
                     .ok_or("invalid damage target")?,
                 amount,
             )?;
-            let abilities = &mut self.by_source[hit.actor_index];
-            let effects = match abilities.get_mut(hit.ability_id.as_str()) {
-                Some(effects) => effects,
-                None => abilities.entry(hit.ability_id.clone()).or_default(),
-            };
-            let damage = match effects.get_mut(hit.damage_effect_id.as_str()) {
-                Some(damage) => damage,
-                None => effects.entry(hit.damage_effect_id.clone()).or_default(),
-            };
-            count_hit(damage, amount)?;
+            // Every settled hit's source IDs come from its metadata entry.
+            debug_assert_eq!(
+                state.metadata_catalog[hit.metadata_id].action.ability_id,
+                hit.ability_id
+            );
+            debug_assert_eq!(
+                state.metadata_catalog[hit.metadata_id]
+                    .packet
+                    .damage_effect_id,
+                hit.damage_effect_id
+            );
+            let actor_sources = &mut self.by_metadata[hit.actor_index];
+            if hit.metadata_id >= actor_sources.len() {
+                actor_sources.resize(hit.metadata_id + 1, (0, 0));
+            }
+            count_hit(&mut actor_sources[hit.metadata_id], amount)?;
             self.fit_bins(time_us)?;
             let bin = (time_us / self.bucket_us) as usize;
             if bin >= self.bins.len() {
@@ -352,6 +358,29 @@ impl BatchReceipts {
             };
             self.count_action(slot, kind)?;
         }
+        let mut damage_by_source = BTreeMap::<_, (u128, u64)>::new();
+        for (actor, sources) in self.by_metadata.into_iter().enumerate() {
+            for (metadata_id, (damage, hits)) in sources.into_iter().enumerate() {
+                if hits == 0 {
+                    continue;
+                }
+                let metadata = execution
+                    .state
+                    .metadata_catalog
+                    .get(metadata_id)
+                    .ok_or("invalid damage source metadata")?;
+                // Different metadata entries can describe one public damage source.
+                let total = damage_by_source
+                    .entry((
+                        actor,
+                        metadata.action.ability_id.clone(),
+                        metadata.packet.damage_effect_id.clone(),
+                    ))
+                    .or_default();
+                add_damage(&mut total.0, damage)?;
+                total.1 = total.1.checked_add(hits).ok_or("hit count overflow")?;
+            }
+        }
         Ok(CompletedSourceTrial {
             seed,
             quality,
@@ -361,18 +390,7 @@ impl BatchReceipts {
             hits: execution.state.hits_settled,
             events: execution.events_processed,
             damage_by_actor: self.by_actor,
-            damage_by_source: self
-                .by_source
-                .into_iter()
-                .enumerate()
-                .flat_map(|(actor, abilities)| {
-                    abilities.into_iter().flat_map(move |(ability, effects)| {
-                        effects
-                            .into_iter()
-                            .map(move |(effect, sums)| ((actor, ability.clone(), effect), sums))
-                    })
-                })
-                .collect(),
+            damage_by_source,
             damage_by_target: self.by_target,
             bucket_us: self.bucket_us,
             bins: self.bins,

@@ -1,7 +1,6 @@
 //! Clock-indexed semantic deadlines. Frozen domains do not participate in the
 //! absolute scheduler until a real lifecycle transition resumes their clock.
 use super::events::{GameEventData, ScheduledGameEvent};
-use crate::execution::CausalPriority;
 use ntesim_core::kernel::timing::{ClockDomain, ClockProgression, RuntimeModeClock};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BinaryHeap};
@@ -32,8 +31,6 @@ struct DomainQueue {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EventHead {
     pub(crate) time_us: u64,
-    priority: CausalPriority,
-    sequence: u64,
     pub(crate) kind: HeadKind,
 }
 
@@ -46,7 +43,7 @@ pub(crate) enum HeadKind {
 }
 
 impl EventHead {
-    fn projected(now_us: u64, elapsed_us: u64, event: &ScheduledGameEvent) -> Self {
+    fn new(time_us: u64, event: &ScheduledGameEvent) -> Self {
         let kind = match event.data {
             GameEventData::ActionAdmission { .. }
             | GameEventData::SwitchActor { .. }
@@ -57,12 +54,7 @@ impl EventHead {
             GameEventData::ResumeLiveEnergyWait => HeadKind::ResumeEnergyWait,
             _ => HeadKind::Other,
         };
-        Self {
-            time_us: projected_time(now_us, elapsed_us, event.time_us),
-            priority: event.priority,
-            sequence: event.seq,
-            kind,
-        }
+        Self { time_us, kind }
     }
 }
 
@@ -112,6 +104,12 @@ impl EventQueue {
             .ok_or("queue clock reversal")?;
         let policy = clock.progression_policy();
         let changed = policy != self.policy;
+        self.detached_domains.clear();
+        if delta == 0 && !changed {
+            // Empty domains have no visible head and can be pruned when
+            // time or policy next changes.
+            return Ok(());
+        }
         // Future running heads keep their absolute times under the same policy.
         // When time catches up, recheck ties with other domains.
         if changed
@@ -139,7 +137,6 @@ impl EventQueue {
         });
         self.now_us = now_us;
         self.policy = policy;
-        self.detached_domains.clear();
         Ok(())
     }
     pub(crate) fn push(&mut self, event: ScheduledGameEvent) {
@@ -311,11 +308,13 @@ impl EventQueue {
                 (queue.running || event.time_us <= queue.elapsed_us).then(|| {
                     (
                         domain,
-                        EventHead::projected(self.now_us, queue.elapsed_us, event),
+                        projected_time(self.now_us, queue.elapsed_us, event.time_us),
+                        event,
                     )
                 })
             })
-            .min_by_key(|(_, head)| (head.time_us, head.priority, head.sequence));
+            .min_by_key(|(_, time, event)| (*time, event.priority, event.seq))
+            .map(|(domain, time, event)| (domain, EventHead::new(time, event)));
         self.next_head.set(Some(next));
         next
     }
@@ -592,7 +591,7 @@ mod tests {
                 },
             );
         }
-        assert_eq!(queue.peek().unwrap().sequence, 2);
+        assert_eq!(queue.peek().unwrap().time_us, 5);
 
         let mut clock = RuntimeModeClock::default();
         clock.advance_to(2).unwrap();

@@ -131,6 +131,10 @@ impl PreparedExecution {
             .ok_or("runtime clock reversal")?;
         if self.state.mode_clock.is_paused() {
             self.advance_paused_timers(from_us, end_us, delta)?;
+        } else if delta == 0 && self.state.mode_clock.absolute_us() == end_us {
+            // Same-time callbacks still synchronize the queue and can settle
+            // events, but do not advance actor clocks or account elapsed time.
+            return self.queue.sync(&self.state.mode_clock);
         }
         let relative_from_us = self.state.mode_clock.relative_us();
         self.state
