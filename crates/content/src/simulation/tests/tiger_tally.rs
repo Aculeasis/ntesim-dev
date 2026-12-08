@@ -400,27 +400,49 @@ fn grant_on_cast(
     crate::gear::on_cast(&mut ctx).unwrap();
 }
 
-fn buff_expiries(state: &GameSimulatorState) -> Vec<u64> {
+fn normal_buff(state: &GameSimulatorState) -> (u32, u64) {
     state
         .buffs
         .instances()
         .iter()
-        .filter(|buff| buff.id == crate::weapons::tiger_tally::BUFF_ID)
-        .map(|buff| match buff.duration {
-            ntesim_core::buffs::dispatch::BuffDuration::Timed { expires_at_us, .. } => {
-                expires_at_us
-            }
-            ntesim_core::buffs::dispatch::BuffDuration::Permanent => u64::MAX,
+        .find(|buff| buff.id == crate::weapons::tiger_tally::BUFF_ID)
+        .map(|buff| {
+            let expiry = match buff.duration {
+                ntesim_core::buffs::dispatch::BuffDuration::Timed { expires_at_us, .. } => {
+                    expires_at_us
+                }
+                ntesim_core::buffs::dispatch::BuffDuration::Permanent => u64::MAX,
+            };
+            (buff.stacks, expiry)
         })
-        .collect()
+        .unwrap()
 }
 
 fn cast_request() -> GameScenarioRequest {
     let mut req = research_request();
     req.stochastic_crit = None;
+    req.actors[0].character_id = "character:1025".into();
     req.actors[0].weapon_id = "weapon:fork_TigerTally".into();
     req.actors[0].gear_procs = vec![t1_proc()];
     req
+}
+
+#[test]
+fn tiger_tally_direct_arc_rejects_an_incompatible_wearer() {
+    let mut req = cast_request();
+    req.actors[0].character_id = "character:1033".into();
+    req.action_metadata.clear();
+    req.actions = vec![GameActionCommand::PlayerInput {
+        timestamp_us: 0,
+        actor_index: 0,
+        input: PlayerInput::Arc,
+        critical_success: false,
+    }];
+    assert!(
+        crate::simulation::run_game_scenario_report(&req, &ExecutionLimits::default())
+            .unwrap_err()
+            .contains("Commander Tiger Talisman group is incompatible with the wearer")
+    );
 }
 
 #[test]
@@ -428,19 +450,19 @@ fn tiger_tally_buff_grants_on_redirect_and_ultimate_only() {
     let req = cast_request();
     let mut state = GameSimulatorState::new(&req);
     grant_on_cast(Some(InputActionRole::RedirectSkill), &req, &mut state, 0);
-    assert_eq!(buff_expiries(&state).len(), 1);
+    assert_eq!(normal_buff(&state), (1, 15_000_000));
 
     grant_on_cast(Some(InputActionRole::Ultimate), &req, &mut state, 1_000_000);
-    assert_eq!(buff_expiries(&state).len(), 2);
+    assert_eq!(normal_buff(&state), (2, 16_000_000));
 
     grant_on_cast(Some(InputActionRole::Normal), &req, &mut state, 2_000_000);
     grant_on_cast(Some(InputActionRole::Qte), &req, &mut state, 3_000_000);
     grant_on_cast(None, &req, &mut state, 4_000_000);
-    assert_eq!(buff_expiries(&state).len(), 2);
+    assert_eq!(normal_buff(&state), (2, 16_000_000));
 }
 
 #[test]
-fn tiger_tally_buff_caps_at_two_stacks_and_expires() {
+fn tiger_tally_buff_refreshes_at_two_stacks_and_decays_one_at_a_time() {
     let req = cast_request();
     let mut state = GameSimulatorState::new(&req);
     grant_on_cast(Some(InputActionRole::RedirectSkill), &req, &mut state, 0);
@@ -451,12 +473,10 @@ fn tiger_tally_buff_caps_at_two_stacks_and_expires() {
         &mut state,
         2_000_000,
     );
-    let expiries = buff_expiries(&state);
-    assert_eq!(expiries.len(), 2, "third grant at the cap is dropped");
     assert_eq!(
-        expiries,
-        vec![15_000_000, 16_000_000],
-        "independent per-instance expiry"
+        normal_buff(&state),
+        (2, 17_000_000),
+        "third grant refreshes the shared timer while keeping the cap"
     );
 
     let live = |time_us: u64| {
@@ -471,18 +491,18 @@ fn tiger_tally_buff_caps_at_two_stacks_and_expires() {
         ExactFraction::new(ratio.numerator.into(), ratio.denominator.into()).unwrap()
     };
     assert_eq!(
-        live(14_999_999).map(ratio_value),
+        live(16_999_999).map(ratio_value),
         Some(ExactFraction::new(3, 10).unwrap()),
-        "both instances live before 15s"
+        "both stacks live before the refreshed deadline"
     );
     assert_eq!(
-        live(15_000_000).map(ratio_value),
+        live(17_000_000).map(ratio_value),
         Some(ExactFraction::new(3, 20).unwrap()),
-        "first instance expires at exactly 15s, second survives"
+        "the first expiry removes one stack and renews the timer"
     );
     assert!(
-        live(16_000_000).is_none(),
-        "second instance expires at exactly 16s"
+        live(32_000_000).is_none(),
+        "the last stack expires one full duration later"
     );
 }
 
@@ -502,9 +522,14 @@ fn arc_buff_expiries(state: &GameSimulatorState) -> Vec<u64> {
 }
 
 #[test]
-fn tiger_tally_opposite_talismans_activate_arc_in_either_order_and_at_strict_boundary() {
+fn tiger_tally_opposite_talismans_unlock_arc_in_either_order_and_at_strict_boundary() {
     let req = cast_request();
     let mut left_then_right = GameSimulatorState::new(&req);
+    let arc = crate::gear::arc::Arc::project(&req.actors[0]).unwrap();
+    assert!(
+        arc.check_admission(0, &left_then_right.actors[0], 0)
+            .is_some()
+    );
     grant_on_cast(
         Some(InputActionRole::RedirectSkill),
         &req,
@@ -524,7 +549,13 @@ fn tiger_tally_opposite_talismans_activate_arc_in_either_order_and_at_strict_bou
         &mut left_then_right,
         14_999_999,
     );
-    assert_eq!(arc_buff_expiries(&left_then_right), vec![24_999_999]);
+    assert!(arc_buff_expiries(&left_then_right).is_empty());
+    assert!(left_then_right.actors[0].equipment.tiger_tally.arc_ready);
+    left_then_right.actors[0].world_time_us = 40_000_000;
+    assert!(
+        arc.check_admission(0, &left_then_right.actors[0], 40_000_000)
+            .is_none()
+    );
     assert_eq!(
         left_then_right.actors[0]
             .equipment
@@ -538,7 +569,7 @@ fn tiger_tally_opposite_talismans_activate_arc_in_either_order_and_at_strict_bou
             .tiger_tally
             .right_talisman_until_us,
         None,
-        "the paired talismans are consumed by Arc"
+        "the ready state consumes the paired talismans"
     );
 
     let mut right_then_left = GameSimulatorState::new(&req);
@@ -554,7 +585,8 @@ fn tiger_tally_opposite_talismans_activate_arc_in_either_order_and_at_strict_bou
         &mut right_then_left,
         14_999_999,
     );
-    assert_eq!(arc_buff_expiries(&right_then_left), vec![24_999_999]);
+    assert!(right_then_left.actors[0].equipment.tiger_tally.arc_ready);
+    assert!(arc_buff_expiries(&right_then_left).is_empty());
 
     let mut same_side_refresh = GameSimulatorState::new(&req);
     grant_on_cast(
@@ -583,7 +615,7 @@ fn tiger_tally_opposite_talismans_activate_arc_in_either_order_and_at_strict_bou
         &mut same_side_refresh,
         24_999_999,
     );
-    assert_eq!(arc_buff_expiries(&same_side_refresh), vec![34_999_999]);
+    assert!(same_side_refresh.actors[0].equipment.tiger_tally.arc_ready);
 
     let mut boundary = GameSimulatorState::new(&req);
     grant_on_cast(Some(InputActionRole::RedirectSkill), &req, &mut boundary, 0);
@@ -594,8 +626,8 @@ fn tiger_tally_opposite_talismans_activate_arc_in_either_order_and_at_strict_bou
         15_000_000,
     );
     assert!(
-        arc_buff_expiries(&boundary).is_empty(),
-        "a talisman expiring at cast time cannot trigger Arc"
+        !boundary.actors[0].equipment.tiger_tally.arc_ready,
+        "a talisman expiring at cast time cannot unlock Arc"
     );
     assert_eq!(
         boundary.actors[0]
@@ -758,7 +790,7 @@ fn apply_boss_status(
 }
 
 #[test]
-fn tiger_tally_arc_bonus_is_additive_boss_gated_refreshes_and_expires() {
+fn tiger_tally_arc_bonus_is_additive_boss_gated_and_cannot_rearm_until_expiry() {
     let mut req = cast_request();
     req.targets.push(req.targets[0].clone());
     req.targets[1].target_index = 1;
@@ -766,6 +798,26 @@ fn tiger_tally_arc_bonus_is_additive_boss_gated_refreshes_and_expires() {
     let mut state = GameSimulatorState::new(&req);
     grant_on_cast(Some(InputActionRole::RedirectSkill), &req, &mut state, 0);
     grant_on_cast(Some(InputActionRole::Ultimate), &req, &mut state, 1_000_000);
+    assert!(arc_buff_expiries(&state).is_empty());
+    let arc = crate::gear::arc::Arc::project(&req.actors[0]).unwrap();
+    state.mode_clock.advance_to(2_000_000).unwrap();
+    assert!(
+        arc.check_admission(0, &state.actors[0], 2_000_000)
+            .is_none()
+    );
+    arc.activate(
+        &mut crate::runtime_api::CallbackContext {
+            state: &mut state,
+            request: &req,
+            queue: &mut BinaryHeap::new(),
+            sequence: &mut 0,
+            trace: &mut Vec::new(),
+        },
+        0,
+        0,
+        3_000_000,
+    )
+    .unwrap();
     grant_on_cast(
         Some(InputActionRole::RedirectSkill),
         &req,
@@ -773,10 +825,15 @@ fn tiger_tally_arc_bonus_is_additive_boss_gated_refreshes_and_expires() {
         4_000_000,
     );
     grant_on_cast(Some(InputActionRole::Ultimate), &req, &mut state, 5_000_000);
-    assert_eq!(
-        arc_buff_expiries(&state),
-        vec![15_000_000],
-        "a new Arc activation resets one existing buff"
+    assert_eq!(arc_buff_expiries(&state), vec![12_000_000]);
+    let talismans = &state.actors[0].equipment.tiger_tally;
+    assert!(!talismans.arc_ready);
+    assert_eq!(talismans.left_talisman_until_us, None);
+    assert_eq!(talismans.right_talisman_until_us, None);
+    assert!(
+        crate::weapons::tiger_tally::arc::unavailable(talismans, 5_000_000)
+            .unwrap()
+            .contains("already active")
     );
     // A legacy synthetic tag cannot turn the non-Boss target into a Boss.
     apply_boss_status(&mut state.buffs, 0, 30_000_000);
@@ -802,10 +859,23 @@ fn tiger_tally_arc_bonus_is_additive_boss_gated_refreshes_and_expires() {
     );
 
     let expired =
-        damage_modifiers_for_target(&req, &state, Some(InputActionRole::Ultimate), 15_000_000, 1);
+        damage_modifiers_for_target(&req, &state, Some(InputActionRole::Ultimate), 12_000_000, 1);
     assert!(
         expired.damage_bonus.is_zero(),
-        "the refreshed 10s Arc bonus is expired at its exact deadline"
+        "the 10s Arc bonus is expired at its exact deadline"
+    );
+    grant_on_cast(
+        Some(InputActionRole::Ultimate),
+        &req,
+        &mut state,
+        12_000_000,
+    );
+    assert_eq!(
+        state.actors[0]
+            .equipment
+            .tiger_tally
+            .right_talisman_until_us,
+        Some(27_000_000),
     );
 }
 
@@ -864,7 +934,7 @@ fn tiger_tally_equipped_native_casts_use_scenario_boss_flag_at_all_refinements()
                  hathor add weapon=fork_tigertally refine={tier};\n\
                  hathor add stats dmg%=0.25;\n\
                  target hp=100000000 def=0 resist%=0 boss={boss};\n\
-                 active hathor; hathor skill[hold=0]; let arc=.time; hathor burst; wait(1); hathor attack; while .time<arc+10 {{wait(arc+10-.time);}} hathor attack;"
+                 active hathor; hathor skill[hold=0]; hathor burst, arc; let arc_time=.time; wait(1); hathor attack; while .time<arc_time+10 {{wait(arc_time+10-.time);}} hathor attack;"
             );
             let executed =
                 PreparedSourceScenario::new(&source, Default::default(), &Default::default())
@@ -883,6 +953,10 @@ fn tiger_tally_equipped_native_casts_use_scenario_boss_flag_at_all_refinements()
                 report["halt_diagnostic"], report["rejected_action"]
             );
             assert_eq!(report["final_target_states"][0]["is_boss"], boss);
+            assert_eq!(
+                report["player_input_receipts"][0]["ability_id"],
+                crate::weapons::tiger_tally::arc::ABILITY
+            );
             report["hit_receipts"]
                 .as_array()
                 .unwrap()

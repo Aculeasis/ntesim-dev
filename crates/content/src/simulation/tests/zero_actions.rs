@@ -1090,6 +1090,24 @@ fn zero_awakenings_use_selected_effects_and_keep_resonance_distinct() {
         json!("2400/1")
     );
 
+    a1_a6.actors[0].weapon_id = "weapon:fork_Worldrain".into();
+    a1_a6.actors[0].weapon_tier = 1;
+    a1_a6.actors[0].gear_procs = vec![GearProcConfig::WorldrainDamage {
+        damage_bonus: Ratio {
+            numerator: 3,
+            denominator: 10,
+        },
+        cycle_intensity_bonus: Ratio {
+            numerator: 36,
+            denominator: 1,
+        },
+        duration_us: 15_000_000,
+    }];
+    let worldrain_report = run_game_scenario(&a1_a6, &ExecutionLimits::default()).unwrap();
+    let worldrain_hits = worldrain_report["hit_receipts"].as_array().unwrap();
+    assert_eq!(worldrain_hits[0]["non_crit_damage"], json!("130/1"));
+    assert_eq!(worldrain_hits[4]["non_crit_damage"], json!("2400/1"));
+
     let make_burst = |effects: Vec<u8>| {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, 1, 8]);

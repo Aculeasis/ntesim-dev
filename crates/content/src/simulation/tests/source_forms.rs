@@ -220,6 +220,7 @@ fn source_chaos_native_periods_preserve_paid_verdicts_across_form_expiry() {
 fn source_blackbird_selects_transformed_plunge_skill_and_finisher_over_two_cycles() {
     let result = run("options duration=110 crit=random;
         blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+        blackbird add weapon=fork_twinbirds refine=1;
         blackbird add stats ce%=1.1;
         target hp=100000000 def=0 resist%=0; active blackbird;
         repeat 2 {
@@ -258,6 +259,33 @@ fn source_blackbird_selects_transformed_plunge_skill_and_finisher_over_two_cycle
         assert_eq!(result.request.actions.iter().filter(|command| matches!(command,
             crate::simulation::GameActionCommand::InvokeAbility{ability_id,..} if ability_id == ability)).count(), 2, "{ability}");
     }
+    let bursts: Vec<_> = result
+        .request
+        .actions
+        .iter()
+        .filter_map(|command| match command {
+            crate::simulation::GameActionCommand::InvokeAbility {
+                ability_id,
+                timestamp_us,
+                ..
+            } if matches!(
+                ability_id.as_str(),
+                "GA_BlackBird_UltraSkill" | "GA_BlackBird_Evolve_UltraSkill"
+            ) =>
+            {
+                Some(*timestamp_us)
+            }
+            _ => None,
+        })
+        .collect();
+    let twinflight_grants: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "twinbirds_crit_damage")
+        .map(|event| event.time_us)
+        .collect();
+    assert_eq!(twinflight_grants, bursts);
     let plunges: Vec<_> = result
         .report
         .hit_receipts

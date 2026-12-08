@@ -1,24 +1,27 @@
 # Oraora! — passive
 
-- Native identity: `weapon:fork_oulaquantao`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_PURPLE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_THREE`.
+`weapon:fork_oulaquantao` is a Purple group-three Arc. The retired
+`DT_ForkItemData` row supplies the English identity and pack bindings.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` binds levels 1–80 to the `Fork_rank4_3` ATK curve in
+`DT_ForkModifyData`. `DT_ForkBreakthroughData` binds the seven cap rows to
+`fork_oulaquantao_rank4` modifiers. At level 1, the weapon supplies 25 base
+ATK and 15% ATK.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 25.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 15.00% |
-| Lv 20 | 88.0 | Stage 1 | Max Lv 30 | +18.0 | AtkUp: 18.75% |
-| Lv 40 | 154.0 | Stage 2 | Max Lv 40 | +36.0 | AtkUp: 22.50% |
-| Lv 60 | 220.0 | Stage 3 | Max Lv 50 | +54.0 | AtkUp: 26.25% |
-| Lv 80 | 286.0 | Stage 4 | Max Lv 60 | +72.0 | AtkUp: 30.00% |
-| Lv 80 | 286.0 | Stage 5 | Max Lv 70 | +90.0 | AtkUp: 33.75% |
-| Lv 80 | 286.0 | Stage 6 | Max Lv 80 | +109.0 | AtkUp: 37.50% |
+| Breakthrough | Level cap | Curve ATK at cap | Breakthrough ATK | Base ATK at cap | ATK bonus |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 88 | 0 | 88 | 15% |
+| 1 | 30 | 121 | 18 | 139 | 18.75% |
+| 2 | 40 | 154 | 36 | 190 | 22.5% |
+| 3 | 50 | 187 | 54 | 241 | 26.25% |
+| 4 | 60 | 220 | 72 | 292 | 30% |
+| 5 | 70 | 253 | 90 | 343 | 33.75% |
+| 6 | 80 | 286 | 109 | 395 | 37.5% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **395.0** (286.0 + 109.0); Secondary Stat = **AtkUp 37.50%**.
+At level 80, a character with 600 base ATK reaches 995 combined base ATK.
+The 37.5% secondary stat joins the regular `AtkUp` sum applied to that base.
 
 ## Refinement scaling
 
@@ -36,27 +39,47 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 | T4 | 10.00 | 3.20% |
 | T5 | 10.00 | 3.60% |
 
-## Activation and trigger mechanics
+## Native effects and modeled trigger
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+The PC 1.4.0 client exports bind each refinement to the wearer-only
+`Buff_Fork_JieTi_<tier>_1`. Its finish event removes one stack of
+`Buff_Fork_JieTi_1_3`. The tier effects inherit infinite duration from
+`Buff_Fork_Base` and serialize a ten-second magnitude using
+`buff_bogetedeliwu_CD`. The shared modifier has a ten-second duration from
+`buff_wujinjieti_CD`, a per-source cap of ten, a `SingleTimeGEComponent`, and
+the expiration policy `RemoveSingleStackAndRefreshDuration`. The tooltip
+specifies independent ten-second stack lifetimes. The compiled effects leave
+the native stack-admission hook unresolved. `Buff_Fork_JieTi_CD` specifies 0.3
+seconds and is checked by `Con_Fork_JieTi_1` in the separate
+`Buff_Fork_yaodao_Effect` export. The five Oraora! effects provide no binding
+to that cooldown.
 
-## Complete implementation handoff
+`Buff_Fork_JieTi_1_3` adds `DamageUpGeneralBase` for source tag
+`State.Damage.Melee`. `Cau_Fork_JieTi_1` checks the wearer's equipped tier
+effects and reads the matching `buff_wujinjieti_Up` ratio. Oraora! and Us. share
+the [packet eligibility rules](../fork_prokaryon/passive.md#native-buff-and-packet-eligibility)
+for this modifier. Each stack adds one tier ratio to the regular damage bonus.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (395.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Oraora! (Base ATK 395.0):
-    - Base ATK = 600 + 395.0 = 995.0.
-    - Secondary Stat `AtkUp` contributes +37.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+`weapons.oraora_v1` uses each connected native category-A packet per target
+as the stack trigger proxy. The wearer keeps stacks across swaps, including
+stacks earned through off-field delivery. Equal-time deliveries already
+queued use the stack count before their callbacks, exact expiry precedes
+damage, and further triggers at cap leave the ten deadlines intact. Live
+packet multiplicity, cap behavior, and field-state rules remain unverified.
 
-Continuing native cycles (`examples/oraora-puncher-cycles.nte`, `oraora_cycles.rs`): native level80 Nanally (15998 HP) and Mint (12120 HP) retain three wearer chains starting0/14/35s, two peer chains and two automatic Supports. Wearer inputs are1.5s apart; each native damage marker settles separately, including Normal5's first contact pause before its second marker. The42 wearer and16 peer ordinary packets retain exact ATK1000 coefficients. Every refinement checks the additive stack zone at2.0/2.4/2.8/3.2/3.6 percent per stack. The first chain's first ten connected packets fill the cap at5.217125s; later attempts preserve existing expiries. At14.191054s five old stacks remain; by15.709023s they have all expired, leaving the second visit's first new stack. Native per-packet damage checks independently transcribed live counts, thirty admissions with separate ten-second deadlines and twelve capped rejections. The third visit starts after all earlier expiries. Category-H Support packets at12.666410/33.666410s deal2000 and create no stacks. The unchanged independent ChargeAdd oracle settles77+2979/5000 wearer and61+1381/5000 peer energy with zero spent; every refinement retains serialized native replay.
+## Verification
+
+The [continuing Nanally script](../../../../examples/oraora-puncher-cycles.nte)
+checks every refinement at 1000 ATK through three wearer chains starting at
+0, 14 and 35 seconds, two Mint chains and two automatic Supports. The 42
+wearer packets produce 30 independent ten-second admissions and 12 capped
+attempts. The first chain reaches ten at 5.217125 seconds. Five old stacks
+remain at 14.191054 seconds, the first hit of the second visit. By 15.709023
+seconds the second visit has only its first new stack. Both Support packets
+deal 2000 damage and grant no stacks. The independent ChargeAdd oracle gives
+Nanally `77 + 2979/5000` and Mint `61 + 1381/5000` energy, with zero spent.
+
+At T1 and 1000 ATK, following one ordinary attack, Nanally's category-X
+plunge deals `1000 × .50 × 1.02 = 510` and keeps the existing stack count.
+Linko's category-A charged branch deals `1000 × 1.00 = 1000` and grants a
+stack through the category-A trigger proxy.

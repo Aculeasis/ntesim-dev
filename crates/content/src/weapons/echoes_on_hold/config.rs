@@ -10,8 +10,9 @@ pub(crate) fn validate_config(
         atk_bonus,
         team_def_ignore,
         wearer_def_ignore,
+        def_ignore_duration_us,
         cosmos_penetration,
-        duration_us,
+        cosmos_penetration_duration_us,
     } = proc
     else {
         return Err("Echoes on Hold validator received the wrong proc kind".into());
@@ -34,12 +35,12 @@ pub(crate) fn validate_config(
             return Err("Echoes on Hold requires positive ratios <= 1".into());
         }
     }
-    if *duration_us == 0 {
-        return Err("Echoes on Hold requires a positive duration".into());
+    if *def_ignore_duration_us == 0 || *cosmos_penetration_duration_us == 0 {
+        return Err("Echoes on Hold requires positive durations".into());
     }
     Ok(ProcValidation {
         kind: "echoes_on_hold",
-        duration_us: *duration_us,
+        duration_us: (*def_ignore_duration_us).max(*cosmos_penetration_duration_us),
     })
 }
 

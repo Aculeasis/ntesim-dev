@@ -16,16 +16,15 @@ sakiri burst;
 mint swap; mint attack:5;
 nanally swap; sakiri swap;
 
-# The window expires at 14s: the returning hit lands exactly on the boundary,
-# then the rebuild reaches the eight-stack cap (capped attempts keep 8/8).
+# After the window expires, ten attacks rebuild to the eight-stack cap.
+# Switching out clears the saved stacks.
 wait_until(16); sakiri attack; sakiri attack:3; sakiri attack;
 sakiri attack:5;
 mint swap; mint attack:5;
 sakiri swap;
 
-# Cycle 2: one more funded chain (the Support-QTE recovery ends at 26.85s),
-# then the Burst consumes the eight-stack cap (per-stack bonus plus the
-# exact-eight extra) for a second Team ATK window.
+# Cycle 2: the wearer earns seven fresh stacks after switching back in.
+# The next Burst consumes those seven stacks for a second Team ATK window.
 wait_until(28.9); sakiri attack:7;
 sakiri burst;
 mint swap; mint attack:5;

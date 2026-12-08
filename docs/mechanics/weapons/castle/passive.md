@@ -1,87 +1,70 @@
-# Castle — passive
+# Call of the Twisted City
 
-- Native identity: `weapon:fork_Castle`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_PURPLE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_TWO`.
+`weapon:fork_Castle` is an A-rank Liquid Arc (Purple, Group Two) with no
+exclusive wearer. `DT_ForkItemData` binds it to
+`upgrade_pack_Fork_rank4_3` and `Breakthrough_pack_fork_Castle`.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+Level 1 starts at 25 Base ATK and 15% HP. The table shows each
+breakthrough at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 25.0 | Stage 0 | Max Lv 20 | +0.0 | HPMaxUp: 15.00% |
-| Lv 20 | 88.0 | Stage 1 | Max Lv 30 | +18.0 | HPMaxUp: 18.75% |
-| Lv 40 | 154.0 | Stage 2 | Max Lv 40 | +36.0 | HPMaxUp: 22.50% |
-| Lv 60 | 220.0 | Stage 3 | Max Lv 50 | +54.0 | HPMaxUp: 26.25% |
-| Lv 80 | 286.0 | Stage 4 | Max Lv 60 | +72.0 | HPMaxUp: 30.00% |
-| Lv 80 | 286.0 | Stage 5 | Max Lv 70 | +90.0 | HPMaxUp: 33.75% |
-| Lv 80 | 286.0 | Stage 6 | Max Lv 80 | +109.0 | HPMaxUp: 37.50% |
+| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | HP |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 88 | 0 | 88 | 15% |
+| 1 | 30 | 121 | 18 | 139 | 18.75% |
+| 2 | 40 | 154 | 36 | 190 | 22.5% |
+| 3 | 50 | 187 | 54 | 241 | 26.25% |
+| 4 | 60 | 220 | 72 | 292 | 30% |
+| 5 | 70 | 253 | 90 | 343 | 33.75% |
+| 6 | 80 | 286 | 109 | 395 | 37.5% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **395.0** (286.0 + 109.0); Secondary Stat = **HPMaxUp 37.50%**.
+`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` select the two groups of
+`DT_ForkModifyData` rows. The Arc's final Base ATK adds to the wearer's Base
+ATK, and `HPMaxUp` adds to the wearer's HP percentage.
 
 ## Refinement scaling
 
-**Passive Name**: Cardboard Castle
-
-> Increases Healing Bonus by <lv>{0}</> for <lv>{1}</>s after the wearer casts a Redirect Skill. Effect does not stack.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_Castle_HealUp | buff_Castle_CD |
-|---|---|---|
-| T1 | 12.00% | 10.00 |
-| T2 | 14.00% | 10.00 |
-| T3 | 16.00% | 10.00 |
-| T4 | 18.00% | 10.00 |
-| T5 | 20.00% | 10.00 |
+Cardboard Castle's tooltip grants 12/14/16/18/20% Healing Bonus at T1–T5
+for 10 seconds after the wearer casts a Redirect Skill and specifies that it
+does not stack. `DT_ForkUpgradeStarDataTable` binds the description to the ratio
+`buff_Castle_HealUp` and duration `buff_Castle_CD`. [NTE DB tooltip](https://nte-db.pages.dev/en/forks/fork_Castle/)
 
 ## Activation and trigger mechanics
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+The October PC 1.4 refinement listeners `Buff_Fork_Castle_Lv1` through
+`Buff_Fork_Castle_Lv5` inherit infinite duration from `Buff_Fork_Base`.
+Each adds `Buff_Fork_Castle_Effect` to the wearer on
+`BUFF_EVENT_SKILL_REALFINISH` and removes it when the listener receives
+`BUFF_EVENT_FINISH`. The timed effect uses `HasDuration`, aggregates by
+source, caps at one stack, and has `NeverRefresh`. Its `Cau_Fork_Castle`
+calculation checks the wearer's refinement buff and reads `buff_Castle_HealUp`
+for the additive `HealUp` modifier.
 
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (395.0).
-  - Secondary stat `HPMaxUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Castle (Base ATK 395.0):
-    - Base ATK = 600 + 395.0 = 995.0.
-    - Secondary Stat `HPMaxUp` contributes +37.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+The timed effect's duration links to `CT_ForkBuff:buff_Crowbar_CD` and inherits
+a scalar of 1 from `Buff_Fork_Sub_Base`. That curve is 50 seconds at every
+tier. The tooltip curve is 10 seconds. The December 2 client tables retain
+both values and the same refinement listener references. The December
+acquisition lacks the effect asset, and live timing is unverified.
 
 ## Executable integration boundary
 
-`weapons.call_of_the_twisted_city_v1` grants one wearer-owned outgoing healing
-bonus after admitted Redirect Skill; it refreshes rather than stacks, survives
-switching and expires after ten World seconds. It is read from Edgar at each
-Wake tick even when the active recipient is Mint. It does not grant a recipient
-healing bonus, extend Wake or modify its one-second cadence.
+`weapons.call_of_the_twisted_city_v1` applies the 50-second buff at successful
+Redirect Skill admission. The existing skill-finish gear callbacks cover
+selected character clocks. Castle lacks a verified completion boundary
+for Edgar, Mint, and the other eligible wearers. Recasts while active preserve
+the original deadline. A new admission at expiry can grant a fresh instance
+before same-time callbacks. Switching preserves the deadline. Edgar's Wake
+reads the outgoing bonus from Edgar on each tick, including ticks that heal
+an active ally.
 
 The [A0 continuing source](../../../../examples/castle-healing-cycles.nte) uses
 two natural Skill/Burst cycles, refilling the second Burst with thirty-five ordinary
 inputs. Each Skill grants one new Key and Burst consumes it at field spawn,
-so both Wakes produce11 ticks without resetting
-energy, cooldowns or owner state. The second field continues after switching.
-Independent Rust cases fix source MaxHP at20000: `.011 * 20000 + 350 = 570`
-base healing becomes638/650/661/673/684 at T1–T5, rounded once after the
-outgoing bonus. Five ticks in each cycle receive Castle; subsequent ticks
-return to570 while Wake remains alive. The second tap independently selects
-Mint's lower absolute HP: `.014 * 20000 + 300 = 580` before Castle. Mint then
-receives three buffed and six unbuffed field ticks, ending at
-`1000 + buffed_skill + 3 * buffed_field + 6 * 570` HP in the controlled oracle.
-Complete native/WASM/actual Worker reports,
-aggregation and replay use the same legal equipped source at every rank.
-
-The source/native tests use Edgar's selected finite owner clock, including
-the2.750956s field spawn marker and explicit extra waits;
-it neither fabricates a healing event nor supplies a caller-selected multiplier.
+so both Wakes produce 11 ticks within their respective buff windows. The
+second field continues after switching. At 20,000 source Max HP,
+`0.011 * 20000 + 350 = 570` base field healing becomes
+638/650/661/673/684 at T1–T5 after one rounding. The second tap selects Mint's
+lower absolute HP and heals from a base of `0.014 * 20000 + 300 = 580`.
+Mint then receives ten buffed Wake ticks and ends at
+`1000 + buffed_skill + 10 * buffed_field` HP in the controlled oracle.

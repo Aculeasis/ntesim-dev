@@ -8,7 +8,7 @@ pub(crate) fn committed(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if !super::accepted(ctx.request) {
+    if input == PlayerInput::Arc || !super::accepted(ctx.request) {
         return Ok(());
     }
     let now = ctx.state.current_time_us;

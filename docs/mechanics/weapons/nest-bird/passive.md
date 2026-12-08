@@ -1,36 +1,37 @@
-# Tears Beneath the Mask — passive
+# Tears Beneath the Mask
 
-- Native identity: `weapon:fork_NestBird`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FOUR`.
+`weapon:fork_NestBird` is an Orange Group Four weapon with an empty exclusive-character list.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+The item row in `DT_ForkItemData` binds `upgrade_pack_Fork_rank52_1` and
+`Breakthrough_pack_fork_NestBird`. Level 1 starts at 33 Base ATK and 11.00%
+ATK. The table shows each stage at its own level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 33.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 11.00% |
-| Lv 20 | 116.0 | Stage 1 | Max Lv 30 | +21.0 | AtkUp: 13.75% |
-| Lv 40 | 203.0 | Stage 2 | Max Lv 40 | +43.0 | AtkUp: 16.50% |
-| Lv 60 | 290.0 | Stage 3 | Max Lv 50 | +66.0 | AtkUp: 19.25% |
-| Lv 80 | 377.0 | Stage 4 | Max Lv 60 | +89.0 | AtkUp: 22.00% |
-| Lv 80 | 377.0 | Stage 5 | Max Lv 70 | +112.0 | AtkUp: 24.75% |
-| Lv 80 | 377.0 | Stage 6 | Max Lv 80 | +135.0 | AtkUp: 27.50% |
+| Stage | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | ATK bonus (`AtkUp`) |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 116 | 0 | 116 | 11.00% |
+| 1 | 30 | 160 | 21 | 181 | 13.75% |
+| 2 | 40 | 203 | 43 | 246 | 16.50% |
+| 3 | 50 | 247 | 66 | 313 | 19.25% |
+| 4 | 60 | 290 | 89 | 379 | 22.00% |
+| 5 | 70 | 334 | 112 | 446 | 24.75% |
+| 6 | 80 | 377 | 135 | 512 | 27.50% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **512.0** (377.0 + 135.0); Secondary Stat = **AtkUp 27.50%**.
+For a character with 600 Base ATK, the maxed weapon gives 1,112 combined Base
+ATK and contributes 27.50 percentage points to the ATK bonus pool.
 
 ## Refinement scaling
 
-**Passive Name**: Nestbound Bird
+The localized **Nestbound Bird** tooltip says the wearer's Ultimate hits apply
+Warning Gaze to the enemies hit, reducing their outgoing damage. The effect
+does not stack.
 
-> Applies Warning Gaze on enemies hit by the wearer's Ultimate. Marked enemies deal <lv>18%</> reduced damage for <lv>20</>s. Effect does not stack.
-
-The description is bound through `DT_ForkUpgradeStarDataTable`; damage reduction
-and duration use [typed sparse curves](../../../../crates/data/src/weapon_curves/mod.rs).
+The tooltip comes from `DT_ForkUpgradeStarDataTable`. Damage reduction and
+duration use [typed sparse curves](../../../../crates/data/src/weapon_curves/mod.rs).
 `buff_NestBird_down` retains signed native ratios which the owner explicitly
 converts to positive reduction magnitudes. `buff_NestBird_CD1` retains keys at
-T1/T5; T2–T4 select the Constant left key without expanding the source curve.
+T1 and T5. T2–T4 use the T1 key through constant interpolation.
 
 | Rank | Outgoing damage reduction | Mark duration |
 |---|---|---|
@@ -40,34 +41,42 @@ T1/T5; T2–T4 select the Constant left key without expanding the source curve.
 | T4 | 27% | 20s |
 | T5 | 30% | 20s |
 
-The original export also contains `buff_NestBird_CD2`, an observed 30s curve
-without an evidenced gameplay role. That observation stays in the cache-only
-source; it is not a runtime constant, report field or inferred cooldown.
-
 ## Activation and trigger mechanics
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Only the reduction and mark duration above are bound; CD2 supplies no cooldown.
-  - `weapons.nest_bird_v2` marks the actual recipient of each connected category-Q packet after damage settlement, including off-field Vile Ash ticks. It supersedes v1's target-zero limitation. Each source/target mark remains independent, has one stack and refreshes its twenty-second expiry. Dummy targets do not acquire automatic attacks.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+The PC 1.4.0 build 566459 exports bind each `Buff_Fork_NestBird_Lv1` through
+`Lv5` carrier to two `BUFF_EVENT_SKILL_AFTER_HIT` operations on the hit target.
+They remove and then add `Buff_Fork_NestBird_Effect`. Both use
+`Con_UltraSkilCheck`, which checks the `State.Damage.UltraSkill` asset tag on the
+instigator's current damage effect. The marked effect uses `buff_NestBird_CD1`,
+aggregates by target with a stack cap of one, and adds the signed
+`buff_NestBird_down` value to the target's `DamageUpGeneralBase`.
+`Cau_Fork_NestBird` selects the curve rank from the instigator's tier carrier.
 
-## Complete implementation handoff
+`weapons.nest_bird_v2` uses damage source category Q for the Ultimate gate.
+The `DT_SkillDamageData` category agreed with the serialized tag for all 143
+matching effect assets checked for Sakiri, Skia, Zankou, Blackbird and Chiz,
+including Zankou's Bloodfeast and Vile Ash. Each connected eligible
+packet marks its actual target after damage settles, including off-field Vile
+Ash ticks. The model tracks one stack per wearer and target, with reapplication
+resetting the 20-second expiry. It reports the outgoing reduction as mark
+state because the declared dummies are stationary and have no attack rotation.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (512.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Tears Beneath the Mask (Base ATK 512.0):
-    - Base ATK = 600 + 512.0 = 1112.0.
-    - Secondary Stat `AtkUp` contributes +27.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+Native dispatch and interaction between different wearers' marks remain
+unverified. The tier carriers reference the shared 10-second
+`buff_bogetedeliwu_CD` in their duration magnitude without serializing a
+duration policy. The frozen table also contains the 30-second
+`buff_NestBird_CD2` curve without a consumer identified in the passive assets.
+Both observations remain outside the modeled trigger and expiry rules.
 
-The [Vile Ash integration tests](../../../../crates/content/src/simulation/tests/zankou_dot.rs) exercise every compatible refinement with two declared dummies. Thirty periodic hits per target refresh both marks to 50s; a recast at 10.5s moves the last tick to 40.5s and both expiries to 60.5s. Exact-boundary expiry removes the marks without changing completed damage. Native/WASM/Worker transport covers a legal A0 build, two continuing Bursts with ordinary-hit energy refill and subsequent off-field delivery. These checks establish the selected model, not native game execution.
+## Verification
 
-Continuing native cycles (`examples/nestbird-gaze-cycles.nte`, `nest_bird_cycles.rs`): an A0 Zankou wearer runs two Burst casts across the 20-second recast window against two declared dummies, refilling energy only through the interleaved 30-input melee chain before leaving the field. Every tier asserts the exact frozen reduction ratios (18..30%), the per-target tick schedules (1..30s and47..76s), one refreshed non-stacking mark per dummy expiring at96s, the exact 96s expiry boundary with unchanged settled damage, an independent ChargeAdd oracle for the102 settled chain packets (125 whole +97/250 charge),200 spent energy and deterministic replay. The same shareable source replaces the former inline transport scenario in `equipped_dot_parity.mjs`.
+The [Vile Ash tests](../../../../crates/content/src/simulation/tests/zankou_dot.rs)
+check all five ratios on two dummies during off-field ticks. The
+[continuing-cycle test](../../../../crates/content/src/simulation/tests/nest_bird_cycles.rs)
+uses [the shared script](../../../../examples/nestbird-gaze-cycles.nte) with an
+A4 Zankou wearer, two Bloodfeast casts, an interleaved 30-input melee chain and
+a swap to Mint. It checks 29 ticks per target per cast, 240 energy spent, charge
+and fractional carry from melee packets and Mint Support, deterministic replay
+and both marks expiring at 109.868376s without changing settled damage. The
+[transport fixture](../../../../web/tests/fixtures/equipped_dot_parity.mjs)
+uses the same script for native, WASM and Worker parity.

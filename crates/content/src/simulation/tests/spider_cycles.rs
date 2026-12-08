@@ -29,8 +29,7 @@ const WEARER_STAGES: [&[(&str, u32)]; 5] = [
 ];
 /// Chain visits as (stage indices, stage times): the five-stack window
 /// [4s, 14s) contains no wearer melee (only the Burst and Support packets),
-/// the boundary hit at exactly 14s lands bare while it reopens the stack
-/// count, and everything between the windows stays bare.
+/// and all of the wearer's melee packets between the windows land bare.
 const WEARER_VISITS: [(&[usize], &[u64]); 6] = [
     (
         &[0, 1, 2, 3, 4],
@@ -50,16 +49,17 @@ const WEARER_VISITS: [(&[usize], &[u64]); 6] = [
         ],
     ),
 ];
-/// Ultimate casts consume the stacks and open the windows: five stacks lift
-/// the whole team by 5 x per-stack, eight stacks add the exact-eight bonus.
-const BURSTS: [(u64, usize); 2] = [(4_000_000, 5), (34_500_000, 8)];
+/// Ultimate casts consume the stacks and open the windows. The second cast
+/// consumes seven fresh stacks after the wearer switched out at the cap.
+const BURSTS: [(u64, usize); 2] = [(4_000_000, 5), (34_500_000, 7)];
 const BURST_PACKETS: [(&str, u32); 2] = [
     ("GE_Player_Sagiri_UltraSkill1_Damage", 5),
     ("GE_Player_Sagiri_UltraSkill2_Damage", 1),
 ];
-/// Frozen CT_ForkBuff fractions: 8 x AtkUp totals plus AtkUp2 (hand-reduced in
-/// spider.rs); five-stack windows carry 5 x AtkUp only.
-const EIGHT_STACK_TIERS: [(u64, u64); 5] = [(1, 10), (23, 200), (13, 100), (29, 200), (4, 25)];
+/// Five and seven stacks each apply that multiple of the frozen CT_ForkBuff
+/// AtkUp value. The exact-eight extra has separate coverage in spider.rs.
+const SEVEN_STACK_TIERS: [(u64, u64); 5] =
+    [(7, 100), (161, 2000), (91, 1000), (203, 2000), (14, 125)];
 const FIVE_STACK_TIERS: [(u64, u64); 5] = [(1, 20), (23, 400), (13, 200), (29, 400), (2, 25)];
 /// Native lvl80 ATK coefficients (AtkRateBaseArray[0]) at the static ATK 1000.
 const MELEE_BASE_DAMAGE: [(&str, u64); 8] = [
@@ -103,8 +103,8 @@ const PEER_ENERGY_PACKETS: [(&str, u32); 8] = [
     ("GE_Player_Mint_Melee7_Damage_New", 3),
     ("GE_Player_Mint_Melee8_Damage_New", 3),
 ];
-/// Three off-field Mint chains: the first rides the five-stack window, the
-/// second sits between windows, the third rides the eight-stack window.
+/// Three Mint chains: the first receives the five-stack window, the second
+/// sits between windows, and the third receives the seven-stack window.
 const PEER_CHAINS: [(u64, bool, bool); 3] = [
     (6_250_000, true, false),
     (24_250_000, false, false),
@@ -263,23 +263,23 @@ fn assert_burst_windows(report: &Value, tier: u32) {
     for (time, stacks) in BURSTS.iter() {
         for (effect, count) in BURST_PACKETS.iter() {
             for _ in 0..*count {
-                expected.push((*time, *effect, *stacks == 8));
+                expected.push((*time, *effect, *stacks == 7));
             }
         }
     }
     assert_eq!(hits.len(), expected.len(), "tier {tier} burst packets");
-    for (hit, (time, effect, eight_stacks)) in hits.iter().zip(expected.iter()) {
+    for (hit, (time, effect, seven_stacks)) in hits.iter().zip(expected.iter()) {
         assert_eq!(hit["time_us"].as_u64().unwrap(), *time, "tier {tier}");
         assert_eq!(hit["damage_effect_id"], *effect, "tier {tier}");
-        let zone = if *eight_stacks {
-            tier_zone(EIGHT_STACK_TIERS, tier)
+        let zone = if *seven_stacks {
+            tier_zone(SEVEN_STACK_TIERS, tier)
         } else {
             tier_zone(FIVE_STACK_TIERS, tier)
         };
         assert_eq!(
             exact(&hit["non_crit_damage"]),
             atk_zone_damage(base_damage(&BURST_BASE_DAMAGE, effect), zone),
-            "tier {tier} burst {effect} at {time} eight stacks: {eight_stacks}"
+            "tier {tier} burst {effect} at {time} seven stacks: {seven_stacks}"
         );
     }
 }
@@ -306,26 +306,26 @@ fn assert_support_qte_packets(report: &Value, tier: u32) {
 fn assert_mint_chains(report: &Value, tier: u32) {
     let hits = actor_hits(report, 1, "GE_Player_Mint_Melee");
     let mut expected = Vec::new();
-    for (chain, boosted, eight_stacks) in PEER_CHAINS.iter() {
+    for (chain, boosted, seven_stacks) in PEER_CHAINS.iter() {
         for (stage, delay) in [0u64, 800_000, 1_600_000, 2_400_000, 3_200_000]
             .into_iter()
             .enumerate()
         {
             for (effect, count) in PEER_STAGES[stage] {
                 for _ in 0..*count {
-                    expected.push((chain + delay, *effect, *boosted, *eight_stacks));
+                    expected.push((chain + delay, *effect, *boosted, *seven_stacks));
                 }
             }
         }
     }
     assert_eq!(hits.len(), expected.len(), "tier {tier} peer packets");
-    for (hit, (time, effect, boosted, eight_stacks)) in hits.iter().zip(expected.iter()) {
+    for (hit, (time, effect, boosted, seven_stacks)) in hits.iter().zip(expected.iter()) {
         assert_eq!(hit["time_us"].as_u64().unwrap(), *time, "tier {tier}");
         assert_eq!(hit["damage_effect_id"], *effect, "tier {tier}");
         let base = u128::from(base_damage(&PEER_BASE_DAMAGE, effect));
-        let zone = match (*boosted, *eight_stacks) {
+        let zone = match (*boosted, *seven_stacks) {
             (true, false) => tier_zone(FIVE_STACK_TIERS, tier),
-            (true, true) => tier_zone(EIGHT_STACK_TIERS, tier),
+            (true, true) => tier_zone(SEVEN_STACK_TIERS, tier),
             (false, _) => (0, 1),
         };
         // Ordinary Burst adds source-base1000 * .30 for twenty seconds,
@@ -350,7 +350,8 @@ fn assert_mint_chains(report: &Value, tier: u32) {
 
 /// Stack grants: one per chain attack (same-instant siblings are ICD-rejected
 /// without trace), capped at eight — capped attempts repeat the 8/8 detail.
-/// The counter restarts after each consuming Ultimate (first grant at 14s).
+/// The counter restarts after the first Ultimate and again after switching out
+/// at the cap. The first grant after returning is one stack.
 fn assert_knowledge_trace(report: &Value) {
     let grant_times: Vec<u64> = WEARER_VISITS
         .iter()
@@ -368,7 +369,7 @@ fn assert_knowledge_trace(report: &Value) {
     );
     let mut stacks = 0u32;
     for (event, time) in events.iter().zip(grant_times) {
-        if time == 16_000_000 {
+        if matches!(time, 16_000_000 | 28_900_000) {
             stacks = 0;
         }
         stacks = (stacks + 1).min(8);
@@ -388,8 +389,8 @@ fn assert_team_atk_trace(report: &Value, tier: u32) {
     assert_eq!(events.len(), BURSTS.len(), "one grant per consuming cast");
     for (event, (time, stacks)) in events.iter().zip(BURSTS.iter()) {
         assert_eq!(event["time_us"].as_u64().unwrap(), *time);
-        let (numerator, denominator) = if *stacks == 8 {
-            tier_zone(EIGHT_STACK_TIERS, tier)
+        let (numerator, denominator) = if *stacks == 7 {
+            tier_zone(SEVEN_STACK_TIERS, tier)
         } else {
             tier_zone(FIVE_STACK_TIERS, tier)
         };

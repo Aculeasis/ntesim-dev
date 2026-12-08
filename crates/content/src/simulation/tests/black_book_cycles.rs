@@ -30,6 +30,40 @@ fn followups(report: &Value) -> Vec<&Value> {
 }
 
 #[test]
+fn mint_can_press_black_tome_with_native_controls_enabled() {
+    let source = "options iteration=1 duration=20 crit=fixed;
+        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
+        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
+        haniel char lvl=20/20 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        mint add weapon=fork_blackbook refine=1;
+        target hp=1000000000 def=0 resist%=0 break_gauge=0.01 max_break_gauge=0.01 broken_duration=1;
+        active lacrimosa; sakiri swap; wait(0.6); lacrimosa swap; wait_until(16.1); mint swap;
+        if .mint.arc.ready { mint arc; } mint attack;";
+    let run = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &ExecutionLimits::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(run.report.execution_completed, "{:?}", run.diagnostic);
+    assert_eq!(run.report.player_input_receipts.len(), 1);
+    assert_eq!(
+        run.report.player_input_receipts[0].ability_id.as_deref(),
+        Some(crate::weapons::black_book::arc::ABILITY),
+    );
+    assert!(
+        run.report
+            .trace
+            .iter()
+            .any(|event| event.event_kind == "black_book_arc")
+    );
+    super::assert_native_replay(&run);
+}
+
+#[test]
 fn automatic_support_unlocks_two_live_arc_cycles_with_exact_parent_and_refinement_damage() {
     for (tier, expected) in [(1, 2400), (2, 2852), (3, 3328), (4, 3828), (5, 4352)] {
         let req = request(tier);
@@ -110,7 +144,7 @@ fn automatic_support_unlocks_two_live_arc_cycles_with_exact_parent_and_refinemen
                     })
             );
         }
-        for time in [16_700_000, 30_100_000, 36_100_000, 46_700_000, 66_100_000] {
+        for time in [16_700_000, 46_700_000, 66_100_000] {
             assert_eq!(
                 hits.iter().filter(|hit| hit["time_us"] == time).count(),
                 4,
@@ -118,10 +152,22 @@ fn automatic_support_unlocks_two_live_arc_cycles_with_exact_parent_and_refinemen
                 hits.iter().map(|hit| &hit["time_us"]).collect::<Vec<_>>()
             );
         }
-        assert_eq!(hits.len(), 20);
+        assert!(hits.iter().any(|hit| hit["active_actor_index"] == 3));
+        let is_live = |time| {
+            (16_300_000..36_300_000).contains(&time) || (46_300_000..66_300_000).contains(&time)
+        };
+        let eligible_breaks = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| {
+                is_live(hit["time_us"].as_u64().unwrap()) && hit["break_contribution"].is_object()
+            })
+            .count();
+        assert_eq!(hits.len(), eligible_breaks);
         assert!(
             hits.iter()
-                .all(|hit| hit["time_us"] != 40_000_000 && hit["time_us"] != 67_000_000)
+                .all(|hit| is_live(hit["time_us"].as_u64().unwrap()))
         );
     }
 }
@@ -133,9 +179,9 @@ fn defeated_off_field_wearer_cannot_emit_followups_from_a_later_team_break() {
         .retain(|command| command.timestamp_us() <= 30_500_000);
     req.actions.push(GameActionCommand::InvokeAbility {
         timestamp_us: 34_000_000,
-        actor_index: 1,
-        ability_id: "GA_Sagiri_Melee".into(),
-        damage_effect_id: "GE_Player_Sagiri_Melee1_Damage".into(),
+        actor_index: 3,
+        ability_id: "GA_Mint019_Melee".into(),
+        damage_effect_id: "GE_Player_Mint_Melee1_Damage_New".into(),
         array_index: 0,
         atk_rate: Ratio::one(),
         scaling_stat: crate::simulation::NativeScalingStat::Atk,
@@ -170,7 +216,10 @@ fn defeated_off_field_wearer_cannot_emit_followups_from_a_later_team_break() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|hit| { hit["time_us"] == 34_000_000 && hit["break_contribution"].is_object() })
+            .any(|hit| {
+                hit["time_us"].as_u64().unwrap() >= 34_000_000
+                    && hit["break_contribution"].is_object()
+            })
     );
 }
 

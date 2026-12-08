@@ -415,7 +415,8 @@ pub(super) fn evaluate(
         super::scaling::packet_stat(&damage_ctx, scaling_stat, &modifiers)?
     };
 
-    let ability_def_ignore = crate::registry::defense_ignore(&damage_ctx)?;
+    let ability_def_ignore =
+        crate::registry::defense_ignore(&damage_ctx)?.add(modifiers.defense_ignore)?;
     let total_def_ignore =
         crate::runtime_api::aggregate_defense_ignore(ability_def_ignore, team_def_ignore)?;
     let (total_crit_bonus, proposed_cr) =

@@ -37,8 +37,15 @@ pub(crate) fn project(
         atk_bonus: ratio(selected(0)?)?,
         team_def_ignore: ratio(selected(1)?)?,
         wearer_def_ignore: ratio(selected(2)?)?,
-        cosmos_penetration: ratio(selected(3)?)?,
-        duration_us: weapon_seconds_to_us(selected(4)?, "Echoes on Hold duration")?,
+        def_ignore_duration_us: weapon_seconds_to_us(
+            selected(3)?,
+            "Echoes on Hold DEF Ignore duration",
+        )?,
+        cosmos_penetration: ratio(selected(4)?)?,
+        cosmos_penetration_duration_us: weapon_seconds_to_us(
+            selected(5)?,
+            "Echoes on Hold Cosmos penetration duration",
+        )?,
     };
     finish_weapon_projection(
         actor,
@@ -48,7 +55,7 @@ pub(crate) fn project(
         json!({
             "runtime_execution_validated": true,
             "scope": super::HYPOTHESIS_ID.description(),
-            "known_gaps": "Refinement parameter names are simulator identifiers. Native scaling rows and refresh ordering have not been recovered."
+            "known_gaps": "Native event ordering, packet counting and replacement between competing copies have not been confirmed in live combat."
         }),
     )
 }

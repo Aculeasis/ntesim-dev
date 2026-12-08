@@ -260,9 +260,13 @@ pub(crate) fn validate_action_deadlines(
                     .and_then(|hit| hit.checked_add(*duration_us))
                     .ok_or_else(|| format!("action {i} Dotted Horizon deadline overflow"))?;
             }
-            GearProcConfig::EchoesOnHold { duration_us, .. } => {
-                crate::weapons::echoes_on_hold::validate_deadline(&ctx, duration_us)?
-            }
+            GearProcConfig::EchoesOnHold {
+                cosmos_penetration_duration_us,
+                ..
+            } => crate::weapons::echoes_on_hold::validate_deadline(
+                &ctx,
+                cosmos_penetration_duration_us,
+            )?,
             GearProcConfig::KnightCandyCritDamage { duration_us, .. } => {
                 crate::weapons::knight_candy::validate_deadline(&ctx, duration_us)?
             }

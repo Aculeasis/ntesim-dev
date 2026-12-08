@@ -85,8 +85,8 @@ pub(crate) fn project(
         proc,
         native,
         json!({"runtime_execution_validated":true,
-        "runtime_evidence":"T1-T5 public Hathor scripts fund two Bursts from zero and compare native packets against a passive-free control, including both Skill stacks, additive damage zones, switch persistence and expiry. Nanally and synthetic boundary checks retain cap, exact expiry, delayed delivery and Ultimate refresh reset.",
-        "known_gaps":"The frozen native data does not establish live-game buff lifecycle, timing, or Global release availability. Ultimate-refresh stack reset and cast-order behavior remain explicit tested hypotheses.",
+        "runtime_evidence":"T1 and T5 source-based Hathor runs compare native packets against a passive-free control across two paid Bursts, two Skill stacks per window, switches and expiry. Runtime checks cover overlapping Ultimates, exact expiry, delayed delivery and Linko's charged Branch.",
+        "known_gaps":"The native stack effect triggers on successful Skill finish. The simulator uses successful Skill admission until wearer finish events are bound. Native callback ordering and Linko A4 field pulse tag overlap remain unverified.",
         "scope":crate::weapons::raging_flames::HYPOTHESIS_ID.description()}),
     )
 }

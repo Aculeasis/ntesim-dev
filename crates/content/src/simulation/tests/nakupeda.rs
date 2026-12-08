@@ -250,8 +250,7 @@ fn nakupeda_projection_rejects_group_mismatch_and_changed_units() {
 
 #[test]
 fn nakupeda_projection_rejects_random_effect_unit_drift() {
-    // The out-of-scope random-effect curves are pinned: a unit change in any
-    // of them must fail loudly rather than silently project.
+    // Shield duration must bind in seconds even though the shield ratio uses a percentage.
     let mut tables = projection_tables();
     tables.get_mut("DT_ForkUpgradeStarDataTable").unwrap()["rows"]["upgradestar_pack_fork_Nakupeda_1"]
         ["DataList"][3]["bIsPercent"] = json!(true);

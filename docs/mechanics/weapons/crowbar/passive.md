@@ -1,75 +1,80 @@
-# Time Bandit — passive
+# Time Bandit — Picky
 
-- Native identity: `weapon:fork_Crowbar`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_PURPLE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_ONE`.
+Native identity `weapon:fork_Crowbar`. The frozen Global item row is Purple
+(A-rank), Group ONE (Solid), with no character exclusivity. The Arc Shop has
+offered Time Bandit through Arc Exchange. [Global gameplay report](https://www.icy-veins.com/neverness-to-everness/news/this-neverness-to-everness-arc-can-open-every-safe-in-a-heist-at-once/)
 
-## Base stats and scaling
+## Base stats
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` binds levels to `Fork_rank4_1`, and
+`DT_ForkBreakthroughData` binds stages to `fork_Crowbar_rank4` modifiers in
+`DT_ForkModifyData`. Lv. 1 starts at 31 base ATK and 10% HP. Each row shows the
+stage at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 31.0 | Stage 0 | Max Lv 20 | +0.0 | HPMaxUp: 10.00% |
-| Lv 20 | 108.0 | Stage 1 | Max Lv 30 | +21.0 | HPMaxUp: 12.50% |
-| Lv 40 | 189.0 | Stage 2 | Max Lv 40 | +41.0 | HPMaxUp: 15.00% |
-| Lv 60 | 270.0 | Stage 3 | Max Lv 50 | +62.0 | HPMaxUp: 17.50% |
-| Lv 80 | 351.0 | Stage 4 | Max Lv 60 | +82.0 | HPMaxUp: 20.00% |
-| Lv 80 | 351.0 | Stage 5 | Max Lv 70 | +103.0 | HPMaxUp: 22.50% |
-| Lv 80 | 351.0 | Stage 6 | Max Lv 80 | +124.0 | HPMaxUp: 25.00% |
+| Stage | Cap | Level ATK | Stage ATK | Total base ATK | HP% |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 20 | 108 | 0 | 108 | 10.00% |
+| 1 | 30 | 149 | 21 | 170 | 12.50% |
+| 2 | 40 | 189 | 41 | 230 | 15.00% |
+| 3 | 50 | 230 | 62 | 292 | 17.50% |
+| 4 | 60 | 270 | 82 | 352 | 20.00% |
+| 5 | 70 | 311 | 103 | 414 | 22.50% |
+| 6 | 80 | 351 | 124 | 475 | 25.00% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **475.0** (351.0 + 124.0); Secondary Stat = **HPMaxUp 25.00%**.
+The weapon adds its base ATK to the character's base ATK and its `HPMaxUp` to
+the character's HP% pool. A character with 600 base ATK has 1,075 combined base
+ATK when using the maxed Arc.
 
-## Refinement scaling
+## Refinement and combat behavior
 
-**Passive Name**: Picky
+The Global description says a wearer Redirect Skill grants Break Intensity
+and that the effect cannot stack. Arc: Picky summons Picky to unlock nearby
+lockable objects. `DT_ForkUpgradeStarDataTable` binds
+`Buff_Fork_Crowbar_Lv1` through `Lv5` and two absolute values in `CT_ForkBuff`.
 
-> Increases Break Intensity by <lv>{0}</> for <lv>{1}</>s after the wearer casts a Redirect Skill. Effect does not stack. Unlocks Arc: Picky. Arc: Picky — Summons Picky to unlock all nearby lockable objects.
+| Rank | `buff_Crowbar_Unbal` (points) | `buff_Crowbar_CD` (seconds) |
+|---|---:|---:|
+| T1 | 90 | 50 |
+| T2 | 108 | 50 |
+| T3 | 126 | 50 |
+| T4 | 144 | 50 |
+| T5 | 162 | 50 |
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+In the PC_140 / logic 566459 assets, the rank effect applies
+`Buff_Fork_Crowbar_Effect` to the wearer on `BUFF_EVENT_SKILL_REALFINISH` and
+removes it when the rank effect ends. The child adds `UnbalIntensityBase` and
+allows one stack per source. `Cau_Fork_Crowbar` reads the wearer's rank effect
+and samples `buff_Crowbar_Unbal`. The child binds its timed duration to
+`buff_Crowbar_CD`. The exploration ability `GA_ForkTrigger_QiaoQiao` also
+binds its cooldown to that curve. The rank effect references the separate
+10-second `buff_bogetedeliwu_CD` curve and inherits an infinite duration policy.
 
-| Rank | buff_Crowbar_Unbal | buff_Crowbar_CD |
-|---|---|---|
-| T1 | 90.00 | 50.00 |
-| T2 | 108.00 | 50.00 |
-| T3 | 126.00 | 50.00 |
-| T4 | 144.00 | 50.00 |
-| T5 | 162.00 | 50.00 |
+The December 2 client tables retain the same five rank values and 50-second
+curve. Public listings differ on the combat duration. The simulator uses the
+50-second value from the timed child. Live combat duration remains unverified.
+[50-second listing](https://nte-db.pages.dev/en/forks/fork_Crowbar/) · [10-second listing](https://www.ntebuild.com/arcs/time-bandit)
 
-## Activation and trigger mechanics
-
-`weapons.crowbar_v1` grants the wearer 90/108/126/144/162 Break Intensity
-points for 50s on an admitted Redirect Skill. Recasts inside the half-open
-window neither stack nor refresh it; a later cast after expiry starts another
-window. Switching keeps the buff and its original deadline. Support, Burst,
-Normal and Critical Riposte do not substitute for Redirect. The non-combat
-lock-opening Arc has no simulator action.
+`weapons.crowbar_v1` grants the wearer the bonus at Redirect Skill admission.
+A recast during the active window keeps the original deadline, and a cast
+at or after expiry starts a fresh window. Switching off field preserves the
+bonus. Admission timing, recast refresh, and off-field persistence are
+simulator assumptions. The native finish callback and the effect's behavior
+on recast remain unverified in live combat. The lock-opening Arc is outside
+the combat model.
 
 The [continuing script](../../../../examples/time-bandit-break-cycles.nte)
-uses legal A0 Haniel/Time Bandit and Mint builds with explicit anonymous gauge
-capacity 1/10 and one-second Broken recovery. Grants at 0/52s survive the
-wearer's off-field periods; Skills after native entry at25.896381/76.896381s
-cannot refresh them. Entry/continuation Breaks at50.279633/51.426627s and
-102.279633/103.426627s capture zero weapon BI after expiry. All ten Break
-generations include the living off-field teammate, who never receives the
-wearer's bonus. No resources, clocks or pending effects reset between windows.
+uses A0 Haniel and Mint with an anonymous target, an original Break gauge of
+1/10, and one-second Broken recovery. Across two 50-second windows the Rust
+test checks six Break generations and twelve damage receipts. Four Haniel
+contributions capture live weapon Break Intensity. Two Haniel contributions
+after expiry and all six Mint contributions capture zero weapon Break
+Intensity.
 
-Independent Rust checks use level80 base3603 and original capacity.1:
-`3603*(.1/3)*(1+BI/300)` gives **156.13/163.336/170.542/177.748/184.954**
-wearer Break HP at T1..T5, and **120.1** after expiry or for the teammate.
-An ordinary +900% damage bonus does not enter this formula. Native source execution and replay compare all refinements through complete reports.
-Browser transport parity is checked at the affected integration boundary. Existing owner checks retain exact expiry, failed
-admission, group/unit and strict-assumption coverage. Trigger/refresh and
-target Break policies remain explicit product models, not native-game proof.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (475.0).
-  - Secondary stat `HPMaxUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Time Bandit (Base ATK 475.0):
-    - Base ATK = 600 + 475.0 = 1075.0.
-    - Secondary Stat `HPMaxUp` contributes +25.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+Weapon Break Intensity adds to the wearer's other Break Intensity before
+the sum is divided by 300 and added to the Break damage bonus zone. At Lv. 80
+with zero defenses, zero Break damage bonus and a 1/10 original gauge,
+Break HP damage is `3603 × (0.1 / 3) × (1 + BI / 300)`. Haniel's five refinements
+yield 156.13, 163.336, 170.542, 177.748, and 184.954 damage when active. With
+zero weapon Break Intensity the value is 120.1. The test verifies that a +900%
+ordinary damage bonus leaves these values unchanged, and compares native
+source execution with replay at all five ranks.

@@ -78,6 +78,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             let crit = fraction(3, 2)
                 .add(fraction(rank * (3 + stacks), 50))
                 .unwrap();
+            let defense = if stacks == 3 { defense } else { fraction(1, 2) };
             let mut initial = 0;
             let mut final_pair = 0;
             for hit in burst {
@@ -114,7 +115,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             }
             assert_eq!((initial, final_pair), (6, 2));
         }
-        // Ultimate's captured critical damage cannot leak to ordinary packets.
+        // The Ultimate-only Crit DMG modifier does not apply to ordinary packets.
         for hit in hits.iter().filter(|hit| {
             hit["actor_index"] == 0
                 && !hit["damage_effect_id"]
@@ -127,10 +128,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
                 exact(&hit["non_crit_damage"]).mul(fraction(3, 2)).unwrap()
             );
         }
-        // The first Ultimate's DEF-ignore window is granted at 36.5s and
-        // expires at 106.5s. The one-stack Ultimate cannot renew it, so the
-        // 108s normal no longer ignores DEF.
-        for (time, factor) in [(133_366_666, defense), (136_366_666, fraction(1, 2))] {
+        for time in [133_366_666, 136_366_666] {
             let hit = hits
                 .iter()
                 .find(|hit| hit["actor_index"] == 0 && hit["time_us"] == time)
@@ -138,8 +136,12 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             assert_eq!(hit["damage_effect_id"], "GE_Player_Jin_Melee1_Damage");
             assert_eq!(
                 exact(&hit["non_crit_damage"]),
-                fraction(200, 1).mul(atk).unwrap().mul(factor).unwrap(),
-                "the second one-stack consumption cannot renew DEF ignore: T{tier} at {time}"
+                fraction(200, 1)
+                    .mul(atk)
+                    .unwrap()
+                    .mul(fraction(1, 2))
+                    .unwrap(),
+                "only Ultimate damage may ignore DEF: T{tier} at {time}"
             );
         }
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 360);

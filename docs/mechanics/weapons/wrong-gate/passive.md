@@ -1,87 +1,84 @@
 # The Wrong Gate — passive
 
-- Native identity: `weapon:fork_Door`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_TWO`.
+`weapon:fork_Door` is an S-rank Liquid Arc (native group Two). The `DT_ForkItemData`
+row names Iroi (1075) for its exclusive weapon skin. The combat passive applies
+to compatible Liquid wearers.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+The level modifier from `DT_ForkUpgradeData` pack `upgrade_pack_Fork_rank5_1`
+adds base ATK. `DT_ForkBreakthroughData` pack `Breakthrough_pack_fork_Door`
+selects the cap and stage modifier. `DT_ForkModifyData` supplies both amounts.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 37.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 12.00% |
-| Lv 20 | 128.0 | Stage 1 | Max Lv 30 | +26.0 | AtkUp: 15.00% |
-| Lv 40 | 224.0 | Stage 2 | Max Lv 40 | +51.0 | AtkUp: 18.00% |
-| Lv 60 | 320.0 | Stage 3 | Max Lv 50 | +77.0 | AtkUp: 21.00% |
-| Lv 80 | 416.0 | Stage 4 | Max Lv 60 | +102.0 | AtkUp: 24.00% |
-| Lv 80 | 416.0 | Stage 5 | Max Lv 70 | +128.0 | AtkUp: 27.00% |
-| Lv 80 | 416.0 | Stage 6 | Max Lv 80 | +154.0 | AtkUp: 30.00% |
+| Stage | Level cap | Level ATK at cap | Stage ATK | Total base ATK at cap | ATK secondary |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 128 | 0 | 128 | 12% |
+| 1 | 30 | 176 | 26 | 202 | 15% |
+| 2 | 40 | 224 | 51 | 275 | 18% |
+| 3 | 50 | 272 | 77 | 349 | 21% |
+| 4 | 60 | 320 | 102 | 422 | 24% |
+| 5 | 70 | 368 | 128 | 496 | 27% |
+| 6 | 80 | 416 | 154 | 570 | 30% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **570.0** (416.0 + 154.0); Secondary Stat = **AtkUp 30.00%**.
+At level 1, stage 0, the Arc contributes 37 base ATK and 12% ATK. At level 80,
+stage 6, it contributes 570 base ATK and 30% ATK. A wearer with 600 character
+base ATK therefore has 1,170 combined base ATK. At T1, the secondary and
+passive add 46 percentage points to the wearer's ATK% pool.
 
 ## Refinement scaling
 
-**Passive Name**: Reverie Gate
+Reverie Gate increases the wearer's ATK. Healing grants the wearer Anima DMG
+and other team members general DMG for 20 seconds. Repeat triggers refresh the
+duration. Same-name effects share one stack.
 
-> Increases ATK by <lv>{0}</>. When the wearer performs healing, increases the wearer's Anima DMG dealt by <lv>{2}</> and all allies' DMG dealt by <lv>{1}</> for <lv>{3}</>s. Resets the duration when triggered again. Effects with the same name do not stack.
+Each `DT_ForkUpgradeStarDataTable` rank points to its `Buff_Fork_Door_LvN` asset.
+The calculators `Cau_Fork_Door`, `Cau_Fork_Door_Self` and `Cau_Fork_Door_Other`
+select the corresponding rank in `CT_ForkBuff`.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_Door_Atk | buff_Door_OtherUp | buff_Door_Up | buff_Door_CD |
-|---|---|---|---|---|
-| T1 | 16.00% | 15.00% | 30.00% | 20.00 |
-| T2 | 20.00% | 18.75% | 37.50% | 20.00 |
-| T3 | 24.00% | 22.50% | 45.00% | 20.00 |
-| T4 | 28.00% | 26.25% | 52.50% | 20.00 |
-| T5 | 32.00% | 30.00% | 60.00% | 20.00 |
+| Rank | ATK (`buff_Door_Atk`) | Wearer Anima DMG (`buff_Door_Up`) | Other allies' DMG (`buff_Door_OtherUp`) | Duration (`buff_Door_CD`) |
+|---|---:|---:|---:|---:|
+| T1 | 16% | 30% | 15% | 20 s |
+| T2 | 20% | 37.5% | 18.75% | 20 s |
+| T3 | 24% | 45% | 22.5% | 20 s |
+| T4 | 28% | 52.5% | 26.25% | 20 s |
+| T5 | 32% | 60% | 30% | 20 s |
 
 ## Activation and trigger mechanics
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+The client `Buff_Fork_Door_LvN` assets bind an additive `AtkUp` modifier and a
+wearer-side treatment event. `Buff_Fork_Door_Effect_Self` and
+`Buff_Fork_Door_Effect_Other` each use one stack per target and the same
+20-second curve. Their additive attributes are `DamageUpNatureBase` and
+`DamageUpGeneralBase`, respectively. The treatment event adds a separate
+0.2-second gameplay cue effect, and periodic display logic has its own effect.
+The combat duration comes from the Self and Other effects.
 
-## Complete implementation handoff
+`weapons.the_wrong_gate_healing_v1` applies the passive ATK ratio to combined
+base ATK. Positive rounded gross healing by a living equipped wearer on a
+living recipient triggers after settlement, including full-HP overheal and
+off-field callbacks. The wearer receives a typed Anima bonus in the additive
+damage zone. Every other living configured team member receives the additive
+general damage bonus. Each trigger resets the shared window for 20 world
+seconds. Switching preserves it, and the window excludes its deadline.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (570.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 The Wrong Gate (Base ATK 570.0):
-    - Base ATK = 600 + 570.0 = 1170.0.
-    - Secondary Stat `AtkUp` contributes +30.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+Gross-heal eligibility, callback timing, latest-source replacement across
+wearers and persistence after source defeat remain model assumptions. The
+exports show the separate combat buffs and finish removal entries on the
+equipped buff. They leave the full treatment dispatch and defeat behavior
+unresolved.
 
-## Executable integration boundary
+## Executable coverage
 
-`weapons.the_wrong_gate_healing_v1` retains its living-source/recipient,
-positive-gross (including overheal), shared-name refresh and20s snapshot model.
-Iroi Skill and the bound one-time Burst heal now use live source ATK through
-`iroi.live_atk_healing_v1`, correcting the historical MaxHP basis. The weapon's
-own ATK percentage contributes to healing as well as damage. Damage bonuses,
-crit and target modifiers never increase the heal itself.
+Iroi's connected Skill and one-time Burst heals use live source ATK, including
+The Wrong Gate's ATK bonus. Both healing recipients can refresh the same
+window during one team heal. [Iroi's healing model](../../characters/iroi/action-damage.md)
 
-The [A0 continuing source](../../../../examples/wrong-gate-healing-cycles.nte)
-casts twice, carries normal resources/cooldowns and switches to Mint during
-each window. Near-full initial HP permits applied healing followed by overheal.
-Both recipients trigger the same source identity; they do not stack another
-copy of the aura. Attacks after each deadline return to their unbuffed damage.
-Rust checks all five ranks with compiled/base ATK fixed at1000. The admitted
-zero-delay Skill hits before its healing callback and deals1740/1800/1860/1920/1980
-on its1.5-ATK Gun packet. Subsequent .760 Normals receive wearer-only Anima,
-dealing1146.08/1254/1366.48/1483.52/1605.12. Mint's separate Iroi flat200 and
-the weapon's allied bonus yield143.52/148.2/152.88/157.56/162.24 on its .104
-packet, versus104 after both buffs expire. The source also runs in native,
-WASM and actual Worker comparisons with aggregation/replay, including a
-selected-A3 variant without unrelated awakening effects.
-
-Native Skill montage/heal timing, Iroi's Dream/Moon, QTE/A2 and application-level
-B4/A5 dispatch remain owner work. This integration uses the disclosed admitted
-callback clock and does not claim that those missing branches are complete.
+The continuing Iroi/Mint fixture checks all five refinements across two
+healing windows and expiry, using 1,000 combined base ATK and 1,000 ATK before
+the passive. The first Skill heal lands at 498,799 µs, before the Gun hit at
+1,698,827 µs. At T1 the Gun packet deals
+`1.5 × (1000 + 1000 × 0.16) × 1.30 = 2262`. Mint's first Basic packet
+deals `0.104 × (1000 + 200) × 1.15 = 143.52`, then returns to 104 after
+the Iroi flat ATK and Reverie Gate windows expire.
+[Continuing example](../../../../examples/wrong-gate-healing-cycles.nte),
+[Rust fixture](../../../../crates/content/src/simulation/tests/wrong_gate_cycles.rs)

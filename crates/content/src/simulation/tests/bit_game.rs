@@ -233,13 +233,36 @@ fn bit_game_on_field_psyche_bonus_and_normal_attack_icd_stacks() {
         Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"),
     );
 
+    // A non-Basic Psyche packet attached to a Normal input still gets the existing bonus.
+    append_action(
+        &mut req,
+        0,
+        1_200_000,
+        InputActionRole::Normal,
+        0,
+        Some("EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHE"),
+        Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_X"),
+    );
+    // The caller's declared Normal role supplies the category when the packet has none.
+    append_action(
+        &mut req,
+        0,
+        1_600_000,
+        InputActionRole::Normal,
+        0,
+        Some("EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHE"),
+        None,
+    );
+
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits.len(), 4);
+    assert_eq!(hits.len(), 6);
     assert_eq!(hits[0]["rounded_damage"], 1120);
     assert_eq!(hits[1]["rounded_damage"], 1140);
     assert_eq!(hits[2]["rounded_damage"], 1140);
     assert_eq!(hits[3]["rounded_damage"], 1160);
+    assert_eq!(hits[4]["rounded_damage"], 1180);
+    assert_eq!(hits[5]["rounded_damage"], 1180);
 
     let stack_events: Vec<_> = report["trace"]
         .as_array()
@@ -247,12 +270,17 @@ fn bit_game_on_field_psyche_bonus_and_normal_attack_icd_stacks() {
         .iter()
         .filter(|e| e["event_kind"] == "bit_game_on_field_stack")
         .collect();
-    assert_eq!(stack_events.len(), 3);
+    assert_eq!(stack_events.len(), 4);
+    assert_eq!(stack_events[3]["time_us"], 1_600_000);
 }
 
 #[test]
 fn bit_game_off_field_base_atk_and_damage_stacks() {
     let mut req = fixture(1);
+    req.actors[1].static_stats.atk = Ratio {
+        numerator: 1250,
+        denominator: 1,
+    };
 
     // Cast 3 delayed abilities by Jiuyuan (actor 0) before switching off-field:
     // Hit 1 lands at t=100_000
@@ -285,13 +313,13 @@ fn bit_game_off_field_base_atk_and_damage_stacks() {
         cooldown_us: 1_000_000,
     });
 
-    // Mint attacks at t=50_000: Active character has base 10% ATK buff -> 1000 * 1.10 = 1100
+    // The active character gains 10% of base ATK: 1250 + 1000 * .10 = 1350.
     append_action(&mut req, 1, 50_000, InputActionRole::Normal, 0, None, None);
 
-    // Mint attacks at t=600_000: Base 10% ATK + 1 stack (2%) = 12% ATK -> 1000 * 1.12 = 1120
+    // Base 10% ATK plus one 2% stack: 1250 + 1000 * .12 = 1370.
     append_action(&mut req, 1, 600_000, InputActionRole::Normal, 0, None, None);
 
-    // Mint attacks at t=2_300_000: Base 10% ATK + 2 stacks (4%) = 14% ATK -> 1000 * 1.14 = 1140
+    // Base 10% ATK plus two 2% stacks: 1250 + 1000 * .14 = 1390.
     append_action(
         &mut req,
         1,
@@ -306,12 +334,12 @@ fn bit_game_off_field_base_atk_and_damage_stacks() {
     assert_eq!(report["rejected_action"], serde_json::Value::Null);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 6);
-    assert_eq!(hits[0]["rounded_damage"], 1100); // Mint hit at t=50_000
+    assert_eq!(hits[0]["rounded_damage"], 1350); // Mint hit at t=50_000
     assert_eq!(hits[1]["rounded_damage"], 1000); // Jiuyuan hit 1 at t=100_000
     assert_eq!(hits[2]["rounded_damage"], 1000); // Jiuyuan hit 2 at t=501_000
-    assert_eq!(hits[3]["rounded_damage"], 1120); // Mint hit at t=600_000
+    assert_eq!(hits[3]["rounded_damage"], 1370); // Mint hit at t=600_000
     assert_eq!(hits[4]["rounded_damage"], 1000); // Jiuyuan hit 3 at t=2_202_000
-    assert_eq!(hits[5]["rounded_damage"], 1140); // Mint hit at t=2_300_000
+    assert_eq!(hits[5]["rounded_damage"], 1390); // Mint hit at t=2_300_000
 
     let off_field_stack_events: Vec<_> = report["trace"]
         .as_array()

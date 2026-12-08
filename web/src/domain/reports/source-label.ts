@@ -191,6 +191,8 @@ const abilityTitles: Record<string, string> = {
   'weapon:fork_jingmotingyuan:arc': 'Arc: Silent Garden',
   'weapon:fork_PoliceRat:arc': 'Arc: Officer Whisker',
   'weapon:fork_rishi:arc': 'Arc: Eclipse',
+  'weapon:fork_rishi:arc:cancel': 'Arc: Dismiss Eclipse',
+  GA_ForkTrigger_TigerTally_ready: 'Arc: Commander Tiger Talisman',
 };
 
 export function resolveAbilityTitle(abilityId: string): string {
@@ -208,6 +210,8 @@ export function resolveAbilityTitle(abilityId: string): string {
   if (lower === 'weapon:fork_jingmotingyuan:arc') return 'Arc: Silent Garden';
   if (lower === 'weapon:fork_policerat:arc') return 'Arc: Officer Whisker';
   if (lower === 'weapon:fork_rishi:arc') return 'Arc: Eclipse';
+  if (lower === 'weapon:fork_rishi:arc:cancel') return 'Arc: Dismiss Eclipse';
+  if (lower === 'ga_forktrigger_tigertally_ready') return 'Arc: Commander Tiger Talisman';
   return abilityId;
 }
 

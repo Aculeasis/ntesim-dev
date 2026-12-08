@@ -29,26 +29,8 @@ pub(crate) fn damage_bonus(
         let GearProcConfig::ProkaryonDamage { damage_bonus } = proc else {
             continue;
         };
-        let source = packet
-            .native_damage_source_category
-            .as_deref()
-            .ok_or_else(|| {
-                format!(
-                    "Prokaryon requires damage source classification for packet {}",
-                    packet.damage_effect_id
-                )
-            })?;
-        match source.strip_prefix("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_") {
-            Some("A") => {
-                modifiers = modifiers.add_damage(ExactFraction::from_ratio(*damage_bonus)?)?
-            }
-            Some("B" | "E" | "F" | "H" | "P" | "Q" | "R" | "T" | "X" | "Z") => {}
-            _ => {
-                return Err(format!(
-                    "unsupported Prokaryon damage source classification {source} for {}",
-                    packet.damage_effect_id
-                ));
-            }
+        if super::basic_attack_bonus_packet("Prokaryon", packet)? {
+            modifiers = modifiers.add_damage(ExactFraction::from_ratio(*damage_bonus)?)?;
         }
     }
     Ok(modifiers)

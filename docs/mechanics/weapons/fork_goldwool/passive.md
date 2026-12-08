@@ -1,100 +1,85 @@
 # What's Desired — passive
 
-- Native identity: `weapon:fork_GoldWool`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FIVE`.
+The frozen `DT_ForkItemData` row `fork_GoldWool` defines an orange Group Five
+weapon. Its exclusive-owner entry for Chaos (1071) describes a weapon skin.
+Combat equip legality follows the weapon group.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+The level row in `DT_ForkUpgradeData` and the selected stage row in
+`DT_ForkBreakthroughData` each select a modifier pack in `DT_ForkModifyData`.
+Level 1 at stage 0 gives 37 base ATK and 9.60% Crit Rate. The table gives the
+stats at each stage cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 37.0 | Stage 0 | Max Lv 20 | +0.0 | CritBase: 9.60% |
-| Lv 20 | 128.0 | Stage 1 | Max Lv 30 | +26.0 | CritBase: 12.00% |
-| Lv 40 | 224.0 | Stage 2 | Max Lv 40 | +51.0 | CritBase: 14.40% |
-| Lv 60 | 320.0 | Stage 3 | Max Lv 50 | +77.0 | CritBase: 16.80% |
-| Lv 80 | 416.0 | Stage 4 | Max Lv 60 | +102.0 | CritBase: 19.20% |
-| Lv 80 | 416.0 | Stage 5 | Max Lv 70 | +128.0 | CritBase: 21.60% |
-| Lv 80 | 416.0 | Stage 6 | Max Lv 80 | +154.0 | CritBase: 24.00% |
+| Stage | Level cap | Upgrade ATK | Breakthrough ATK | Total base ATK | Crit Rate (`CritBase`) |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 128 | 0 | 128 | 9.60% |
+| 1 | 30 | 176 | 26 | 202 | 12.00% |
+| 2 | 40 | 224 | 51 | 275 | 14.40% |
+| 3 | 50 | 272 | 77 | 349 | 16.80% |
+| 4 | 60 | 320 | 102 | 422 | 19.20% |
+| 5 | 70 | 368 | 128 | 496 | 21.60% |
+| 6 | 80 | 416 | 154 | 570 | 24.00% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **570.0** (416.0 + 154.0); Secondary Stat = **CritBase 24.00%**.
+With 600 character base ATK and a level 80, stage 6 weapon, combined base ATK
+is 1,170 and the weapon adds 24 percentage points to Crit Rate.
 
 ## Refinement scaling
 
-**Passive Name**: Golden Fleece
+The localized Golden Fleece tooltip grants the wearer permanent Lakshana DMG
+and a refreshable CRIT DMG bonus on Redirect Skill or Ultimate. Each
+`upgradestar_pack_fork_GoldWool_1..5` row in `DT_ForkUpgradeStarDataTable`
+binds the following `CT_ForkBuff` curves in order:
 
-> Increases the wearer's Lakshana DMG by <lv>{0}</>. Increases the wearer's CRIT DMG by <lv>{1}</> for <lv>{2}</>s when they cast a Redirect Skill or Ultimate. Resets the duration when triggered again.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_GoldWool_Up | buff_GoldWool_CritDamageUp | buff_GoldWool_CD |
-|---|---|---|---|
-| T1 | 20.00% | 40.00% | 20.00 |
-| T2 | 25.00% | 50.00% | 20.00 |
-| T3 | 30.00% | 60.00% | 20.00 |
-| T4 | 35.00% | 70.00% | 20.00 |
-| T5 | 40.00% | 80.00% | 20.00 |
+| Rank | Lakshana DMG (`buff_GoldWool_Up`) | CRIT DMG (`buff_GoldWool_CritDamageUp`) | Duration (`buff_GoldWool_CD`) |
+|---|---:|---:|---:|
+| T1 | 20% | 40% | 20 s |
+| T2 | 25% | 50% | 20 s |
+| T3 | 30% | 60% | 20 s |
+| T4 | 35% | 70% | 20 s |
+| T5 | 40% | 80% | 20 s |
 
 ## Activation and trigger mechanics
 
-`weapons.gold_wool_v1` adds the permanent20/25/30/35/40% wearer Lakshana
-bonus to the ordinary damage zone. Admitted Redirect Skill and Ultimate
-casts grant wearer-only40/50/60/70/80% CRIT DMG for20s, before their impacts.
-Either trigger refreshes the same window without stacking. Other actions
-and failed admissions grant nothing; field exit preserves the deadline.
-The CRIT DMG window is independent of packet element and affects only
-critical damage, while the permanent bonus requires Lakshana.
+In the PC 1.4.0 build 566459 export, each `Buff_Fork_GoldWool_Lv1..5` adds
+`DamageUpLakshanaBase` and applies `Buff_Fork_GoldWool_Effect` to the wearer
+on `BUFF_EVENT_SKILL_REALFINISH` or `BUFF_EVENT_Q_SKILL_BEGIN`. The rank buff
+removes the timed effect when the rank buff itself ends (`BUFF_EVENT_FINISH`).
+The timed effect adds `CritDamageBase`, reads `buff_GoldWool_CD` and has a
+stack limit of one per target. The tooltip specifies a duration refresh.
+
+Rust adds the permanent bonus to the ordinary damage zone of the wearer's
+delivered Lakshana packets. The timed bonus adds to CRIT DMG for any element,
+affects critical damage only and refreshes one wearer-owned window for 20
+World seconds. Delayed packets sample the window at delivery. Field exit
+preserves an existing window and exact expiry precedes an equal-time hit.
+
+With the [Chaos clock](../../characters/chaos/action-damage.md#linked-equipment),
+`weapons.gold_wool_chaos_realfinish_v1` grants at successful Doubtmark recovery
+or Retribution commit. Doubtmark completion includes reached positive-hit
+pauses and inherited pause. Interruption, field exit, replacement or defeat
+before completion cancels the pending grant. A fully completed Skill with
+zero damage still grants. Both bites of a first Skill precede its grant.
+Without an accepted owner completion clock, `weapons.gold_wool_v1` models
+the Redirect Skill grant at successful admission. Failed admissions grant
+nothing. Exact native callback timestamps and duration-clock behavior remain
+unmeasured.
+
+The historical admission-only review predates the recovered finish event and
+the accepted Chaos clock. [Original review](../../../../reviews/q10-game-action-binding/gold-wool-model.json)
+
+## Independent checks
+
+At 1,000 ATK with Warrant +30%, the T1 weapon's Lakshana bonus +20%, and a
+defense multiplier of 0.5, the two first Skill bites deal 618.75 and 1,631.25
+noncritical damage. Their critical alternatives at 50% base CRIT DMG are
+928.125 and 2,446.875. The following Normal1 uses the active 90% total
+CRIT DMG and has alternatives of 136.5 and 259.35. The connected Skill grants
+at 1.054994 s and the no-damage Skill at 0.955994 s.
 
 The [continuing source](../../../../examples/gold-wool-refresh-cycles.nte)
-uses legal A0 Chaos/Mint builds, a paid Burst and two Skills. Rust fixes
-ATK1000, general bonus25% and base CRIT DMG50%, comparing every native
-ordinary/transformed Normal1, bite and Suppression packet against the same source without the proc.
-For a coefficient `c`, permanent Lakshana adds exactly `1000*c*ratio` to
-noncritical damage alongside Chaos's existing Warrant zone; it never
-multiplies that zone. Critical damage multiplies the resulting value by
-1.9/2/2.1/2.2/2.3 inside a live window and1.5 outside it. The source reaches
-100% ordinary critical chance and uses seeded rolls; actual rounded critical
-damage is checked alongside both exact damage alternatives. The early Burst
-refreshes the first Skill grant at1.054994s, the30s Skill opens its next
-window at31.054994s, and
-off-field waits leave expired Normal attacks with only the permanent bonus.
-No resources or clocks reset. Native source execution and replay compare all
-ranks through full reports. Browser transport parity is checked at the affected integration boundary. Existing Rust cases retain alternate
-elements, noncritical damage, exact expiry, failed admissions and source
-bindings; native action clocks remain modeled.
-
-### Chaos successful-finish profile
-
-`weapons.gold_wool_chaos_realfinish_v1` grants the buff at successful Doubtmark
-recovery or Retribution commit with the [Chaos clock](../../characters/chaos/action-damage.md#linked-equipment).
-Other owners and caller-timed fixtures use the `weapons.gold_wool_v1` admission
-timing. The native callback delivery has not been measured.
-
-The completion callback follows the montage's reached positive-hit pauses,
-including an inherited pause. Interruption, field exit, replacement or source
-death before completion cancels that unearned grant. Earlier granted windows
-remain intact. A fully completed montage with zero applied damage still grants,
-without inventing hitstop. The same self-only key refreshes for20 World seconds;
-the first Skill's bites cannot use its own later bonus.
-
-Independent Rust checks cover all five ranks, exact expiry, Burst refresh,
-interruption on either side of completion, source death, zero-damage recovery
-and inherited Riposte pause. At ATK1000, Warrant+.30, permanent+.20 and DEF.5,
-T1 Skill bites have noncritical618.75/1631.25 and critical928.125/2446.875;
-the following Normal1 has136.5/259.35. Successful connected Skill grants at
-1054994us; no-damage Skill grants at955994us. Legal native two-period builds
-retain all-rank alternatives, two recipients, exact channels and seeded
-aggregation/replay.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (570.0).
-  - Secondary stat `CritBase` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 What's Desired (Base ATK 570.0):
-    - Base ATK = 600 + 570.0 = 1170.0.
-    - Secondary Stat `CritBase` contributes +24.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+exercises a paid Burst and two Skills across field switches. Rust compares
+all five ranks and their native packets with the same builds without the proc,
+checks seeded rounded damage and exact alternatives, and verifies replay.
+The packet and completion tests also cover element, off-field ownership,
+failed admission, interruption, defeat and exact expiry.

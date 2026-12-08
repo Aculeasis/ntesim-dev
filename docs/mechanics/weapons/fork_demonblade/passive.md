@@ -1,81 +1,78 @@
 # Ravenous Blade — passive
 
-- Native identity: `weapon:fork_DemonBlade`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FOUR`.
+`weapon:fork_DemonBlade` is an Orange Arc for Group Four. The frozen
+`DT_ForkItemData` row lists Zankou (`1036`) for the weapon skin change.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkItemData`, `DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and
+`DT_ForkModifyData` bind the level and selected breakthrough stage to their
+`AtkBase` modifiers. The selected stage also adds `CritBase`. Level 1 at
+stage 0 gives 37 base ATK and 9.60% Crit Rate.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 37.0 | Stage 0 | Max Lv 20 | +0.0 | CritBase: 9.60% |
-| Lv 20 | 128.0 | Stage 1 | Max Lv 30 | +26.0 | CritBase: 12.00% |
-| Lv 40 | 224.0 | Stage 2 | Max Lv 40 | +51.0 | CritBase: 14.40% |
-| Lv 60 | 320.0 | Stage 3 | Max Lv 50 | +77.0 | CritBase: 16.80% |
-| Lv 80 | 416.0 | Stage 4 | Max Lv 60 | +102.0 | CritBase: 19.20% |
-| Lv 80 | 416.0 | Stage 5 | Max Lv 70 | +128.0 | CritBase: 21.60% |
-| Lv 80 | 416.0 | Stage 6 | Max Lv 80 | +154.0 | CritBase: 24.00% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **570.0** (416.0 + 154.0); Secondary Stat = **CritBase 24.00%**.
+| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | Crit Rate |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 128 | 0 | 128 | 9.60% |
+| 1 | 30 | 176 | 26 | 202 | 12.00% |
+| 2 | 40 | 224 | 51 | 275 | 14.40% |
+| 3 | 50 | 272 | 77 | 349 | 16.80% |
+| 4 | 60 | 320 | 102 | 422 | 19.20% |
+| 5 | 70 | 368 | 128 | 496 | 21.60% |
+| 6 | 80 | 416 | 154 | 570 | 24.00% |
 
 ## Refinement scaling
 
-**Passive Name**: Cursed Blade - Soulbound
+**Cursed Blade - Soulbound**
 
 > Increases Crit Rate by <lv>{0}</>. Grants the wearer a <lv>{1}</> Crit DMG bonus for <lv>{2}</>s when they deal Incantation DMG. Stacks up to <lv>7</> times, with no more than 1 stack gained every <lv>0.3</>s. Resets the duration when triggered again.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+`DT_ForkUpgradeStarDataTable` selects `Buff_Fork_DemonBlade_Lv1` through
+`Buff_Fork_DemonBlade_Lv5` and binds these parameters to `CT_ForkBuff`.
 
-| Rank | buff_DemonBlade_Crit | buff_DemonBlade_CritDamageUp | buff_DemonBlade_CD |
+| Rank | `buff_DemonBlade_Crit` | `buff_DemonBlade_CritDamageUp` per stack | `buff_DemonBlade_CD` (seconds) |
 |---|---|---|---|
-| T1 | 16.00% | 9.00% | 15.00 |
-| T2 | 20.00% | 11.25% | 15.00 |
-| T3 | 24.00% | 13.50% | 15.00 |
-| T4 | 28.00% | 15.75% | 15.00 |
-| T5 | 32.00% | 18.00% | 15.00 |
+| T1 | 16.00% | 9.00% | 15 |
+| T2 | 20.00% | 11.25% | 15 |
+| T3 | 24.00% | 13.50% | 15 |
+| T4 | 28.00% | 15.75% | 15 |
+| T5 | 32.00% | 18.00% | 15 |
 
 ## Activation and trigger mechanics
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+The Global PC combat dossier (`pc140-566459-v2`) indexes the six buff
+defaults in `effect_parameters.jsonl`. Each equipped tier applies additive
+`CritBase`, registers `GameplayCue.Common.Fork.DemonBlade`, and removes
+`Buff_Fork_DemonBlade_CritDmgUp` from the wearer on `BUFF_EVENT_FINISH`.
+The timed effect adds `CritDamageBase`, aggregates by target with a seven-stack
+cap, and reads its duration from `buff_DemonBlade_CD`. The decoded magnitude
+functions `Cau_Fork_DemonBlade` and `Cau_Fork_DemonBlade_CIrtDmg` select their
+curve magnitudes using the equipped tier class.
 
-## Complete implementation handoff
+`weapons.demon_blade_v1` grants the wearer the permanent additive Crit Rate
+and schedules the stack after each qualifying Incantation hit, including
+Support. All packets and targets share one 0.3-second cooldown per wearer.
+Same-time sibling packets settle before the proc. An eligible hit refreshes the
+whole stack group's 15-second world-time deadline, including at the cap.
+Switching preserves stacks and cooldown, and expiry precedes an equal-time
+hit. The native cue dispatch, exact refresh and expiry ordering, and the
+connection between `BUFF_EVENT_FINISH` and field or defeat transitions remain
+unverified. Global release availability remains unverified in the frozen catalog.
 
-`weapons.demon_blade_v1` supplies permanent wearer CRIT Rate and post-hit
-critical-damage stacks on connected Incantation damage. The .3s ICD is shared
-across the wearer's packets/recipients, including Support; simultaneous
-siblings settle before their one proc. The seven-stack cap retains a
-refresh-all15s lifetime, including accepted attempts at cap. Field exit keeps
-the remaining lifetime; the effect does not grant critical damage to allies.
+## Independent checks
 
 The [continuing Sakiri script](../../../../examples/ravenous-blade-critical-cycles.nte)
-uses legal A0 equipment, two eleven-input native chains and a real returning
-Support after the first generation expires. Rust checks the independent
-.403/.138/.757/.016/.716/.331/.035/1.062 Normal coefficients and2.0 Support
-coefficient at ATK1000 with the authored .25 general bonus. Critical damage is
-`.50 + stacks*[.09,.1125,.135,.1575,.18]` at T1–T5, preserving exact fractional
-ranks and pre-proc sibling causality. The compiled .84 CRIT Rate plus the
-weapon's .16/.20/.24/.28/.32 reaches the guaranteed-hit cap; no critical
-stat override is needed. An independent prefix report retains seven stacks
-after switching, while the full run checks expiry, a fresh second generation,
-the cap and unchanged peer packets. Native source compilation, WASM and actual
-Worker compare reports, aggregation and replay at every rank. The native
-Sakiri chain cadence and reset-all lifetime retain their disclosed model limits.
+uses A0 Sakiri, two eleven-input native chains, and a returning Support after
+the first window expires. Rust checks Normal coefficients of
+0.403/0.138/0.757/0.016/0.716/0.331/0.035/1.062 and a Support coefficient of
+2.0 at 1,000 ATK with a 25% general bonus. The critical multiplier at each rank
+is `1.50 + stacks × per-stack Crit DMG`. A compiled 84% Crit Rate plus the
+passive reaches guaranteed crits at every rank. The checks cover sibling hits
+using pre-proc stacks, the shared cooldown, the cap, off-field retention, a
+fresh post-expiry window, and ally packets. Native, WASM and Worker checks
+compare reports, aggregation and replay across all five ranks. The Sakiri
+chain cadence uses the simulator's authored timing.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (570.0).
-  - Secondary stat `CritBase` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Ravenous Blade (Base ATK 570.0):
-    - Base ATK = 600 + 570.0 = 1170.0.
-    - Secondary Stat `CritBase` contributes +24.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+A wearer with 600 character base ATK has 1,170 combined base ATK at level 80,
+stage 6. The 24% secondary and 16% T1 passive add 40 percentage points of
+Crit Rate. Seven T1 stacks add 63 percentage points of Crit DMG, for a 2.13
+critical multiplier with a 50% baseline.

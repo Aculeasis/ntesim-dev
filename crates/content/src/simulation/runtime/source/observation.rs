@@ -64,6 +64,14 @@ impl ExpressionContext for Observation<'_> {
                     index,
                 )?)
             }
+            [name, "arc", "ready"] => {
+                let index = self.actor_index(name, "arc.ready")?;
+                u64::from(crate::simulation::availability::arc(
+                    self.request,
+                    self.state,
+                    index,
+                )?)
+            }
             [name, kind @ ("res" | "mods"), field] => {
                 return self.owner_field(name, kind, field);
             }

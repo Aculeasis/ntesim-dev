@@ -23,7 +23,7 @@ fn projection_actor() -> crate::simulation::GameActorConfig {
 }
 
 #[test]
-fn butterfly_projection_binds_five_curves_and_rejects_group_and_unit_changes() {
+fn butterfly_projection_binds_four_curves_and_rejects_group_and_unit_changes() {
     let tables = projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_Butterfly")
         .unwrap()
@@ -306,7 +306,7 @@ fn buff_instances(report: &serde_json::Value) -> Vec<serde_json::Value> {
 }
 
 #[test]
-fn butterfly_ultimate_admission_refreshes_one_wearer_buff_without_stacking() {
+fn butterfly_overlapping_ultimate_keeps_the_first_window_and_expiry() {
     let mut req = trigger_fixture();
     append_cast(&mut req, 0, 0, InputActionRole::Normal);
     append_cast(&mut req, 0, 1_000_000, InputActionRole::Ultimate);
@@ -324,12 +324,12 @@ fn butterfly_ultimate_admission_refreshes_one_wearer_buff_without_stacking() {
     assert_eq!(buff["source"], "weapon:fork_Butterfly");
     assert_eq!(buff["owner_actor"], 0);
     assert_eq!(buff["stacks"], 1);
-    assert_eq!(buff["refresh_policy"]["policy"], "reset");
+    assert_eq!(buff["refresh_policy"]["policy"], "disallow");
     assert_eq!(
         buff["stat_modifiers"]["butterfly.ult_attachment_bonus"],
         json!("1/5")
     );
-    assert_eq!(buff["duration"]["expires_at_us"], 8_000_000);
+    assert_eq!(buff["duration"]["expires_at_us"], 7_000_000);
     assert!(has_assumption_id(
         &report["resolved_model_assumption_ids"],
         crate::weapons::butterfly::HYPOTHESIS_ID.as_str()

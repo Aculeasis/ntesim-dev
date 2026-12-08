@@ -7,19 +7,17 @@ mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=100000000 def=0 resist%=0 boss=true;
 active hathor;
 
-# Two opposite talismans open Arc; the Normal stacks expire independently.
-# Explicit waits place first-stage Normal contacts exactly on each deadline.
-# The216746us contact offset is the native first Normal's selected coordinate;
-# no action, recovery or damage metadata is overridden.
+# Opposite talismans unlock the Arc input. Normal stacks decay one at a time.
+# The native first Normal contacts 216746us after input. Probe Arc and final stack expiry.
 for let i=0; i<2; i=i+1 {
   while .time<i*100 {wait(i*100-.time);}
-  let skill_time=.time;
   hathor skill[hold=0]; wait(1.5);
   let burst_time=.time;
-  hathor burst; hathor attack;
-  while .time<burst_time+10-0.216746 {wait(burst_time+10-0.216746-.time);} hathor attack;
-  while .time<skill_time+15-0.216746 {wait(skill_time+15-0.216746-.time);} hathor attack;
-  while .time<burst_time+15-0.216746 {wait(burst_time+15-0.216746-.time);} hathor attack;
+  hathor burst, arc;
+  let arc_time=.time;
+  hathor attack;
+  while .time<arc_time+10-0.216746 {wait(arc_time+10-0.216746-.time);} hathor attack;
+  while .time<burst_time+30-0.216746 {wait(burst_time+30-0.216746-.time);} hathor attack;
   mint swap; mint attack:3; hathor swap;
   # Continuing connected energy pays the next Burst without resetting state.
   hathor attack:30;

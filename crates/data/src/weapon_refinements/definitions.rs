@@ -31,10 +31,11 @@ pub(super) const DEFINITIONS: &[Definition] = &[
             parameter(ECHOES_ON_HOLD_PARAMETERS[2]),
             parameter(ECHOES_ON_HOLD_PARAMETERS[3]),
             parameter(ECHOES_ON_HOLD_PARAMETERS[4]),
+            parameter(ECHOES_ON_HOLD_PARAMETERS[5]),
         ],
         description: Description::Shared {
-            key: "ntesim.echoes_on_hold.voicemail_redial",
-            text: "Voicemail #Redial. Grants <lv>{0}</> ATK to the wearer. Three Follow-up Attack hits after the wearer's Ultimate grant <lv>{1}</> team DEF Ignore and <lv>{2}</> additional wearer DEF Ignore. The wearer's Redirect Skill grants <lv>{3}</> team Cosmos Resistance Penetration. Both windows activate on combat entry and independently refresh for <lv>{4}</>s. Each window is unique within the team.",
+            key: "buff_fork_elyms_effect",
+            text: "Voicemail #Redial. Grants <lv>{0}</> ATK to the wearer. Three Follow-up Attack hits after the wearer's Ultimate grant <lv>{1}</> team DEF Ignore and <lv>{2}</> additional wearer DEF Ignore for <lv>{3}</>s. The wearer's Redirect Skill grants <lv>{4}</> team Cosmos Resistance Penetration for <lv>{5}</>s. Both windows activate on combat entry and refresh independently. Each window is unique within the team.",
         },
     },
     Definition {

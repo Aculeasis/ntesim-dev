@@ -348,7 +348,8 @@ fn admit_arc(
     actor_index: usize,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
     let config = &ctx.request.actors[actor_index];
-    let arc = crate::gear::arc::Arc::project(config)?;
+    let arc = crate::gear::arc::Arc::project(config)?
+        .for_admission(&ctx.state.actors[actor_index], ctx.state.current_time_us)?;
     let ability_id = arc.ability_id();
     let timing =
         match ctx

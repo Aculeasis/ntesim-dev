@@ -7,6 +7,7 @@ pub(crate) struct RuntimeState {
     pub(crate) mind_royale: crate::weapons::mind_royale::State,
     pub(crate) motor_candy: crate::weapons::motor_candy::State,
     pub(crate) demon_blade: crate::weapons::demon_blade::State,
+    pub(crate) knight_candy: crate::weapons::knight_candy::State,
     pub(crate) far_side_moon: crate::weapons::far_side_moon::State,
     pub(crate) moon: crate::weapons::moon::State,
     pub(crate) bopu: crate::weapons::bopu::State,
@@ -224,6 +225,7 @@ impl RuntimeState {
         future(&mut self.be_happy.ready_at_us, from, delta)?;
         future(&mut self.bopu.ready_at_us, from, delta)?;
         future(&mut self.demon_blade.ready_at_us, from, delta)?;
+        future(&mut self.knight_candy.ready_at_us, from, delta)?;
         future(&mut self.far_side_moon.ready_at_us, from, delta)?;
         future(&mut self.mind_royale.ready_at_us, from, delta)?;
         future(&mut self.moon.ready_at_us, from, delta)?;
@@ -233,15 +235,10 @@ impl RuntimeState {
         future(&mut self.bit_game.off_field_ready_at_us, from, delta)?;
         future(&mut self.bit_game.on_field_ready_at_us, from, delta)?;
         future(&mut self.black_book.arc_active_until_us, from, delta)?;
+        future(&mut self.black_book.unsealed_at_us, from, delta)?;
         future(&mut self.police_rat.arc_active_until_us, from, delta)?;
         future(&mut self.rishi.field_until_us, from, delta)?;
         if let Some(deadline) = &mut self.bittercake.next_trigger_us {
-            future(deadline, from, delta)?;
-        }
-        if let Some(deadline) = &mut self.tiger_tally.left_talisman_until_us {
-            future(deadline, from, delta)?;
-        }
-        if let Some(deadline) = &mut self.tiger_tally.right_talisman_until_us {
             future(deadline, from, delta)?;
         }
         if let Some(proc) = &mut self.nakupeda {

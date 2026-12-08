@@ -6,19 +6,20 @@
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` binds levels to `Fork_rank4_1`, and
+`DT_ForkBreakthroughData` binds stages to `fork_Kite_rank4` modifiers in
+`DT_ForkModifyData`. Lv. 1 starts at 31 base ATK and 16% CRIT DMG. Each row
+shows the stage at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 31.0 | Stage 0 | Max Lv 20 | +0.0 | CritDamageBase: 16.00% |
-| Lv 20 | 108.0 | Stage 1 | Max Lv 30 | +21.0 | CritDamageBase: 20.00% |
-| Lv 40 | 189.0 | Stage 2 | Max Lv 40 | +41.0 | CritDamageBase: 24.00% |
-| Lv 60 | 270.0 | Stage 3 | Max Lv 50 | +62.0 | CritDamageBase: 28.00% |
-| Lv 80 | 351.0 | Stage 4 | Max Lv 60 | +82.0 | CritDamageBase: 32.00% |
-| Lv 80 | 351.0 | Stage 5 | Max Lv 70 | +103.0 | CritDamageBase: 36.00% |
-| Lv 80 | 351.0 | Stage 6 | Max Lv 80 | +124.0 | CritDamageBase: 40.00% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **475.0** (351.0 + 124.0); Secondary Stat = **CritDamageBase 40.00%**.
+| Stage | Cap | Level ATK | Stage ATK | Total base ATK | CRIT DMG |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 20 | 108 | 0 | 108 | 16% |
+| 1 | 30 | 149 | 21 | 170 | 20% |
+| 2 | 40 | 189 | 41 | 230 | 24% |
+| 3 | 50 | 230 | 62 | 292 | 28% |
+| 4 | 60 | 270 | 82 | 352 | 32% |
+| 5 | 70 | 311 | 103 | 414 | 36% |
+| 6 | 80 | 351 | 124 | 475 | 40% |
 
 ## Refinement scaling
 
@@ -28,7 +29,7 @@ Base weapon ATK follows the upgrade progression curve and breakthrough stages:
 
 Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
 
-| Rank | buff_Kite_AtkUp | buff_Kite_Up | buff_Kite_CD |
+| Rank | `buff_Kite_AtkUp` | `buff_Kite_Up` | `buff_Kite_CD` (seconds) |
 |---|---|---|---|
 | T1 | 10.00% | 10.00% | 15.00 |
 | T2 | 12.00% | 12.00% | 15.00 |
@@ -36,9 +37,26 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 | T4 | 16.00% | 16.00% | 15.00 |
 | T5 | 18.00% | 18.00% | 15.00 |
 
+The December local tables retain the same five rank values. Their ATK and
+Lakshana curves linearly interpolate T3 and T4 between T2 and T5.
+
 ## Activation and trigger mechanics
 
-`weapons.kite_v2` retains the fifteen-second wearer-only Redirect Skill ATK window. It does not stack or refresh while active; another admitted Skill after expiry starts a new window. ATK% scales base ATK, preserves field transitions and never transfers to teammates.
+The October PC 1.4 rank listeners `Buff_Fork_Kite_Lv1` through `Lv5` apply
+`Buff_Fork_Kite_Effect` to the wearer on `BUFF_EVENT_SKILL_REALFINISH` on
+server or standalone. The rank listener removes the child on
+`BUFF_EVENT_FINISH`. The child uses the `buff_Kite_CD` duration curve and
+caps at one stack per source. Its magnitude calculations find the wearer's
+rank buff and read `buff_Kite_AtkUp` and `buff_Kite_Up`. The child and its
+template chain leave the duration refresh policy unspecified in the exports.
+
+`weapons.kite_v2` starts the wearer-only 15 World-second window at successful
+Redirect Skill admission. An active instance keeps its original deadline on
+recast. A later admission at or after expiry starts a new window. The ATK
+bonus scales base ATK, and the window persists through switches. Admission
+timing and an unchanged deadline on recast are simulator assumptions. Skia's
+modeled Skill recovery and switch gate do not establish the native finish
+callback. Native recast behavior also needs direct confirmation.
 
 The native `Buff_Fork_Kite_Effect` CDO places `DamageUpLakshanaBase` in `CustomApplicationModifierInfos[0]` with requirement `Con_Kite`; its ordinary modifier is additive `AtkUp`. `Con_Kite` CDO lists `HunXiang` and `GuangXiang`. Its `CanApplyGameplayEffectContent` statements30–111 call `HasAnyMatchingGameplayTags` on the **target** and return true for either tag. Thus simultaneous Stain/Remora is not required, and the two statuses must not double the bonus.
 

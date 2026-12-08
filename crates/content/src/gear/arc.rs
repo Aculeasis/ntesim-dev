@@ -5,8 +5,10 @@ use crate::simulation::{GameActorConfig, GearProcConfig};
 pub(crate) enum Arc {
     SilentGarden(crate::weapons::jingmotingyuan::arc::Parameters),
     Eclipse { duration_us: u64, cooldown_us: u64 },
+    EclipseCancel,
     OfficerWhisker(crate::weapons::police_rat::arc::Parameters),
     BlackBook(crate::weapons::black_book::arc::Parameters),
+    CommanderTigerTalisman(crate::weapons::tiger_tally::arc::Parameters),
 }
 
 pub(crate) fn hypothesis(weapon_id: &str) -> Option<HypothesisId> {
@@ -18,6 +20,8 @@ pub(crate) fn hypothesis(weapon_id: &str) -> Option<HypothesisId> {
         Some(crate::weapons::police_rat::HYPOTHESIS_ID)
     } else if weapon_id.eq_ignore_ascii_case("weapon:fork_BlackBook") {
         Some(crate::weapons::black_book::HYPOTHESIS_ID)
+    } else if weapon_id.eq_ignore_ascii_case(crate::weapons::tiger_tally::SOURCE) {
+        Some(crate::weapons::tiger_tally::HYPOTHESIS_ID)
     } else {
         None
     }
@@ -67,7 +71,10 @@ impl Arc {
                     actor,
                 )?))
             }
-            _ => Err("Arc input requires equipped Silent Garden, Eclipse, Justice Executioner, or Black Tome".into()),
+            Some(crate::HypothesisId::WeaponsTigerTallyV2) => Ok(Self::CommanderTigerTalisman(
+                crate::weapons::tiger_tally::arc::parameters(actor)?,
+            )),
+            _ => Err("Arc input requires equipped Silent Garden, Eclipse, Justice Executioner, Black Tome, or Ready-Ready".into()),
         }
     }
 
@@ -75,17 +82,20 @@ impl Arc {
         match self {
             Self::SilentGarden(_) => crate::weapons::jingmotingyuan::arc::ABILITY,
             Self::Eclipse { .. } => crate::weapons::rishi::ARC_ABILITY,
+            Self::EclipseCancel => crate::weapons::rishi::CANCEL_ABILITY,
             Self::OfficerWhisker(_) => crate::weapons::police_rat::arc::ABILITY,
             Self::BlackBook(_) => crate::weapons::black_book::arc::ABILITY,
+            Self::CommanderTigerTalisman(_) => crate::weapons::tiger_tally::arc::ABILITY,
         }
     }
 
     pub(crate) fn hypothesis(&self) -> HypothesisId {
         match self {
             Self::SilentGarden(_) => crate::weapons::jingmotingyuan::HYPOTHESIS_ID,
-            Self::Eclipse { .. } => crate::weapons::rishi::HYPOTHESIS_ID,
+            Self::Eclipse { .. } | Self::EclipseCancel => crate::weapons::rishi::HYPOTHESIS_ID,
             Self::OfficerWhisker(_) => crate::weapons::police_rat::HYPOTHESIS_ID,
             Self::BlackBook(_) => crate::weapons::black_book::HYPOTHESIS_ID,
+            Self::CommanderTigerTalisman(_) => crate::weapons::tiger_tally::HYPOTHESIS_ID,
         }
     }
 
@@ -93,13 +103,17 @@ impl Arc {
         match self {
             Self::SilentGarden(parameters) => parameters.cooldown_us,
             Self::Eclipse { cooldown_us, .. } => *cooldown_us,
+            Self::EclipseCancel => crate::weapons::rishi::CANCEL_COOLDOWN_US,
             Self::OfficerWhisker(parameters) => parameters.cooldown_us,
             Self::BlackBook(_) => 0,
+            Self::CommanderTigerTalisman(_) => crate::weapons::tiger_tally::arc::COOLDOWN_US,
         }
     }
 
     pub(crate) fn validate_deadline(&self, timestamp_us: u64) -> Result<(), String> {
         match self {
+            // Eclipse selects its press by field state at admission.
+            Self::Eclipse { .. } | Self::EclipseCancel => Ok(()),
             Self::BlackBook(parameters) => {
                 let start_us = timestamp_us
                     .checked_add(parameters.startup_us)
@@ -112,6 +126,12 @@ impl Arc {
                     .ok_or("Arc designation deadline overflow")?;
                 Ok(())
             }
+            Self::CommanderTigerTalisman(parameters) => {
+                timestamp_us
+                    .checked_add(parameters.duration_us.max(self.cooldown_us()))
+                    .ok_or("Arc: Commander Tiger Talisman deadline overflow")?;
+                Ok(())
+            }
             _ => {
                 timestamp_us
                     .checked_add(self.cooldown_us())
@@ -119,6 +139,29 @@ impl Arc {
                 Ok(())
             }
         }
+    }
+
+    pub(crate) fn for_admission(
+        self,
+        actor: &crate::simulation::state::ActorRuntime,
+        current_time_us: u64,
+    ) -> Result<Self, String> {
+        if let Self::Eclipse {
+            duration_us,
+            cooldown_us,
+        } = self
+        {
+            if current_time_us < actor.equipment.rishi.field_until_us {
+                return Ok(Self::EclipseCancel);
+            }
+            current_time_us
+                .checked_add(cooldown_us)
+                .ok_or("Arc cooldown deadline overflow")?;
+            current_time_us
+                .checked_add(duration_us.max(crate::weapons::rishi::CANCEL_READY_DELAY_US))
+                .ok_or("Eclipse field or cancel deadline overflow")?;
+        }
+        Ok(self)
     }
 
     pub(crate) fn check_admission(
@@ -147,6 +190,11 @@ impl Arc {
                         "Arc: Black Tome is sealed by {} chain(s)",
                         state.chains_remaining
                     ))
+                } else if current_time_us < state.unsealed_at_us {
+                    Some(format!(
+                        "Arc: Black Tome is unsealing until {}us",
+                        state.unsealed_at_us
+                    ))
                 } else {
                     None
                 };
@@ -168,6 +216,16 @@ impl Arc {
                         },
                     })
             }
+            Self::CommanderTigerTalisman(_) => crate::weapons::tiger_tally::arc::unavailable(
+                &actor.equipment.tiger_tally,
+                actor.world_time_us,
+            )
+            .map(|message| crate::simulation::rejection::AdmissionFailure {
+                reason: crate::simulation::GameAdmissionReason::Other {
+                    message: message.into(),
+                },
+                message: format!("ARC_UNAVAILABLE: actor {actor_index}; {message}"),
+            }),
             _ => None,
         }
     }
@@ -190,6 +248,10 @@ impl Arc {
             Self::Eclipse { duration_us, .. } => {
                 crate::weapons::rishi::activate_arc(ctx, actor_index, duration_us)
             }
+            Self::EclipseCancel => {
+                crate::weapons::rishi::cancel_arc(ctx, actor_index);
+                Ok(())
+            }
             Self::OfficerWhisker(parameters) => crate::weapons::police_rat::arc::activate(
                 ctx,
                 command_index,
@@ -204,6 +266,9 @@ impl Arc {
                 parameters,
                 ready_at_us,
             ),
+            Self::CommanderTigerTalisman(parameters) => {
+                crate::weapons::tiger_tally::arc::activate(ctx, actor_index, parameters)
+            }
         }
     }
 

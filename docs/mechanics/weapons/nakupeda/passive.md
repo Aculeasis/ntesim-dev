@@ -1,4 +1,4 @@
-# Nacupeda — passive
+# Your Happiness is Priceless — Nacupeda
 
 - Native identity: `weapon:fork_Nakupeda`.
 - Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
@@ -6,19 +6,19 @@
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+The `upgrade_pack_Fork_rank52_1` track starts at 33 base ATK at Lv 1. `Breakthrough_pack_fork_Nakupeda` supplies the stage cap and modifiers.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 33.0 | Stage 0 | Max Lv 20 | +0.0 | DefUp: 15.40% |
-| Lv 20 | 116.0 | Stage 1 | Max Lv 30 | +21.0 | DefUp: 19.25% |
-| Lv 40 | 203.0 | Stage 2 | Max Lv 40 | +43.0 | DefUp: 23.10% |
-| Lv 60 | 290.0 | Stage 3 | Max Lv 50 | +66.0 | DefUp: 26.95% |
-| Lv 80 | 377.0 | Stage 4 | Max Lv 60 | +89.0 | DefUp: 30.80% |
-| Lv 80 | 377.0 | Stage 5 | Max Lv 70 | +112.0 | DefUp: 34.65% |
-| Lv 80 | 377.0 | Stage 6 | Max Lv 80 | +135.0 | DefUp: 38.50% |
+| Stage | Level cap | Level ATK at cap | Breakthrough ATK | DEF |
+|---|---:|---:|---:|---:|
+| 0 | 20 | 116 | +0 | +15.40% |
+| 1 | 30 | 160 | +21 | +19.25% |
+| 2 | 40 | 203 | +43 | +23.10% |
+| 3 | 50 | 247 | +66 | +26.95% |
+| 4 | 60 | 290 | +89 | +30.80% |
+| 5 | 70 | 334 | +112 | +34.65% |
+| 6 | 80 | 377 | +135 | +38.50% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **512.0** (377.0 + 135.0); Secondary Stat = **DefUp 38.50%**.
+At Lv 80, stage 6 contributes **512 base ATK** and **38.50% DEF**. A character with 600 base ATK has 1,112 combined base ATK. The passive's HP ratio contributes in the additive Max HP percent zone.
 
 ## Refinement scaling
 
@@ -26,7 +26,7 @@ Base weapon ATK follows the upgrade progression curve and breakthrough stages:
 
 > Increases HP by <lv>{0}</>. Grants one of the following random effects when the wearer casts an Ultimate: 1. Recovers <lv>{1}</> of Max HP for the team member with the lowest HP percentage. 2. Grants a Shield equal to <lv>{2}</> of the wearer's Max HP for <lv>{3}</>s. 3. Recovers <lv>{4}</> HP for all team members. Triggers once every <lv>{5}</>s.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+The frozen `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff` bind these values at each refinement.
 
 | Rank | buff_Nakipeda_Hp | buff_Nakipeda_effect1 | buff_Nakipeda_effect2 | buff_Nakipeda_effect2CD | buff_Nakipeda_effect3 | buff_Nakipeda_CD |
 |---|---|---|---|---|---|---|
@@ -38,21 +38,11 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Activation and trigger mechanics
 
-- **Source:** the passive rolls only when the wearer casts an Ultimate (input role Ultimate, admitted by the ordinary engine path). Failed admissions, ordinary hits and off-field time never draw.
-- **Modeled policy:** `weapons.nakupeda_v1` draws one of the three effects uniformly from a per-wearer seeded stream (`weapon:nakupeda:{actor}`), then applies the 30-second ICD from the successful cast. Effect1 heals the living team member with the lowest exact HP ratio (first tied slot) by that member's Max HP; effect2 shields the wearer by the wearer's live Max HP for15s; effect3 heals every living member by their own live Max HP. Healing separates outgoing/incoming zones, caps overheal and never revives; shields sum static and live granter bonuses before one rounding. Owner defeat after the draw cancels settlement but retains the audited selection and ICD.
-- **Equal weights** are the symmetric three-outcome prior; native weights, animation windows and any native retargeting stay unverified model limits.
+`Buff_Fork_Nakupeda_Lv1` through `Lv5` add `HPMaxUp` through `Cau_Fork_Nakupeda_Main`. The calculation reads `buff_Nakipeda_Hp` at the rank selected by the wearer's active passive. Each rank buff applies the random effect and cooldown on the wearer's `BUFF_EVENT_Q_SKILL_BEGIN`. `Con_Fork_Nakupeda` requires an authoritative source with a valid ability system and no `Buff_Fork_Nakupeda_CD`. The cooldown uses `buff_Nakipeda_CD`, and the shield uses `buff_Nakipeda_effect2CD`. The rank buff removes the shield when the passive finishes.
 
-## Complete implementation handoff
+`RandomAddGEComponent` lists team healing, shield and single-target healing. The simulator uses tooltip order for its outcome IDs and draws uniformly from a seeded stream per wearer under `weapons.nakupeda_v1`. Native probabilities and selection indexing are unverified. The healing assets expose cues and 0.5-second effect durations. Native heal calculation, timing and retargeting remain unresolved.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (512.0).
-  - Secondary stat `DefUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Nacupeda (Base ATK 512.0):
-    - Base ATK = 600 + 512.0 = 1112.0.
-    - Secondary Stat `DefUp` contributes +38.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+The simulator starts the 30-second cooldown on successful Ultimate admission and captures each affected member's live Max HP. It heals the living member with the lowest exact HP fraction (first team slot on a tie), shields the wearer for 15 seconds, or heals every living member. Healing scales from each recipient's captured Max HP, applies outgoing and incoming healing modifiers, caps at missing HP and never revives. The shield scales from the wearer's captured Max HP and applies summed granter shield bonuses before rounding. Owner defeat after the draw cancels settlement and preserves the audited selection and cooldown.
 
 ### Executable checks
 

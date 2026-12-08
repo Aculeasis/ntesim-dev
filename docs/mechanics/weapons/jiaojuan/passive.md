@@ -1,54 +1,43 @@
-# Film - MANISH — passive
+# Shiny Days — Film - MANISH
 
-- Native identity: `weapon:fork_jiaojuan`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_PURPLE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_TWO`.
+`weapon:fork_jiaojuan` is a purple Group Two (Liquid) Arc. Its item row binds `upgrade_pack_Fork_rank4_1`, `Breakthrough_pack_fork_jiaojuan`, and `upgradestar_pack_fork_jiaojuan`.
 
-## Base stats and scaling
+## Progression
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData`, `DT_ForkBreakthroughData`, and `DT_ForkModifyData` supply the level ATK, breakthrough ATK, and `AtkUp`. At level 1 the Arc gives 31 base ATK and 10% ATK. At level 80 with stage 6 it gives 475 base ATK and 25% ATK. [Public stat and tooltip cross-check](https://mythossian.com/games/neverness-to-everness/arcs/shiny-days)
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 31.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 10.00% |
-| Lv 20 | 108.0 | Stage 1 | Max Lv 30 | +21.0 | AtkUp: 12.50% |
-| Lv 40 | 189.0 | Stage 2 | Max Lv 40 | +41.0 | AtkUp: 15.00% |
-| Lv 60 | 270.0 | Stage 3 | Max Lv 50 | +62.0 | AtkUp: 17.50% |
-| Lv 80 | 351.0 | Stage 4 | Max Lv 60 | +82.0 | AtkUp: 20.00% |
-| Lv 80 | 351.0 | Stage 5 | Max Lv 70 | +103.0 | AtkUp: 22.50% |
-| Lv 80 | 351.0 | Stage 6 | Max Lv 80 | +124.0 | AtkUp: 25.00% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **475.0** (351.0 + 124.0); Secondary Stat = **AtkUp 25.00%**.
+| Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | ATK bonus |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 108 | 0 | 108 | 10% |
+| 1 | 30 | 149 | 21 | 170 | 12.5% |
+| 2 | 40 | 189 | 41 | 230 | 15% |
+| 3 | 50 | 230 | 62 | 292 | 17.5% |
+| 4 | 60 | 270 | 82 | 352 | 20% |
+| 5 | 70 | 311 | 103 | 414 | 22.5% |
+| 6 | 80 | 351 | 124 | 475 | 25% |
 
 ## Refinement scaling
 
-**Passive Name**: Film - MANISH
-
 > Increases Break Intensity by <lv>{0}</>. Increases DMG by <lv>{1}</> against Broken units.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+`DT_ForkUpgradeStarDataTable` binds one non-global buff per refinement, from `Buff_Fork_Quantao1` at T1 to `Buff_Fork_Quantao5` at T5. Its parameter list orders the two `CT_ForkBuff` curves.
 
-| Rank | buff_oulaquantao_Unbal | buff_oulaquantao_Up |
-|---|---|---|
-| T1 | 48.00 | 10.00% |
-| T2 | 57.00 | 12.00% |
-| T3 | 66.00 | 14.00% |
-| T4 | 75.00 | 16.00% |
-| T5 | 84.00 | 18.00% |
+| Rank | Break Intensity points (`buff_oulaquantao_Unbal`) | Broken DMG bonus (`buff_oulaquantao_Up`) |
+|---|---:|---:|
+| T1 | 48 | 10% |
+| T2 | 57 | 12% |
+| T3 | 66 | 14% |
+| T4 | 75 | 16% |
+| T5 | 84 | 18% |
 
-## Activation and trigger mechanics
+## Passive behavior
 
-`weapons.jiaojuan_v2` supersedes the historical v1 claim that Break Intensity lacked a live content consumer. The typed refinement values above are consumed by the wearer's live Break contribution and ordinary hit modifiers:
+The PC 1.4.0/566459 exports in `client-2026-10-16/bundle-v1/exports.zip` show that each tier inherits the infinite, one-stack-per-source `Buff_Fork_Base`. Its `Cau_Fork_quantao1_*` calculator reads the fixed refinement key for the unconditional additive `UnbalIntensityBase` modifier. The `Cau_Fork_quantao2_*` calculator reads the corresponding damage ratio for additive `DamageUpGeneralBase`. That modifier uses `Con_Fork_Quantao_1`, which requires valid source and target ability components and checks the target's `GetBalancedState() == 1`. The English tooltip identifies that target state as Broken.
 
-- Add48/57/66/75/84 Break Intensity points to that living wearer. These points join `1 + total BI/300 + Break bonus`; they do not increase gauge reduction, ordinary damage, or teammates' Break contributions.
-- Add10/12/14/16/18 percentage points to the ordinary damage zone only while the actual recipient carries the profile-produced Broken status. Existing damage bonuses sum with this value. It is not a final multiplier or another Break damage bonus.
-- The packet depleting the gauge settles before Broken applies; later packets use the status. Recovery removes it at the half-open deadline and restores the original gauge capacity. No passive stacks, timer, switch reset or ICD are added.
-- Each living team member produces its own Break contribution, including an off-field wearer. Dead sources and missing target Break profiles retain the shared eligibility rules.
+The [live Break model](../../shared/content-break-model.md#live-break-hp-contributions) includes the points in `1 + total BI/300 + Break bonus` for the wearer's own Break HP contribution, including while off field. The ordinary damage calculation adds the matching ratio only for the wearer's packets against a target with an active Broken status. The packet that empties the gauge settles before the status applies. Recovery ends the status at its exclusive deadline and restores the original gauge capacity. Native settlement timing and Break units retain the shared combat-model assumptions.
 
-## Complete implementation handoff
+## Continuing scenario
 
-[The public source](../../../../examples/film-break-cycles.nte) runs three native Edgar Normal chains with Mint field transitions. The target is an authored anonymous dummy, initially at.5 of its original1-point gauge; each recovery restores the full1. No resources or state are reset between cycles. Native tests use live source scheduling, retaining two actual Edgar appear packets and the five Blossoms after the final qualified switch, separately from the18 ordinary chain packets and six Break contributions. The source runs at all five refinements through native/WASM/actual Worker, including complete reports, trial aggregation and replay. The projection now reports executable coverage for both passive terms under the disclosed models.
+The [three-cycle script](../../../../examples/film-break-cycles.nte) exercises Edgar's Normal chains, Mint's field transitions, and one dummy starting at half of its one-point gauge. The test checks 18 Edgar chain packets, six Break contributions, three recoveries, one Mint Support packet, and five Blossoms. The source is included in native, WASM and Worker parity coverage at all five refinements.
 
-Rust checks normalize ATK to1000, additional general DMG to.50, crit rate tozero, and DEF/RES tozero. After the first two packets produce Break, a level-one Edgar390 packet becomes `390 *(1+.50+.10) =624` at T1 and `390 *(1+.50+.18) =655.2` at T5. The incorrect multiplicative T1 reading gives643.5. For level80 and original capacity1, the T1 wearer's Break contribution is `3603 *(1+48/300) /3 =1393.16`; T5 is1537.28. Mint's independent contribution remains1201. Neither general.50 nor Broken.10 modifies those Break packets. Three five-stage chains supply60.9 raw source energy and36.54 to the living peer; fractional carry persists through switching and recovery.
-
-Weapon475 base ATK and secondary ATK+25% remain compiled build stats. Authors do not add them again. Native Break units/formula, action timing and release availability retain the shared combat-model limits; this source establishes the implemented passive rather than full Edgar kit coverage.
+With ATK normalized to 1,000, no crit, zero DEF and RES, and 50% general DMG, a packet with 390 base damage after Break deals `390 × (1 + 0.50 + 0.10) = 624` at T1 and `390 × (1 + 0.50 + 0.18) = 655.2` at T5. For a level-80 wearer and original capacity 1, the T1 Break contribution is `3,603 × (1 + 48/300) / 3 = 1,393.16`. T5 gives 1,537.28 and Mint's independent contribution stays 1,201.

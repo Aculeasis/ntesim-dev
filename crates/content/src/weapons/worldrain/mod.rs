@@ -72,6 +72,15 @@ pub(crate) fn damage_bonus(
                 )
             })?;
         match source.strip_prefix("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_") {
+            // These packets inherit GE_Female_DamageBase without a Skill damage tag.
+            Some("E")
+                if matches!(
+                    packet.damage_effect_id.as_str(),
+                    "GE_Player_Female046_Skill_Kill_Damage_lv1"
+                        | "GE_Player_Female046_Skill_Kill_Damage_lv2"
+                        | "GE_Player_Female051_Skill_Kill_Damage_lv1"
+                        | "GE_Player_Female051_Skill_Kill_Damage_lv2"
+                ) => {}
             Some("E" | "Q") => {
                 modifiers = modifiers.add_damage(ExactFraction::from_ratio(*damage_bonus)?)?;
             }

@@ -17,6 +17,8 @@ pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsOraoraV1;
 const BUFF_ID: &str = "oraora.basic_attack_damage";
 const SOURCE: &str = "weapon:fork_oulaquantao";
 const CATEGORY_A: &str = "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A";
+// Buff_Fork_JieTi_1_3.StackLimitCount
+const MAX_STACKS: u32 = 10;
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx
@@ -66,17 +68,18 @@ pub(crate) fn damage_bonus(
     packet: &PacketMetadata,
     mut modifiers: HitModifiers,
 ) -> Result<HitModifiers, String> {
-    if packet.native_damage_source_category.as_deref() != Some(CATEGORY_A)
-        || !ctx
-            .config
-            .gear_procs
-            .iter()
-            .any(|proc| matches!(proc, GearProcConfig::OraoraBasicAttackDamage { .. }))
+    if !ctx
+        .config
+        .gear_procs
+        .iter()
+        .any(|proc| matches!(proc, GearProcConfig::OraoraBasicAttackDamage { .. }))
     {
         return Ok(modifiers);
     }
     let active = ctx.buff_stats;
-    if let Some(bonus) = active.get("oraora_basic_attack_damage_bonus") {
+    if let Some(bonus) = active.get("oraora_basic_attack_damage_bonus")
+        && super::basic_attack_bonus_packet("Oraora!", packet)?
+    {
         modifiers = modifiers.add_damage(ExactFraction::from_ratio(*bonus)?)?;
     }
     Ok(modifiers)
@@ -107,7 +110,7 @@ pub(crate) fn apply(
         })
         .map(|buff| buff.stacks)
         .sum::<u32>();
-    let admitted = active_stacks < 10;
+    let admitted = active_stacks < MAX_STACKS;
     let deadline = admitted
         .then(|| {
             state
@@ -126,7 +129,7 @@ pub(crate) fn apply(
                 duration_us,
                 stacking_scope: BuffStackingScope::PerSource,
                 refresh_policy: RefreshPolicy::Independent,
-                max_stacks: 10,
+                max_stacks: MAX_STACKS,
                 decay_policy: DecayPolicy::AllAtOnce,
                 stat_modifiers: std::collections::BTreeMap::from([(
                     "oraora_basic_attack_damage_bonus".into(),

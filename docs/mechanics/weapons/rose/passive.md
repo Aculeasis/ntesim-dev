@@ -1,48 +1,78 @@
-# Bohemian Rose — passive
+# The Last Rose — Bohemian Rose
 
-- Native identity: `weapon:fork_Rose`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_TWO`.
+`weapon:fork_Rose` is an S-rank Liquid Arc (Orange, Group Two).
+`DT_ForkItemData` binds it to `upgrade_pack_Fork_rank5_1` and
+`Breakthrough_pack_fork_Rose`. The Lacrimosa (`1004`) exclusive entry
+changes the weapon skin. Combat equip legality follows the weapon group.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` each select one
+`DT_ForkModifyData` pack. Level 1 starts at 37 base ATK and 9.60% CRIT Rate.
+The table gives the stats at each breakthrough cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 37.0 | Stage 0 | Max Lv 20 | +0.0 | CritBase: 9.60% |
-| Lv 20 | 128.0 | Stage 1 | Max Lv 30 | +26.0 | CritBase: 12.00% |
-| Lv 40 | 224.0 | Stage 2 | Max Lv 40 | +51.0 | CritBase: 14.40% |
-| Lv 60 | 320.0 | Stage 3 | Max Lv 50 | +77.0 | CritBase: 16.80% |
-| Lv 80 | 416.0 | Stage 4 | Max Lv 60 | +102.0 | CritBase: 19.20% |
-| Lv 80 | 416.0 | Stage 5 | Max Lv 70 | +128.0 | CritBase: 21.60% |
-| Lv 80 | 416.0 | Stage 6 | Max Lv 80 | +154.0 | CritBase: 24.00% |
+| Stage | Level cap | Level ATK | Breakthrough ATK | Total base ATK | CRIT Rate (`CritBase`) |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 128 | 0 | 128 | 9.60% |
+| 1 | 30 | 176 | 26 | 202 | 12.00% |
+| 2 | 40 | 224 | 51 | 275 | 14.40% |
+| 3 | 50 | 272 | 77 | 349 | 16.80% |
+| 4 | 60 | 320 | 102 | 422 | 19.20% |
+| 5 | 70 | 368 | 128 | 496 | 21.60% |
+| 6 | 80 | 416 | 154 | 570 | 24.00% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **570.0** (416.0 + 154.0); Secondary Stat = **CritBase 24.00%**.
+The Arc adds its base ATK to the wearer's base ATK and `CritBase` to the
+wearer's CRIT Rate. A wearer with 600 character base ATK reaches 1,170
+combined base ATK with the maxed Arc. [NTE DB item and tooltip](https://nte-db.pages.dev/en/forks/fork_Rose/)
 
 ## Refinement scaling
 
-**Passive Name**: Bohemian Rose
+The Bohemian Rose tooltip grants permanent ATK and one Chaos Thorn stack on
+wearer DoT, at most once per 0.3 seconds. Each stack adds CRIT DMG. New grants
+refresh the shared duration, capped at ten stacks. The tooltip also grants
+ten stacks immediately on Redirect Skill and extends Broken on damage from the
+wearer, once per Break Effect. The five `upgradestar_pack_fork_Rose` rows in
+`DT_ForkUpgradeStarDataTable` bind these `CT_ForkBuff` parameters.
 
-> Increases ATK by <lv>{0}</>. Grants 1 stack of Chaos Thorn each time the wearer deals DoT. Increases CRIT DMG by <lv>{1}</> per stack for <lv>{2}</>s. Triggers at most <lv>once</> every <lv>0.3</>s, up to <lv>10</> stacks and refreshes the duration when retriggered. Grants <lv>10</> stacks of Chaos Thorn immediately when the wearer casts a Redirect Skill. Extends the Broken state of a Broken enemy by <lv>{3}</>s when the wearer deals damage to them (triggers at most once per Break Effect).
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_Rose_AtkUp | buff_Rose_CritDamageUp | buff_Rose_CD | buff_Rose_UnbalTime |
-|---|---|---|---|---|
-| T1 | 14.00% | 6.00% | 3.00 | 3.00 |
-| T2 | 17.50% | 7.50% | 3.00 | 3.00 |
-| T3 | 21.00% | 9.00% | 3.00 | 3.00 |
-| T4 | 24.50% | 10.50% | 3.00 | 3.00 |
-| T5 | 28.00% | 12.00% | 3.00 | 3.00 |
+| Rank | ATK (`buff_Rose_AtkUp`) | CRIT DMG per stack (`buff_Rose_CritDamageUp`) | Thorn duration (`buff_Rose_CD`) | Broken extension (`buff_Rose_UnbalTime`) |
+|---|---:|---:|---:|---:|
+| T1 | 14% | 6% | 3 s | 3 s |
+| T2 | 17.5% | 7.5% | 3 s | 3 s |
+| T3 | 21% | 9% | 3 s | 3 s |
+| T4 | 24.5% | 10.5% | 3 s | 3 s |
+| T5 | 28% | 12% | 3 s | 3 s |
 
 ## Activation and trigger mechanics
 
-`weapons.rose_v1` supplies live base-ATK-scaled ATK% and wearer-only
-Chaos Thorn critical damage. An admitted Redirect grants ten stacks before
-its impact. Positive wearer DoT hits grant one stack after settlement, at
-most once per 300ms across all recipients, refreshing the shared 3s expiry
-and capping at ten. The first hit cannot benefit from its own later grant.
+In the October PC 1.4 export, `Buff_Fork_Rose_Lv1` through `Lv5` inherit
+infinite duration from `Buff_Fork_Base` and add `AtkUp`. The ATK and CRIT DMG
+calculation classes look up the wearer's rank effect and read the matching
+`CT_ForkBuff` curve. `Buff_Fork_Rose_Effect` adds `CritDamageBase` for 3
+seconds, aggregates by source and caps at ten stacks.
+
+Each rank effect grants ten stacks of the child on
+`BUFF_EVENT_SKILL_REALFINISH`. It also grants ten on `BUFF_EVENT_E_SKILL_BEGIN`
+when `Con_Fork_Rose_LacrimosaE` finds `Buff_Lacrimosa004_MarkExtraE` on the
+wearer. This marks Lacrimosa's earned breakthrough-4 Sleep In recast. The
+rank effect removes the child on `BUFF_EVENT_FINISH`.
+
+The October expansion export contains the single-stack 0.3-second
+`Buff_Fork_Rose_CD`, tagged `State.Common.IgnoreTimePause`.
+`Buff_Fork_Rose_Unbal` grants `State.Property.PauseUnbal` for 3 seconds
+with one stack per source and no duration refresh. `Buff_Fork_Rose_CantUnbal`
+is another single-stack source-aggregated effect on the same 3-second curve.
+Native dispatch for DoT and Broken, the scope of the pause exception, and
+the Broken generation and recovery rules remain unverified.
+
+## Executable integration boundary
+
+`weapons.rose_v1` adds the passive ATK ratio to the wearer's base-ATK-scaled
+ATK sum and Chaos Thorn to the additive CRIT DMG zone. The model grants ten
+stacks at successful Redirect admission, including the Sleep In recast.
+Ordinary admission approximates the native finish event. Connected positive
+wearer DoT grants one stack after settlement, so the triggering hit uses the
+prior stacks. The wearer shares one 300 ms World-clock cooldown across
+recipients. Each eligible grant refreshes the 3-second World-clock window.
 Switching preserves stacks, clocks and pending Nightmare packets.
 
 `weapons.rose_break_extension_v1` adds 3s to an already Broken living dummy's
@@ -57,25 +87,14 @@ anonymous dummies. Both 14-tick Nightmare trains continue off field. Each
 recipient's two-second Broken window extends once to five seconds, then
 recovers, independently in both cycles. Nothing resets between casts.
 
-Independent Rust checks set compiled and base ATK1000 with no other bonuses:
-live T1..T5 ATK becomes **1140/1175/1210/1245/1280**. Five Nightmare stacks
-at Normal talent1 give `.06*5*ATK` = **342/352.5/363/373.5/384** noncrit;
-ten Thorn stacks multiply critical damage by **1.6/1.75/1.9/2.05/2.2**.
+Independent Rust checks set compiled and base ATK to 1,000 with no other
+bonuses. T1–T5 live ATK becomes **1140/1175/1210/1245/1280**. Five Nightmare
+stacks at Normal talent 1 give `0.06 × 5 × ATK` or
+**342/352.5/363/373.5/384** noncritical damage. Ten Thorn stacks add
+**60/75/90/105/120** percentage points of CRIT DMG.
 The complete decay train checks counts `5,5,4,4,4,3,3,3,2,2,2,1,1,1`
 separately for both targets and both applications, then final Thorn expiry.
 Other owner checks cover first-hit grant order, shared ICD, caps, failed
-admission and strict hypotheses. Native/WASM/actual Worker compare all
+admission and strict hypotheses. CLI, WASM and Worker checks compare all
 refinements through complete reports, aggregation and replay. The Nightmare
-and Break clocks remain disclosed product hypotheses, not game measurements.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (570.0).
-  - Secondary stat `CritBase` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Bohemian Rose (Base ATK 570.0):
-    - Base ATK = 600 + 570.0 = 1170.0.
-    - Secondary Stat `CritBase` contributes +24.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+and Break clocks use the documented simulator hypotheses.

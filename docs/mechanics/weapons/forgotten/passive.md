@@ -6,19 +6,20 @@
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkItemData` binds `upgrade_pack_Fork_rank4_1` and
+`Breakthrough_pack_fork_wuhuakuang`. `DT_ForkUpgradeData` and
+`DT_ForkBreakthroughData` select additive `DT_ForkModifyData` rows for each
+level and stage. At Lv 1, the weapon has 31 Base ATK and 10% Max HP.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 31.0 | Stage 0 | Max Lv 20 | +0.0 | HPMaxUp: 10.00% |
-| Lv 20 | 108.0 | Stage 1 | Max Lv 30 | +21.0 | HPMaxUp: 12.50% |
-| Lv 40 | 189.0 | Stage 2 | Max Lv 40 | +41.0 | HPMaxUp: 15.00% |
-| Lv 60 | 270.0 | Stage 3 | Max Lv 50 | +62.0 | HPMaxUp: 17.50% |
-| Lv 80 | 351.0 | Stage 4 | Max Lv 60 | +82.0 | HPMaxUp: 20.00% |
-| Lv 80 | 351.0 | Stage 5 | Max Lv 70 | +103.0 | HPMaxUp: 22.50% |
-| Lv 80 | 351.0 | Stage 6 | Max Lv 80 | +124.0 | HPMaxUp: 25.00% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **475.0** (351.0 + 124.0); Secondary Stat = **HPMaxUp 25.00%**.
+| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Base ATK at cap | Max HP |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 108 | 0 | 108 | 10% |
+| 1 | 30 | 149 | 21 | 170 | 12.5% |
+| 2 | 40 | 189 | 41 | 230 | 15% |
+| 3 | 50 | 230 | 62 | 292 | 17.5% |
+| 4 | 60 | 270 | 82 | 352 | 20% |
+| 5 | 70 | 311 | 103 | 414 | 22.5% |
+| 6 | 80 | 351 | 124 | 475 | 25% |
 
 ## Refinement scaling
 
@@ -38,14 +39,27 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Activation and trigger mechanics
 
-`weapons.forgotten_hp_threshold_v1` samples the wearer's current HP
-at damage delivery: strictly above half grants the frozen ATK%, strictly below
-half grants DEF%, and exact equality grants neither. The comparison uses exact
-integer cross-products, including odd MaxHP. There is no proc clock, stack,
-refresh or switch reset. Live ATK% adds `base_atk*bonus` to compiled ATK;
-supported DEF-scaling packets add the percentage to the DEF base layer.
-Explicit incoming damage is already externally mitigated, so this model does
-not recalculate that supplied amount from the wearer's DEF.
+The Global PC 1.4.0 manifest in `bundle-v1/exports.zip` links all five
+`Buff_Fork_Dangao{tier}` parent buffs. Each emits its tier's
+`GameplayCue.Common.Fork.Kudangao.{tier}` cue and removes both of its child
+effects on finish. `Buff_Fork_Dangao_1_{tier}` adds `AtkUp` and
+`Buff_Fork_Dangao_2_{tier}` adds `DefUp`. Both children have infinite duration
+and a one-stack limit per source. Their `Cau_Fork_Dangao_1` and
+`Cau_Fork_Dangao_2` calculators use the wearer's active child class to select
+the corresponding `CT_ForkBuff` tier value. The exports leave the cue's HP
+condition and update cadence unresolved. The parent has a duration-curve
+reference to `buff_haokewu_CD2` with its duration policy omitted, so that
+reference alone does not establish a timed proc.
+
+`weapons.forgotten_hp_threshold_v1` models the tooltip's strict thresholds
+using the wearer's current HP and effective Max HP at the affected stat read.
+Above half adds the equipped tier's ATK% to base ATK and below half adds DEF%
+to base DEF. Exact equality grants neither, including when a live Max HP
+change places the wearer at half. The same stat read applies to delayed and
+off-field packets, ATK-based healing, and opt-in `before_defense` incoming
+damage. Externally mitigated incoming events use their authored amount. From
+1600 compiled DEF and 1000 base DEF, T1 below half raises DEF to 1800, so
+1000 incoming damage from an Lv 80 dummy becomes `1000*1080/(1080+1800)` = 375.
 
 The [continuing script](../../../../examples/forgotten-hp-cycles.nte) uses
 legal A0 Haniel/The Forgotten and Iroi builds, six native Normal attacks
@@ -69,9 +83,10 @@ rounding/clamping, enough to fill this controlled MaxHP.
 Native source execution and replay compare all ranks through full reports.
 Browser transport parity is checked at the affected integration boundary. Existing independent Rust checks retain DEF-layer
 numbers, missing base-DEF provenance rejection, odd/large HP thresholds,
-delayed off-field sampling and strict hypothesis acceptance. The threshold
-read and owner action/heal policies remain disclosed models, not native-game
-measurements or an incoming mitigation implementation.
+delayed off-field sampling and strict hypothesis acceptance. An incoming DEF
+regression exercises the transition from exactly half HP to below half between
+two authored contacts. The threshold read and owner action/heal policies
+remain disclosed simulator models.
 
 ## Complete implementation handoff
 

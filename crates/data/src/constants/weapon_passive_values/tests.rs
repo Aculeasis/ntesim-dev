@@ -70,7 +70,7 @@ fn all_frozen_weapon_refinements_resolve_listed_parameters_without_release_claim
                 .count();
         }
     }
-    assert_eq!((count, parameters, interior), (265, 815, 165));
+    assert_eq!((count, parameters, interior), (265, 820, 168));
 }
 
 #[test]

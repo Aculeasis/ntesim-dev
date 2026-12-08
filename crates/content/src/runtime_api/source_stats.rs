@@ -23,8 +23,8 @@ pub(crate) fn source_def(
 }
 
 impl CallbackContext<'_> {
-    /// Sample the same base/static/live DEF zones used by owner shields and packets.
-    pub(crate) fn live_def(&self, source: usize) -> Result<ExactFraction, String> {
+    /// Sample the recipient's DEF before incoming damage changes their HP.
+    pub(crate) fn live_def(&mut self, source: usize) -> Result<ExactFraction, String> {
         let living = self
             .state
             .actors
@@ -42,7 +42,28 @@ impl CallbackContext<'_> {
                 &living,
             )
             .map_err(|e| format!("incoming source DEF query failed: {e:?}"))?;
-        source_def(self.request, source, &buffs)
+        let defense = source_def(self.request, source, &buffs)?;
+        let config = &self.request.actors[source];
+        let actor = &self.state.actors[source];
+        let forgotten = crate::weapons::forgotten::def_percent(
+            &config.gear_procs,
+            actor,
+            &self.state.buffs,
+            source,
+        )?;
+        if forgotten.is_zero() {
+            return Ok(defense);
+        }
+        let base = config
+            .static_stats
+            .base_def
+            .ok_or("DEF percent requires a native base-DEF projection")?;
+        crate::runtime_api::record_hypothesis_id(
+            self.request,
+            &mut self.state.execution_model_assumptions,
+            crate::weapons::forgotten::HYPOTHESIS_ID,
+        )?;
+        defense.add(ExactFraction::new(base.into(), 1)?.mul(forgotten)?)
     }
 
     /// Final source ATK without inventing a packet, recipient or damage category.
@@ -84,6 +105,8 @@ impl CallbackContext<'_> {
         let passive = crate::gear::source_stats::atk_percent(
             config,
             actor,
+            &self.state.buffs,
+            source,
             self.state.current_time_us,
             self.state.team_has_three_elements()?,
         )?;

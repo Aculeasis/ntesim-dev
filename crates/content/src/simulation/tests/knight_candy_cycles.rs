@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn knight_candy_native_off_field_criticals_cap_refresh_and_expire_between_skill_trains() {
+fn knight_candy_native_off_field_criticals_respect_cooldown_and_expire_between_skill_trains() {
     for (tier, per_stack) in [(1, 40), (2, 48), (3, 56), (4, 64), (5, 72)] {
         let source = include_str!("../../../../../examples/knight-candy-critical-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
@@ -23,13 +23,13 @@ fn knight_candy_native_off_field_criticals_cap_refresh_and_expire_between_skill_
         let hits = report["hit_receipts"].as_array().unwrap();
         let mut index = 0;
         let mut stacks = 0;
-        let mut previous: Option<u64> = None;
+        let mut last_trigger = None;
         let mut resets = 0;
-        let mut capped = 0;
         let mut critical_count = 0;
+        let mut trigger_times = Vec::new();
         while index < hits.len() {
             let time = hits[index]["time_us"].as_u64().unwrap();
-            if previous.is_none_or(|last| time >= last + 10_000_000) {
+            if last_trigger.is_none_or(|last| time >= last + 10_000_000) {
                 stacks = 0;
                 resets += 1;
             }
@@ -39,9 +39,6 @@ fn knight_candy_native_off_field_criticals_cap_refresh_and_expire_between_skill_
                 .collect();
             // Each initial contact and each periodic tick reaches both dummies.
             assert_eq!(group.len(), 2);
-            if stacks == 10 {
-                capped += 1;
-            }
             for hit in &group {
                 assert_eq!(hit["actor_index"], 0);
                 let value = |name: &str| -> ExactFraction {
@@ -64,12 +61,14 @@ fn knight_candy_native_off_field_criticals_cap_refresh_and_expire_between_skill_
             }
             let earned = group.iter().filter(|hit| hit["critical"] == true).count();
             critical_count += earned;
-            stacks = (stacks + earned as u128).min(10);
+            if earned > 0 && last_trigger.is_none_or(|last| time >= last + 300_000) {
+                stacks = (stacks + 1).min(10);
+                last_trigger = Some(time);
+                trigger_times.push(time);
+            }
             index += group.len();
-            previous = Some(time);
         }
         assert_eq!(resets, 2);
-        assert!(capped > 0);
         assert_eq!(hits.len(), 52);
         // Native Adler periodic packets replace the wearer's 100% rate with
         // 50%; seeded noncritical hits cannot create or refresh stacks.
@@ -80,8 +79,9 @@ fn knight_candy_native_off_field_criticals_cap_refresh_and_expire_between_skill_
                 .unwrap()
                 .iter()
                 .filter(|event| event["event_kind"] == "knight_candy_crit_stack")
-                .count(),
-            critical_count
+                .map(|event| event["time_us"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            trigger_times
         );
         assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
     }

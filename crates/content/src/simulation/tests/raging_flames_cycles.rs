@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn raging_flames_native_hathor_cycles_keep_additive_zones_and_reset_both_stacks() {
+fn raging_flames_native_hathor_cycles_keep_additive_zones_and_expire_both_stacks() {
     for (tier, lakshana, window, stack) in [(1, 150, 100, 50), (5, 250, 200, 90)] {
         let source = include_str!("../../../../../examples/raging-flames-redirect-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));

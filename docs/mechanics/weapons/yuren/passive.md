@@ -1,32 +1,33 @@
-# Rainman — passive
+# Umbrella — Rainman
 
-- Native identity: `weapon:fork_yuren`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_PURPLE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FIVE`.
+The frozen Global `DT_ForkItemData` row `fork_yuren` is Purple, Group FIVE,
+with no character exclusivity.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` binds `upgrade_pack_Fork_rank4_3` to level ATK modifiers.
+Lv 1 starts at 25 base ATK. `DT_ForkBreakthroughData` binds
+`Breakthrough_pack_fork_yuren` to the stage modifiers in `DT_ForkModifyData`.
+The table shows each stage at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 25.0 | Stage 0 | Max Lv 20 | +0.0 | DefUp: 21.00% |
-| Lv 20 | 88.0 | Stage 1 | Max Lv 30 | +18.0 | DefUp: 26.25% |
-| Lv 40 | 154.0 | Stage 2 | Max Lv 40 | +36.0 | DefUp: 31.50% |
-| Lv 60 | 220.0 | Stage 3 | Max Lv 50 | +54.0 | DefUp: 36.75% |
-| Lv 80 | 286.0 | Stage 4 | Max Lv 60 | +72.0 | DefUp: 42.00% |
-| Lv 80 | 286.0 | Stage 5 | Max Lv 70 | +90.0 | DefUp: 47.25% |
-| Lv 80 | 286.0 | Stage 6 | Max Lv 80 | +109.0 | DefUp: 52.50% |
+| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | DEF |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 20 | 88 | 0 | 88 | 21.00% |
+| 1 | 30 | 121 | 18 | 139 | 26.25% |
+| 2 | 40 | 154 | 36 | 190 | 31.50% |
+| 3 | 50 | 187 | 54 | 241 | 36.75% |
+| 4 | 60 | 220 | 72 | 292 | 42.00% |
+| 5 | 70 | 253 | 90 | 343 | 47.25% |
+| 6 | 80 | 286 | 109 | 395 | 52.50% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **395.0** (286.0 + 109.0); Secondary Stat = **DefUp 52.50%**.
+A character with 600 base ATK and a maxed Umbrella has 995 combined base ATK.
 
 ## Refinement scaling
 
-**Passive Name**: "Rainman"
-
 > Increases HP by <lv>{0}</>. Strengthens shields by <lv>{1}</> while the wearer's HP is above 50%.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+`DT_ForkUpgradeStarDataTable` lists the two `CT_ForkBuff` curves as shield,
+then HP. The text displays HP first. Rust binds both by curve name.
 
 | Rank | buff_bowenchanggui_shield | buff_bowenchanggui_HP |
 |---|---|---|
@@ -38,50 +39,34 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Activation and trigger mechanics
 
-`weapons.yuren_v1` adds 10/12/14/16/18% of native base HP once in
-the compiled HP-percent domain, independently of the weapon's 52.5% DEF
-secondary stat. At a self shield grant, a living wearer strictly above half
-of live effective MaxHP adds the same refinement fraction to the outgoing
-ShieldEfficiency sum. Equality and below add none. The granted capacity is
-a snapshot; later HP changes or switching do not recalculate it. A wearer
-granting a shield to a foreign recipient remains explicitly unsupported.
-These grant-time/recipient choices are bounded product hypotheses.
+In the PC_140 / logic 566459 assets, `Buff_Fork_Bowen_1_1` through `1_5`
+add `HPMaxUp` via `Cau_Fork_Bowen_1` and emit `GameplayCue.Common.Fork.Bowen`.
+Finishing a rank buff removes `Buff_Fork_Bowen_2_1`, which adds
+`ShieldEfficiency` via `Cau_Fork_Bowen_2` and allows one stack per source.
+Each calculation selects its `CT_ForkBuff` curve value using the rank buff
+present on the owner. Both effects inherit infinite duration from their
+respective fork buff base classes. The exports leave the cue handler, the
+shield buff's application timing, and native shield consumers unresolved.
+
+`weapons.yuren_v1` adds the passive ratio in the compiled HP-percent zone.
+At a self shield grant, a living wearer strictly above half of live effective
+Max HP adds the refinement ratio to the outgoing ShieldEfficiency sum.
+The granted capacity keeps its value through later HP changes and switching.
+Grant-time sampling is a simulator assumption, and grants to other actors
+by a Rainman wearer are unsupported.
 
 The [continuing script](../../../../examples/rainman-shield-cycles.nte)
-uses legal A0 Adler/Rainman and Iroi builds, four ordinary native shield
-grants, four fixed named incoming events and ordinary native healing. Each
-shield follows the active party carrier after field exit. The wearer remains
-active through each tested incoming event; clocks, resources and owner damage trains persist
-between casts. The authored console ATK belongs only to Iroi; no weapon HP or
-DEF bonus is duplicated in `add stats`.
+uses A0 Adler with Umbrella and Iroi. The Rust test checks compiled HP as
+`round(baseHP × (1 + p))` for the refinement ratio `p`, and compiled DEF as
+`round(baseDEF × 1.525)`. It then controls the starting HP at 501 out of 1000.
+Adler's Skill grants a 1960-capacity shield at live DEF 1200 before shield
+bonuses. T1 through T5 raise capacity to 2156, 2195, 2234, 2274, and 2313.
+Incoming damage leaves Adler at HP 500 for the second grant and HP 499 for
+the third. Both grants have capacity 1960. Iroi heals Adler to full before
+the fourth grant, restoring the refinement benefit.
 
-Independent Rust checks first inspect the actual compiled build: HP is
-`round(baseHP*(1+p))` for p=.10/.12/.14/.16/.18, and DEF is
-`round(baseDEF*1.525)`, once each with nearest/ties-up settlement. A controlled
-HP1000/DEF1000 case then starts at HP501. Native Skill base shield1800 becomes
-**1980/2016/2052/2088/2124** at T1..T5. Incoming capacity+1 consumes that
-shield and reaches equality500; the next grant is1800. Another1801 reaches
-HP499; a third grant stays1800. Iroi's native live-ATK heal restores1000,
-so the fourth grant regains the appropriate strengthened capacity. Typed
-incoming receipts independently check absorbed totals, HP loss and recipient.
-
-With an additional20% ShieldEfficiency, T1 capacity is
-`1800*(1+.20+.10)` = **2340**, not2376 from multiplying zones. At equality
-or below only the weapon fraction disappears, leaving **2160**. Native
-compilation/WASM/actual Worker compare all refinements through full reports,
-aggregation and replay. Existing checks retain odd HP, living-source gates,
-exact name/placeholder binding and foreign-recipient
-rejection. This establishes the disclosed model, not native-game clock or
-shield consumer proof.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (395.0).
-  - Secondary stat `DefUp` adds into its corresponding percentage stat zone.
-  - Passive HP adds once to base-HP scaling; eligible shield strength adds in the outgoing ShieldEfficiency zone at grant time.
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Rainman (Base ATK 395.0):
-    - Base ATK = 600 + 395.0 = 995.0.
-    - Secondary Stat `DefUp` contributes +52.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+With another 20% ShieldEfficiency, the T1 grant above half HP is
+`1960 × (1 + 0.20 + 0.10) = 2548`. At or below half HP it is 2352.
+Focused checks also cover the exact threshold for odd Max HP, a defeated
+wearer, a live Max HP buff, and an existing shield that retains its capacity
+after the wearer's HP and live buffs change.

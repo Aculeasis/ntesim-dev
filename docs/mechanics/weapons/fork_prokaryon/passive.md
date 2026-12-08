@@ -1,32 +1,37 @@
 # Us. — passive
 
-- Native identity: `weapon:fork_Prokaryon`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_BLUE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_THREE`.
+`weapon:fork_Prokaryon` is a Blue group-three Arc. The retired
+`DT_ForkItemData` row supplies the English identity and pack bindings. The
+PC 1.4.0 client export did not decode that item table's rows.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` binds all 80 levels to the `Fork_rank3_1` ATK curve in
+`DT_ForkModifyData`. `DT_ForkBreakthroughData` binds the seven cap rows to
+`fork_Prokaryon_rank3` modifiers. Level 1 starts at 24 base ATK and 8% ATK.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 24.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 8.00% |
-| Lv 20 | 84.0 | Stage 1 | Max Lv 30 | +17.0 | AtkUp: 10.00% |
-| Lv 40 | 147.0 | Stage 2 | Max Lv 40 | +35.0 | AtkUp: 12.00% |
-| Lv 60 | 210.0 | Stage 3 | Max Lv 50 | +53.0 | AtkUp: 14.00% |
-| Lv 80 | 273.0 | Stage 4 | Max Lv 60 | +71.0 | AtkUp: 16.00% |
-| Lv 80 | 273.0 | Stage 5 | Max Lv 70 | +89.0 | AtkUp: 18.00% |
-| Lv 80 | 273.0 | Stage 6 | Max Lv 80 | +107.0 | AtkUp: 20.00% |
+| Breakthrough | Level cap | Curve ATK at cap | Breakthrough ATK | Base ATK at cap | ATK bonus |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 84 | 0 | 84 | 8% |
+| 1 | 30 | 116 | 17 | 133 | 10% |
+| 2 | 40 | 147 | 35 | 182 | 12% |
+| 3 | 50 | 179 | 53 | 232 | 14% |
+| 4 | 60 | 210 | 71 | 281 | 16% |
+| 5 | 70 | 242 | 89 | 331 | 18% |
+| 6 | 80 | 273 | 107 | 380 | 20% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **380.0** (273.0 + 107.0); Secondary Stat = **AtkUp 20.00%**.
+At level 80, a character with 600 base ATK reaches 980 combined base ATK.
+The 20% secondary stat joins the regular `AtkUp` sum applied to that base.
 
 ## Refinement scaling
 
-**Passive Name**: Protocore
+**Protocore**
 
 > Increases the wearer's Basic Attack damage by <lv>{0}</>.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+Each `DT_ForkUpgradeStarDataTable` tier binds the wearer-only
+`Buff_Fork_Prokaryon_<tier>_1` and marks `CT_ForkBuff:buff_Prokaryon_Up` as a
+percentage.
 
 | Rank | buff_Prokaryon_Up |
 |---|---|
@@ -36,41 +41,33 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 | T4 | 15.00% |
 | T5 | 16.00% |
 
-## Activation and trigger mechanics
+## Native buff and packet eligibility
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+The five `Buff_Fork_Prokaryon_<tier>_1` assets add to `DamageUpGeneralBase` and
+require source tag `State.Damage.Melee`. `Cau_Fork_Prokaryon_1` checks the
+wearer's installed buff classes from T5 down to T1 and reads the matching
+`buff_Prokaryon_Up` value. The buffs inherit infinite duration and a one-stack
+limit from `Buff_Fork_Base`. The serialized `buff_bogetedeliwu_CD` duration
+magnitude is inactive under that duration policy.
 
-## Complete implementation handoff
+`weapons.prokaryon_v1` adds the tier ratio to the wearer's additive damage
+bonus on eligible delivered packets, including off-field hits. The simulator
+uses the native source category for packets without a specific tag override.
+Native category X carries `State.Damage.Melee` on Nanally, Hathor, Aurelia and
+Exe's plunges. Aurelia's two category-Z perfect-dodge bullets carry the same
+tag. Linko's charged branch carries `State.Damage.Skill`, and Exe's
+Echo attack and explosion carry `State.Damage.Summon`. All three have category A
+and lack `State.Damage.Melee`. The category fallback remains an assumption for
+packets with no confirmed damage tag. Unknown or missing categories stop
+passive evaluation. Duplicate configured passives fail validation.
 
-`weapons.prokaryon_v1` adds the refinement bonus only to the wearer's native
-category-A packets. The element and initiating action do not replace that
-packet classification. There is no activation clock, stack or field reset.
-Unknown/missing categories and duplicate configured passives diagnose.
+## Verification
 
 The [continuing Nanally script](../../../../examples/prokaryon-normal-cycles.nte)
-uses legal A0 equipment and two ordinary five-stage chains separated by a
-teammate's chain and a real automatic Support. Rust fixes ATK1000 and other
-elemental/critical bonuses to zero: its56 Normal receipts (28 per dummy) use their independent
-native coefficients times `1.25 + [.12,.13,.14,.15,.16]` at T1–T5. Both uncapped
-Support recipients retain `2000*1.25=2500`; the weapon does not turn QTE into
-Basic Attack damage. Resources continue through the field changes. Native
-source compilation, WASM and actual Worker compare complete reports,
-aggregation and replay across all ranks. Owner timing/selection retain the
-disclosed Nanally model; this does not certify the remaining kit branches.
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (380.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Us. (Base ATK 380.0):
-    - Base ATK = 600 + 380.0 = 980.0.
-    - Secondary Stat `AtkUp` contributes +20.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+uses two five-stage chains separated by a teammate's chain and an automatic
+Support. With 1000 ATK and an authored 25% damage bonus, the 56 Basic Attack
+hits use their native coefficients times `1.25 + [.12, .13, .14, .15, .16]` at
+T1–T5. Each Support recipient takes `2000 × 1.25 = 2500`. Separate native
+cases fix T1 and 1000 ATK with zero defense and resistance. Nanally's plunge
+deals `1000 × .50 × 1.12 = 560`, and Linko's charged branch deals
+`1000 × 1.00 = 1000`.

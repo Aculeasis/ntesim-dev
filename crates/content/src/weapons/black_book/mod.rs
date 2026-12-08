@@ -42,7 +42,18 @@ pub(crate) fn observe_team_admission(
                 .eq_ignore_ascii_case("weapon:fork_BlackBook")
             {
                 let runtime = &mut state.actors[i].equipment.black_book;
-                runtime.chains_remaining = runtime.chains_remaining.saturating_sub(1);
+                if state.current_time_us < runtime.arc_active_until_us
+                    || runtime.chains_remaining == 0
+                {
+                    continue;
+                }
+                if runtime.chains_remaining == 1 {
+                    runtime.unsealed_at_us = state
+                        .current_time_us
+                        .checked_add(arc::UNSEAL_DELAY_US)
+                        .ok_or("Black Tome unseal deadline overflow")?;
+                }
+                runtime.chains_remaining -= 1;
             }
         }
     }

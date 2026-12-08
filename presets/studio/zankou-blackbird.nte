@@ -28,20 +28,12 @@ daffodil add stats hp=5600 atk=420 bi=348 cr%=0.1 dmg%=0.1 atk%=0.2250 chaos%=0.
 # Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active zankou;
-# Count only observed, immediately executed Support entries for Black Tome seals.
-let tome_supports = 0;
-let next_tome = 0;
 # Continue normal team windows; the simulator owns the time stop.
 while 1 {
-  if .daffodil.support.ready { tome_supports = tome_supports + 1; }
   daffodil swap;
-  # The existing summon occupies twenty World seconds from completed startup.
-  if tome_supports >= 2 && .time >= next_tome {
-    daffodil arc; next_tome = .time + 20; tome_supports = 0;
-  }
+  if .daffodil.arc.ready { daffodil arc; }
   if .daffodil.burst.ready { daffodil burst; }
   if .daffodil.skill.ready { daffodil skill; }
-  if .sakiri.support.ready { tome_supports = tome_supports + 1; }
   sakiri swap;
   if .sakiri.burst.ready { sakiri burst; }
   if .sakiri.skill.ready { sakiri skill; }
@@ -55,7 +47,6 @@ while 1 {
     if .blackbird.energy >= 93 { bb_should_swap = 1; }
   }
   if bb_should_swap {
-    if .blackbird.support.ready { tome_supports = tome_supports + 1; }
     blackbird swap;
     if !.blackbird.transformed.active {
       if .blackbird.skill.ready { blackbird skill; }
@@ -69,14 +60,10 @@ while 1 {
   # Route Blackbird's full Cycle into Nova even when no Phantom Step is charged.
   # A live Phantom Step can still fund this visit on its own.
   if .daffodil.support.ready || .daffodil.res.phantom_steps > 0 {
-    if .daffodil.support.ready { tome_supports = tome_supports + 1; }
     daffodil swap;
-    if tome_supports >= 2 && .time >= next_tome {
-      daffodil arc; next_tome = .time + 20; tome_supports = 0;
-    }
+    if .daffodil.arc.ready { daffodil arc; }
     if .daffodil.skill.ready { daffodil skill; }
   }
-  if .zankou.support.ready { tome_supports = tome_supports + 1; }
   zankou swap;
   zankou attack[hold=200ms];
   if .zankou.skill.ready {

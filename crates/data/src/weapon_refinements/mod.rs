@@ -14,12 +14,13 @@ pub const DOTTED_HORIZON_PARAMETERS: [(&str, bool); 4] = [
     ("buff_Exe_Stack_Dur", false),
 ];
 
-pub const ECHOES_ON_HOLD_PARAMETERS: [(&str, bool); 5] = [
-    ("ntesim.echoes_on_hold.atk", true),
-    ("ntesim.echoes_on_hold.team_def_ignore", true),
-    ("ntesim.echoes_on_hold.wearer_def_ignore", true),
-    ("ntesim.echoes_on_hold.cosmos_penetration", true),
-    ("ntesim.echoes_on_hold.duration", false),
+pub const ECHOES_ON_HOLD_PARAMETERS: [(&str, bool); 6] = [
+    ("buff_Elyms_AtkUp", true),
+    ("buff_Elyms_DefIgnore", true),
+    ("buff_Elyms_DefIgnore2", true),
+    ("buff_Elyms_Up_Dur", false),
+    ("buff_Elyms_Penetrate", true),
+    ("buff_Elyms_Penetrate_Dur", false),
 ];
 
 pub const TABLE_NAME: &str = "typed_weapon_refinements";
@@ -118,7 +119,7 @@ mod tests {
             rows.values()
                 .map(|row| row["DataList"].as_array().unwrap().len())
                 .sum::<usize>(),
-            815
+            820
         );
         for row in rows.values() {
             assert_eq!(row.as_object().unwrap().len(), 2);

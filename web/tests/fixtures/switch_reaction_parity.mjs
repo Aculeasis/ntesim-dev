@@ -74,7 +74,7 @@ export function equippedCycleSources(tier) {
     realityRefuge,
     realityRefuge.replace('awakening=0 talent=1,1,1', 'awakening=[2] talent=8,1,1'),
     ...(tier === 1 ? [jiuyuanPact] : []),
-    worldrain.replace('wait_until(25)', 'wait_until(27.25)'),
+    worldrain.replace('wait_until(33)', 'wait_until(41.65)'),
     voyager,
     catSupport,
     voyager.replace(

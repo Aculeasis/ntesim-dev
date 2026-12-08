@@ -19,7 +19,6 @@ pub(crate) const BUFF_TEAM_ATK_ID: &str = "buff_fork_spider_team_atk";
 pub(crate) const SOURCE: &str = "weapon:fork_spider";
 pub(crate) const ICD_US: u64 = 500_000;
 pub(crate) const KNOWLEDGE_DURATION_US: u64 = 3_600_000_000;
-const CATEGORY_A: &str = "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A";
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -79,13 +78,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let is_normal = ctx.action_metadata.input_role == Some(InputActionRole::Normal)
-        || ctx
-            .packet_metadata
-            .as_ref()
-            .and_then(|p| p.native_damage_source_category.as_deref())
-            == Some(CATEGORY_A);
-    if !is_normal {
+    if ctx.actor_index != ctx.active_actor_index
+        || ctx.action_metadata.input_role != Some(InputActionRole::Normal)
+    {
         return Ok(());
     }
 
@@ -111,6 +106,12 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+pub(crate) fn on_switch(ctx: &mut CallbackContext<'_>, previous_actor: usize) {
+    ctx.state
+        .buffs
+        .remove_owned_buff(BUFF_KNOWLEDGE_ID, SOURCE, previous_actor);
 }
 
 pub(crate) fn apply_knowledge_stack(

@@ -1,5 +1,7 @@
 # Commander Tiger Talisman: talismans and Arc follow-up
 
+This is a historical record of the first executable model. The [current owner card](../../docs/mechanics/weapons/tiger-tally/passive.md) covers the decoded active Arc, the damage-stack decay and the scenario Boss classification.
+
 This addendum extends the preserved [frozen owner receipt](receipt.json). It supersedes that receipt's “not wired” and “unmodeled” status for the cast dispatch, Left/Right talisman window, and Boss Arc clauses. The receipt itself remains unchanged so its original evidence identity and hashes stay intact.
 
 ## Frozen source bound

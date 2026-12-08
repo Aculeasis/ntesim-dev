@@ -14,6 +14,13 @@ use ntesim_core::formula::Ratio;
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsKnightCandyV1;
 const BUFF_ID: &str = "knight_candy.crit_damage";
 const SOURCE: &str = "weapon:fork_KnightCandy";
+// Buff_Fork_KnightCandy_CD blocks the wearer's next crit proc for 0.3s.
+const COOLDOWN_US: u64 = 300_000;
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct State {
+    pub(crate) ready_at_us: u64,
+}
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx
@@ -28,7 +35,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_hit(ctx: &mut CastContext<'_>, critical: bool) -> Result<(), String> {
-    if !critical {
+    if !critical || ctx.time_us < ctx.actor.equipment.knight_candy.ready_at_us {
         return Ok(());
     }
     for proc in &ctx.config.gear_procs {
@@ -37,6 +44,10 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>, critical: bool) -> Result<(), St
             duration_us,
         } = proc
         {
+            ctx.actor.equipment.knight_candy.ready_at_us = ctx
+                .time_us
+                .checked_add(COOLDOWN_US)
+                .ok_or("Knight Candy cooldown deadline overflow")?;
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us: ctx.time_us,

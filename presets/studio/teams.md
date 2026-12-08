@@ -124,7 +124,7 @@ ends the run at 120 relative seconds.
 | --- | --- |
 | [Nanally Blossom](nanally-blossom.nte): Nanally / Hotori / Zero / Jiuyuan | Record Zero's opening Skill and Jiuyuan's Blossom entry. Use Time Stop between Underboss windows. Zero carries CI and Hedgehog, and Jiuyuan/Nanally use Fireflies. |
 | [Zankou Insight](zankou-insight.nte): Zankou / Iroi / Sakiri / Daffodill | Zankou's real entry Cycle enables the Daffodill Scorch opener. Daffodill `[3,4,5]` spends earned Phantom Step returns around Sakiri `[4]` and Iroi's Burst-before-Skill setup. Held-enhanced entry leads through uninterrupted Illusion to enhanced Soulcross, Bloodfeast and the free Inferno; another Illusion chain spreads Vile Ash to ten stacks. Only observed Support entries remove Black Tome seals. Iroi owns Hedgehog; builds and the comparison profile are unchanged. |
-| [Zankou Blackbird](zankou-blackbird.nte): Zankou / Blackbird / Sakiri / Daffodill | Blackbird uses ordinary Skill and transformation Burst, then later returns for finisher → Skill → transformation when she has enough energy. Her full Cycle goes to Daffodill for Nova. That Support entry also funds Black Tome, which Daffodill can cast on either visit when she has two seals and the previous summon has expired. Sakiri owns Hedgehog; Daffodill A3 `[3,4,5]` uses BI and Zankou uses crit. |
+| [Zankou Blackbird](zankou-blackbird.nte): Zankou / Blackbird / Sakiri / Daffodill | Blackbird uses ordinary Skill and transformation Burst, then later returns for finisher → Skill → transformation when she has enough energy. Her full Cycle goes to Daffodill for Nova. That Support entry can fund Black Tome outside an active summon. Daffodill can cast on either visit after two eligible Supports and the unseal delay. Sakiri owns Hedgehog. Daffodill A3 `[3,4,5]` uses BI and Zankou uses crit. |
 | [Nanally Hexed](nanally-hexed.nte): Nanally / Sakiri / Linko / Zero | Sakiri enables Hexed and takes Linko's Skill selection. Oversync calls Sakiri, Nanally and Zero. Support refreshes wait for Underboss to end. |
 | [Nanally Dream](nanally-dream.nte): Nanally / Sakiri / Iroi / Zero | Replace Linko with Iroi's Dream support; use Shadow Creed on Iroi because Zero already owns Hedgehog. Preserve the same earned Blossom/Hexed windows. |
 | [Hotori Blossom](hotori-blossom.nte): Hotori / Iroi / Jiuyuan / Zero | Record Jiuyuan and Zero's Skills and Iroi's Blossom entry in the opener. Reopen recording on a support pass when Hotori and Jiuyuan's Skills are ready and the previous recording has been spent. Zero supplies CI/Hedgehog and Iroi uses Shadow Creed. |
@@ -205,7 +205,7 @@ returns and one unsealed Black Tome activation execute without a parry success.
 Exact sources, engine identities, complete paired receipts and damage-channel
 calculations were retained in `cache/complete-zankou/`. That historical source
 completed1000 trials at120 absolute seconds with18722.78 mean DPS. The current
-relative-time source separately guards Black Tome's 20-World-second summon.
+relative-time source reads Black Tome readiness from the engine after switching to Daffodill.
 The late-support correction removes duration reserves and terminal carry-only
 fillers from the curated compositions. Their normal team decisions
 continue until the shared engine stops at 120 relative seconds, including when

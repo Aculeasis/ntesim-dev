@@ -16,6 +16,7 @@ pub(crate) const ABILITY: &str = "weapon:fork_BlackBook:arc";
 pub(crate) const ATTACK_EFFECT_ID: &str = "GE_Fork_BlackBook_damage";
 pub(crate) const STARTUP_US: u64 = 200_000;
 pub(crate) const CANCEL_COOLDOWN_US: u64 = 30_000_000;
+pub(crate) const UNSEAL_DELAY_US: u64 = 600_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct PendingStartup {
@@ -28,6 +29,7 @@ pub(crate) struct PendingStartup {
 pub(crate) struct State {
     pub(crate) command_index: usize,
     pub(crate) chains_remaining: u32,
+    pub(crate) unsealed_at_us: u64,
     pub(crate) startup_generation: u64,
     pub(crate) pending_startup: Option<PendingStartup>,
     pub(crate) arc_active_until_us: u64,
@@ -42,6 +44,7 @@ impl Default for State {
         Self {
             command_index: 0,
             chains_remaining: 2,
+            unsealed_at_us: 0,
             startup_generation: 0,
             pending_startup: None,
             arc_active_until_us: 0,
@@ -250,6 +253,7 @@ pub(crate) fn startup_complete(
         state.arc_active_until_us = end_time_us;
         state.generation = generation;
         state.chains_remaining = 2;
+        state.unsealed_at_us = 0;
         state.designated_target = initial_target;
         state.chaos_damage_bonus = parameters.chaos_damage_bonus;
         state.break_attack_ratio = parameters.break_attack_ratio;

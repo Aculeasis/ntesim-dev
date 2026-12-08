@@ -3,7 +3,10 @@ mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
+use crate::simulation::state::{ActorRuntime, effective_hp_max};
 use crate::simulation::{ExactFraction, GearProcConfig};
+use ntesim_core::buffs::dispatch::BuffManager;
+use std::cmp::Ordering;
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsForgottenHpThresholdV1;
 
@@ -21,17 +24,45 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
 pub(crate) fn hit_modifiers(
     ctx: &DamageContext<'_>,
-    mut modifiers: HitModifiers,
+    modifiers: HitModifiers,
 ) -> Result<HitModifiers, String> {
-    for proc in &ctx.config.gear_procs {
+    modifiers.add_def_percent(def_percent(
+        &ctx.config.gear_procs,
+        ctx.actor,
+        ctx.buffs,
+        ctx.actor_index,
+    )?)
+}
+
+pub(crate) fn compare_hp_to_half(
+    actor: &ActorRuntime,
+    buffs: &BuffManager,
+    actor_index: usize,
+) -> Result<Ordering, String> {
+    let max_hp = effective_hp_max(
+        buffs,
+        actor.hp_max_base,
+        &actor.hp_max_static_bonus,
+        actor_index,
+        actor.hp_max,
+    )?;
+    Ok((u128::from(actor.hp) * 2).cmp(&u128::from(max_hp)))
+}
+
+pub(crate) fn def_percent(
+    procs: &[GearProcConfig],
+    actor: &ActorRuntime,
+    buffs: &BuffManager,
+    actor_index: usize,
+) -> Result<ExactFraction, String> {
+    let mut total = ExactFraction::new(0, 1)?;
+    for proc in procs {
         let GearProcConfig::ForgottenHpStats { def_bonus, .. } = proc else {
             continue;
         };
-        let hp_twice = u128::from(ctx.actor.hp) * 2;
-        let max_hp = u128::from(ctx.actor.hp_max);
-        if hp_twice < max_hp {
-            modifiers = modifiers.add_def_percent(ExactFraction::from_ratio(*def_bonus)?)?;
+        if compare_hp_to_half(actor, buffs, actor_index)?.is_lt() {
+            total = total.add(ExactFraction::from_ratio(*def_bonus)?)?;
         }
     }
-    Ok(modifiers)
+    Ok(total)
 }

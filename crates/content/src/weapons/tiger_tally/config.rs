@@ -43,14 +43,16 @@ pub(crate) fn validate_deadline(
     let crate::simulation::GearProcConfig::TigerTallyAtk {
         duration_us,
         talisman_window_us,
-        boss_damage_duration_us,
         ..
     } = proc
     else {
         return Err("deadline validator received the wrong proc kind".into());
     };
-    for duration in [duration_us, talisman_window_us, boss_damage_duration_us] {
-        crate::gear::validation::validate_cast_deadline(ctx, *duration)?;
+    let full_decay_us = duration_us
+        .checked_mul(2)
+        .ok_or("Commander Tiger Talisman stack expiry overflow")?;
+    for duration in [full_decay_us, *talisman_window_us] {
+        crate::gear::validation::validate_cast_deadline(ctx, duration)?;
     }
     Ok(())
 }

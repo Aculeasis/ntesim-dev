@@ -1,3 +1,5 @@
+use crate::simulation::metadata::PacketMetadata;
+
 pub(crate) mod appliance;
 pub(crate) mod be_happy;
 pub(crate) mod bit_game;
@@ -51,3 +53,43 @@ pub(crate) mod worldrain;
 pub(crate) mod wrong_gate;
 pub(crate) mod yaodao;
 pub(crate) mod yuren;
+
+pub(crate) fn basic_attack_bonus_packet(
+    weapon: &str,
+    packet: &PacketMetadata,
+) -> Result<bool, String> {
+    // These bonuses require the native State.Damage.Melee tag. The frozen
+    // damage source category is a fallback where packet tags are unavailable.
+    if packet.semantic_tags.contains("State.Damage.Melee") {
+        return Ok(true);
+    }
+    match packet.damage_effect_id.as_str() {
+        "GE_Player_Exe_CloneAtk_Damage"
+        | "GE_Player_Exe_CloneBoom_Damage"
+        | "GE_Player_Radio072_Branch_Damage" => return Ok(false),
+        "GE_Player_Exe_AirAttack_Damage"
+        | "GE_Player_Hathor_AirAttack_Damage"
+        | "GE_Player_Mitsuki_AirAttack_Damage"
+        | "GE_Player_Nanally_AirAttack1_Damage"
+        | "GE_Player_Mitsuki_PerfectAtkBullet_Damage"
+        | "GE_Player_Mitsuki_PerfectAtkBullet_Power_Damage" => return Ok(true),
+        _ => {}
+    }
+    let source = packet
+        .native_damage_source_category
+        .as_deref()
+        .ok_or_else(|| {
+            format!(
+                "{weapon} requires damage source classification for packet {}",
+                packet.damage_effect_id
+            )
+        })?;
+    match source.strip_prefix("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_") {
+        Some("A") => Ok(true),
+        Some("B" | "E" | "F" | "H" | "P" | "Q" | "R" | "T" | "X" | "Z") => Ok(false),
+        _ => Err(format!(
+            "unsupported {weapon} damage source classification {source} for {}",
+            packet.damage_effect_id
+        )),
+    }
+}

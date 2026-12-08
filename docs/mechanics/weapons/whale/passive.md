@@ -6,19 +6,20 @@
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+At Lv 1 and stage 0 the Arc has 33 base ATK and 11% ATK. The
+`DT_ForkUpgradeData` pack `upgrade_pack_Fork_rank52_1` selects level ATK
+independently of breakthrough. `DT_ForkBreakthroughData` selects the level
+cap and the stage's additive `AtkBase` and `AtkUp` in `DT_ForkModifyData`.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 33.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 11.00% |
-| Lv 20 | 116.0 | Stage 1 | Max Lv 30 | +21.0 | AtkUp: 13.75% |
-| Lv 40 | 203.0 | Stage 2 | Max Lv 40 | +43.0 | AtkUp: 16.50% |
-| Lv 60 | 290.0 | Stage 3 | Max Lv 50 | +66.0 | AtkUp: 19.25% |
-| Lv 80 | 377.0 | Stage 4 | Max Lv 60 | +89.0 | AtkUp: 22.00% |
-| Lv 80 | 377.0 | Stage 5 | Max Lv 70 | +112.0 | AtkUp: 24.75% |
-| Lv 80 | 377.0 | Stage 6 | Max Lv 80 | +135.0 | AtkUp: 27.50% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **512.0** (377.0 + 135.0); Secondary Stat = **AtkUp 27.50%**.
+| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | ATK secondary |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 116 | 0 | 116 | 11% |
+| 1 | 30 | 160 | 21 | 181 | 13.75% |
+| 2 | 40 | 203 | 43 | 246 | 16.50% |
+| 3 | 50 | 247 | 66 | 313 | 19.25% |
+| 4 | 60 | 290 | 89 | 379 | 22% |
+| 5 | 70 | 334 | 112 | 446 | 24.75% |
+| 6 | 80 | 377 | 135 | 512 | 27.50% |
 
 ## Refinement scaling
 
@@ -28,7 +29,7 @@ Base weapon ATK follows the upgrade progression curve and breakthrough stages:
 
 Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
 
-| Rank | buff_Whale_AtkUp | buff_Whale_Up | buff_Whale_Hp | buff_Whale_CD |
+| Rank | buff_Whale_AtkUp | buff_Whale_Up | buff_Whale_Hp | buff_Whale_CD (s) |
 |---|---|---|---|---|
 | T1 | 12.00% | 12.00% | 30.00% | 30.00 |
 | T2 | 14.00% | 14.00% | 30.00% | 30.00 |
@@ -38,26 +39,27 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Activation and trigger mechanics
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+The PC 1.4.0/566459 client exports bind each refinement to
+`Buff_Fork_Whale_Lv1` through `Lv5`. The buffs add `AtkUp` and conditionally
+add `DamageUpGeneralBase`. The calculation assets select the respective tier
+from the wearer's buff and read the matching curve. `Con_Equipment_Chaos_4`
+checks that the target's `GetBalancedState()` returns 1 for the damage bonus.
 
-## Complete implementation handoff
+The tier buffs subscribe to `BUFF_EVENT_KILL_ALL_PLAYER` and apply the heal
+and cooldown to self. `Con_Fork_Whale` checks the same target state and
+requires the source to have no `Buff_Fork_Whale_CD`. The instant
+`Buff_Fork_Whale_Heal` uses `MaxHPRecoverHPExecution` and the
+`buff_Whale_Hp` coefficient. The cooldown uses `buff_Whale_CD`, with one
+stack per source and no duration refresh. These bindings come from
+`client-2026-10-16/bundle-v1/exports.zip`. [The public Arc catalog corroborates the stats and tooltip.](https://www.prydwen.gg/neverness-to-everness/arcs)
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (512.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Song of the Whale (Base ATK 512.0):
-    - Base ATK = 600 + 512.0 = 1112.0.
-    - Secondary Stat `AtkUp` contributes +27.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+Rust adds the secondary and passive ATK percentages on combined character
+and weapon base ATK. It adds the Broken bonus to the ordinary damage bonus
+sum while the target carries the active Broken status. The model credits
+wearer-attributed defeats and retains the wearer's cooldown across switches.
+The native event's delivery to off-field wearers on teammate defeats remains
+unverified. The Broken tag mapping and detailed heal settlement are also
+model assumptions.
 
 ## Continuing native Broken-defeat cycles
 

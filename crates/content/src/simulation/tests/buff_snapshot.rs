@@ -56,9 +56,9 @@ fn final_buff_snapshot_preserves_grouped_and_independent_stacks_after_switch() {
         knight["recipient"],
         json!({"type":"specific_actor","target":0})
     );
-    assert_eq!(knight["stacks"], 6);
+    assert_eq!(knight["stacks"], 1);
     assert_eq!(knight["max_stacks"], 10);
-    assert_eq!(knight["duration"]["expires_at_us"], 10_000_050);
+    assert_eq!(knight["duration"]["expires_at_us"], 10_000_000);
     assert_eq!(knight["stat_modifiers"]["crit_damage_bonus"], json!("1/25"));
     assert_eq!(knight["refresh_policy"]["policy"], "reset");
     let fireflies = buffs

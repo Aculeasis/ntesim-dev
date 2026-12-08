@@ -37,7 +37,12 @@ pub(crate) fn hit_modifiers(
             ..
         } = proc
         {
-            if matches_role(ctx.action_metadata, packet, InputActionRole::Qte, "H") {
+            // The refinement buff also checks Ability.Player.Linko.XiaozhenDamage.
+            let linko_synced_strike = ctx.config.character_id == "character:1072"
+                && crate::characters::linko::synced::is_strike(&packet.damage_effect_id);
+            if matches_role(ctx.action_metadata, packet, InputActionRole::Qte, "H")
+                || linko_synced_strike
+            {
                 modifiers = modifiers
                     .add_crit_damage(ExactFraction::from_ratio(*qte_crit_damage_bonus)?)?;
             }

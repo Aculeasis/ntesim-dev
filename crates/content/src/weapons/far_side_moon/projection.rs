@@ -81,8 +81,8 @@ pub(crate) fn project(
         proc,
         native,
         json!({"runtime_execution_validated":true,
-        "runtime_evidence":"Continuing Daffodil sources exercise Basic Attack stack generation and Redirect Skill delivery at all five refinements. A controlled Lakshana packet test checks the overlap bonus and its expiry.",
-        "known_gaps":"Shared stack refresh at cap, world-time duration and equal-time grant order are explicit model assumptions. The supported roster has no native Lakshana wearer in this weapon group.",
+        "runtime_evidence":"Continuing Daffodil sources exercise Basic Attack stack generation and Redirect Skill delivery at all five refinements. Akane Rin's native source exercises both triggers. A controlled Lakshana packet test checks the overlap bonus and its expiry.",
+        "known_gaps":"Released descriptions supply stacking and overlap behavior beyond the frozen client exports. Shared stack refresh at cap, world-time duration, positive HP loss and equal-time grant order are model assumptions. Damage categories approximate the native Skill and Melee tags.",
         "scope":crate::weapons::far_side_moon::HYPOTHESIS_ID.description()}),
     )
 }

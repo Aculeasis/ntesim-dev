@@ -36,7 +36,7 @@ fn request() -> GameScenarioRequest {
     req
 }
 
-fn grants(req: &GameScenarioRequest, burst_only: bool) -> Vec<u64> {
+fn grants(req: &GameScenarioRequest) -> Vec<u64> {
     req.actions
         .iter()
         .filter_map(|action| match action {
@@ -45,9 +45,7 @@ fn grants(req: &GameScenarioRequest, burst_only: bool) -> Vec<u64> {
                 ability_id,
                 timestamp_us,
                 ..
-            } if ability_id == "GA_Hathor_UltraSkill"
-                || !burst_only && ability_id == "GA_Hathor_Skill" =>
-            {
+            } if ability_id == "GA_Hathor_UltraSkill" || ability_id == "GA_Hathor_Skill" => {
                 Some(*timestamp_us)
             }
             _ => None,
@@ -56,7 +54,7 @@ fn grants(req: &GameScenarioRequest, burst_only: bool) -> Vec<u64> {
 }
 
 #[test]
-fn tiger_tally_continuing_native_cycles_preserve_zones_independent_expiry_and_energy() {
+fn tiger_tally_continuing_native_cycles_preserve_zones_sequential_decay_and_energy() {
     // Refinement changes the native damage/ATK zones, not these legal clocks or
     // resource grants. Reuse the source-validated timeline and bind each actual
     // refinement through the production projection instead of executing it twice.
@@ -107,15 +105,27 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_independent_expiry_and_en
             );
             let mut boundary_hits = Vec::new();
             let mut burst_hits = 0;
-            let starts = grants(&req, false);
-            let bursts = grants(&req, true);
+            let starts = grants(&req);
             assert_eq!(starts.len(), 4);
-            assert_eq!(bursts.len(), 2);
-            let boundaries = starts
+            let grant_pairs = starts.as_chunks::<2>().0;
+            let arc_starts = report["player_input_receipts"]
+                .as_array()
+                .unwrap()
                 .iter()
-                .map(|time| support::world_time_at(&report, *time) + 15_000_000)
+                .map(|receipt| {
+                    assert_eq!(
+                        receipt["ability_id"],
+                        crate::weapons::tiger_tally::arc::ABILITY
+                    );
+                    receipt["time_us"].as_u64().unwrap()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(arc_starts.len(), 2);
+            let boundaries = grant_pairs
+                .iter()
+                .map(|[_, second]| support::world_time_at(&report, *second) + 30_000_000)
                 .chain(
-                    bursts
+                    arc_starts
                         .iter()
                         .map(|time| support::world_time_at(&report, *time) + 10_000_000),
                 )
@@ -146,25 +156,28 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_independent_expiry_and_en
                     continue;
                 }
                 let normal = effect.contains("_Melee");
-                let stacks = starts
+                let world_time = support::world_time_at(&report, time);
+                let stacks = grant_pairs
                     .iter()
-                    .filter(|start| {
-                        support::world_time_at(&report, **start)
-                            <= support::world_time_at(&report, time)
-                            && support::world_time_at(&report, time)
-                                < support::world_time_at(&report, **start) + 15_000_000
+                    .map(|[first, second]| {
+                        let first = support::world_time_at(&report, *first);
+                        let second = support::world_time_at(&report, *second);
+                        if world_time < second {
+                            u128::from(world_time >= first)
+                        } else {
+                            u128::from(world_time < second + 15_000_000)
+                                + u128::from(world_time < second + 30_000_000)
+                        }
                     })
-                    .count();
+                    .sum::<u128>();
                 let arc = boss
-                    && bursts.iter().any(|start| {
-                        support::world_time_at(&report, *start)
-                            <= support::world_time_at(&report, time)
-                            && support::world_time_at(&report, time)
-                                < support::world_time_at(&report, *start) + 10_000_000
+                    && arc_starts.iter().any(|start| {
+                        let start = support::world_time_at(&report, *start);
+                        (start..start + 10_000_000).contains(&world_time)
                     });
                 let zone = fraction(5, 4)
                     .add(fraction(
-                        u128::from(normal) * stacks as u128 * u128::from(tier + 3) * 3,
+                        u128::from(normal) * stacks * u128::from(tier + 3) * 3,
                         80,
                     ))
                     .unwrap()
@@ -178,8 +191,8 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_independent_expiry_and_en
                     expected,
                     "T{tier} boss={boss} at {time} {effect}"
                 );
-                if boundaries.contains(&support::world_time_at(&report, time)) {
-                    boundary_hits.push(support::world_time_at(&report, time));
+                if boundaries.contains(&world_time) {
+                    boundary_hits.push(world_time);
                 }
                 burst_hits += usize::from(effect.contains("_UltraSkill"));
             }
@@ -189,7 +202,7 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_independent_expiry_and_en
                     "missing exact expiry {boundary}"
                 );
             }
-            for (period, start) in bursts.iter().enumerate() {
+            for (period, start) in arc_starts.iter().enumerate() {
                 let first = plain["hit_receipts"]
                     .as_array()
                     .unwrap()
@@ -233,7 +246,7 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_independent_expiry_and_en
 }
 
 #[test]
-fn tiger_tally_native_plunge_does_not_inherit_basic_attack_bonus_from_melee_input() {
+fn tiger_tally_buff_applies_to_the_native_melee_tagged_branch_and_plunge() {
     use super::hathor_actions::make_action;
     let mut original = crate::dsl::compiler::compile_scenario(
         "options duration=8 crit=fixed;
@@ -322,15 +335,11 @@ fn tiger_tally_native_plunge_does_not_inherit_basic_attack_bonus_from_melee_inpu
             .iter()
             .find(|hit| hit["damage_effect_id"] == effect)
             .unwrap();
-        // Static 25% + one 15% stack only for category A, live ATK +15%.
+        // Both effects carry Melee, so each uses static 25% + one 15% stack.
         let expected = fraction(base, 1)
             .mul(fraction(23, 20))
             .unwrap()
-            .mul(if normal {
-                fraction(7, 5)
-            } else {
-                fraction(5, 4)
-            })
+            .mul(fraction(7, 5))
             .unwrap();
         assert_eq!(exact(&hit["non_crit_damage"]), expected);
     }

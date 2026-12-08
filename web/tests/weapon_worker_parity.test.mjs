@@ -124,11 +124,12 @@ try {
       hathor add weapon=fork_tigertally refine=${tier};
       hathor add stats dmg%=0.25;
       target hp=100000000 def=0 resist%=0 boss=${boss};
-      active hathor; hathor skill, burst; wait(1); hathor attack; wait(10); hathor attack;`;
+      active hathor; hathor skill, burst, arc; wait(1); hathor attack; wait(10); hathor attack;`;
       const { request } = runSourceFixture(engine, source);
       const report = await simulate(request);
       nativeCases.push({ request, report });
       assert.deepEqual(report, engine.simulateGame(request));
+      assert.equal(report.player_input_receipts[0].ability_id, 'GA_ForkTrigger_TigerTally_ready');
       assert.equal(
         createReplay(request, report).stateAt(report.absolute_elapsed_us).hits,
         report.hits_settled,
@@ -138,11 +139,12 @@ try {
     for (const dead of [false, true]) {
       const weapon = owner === 'mint' ? 'fork_lingganzhongjiezhe' : 'fork_rishi';
       const action = owner === 'mint' ? 'skill' : 'arc';
-      const { request } = engine.compileScript(`options iteration=1 duration=2 crit=fixed;
+      const dismiss = owner === 'haniel' && !dead;
+      const { request } = engine.compileScript(`options iteration=1 duration=3 crit=fixed;
         ${owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=${owner === 'mint' ? 100 : 120};
         ${owner} add weapon=${weapon} refine=1;
         target hp=100000000 def=0 resist%=0;
-        active ${owner}; ${owner} ${action};`);
+        active ${owner}; ${owner} ${action}; ${dismiss ? 'wait(2); haniel arc;' : ''}`);
       if (dead) {
         request.model_assumptions['combat.incoming_damage_fixture_v1'] = assumption(
           'combat.incoming_damage_fixture_v1',
@@ -154,6 +156,12 @@ try {
       const report = await simulate(request);
       nativeCases.push({ request, report });
       assert.deepEqual(report, engine.simulateGame(request));
+      if (dismiss) {
+        assert.deepEqual(
+          report.player_input_receipts.map((receipt) => receipt.ability_id),
+          ['weapon:fork_rishi:arc', 'weapon:fork_rishi:arc:cancel'],
+        );
+      }
       assert.equal(
         createReplay(request, report).stateAt(report.absolute_elapsed_us).hits,
         report.hits_settled,

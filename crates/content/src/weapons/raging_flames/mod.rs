@@ -7,7 +7,9 @@ use crate::runtime_api::{CallbackContext, CastContext, DamageContext, HitModifie
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventReceipt, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
+use ntesim_core::buffs::dispatch::{
+    BuffDuration, BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
+};
 use ntesim_core::formula::Ratio;
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsRagingFlamesV1;
@@ -16,17 +18,15 @@ const WINDOW_ID: &str = "raging_flames.redirect_ultimate_window";
 const STACK_ID: &str = "raging_flames.redirect_skill_stacks";
 const SOURCE: &str = "weapon:fork_wushoutieyu";
 
-fn active_window_expiry(ctx: &CastContext<'_>) -> Option<u64> {
-    ctx.buffs.instances().iter().find_map(|buff| {
+fn active_window_expiry(buffs: &BuffManager, owner: usize, world_time_us: u64) -> Option<u64> {
+    buffs.instances().iter().find_map(|buff| {
         (buff.id == WINDOW_ID
             && buff.source == SOURCE
-            && buff.owner_actor == ctx.actor_index
+            && buff.owner_actor == owner
             && buff.recipient == BuffRecipient::SelfActor)
             .then_some(&buff.duration)
             .and_then(|duration| match duration {
-                ntesim_core::buffs::dispatch::BuffDuration::Timed { expires_at_us, .. }
-                    if *expires_at_us > ctx.world_time_us =>
-                {
+                BuffDuration::Timed { expires_at_us, .. } if *expires_at_us > world_time_us => {
                     Some(*expires_at_us)
                 }
                 _ => None,
@@ -53,7 +53,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                         duration_us: *duration_us,
                     },
                 )?,
-                Some(InputActionRole::RedirectSkill) if active_window_expiry(ctx).is_some() => {
+                Some(InputActionRole::RedirectSkill)
+                    if active_window_expiry(ctx.buffs, ctx.actor_index, ctx.world_time_us)
+                        .is_some() =>
+                {
                     ctx.record_hypothesis(crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID)?;
                     crate::runtime_api::increment_sequence(ctx.sequence)?;
                     ctx.queue
@@ -88,13 +91,15 @@ pub(crate) fn damage_bonus(
         if packet.element == Some(DamageElement::Lakshana) {
             modifiers = modifiers.add_damage(ExactFraction::from_ratio(*lakshana_bonus)?)?;
         }
-        if !matches!(
-            packet.native_damage_source_category.as_deref(),
-            Some(
-                "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
-                    | "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
-            )
-        ) {
+        let category = packet.native_damage_source_category.as_deref();
+        // Linko's charged Branch carries State.Damage.Skill in its effect asset
+        // even though the damage table assigns it to category A.
+        let skill = packet.semantic_tags.contains("State.Damage.Skill")
+            || packet.damage_effect_id == "GE_Player_Radio072_Branch_Damage"
+            || category == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E");
+        let ultimate = packet.semantic_tags.contains("State.Damage.UltraSkill")
+            || category == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q");
+        if !skill && !ultimate {
             continue;
         }
         let active = ctx.buff_stats;
@@ -105,9 +110,7 @@ pub(crate) fn damage_bonus(
             .transpose()?
             .unwrap_or(ExactFraction::new(0, 1)?);
         modifiers = modifiers.add_damage(base)?;
-        if packet.native_damage_source_category.as_deref()
-            == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E")
-        {
+        if skill {
             let stacks = active
                 .get("raging_flames_redirect_skill_bonus")
                 .copied()
@@ -127,22 +130,23 @@ pub(crate) fn apply_ultimate(
     duration_us: u64,
 ) -> Result<(), String> {
     let state = &mut *ctx.state;
+    if active_window_expiry(&state.buffs, actor_index, state.mode_clock.relative_us()).is_some() {
+        return Ok(());
+    }
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    state.buffs.remove_owned_buff(STACK_ID, SOURCE, actor_index);
-    state.apply_buff(
-        actor_index,
-        TimedBuffDeclaration::reset(
-            WINDOW_ID,
-            SOURCE,
-            BuffRecipient::SelfActor,
-            duration_us,
-            BuffStackingScope::PerSource,
-            std::collections::BTreeMap::from([(
-                "raging_flames_redirect_ultimate_bonus".into(),
-                ExactFraction::from_ratio(redirect_ultimate_bonus)?,
-            )]),
-        ),
-    )?;
+    let mut declaration = TimedBuffDeclaration::reset(
+        WINDOW_ID,
+        SOURCE,
+        BuffRecipient::SelfActor,
+        duration_us,
+        BuffStackingScope::PerSource,
+        std::collections::BTreeMap::from([(
+            "raging_flames_redirect_ultimate_bonus".into(),
+            ExactFraction::from_ratio(redirect_ultimate_bonus)?,
+        )]),
+    );
+    declaration.refresh_policy = RefreshPolicy::Disallow;
+    state.apply_buff(actor_index, declaration)?;
     ctx.trace.push(GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
@@ -167,22 +171,11 @@ pub(crate) fn apply_skill_stack(
     redirect_skill_stack_bonus: Ratio,
 ) -> Result<(), String> {
     let state = &mut *ctx.state;
-    let expiry = state.buffs.instances().iter().find_map(|buff| {
-        (buff.id == WINDOW_ID && buff.source == SOURCE && buff.owner_actor == actor_index)
-            .then_some(&buff.duration)
-            .and_then(|duration| match duration {
-                ntesim_core::buffs::dispatch::BuffDuration::Timed { expires_at_us, .. }
-                    if *expires_at_us > state.mode_clock.relative_us() =>
-                {
-                    Some(*expires_at_us)
-                }
-                _ => None,
-            })
-    });
-    let Some(expiry) = expiry else {
+    let world_time_us = state.mode_clock.relative_us();
+    let Some(expiry) = active_window_expiry(&state.buffs, actor_index, world_time_us) else {
         return Ok(());
     };
-    let remaining_us = expiry - state.mode_clock.relative_us();
+    let remaining_us = expiry - world_time_us;
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
     let mut declaration = TimedBuffDeclaration::reset(
         STACK_ID,

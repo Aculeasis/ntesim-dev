@@ -10,6 +10,10 @@ use ntesim_core::execution::CausalPriority;
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsRishiV2;
 pub(crate) const ARC_ABILITY: &str = "weapon:fork_rishi:arc";
+pub(crate) const CANCEL_ABILITY: &str = "weapon:fork_rishi:arc:cancel";
+// GE_Fork_rishi_RemoveSkillCD and GA_ForkTrigger_rishi_RemoveSkill share the press tag.
+pub(crate) const CANCEL_READY_DELAY_US: u64 = 2_000_000;
+pub(crate) const CANCEL_COOLDOWN_US: u64 = 3_000_000;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -51,11 +55,26 @@ pub(crate) fn activate_arc(
         HYPOTHESIS_ID,
     )?;
     let time_us = ctx.state.current_time_us;
-    let eclipse = &mut ctx.state.actors[actor_index].equipment.rishi;
-    eclipse.field_until_us = time_us
+    let field_until_us = time_us
         .checked_add(duration_us)
         .ok_or("Eclipse field deadline overflow")?;
-    eclipse.defeats_used = 0;
+    let cancel_ready_at_us = time_us
+        .checked_add(CANCEL_READY_DELAY_US)
+        .ok_or("Eclipse cancel deadline overflow")?;
+    let actor = &mut ctx.state.actors[actor_index];
+    actor.equipment.rishi = State {
+        field_until_us,
+        defeats_used: 0,
+    };
+    let cancel_ready_at_us = actor
+        .ability_cooldowns
+        .get(CANCEL_ABILITY)
+        .copied()
+        .unwrap_or_default()
+        .max(cancel_ready_at_us);
+    actor
+        .ability_cooldowns
+        .insert(CANCEL_ABILITY.into(), cancel_ready_at_us);
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us,
@@ -64,6 +83,10 @@ pub(crate) fn activate_arc(
         data: GameEventData::Content(ContentEvent::RishiEclipseField { actor_index }),
     });
     Ok(())
+}
+
+pub(crate) fn cancel_arc(ctx: &mut CallbackContext<'_>, actor_index: usize) {
+    ctx.state.actors[actor_index].equipment.rishi = State::default();
 }
 
 pub(crate) fn on_target_defeated(

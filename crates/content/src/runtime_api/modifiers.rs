@@ -29,6 +29,7 @@ pub struct HitModifiers {
     pub(crate) final_bonus: ExactFraction,
     pub(crate) crit_damage_bonus: ExactFraction,
     pub(crate) crit_rate_bonus: ExactFraction,
+    pub(crate) defense_ignore: ExactFraction,
     pub(crate) resistance_reduction: ExactFraction,
     pub(crate) assumptions: std::collections::BTreeMap<String, String>,
 }
@@ -47,6 +48,7 @@ impl HitModifiers {
             final_bonus: zero,
             crit_damage_bonus: zero,
             crit_rate_bonus: zero,
+            defense_ignore: zero,
             resistance_reduction: zero,
             assumptions: std::collections::BTreeMap::new(),
         })

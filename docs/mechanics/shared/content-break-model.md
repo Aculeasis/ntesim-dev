@@ -43,7 +43,7 @@ dummy scenario assumptions, not evidence of a player ability that sets a gauge.
 
 ## Live Break HP contributions
 
-Decomposer's wearer callback runs only after an actual positive gauge decrease, before capturing a new generation's BI. Its wearer-only10-second BI buff and20-second ICD share the real settlement clock; partial/off-field reductions qualify, while semantic tags alone, absent bars, zero effective loss, already Broken/dead targets and zero starting gauge do not. The [owner model](../weapons/dustbin/passive.md#activation-and-trigger-mechanics) records the tooltip rationale, ordering limit and independent T1-T5 continuing checks.
+Decomposer's wearer callback runs only after an actual positive gauge decrease, before capturing a new generation's BI. Its wearer-only 10-second BI buff and 20-second cooldown share the real settlement clock. Partial reductions and packets delivered off field qualify. The [owner model](../weapons/dustbin/passive.md#activation-and-trigger-mechanics) records the native event and effect assets, the modeled ordering and the continuing T1–T5 checks.
 
 `combat.live_break_damage_v1` binds each new gauge-to-Broken generation to one contribution per living deployed actor in slot order. The actor and all eligible source/target parameters are captured together after Broken admission. Pending packets retain that capture after a source switches or dies. A defeated recipient cancels the remaining group. Each contribution is a separate `ReactionOrBreak` event, counted by the normal event/work limits and report hit ledger; no readiness polling or additional clock is introduced.
 

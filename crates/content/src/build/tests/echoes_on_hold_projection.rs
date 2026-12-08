@@ -2,7 +2,7 @@ use super::*;
 use crate::simulation::GameActorConfig;
 
 #[test]
-fn echoes_on_hold_binds_t1_to_t5_curves_and_rejects_unit_changes() {
+fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
     let tables: BTreeMap<String, Value> = weapon_parameter_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_elyms")
         .unwrap()
@@ -21,11 +21,12 @@ fn echoes_on_hold_binds_t1_to_t5_curves_and_rejects_unit_changes() {
             .map(|entry| entry["NameID"].as_str().unwrap())
             .collect::<Vec<_>>(),
         [
-            "ntesim.echoes_on_hold.atk",
-            "ntesim.echoes_on_hold.team_def_ignore",
-            "ntesim.echoes_on_hold.wearer_def_ignore",
-            "ntesim.echoes_on_hold.cosmos_penetration",
-            "ntesim.echoes_on_hold.duration",
+            "buff_Elyms_AtkUp",
+            "buff_Elyms_DefIgnore",
+            "buff_Elyms_DefIgnore2",
+            "buff_Elyms_Up_Dur",
+            "buff_Elyms_Penetrate",
+            "buff_Elyms_Penetrate_Dur",
         ]
     );
     let mut actor: GameActorConfig = serde_json::from_value(json!({
@@ -77,17 +78,38 @@ fn echoes_on_hold_binds_t1_to_t5_curves_and_rejects_unit_changes() {
         {
             assert_eq!(proc[name], json!(format!("{}/{}", pair.0, pair.1)));
         }
-        assert_eq!(proc["duration_us"], 20_000_000);
-        assert_eq!(report["native_parameter_report"]["parameter_count"], 5);
+        assert_eq!(proc["def_ignore_duration_us"], 20_000_000);
+        assert_eq!(proc["cosmos_penetration_duration_us"], 20_000_000);
+        assert_eq!(report["native_parameter_report"]["parameter_count"], 6);
     }
-    let mut changed = tables.clone();
+    actor.weapon_tier = 1;
+    actor.gear_procs.clear();
+    let mut changed = tables;
+    changed.get_mut("CT_ForkBuff").unwrap()["rows"]["buff_Elyms_Penetrate_Dur"]["Keys"][0]["Value"] =
+        json!(19);
+    let report = crate::weapons::echoes_on_hold::projection::project(
+        &changed,
+        1,
+        "ntesim-current",
+        &mut actor,
+        &[],
+    )
+    .unwrap();
+    assert_eq!(
+        report["compiled_proc"]["def_ignore_duration_us"],
+        20_000_000
+    );
+    assert_eq!(
+        report["compiled_proc"]["cosmos_penetration_duration_us"],
+        19_000_000
+    );
+
     changed.get_mut("DT_ForkUpgradeStarDataTable").unwrap()["rows"]["upgradestar_pack_fork_elyms_1"]["DataList"]
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|entry| entry["NameID"] == "ntesim.echoes_on_hold.team_def_ignore")
+        .find(|entry| entry["NameID"] == "buff_Elyms_DefIgnore")
         .unwrap()["bIsPercent"] = json!(false);
-    actor.weapon_tier = 1;
     assert!(
         crate::weapons::echoes_on_hold::projection::project(
             &changed,

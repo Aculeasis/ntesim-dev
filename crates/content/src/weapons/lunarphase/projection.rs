@@ -49,7 +49,7 @@ pub(crate) fn project(
         native,
         json!({"runtime_execution_validated":true,
         "runtime_evidence":"T1-T5 legal Shinku scripts fund two initial Bursts from zero, check native packet damage with independent base-ATK/Cosmos/DEF arithmetic and preserve off-field window expiry, aggregation and replay through native/WASM/Worker consumers.",
-        "known_gaps":"Public action cost/timing, Surging Crimson and weapon callback/refresh policies remain disclosed product models. This does not establish native Rage follow-up dispatch or Global release availability.",
+        "known_gaps":"The Shinku scenario exercises initial Bursts. Native callback order, clock behavior, listener cleanup and Rage follow-up event dispatch remain unverified.",
         "scope":crate::weapons::lunarphase::HYPOTHESIS_ID.description()}),
     )
 }

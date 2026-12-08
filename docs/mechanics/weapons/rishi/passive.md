@@ -1,59 +1,43 @@
-# Eclipse — passive
+# Day Off — Eclipse
 
-- Native identity: `weapon:fork_rishi`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_ONE`.
+`weapon:fork_rishi` is an orange Group One (Solid) Arc with no exclusive wearer. The item row binds `upgrade_pack_Fork_rank52_1`, `Breakthrough_pack_fork_rishi`, and `upgradestar_pack_fork_rishi`.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+The level 1 Arc starts at 33 base ATK and 13.20% Charge Efficiency. `DT_ForkUpgradeData` selects the level modifier, and `DT_ForkBreakthroughData` selects the cap and stage modifier. `DT_ForkModifyData` applies both ATK contributions and the stage's `ChargeGetEfficiencyBase` additively.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 33.0 | Stage 0 | Max Lv 20 | +0.0 | ChargeGetEfficiencyBase: 13.20% |
-| Lv 20 | 116.0 | Stage 1 | Max Lv 30 | +21.0 | ChargeGetEfficiencyBase: 16.50% |
-| Lv 40 | 203.0 | Stage 2 | Max Lv 40 | +43.0 | ChargeGetEfficiencyBase: 19.80% |
-| Lv 60 | 290.0 | Stage 3 | Max Lv 50 | +66.0 | ChargeGetEfficiencyBase: 23.10% |
-| Lv 80 | 377.0 | Stage 4 | Max Lv 60 | +89.0 | ChargeGetEfficiencyBase: 26.40% |
-| Lv 80 | 377.0 | Stage 5 | Max Lv 70 | +112.0 | ChargeGetEfficiencyBase: 29.70% |
-| Lv 80 | 377.0 | Stage 6 | Max Lv 80 | +135.0 | ChargeGetEfficiencyBase: 33.00% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **512.0** (377.0 + 135.0); Secondary Stat = **ChargeGetEfficiencyBase 33.00%**.
+| Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | Charge Efficiency |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 116 | 0 | 116 | 13.20% |
+| 1 | 30 | 160 | 21 | 181 | 16.50% |
+| 2 | 40 | 203 | 43 | 246 | 19.80% |
+| 3 | 50 | 247 | 66 | 313 | 23.10% |
+| 4 | 60 | 290 | 89 | 379 | 26.40% |
+| 5 | 70 | 334 | 112 | 446 | 29.70% |
+| 6 | 80 | 377 | 135 | 512 | 33.00% |
 
 ## Refinement scaling
 
-**Passive Name**: Eclipse
+`DT_ForkUpgradeStarDataTable` binds the corresponding `Buff_Fork_rishi1_Skill` variant and these `CT_ForkBuff` curves. The tooltip grants unconditional ATK and unlocks an Arc that restores Ultimate Energy when the wearer defeats an enemy during Eclipse. The source-language tooltip explicitly identifies the wearer as the killer.
 
-> Increases wearer's ATK by <lv>{0}</>. Unlocks Arc: Eclipse. Arc: Eclipse — The wearer creates a <lv>{1}</>s Eclipse. During the Eclipse, each enemy defeated restores <lv>{2}</> Ultimate Energy, up to <lv>{3}</> times. (cooldown: <lv>{4}</>s).
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_rishi_AtkUp | buff_rishi_CD2 | buff_rishi_energy | buff_rishi_stack | buff_rishi_CD |
+| Rank | ATK (`AtkUp`) | Field (`CD2`) | Energy per defeat (`energy`) | Defeat cap (`stack`) | Arc cooldown (`CD`) |
 |---|---|---|---|---|---|
-| T1 | 30.00% | 40.00 | 6.00 | 5.00 | 300.00 |
-| T2 | 35.00% | 40.00 | 7.00 | 5.00 | 300.00 |
-| T3 | 40.00% | 40.00 | 8.00 | 5.00 | 300.00 |
-| T4 | 45.00% | 40.00 | 9.00 | 5.00 | 300.00 |
-| T5 | 50.00% | 40.00 | 10.00 | 5.00 | 300.00 |
+| T1 | 30% | 40 s | 6 | 5 | 300 s |
+| T2 | 35% | 40 s | 7 | 5 | 300 s |
+| T3 | 40% | 40 s | 8 | 5 | 300 s |
+| T4 | 45% | 40 s | 9 | 5 | 300 s |
+| T5 | 50% | 40 s | 10 | 5 | 300 s |
+
+Each curve uses the `buff_rishi_` prefix. `Buff_Fork_rishi1_Skill` applies additive `AtkUp` through `Cau_Fork_rishi2`, which selects the rank from the wearer's refinement buff. The bonus joins the base-ATK percentage sum. A wearer with 600 character base ATK has 1,112 combined base ATK with a maxed Day Off. Eclipse alone adds 333.6 ATK at T1 or 556 at T5.
 
 ## Activation and trigger mechanics
 
-- **Modeled execution:** `haniel arc;` (or another compatible wearer) explicitly activates the 40-second field through `weapons.rishi_v2`, reserves the 300-second Arc cooldown and credits at most five wearer-attributed defeats in the half-open field window. Ultimate casts alone no longer activate the field. Team kills do not qualify under this existing hypothesis. ATK% joins the live base-ATK percentage zone; per-defeat energy is6/7/8/9/10 across T1–T5 and follows the shared charge-efficiency/carry/overflow settlement.
-- **Admission:** the shared Rust action service checks living/active/recovery/cooldown state atomically. Arc itself spends no energy or HP, and adds no recovery under the bounded instantaneous field-creation model; the tooltip supplies lifetime/cooldown but no measured cast lock or animation time. An input just before the 300-second deadline fails with the ordinary cooldown diagnostic and does not refresh the field or reset its defeat count. Exact-deadline input succeeds. Switching retains the original wearer's field and shared action cooldown. No separate equipment cooldown copy remains.
-- **Recipient lifecycle (inferred):** the wearer must remain alive at defeat dispatch and callback delivery. A death between the two cancels the pending grant without changing energy, overflow or fractional carry; the reserved defeat slot/cooldown is retained. A pending field callback also requires a living wearer. Switching alone preserves eligibility and does not redirect energy to the active teammate.
-- **Rationale and check:** living-recipient ordinary generation and absence of a revival rule support checking life at delivery; this is a bounded model policy rather than native dispatch evidence. `simulation/tests/rishi.rs` checks T1/T5 pending callbacks after death against living off-field counterexamples, unchanged fractional carry, no teammate energy and no additional defeat-slot consumption by a dead source. Existing independent damage, field expiry, cooldown, cap and energy-oracle cases remain in the same owner suite. Worker/native/WASM comparisons cover live and same-time-fatal field admission through source-projected Haniel builds.
-- **Remaining:** native cast/recovery timing, exact kill attribution, field-lifetime interpretation and charge scaling remain unverified. Explicit owner admission is executable; the bounded activation/kill/energy policies do not establish native execution or full gameplay readiness.
+The rank buff grants `GA_ForkTrigger_rishi` on input 18. The ability's activation component applies the `State.Property.SunEclipse` carrier `Buff_Fork_rishi_Skill_1`, whose duration uses `buff_rishi_CD2`. `CoolDwonCurveTable/GA_rishi_Skill` and the separate `GE_ShareCoolDown_rishi` carrier both bind 300 seconds. The latter declares `CheckSourceDeath=false` and `CheckSourceUnequip=false`.
 
-The independent native-build energy oracle uses the max-level weapon's +33% charge efficiency once:6/7/8/9/10 flat energy becomes7/9/10/11/13 whole units with carry98/31/64/97/30 hundredths. Rust source scenarios combine explicit Arc with a defeating Haniel Burst; removing Arc preserves Burst damage and yields no Eclipse grant. The live source adapter now binds Haniel's native120-cost Burst and ordinary clock; the source report and direct native replay retain the same independent grants. Continuing source Arc inputs at0/300seconds preserve HP/energy, while an input at299.999999seconds fails without refreshing. Native checks cover all five refinements, defeat grants, zero-start field reactivation, aggregation and replay; current source-consumer browser/Worker parity remains a browser integration gate. Existing field expiry, five-defeat cap, off-field ownership and pending-death checks remain in the owner suite.
+On `BUFF_EVENT_KILL_ALL_PLAYER`, the field requests a self-applied counter (`Buff_Fork_rishi_Skill_2`, cap six) and a reward (`Buff_Fork_rishi_Skill_3`, cap five). `Con_Fork_rishi1` tests the counter against five. `Cau_Fork_rishi1` reads `buff_rishi_energy` at the wearer's rank and supplies the basis to the reward's `ChargeExecution`. The tooltip supports five rewards for wearer defeats. The native dispatcher, condition-versus-counter ordering and final charge scaling remain unverified.
 
-## Complete implementation handoff
+Activation also grants `GA_ForkTrigger_rishi_RemoveSkill` on input 18 for up to 41 seconds. This ability removes the field and its own grant. Field finish also removes the grant. `GE_Fork_rishi_RemoveSkillCD` gives the press cooldown tag a two-second duration on activation, and the removal ability declares a three-second cooldown on that tag. Both abilities inherit pressed-input mode from `GA_TriggerGEBase`. The static assets are from the frozen client `bundle-v1` export.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (512.0).
-  - Secondary stat `ChargeGetEfficiencyBase` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Eclipse (Base ATK 512.0):
-    - Base ATK = 600 + 512.0 = 1112.0.
-    - Secondary Stat `ChargeGetEfficiencyBase` contributes +33.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+`haniel arc;` applies the field instantly in the simulator. A second press from two seconds after creation until natural expiry dismisses the field instantly and starts the separate three-second press cooldown. The original 300-second creation cooldown runs from the first press. Both presses use zero cost and zero recovery under the instantaneous timing model. The shared admission service requires a living active wearer outside recovery. The field credits up to five wearer-attributed defeats before dismissal or natural expiry. Switching preserves the original wearer's field and grants. Wearer death between reservation and delivery cancels the grant and consumes its reserved slot. The wearer's Ultimate alone leaves the field inactive.
+
+The [owner tests](../../../../crates/content/src/simulation/tests/rishi.rs) cover all five refinements, additive ATK, dismissal and expiry boundaries, defeat cap, attribution, off-field grants, pending callbacks after death, and reactivation at exactly 300 seconds. With 33% Charge Efficiency and zero starting carry, the modeled gains are 7 / 9 / 10 / 11 / 13 whole energy with carry 98 / 31 / 64 / 97 / 30 hundredths. That oracle checks the simulator's shared charge model.

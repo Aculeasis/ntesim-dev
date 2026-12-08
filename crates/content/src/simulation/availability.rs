@@ -7,6 +7,28 @@ pub(super) struct AbilityAvailability {
     pub(super) cooldown_us: u64,
 }
 
+pub(super) fn arc(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+    actor_index: usize,
+) -> Result<bool, String> {
+    use crate::gear::arc::{Arc, hypothesis};
+
+    let config = &request.actors[actor_index];
+    let actor = &state.actors[actor_index];
+    if actor.hp == 0 || hypothesis(&config.weapon_id).is_none() {
+        return Ok(false);
+    }
+    let now = state.current_time_us;
+    let arc = Arc::project(config)?.for_admission(actor, now)?;
+    Ok(actor
+        .ability_cooldowns
+        .get(arc.ability_id())
+        .is_none_or(|&ready_at| ready_at <= now)
+        && arc.check_admission(actor_index, actor, now).is_none()
+        && crate::registry::validate_player_input_state(request, config, actor).is_ok())
+}
+
 pub(super) fn ability(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,

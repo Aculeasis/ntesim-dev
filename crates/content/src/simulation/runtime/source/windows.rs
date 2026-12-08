@@ -145,8 +145,12 @@ impl Trial<'_> {
                     }
                 }
             };
-            let deadline =
-                crate::simulation::pause::player_input_deadline(&self.execution.state, deadline)?;
+            let startup_deadline =
+                crate::gear::arc::Arc::startup_recovery_deadline(runtime, now).unwrap_or(now);
+            let deadline = crate::simulation::pause::player_input_deadline(
+                &self.execution.state,
+                deadline.max(startup_deadline),
+            )?;
             if deadline <= now {
                 break;
             }

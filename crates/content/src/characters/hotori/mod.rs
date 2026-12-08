@@ -28,11 +28,8 @@ pub(crate) fn initialize(
 
 pub(crate) fn damage_bonus(
     ctx: &crate::runtime_api::DamageContext<'_>,
-    mut bonus: crate::runtime_api::HitModifiers,
+    bonus: crate::runtime_api::HitModifiers,
 ) -> Result<crate::runtime_api::HitModifiers, String> {
-    if let Some(family) = katana::family_crit_damage(ctx)? {
-        bonus = bonus.add_crit_damage(family)?;
-    }
     awakenings::damage_bonus(ctx, bonus)
 }
 

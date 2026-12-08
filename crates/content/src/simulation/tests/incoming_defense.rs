@@ -56,6 +56,52 @@ fn incoming_defense_uses_exact_compiled_base_percent_and_flat_once() {
     );
     assert_eq!(r["final_actor_states"][0]["hp"], 9597);
 }
+
+#[test]
+fn incoming_defense_samples_the_forgotten_before_each_authored_contact() {
+    let mut req = request(1000);
+    let actor = &mut req.actors[0];
+    actor.character_id = "character:1046".into();
+    actor.initial_hp = 5000;
+    actor.weapon_id = "weapon:fork_wuhuakuang".into();
+    actor.weapon_tier = 1;
+    let bonus = Ratio {
+        numerator: 1,
+        denominator: 5,
+    };
+    actor.gear_procs.push(GearProcConfig::ForgottenHpStats {
+        atk_bonus: bonus,
+        def_bonus: bonus,
+    });
+    req.incoming_damage_events.push(GameActorDamageEvent {
+        timestamp_us: 1_000_000,
+        actor_index: 0,
+        delivered_damage: 1000,
+    });
+    req.incoming_dummy_sources.insert(1, 0);
+    req.incoming_damage_basis
+        .insert(1, GameIncomingDamageBasis::BeforeDefense);
+
+    let report = run(&req);
+    let receipts = report["incoming_damage_receipts"].as_array().unwrap();
+    assert_eq!(receipts.len(), 2);
+    assert_eq!(
+        receipts[0]["defense_mitigation"]["recipient_defense"],
+        "1600/1"
+    );
+    assert_eq!(receipts[0]["hp_after"], 4597);
+    // At 4597/10,000 HP, T1 adds 200 base DEF. 1000 * 1080/(1080+1800) = 375.
+    assert_eq!(
+        receipts[1]["defense_mitigation"]["recipient_defense"],
+        "1800/1"
+    );
+    assert_eq!(receipts[1]["delivered_damage"], 375);
+    assert!(super::support::has_assumption_id(
+        &report["callback_model_assumption_ids"],
+        crate::weapons::forgotten::HYPOTHESIS_ID.as_str()
+    ));
+}
+
 #[test]
 fn incoming_defense_samples_live_base_zone_then_shields_and_expiry_without_polling() {
     use ntesim_core::buffs::dispatch::*;

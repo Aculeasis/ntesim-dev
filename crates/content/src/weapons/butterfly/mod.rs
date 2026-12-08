@@ -6,7 +6,7 @@ use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
+use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsRealityRefugeV2;
 
@@ -29,14 +29,20 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             let bonus = ExactFraction::from_ratio(*ult_attachment_bonus)?;
             crate::simulation::state::apply_timed_buff(
                 ctx.buffs,
-                TimedBuffDeclaration::reset(
-                    ULT_ATTACHMENT_BUFF_ID,
-                    "weapon:fork_Butterfly",
-                    BuffRecipient::SelfActor,
-                    *ult_duration_us,
-                    BuffStackingScope::PerSource,
-                    std::collections::BTreeMap::from([(ULT_ATTACHMENT_MODIFIER.into(), bonus)]),
-                ),
+                TimedBuffDeclaration {
+                    id: ULT_ATTACHMENT_BUFF_ID.into(),
+                    source: "weapon:fork_Butterfly".into(),
+                    recipient: BuffRecipient::SelfActor,
+                    duration_us: *ult_duration_us,
+                    stacking_scope: BuffStackingScope::PerSource,
+                    refresh_policy: RefreshPolicy::Disallow,
+                    max_stacks: 1,
+                    decay_policy: DecayPolicy::AllAtOnce,
+                    stat_modifiers: std::collections::BTreeMap::from([(
+                        ULT_ATTACHMENT_MODIFIER.into(),
+                        bonus,
+                    )]),
+                },
                 ctx.actor_index,
                 ctx.world_time_us,
             )

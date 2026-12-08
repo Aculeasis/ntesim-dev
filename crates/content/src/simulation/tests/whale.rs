@@ -707,59 +707,34 @@ fn whale_t5_broken_hit_end_to_end() {
 }
 
 #[test]
-fn whale_teammate_kill_does_not_trigger_wearer_heal() {
-    // Trigger credit is the killer's own delivered fatal hit:
-    // simulation/hit/effects.rs calls gear::on_target_defeated with the
-    // delivering actor_index, and the adapter only scans that actor's procs.
-    // A defeat delivered by a teammate without the proc must not heal the
-    // wearer, even though the wearer carries Song of the Whale.
-    let mut req = atk_request();
+fn whale_teammate_broken_defeat_does_not_reserve_wearer_heal() {
+    let mut req = kill_request();
     let mut ally = req.actors[0].clone();
     ally.slot = 1;
     ally.character_id = "character:1019".into();
     ally.weapon_id.clear();
     ally.gear_procs.clear();
     req.actors.push(ally);
-    req.targets[0].hp_max = 1;
-    req.targets[0].hp_current = 1;
-    let metadata = req.action_metadata.remove(&0).unwrap();
-    req.actions.clear();
-    req.action_metadata.clear();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 0,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.actions.push(GameActionCommand::InvokeAbility {
-        timestamp_us: 10,
-        actor_index: 1,
-        ability_id: "caller-test".into(),
-        array_index: 0,
-        damage_effect_id: "caller-effect".into(),
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: 0,
-    });
-    req.action_metadata.insert(1, metadata);
+    let mut state = GameSimulatorState::new(&req);
+    state.active_actor_index = 1;
+    apply_broken(&mut state.buffs, 0, 30_000_000);
+    let mut queue = crate::simulation::timer_queue::EventQueue::new();
+    let mut sequence = 0;
+    let mut trace = Vec::new();
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
+    // The simulator credits the delivering actor for a Broken defeat.
+    schedule_defeat(
+        &req,
+        &mut state,
+        &mut queue,
+        &mut sequence,
+        &mut trace,
+        1,
+        0,
+        10,
     );
-    assert_eq!(report["final_target_states"][0]["hp_current"], 0);
-    assert!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|event| event["event_kind"] != "whale_heal"),
-        "a teammate kill must not trigger the wearer's heal"
-    );
+    assert!(queue.is_empty());
+    assert_eq!(state.actors[0].equipment.whale.ready_at_us, 0);
 }
 
 #[test]

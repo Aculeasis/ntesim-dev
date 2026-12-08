@@ -38,7 +38,7 @@ pub(crate) fn validate_deadline(
     let hit_delay_us = ctx.hit_delay_us;
     let i = ctx.action_index;
     t.checked_add(hit_delay_us)
-        .and_then(|hit_t| hit_t.checked_add(*duration_us))
+        .and_then(|hit_t| hit_t.checked_add((*duration_us).max(super::COOLDOWN_US)))
         .ok_or_else(|| format!("action {i} gear proc deadline overflow"))?;
     Ok(())
 }

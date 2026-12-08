@@ -41,7 +41,12 @@ export function continuingEquipmentSources(tier) {
       : []),
     danzaburou,
     danzaburou.replace('aurelia char', 'zero char'),
-    danzaburou.replace('active haniel;', 'incoming fadia at=5 damage=100000000; active haniel;'),
+    // Fadia preserves her last HP while allies live. Adler can be defeated.
+    danzaburou
+      .replaceAll('fadia', 'adler')
+      .replaceAll('haniel', 'sakiri')
+      .replaceAll('aurelia', 'baicang')
+      .replace('active sakiri;', 'incoming adler at=5 damage=100000000; active sakiri;'),
   ];
 }
 

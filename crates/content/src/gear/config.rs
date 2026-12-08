@@ -238,8 +238,9 @@ pub enum GearProcConfig {
         atk_bonus: Ratio,
         team_def_ignore: Ratio,
         wearer_def_ignore: Ratio,
+        def_ignore_duration_us: u64,
         cosmos_penetration: Ratio,
-        duration_us: u64,
+        cosmos_penetration_duration_us: u64,
     },
     FarSideMoon {
         crit_rate_bonus: Ratio,

@@ -13,12 +13,15 @@ sakiri swap; wait(0.6); lacrimosa swap;
 wait_until(16.1); lacrimosa arc;
 wait(0.6); lacrimosa attack;
 
-# A third Support triggers the armed weapon while its wearer is off field.
-wait_until(29.75); mint swap; sakiri swap; wait(0.6); lacrimosa swap;
-wait_until(36.1); lacrimosa attack;
+# Mint can trigger the armed weapon while its wearer is off field.
+wait_until(29.75); mint swap;
+wait_until(30); mint attack;
+wait_until(35.6); mint attack;
+
+# Only post-summon Supports release the next pair of chains.
+wait_until(37); sakiri swap; wait(0.6); lacrimosa swap;
 wait_until(40); lacrimosa attack;
 
-# The fourth Support releases the second pair; no state is reset.
 wait_until(44.9); haniel swap; lacrimosa swap;
 wait_until(46.1); lacrimosa arc;
 wait(0.6); lacrimosa attack;

@@ -1,62 +1,90 @@
-# Voice of the Voyager — passive
+# Voice of the Voyager
 
-- Native identity: `weapon:fork_GoldRecord`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_THREE`.
+`weapon:fork_GoldRecord` is an S-rank Plasma Arc (Orange, Group Three).
+Its Linko (`1072`) equip entry controls the weapon skin. All compatible Plasma
+wearers can equip it. It debuted in the September 9, 2026 Soundscape Special
+Arc Research Program. [Official release notice](https://nte.perfectworld.com/en/article/news/gamenews/20260908/263947.html)
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+Level 1 starts at 37 Base ATK and 9.60% Crit Rate. The table shows each
+breakthrough at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 37.0 | Stage 0 | Max Lv 20 | +0.0 | CritBase: 9.60% |
-| Lv 20 | 128.0 | Stage 1 | Max Lv 30 | +26.0 | CritBase: 12.00% |
-| Lv 40 | 224.0 | Stage 2 | Max Lv 40 | +51.0 | CritBase: 14.40% |
-| Lv 60 | 320.0 | Stage 3 | Max Lv 50 | +77.0 | CritBase: 16.80% |
-| Lv 80 | 416.0 | Stage 4 | Max Lv 60 | +102.0 | CritBase: 19.20% |
-| Lv 80 | 416.0 | Stage 5 | Max Lv 70 | +128.0 | CritBase: 21.60% |
-| Lv 80 | 416.0 | Stage 6 | Max Lv 80 | +154.0 | CritBase: 24.00% |
+| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | Crit Rate |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 20 | 128 | 0 | 128 | 9.60% |
+| 1 | 30 | 176 | 26 | 202 | 12.00% |
+| 2 | 40 | 224 | 51 | 275 | 14.40% |
+| 3 | 50 | 272 | 77 | 349 | 16.80% |
+| 4 | 60 | 320 | 102 | 422 | 19.20% |
+| 5 | 70 | 368 | 128 | 496 | 21.60% |
+| 6 | 80 | 416 | 154 | 570 | 24.00% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **570.0** (416.0 + 154.0); Secondary Stat = **CritBase 24.00%**.
+`DT_ForkItemData` selects `upgrade_pack_Fork_rank5_1` and
+`Breakthrough_pack_fork_GoldRecord`. `DT_ForkUpgradeData` and
+`DT_ForkBreakthroughData` select the `DT_ForkModifyData` rows for level ATK,
+breakthrough ATK and the `CritBase` secondary stat. The compiled loadout
+adds the Arc's Base ATK to the wearer's Base ATK.
 
 ## Refinement scaling
 
-**Passive Name**: Golden Record
+Golden Record grants ATK and Support Skill Crit DMG. The tooltip says a
+triggered Support Skill that deals damage grants Ultimate Crit DMG for
+three seconds, stacking up to three times and refreshing on each trigger.
+[Published Arc data](https://www.neverness.app/arcs/voice-of-the-voyager)
 
-> Increases ATK by <lv>{0}</>. Increases the wearer's Support Skill Crit DMG by <lv>{1}</>. Dealing DMG with a triggered Support Skill increases their Ultimate Crit DMG by <lv>{2}</> for <lv>{3}</>s, up to <lv>3</> stacks. Resets the duration when triggered again.
+| Tier | ATK | Support Crit DMG | Ultimate Crit DMG per stack | Duration |
+|---|---:|---:|---:|---:|
+| T1 | 24% | 66% | 22% | 3 s |
+| T2 | 30% | 82.5% | 27.5% | 3 s |
+| T3 | 36% | 99% | 33% | 3 s |
+| T4 | 42% | 115.5% | 38.5% | 3 s |
+| T5 | 48% | 132% | 44% | 3 s |
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_GoldRecord_AtkUp | buff_GoldRecord_QteCritDmaUp | buff_GoldRecord_QCritDmaUp | buff_GoldRecord_CD |
-|---|---|---|---|---|
-| T1 | 24.00% | 66.00% | 22.00% | 3.00 |
-| T2 | 30.00% | 82.50% | 27.50% | 3.00 |
-| T3 | 36.00% | 99.00% | 33.00% | 3.00 |
-| T4 | 42.00% | 115.50% | 38.50% | 3.00 |
-| T5 | 48.00% | 132.00% | 44.00% | 3.00 |
+`DT_ForkUpgradeStarDataTable` binds the tooltip slots in table order to
+`CT_ForkBuff` rows `buff_GoldRecord_AtkUp`, `buff_GoldRecord_QteCritDmaUp`,
+`buff_GoldRecord_QCritDmaUp` and `buff_GoldRecord_CD`. The December 1.5 tables
+retain the same tooltip source text and rank values. Their linear curves omit
+some intermediate keys and interpolate to the values above at integer tiers.
 
 ## Activation and trigger mechanics
 
-The Rust adapter `weapons/gold_record` consumes the typed refinement parameters above. `weapons.gold_record_v2` binds the following executable policy:
+The October PC 1.4 assets `Buff_Fork_GoldRecord_Lv1` through `Lv5` add
+`AtkUp` and add `CritDamageBase` separately for `State.Damage.QTE` and
+`Ability.Player.Linko.XiaozhenDamage`. The December Linko exports show the
+latter tag on four Synced Strike damage effects: `GE_Player_Radio072_LTE_Damage`,
+`GE_Player_Radio072_LTE_Xiaozhen_Damage`, `GE_Player_Radio072_Skill1_ThrowXiaozhen_Damage`
+and `GE_Player_Radio072_Skill1_ThrowXiaozhen_Damage2`.
 
-- Passive ATK% scales the wearer's base ATK and remains available off field. The weapon's570 base ATK belongs in compiled base ATK; it is not another flat module bonus.
-- Support Crit DMG requires an admitted Support input and native category H. The temporary Ultimate Crit DMG requires an Ultimate input and native category Q. Category-A Cat children keep their own category even when their actual parent is Support or Burst. Explicit accepted research packets without a native category retain their declared role boundary.
-- Each Support delivery causing positive actual integer HP loss queues one stack. An uncapped three-dummy Support can therefore reach three stacks; no tooltip ICD is invented. This per-recipient trigger is a reasoned model, not a recovered native recipient cap. Rounded-zero damage, immunity and defeated recipients do not grant stacks.
-- One source-owned instance caps at three stacks. Each trigger refreshes the full three-second real-time deadline. Switching preserves it; expiry runs before equal-time deliveries. A Cat child cannot add or refresh a Support stack.
+`Buff_Fork_GoldRecord_Effect` adds `CritDamageBase` for
+`State.Damage.UltraSkill`. It uses the three-second duration curve and
+aggregates by source with a three-stack limit. The refinement buffs add this
+effect on `BUFF_EVENT_QTE_BEGIN_ALL_PLAYER` through `Con_Fork_GoldRecord` and
+remove it on `BUFF_EVENT_FINISH`. The condition's Blueprint allows the add
+when the source player's main character is Linko and `IsServerOrStandalone`
+is false. The authoritative application event, trigger granularity and native
+recipient caps remain unverified.
 
-## Complete implementation handoff
+## Executable integration
 
-The source-bound consumer is Nanally's engine-dispatched Support. Its direct packet uses the independently purchased Support level; a surviving Underboss instead uses the summon generation's captured Burst coordinate for Cat QTE. See [Skill and Underboss](../../characters/nanally/action-damage.md#skill-and-underboss).
+Under `weapons.gold_record_v2`, the wearer keeps the ATK percentage off
+field. The additive Support Crit DMG applies to native category-H Support
+inputs and the four tagged Linko effects. Ultimate Crit DMG applies to native
+category-Q Ultimate inputs. Accepted research packets without a native
+category use their declared input role.
 
-[The two-cycle source](../../../../examples/gold-record-support-cycles.nte) admits Support, Burst and ordinary attacks, refills the second Burst through actual damage, switches out and repeats without resetting state. [The Cat source](../../../../examples/nanally-cat-support.nte) deliberately gives Burst10 and Support1. Rust checks cover T1–T5 damage, three-recipient stack caps, natural expiry, resource fanout/carry and category-A exclusions. Native/WASM/actual Worker compare complete reports, aggregation and replay for both sources.
+The simulator grants a wearer stack for each Support delivery causing positive
+integer HP loss. Separate dummies can each grant a stack. Category-A Cat
+children are ineligible for either bonus or for stack grants. Each trigger
+resets the full three-second World deadline, including at the cap. Switching
+preserves the instance and expiry precedes equal-time hits. The World clock
+pauses during Nanally's Burst cinematic, so all three Q packets retain the
+bonus in the [two-cycle source](../../../../examples/gold-record-support-cycles.nte).
 
-Independent numeric checks normalize base/final ATK to1000 before the passive, Crit DMG to.50 and resistance/defense tozero. T1 Support1 is `2 *1240 *(1+.50+.66) =5356.8` per eligible dummy; T5 is `2 *1480 *(1+.50+1.32) =8347.2`. Three T1 stacks give Ultimate critical factor2.16; they do not multiply the base1.5 critical factor. Cat QTE at captured Burst10 is `2.999 *1240 *1.5 =5578.14`, without the Support.66 modifier. Raw Support charge7 grants the living source7 and a peer4.2 through exact carry, once per packet rather than three times.
-
-The two-period source uses absolute Q boundaries1.31/61.31s after Supports at
-.666410/60.666410s. With the selected conservative Burst clock, first hits at
-3.610192/63.610192s retain the temporary Ultimate modifier; second and later Q
-packets fall beyond the three-second deadlines3.666410/63.666410s and use the
-ordinary1.5 critical factor. Rust checks this per-packet expiry at every refinement.
-
-Native switch eligibility and target caps remain declared models. This integration does not certify Nanally's complete kit or other GroupThree owners' Support dispatch.
+With 1,000 starting ATK, 50% Crit DMG and zero defense and resistance, Nanally's
+Support level 1 crits for `2 * 1240 * (1 + .50 + .66) = 5356.8` per dummy at
+T1 and `2 * 1480 * (1 + .50 + 1.32) = 8347.2` at T5. Three T1 stacks give an
+Ultimate crit factor of `1 + .50 + 3 * .22 = 2.16`. The
+[Cat source](../../../../examples/nanally-cat-support.nte) uses the summon
+generation's captured Burst level 10. Its T1 critical result is
+`2.999 * 1240 * 1.5 = 5578.14`.

@@ -69,6 +69,10 @@ pub(super) const CURVES: &[Curve] = &[
     },
     Curve {
         native_id: ECHOES_ON_HOLD_PARAMETERS[3].0,
+        keys: &[key(1, 200000), key(5, 200000)],
+    },
+    Curve {
+        native_id: ECHOES_ON_HOLD_PARAMETERS[4].0,
         keys: &[
             key(1, 800),
             key(2, 1100),
@@ -78,7 +82,7 @@ pub(super) const CURVES: &[Curve] = &[
         ],
     },
     Curve {
-        native_id: ECHOES_ON_HOLD_PARAMETERS[4].0,
+        native_id: ECHOES_ON_HOLD_PARAMETERS[5].0,
         keys: &[key(1, 200000), key(5, 200000)],
     },
     Curve {

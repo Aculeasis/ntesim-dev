@@ -498,10 +498,25 @@ fn source_arc(tier: u32, rotation: &str) -> GameScenarioRequest {
 #[test]
 fn rishi_explicit_source_arc_repeats_without_cost_at_exact_cooldown_for_all_tiers() {
     for tier in 1..=5 {
-        let req = source_arc(tier, "haniel arc; wait(300); haniel arc;");
+        let req = source_arc(
+            tier,
+            "haniel arc; wait(2); haniel arc; wait(298); haniel arc;",
+        );
         let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
         assert!(report.execution_completed);
-        assert_eq!(report.player_input_receipts.len(), 2);
+        let inputs: Vec<_> = report
+            .player_input_receipts
+            .iter()
+            .map(|receipt| (receipt.time_us, receipt.ability_id.as_deref()))
+            .collect();
+        assert_eq!(
+            inputs,
+            [
+                (0, Some(crate::weapons::rishi::ARC_ABILITY)),
+                (2_000_000, Some(crate::weapons::rishi::CANCEL_ABILITY)),
+                (300_000_000, Some(crate::weapons::rishi::ARC_ABILITY)),
+            ]
+        );
         assert!(report.hit_receipts.is_empty());
         assert_eq!(report.final_actor_states[0].spent_energy, 0);
         assert_eq!(report.final_actor_states[0].hp, req.actors[0].initial_hp);
@@ -523,6 +538,72 @@ fn rishi_explicit_source_arc_repeats_without_cost_at_exact_cooldown_for_all_tier
             }
         ));
     }
+}
+
+#[test]
+fn rishi_live_arc_ready_follows_the_next_press_and_its_cooldown() {
+    let source = "options iteration=1 duration=301 crit=fixed;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel add weapon=fork_rishi refine=1;
+        target hp=100000000 def=0 resist%=0; active haniel;
+        if .haniel.arc.ready { haniel arc; }
+        wait(1.999999);
+        if .haniel.arc.ready { haniel arc; }
+        wait(0.000001);
+        if .haniel.arc.ready { haniel arc; }
+        if .haniel.arc.ready { haniel arc; }
+        wait(298);
+        if .haniel.arc.ready { haniel arc; }";
+    let run = crate::simulation::PreparedSourceScenario::new(
+        source,
+        Default::default(),
+        &ExecutionLimits::default(),
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert!(run.report.execution_completed, "{:?}", run.diagnostic);
+    let inputs: Vec<_> = run
+        .report
+        .player_input_receipts
+        .iter()
+        .map(|receipt| (receipt.time_us, receipt.ability_id.as_deref()))
+        .collect();
+    assert_eq!(
+        inputs,
+        [
+            (0, Some(crate::weapons::rishi::ARC_ABILITY)),
+            (2_000_000, Some(crate::weapons::rishi::CANCEL_ABILITY)),
+            (300_000_000, Some(crate::weapons::rishi::ARC_ABILITY)),
+        ]
+    );
+}
+
+#[test]
+fn rishi_eclipse_dismissal_uses_press_gate_and_stops_defeat_grants() {
+    for (wait, expected_deadline) in [("1.999999", 2_000_000), ("40", 300_000_000)] {
+        let req = source_arc(1, &format!("haniel arc; wait({wait}); haniel arc;"));
+        let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
+        assert!(!report.execution_completed);
+        assert_eq!(report.player_input_receipts.len(), 1);
+        assert!(matches!(
+            report.rejected_action.unwrap().reason,
+            GameAdmissionReason::Cooldown { until_us } if until_us == expected_deadline
+        ));
+    }
+
+    let mut req = source_arc(1, "haniel arc; wait(2); haniel arc; wait(1); haniel burst;");
+    req.actors[0].initial_energy = 120;
+    req.targets[0].hp_current = 1;
+    let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
+    assert!(report.execution_completed);
+    assert_eq!(report.final_target_states[0].hp_current, 0);
+    assert!(
+        !report
+            .trace
+            .iter()
+            .any(|event| event.event_kind == "rishi_eclipse_energy")
+    );
 }
 
 #[test]
@@ -623,10 +704,11 @@ fn rishi_source_arc_defeat_energy_uses_native_refinements_and_charge_efficiency(
 #[test]
 fn rishi_explicit_arc_rejects_cooldown_deadline_overflow() {
     let mut req = source_arc(1, "haniel arc;");
-    req.relative_duration_us = u64::MAX - 300_000_000 + 1;
+    let press_us = u64::MAX - 300_000_000 + 1;
+    req.relative_duration_us = press_us + 1;
     req.absolute_limit_us = req.relative_duration_us;
     req.actions[0] = GameActionCommand::PlayerInput {
-        timestamp_us: req.absolute_limit_us,
+        timestamp_us: press_us,
         actor_index: 0,
         input: PlayerInput::Arc,
         critical_success: false,
@@ -643,12 +725,12 @@ fn rishi_explicit_arc_rejects_cooldown_deadline_overflow() {
 }
 
 #[test]
-fn rishi_second_arc_within_cooldown_does_not_refresh() {
+fn rishi_field_activation_within_cooldown_does_not_refresh() {
     let req = rishi_request(t1_proc());
     let mut state = GameSimulatorState::new(&req);
     let mut first = activate_arc(&req, &mut state, 1_000_000);
     drain_queue(&req, &mut state, &mut first);
-    // Second Arc at t=2_000_000, inside the 300s arc lockout.
+    // The creation ability has its own cooldown even while the field is active.
     let second = activate_arc(&req, &mut state, 2_000_000);
     assert_eq!(eclipse(&state).field_until_us, 41_000_000);
     assert_eq!(
@@ -1119,7 +1201,7 @@ fn rishi_arc_curves_projected() {
         );
         let scope = report["scope"].as_str().unwrap();
         assert!(
-            scope.contains("explicit Arc admission"),
+            scope.contains("Arc admission") && scope.contains("creates a 40s field"),
             "tier {tier}: scope names the field-creation trigger hypothesis"
         );
         let arc_scope = report["arc_scope"].as_str().unwrap();

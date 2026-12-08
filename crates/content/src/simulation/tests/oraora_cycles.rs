@@ -389,3 +389,68 @@ fn oraora_continuing_cycles_settle_stacks_cap_expiry_and_native_energy() {
         );
     }
 }
+
+#[test]
+fn oraora_stack_damage_uses_native_tags_before_the_source_category() {
+    for (actor, actions, effect, expected, admitted) in [
+        (
+            "nanally",
+            "nanally attack; wait_until(2); nanally plunge[airtime=800ms,height_bonus%=0];",
+            "GE_Player_Nanally_AirAttack1_Damage",
+            510,
+            1,
+        ),
+        (
+            "linko",
+            "linko attack; linko attack[hold=300ms];",
+            "GE_Player_Radio072_Branch_Damage",
+            1000,
+            2,
+        ),
+    ] {
+        let source = format!(
+            "options duration=12 stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=10;
+            {actor} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+            {actor} add weapon=fork_oulaquantao refine=1;
+            target hp=100000000 def=0 resist%=0;
+            active {actor};
+            {actions}"
+        );
+        let mut request = crate::dsl::compiler::compile_scenario(&source, Default::default())
+            .unwrap()
+            .request;
+        let stats = &mut request.actors[0].static_stats;
+        stats.atk = Ratio {
+            numerator: 1000,
+            denominator: 1,
+        };
+        stats.crit_rate = Ratio::zero();
+        stats.damage_bonus = Ratio::zero();
+        stats.elemental_bonus = Ratio::zero();
+        stats.elemental_bonuses.clear();
+
+        let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
+        assert_eq!(report["execution_completed"], true, "{report}");
+        let hit = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|hit| hit["damage_effect_id"] == effect)
+            .unwrap();
+        // After one normal, the .50 Melee-tagged plunge takes +2%. The
+        // 1.00 Skill-tagged branch receives the unmodified damage amount.
+        assert_eq!(
+            serde_json::from_value::<ExactFraction>(hit["non_crit_damage"].clone()).unwrap(),
+            ExactFraction::new(expected, 1).unwrap()
+        );
+        assert_eq!(
+            report["trace"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|entry| entry["event_kind"] == "oraora_basic_attack_stack")
+                .count(),
+            admitted
+        );
+    }
+}

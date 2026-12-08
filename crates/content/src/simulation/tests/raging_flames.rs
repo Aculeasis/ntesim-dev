@@ -82,7 +82,7 @@ fn append_synthetic_action(
     let effect = format!("raging-flames-synthetic-effect-{index}");
     append(request, time_us, &ability, &effect, 0);
     let hypothesis = "test.raging_flames_synthetic_skill_v1";
-    let description = "Synthetic single-packet Redirect Skill declarations isolate buff stack boundaries; native Nanally Skill and Ultimate packet trains are exercised in the paired actions.";
+    let description = "Synthetic single-packet actions isolate Raging Flames buff timing.";
     request
         .model_assumptions
         .insert(hypothesis.into(), description.into());
@@ -428,63 +428,94 @@ fn nanally_accepted_utility_removal_cannot_apply_a_raging_flames_skill_stack() {
 }
 
 #[test]
-fn ultimate_refresh_clears_redirect_skill_stacks_without_ending_the_new_window() {
+fn ultimate_inside_window_preserves_stacks_and_original_deadline() {
     let mut baseline = request(false);
     let mut equipped = request(true);
     for current in [&mut baseline, &mut equipped] {
-        append(
+        append_synthetic_action(current, 0, InputActionRole::Ultimate, "NATURE");
+        append_synthetic_action(current, 1_000_000, InputActionRole::RedirectSkill, "NATURE");
+        append_synthetic_action(current, 5_000_000, InputActionRole::Ultimate, "NATURE");
+        // The next input cancels each cinematic after one second. The first
+        // window's ten World seconds therefore end at twelve absolute seconds.
+        for time in [6_000_000, 12_000_000] {
+            append_synthetic_action_with_category(
+                current,
+                time,
+                InputActionRole::Normal,
+                "NATURE",
+                "E",
+            );
+        }
+        append_synthetic_action(current, 13_000_000, InputActionRole::Ultimate, "NATURE");
+        append_synthetic_action_with_category(
             current,
-            0,
-            "GA_Nanally_UltraSkill",
-            "GE_Player_Nanally_UltraSkill1_Damage",
-            100,
-        );
-        append(
-            current,
-            4_000_000,
-            "GA_Nanally_Skill",
-            "GE_Player_Nanally_Skill1_Damage",
-            0,
-        );
-        append_synthetic_action(
-            current,
-            5_500_000,
-            InputActionRole::RedirectSkill,
-            "LAKSHANA",
+            14_000_000,
+            InputActionRole::Normal,
+            "NATURE",
+            "E",
         );
         assert_research_action_identities(current);
-        append(
-            current,
-            18_584_608,
-            "GA_Nanally_UltraSkill",
-            "GE_Player_Nanally_UltraSkill1_Damage",
-            0,
-        );
-        append_synthetic_action(
-            current,
-            22_584_608,
-            InputActionRole::RedirectSkill,
-            "LAKSHANA",
-        );
     }
     let baseline = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
     let equipped = run_game_scenario(&equipped, &ExecutionLimits::default()).unwrap();
     assert_eq!(baseline["execution_completed"], true);
     assert_eq!(equipped["execution_completed"], true);
-    let base_hit = baseline["hit_receipts"]
+    let windows: Vec<_> = equipped["trace"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["command_index"] == 4)
+        .filter(|event| event["event_kind"] == "raging_flames_window")
+        .map(|event| event["time_us"].as_u64().unwrap())
+        .collect();
+    assert_eq!(windows, [0, 13_000_000]);
+    let base_hits = baseline["hit_receipts"].as_array().unwrap();
+    let equipped_hits = equipped["hit_receipts"].as_array().unwrap();
+    assert_eq!(base_hits.len(), 7);
+    assert_eq!(equipped_hits.len(), 7);
+    for (index, (numerator, denominator)) in [(3, (23, 20)), (4, (1, 1)), (6, (11, 10))] {
+        let expected = exact(&base_hits[index]["non_crit_damage"])
+            .mul(ExactFraction::new(numerator, denominator).unwrap())
+            .unwrap();
+        assert_eq!(exact(&equipped_hits[index]["non_crit_damage"]), expected);
+    }
+}
+
+#[test]
+fn raging_flames_applies_skill_bonuses_to_linko_charged_branch() {
+    let source = r#"
+options duration=15 crit=fixed;
+linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=100;
+linko add weapon=fork_wushoutieyu refine=1;
+target hp=100000000 def=0 resist%=0; active linko;
+linko burst; linko skill[sync="xiaozhen"]; linko attack[hold=300ms];"#;
+    let executed = PreparedSourceScenario::new(source, Default::default(), &Default::default())
+        .unwrap()
+        .run(42)
         .unwrap();
-    let equipped_hit = equipped["hit_receipts"]
+    assert!(
+        executed.report.execution_completed,
+        "{:?}",
+        executed.diagnostic
+    );
+    let mut control = executed.request;
+    control.actors[0].gear_procs.clear();
+    let control = run_game_scenario(&control, &ExecutionLimits::default()).unwrap();
+    assert_eq!(control["execution_completed"], true);
+    let effect = "GE_Player_Radio072_Branch_Damage";
+    let branch = executed
+        .report
+        .hit_receipts
+        .iter()
+        .find(|hit| hit.damage_effect_id == effect)
+        .unwrap();
+    let base = control["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["command_index"] == 4)
+        .find(|hit| hit["damage_effect_id"] == effect)
         .unwrap();
-    let expected = exact(&base_hit["non_crit_damage"])
-        .mul(ExactFraction::new(13, 10).unwrap())
+    let expected = exact(&base["non_crit_damage"])
+        .mul(ExactFraction::new(23, 20).unwrap())
         .unwrap();
-    assert_eq!(exact(&equipped_hit["non_crit_damage"]), expected);
+    assert_eq!(branch.non_crit_damage, expected);
 }

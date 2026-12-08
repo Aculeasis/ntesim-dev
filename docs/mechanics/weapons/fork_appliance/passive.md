@@ -1,76 +1,68 @@
-# Real Music — passive
+# Real Music
 
-- Native identity: `weapon:fork_appliance`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_BLUE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_TWO`.
+`weapon:fork_appliance` is a Blue, Group Two Arc in the frozen Global tables.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+Level 1 starts at 24 Base ATK and 8% ATK. The table shows each breakthrough
+at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 24.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 8.00% |
-| Lv 20 | 84.0 | Stage 1 | Max Lv 30 | +17.0 | AtkUp: 10.00% |
-| Lv 40 | 147.0 | Stage 2 | Max Lv 40 | +35.0 | AtkUp: 12.00% |
-| Lv 60 | 210.0 | Stage 3 | Max Lv 50 | +53.0 | AtkUp: 14.00% |
-| Lv 80 | 273.0 | Stage 4 | Max Lv 60 | +71.0 | AtkUp: 16.00% |
-| Lv 80 | 273.0 | Stage 5 | Max Lv 70 | +89.0 | AtkUp: 18.00% |
-| Lv 80 | 273.0 | Stage 6 | Max Lv 80 | +107.0 | AtkUp: 20.00% |
+| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | ATK bonus |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 20 | 84 | 0 | 84 | 8% |
+| 1 | 30 | 116 | 17 | 133 | 10% |
+| 2 | 40 | 147 | 35 | 182 | 12% |
+| 3 | 50 | 179 | 53 | 232 | 14% |
+| 4 | 60 | 210 | 71 | 281 | 16% |
+| 5 | 70 | 242 | 89 | 331 | 18% |
+| 6 | 80 | 273 | 107 | 380 | 20% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **380.0** (273.0 + 107.0); Secondary Stat = **AtkUp 20.00%**.
+`DT_ForkItemData` binds `upgrade_pack_Fork_rank3_1` and
+`Breakthrough_pack_fork_appliance`. `DT_ForkUpgradeData` and
+`DT_ForkBreakthroughData` select the level `AtkBase` and breakthrough
+`AtkBase`/`AtkUp` modifiers in `DT_ForkModifyData`. A wearer with 600 native
+Base ATK reaches 980 Base ATK and gains 20 percentage points of ATK at level 80.
 
 ## Refinement scaling
 
-**Passive Name**: Haunted Record
+Haunted Record increases the wearer's Redirect Skill DMG. Each refinement
+row in `DT_ForkUpgradeStarDataTable` selects its wearer-local
+`Buff_Fork_Appliance_<rank>_1` and the percent curve `CT_ForkBuff:buff_appliance_Up`.
 
-> Grants the wearer a <lv>{0}</> Redirect Skill DMG bonus.
+| Rank | Redirect Skill DMG bonus |
+|---|---:|
+| T1 | 12% |
+| T2 | 13% |
+| T3 | 14% |
+| T4 | 15% |
+| T5 | 16% |
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+## Native evidence and simulation
 
-| Rank | buff_appliance_Up |
-|---|---|
-| T1 | 12.00% |
-| T2 | 13.00% |
-| T3 | 14.00% |
-| T4 | 15.00% |
-| T5 | 16.00% |
+In the PC 1.4 client exports, all five carrier buffs inherit infinite duration
+and a per-source stack limit of one from `Buff_Fork_Base`. The serialized
+`buff_bogetedeliwu_CD` duration magnitude is inactive under that policy. The
+carriers each require source tag `State.Damage.Skill` for an additive
+`DamageUpGeneralBase` modifier. `Cau_Fork_Appliance_1` checks the owner's tier
+buff classes from highest to lowest and reads `buff_appliance_Up` at the
+chosen rank, defaulting to T1.
 
-## Activation and trigger mechanics
-
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
-
-## Complete implementation handoff
-
-`weapons.appliance_v1` grants the wearer the native category-E damage bonus.
-It uses packet classification rather than the input's display name, adds in
-the ordinary damage zone and has no stack, cooldown or field-entry reset.
-Existing Rust checks retain unknown/missing category, duplicate configuration
-and delayed off-field packet boundaries.
+`weapons.appliance_v1` applies the bonus at packet delivery, including delayed
+off-field hits. It uses native category E as a proxy for the Skill tag, with
+exceptions from the decoded packet assets and their parent classes. Iroi's
+Syringe Sheep Support packets carry `State.Damage.Skill.OneirSheep` and match
+the required parent tag. Syringe Sheep's A2 assist also carries this child
+tag. Iroi's tap Skill resource carrier, Gun and Trumpet A2 assists, and
+Lacrimosa's historical stolen-hit preview asset lack the Skill tag. Mint's
+category-Q Burst packets carry `State.Damage.UltraSkill` and receive zero
+bonus. [Unreal Gameplay Tag matching](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/GameplayTags/FGameplayTagContainer)
 
 The [shared Mint script](../../../../examples/real-music-redirect-cycles.nte)
-keeps legal A0 builds and funds two Bursts through forty continuing Normal
-inputs. Two native Skills deliver eight eligible packets across two dummies.
-At ATK1000, Skill1's .900 coefficient and an existing .25 general bonus give
-**1233/1242/1251/1260/1269** per hit at T1–T5. The 28 native Burst packets
-retain `1000*coefficient*1.25`, including their .588 claws and 3.735 slash;
-casting an Ultimate does not give it Redirect damage. Native source compile,
-WASM and actual Worker compare full reports, aggregation and replay at all
-five ranks. Mint's timing and remaining kit branches retain their owner limits.
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (380.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Real Music (Base ATK 380.0):
-    - Base ATK = 600 + 380.0 = 980.0.
-    - Secondary Stat `AtkUp` contributes +20.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+delivers two Skills for eight eligible hits across two dummies. At 1,000 ATK
+with a .900 coefficient and .25 existing general damage bonus, each Skill hit
+deals 1,233/1,242/1,251/1,260/1,269 damage at T1–T5. The 28 paid Burst hits
+use `1000 * coefficient * 1.25`. Rust checks the additive zone, wearer
+ownership, late delivery after switching, the Iroi packet exceptions and
+invalid classifications. Native, WASM and Worker parity coverage uses the
+Mint script at all five ranks. Global release availability and live-client
+effect application remain unverified.

@@ -1,92 +1,84 @@
-# Worldrain — passive
+# The Rain That Shook the World — Hypervortex
 
-- Native identity: `weapon:fork_Worldrain`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_ONE`.
+`weapon:fork_Worldrain` is an S-rank Solid Arc (Orange, Group One).
+`DT_ForkItemData/fork_worldrain` assigns Zero's two variants an exclusive
+weapon appearance. The combat passive is available to other Solid wearers.
+Global players reported obtaining the Arc from the Limited Press Arc Pack.
+[Global acquisition report](https://portaldopixel.com.br/obter-arc-rain-that-shook-the-world-esper-zero-nte/)
 
-## Base stats and scaling
+## Progression
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` join
+`upgrade_pack_Fork_rank52_1` and `Breakthrough_pack_fork_worldrain` to
+`DT_ForkModifyData`. Lv. 1 starts at 33 base ATK and 8.80% CRIT Rate. Each row
+shows the stage at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 33.0 | Stage 0 | Max Lv 20 | +0.0 | CritBase: 8.80% |
-| Lv 20 | 116.0 | Stage 1 | Max Lv 30 | +21.0 | CritBase: 11.00% |
-| Lv 40 | 203.0 | Stage 2 | Max Lv 40 | +43.0 | CritBase: 13.20% |
-| Lv 60 | 290.0 | Stage 3 | Max Lv 50 | +66.0 | CritBase: 15.40% |
-| Lv 80 | 377.0 | Stage 4 | Max Lv 60 | +89.0 | CritBase: 17.60% |
-| Lv 80 | 377.0 | Stage 5 | Max Lv 70 | +112.0 | CritBase: 19.80% |
-| Lv 80 | 377.0 | Stage 6 | Max Lv 80 | +135.0 | CritBase: 22.00% |
+| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | CRIT Rate (`CritBase`) |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 116 | 0 | 116 | 8.80% |
+| 1 | 30 | 160 | 21 | 181 | 11.00% |
+| 2 | 40 | 203 | 43 | 246 | 13.20% |
+| 3 | 50 | 247 | 66 | 313 | 15.40% |
+| 4 | 60 | 290 | 89 | 379 | 17.60% |
+| 5 | 70 | 334 | 112 | 446 | 19.80% |
+| 6 | 80 | 377 | 135 | 512 | 22.00% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **512.0** (377.0 + 135.0); Secondary Stat = **CritBase 22.00%**.
+The Arc adds both stats to the wearer. For example, 600 character base ATK
+becomes 1,112 with the maxed Arc.
 
-## Refinement scaling
+## Refinement
 
-**Passive Name**: Passive
+`DT_ForkUpgradeStarDataTable` binds Hypervortex to the three `CT_ForkBuff`
+curves below and assigns each tier its corresponding
+`Buff_Fork_Worldrain_Lv1` through `Lv5` listener. The October and December
+client tables give the same values. [English tooltip](https://nte-db.pages.dev/en/forks/fork_worldrain/)
 
-The consumed `upgradestar_pack_fork_Worldrain` description binds increased
-wearer Cosmos Redirect Skill/Ultimate damage and wearer Cycle Intensity after
-a Redirect Skill. Retriggering resets the CI duration. The earlier empty card
-table did not reflect this stored description.
+| Tier | Cosmos Skill and Ultimate damage (`buff_worldrain_CosmosUp`) | CI points (`buff_worldrain_Mag`) | Duration (`buff_worldrain_CD`) |
+|---|---:|---:|---:|
+| T1 | 30% | 36 | 15 s |
+| T2 | 33% | 45 | 15 s |
+| T3 | 36% | 54 | 15 s |
+| T4 | 39% | 63 | 15 s |
+| T5 | 42% | 72 | 15 s |
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+## Native effects and simulator behavior
 
-| Rank | Cosmos E/Q damage | Cycle Intensity points | CI duration |
-|---|---|---|---|
-| T1 | 30% | 36 | 15s |
-| T2 | 33% | 45 | 15s |
-| T3 | 36% | 54 | 15s |
-| T4 | 39% | 63 | 15s |
-| T5 | 42% | 72 | 15s |
+The PC 1.4.0 build 566459 rank assets add `DamageUpCosmosBase` under the source
+tags `State.Damage.Skill` and `State.Damage.UltraSkill`.
+`Cau_Fork_WorldRain` binds the refinement's Cosmos curve. The simulator uses
+the delivered Cosmos packet's native E or Q category for these tags, including
+off-field delivery by the wearer. Zero's extra Skill damage packets
+(`Skill_Kill_Damage_lv1/lv2` for both 046 and 051) are category E and inherit
+`GE_Female_DamageBase` without the Skill tag. They receive no bonus. The
+modifier adds in the ordinary damage bonus zone. A missing or unknown Cosmos
+packet category diagnoses when reached.
 
-The typed refinement definition and `buff_worldrain_CosmosUp`,
-`buff_worldrain_Mag`, `buff_worldrain_CD` curves supply these consumed values.
-CI is points, independently of the ordinary additive damage zone.
+Each listener adds `Buff_Fork_Worldrain_Effect` to the wearer on
+`BUFF_EVENT_SKILL_REALFINISH` and removes it when the listener ends. The child
+uses the 15-second curve, allows one stack per source and adds `MagBase` via
+`Cau_Fork_WorldRain_Effect`. The tooltip specifies a duration reset on
+reapplication. The exported child has no explicit refresh-policy override.
 
-## Activation and trigger mechanics
+`weapons.worldrain_v1` uses successful wearer Redirect Skill admission as a
+proxy for native real finish. Hotori's ability declares
+`Ability.Skill.LogicHandleRealFinish` without establishing the timestamp of
+the native emission. A cast interrupted before native finish can therefore
+already have granted CI in the simulator. The wearer receives one refreshing
+window in world time. Switching preserves it, and it expires before an
+equal-time CI read. Cycle Intensity feeds reaction calculations through their
+own stat readers.
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+## Verification
 
-## Complete implementation handoff
+The [continuing Hotori script](../../../../examples/worldrain-cycle-intensity.nte)
+grants CI at 11 s. The reactions at 13 s and 25 s capture it. Another Skill at
+26.65 s refreshes the window, so the reaction at 33 s still selects Hotori.
+Moving that reaction to the exact 41.65 s expiry selects outgoing Iroi in the
+zero-CI tie. Each reaction spends a distinct outgoing Cycle pool.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (512.0).
-  - Secondary stat `CritBase` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Worldrain (Base ATK 512.0):
-    - Base ATK = 600 + 512.0 = 1112.0.
-    - Secondary Stat `CritBase` contributes +22.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
-
-## Executable CI and continuing reactions
-
-The native projector now binds all three parameters and validates their unit
-hints. A successful wearer Redirect Skill admission starts or resets one
-wearer-only CI buff before equal-time consequences. It does not stack, follows
-world time through switches and expires before equal-time CI reads. Ultimate
-and Support admissions do not refresh it. The existing Cosmos E/Q bonus remains
-packet-classified and does not multiply reaction damage.
-
-The [shared script](../../../../examples/worldrain-cycle-intensity.nte) equips
-legal A0 Hotori and authors three outgoing100-Cycle pools. Skill at0s grants CI;
-Blossom switches at2/12s capture it. Skill at12.25s resets expiry to27.25s.
-The third switch at20s therefore still selects off-field Hotori as the CI owner,
-after the original15s window would have ended. A companion scenario places that
-switch exactly at27.25s: CI is gone, the zero-CI tie selects outgoing Iroi.
-There are no resource resets; each reaction pays a different outgoing pool.
-
-All five refinements compare real Blossom packets to an otherwise identical
-zero-CI control. Independent factors are `1 + CI/600`, namely53/50,43/40,109/100,
-221/200 and28/25. Earlier captured packets retain their factor after buff
-expiry; a reaction admitted at the exact deadline receives none. Invalid ratios,
-zero duration and deadline overflow diagnose before execution. Native/WASM/actual
-Worker check complete reports, aggregation and replay for both scripts. Native
-cadence and Hotori's other owner branches retain their existing model limits.
+Rust tests compare all five tiers to zero-CI controls using the independent
+Blossom factor `1 + CI / 600`. They check exact expiry, retained factors on
+previously admitted packets, damage bonus category and element exclusions,
+off-field delivery and replay. Zero's damage check covers the tagged Skill hit
+and the untagged awakening follow-up. Native, WASM and Worker parity include
+both continuing rotations.

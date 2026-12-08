@@ -6,73 +6,68 @@
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkItemData`, `DT_ForkUpgradeData` and `DT_ForkBreakthroughData` select
+the `Fork_rank4_1_lv*` and `fork_BitterCake_rank4_stage*` modifiers in
+`DT_ForkModifyData`. The level and selected breakthrough each add `AtkBase`
+to character base ATK. The breakthrough adds `HPMaxUp` to the HP-percent
+zone. Level 1 at stage 0 grants 31 ATK and 10% HP.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 31.0 | Stage 0 | Max Lv 20 | +0.0 | HPMaxUp: 10.00% |
-| Lv 20 | 108.0 | Stage 1 | Max Lv 30 | +21.0 | HPMaxUp: 12.50% |
-| Lv 40 | 189.0 | Stage 2 | Max Lv 40 | +41.0 | HPMaxUp: 15.00% |
-| Lv 60 | 270.0 | Stage 3 | Max Lv 50 | +62.0 | HPMaxUp: 17.50% |
-| Lv 80 | 351.0 | Stage 4 | Max Lv 60 | +82.0 | HPMaxUp: 20.00% |
-| Lv 80 | 351.0 | Stage 5 | Max Lv 70 | +103.0 | HPMaxUp: 22.50% |
-| Lv 80 | 351.0 | Stage 6 | Max Lv 80 | +124.0 | HPMaxUp: 25.00% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **475.0** (351.0 + 124.0); Secondary Stat = **HPMaxUp 25.00%**.
+| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | HPMaxUp |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 108 | 0 | 108 | 10% |
+| 1 | 30 | 149 | 21 | 170 | 12.5% |
+| 2 | 40 | 189 | 41 | 230 | 15% |
+| 3 | 50 | 230 | 62 | 292 | 17.5% |
+| 4 | 60 | 270 | 82 | 352 | 20% |
+| 5 | 70 | 311 | 103 | 414 | 22.5% |
+| 6 | 80 | 351 | 124 | 475 | 25% |
 
 ## Refinement scaling
 
-**Passive Name**: "Bittercake"
+**Bittercake**
 
 > Increases wearer's DEF by <lv>{0}</> for <lv>{1}</>s when taking damage. Triggers at most once every <lv>{2}</>s.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+`DT_ForkUpgradeStarDataTable` binds these parameters to the `CT_ForkBuff` curves.
 
-| Rank | buff_BitterCake_DefUp | buff_BitterCake_CD | buff_BitterCake_CD2 |
-|---|---|---|---|
-| T1 | 26.00% | 10.00 | 20.00 |
-| T2 | 31.00% | 10.00 | 20.00 |
-| T3 | 36.00% | 10.00 | 20.00 |
-| T4 | 41.00% | 10.00 | 20.00 |
-| T5 | 46.00% | 10.00 | 20.00 |
+| Rank | `buff_BitterCake_DefUp` | `buff_BitterCake_CD` (s) | `buff_BitterCake_CD2` (s) |
+|---|---:|---:|---:|
+| T1 | 26% | 10 | 20 |
+| T2 | 31% | 10 | 20 |
+| T3 | 36% | 10 | 20 |
+| T4 | 41% | 10 | 20 |
+| T5 | 46% | 10 | 20 |
 
 ## Activation and trigger mechanics
 
-`weapons.bittercake_damage_event_v1` consumes actual positive wearer HP loss
-after shared shield/effect absorption. It grants wearer-only DEF for10s with
-an independent20s ICD. Zero damage, fully absorbed damage and another actor's
-HP loss do not qualify. Switching preserves both clocks. DEF adds the
-refinement percentage of base DEF once, alongside authored percentages and
-flat DEF; it does not multiply already compiled DEF. Incoming amounts are
-explicit delivered-damage assumptions, so this buff does not retroactively
-mitigate the triggering amount.
+In the `PC_140` exports, `Buff_Fork_BitterCake_1_1` through
+`Buff_Fork_BitterCake_5_1` apply wearer effects on
+`BUFF_EVENT_BESKILL_HIT_BEFORE_CALC`. `Con_Fork_BitterCake_1` checks for the
+absence of cooldown effect `Buff_Fork_BitterCake_1_2`. That effect lasts 20 s.
+`Buff_Fork_BitterCake_1_3` adds `DefUp` for 10 s, with `Cau_Fork_BitterCake`
+selecting the curve value using the wearer's tier effect. Both timed effects
+have a one-stack cap and never refresh through stacking. The tier effect
+removes the DEF effect on `BUFF_EVENT_FINISH`. The asset data leaves native
+shielded-hit eligibility, defeat handling, the timing of the DEF sample for
+the triggering hit, and the circumstances of `BUFF_EVENT_FINISH` unresolved.
 
-The [continuing source](../../../../examples/bittercake-defense-cycles.nte)
-uses legal A0 Adler/Iroi builds and three native Skills, with no state resets.
-Rust independently fixes base DEF1000 plus flat240. At T1..T5, active-window
-DEF is1500/1550/1600/1650/1700; native level-one Skill damage is
-1050/1085/1120/1155/1190, while Blessing snapshots
-`1000 + .8*DEF` =2200/2240/2280/2320/2360. After expiry the same inputs give
-DEF1240, damage868 and shield1992. Actual absorption checks those capacities;
-HP losses at0 and20s grant exactly two windows, the19s loss remains inside
-the original ICD, and absorbed hits do not refresh it. Adler remains active
-through the tested absorptions; subsequent field exit transfers any surviving
-party shield instead of leaving recipient-bound protection on Adler. Off-field native
-ticks, wearer HP and incoming callbacks continue through the swaps.
-Native/WASM/actual Worker compare all five refinements, full reports,
-aggregation and replay. Existing Rust cases retain exact expiry, failed
-inputs, source units, recipient/death and declared-damage limits. The trigger
-and clock interpretation is a checked product model, not recovered native
-execution.
+The simulator's `weapons.bittercake_damage_event_v1` opens the wearer-only
+window after positive HP loss settles, including on an off-field wearer or
+a fatal hit. Activation starts the 20 s cooldown. Switching preserves both
+deadlines, and the 10 s DEF window expires before equal-time events. The passive
+adds its percentage of base DEF alongside other DEF percentages and flat DEF. The
+[incoming damage harness](../../shared/incoming-damage-harness.md) settles the
+triggering event before this grant. A later event explicitly configured for
+incoming DEF mitigation can sample the live bonus.
 
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (475.0).
-  - Secondary stat `HPMaxUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 The Good, The Bad, The Bitter (Base ATK 475.0):
-    - Base ATK = 600 + 475.0 = 1075.0.
-    - Secondary Stat `HPMaxUp` contributes +25.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+The [continuing Adler/Iroi script](../../../../examples/bittercake-defense-cycles.nte)
+casts three native Skills between swaps without resetting state. Its
+[Rust oracle](../../../../crates/content/src/simulation/tests/bittercake_cycles.rs)
+uses 1,000 base DEF, 240 flat DEF and 200 DEF from Righteous Heart. Through
+T1–T5 the active-window DEF is 1,700/1,750/1,800/1,850/1,900, the level-one
+Skill deals 1,190/1,225/1,260/1,295/1,330, and Blessing absorbs
+2,360/2,400/2,440/2,480/2,520. With the Arc window expired, those values are
+1,440 DEF, 1,008 damage and 2,152 shield. Losses at 0 s and 20 s open the
+windows, the 19 s loss is on cooldown, and a fully absorbed hit at 45 s
+leaves the ready proc unused. Focused cases cover exact expiry and cooldown,
+equal-time event ordering, off-field and fatal loss, and source units.

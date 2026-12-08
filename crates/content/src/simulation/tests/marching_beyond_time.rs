@@ -112,6 +112,8 @@ fn append_action(
     metadata.ability_id = ability;
     metadata.damage_effect_id = packet;
     metadata.input_action_role = Some(role);
+    metadata.damage_source_category = (role == InputActionRole::Ultimate)
+        .then(|| "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q".into());
     metadata.action_gameplay_tags = Some(vec![
         match role {
             InputActionRole::RedirectSkill => "Ability.Skill",
@@ -230,7 +232,7 @@ fn marching_beyond_time_stack_counts_have_independent_exact_crit_oracles() {
             assert_eq!(buff["source"], "weapon:fork_Time");
             assert_eq!(buff["duration"]["expires_at_us"], 70_000_110);
             assert_eq!(
-                buff["stat_modifiers"]["def_ignore"],
+                buff["stat_modifiers"]["ultimate_def_ignore"],
                 serde_json::json!("3/25")
             );
         }
@@ -242,7 +244,7 @@ fn marching_beyond_time_stack_counts_have_independent_exact_crit_oracles() {
 }
 
 #[test]
-fn marching_beyond_time_ultimate_bonus_stays_with_its_delayed_command_train() {
+fn marching_beyond_time_ultimate_bonus_applies_to_delayed_and_later_packets_in_the_window() {
     let mut req = fixture();
     append_action(&mut req, 0, 0, InputActionRole::RedirectSkill, 0);
     switch(&mut req, 10, 1);
@@ -257,7 +259,7 @@ fn marching_beyond_time_ultimate_bonus_stays_with_its_delayed_command_train() {
     let delayed = hits.iter().find(|hit| hit["command_index"] == 6).unwrap();
     let later = hits.iter().find(|hit| hit["command_index"] == 7).unwrap();
     assert_eq!(delayed["rounded_damage"], 2297);
-    assert_eq!(later["rounded_damage"], 1740);
+    assert_eq!(later["rounded_damage"], 2297);
 }
 
 #[test]
@@ -470,7 +472,7 @@ fn marching_beyond_time_wearers_observe_team_actions_independently_while_off_fie
 }
 
 #[test]
-fn marching_beyond_time_def_ignore_is_wearer_only_and_expires_at_the_exact_boundary() {
+fn marching_beyond_time_def_ignore_applies_to_wearer_ultimate_packets_until_exact_expiry() {
     let mut req = fixture();
     req.relative_duration_us = 80_000_000;
     req.targets[0].defense = 300;
@@ -481,17 +483,28 @@ fn marching_beyond_time_def_ignore_is_wearer_only_and_expires_at_the_exact_bound
     }
     switch(&mut req, 100, 0);
     append_action(&mut req, 0, 110, InputActionRole::Ultimate, 0);
-    append_action(&mut req, 0, 2_000_000, InputActionRole::Normal, 0);
-    switch(&mut req, 2_000_010, 1);
-    append_action(&mut req, 1, 2_000_020, InputActionRole::Normal, 0);
-    switch(&mut req, 2_000_030, 0);
-    append_action(&mut req, 0, 2_000_040, InputActionRole::Normal, 0);
-    append_action(&mut req, 0, 72_000_000, InputActionRole::Normal, 0);
+    let resume_us = 110 + crate::characters::cinematics::FALLBACK_ACTION_RECOVERY_US;
+    append_action(&mut req, 0, resume_us, InputActionRole::Normal, 0);
+    switch(&mut req, resume_us + 10, 1);
+    // Test tagged packet delivery without introducing another Ultimate cinematic.
+    let ultimate_packet = |req: &mut GameScenarioRequest, actor, time| {
+        let index = req.actions.len();
+        append_action(req, actor, time, InputActionRole::Normal, 0);
+        req.action_metadata
+            .get_mut(&index)
+            .unwrap()
+            .damage_source_category =
+            Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q".into());
+    };
+    ultimate_packet(&mut req, 1, resume_us + 20);
+    switch(&mut req, resume_us + 30, 0);
+    ultimate_packet(&mut req, 0, resume_us + 70_000_000 - 1);
+    ultimate_packet(&mut req, 0, resume_us + 70_000_000);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
         hits.iter().find(|hit| hit["command_index"] == 7).unwrap()["rounded_damage"],
-        1398
+        1362
     );
     assert_eq!(
         hits.iter().find(|hit| hit["command_index"] == 9).unwrap()["rounded_damage"],
@@ -499,7 +512,7 @@ fn marching_beyond_time_def_ignore_is_wearer_only_and_expires_at_the_exact_bound
     );
     assert_eq!(
         hits.iter().find(|hit| hit["command_index"] == 11).unwrap()["rounded_damage"],
-        1398
+        1846
     );
     assert_eq!(
         hits.iter().find(|hit| hit["command_index"] == 12).unwrap()["rounded_damage"],

@@ -5,6 +5,8 @@ use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+const EFFECT_DURATION_CURVE: &str = "buff_Crowbar_CD";
+
 pub(crate) fn project(
     tables: &BTreeMap<String, Value>,
     schema_version: u32,
@@ -17,8 +19,13 @@ pub(crate) fn project(
         .as_array()
         .ok_or("Call of the Twisted City parameters missing")?;
     let healing = parameter(parameters, "buff_Castle_HealUp", true)?;
+    parameter(parameters, "buff_Castle_CD", false)?;
+    // The effect asset binds Crowbar's curve while the tooltip binds Castle's.
+    let (_, duration_curve) = ntesim_data::weapon_curves::lookup(tables, EFFECT_DURATION_CURVE)?;
+    let selected_duration =
+        ntesim_data::native::curve_selection_receipt(duration_curve, actor.weapon_tier)?;
     let duration_us = weapon_seconds_to_us(
-        parameter(parameters, "buff_Castle_CD", false)?,
+        receipt(&selected_duration["value"])?,
         "Call of the Twisted City duration",
     )?;
     let proc = GearProcConfig::CastleHealingBonus {
@@ -32,6 +39,10 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
+            "effect_duration": {
+                "curve": EFFECT_DURATION_CURVE,
+                "selected": selected_duration,
+            },
             "scope": crate::weapons::castle::HYPOTHESIS_ID.description(),
         }),
     )

@@ -126,34 +126,6 @@ pub(crate) fn is_katana_packet(damage_effect_id: &str) -> bool {
     damage_effect_id.starts_with("GE_Player_Jin_UltraSkillMelee")
 }
 
-/// Marching Beyond Time's consumed Wastetime raises critic damage for the whole
-/// initial Burst command family. The weapon applies it to the root Ultimate
-/// packets; the Katana follow-ups reuse that consumed value until mode end.
-pub(crate) fn family_crit_damage(
-    ctx: &crate::runtime_api::DamageContext<'_>,
-) -> Result<Option<crate::simulation::ExactFraction>, String> {
-    if !is_katana_packet(ctx.damage_effect_id) {
-        return Ok(None);
-    }
-    let crate::characters::RuntimeState::Hotori(state) = &ctx.actor.character else {
-        return Ok(None);
-    };
-    let timepiece = &state.timepiece;
-    let Some(mode) = timepiece.mode.as_ref() else {
-        return Ok(None);
-    };
-    if !timepiece.mode_active(ctx.time_us) {
-        return Ok(None);
-    }
-    Ok(ctx
-        .actor
-        .equipment
-        .marching_beyond_time
-        .ultimate_crit_damage
-        .get(&mode.root_command_index)
-        .copied())
-}
-
 fn finisher_packet(breakthrough: u8) -> &'static str {
     if breakthrough >= 4 {
         FINISHER_B4

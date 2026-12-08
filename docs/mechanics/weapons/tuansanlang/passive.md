@@ -1,83 +1,75 @@
-# Danzaburou — passive
+# The Great Thief — Danzaburou
 
-- Native identity: `weapon:fork_tuansanlang`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_PURPLE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FIVE`.
+`weapon:fork_tuansanlang` is a purple Group Five Arc with no character exclusivity.
 
-## Base stats and scaling
+## Progression
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+The Global PC 1.4.0/566459 `DT_ForkItemData` row binds
+`upgrade_pack_Fork_rank4_1` and `Breakthrough_pack_fork_tuansanlang`.
+`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` select the level and stage
+modifier rows in `DT_ForkModifyData`. At level 1 the Arc gives 31 base ATK and
+48 Break Intensity points (`UnbalIntensityBase`).
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
+| Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | Break Intensity points |
 |---|---|---|---|---|---|
-| Lv 1 | 31.0 | Stage 0 | Max Lv 20 | +0.0 | UnbalIntensityBase: 48.0 |
-| Lv 20 | 108.0 | Stage 1 | Max Lv 30 | +21.0 | UnbalIntensityBase: 60.0 |
-| Lv 40 | 189.0 | Stage 2 | Max Lv 40 | +41.0 | UnbalIntensityBase: 72.0 |
-| Lv 60 | 270.0 | Stage 3 | Max Lv 50 | +62.0 | UnbalIntensityBase: 84.0 |
-| Lv 80 | 351.0 | Stage 4 | Max Lv 60 | +82.0 | UnbalIntensityBase: 96.0 |
-| Lv 80 | 351.0 | Stage 5 | Max Lv 70 | +103.0 | UnbalIntensityBase: 108.0 |
-| Lv 80 | 351.0 | Stage 6 | Max Lv 80 | +124.0 | UnbalIntensityBase: 120.0 |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **475.0** (351.0 + 124.0); Secondary Stat = **UnbalIntensityBase 120 points**.
+| 0 | 20 | 108 | 0 | 108 | 48 |
+| 1 | 30 | 149 | 21 | 170 | 60 |
+| 2 | 40 | 189 | 41 | 230 | 72 |
+| 3 | 50 | 230 | 62 | 292 | 84 |
+| 4 | 60 | 270 | 82 | 352 | 96 |
+| 5 | 70 | 311 | 103 | 414 | 108 |
+| 6 | 80 | 351 | 124 | 475 | 120 |
 
 ## Refinement scaling
 
-**Passive Name**: Danzaburou
-
 > Increases Break Intensity by <lv>{0}</> for all characters of the same Esper Type as the wearer (including the wearer) when the team has <lv>3</> or more such characters. This effect does not stack.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+`DT_ForkUpgradeStarDataTable` binds `Buff_Fork_Tuansanlang2_Lv1` through `Lv5`
+and the point-valued `CT_ForkBuff` curve `buff_tuansanlang_Unbal`.
 
-| Rank | buff_tuansanlang_Unbal |
+| Rank | Break Intensity points |
 |---|---|
-| T1 | 70.00 |
-| T2 | 84.00 |
-| T3 | 98.00 |
-| T4 | 112.00 |
-| T5 | 126.00 |
+| T1 | 70 |
+| T2 | 84 |
+| T3 | 98 |
+| T4 | 112 |
+| T5 | 126 |
 
-## Activation and trigger mechanics
+## Passive behavior
 
-`weapons.tuansanlang_v1` supplies 70/84/98/112/126 Break Intensity
-points to matching-element recipients when at least three deployed roster
-slots share the carrier's element. The carrier counts toward that threshold.
-Only living carriers supply an aura; switching does not disable it. Multiple
-eligible carriers use the strongest bonus once, never their sum. A defeated
-matching peer remains a deployed roster slot but cannot supply an aura or
-contribute a new Break packet. These eligibility choices are explicit product
-hypotheses, not recovered native execution.
+The exports in `client-2026-10-16/bundle-v1/exports.zip` show that the shared
+`Buff_Fork_Tuansanlang2_Effect` adds to `UnbalIntensityBase` and has a one-stack
+limit per target. Its calculator, `Cau_Fork_Tuansanlang2`, checks active rank
+markers from Lv5 down to Lv1 on the supplied actor's ability system and reads
+the corresponding curve value. Each rank marker removes the shared effect
+on finish. The exports leave the server-side team grant, refresh and death
+behavior unresolved. The markers and shared effect reference the
+`buff_haokewu_CD2` duration magnitude with no serialized duration policy.
+
+`weapons.tuansanlang_v1` counts deployed roster slots of the carrier's native
+Esper Type, including the carrier and defeated peers. At three matching slots,
+the strongest living carrier of that type grants its rank's points once to
+each living matching member, including off field. The shared [Break model](../../shared/content-break-model.md#live-break-hp-contributions)
+captures that bonus for each new generation in `1 + total BI/300 + Break bonus`.
+The roster count, living-carrier rule and capture timing are simulator choices.
+
+## Continuing scenario
 
 The [continuing script](../../../../examples/danzaburou-break-cycles.nte)
 uses legal A0 Fadia/Danzaburou, Haniel, Aurelia and Mint builds. Three native
 Haniel Normal hits cause three real Break generations/recoveries against an
-authored capacity1/10 dummy. The off-field carrier buffs the three Psyche
+authored capacity-1/10 dummy. The off-field carrier buffs the three Psyche
 characters; Mint receives no aura. Companion cases replace Aurelia with Zero
 to miss the roster gate. A legal Adler/Danzaburou, Sakiri, Baicang and Mint
-party supplies the actual carrier-death counterexample at5s, removing the aura
+party supplies the carrier-death counterexample at 5s, removing the aura
 from the next two generations. Fadia's full native incoming model preserves
 her last HP while allies live, so that test does not disable her protection to
 manufacture a death. All cases use live source scheduling. No resources or
 clocks reset between generations.
 
-Independent Rust checks retain the weapon's **120 BI-point** secondary stat
-separately from its aura. Level80 Break uses `3603*(.1/3)*(1+BI/300)`:
-Haniel/Aurelia at T1 receive **44437/300**, at T5 **170.542**, versus
-**120.1** without the aura. Fadia includes secondary120 once, giving
-**58849/300** at T1 and **218.582** at T5. Each intermediate refinement is
-checked exactly. Existing owner checks retain strongest-duplicate selection,
-strict acceptance, source binding and post-capture source death. Native
-compilation/WASM/actual Worker compare all ranks and eligibility cases through
-complete reports, aggregation and replay. Target gauge/HP rules remain owned
-by the explicit [Break model](../../shared/content-break-model.md#live-break-hp-contributions).
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (475.0).
-  - Secondary stat `UnbalIntensityBase` adds 120 Break Intensity points at max progression.
-  - The eligible aura adds BI points to `1 + BI/300 + Break_bonus`; it adds no ordinary ATK or damage bonus.
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Danzaburou (Base ATK 475.0):
-    - Base ATK = 600 + 475.0 = 1075.0.
-    - Secondary Stat `UnbalIntensityBase` contributes +120 BI points to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+Independent Rust checks use `3603 × (0.1/3) × (1 + BI/300)` for all five
+refinements. Haniel and Aurelia each contribute 44437/300 HP damage at T1 and
+170.542 at T5, versus 120.1 without the aura. Fadia includes her 120-point
+secondary stat once, giving 58849/300 at T1 and 218.582 at T5. Other Rust checks
+cover strongest-duplicate selection and post-capture source death. The native,
+WASM and Worker parity fixture includes each rank and roster/defeat variant.

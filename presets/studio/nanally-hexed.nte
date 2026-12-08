@@ -49,6 +49,7 @@ while 1 {
   }
   if .nanally.burst.ready { nanally burst; }
   if .nanally.skill.ready { nanally skill; }
+  if .nanally.arc.ready { nanally arc; }
   if .nanally.underboss.active { nanally attack[hold=3s]; }
   nanally attack;
 }

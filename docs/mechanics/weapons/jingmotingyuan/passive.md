@@ -1,24 +1,24 @@
-# Silent Garden — passive
+# Camellia Society — Silent Garden
 
-- Native identity: `weapon:fork_jingmotingyuan`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FIVE`.
+`weapon:fork_jingmotingyuan` is the orange Group Five Arc Camellia Society.
+Silent Garden is its passive and active Arc.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+The item row joins `upgrade_pack_Fork_rank5_5` and
+`Breakthrough_pack_fork_jingmotingyuan` through `DT_ForkUpgradeData` and
+`DT_ForkBreakthroughData` to `DT_ForkModifyData`. The weapon starts at 43
+base ATK and 4.80% CRIT Rate at level 1.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 43.0 | Stage 0 | Max Lv 20 | +0.0 | CritBase: 4.80% |
-| Lv 20 | 148.0 | Stage 1 | Max Lv 30 | +30.0 | CritBase: 6.00% |
-| Lv 40 | 259.0 | Stage 2 | Max Lv 40 | +61.0 | CritBase: 7.20% |
-| Lv 60 | 370.0 | Stage 3 | Max Lv 50 | +92.0 | CritBase: 8.40% |
-| Lv 80 | 481.0 | Stage 4 | Max Lv 60 | +123.0 | CritBase: 9.60% |
-| Lv 80 | 481.0 | Stage 5 | Max Lv 70 | +154.0 | CritBase: 10.80% |
-| Lv 80 | 481.0 | Stage 6 | Max Lv 80 | +185.0 | CritBase: 12.00% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **666.0** (481.0 + 185.0); Secondary Stat = **CritBase 12.00%**.
+| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | CRIT Rate (`CritBase`) |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 148 | 0 | 148 | 4.80% |
+| 1 | 30 | 204 | 30 | 234 | 6.00% |
+| 2 | 40 | 259 | 61 | 320 | 7.20% |
+| 3 | 50 | 315 | 92 | 407 | 8.40% |
+| 4 | 60 | 370 | 123 | 493 | 9.60% |
+| 5 | 70 | 426 | 154 | 580 | 10.80% |
+| 6 | 80 | 481 | 185 | 666 | 12.00% |
 
 ## Refinement scaling
 
@@ -26,38 +26,70 @@ Base weapon ATK follows the upgrade progression curve and breakthrough stages:
 
 > Increases CRIT DMG by <lv>{1}</> for <lv>{0}</>s when the wearer's HP is reduced without taking damage, up to <lv>4</> stacks. Unlocks Arc: Silent Garden. Consumes <lv>{2}</> of current HP and randomly performs one of the following attacks (CD <lv>{3}</>s) in Arc: Silent Garden: Harsh Rebuke: Rains merciless rebukes like leaves in a storm, dealing <lv>5</> instances of Incantation DMG of <lv>{4}</> ATK. Incessant Nagging: Pierces targets with sharp, cutting words like thorns, dealing <lv>6</> instances of Incantation DMG of <lv>{5}</> ATK ; the final instance deals double damage.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+The refinement rows in `DT_ForkUpgradeStarDataTable` bind the values in
+`CT_ForkBuff` for T1 through T5.
 
-| Rank | buff_tingyuan_CD | buff_tingyuan_CritDamageUp | buff_tingyuan_HPreduce | buff_tingyuan_CD2 | GE_Fork_serenity_Skill1_Damage1 | GE_Fork_serenity_Skill2_Damage |
-|---|---|---|---|---|---|---|
-| T1 | 5.00 | 12.00% | 5.00% | 25.00 | 24.00% | 18.00% |
-| T2 | 5.00 | 14.00% | 5.00% | 25.00 | 28.00% | 21.00% |
-| T3 | 5.00 | 16.00% | 5.00% | 25.00 | 32.00% | 24.00% |
-| T4 | 5.00 | 18.00% | 5.00% | 25.00 | 36.00% | 27.00% |
-| T5 | 5.00 | 20.00% | 5.00% | 25.00 | 40.00% | 30.00% |
+| Rank | Stack duration | CRIT DMG per stack | Current HP cost | Arc cooldown | Harsh packet | Nagging packet | Nagging final packet |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| T1 | 5 s | 12% | 5% | 25 s | 24% ATK | 18% ATK | 36% ATK |
+| T2 | 5 s | 14% | 5% | 25 s | 28% ATK | 21% ATK | 42% ATK |
+| T3 | 5 s | 16% | 5% | 25 s | 32% ATK | 24% ATK | 48% ATK |
+| T4 | 5 s | 18% | 5% | 25 s | 36% ATK | 27% ATK | 54% ATK |
+| T5 | 5 s | 20% | 5% | 25 s | 40% ATK | 30% ATK | 60% ATK |
+
+The six ordered tooltip bindings are `buff_tingyuan_CD`,
+`buff_tingyuan_CritDamageUp`, `buff_tingyuan_HPreduce`, `buff_tingyuan_CD2`,
+`GE_Fork_serenity_Skill1_Damage1` and `GE_Fork_serenity_Skill2_Damage`.
+`Cau_Fork_serenity_Skill2_Damage2` reads the separate final-hit curve
+`GE_Fork_serenity_Skill2_Damage2`. Every value is exactly twice the regular
+Nagging curve, which the simulator uses to derive the final coefficient.
 
 ## Activation and trigger mechanics
 
-- **Source:** the refinement tooltip above requires HP reduction without taking damage. Positive settled HP consumption grants one stack to the payer, including off-field wearers. Incoming damage, shield absorption, zero consumption and an action tag alone do not grant stacks. The former `ntesim.trigger.hp_cost` tag shortcut has been removed.
+- The passive tooltip requires HP loss without taking damage. In
+  the PC 1.4.0 build 566459 export, `Buff_Fork_serenity_1_2` aggregates by source
+  with a four-stack cap, reads `buff_tingyuan_CD`, and adds to `CritDamageBase`
+  through `Cau_Fork_serenity1_2`. The simulator grants one stack to the payer
+  on positive settled HP consumption, including off-field wearers. Incoming
+  damage, shield absorption, zero consumption and an action tag alone grant none.
 - **Modeled policy:** `weapons.jingmotingyuan_v1` uses one wearer-only additive CRIT DMG buff, capped at four stacks. Every positive consumption refreshes the shared five-second duration, including at cap. Expiry is half-open; a cost at expiry starts one fresh stack. Switching preserves the wearer buff and never transfers it to the active teammate. Native independent-versus-shared stack expiry remains unverified.
 - **Executable input:** explicit research `hp_cost_events` settle real integer HP consumption and produce typed `hp_cost_receipts`; see the [runner contract](../../../../openspec/specs/combat-execution/reference.md#explicit-hp-consumption). They require `combat.hp_cost_fixture_v1`, bypass shields and incoming-damage callbacks, and preserve at least one HP. Dead actors pay zero. These are declared scenario costs, not recovered native ability costs or automatic Arc dispatch.
 - **Arc input:** `baicang arc;` (or another compatible equipped wearer) admits Arc through the shared engine. It requires the living active wearer outside recovery, consumes 5% of current HP once and starts the source-bound 25-second cooldown. Failed admission consumes neither HP nor RNG. Exact HP costs round to nearest integer, with halves upward, and preserve at least one HP under the explicit bounded model. Positive payment grants the CRIT DMG stack before the Arc packets; shields and incoming-damage callbacks remain separate.
-- **Attack choice:** one independent seeded stream per wearer chooses equally between Harsh Rebuke (five packets) and Incessant Nagging (six packets, final coefficient doubled). All five refinements use the committed curves above. One choice/cost covers all eligible dummies; damage and crit settle separately for every packet/target. These are weapon packets, so they do not advance character chains or generate ordinary character-hit energy. Switching preserves the wearer cooldown, random stream and pending packets. Owner defeat before same-time hit delivery cancels those packets, retaining the paid cost, draw and cooldown.
-- **Timing and recipient hypothesis:** `weapons.jingmotingyuan_v1` resolves the ordered packet group atomically at activation, with no added recovery. The tooltip supplies a cooldown and multiplicity but no checked packet intervals or cast lock; this bounded instantaneous model introduces no invented measured timestamps. It preserves coefficient totals, per-packet quantization, cost-before-hit ordering and the real 25-second repeat interval, but cannot establish native animation/cancel windows or interactions between individual Arc strikes. With no evidenced recipient cap, all in-range stationary dummies receive the train under the product target contract. Equal attack probabilities, cost rounding/nonlethality, native intervals/recovery and native target selection remain unverified. This adapter does not establish complete weapon readiness.
+- All five `Buff_Fork_serenity_EquipSkill*` assets grant
+  `GA_ForkTrigger_Serenity_Skill1` and `GA_ForkTrigger_Serenity_Skill2` on
+  InputID 18. Both abilities return weight 1 from `K2_GetAbilityWeight` and
+  reference `buff_tingyuan_CD2` and `GE_ShareCoolDown_serenity`. Their owner
+  effect `Buff_Fork_serenity_1_1` uses `Cau_Fork_serenity1_1_new` to read
+  `buff_tingyuan_HPreduce` and current HP, and carries the native IgnoreShield
+  tag. The simulator makes one equal-weight seeded draw per activation and
+  wearer. The Incantation trains total 1.20/1.26 ATK at T1 and 2.00/2.10 ATK at
+  T5. Each packet settles damage and crit separately per eligible dummy. Arc
+  damage rows have Incantation type, source category F and zero `ChargeAdd`
+  and `UnbalValue`. The simulator grants no ordinary character-hit energy or
+  chain advancement for these packets. Switching preserves the wearer
+  cooldown, draw stream and pending packets. Owner defeat before delivery
+  cancels those packets while retaining the cost, draw and cooldown.
+- Harsh Rebuke spawns projectiles, and Incessant
+  Nagging spawns damage-trigger actors. The ability defaults give
+  `DelayExecContainer` values of 0.30/0.60 s and `DelayEndAbility` values of
+  1.30/0.37 s. These fields do not establish impact timestamps, cancel windows
+  or target caps. `weapons.jingmotingyuan_v1` settles the ordered group at
+  activation with no added recovery and delivers it to all in-range stationary
+  dummies under the product target contract. Native impact, cancellation,
+  candidate eligibility, shared cooldown across duplicate weapons, target
+  selection and HP rounding remain unverified.
 
-Implementation cross-check (2026-10-21): the [public Arc catalog](https://neverness.app) and [Camellia Society card](https://www.nte.wiki/arcs/camellia-society/) repeat the 5% cost,25-second cooldown and both packet trains; the latter describes an active Arc ability. Neither supplies timestamps or attack probabilities. A finite YouTube/Bilibili search for this weapon and its Chinese name returned acquisition/build leads, including [this acquisition guide](https://www.bilibili.com/video/BV1sLdSBQE21/), but no inspected timed Arc demonstration. No video measurement is claimed. Equal weights are the symmetric two-outcome prior in the absence of weights; the independent total-coefficient check gives1.20/1.26 ATK at T1 and2.00/2.10 at T5, preserving each alternative rather than substituting their average. Timing remains the explicit atomic model above; further timing polishing is deferred.
+The source bundles are `cache/acquisition/client-2026-10-16/bundle-v1/exports.zip`
+and `cache/acquisition/client-2026-10-16-expansion-v2/bundle-v2/exports.zip`.
+Public sources also corroborate the tooltip's HP cost, cooldown and damage
+trains. [NTE.wiki](https://www.nte.wiki/arcs/camellia-society/),
+[NTE Build](https://www.ntebuild.com/arcs/camellia-society)
 
-## Complete implementation handoff
+## Formula placement
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (666.0).
-  - Secondary stat `CritBase` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Silent Garden (Base ATK 666.0):
-    - Base ATK = 600 + 666.0 = 1266.0.
-    - Secondary Stat `CritBase` contributes +12.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+A character with 600 base ATK reaches 1,266 base ATK with the maxed weapon.
+The weapon adds 12 percentage points to CRIT Rate. Each active Silent Garden
+stack adds its tier's ratio to the wearer's additive CRIT DMG zone.
 
 ### Executable checks
 

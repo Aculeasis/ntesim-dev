@@ -33,6 +33,76 @@ fn source_curated_teams_and_historical_control_complete_relative_horizon() {
 }
 
 #[test]
+fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
+    let tiger = crate::weapons::tiger_tally::arc::ABILITY;
+    let tome = crate::weapons::black_book::arc::ABILITY;
+    for (name, source, arc, presses) in [
+        (
+            "nanally-blossom",
+            include_str!("../../../../../presets/studio/nanally-blossom.nte"),
+            tiger,
+            5,
+        ),
+        (
+            "nanally-dream",
+            include_str!("../../../../../presets/studio/nanally-dream.nte"),
+            tiger,
+            5,
+        ),
+        (
+            "nanally-hexed",
+            include_str!("../../../../../presets/studio/nanally-hexed.nte"),
+            tiger,
+            5,
+        ),
+        (
+            "zankou-insight",
+            include_str!("../../../../../presets/studio/zankou-insight.nte"),
+            tome,
+            2,
+        ),
+        (
+            "zankou-blackbird",
+            include_str!("../../../../../presets/studio/zankou-blackbird.nte"),
+            tome,
+            4,
+        ),
+    ] {
+        let run = PreparedSourceScenario::new(source, Default::default(), &Default::default())
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert!(
+            run.report.execution_completed,
+            "{name}: {:?}",
+            run.diagnostic
+        );
+        assert_eq!(run.report.relative_elapsed_us, 120_000_000, "{name}");
+        assert_eq!(
+            run.report
+                .player_input_receipts
+                .iter()
+                .filter(|input| input.ability_id.as_deref() == Some(arc))
+                .count(),
+            presses,
+            "{name}: Arc presses",
+        );
+        if arc == tiger {
+            let bursts = |id: &str| {
+                run.request.actions.iter().filter(|action| {
+                matches!(action, GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == id)
+            }).count()
+            };
+            assert_eq!(bursts("GA_Nanally_UltraSkill"), 5, "{name}");
+            if name == "nanally-hexed" {
+                assert_eq!(bursts("GA_Radio072_UltraSkill"), 4, "{name}");
+                assert_eq!(bursts("GA_Female046_UltraSkill"), 5, "{name}");
+            }
+        }
+    }
+}
+
+#[test]
 fn source_insight_keeps_late_support_skills_and_completes_relative_horizon() {
     let source = include_str!("../../../../../presets/studio/zankou-insight.nte");
     let prepared =

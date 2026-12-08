@@ -33,7 +33,7 @@ fn castle_binds_five_curves_and_rejects_changed_units() {
             receipts[0]["compiled_proc"]["healing_bonus"],
             json!(format!("{}/{}", numerator, denominator))
         );
-        assert_eq!(receipts[0]["compiled_proc"]["duration_us"], 10_000_000);
+        assert_eq!(receipts[0]["compiled_proc"]["duration_us"], 50_000_000);
     }
     let (tables, mut scenario, projection) = inputs();
     let mut wrong_unit = tables.clone();
@@ -43,6 +43,13 @@ fn castle_binds_five_curves_and_rejects_changed_units() {
         .pointer_mut("/rows/upgradestar_pack_fork_Castle_5/DataList/0/bIsPercent")
         .unwrap() = json!(false);
     assert!(project_gear(&wrong_unit, &mut scenario, &projection).is_err());
+    let mut missing_effect_curve = tables.clone();
+    missing_effect_curve.get_mut("CT_ForkBuff").unwrap()["rows"]
+        .as_object_mut()
+        .unwrap()
+        .remove("buff_Crowbar_CD");
+    assert!(project_gear(&missing_effect_curve, &mut scenario, &projection).is_err());
+
     let mut missing_curve = tables;
     missing_curve.get_mut("CT_ForkBuff").unwrap()["rows"]
         .as_object_mut()
@@ -71,7 +78,7 @@ fn castle_binds_five_curves_and_rejects_changed_units() {
                 numerator: 1,
                 denominator: 5
             },
-            duration_us: 10_000_000,
+            duration_us: 50_000_000,
         };
         2
     ];

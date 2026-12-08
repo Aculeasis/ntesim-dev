@@ -13,6 +13,7 @@ fn fixture() -> GameScenarioRequest {
             numerator: 1,
             denominator: 5,
         },
+        // Shortened to cover expiry within the fixture's single field.
         duration_us: 10_000_000,
     }];
     request.actors[0].initial_hp = 1_000;
@@ -152,7 +153,7 @@ fn castle_bonus_is_wearer_owned_when_edgar_heals_a_switched_in_recipient() {
 }
 
 #[test]
-fn castle_redirect_recast_resets_one_instance_and_failed_or_other_roles_do_not_grant() {
+fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_grant() {
     let mut request = fixture();
     request.actions = vec![
         ability(0, 0, "GA_Edgar_Skill", "GE_Player_Edgar_Skill_Damage"),
@@ -172,11 +173,11 @@ fn castle_redirect_recast_resets_one_instance_and_failed_or_other_roles_do_not_g
     let report =
         crate::simulation::run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     let heals = ticks(&report);
-    let refreshed_tick = heals
+    let recast_tick = heals
         .iter()
         .find(|event| event["time_us"] == 13_402_224)
         .expect("the exact-deadline healing tick must be present");
-    assert_eq!(refreshed_tick["data"]["gross"], 684);
+    assert_eq!(recast_tick["data"]["gross"], 684);
     let buffs = crate::simulation::tests::support::final_buffs(&report);
     let castle_buffs: Vec<_> = buffs
         .iter()
@@ -185,6 +186,7 @@ fn castle_redirect_recast_resets_one_instance_and_failed_or_other_roles_do_not_g
     assert_eq!(castle_buffs.len(), 1);
     assert_eq!(castle_buffs[0]["stacks"], 1);
     assert_eq!(castle_buffs[0]["source"], "weapon:fork_Castle");
+    assert_eq!(castle_buffs[0]["refresh_policy"]["policy"], "disallow");
     assert_eq!(castle_buffs[0]["duration"]["expires_at_us"], 20_000_000);
 
     let mut non_skill = fixture();
@@ -276,7 +278,7 @@ fn projection_actor() -> GameActorConfig {
 fn castle_projection_binds_five_refinement_tiers() {
     // Hand-derived from frozen CT_ForkBuff rows (independent of the implementation):
     // buff_Castle_HealUp T1..T5 = 0.12/0.14/0.16/0.18/0.20 = 3/25, 7/50, 4/25, 9/50, 1/5;
-    // buff_Castle_CD = 10.0s.
+    // The tooltip binds buff_Castle_CD = 10s and the child effect binds buff_Crowbar_CD = 50s.
     let tables = projection_tables();
     let expected_bonus = [(3, 25), (7, 50), (4, 25), (9, 50), (1, 5)];
     let mut actor = projection_actor();
@@ -296,7 +298,8 @@ fn castle_projection_binds_five_refinement_tiers() {
             proc["healing_bonus"],
             serde_json::json!(format!("{}/{}", num, den))
         );
-        assert_eq!(proc["duration_us"], 10_000_000);
+        assert_eq!(proc["duration_us"], 50_000_000);
+        assert_eq!(report["effect_duration"]["curve"], "buff_Crowbar_CD");
         assert_eq!(report["native_parameter_report"]["parameter_count"], 2);
         // The flag was flipped false -> true by the coordinator (batch 14): the grant runs
         // through the real gear::on_cast dispatch, the buff executes, and healing settlement

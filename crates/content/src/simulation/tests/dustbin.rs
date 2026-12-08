@@ -55,8 +55,7 @@ fn dustbin_projection_binds_five_refinement_tiers() {
         assert_eq!(proc["duration_us"], 10_000_000);
         assert_eq!(proc["cooldown_us"], 20_000_000);
         assert_eq!(report["native_parameter_report"]["parameter_count"], 3);
-        // Break damage itself is not executed (native Break/BI lifecycle Q1-V1
-        // is pending), so the projection must not claim validated execution.
+        // The projection only binds the proc. Continuing Break tests exercise it.
         assert_eq!(report["runtime_execution_validated"], false);
         assert_eq!(actor.gear_procs.len(), 1);
     }

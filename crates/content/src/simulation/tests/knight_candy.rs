@@ -17,8 +17,17 @@ fn request() -> GameScenarioRequest {
 }
 
 #[test]
-fn knight_candy_stacks_only_after_critical_damage_and_never_buffs_the_trigger() {
+fn knight_candy_stacks_after_critical_damage_with_a_nonrefreshing_cooldown() {
     let mut req = request();
+    for (action, time) in req
+        .actions
+        .iter_mut()
+        .zip([0, 299_999, 300_000, 300_001, 599_999, 600_000])
+    {
+        if let GameActionCommand::InvokeAbility { timestamp_us, .. } = action {
+            *timestamp_us = time;
+        }
+    }
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     // 1000 ATK * .5 DEF * (2 + prior stacks * .04).
     assert_eq!(
@@ -28,7 +37,17 @@ fn knight_candy_stacks_only_after_critical_damage_and_never_buffs_the_trigger() 
             .iter()
             .map(|h| h["rounded_damage"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        vec![1000, 1020, 1040, 1060, 1080, 1100]
+        vec![1000, 1020, 1020, 1040, 1040, 1040]
+    );
+    assert_eq!(
+        report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event["event_kind"] == "knight_candy_crit_stack")
+            .map(|event| event["time_us"].as_u64().unwrap())
+            .collect::<Vec<_>>(),
+        vec![0, 300_000, 600_000]
     );
     assert!(has_assumption_id(
         &report["resolved_model_assumption_ids"],
@@ -93,7 +112,7 @@ fn knight_candy_caps_refreshes_at_cap_and_expires_before_equal_time_hits() {
 }
 
 #[test]
-fn knight_candy_simultaneous_packets_use_prior_stacks_and_dead_targets_do_not_trigger() {
+fn knight_candy_simultaneous_packets_share_one_proc_and_dead_targets_do_not_trigger() {
     let mut req = request();
     for action in &mut req.actions {
         if let GameActionCommand::InvokeAbility { timestamp_us, .. } = action {
@@ -108,7 +127,21 @@ fn knight_candy_simultaneous_packets_use_prior_stacks_and_dead_targets_do_not_tr
             .iter()
             .all(|h| h["rounded_damage"] == 1000)
     );
+    assert_eq!(
+        report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["event_kind"] == "knight_candy_crit_stack")
+            .count(),
+        1
+    );
     req.targets[0].hp_current = 1;
+    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut req.actions[1] {
+        *timestamp_us = 300_000;
+    }
+    req.actions.truncate(2);
+    req.action_metadata.retain(|i, _| *i < 2);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["trace"]

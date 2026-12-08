@@ -20,14 +20,13 @@ wait_until(18.8); hathor skill[hold=0];
 wait_until(20.4); zero swap;
 wait_until(36.25); hotori burst;
 
-# Reopen Wastelab without resetting the still-running DEF-ignore window.
-# Only one ally Support is admitted in this period, so this Ultimate gains
-# one stack of CRIT DMG and cannot refresh the three-stack DEF-ignore buff.
+# Reopen Wastelab and clear the previous Ultimate modifiers.
+# One ally Support is admitted before the second Ultimate, granting one
+# stack of CRIT DMG and no DEF Ignore.
 wait_until(61); hotori skill;
 wait_until(62.75); mint swap; zero swap;
 wait_until(86); hotori burst;
 
-# The first DEF-ignore window expires at World106.5 (A134.866666 after two14.183333s pauses) on its original World-time
-# clock; the second Ultimate could not renew it.
+# Ordinary attacks use baseline Crit DMG and DEF mitigation.
 wait_until(133.366666); hotori attack;
 wait_until(136.366666); hotori attack;

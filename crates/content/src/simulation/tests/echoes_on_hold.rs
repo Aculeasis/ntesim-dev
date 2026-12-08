@@ -26,7 +26,8 @@ fn echoes_fixture() -> GameScenarioRequest {
             numerator: 8,
             denominator: 100,
         },
-        duration_us: 20_000_000,
+        def_ignore_duration_us: 20_000_000,
+        cosmos_penetration_duration_us: 20_000_000,
     }];
     actor.initial_energy = 120;
     actor.energy_capacity = 120;
@@ -215,7 +216,14 @@ fn echoes_on_hold_combat_start_independent_windows_and_expiry() {
 #[test]
 fn echoes_on_hold_redirect_refreshes_cosmos_pen_and_leaves_def_ignore_unchanged() {
     let mut req = echoes_fixture();
-    req.relative_duration_us = 45_000_001;
+    let GearProcConfig::EchoesOnHold {
+        cosmos_penetration_duration_us,
+        ..
+    } = &mut req.actors[0].gear_procs[0]
+    else {
+        unreachable!()
+    };
+    *cosmos_penetration_duration_us = 19_000_000;
     append_action(
         &mut req,
         0,
@@ -248,7 +256,16 @@ fn echoes_on_hold_redirect_refreshes_cosmos_pen_and_leaves_def_ignore_unchanged(
     append_action(
         &mut req,
         0,
-        45_000_000,
+        43_999_999,
+        InputActionRole::Normal,
+        "COSMOS",
+        "caller-effect",
+        0,
+    );
+    append_action(
+        &mut req,
+        0,
+        44_000_000,
         InputActionRole::Normal,
         "COSMOS",
         "caller-effect",
@@ -259,7 +276,7 @@ fn echoes_on_hold_redirect_refreshes_cosmos_pen_and_leaves_def_ignore_unchanged(
     assert_eq!(report["execution_completed"], true);
 
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits.len(), 4);
+    assert_eq!(hits.len(), 5);
 
     // Hit at 25s Cosmos vs Nature: Cosmos gets penetration (0.88 factor), Nature does not (0.80 factor).
     let cosmos_25s = hits[1]["damage"].as_str().unwrap();
@@ -290,8 +307,9 @@ fn echoes_on_hold_redirect_refreshes_cosmos_pen_and_leaves_def_ignore_unchanged(
             .unwrap();
     assert!((cosmos_25s_val / nature_25s_val - 0.88 / 0.80).abs() < 1e-4);
 
-    assert_eq!(hits[0]["damage"], hits[3]["damage"]);
-    assert_eq!(hits[2]["damage"], hits[3]["damage"]);
+    assert_eq!(hits[1]["damage"], hits[3]["damage"]);
+    assert_eq!(hits[0]["damage"], hits[4]["damage"]);
+    assert_eq!(hits[2]["damage"], hits[4]["damage"]);
 }
 
 #[test]

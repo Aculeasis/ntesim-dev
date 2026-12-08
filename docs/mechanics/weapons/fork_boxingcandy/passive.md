@@ -1,34 +1,36 @@
 # Fluff of Fortitude — passive
 
-- Native identity: `weapon:fork_BoxingCandy`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_THREE`.
+Native identity `weapon:fork_BoxingCandy`. The frozen Global item row is Orange,
+Group THREE (Plasma), with no character exclusivity. Global 1.4 Circle Bounty
+offered it in Arc-light Trove II. [Official patch notes](https://nte.perfectworld.com/en/article/news/gamenews/20260929/264409.html)
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` binds levels to `Fork_rank52_1` and
+`DT_ForkBreakthroughData` binds stages to `fork_BoxingCandy_rank5` modifiers in
+`DT_ForkModifyData`. Lv 1 starts at 33 ATK and 11% ATK. The table shows each
+stage at its level cap.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 33.0 | Stage 0 | Max Lv 20 | +0.0 | AtkUp: 11.00% |
-| Lv 20 | 116.0 | Stage 1 | Max Lv 30 | +21.0 | AtkUp: 13.75% |
-| Lv 40 | 203.0 | Stage 2 | Max Lv 40 | +43.0 | AtkUp: 16.50% |
-| Lv 60 | 290.0 | Stage 3 | Max Lv 50 | +66.0 | AtkUp: 19.25% |
-| Lv 80 | 377.0 | Stage 4 | Max Lv 60 | +89.0 | AtkUp: 22.00% |
-| Lv 80 | 377.0 | Stage 5 | Max Lv 70 | +112.0 | AtkUp: 24.75% |
-| Lv 80 | 377.0 | Stage 6 | Max Lv 80 | +135.0 | AtkUp: 27.50% |
-
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **512.0** (377.0 + 135.0); Secondary Stat = **AtkUp 27.50%**.
+| Stage | Cap | Level ATK | Stage ATK | Total base ATK | ATK% |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 20 | 116 | 0 | 116 | 11.00% |
+| 1 | 30 | 160 | 21 | 181 | 13.75% |
+| 2 | 40 | 203 | 43 | 246 | 16.50% |
+| 3 | 50 | 247 | 66 | 313 | 19.25% |
+| 4 | 60 | 290 | 89 | 379 | 22.00% |
+| 5 | 70 | 334 | 112 | 446 | 24.75% |
+| 6 | 80 | 377 | 135 | 512 | 27.50% |
 
 ## Refinement scaling
 
-**Passive Name**: Jawbreaker's Candy
+**Jawbreaker's Candy**
 
 > Increases the wearer's DMG by <lv>{0}</>. Increases this effect to <lv>{1}</> against enemies with HP below 50%.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+`DT_ForkUpgradeStarDataTable` binds `Buff_Fork_BoxingCandy_Lv1` through `Lv5`
+and the two percentage curves in `CT_ForkBuff`.
 
-| Rank | buff_BoxingCandy_Up | buff_BoxingCandy_Up2 |
+| Rank | Ordinary DMG (`buff_BoxingCandy_Up`) | DMG below 50% HP (`buff_BoxingCandy_Up2`) |
 |---|---|---|
 | T1 | 22.00% | 28.00% |
 | T2 | 26.00% | 34.00% |
@@ -38,35 +40,27 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Activation and trigger mechanics
 
-`weapons.boxing_candy_v1` selects the recipient's current HP immediately
-before each wearer hit. Exactly50% uses the ordinary ratio; strictly below
-half uses the enhanced ratio **instead of** the ordinary ratio. The selected
-value adds once to existing general/elemental/category bonuses. There is no
-cast snapshot, duration, stack or switch reset.
+All five PC_140 / logic 566459 buff assets have two conditional additive
+`DamageUpGeneralBase` modifiers. `Con_Fork_BoxingCandy_0` reads the target's
+current and maximum HP and admits the ordinary branch at 50% or above.
+`Con_Fork_BoxingCandy_1` admits the enhanced branch strictly below 50%.
+`Cau_Fork_BoxingCandy_1` and `_2` evaluate the respective curve at the rank of
+the refinement buff on the owner.
+
+In `weapons.boxing_candy_v1`, every wearer-owned hit samples each recipient's
+live HP immediately before damage, including off-field delivery. The selected
+ratio adds once to other bonuses in the damage bonus zone. The exported
+conditions establish the target, threshold and exclusive branches. Native
+dispatch timing and off-field attribution remain modeled.
 
 The [continuing source](../../../../examples/boxing-candy-hp-cycles.nte)
 uses legal A0 Nanally/Mint builds and two ordinary chains separated by a
-switch. Rust sets the primary to500000/1000000HP and leaves the secondary full.
-At ATK1000 and authored general bonus25%, native Normal1's .296ATK gives
-435.12/446.96/458.8/470.64/482.48 at T1..T5 on the initial exact-half hit.
-Later primary packets use the replacement28/34/40/46/52% zone; the secondary
-recipient keeps22/26/30/34/38%. Independent native coefficients check
-every receipt, including all seven Normal4 pulses and the second chain.
-HP and energy continue without resets. Ordinary melee and automatic Support
-both reach the two living dummies, producing29 receipts per dummy while ordinary
-energy counts each packet group once. Native/WASM/actual Worker compare full-HP and exact-half fixtures
-at all refinements, full reports, aggregation and replay. Existing Rust
-checks retain crossing, per-recipient HP, invalid ratios/units and source
-bindings. Native damage/action timing remains the disclosed owner model.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (512.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Fluff of Fortitude (Base ATK 512.0):
-    - Base ATK = 600 + 512.0 = 1112.0.
-    - Secondary Stat `AtkUp` contributes +27.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+switch. Rust sets the primary target to 500,000 of 1,000,000 HP and leaves the
+secondary full. With 1,000 ATK and 25% general bonus, the first Normal 1 hit
+uses the ordinary ratio on both targets. At T1, 0.296 × 1,000 × (1 + 0.25 +
+0.22) gives 435.12 damage. Later primary packets use the enhanced ratio while
+the secondary stays above 50%. The test checks every packet at all five ranks,
+including all seven Normal 4 pulses and the second chain, with 29 receipts per
+target. Additional Rust tests cover a threshold-crossing hit, off-field
+delivery, invalid ratios and source units. Native, WASM and Worker parity
+fixtures cover full-HP and exact-half starts at all five ranks.

@@ -24,6 +24,7 @@ pub(crate) fn on_switch(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     previous_actor: usize,
 ) -> Result<(), String> {
+    crate::weapons::spider::on_switch(ctx, previous_actor);
     crate::weapons::motor_candy::on_switch(ctx, previous_actor)?;
     crate::weapons::bit_game::on_switch(ctx, previous_actor)
 }
@@ -195,6 +196,8 @@ pub(crate) fn damage_bonus(
     let modifiers = modifiers.add_atk_percent(source_stats::atk_percent(
         ctx.config,
         ctx.actor,
+        ctx.buffs,
+        ctx.actor_index,
         ctx.time_us,
         ctx.team_has_three_elements,
     )?)?;
@@ -212,7 +215,7 @@ pub(crate) fn damage_bonus(
     let modifiers = crate::weapons::forgotten::hit_modifiers(ctx, modifiers)?;
     let modifiers = crate::weapons::koinobori::hit_modifiers(ctx, modifiers)?;
     let modifiers = crate::weapons::gold_record::hit_modifiers(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::marching_beyond_time::damage_bonus(ctx, modifiers)?;
+    let modifiers = crate::weapons::marching_beyond_time::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::butterfly::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::mamen::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::kite::damage_bonus(ctx, packet, modifiers)?;
@@ -243,7 +246,6 @@ pub(crate) fn observe_team_admission(
         request,
         state,
         actor_index,
-        command_index,
         action.input_role,
     )?;
     crate::weapons::black_book::observe_team_admission(

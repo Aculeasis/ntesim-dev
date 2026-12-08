@@ -93,8 +93,9 @@ pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
             let GearProcConfig::EchoesOnHold {
                 team_def_ignore,
                 wearer_def_ignore,
+                def_ignore_duration_us,
                 cosmos_penetration,
-                duration_us,
+                cosmos_penetration_duration_us,
                 ..
             } = proc
             else {
@@ -104,10 +105,14 @@ pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
                 actor_index,
                 *team_def_ignore,
                 *wearer_def_ignore,
-                *duration_us,
+                *def_ignore_duration_us,
             )?;
             def_grant.apply(ctx)?;
-            let pen_grant = cosmos_pen_grant(actor_index, *cosmos_penetration, *duration_us)?;
+            let pen_grant = cosmos_pen_grant(
+                actor_index,
+                *cosmos_penetration,
+                *cosmos_penetration_duration_us,
+            )?;
             pen_grant.apply(ctx)?;
         }
     }
@@ -118,7 +123,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     for proc in &ctx.config.gear_procs {
         let GearProcConfig::EchoesOnHold {
             cosmos_penetration,
-            duration_us,
+            cosmos_penetration_duration_us,
             ..
         } = proc
         else {
@@ -132,7 +137,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 state.recorded_packet_groups.clear();
             }
             Some(InputActionRole::RedirectSkill) => {
-                let grant = cosmos_pen_grant(ctx.actor_index, *cosmos_penetration, *duration_us)?;
+                let grant = cosmos_pen_grant(
+                    ctx.actor_index,
+                    *cosmos_penetration,
+                    *cosmos_penetration_duration_us,
+                )?;
                 crate::gear::schedule_cast_buff(
                     ctx,
                     crate::callbacks::ContentEvent::TimedBuffGrant(Box::new(grant)),
@@ -172,7 +181,7 @@ pub(crate) fn on_hp_loss_hit(
     let Some(GearProcConfig::EchoesOnHold {
         team_def_ignore,
         wearer_def_ignore,
-        duration_us,
+        def_ignore_duration_us,
         ..
     }) = ctx
         .config
@@ -186,7 +195,7 @@ pub(crate) fn on_hp_loss_hit(
         ctx.actor_index,
         *team_def_ignore,
         *wearer_def_ignore,
-        *duration_us,
+        *def_ignore_duration_us,
     )?;
     grant.phase = CausalPriority::ProcCallback;
     ctx.record_hypothesis(HYPOTHESIS_ID)?;

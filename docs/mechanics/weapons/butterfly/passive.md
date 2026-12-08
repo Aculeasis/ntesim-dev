@@ -1,7 +1,8 @@
 # Reality Refuge — Swallowtail
 
-Reality Refuge (`weapon:fork_Butterfly`) contributes 570 base ATK and
-30% ATK at level 80 and breakthrough 6. See
+Reality Refuge (`weapon:fork_Butterfly`) contributes 37 base ATK and 12% ATK
+at level 1 and breakthrough 0. At level 80 and breakthrough 6, it contributes
+570 base ATK (416 from levels and 154 from breakthroughs) and 30% ATK. See
 [weapon progression](../../shared/equipment-builds.md).
 
 | Refinement | Anima damage | Attachment damage | Attachment damage after Ultimate |
@@ -19,13 +20,23 @@ zone. An Anima packet with the Attachment tag gets both. This includes
 [Jiuyuan's Rose Pact ticks and settlements](../../characters/jiuyuan/action-damage.md#rose-pact).
 
 An admitted wearer Ultimate replaces the base Attachment bonus with the
-higher value for six world seconds. A recast refreshes the window without
-stacking. Switching preserves it. Off-field damage samples the bonus on
-delivery, and a hit at exact expiry uses the base Attachment bonus.
+higher value for six world seconds. An overlapping cast preserves the existing
+window and its deadline. A cast after expiry opens a new window. Switching
+preserves the window. Off-field damage samples the bonus on delivery, and a
+hit at exact expiry uses the base Attachment bonus.
 
 ## Evidence
 
-Refinement values come from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`.
-Cast admission and the exact expiry boundary are simulator timing rules.
-See the [combat test](../../../../crates/content/src/simulation/tests/butterfly_cycles.rs)
+`DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and `DT_ForkModifyData` supply
+the level and breakthrough stats. `DT_ForkUpgradeStarDataTable` supplies the
+English tooltip and binds refinements to `Buff_Fork_Butterfly_Lv1` through
+`Lv5`. The parent buffs add
+`DamageUpNatureBase` and use `State.Damage.Attachment` to select the
+conditional Attachment modifier. Their `Q_SKILL_BEGIN` event applies the
+wearer-only `Buff_Fork_Butterfly_Effect`, which reads the six-second duration
+from `CT_ForkBuff` and sets a per-source cap of one with `NeverRefresh`.
+Cast admission, World-clock sampling and the exact expiry boundary are
+simulator timing rules. See the
+[overlap test](../../../../crates/content/src/simulation/tests/butterfly.rs),
+[combat test](../../../../crates/content/src/simulation/tests/butterfly_cycles.rs)
 and [continuing Pact example](../../../../examples/reality-refuge-cycles.nte).

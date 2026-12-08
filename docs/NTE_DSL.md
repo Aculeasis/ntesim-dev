@@ -596,6 +596,7 @@ input. Reading fields consumes no RNG.
 | .name.skill.ready, .name.burst.ready | Owner cooldown, resource and mode prerequisites, inspectable off field; on-field/recovery/switch admission is still checked by the executor |
 | .name.skill.cd, .name.burst.cd | Remaining owner cooldown |
 | .name.support.ready | Availability of the Support Skill on the next legal switch; distinct from Critical Riposte |
+| .name.arc.ready | Cooldown and state readiness for the equipped Arc's next input. Returns 0 for equipment with no modeled Arc input. |
 | .name.normal | Next one-based normal-chain input for the current native form; one after an owner-defined reset/end |
 | .name.hp, .name.hpmax, .name.hpratio | Current effective vitals and HP fraction |
 | .name.energy, .name.energymax | Current energy and capacity |
@@ -609,6 +610,9 @@ input. Reading fields consumes no RNG.
 Vitals use effective Max HP, including live set stacks. Support readiness
 checks whether a switch on the default dummy `t0` can dispatch the incoming
 Support Skill. An explicit targeted switch checks its authored dummy.
+Arc readiness uses the weapon state and the cooldown for the next press,
+including a live Eclipse's dismissal. Actual input still checks field
+ownership and recovery.
 `.normal` follows native timing, form and field-exit resets. For example,
 Hotori's Katana finisher is input six. Use `hotori attack[window=swap]` on
 the finisher to advance to her modeled switch window.

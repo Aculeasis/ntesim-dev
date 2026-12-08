@@ -193,6 +193,60 @@ fn gold_record_qte_crit_damage_bonus_applies_on_qte_crit() {
 }
 
 #[test]
+fn gold_record_adds_support_crit_damage_to_linkos_tagged_synced_strikes() {
+    use crate::runtime_api::{DamageContext, HitModifiers};
+    use crate::simulation::metadata::{ActionCategory, cached_packet_by_id};
+    use crate::simulation::state::GameSimulatorState;
+    use crate::simulation::tests::support::declared_test_action;
+
+    let req = fixture(1);
+    let state = GameSimulatorState::new(&req);
+    let tables = ntesim_data::skill_levels::frozen::tables();
+    for (effect, expected) in [
+        ("GE_Player_Radio072_LTE_Damage", (33, 50)),
+        ("GE_Player_Radio072_LTE_Xiaozhen_Damage", (33, 50)),
+        ("GE_Player_Radio072_Skill1_ThrowXiaozhen_Damage", (33, 50)),
+        ("GE_Player_Radio072_Skill1_ThrowXiaozhen_Damage2", (33, 50)),
+        ("GE_Xiaozhen_Skill1_Damage", (0, 1)),
+    ] {
+        let (packet, ability) =
+            cached_packet_by_id(&req.content_id, tables, effect, &req.model_assumptions).unwrap();
+        let ability = ability.as_deref().unwrap();
+        let mut action_metadata = declared_test_action(ability, ActionCategory::Other);
+        action_metadata.input_role = Some(InputActionRole::Other);
+        let ctx = DamageContext {
+            foreign_dot_stacks: 0,
+            packet_group_id: None,
+            command_index: 0,
+            config: &req.actors[0],
+            ability_id: ability,
+            action_metadata: &action_metadata,
+            target: &state.targets[0],
+            actor: &state.actors[0],
+            world_time_us: 0,
+            time_us: 0,
+            debuff_count: 0,
+            damage_effect_id: effect,
+            actor_index: 0,
+            active_actor_index: 0,
+            target_count: 1,
+            target_index: 0,
+            buffs: &state.buffs,
+            buff_stats: Default::default(),
+            owned_status_counts: &Default::default(),
+            team_has_three_elements: false,
+        };
+        let base = HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap();
+        let modifiers = crate::weapons::gold_record::hit_modifiers(&ctx, &packet, base).unwrap();
+        assert_eq!(
+            modifiers.crit_damage_bonus,
+            ExactFraction::new(expected.0, expected.1).unwrap(),
+            "{effect}"
+        );
+    }
+}
+
+#[test]
 fn gold_record_qte_hit_grants_stacks_and_benefits_ultimate() {
     let mut req = fixture(1);
     enable_guaranteed_crit(&mut req);

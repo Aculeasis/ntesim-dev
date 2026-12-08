@@ -145,12 +145,13 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
     let is_on_field = ctx.actor_index == ctx.active_actor_index;
     if is_on_field {
-        let is_basic = ctx.action_metadata.input_role == Some(InputActionRole::Normal)
-            || ctx
-                .packet_metadata
-                .as_ref()
-                .and_then(|p| p.native_damage_source_category.as_deref())
-                == Some(CATEGORY_A);
+        let is_basic = ctx
+            .packet_metadata
+            .and_then(|packet| packet.native_damage_source_category.as_deref())
+            .map_or(
+                ctx.action_metadata.input_role == Some(InputActionRole::Normal),
+                |category| category == CATEGORY_A,
+            );
         let is_psyche = ctx.packet_metadata.as_ref().is_some_and(|p| {
             p.element == Some(DamageElement::Psyche)
                 || p.native_damage_type_ex == "EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHE"

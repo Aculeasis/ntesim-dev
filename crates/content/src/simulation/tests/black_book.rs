@@ -387,7 +387,7 @@ fn arc_scenario(tier: u32) -> crate::simulation::GameScenarioRequest {
 }
 
 #[test]
-fn black_book_chain_observer_requires_native_primary_qte_identity() {
+fn black_book_chain_observer_requires_native_support_outside_the_summon() {
     let mut req = arc_scenario(1);
     req.actors[0].weapon_id = "weapon:fork_BlackBook".into();
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
@@ -415,6 +415,26 @@ fn black_book_chain_observer_requires_native_primary_qte_identity() {
     crate::weapons::black_book::observe_team_admission(&req, &mut state, 0, 0, &native_action)
         .unwrap();
     assert_eq!(state.actors[0].equipment.black_book.chains_remaining, 1);
+
+    state.actors[0].equipment.black_book.arc_active_until_us = 20_000_000;
+    state.advance_unpaused_test_clock(19_999_999);
+    crate::weapons::black_book::observe_team_admission(&req, &mut state, 0, 0, &native_action)
+        .unwrap();
+    assert_eq!(state.actors[0].equipment.black_book.chains_remaining, 1);
+
+    state.advance_unpaused_test_clock(20_000_000);
+    crate::weapons::black_book::observe_team_admission(&req, &mut state, 0, 0, &native_action)
+        .unwrap();
+    assert_eq!(state.actors[0].equipment.black_book.chains_remaining, 0);
+    let arc = crate::gear::arc::Arc::project(&req.actors[0]).unwrap();
+    assert!(
+        arc.check_admission(0, &state.actors[0], 20_599_999)
+            .is_some()
+    );
+    assert!(
+        arc.check_admission(0, &state.actors[0], 20_600_000)
+            .is_none()
+    );
 }
 
 #[test]

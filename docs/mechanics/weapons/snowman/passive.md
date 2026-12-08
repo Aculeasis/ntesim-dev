@@ -1,34 +1,30 @@
 # Solifugae Vita — passive
 
-- Native identity: `weapon:fork_snowman`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_PURPLE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FIVE`.
+The Fools' Spring (`weapon:fork_snowman`) is a purple Group Five Arc in the frozen item table. Global release availability remains unverified.
 
 ## Base stats and scaling
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkUpgradeData` binds levels 1–80 through `upgrade_pack_Fork_rank4_3`. `DT_ForkBreakthroughData` binds the stage caps and modifiers. `DT_ForkModifyData` supplies the two additive `AtkBase` contributions and stage-based `DefUp`.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 25.0 | Stage 0 | Max Lv 20 | +0.0 | DefUp: 21.00% |
-| Lv 20 | 88.0 | Stage 1 | Max Lv 30 | +18.0 | DefUp: 26.25% |
-| Lv 40 | 154.0 | Stage 2 | Max Lv 40 | +36.0 | DefUp: 31.50% |
-| Lv 60 | 220.0 | Stage 3 | Max Lv 50 | +54.0 | DefUp: 36.75% |
-| Lv 80 | 286.0 | Stage 4 | Max Lv 60 | +72.0 | DefUp: 42.00% |
-| Lv 80 | 286.0 | Stage 5 | Max Lv 70 | +90.0 | DefUp: 47.25% |
-| Lv 80 | 286.0 | Stage 6 | Max Lv 80 | +109.0 | DefUp: 52.50% |
+| Stage | Level cap | Level ATK at cap | Stage ATK | Total base weapon ATK at cap | `DefUp` |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 88 | 0 | 88 | 21.00% |
+| 1 | 30 | 121 | 18 | 139 | 26.25% |
+| 2 | 40 | 154 | 36 | 190 | 31.50% |
+| 3 | 50 | 187 | 54 | 241 | 36.75% |
+| 4 | 60 | 220 | 72 | 292 | 42.00% |
+| 5 | 70 | 253 | 90 | 343 | 47.25% |
+| 6 | 80 | 286 | 109 | 395 | 52.50% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **395.0** (286.0 + 109.0); Secondary Stat = **DefUp 52.50%**.
+At level 1 and stage 0 the Arc grants 25 base weapon ATK and 21% DEF. At level 80 and stage 6 it grants 395 base weapon ATK and 52.50% DEF. The build adds weapon base ATK to character base ATK and applies `DefUp` in the DEF percentage zone.
 
 ## Refinement scaling
 
-**Passive Name**: Solifugae Vita
-
 > Increases ATK by <lv>{0}</> while the wearer has a Shield.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+`DT_ForkUpgradeStarDataTable` binds T1–T5 to wearer-local `Buff_Fork_snowman_Lv1`–`Lv5` and supplies the percentage hint for `CT_ForkBuff.buff_snowman_AtkUp`.
 
-| Rank | buff_snowman_AtkUp |
+| Rank | `buff_snowman_AtkUp` |
 |---|---|
 | T1 | 18.00% |
 | T2 | 21.00% |
@@ -36,27 +32,12 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 | T4 | 27.00% |
 | T5 | 30.00% |
 
-## Activation and trigger mechanics
+## Shielded ATK
 
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
+Each rank buff adds `Buff_Fork_snowman_Effect` to the wearer on `BUFF_EVENT_SHIELDHEALTHSTART` and removes it on `BUFF_EVENT_FINISH`. The effect adds one `AtkUp` modifier per source. `Cau_Fork_snowman` checks the wearer's rank buff and reads the matching `CT_ForkBuff.buff_snowman_AtkUp` value. The rank buffs and the effect inherit infinite duration from `Buff_Fork_Base` and `Buff_Fork_Sub_Base`, respectively. The serialized `buff_haokewu_CD2` magnitude is 20, while the inherited duration policy is infinite.
 
-## Complete implementation handoff
+The model reads the living wearer's settled shields whenever it samples live ATK. At least one positive, unexpired shield grants the tier bonus once, including while the wearer is off field. The model removes that contribution as soon as the last shield expires or is depleted. Native dispatch of the shield events and their exact ordering relative to same-time damage remain unverified. The model adds `base_atk × tier_bonus` to live ATK. A wearer with 600 character base ATK and the maxed Arc has 995 combined base ATK, so the shield adds 179.1 ATK at T1 or 298.5 at T5.
 
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (395.0).
-  - Secondary stat `DefUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Solifugae Vita (Base ATK 395.0):
-    - Base ATK = 600 + 395.0 = 995.0.
-    - Secondary Stat `DefUp` contributes +52.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+[The continuing Adler and Mint scenario](../../../../examples/snowman-blessing-cycles.nte) covers projected T1–T5, two eight-second Blessing windows, and 58 packets per run. In the normalized damage oracle, Adler's first Normal deals `201 × 59/50` at T1 and `201 × 13/10` at T5 while shielded, then 201 exactly at each shield expiry. Mint's packets and Adler's DEF-scaled Skill packets are independent of the Arc's ATK bonus. The suite also checks native charge values and deterministic replay. The shield tests cover ownership, switching, and incoming damage depletion.
 
-Continuing native cycles (`examples/snowman-blessing-cycles.nte`, `snowman_cycles.rs`): the group-FIVE wearer is native lvl80 Adler (14302 HP) — the only implemented group member whose own kit can shield the wearer in a shared script, since his Blessing Skill shields the active actor — with a Mint peer (12120 HP) and two 8s Blessing windows from casts at 0s and 8.8s (six-second cooldown) at static ATK 1000 and DEF 1000, so each shield snapshots exactly 1800. Every tier settles all 56 packets: the 26 category-A chain packets per pair of visits carry the shielded live-ATK zone `static_atk + base_atk x` 18/21/24/27/30 percent — Melee1 201x59/50 at T1 through 201x13/10 at T5 — while the two boundary hits landing exactly at 8s and 16.8s settle at bare 201 (the half-open shield interval removes the bonus before HitDelivery, and the `actor_shield_expired` trace receipts carry those instants); the DEF-scaled Skill2/Skill3 (700) and tick-train packets (200) prove the zone never touches DEF scaling, with the second cast's train raised by the consumed 13-stack karma final zone to 882/252. Adler is an ordinary-hit energy owner, and an independent ChargeAdd oracle (owner x1, peers x3/5) settles 53+731/1250 wearer and 35+37/50 peer Ultimate energy with zero spent; every tier replays identically from its serialized request. Shield depletion by incoming damage stays covered by the unit tests (`snowman_bonus_removed_when_incoming_damage_depletes_shield`, `adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expiry`) because scenario `incoming` declarations are not implemented by the source compiler.
+The saved `DT_ForkItemData` row and English tooltip come from the source snapshot labeled Global 1.4.5. The 2026-10-16 `PC_140` client bundle supplies the progression and refinement rows, buff defaults, and calculator bytecode. The exact client hotfix and hotpatch precedence remain unresolved.

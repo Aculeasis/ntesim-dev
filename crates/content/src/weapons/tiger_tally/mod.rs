@@ -1,4 +1,5 @@
 use crate::HypothesisId;
+pub(crate) mod arc;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -21,6 +22,8 @@ pub(crate) const BOSS_DAMAGE_BONUS_STAT: &str = "tiger_tally_boss_damage_bonus";
 pub(crate) struct State {
     pub(crate) left_talisman_until_us: Option<u64>,
     pub(crate) right_talisman_until_us: Option<u64>,
+    pub(crate) arc_ready: bool,
+    pub(crate) arc_active_until_us: u64,
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -29,8 +32,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             normal_damage_bonus,
             duration_us,
             talisman_window_us,
-            boss_damage_bonus,
-            boss_damage_duration_us,
             ..
         } = proc
         else {
@@ -52,9 +53,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 recipient: BuffRecipient::SelfActor,
                 duration_us: *duration_us,
                 stacking_scope: BuffStackingScope::PerSource,
-                refresh_policy: RefreshPolicy::Independent,
+                refresh_policy: RefreshPolicy::Reset,
                 max_stacks: 2,
-                decay_policy: DecayPolicy::AllAtOnce,
+                decay_policy: DecayPolicy::OneByOne,
                 stat_modifiers: BTreeMap::from([(NORMAL_DAMAGE_BONUS_STAT.into(), bonus)]),
             },
             ctx.actor_index,
@@ -63,57 +64,30 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .map_err(|error| format!("Commander Tiger Talisman buff grant failed: {error}"))?;
 
         let state = &mut ctx.actor.equipment.tiger_tally;
+        if state.arc_ready || ctx.world_time_us < state.arc_active_until_us {
+            continue;
+        }
         let opposite_until_us = match ctx.action_metadata.input_role {
             Some(InputActionRole::RedirectSkill) => state.right_talisman_until_us,
             Some(InputActionRole::Ultimate) => state.left_talisman_until_us,
             _ => continue,
         };
-        let activates_arc = opposite_until_us.is_some_and(|deadline| ctx.time_us < deadline);
-        if activates_arc {
+        if opposite_until_us.is_some_and(|deadline| ctx.world_time_us < deadline) {
             state.left_talisman_until_us = None;
             state.right_talisman_until_us = None;
-            crate::simulation::state::apply_timed_buff(
-                ctx.buffs,
-                TimedBuffDeclaration {
-                    id: ARC_BUFF_ID.into(),
-                    source: SOURCE.into(),
-                    recipient: BuffRecipient::SelfActor,
-                    duration_us: *boss_damage_duration_us,
-                    stacking_scope: BuffStackingScope::PerSource,
-                    refresh_policy: RefreshPolicy::Reset,
-                    max_stacks: 1,
-                    decay_policy: DecayPolicy::AllAtOnce,
-                    stat_modifiers: BTreeMap::from([(
-                        BOSS_DAMAGE_BONUS_STAT.into(),
-                        ExactFraction::from_ratio(*boss_damage_bonus)?,
-                    )]),
-                },
-                ctx.actor_index,
-                ctx.world_time_us,
-            )
-            .map_err(|error| format!("Arc Commander Tiger Talisman grant failed: {error}"))?;
+            state.arc_ready = true;
         } else {
-            if state
-                .left_talisman_until_us
-                .is_some_and(|deadline| ctx.time_us >= deadline)
-            {
-                state.left_talisman_until_us = None;
-            }
-            if state
-                .right_talisman_until_us
-                .is_some_and(|deadline| ctx.time_us >= deadline)
-            {
-                state.right_talisman_until_us = None;
-            }
             let deadline = ctx
-                .time_us
+                .world_time_us
                 .checked_add(*talisman_window_us)
                 .ok_or("Commander Tiger Talisman deadline overflow")?;
             match ctx.action_metadata.input_role {
                 Some(InputActionRole::RedirectSkill) => {
                     state.left_talisman_until_us = Some(deadline);
+                    state.right_talisman_until_us = None;
                 }
                 Some(InputActionRole::Ultimate) => {
+                    state.left_talisman_until_us = None;
                     state.right_talisman_until_us = Some(deadline);
                 }
                 _ => unreachable!("talisman role was checked above"),
@@ -149,21 +123,13 @@ pub(crate) fn damage_bonus(
 fn receives_normal_bonus(
     packet: &crate::simulation::metadata::PacketMetadata,
 ) -> Result<bool, String> {
-    let source = packet
-        .native_damage_source_category
-        .as_deref()
-        .ok_or_else(|| {
-            format!(
-                "Commander Tiger Talisman requires damage source classification for {}",
-                packet.damage_effect_id
-            )
-        })?;
-    match source.strip_prefix("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_") {
-        Some("A" | "Z") => Ok(true),
-        Some("B" | "E" | "F" | "H" | "P" | "Q" | "R" | "T" | "X") => Ok(false),
-        _ => Err(format!(
-            "unsupported Commander Tiger Talisman damage source classification {source} for {}",
-            packet.damage_effect_id
-        )),
+    if packet
+        .semantic_tags
+        .contains("State.Damage.PerfectEvadeDamage")
+        || packet.native_damage_source_category.as_deref()
+            == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Z")
+    {
+        return Ok(true);
     }
+    super::basic_attack_bonus_packet("Commander Tiger Talisman", packet)
 }

@@ -92,7 +92,7 @@ pub(crate) fn validate_input(
     req: &GameScenarioRequest,
     input: PlayerInput,
 ) -> Result<Option<crate::HypothesisId>, String> {
-    if !super::accepted(req) {
+    if input == PlayerInput::Arc || !super::accepted(req) {
         return Ok(None);
     }
     if !matches!(input, PlayerInput::Dash | PlayerInput::Jump) {

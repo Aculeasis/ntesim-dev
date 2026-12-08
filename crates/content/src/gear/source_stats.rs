@@ -2,6 +2,8 @@
 use super::GearProcConfig;
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
+use crate::weapons::forgotten;
+use ntesim_core::buffs::dispatch::BuffManager;
 
 pub(crate) fn team_has_three_elements(request: &GameScenarioRequest) -> Result<bool, String> {
     let mut first = None;
@@ -43,6 +45,8 @@ pub(crate) fn def_percent(
 pub(crate) fn atk_percent(
     config: &GameActorConfig,
     actor: &ActorRuntime,
+    buffs: &BuffManager,
+    actor_index: usize,
     time_us: u64,
     three_elements: bool,
 ) -> Result<ExactFraction, String> {
@@ -60,10 +64,10 @@ pub(crate) fn atk_percent(
             | GearProcConfig::WhaleAtk { atk_bonus, .. }
             | GearProcConfig::EchoesOnHold { atk_bonus, .. }
             | GearProcConfig::DottedHorizon { atk_bonus, .. } => Some(*atk_bonus),
-            GearProcConfig::ForgottenHpStats { atk_bonus, .. }
-                if u128::from(actor.hp) * 2 > u128::from(actor.hp_max) =>
-            {
-                Some(*atk_bonus)
+            GearProcConfig::ForgottenHpStats { atk_bonus, .. } => {
+                forgotten::compare_hp_to_half(actor, buffs, actor_index)?
+                    .is_gt()
+                    .then_some(*atk_bonus)
             }
             GearProcConfig::KoinoboriStats { atk_bonus, .. } if three_elements => Some(*atk_bonus),
             GearProcConfig::SnowmanShieldAtk { atk_bonus }

@@ -1,85 +1,43 @@
-# Be Happy — passive
+# Be Happy — Huggy Vines
 
-- Native identity: `weapon:fork_vine`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_BLUE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_FOUR`.
+The frozen Global package lists Be Happy (`weapon:fork_vine`) as a blue-quality Arc in equip group four with no exclusive wearer.
 
-## Base stats and scaling
+## Progression
 
-Base weapon ATK follows the upgrade progression curve and breakthrough stages:
+`DT_ForkItemData` binds `upgrade_pack_Fork_rank3_3` and `Breakthrough_pack_fork_vine`. The level rows in `DT_ForkUpgradeData` and stage rows in `DT_ForkBreakthroughData` select their respective `DT_ForkModifyData` modifiers. Add the selected level's ATK and the selected stage's ATK. The stage also adds `HPMaxUp` to the wearer's Max HP bonuses.
 
-| Level | Base ATK (Curve) | Breakthrough Stage | Max Level | Breakthrough ATK Add | Secondary Stat |
-|---|---|---|---|---|---|
-| Lv 1 | 21.0 | Stage 0 | Max Lv 20 | +0.0 | HPMaxUp: 12.00% |
-| Lv 20 | 72.0 | Stage 1 | Max Lv 30 | +14.0 | HPMaxUp: 15.00% |
-| Lv 40 | 126.0 | Stage 2 | Max Lv 40 | +27.0 | HPMaxUp: 18.00% |
-| Lv 60 | 180.0 | Stage 3 | Max Lv 50 | +41.0 | HPMaxUp: 21.00% |
-| Lv 80 | 234.0 | Stage 4 | Max Lv 60 | +55.0 | HPMaxUp: 24.00% |
-| Lv 80 | 234.0 | Stage 5 | Max Lv 70 | +68.0 | HPMaxUp: 27.00% |
-| Lv 80 | 234.0 | Stage 6 | Max Lv 80 | +82.0 | HPMaxUp: 30.00% |
+| Stage | Level cap | Level ATK at cap | Stage ATK | Total base ATK at cap | `HPMaxUp` |
+|---|---:|---:|---:|---:|---:|
+| 0 | 20 | 72 | 0 | 72 | 12% |
+| 1 | 30 | 99 | 14 | 113 | 15% |
+| 2 | 40 | 126 | 27 | 153 | 18% |
+| 3 | 50 | 153 | 41 | 194 | 21% |
+| 4 | 60 | 180 | 55 | 235 | 24% |
+| 5 | 70 | 207 | 68 | 275 | 27% |
+| 6 | 80 | 234 | 82 | 316 | 30% |
 
-- **Maxed Weapon Stats (Lv 80, Stage 6)**: Final Base ATK = **316.0** (234.0 + 82.0); Secondary Stat = **HPMaxUp 30.00%**.
+At level 1 and stage 0 the Arc adds 21 base ATK and 12 percentage points of Max HP.
 
 ## Refinement scaling
 
-**Passive Name**: Huggy Vines
+The English tooltip says the wearer recovers HP upon defeating an enemy, at most once per cooldown. All five `DT_ForkUpgradeStarDataTable` rows order the percent-valued `buff_vine_Hp` before `buff_vine_CD` in seconds. Both curves come from `CT_ForkBuff`.
 
-> Restores wearer's HP by <lv>{0}</> upon defeating an enemy. Triggers at most once every <lv>{1}</>s.
+| Rank | `buff_vine_Hp` (Max HP) | `buff_vine_CD` |
+|---|---:|---:|
+| T1 | 12% | 20 s |
+| T2 | 14% | 20 s |
+| T3 | 16% | 20 s |
+| T4 | 18% | 20 s |
+| T5 | 20% | 20 s |
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+## Kill trigger and cooldown
 
-| Rank | buff_vine_Hp | buff_vine_CD |
-|---|---|---|
-| T1 | 12.00% | 20.00 |
-| T2 | 14.00% | 20.00 |
-| T3 | 16.00% | 20.00 |
-| T4 | 18.00% | 20.00 |
-| T5 | 20.00% | 20.00 |
+The PC 1.4 build 566459 exports bind each refinement to `Buff_Fork_vine_<tier>_1`. All five assets register `BUFF_EVENT_KILL` on the wearer and apply the same self heal and cooldown effects. `Con_Fork_vine_1` checks the source for `Buff_Fork_vine_1_2`, the single-stack, non-refreshing cooldown effect with duration from `buff_vine_CD`. `Buff_Fork_vine_1_3` has an instant duration policy and calls native `MaxHPRecoverHPExecution`. Its `Cau_Fork_vine` calculator selects `buff_vine_Hp` by checking which refinement effect the owner holds. The `buff_BitterCake_CD` duration field on the instant heal has no role in the cooldown gate.
 
-## Activation and trigger mechanics
-
-- **Field State & Trigger Conditions**:
-  - Evaluated based on the wearer's active vs off-field state and damage delivery.
-  - Parameters specify explicit cooldowns and thresholds.
-- **Stacking and Refresh Behavior**:
-  - Stacks are bounded by the explicit limits declared in the passive description.
-  - Reapplication adheres to the identified ICD and expiration/reset rules.
-- **Reset / State Transitions**:
-  - Switching characters or transitioning field state triggers resets where explicitly stated in the skill description.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (316.0).
-  - Secondary stat `HPMaxUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 Be Happy (Base ATK 316.0):
-    - Base ATK = 600 + 316.0 = 916.0.
-    - Secondary Stat `HPMaxUp` contributes +30.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
+The simulator credits the wearer when a delivered hit defeats a living target, including delayed damage after a swap. It captures live Max HP at defeat and reserves the wearer's cooldown immediately, including when the wearer has full HP. Simultaneous defeats share that cooldown. If the wearer is alive, a callback at the same timestamp applies the live outgoing and incoming healing multipliers, rounds once and caps the heal at missing HP. At exactly 20 world-time seconds the wearer is eligible again. Off-field credit, full-HP reservation, exact event ordering and healing settlement are covered by `weapons.be_happy_v1` and `combat.live_healing_modifiers_v1`. The static assets leave native kill-credit and healing-execution details, along with Global release availability at the frozen cutoff, unverified.
 
 ## Continuing spread-defeat cycles
 
-The [shared script](../../../../examples/be-happy-defeat-cycles.nte) equips A0
-Skia/Be Happy and declares four anonymous dummies. Skia's reviewed Burst spread
-scope is implemented first: one spread packet reaches each living dummy, while
-three converge bites remain on the primary. Two simultaneous spread defeats at
-0s share one wearer cooldown and create one heal. Real Normal packets refill
-Ultimate energy; a later spread defeat at40s creates the second heal. Dead
-secondary dummies receive no later packets. No target roster, presets or
-resource resets participate.
+The [shared script](../../../../examples/be-happy-defeat-cycles.nte) casts Skia's Burst at 0 and 40 seconds. Its spread reaches each living dummy, and three converge bites hit the primary. Two simultaneous defeats from the first spread produce one heal. Normal hits refill Ultimate energy between casts, and the second spread produces another heal.
 
-Independent Rust checks retain the legal native HP projection: base13332 and
-the weapon's30% HP give17332 Max HP; quarter-HP admission floors to4333. T1–T5
-heals round once to2080/2426/2773/3120/3466 per defeat, with final HP
-8493/9185/9879/10573/11265 after two accepted callbacks. A second scenario
-replaces one early defeat with a5805-HP dummy. At isolated ATK1000,
-two2902-point spread hits leave it at exactly1HP, so it cannot supply
-an extra heal. Ascending spread order attributes the first heal to target1 and
-the second to target3. Both100-energy Ultimates are paid from continuing state.
-The existing owner tests retain exact20s ICD, nonfatal/zero/already-dead hits,
-other-killer exclusions, live Max HP capture, healing zones, overflow and dead
-wearer behavior. Native/WASM/actual Worker compare complete script reports,
-aggregation and replay at all five refinements. Native cadence and Skia's other
-unbound branches remain the character card's limits.
+The [continuing scenario test](../../../../crates/content/src/simulation/tests/be_happy_cycles.rs) projects Skia's 13,332 base HP and the Arc's 30% Max HP into 17,332 Max HP after rounding. Skia begins at 4,333 HP. The T1–T5 heal amounts are 2,080 / 2,426 / 2,773 / 3,120 / 3,466. The test attributes the two heals to targets 1 and 3 at 2.482032 and 42.482032 seconds. A variant leaves one dummy at 1 HP after two 2,902-point spread hits and yields the same two heals. The [owner tests](../../../../crates/content/src/simulation/tests/be_happy.rs) exercise teammate and off-field kills, exact cooldown boundaries, full HP, live Max HP capture and healing modifiers.

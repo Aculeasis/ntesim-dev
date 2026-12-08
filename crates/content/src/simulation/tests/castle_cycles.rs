@@ -35,7 +35,7 @@ fn castle_five_refinements_heal_two_continuing_wakes_and_a_switched_recipient() 
         assert_eq!(ticks.len(), 22); // Each Burst consumes its one newly granted Key.
         for (cycle, expected_ticks) in [(0, 11), (1, 11)] {
             // Tap recovery1.350100 + explicit wait.2 + field-spawn2.750956.
-            let start = if cycle == 0 { 4_952_324 } else { 54_952_324 };
+            let start = if cycle == 0 { 4_952_324 } else { 59_952_324 };
             let window: Vec<_> = ticks
                 .iter()
                 .filter(|tick| {
@@ -46,10 +46,8 @@ fn castle_five_refinements_heal_two_continuing_wakes_and_a_switched_recipient() 
             assert_eq!(window.len(), expected_ticks);
             for (index, tick) in window.into_iter().enumerate() {
                 assert_eq!(tick["time_us"], start + (index as u64 + 1) * 1_000_000);
-                // .011 * 20000 + 350 = 570. Castle is source-owned and expires
-                // at Skill+10s even while Wake continues healing another actor.
-                let expected = if index < 8 { gross } else { 570 };
-                assert_eq!(tick["data"]["gross"], expected, "{tick}");
+                // .011 * 20000 + 350 = 570 before Castle's source-owned bonus.
+                assert_eq!(tick["data"]["gross"], gross, "{tick}");
             }
         }
         let ally_ticks = ticks
@@ -61,7 +59,7 @@ fn castle_five_refinements_heal_two_continuing_wakes_and_a_switched_recipient() 
             report["final_actor_states"][1]["hp"],
             // Second tap selects Mint's lower absolute HP before the field.
             // (.014 * 20000 + 300) * Castle's outgoing bonus, rounded once.
-            1_000 + skill_gross + 7 * gross + 3 * 570
+            1_000 + skill_gross + 10 * gross
         );
         assert_eq!(
             trace

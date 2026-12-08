@@ -143,9 +143,8 @@ fn tuansanlang_zone_math_t1_t3_t5_hand_derived() {
     // With baseline BI = 300 the zone ratio is (600 + B)/600:
     // T1: 67/60, T3: 349/300, T5: 121/100.
     // A multiplicative misreading ("+70%/+98%/+126% damage") would give
-    // 1.70/1.98/1.26 instead.
-    // Like the projection tests, this is core zone math, not the adapter:
-    // break_intensity has no consumer in the content simulation.
+    // 1.70/1.98/2.26 instead. The continuing-cycle test covers the adapter
+    // through live Break contributions.
     let base = || BreakDamageRequest {
         base_break: 91.0,
         intensity: 300.0,
@@ -180,5 +179,5 @@ fn tuansanlang_zone_math_t1_t3_t5_hand_derived() {
     })
     .unwrap();
     assert!((t5 / plain - 121.0 / 100.0).abs() < 1e-12);
-    assert!((t5 / plain - 1.26).abs() > 1e-9);
+    assert!((t5 / plain - 2.26).abs() > 1e-9);
 }
