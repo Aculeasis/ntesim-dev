@@ -3,14 +3,26 @@ use super::*;
 
 #[test]
 fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them() {
-    for (horizon, ends) in [(5_050_000, 0), (5_100_000, 1)] {
-        let mut req = request(&[(0, "character:1004", 100, 0), (1, "character:1020", 0, 0)]);
+    for (horizon, overlapping, ends, active) in [
+        (5_050_000, false, 0, 1),
+        (5_100_000, false, 1, 0),
+        (5_100_000, true, 1, 1),
+    ] {
+        let mut req = request(&[(0, "character:1004", 100, 0), (1, "character:1020", 100, 0)]);
         req.relative_duration_us = horizon;
         req.actions = vec![switch(0, 1)];
+        if overlapping {
+            req.actions.push(switch(2_000_000, 0));
+        }
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         // The earlier observation deliberately stops before its pending end.
         assert_eq!(report["execution_completed"], true);
-        let hits = report["hit_receipts"].as_array().unwrap();
+        let hits: Vec<_> = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+            .collect();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0]["time_us"], 5_000_000);
         let end: Vec<_> = report["trace"]
@@ -29,14 +41,17 @@ fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them
                 .iter()
                 .filter(|s| s["id"] == "ntesim.reaction.nova")
                 .count()),
-            1 - ends
+            active
         );
     }
 }
 
 #[test]
 fn nova_refresh_after_fired_damage_still_ends_once_without_duplicate_or_stale_cleanup() {
-    let mut req = request(&[(0, "character:1004", 100, 0), (1, "character:1020", 100, 0)]);
+    let mut req = request(&[
+        (0, "character:1004", 100, 0),
+        (1, "character:1020", 100, 60),
+    ]);
     req.relative_duration_us = 11_000_000;
     req.actions = vec![switch(0, 1), switch(5_050_000, 0)];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();

@@ -128,48 +128,35 @@ fn haniel_nova_target_cap_is_twenty_percent_and_source_cap_does_not_reset_on_tar
 }
 
 #[test]
-fn haniel_nova_refresh_and_expiry_are_once_per_generation_and_survive_source_death() {
-    let mut req = request();
-    let incoming = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(incoming.into(), incoming.description().into());
-    req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::reactions::switch(5_050_000, 0),
-    ];
-    req.incoming_damage_events.push(GameActorDamageEvent {
-        timestamp_us: 5_060_000,
-        actor_index: 1,
-        delivered_damage: 1_000_000,
-    });
-    let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        r["execution_completed"], true,
-        "{} {}",
-        r["halt_diagnostic"], r["rejected_action"]
-    );
-    assert_eq!(r["final_actor_states"][1]["hp"], 0);
-    assert_eq!(
-        r["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
-            .count(),
-        2
-    );
-    let rows = r["atk_transfers"].as_array().unwrap();
-    assert_eq!(rows.len(), 2);
-    assert_eq!(rows[0]["time_us"], 5_050_000);
-    assert_eq!(rows[1]["time_us"], 10_150_000);
-    assert_ne!(rows[0]["nova_generation"], rows[1]["nova_generation"]);
-    assert_eq!(rows[1]["party_flat_atk_after"], json!("160/1"));
-    assert_eq!(r["final_target_states"][0]["attack"], json!("920/1"));
-    assert!(
-        crate::simulation::tests::support::final_buffs(&r)
-            .iter()
-            .any(|b| b["id"] == "haniel.friendship_atk")
-    );
+fn haniel_nova_waits_for_the_last_expiry_after_reapplication_or_overlap() {
+    for haniel_ci in [Ratio::zero(), Ratio::one()] {
+        let mut req = request();
+        req.actors[1].static_stats.cycle_intensity = haniel_ci;
+        let incoming = crate::HypothesisId::CombatIncomingDamageFixtureV1;
+        req.model_assumptions
+            .insert(incoming.into(), incoming.description().into());
+        req.actions = vec![
+            super::reactions::switch(0, 1),
+            super::reactions::switch(2_000_000, 0),
+        ];
+        req.incoming_damage_events.push(GameActorDamageEvent {
+            timestamp_us: 6_000_000,
+            actor_index: 1,
+            delivered_damage: 1_000_000,
+        });
+        let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(
+            r["execution_completed"], true,
+            "{} {}",
+            r["halt_diagnostic"], r["rejected_action"]
+        );
+        assert_eq!(r["final_actor_states"][1]["hp"], 0);
+        let rows = r["atk_transfers"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["time_us"], 7_100_000);
+        assert_eq!(rows[0]["party_flat_atk_after"], json!("80/1"));
+        assert_eq!(r["final_target_states"][0]["attack"], json!("960/1"));
+    }
 }
 
 #[test]

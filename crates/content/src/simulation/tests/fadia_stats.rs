@@ -29,6 +29,33 @@ fn request() -> GameScenarioRequest {
     req.targets[0].hp_current = 200000;
     req
 }
+
+#[test]
+fn fadia_nova_extraction_waits_for_the_last_natural_expiry() {
+    for fadia_ci in [Ratio::zero(), Ratio::one()] {
+        let mut req = request();
+        req.actors[0].static_stats.cycle_intensity = fadia_ci;
+        req.actors[1].character_id = "character:1004".into();
+        for actor in &mut req.actors {
+            actor.initial_cycle = 100;
+        }
+        req.relative_duration_us = 8_000_000;
+        req.actions = vec![
+            super::reactions::switch(0, 1),
+            super::reactions::switch(2_000_000, 0),
+        ];
+        let report = super::edgar_full::run(&req);
+        let times: Vec<_> = report["structural_hp_changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|change| change["cause"] == "transfer")
+            .map(|change| change["time_us"].as_u64().unwrap())
+            .collect();
+        assert_eq!(times, [7_100_000; 3]);
+    }
+}
+
 #[test]
 fn fadia_nova_exact_source_cap_literal_twenty_and_rollback_do_not_heal_or_damage() {
     let req = request();

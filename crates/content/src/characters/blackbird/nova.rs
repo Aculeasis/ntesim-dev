@@ -54,7 +54,6 @@ pub(crate) fn create(
     until_us: u64,
     reapply: bool,
 ) -> Result<(), String> {
-    let now = state.current_time_us;
     let mut assumptions = BTreeMap::new();
     validate(request, state, &mut assumptions)?;
     for (owner, config) in request.actors.iter().enumerate() {
@@ -62,13 +61,6 @@ pub(crate) fn create(
             continue;
         }
         let ledger = &mut state.actors[owner].character.blackbird_mut()?.nova;
-        // Authored replacement closes the old window at admission, before
-        // same-time packets belonging to the new generation can be observed.
-        for ((recipient, _), old) in ledger.iter_mut() {
-            if *recipient == target {
-                old.until_us = old.until_us.min(now);
-            }
-        }
         ledger.insert(
             (target, generation),
             Accumulator {
@@ -126,6 +118,7 @@ pub(crate) fn end(
     owner: usize,
     target: usize,
     generation: u64,
+    status_ended: bool,
 ) -> Result<Option<NovaEndEffect>, String> {
     let entry = state.actors[owner]
         .character
@@ -135,9 +128,7 @@ pub(crate) fn end(
     let Some(entry) = entry else {
         return Ok(None);
     };
-    if !eligible(&request.actors[owner], state.actors[owner].hp)?
-        || state.targets[target].hp_current == 0
-    {
+    if !status_ended || !eligible(&request.actors[owner], state.actors[owner].hp)? {
         return Ok(None);
     }
     // DT_ReactionExtendDataTable1042 supplies.20 and1000*baseATK. The

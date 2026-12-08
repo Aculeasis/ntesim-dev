@@ -102,7 +102,7 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
         (0, "character:1003", 100, 0), // Incantation applies Scorch.
         (1, "character:1054", 100, 0), // Daffodil supplies Chaos and B2.
         (2, "character:1020", 100, 0), // Psyche creates Nova generations.
-        (3, "character:1004", 100, 0), // Chaos refreshes Nova.
+        (3, "character:1004", 100, 0), // Chaos applies another Nova.
     ]);
     req.relative_duration_us = 31_000_000;
     req.targets[0].hp_max = 1_000_000_000;

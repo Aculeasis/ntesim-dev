@@ -487,25 +487,27 @@ fn scorch_reapplication_after_expiry_anchors_a_fresh_phase() {
 }
 
 #[test]
-fn nova_bypasses_defense_and_refresh_detonates_pending_once() {
-    let mut req = request(&[(0, "character:1004", 100, 0), (1, "character:1020", 100, 0)]);
-    req.targets[0].defense = 1080;
-    req.actions = vec![switch(0, 1), switch(3_000_000, 0)];
-    let report = run(&req);
-    let hits = reaction_hits(&report, "ntesim.reaction.nova");
-    // The refresh at 3s detonates generation one immediately; generation two
-    // settles at 8s. No stale event fires at 5s and nothing duplicates.
-    assert_eq!(hits.len(), 2);
-    let mut times: Vec<u64> = hits
-        .iter()
-        .map(|hit| hit["time_us"].as_u64().unwrap())
-        .collect();
-    times.sort_unstable();
-    assert_eq!(times, vec![3_000_000, 8_000_000]);
-    for hit in &hits {
-        // 45000 * 4/5 = 36000: Mental packet ignores DEF entirely.
-        assert_eq!(hit["non_crit_damage"], json!("36000/1"));
-        assert_eq!(hit["critical"], false);
+fn nova_reapplication_uses_the_damage_owner_and_bypasses_defense() {
+    for (haniel_ci, first_hit_us, second_owner, damage) in
+        [(0, 5_000_000, 0, "36000/1"), (60, 2_000_000, 1, "39600/1")]
+    {
+        let mut req = request(&[
+            (0, "character:1004", 100, 0),
+            (1, "character:1020", 100, haniel_ci),
+        ]);
+        req.targets[0].defense = 1080;
+        req.actions = vec![switch(0, 1), switch(2_000_000, 0)];
+        let report = run(&req);
+        let hits = reaction_hits(&report, "ntesim.reaction.nova");
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0]["time_us"], first_hit_us);
+        assert_eq!(hits[1]["time_us"], 7_000_000);
+        assert_eq!(hits[0]["actor_index"], 1);
+        assert_eq!(hits[1]["actor_index"], second_owner);
+        for hit in &hits {
+            assert_eq!(hit["non_crit_damage"], damage);
+            assert_eq!(hit["critical"], false);
+        }
     }
 }
 

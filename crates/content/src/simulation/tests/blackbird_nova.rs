@@ -183,7 +183,7 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
     state.advance_unpaused_test_clock(5_100_000);
     nova::observe(&req, &mut state, 0, 3, &metadata, 5000).unwrap(); // Half-open expiry.
     for (target, generation, expected) in [(0, 10, 2000), (1, 11, 500)] {
-        let effect = nova::end(&req, &mut state, 0, target, generation)
+        let effect = nova::end(&req, &mut state, 0, target, generation, true)
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -191,7 +191,7 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
             ExactFraction::new(expected, 1).unwrap()
         );
         assert!(
-            nova::end(&req, &mut state, 0, target, generation)
+            nova::end(&req, &mut state, 0, target, generation, true)
                 .unwrap()
                 .is_none()
         );
@@ -231,10 +231,11 @@ fn blackbird_nova_source_defeat_stops_extra_and_child_but_keeps_shared_pending_d
 }
 
 #[test]
-fn blackbird_nova_authored_refresh_wins_and_old_settlement_cannot_feed_the_new_generation() {
+fn blackbird_nova_waits_for_final_expiry_and_discards_replaced_accumulation() {
     let mut req = request(&[(1_000_000, 10_000)]);
     req.relative_duration_us = 14_000_000;
     req.actors[1].initial_cycle = 100;
+    req.actors[0].static_stats.cycle_intensity = Ratio::one();
     req.actions.push(super::reactions::switch(3_000_000, 0));
     let mut hit = req.actions[1].clone();
     if let GameActionCommand::InvokeAbility {
@@ -261,11 +262,9 @@ fn blackbird_nova_authored_refresh_wins_and_old_settlement_cannot_feed_the_new_g
         report["halt_diagnostic"], report["rejected_action"]
     );
     let extra = extras(&report);
-    assert_eq!(extra.len(), 2);
-    assert_eq!(extra[0]["time_us"], 3_000_000);
-    assert_eq!(extra[0]["applied_hp_loss"], 2000);
-    assert_eq!(extra[1]["time_us"], 8_100_000);
-    assert_eq!(extra[1]["applied_hp_loss"], 1000);
+    assert_eq!(extra.len(), 1);
+    assert_eq!(extra[0]["time_us"], 8_100_000);
+    assert_eq!(extra[0]["applied_hp_loss"], 1000);
     assert_eq!(
         report["trace"]
             .as_array()

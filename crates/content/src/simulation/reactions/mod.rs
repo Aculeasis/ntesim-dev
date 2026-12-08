@@ -131,6 +131,7 @@ pub(crate) fn clear_target_statuses(
     stain::clear_target(buffs, target_index);
     remora::clear_target(buffs, target_index);
     buffs.remove_target_buff(SCORCH_STATUS_ID, REACTION_SOURCE, &target_index.to_string());
+    buffs.remove_target_buff(NOVA_STATUS_ID, REACTION_SOURCE, &target_index.to_string());
     crate::characters::adler::temperance::clear_target(buffs, target_index);
 }
 
@@ -168,7 +169,7 @@ pub(crate) struct ReactionRuntime {
     next_id: u64,
     buds: Vec<BudGeneration>,
     pub(crate) scorch: BTreeMap<usize, ScorchGeneration>,
-    nova: BTreeMap<usize, NovaGeneration>,
+    nova: BTreeMap<usize, BTreeMap<usize, NovaGeneration>>,
     discord_pairs: BTreeSet<(usize, u64, u64)>,
     fired_novas: BTreeSet<u64>,
     ended_novas: BTreeSet<u64>,
@@ -178,6 +179,15 @@ pub(crate) struct ReactionRuntime {
 impl ReactionRuntime {
     pub(crate) fn record_reaction(&mut self, kind: ReactionKind) {
         self.reaction_counts[kind as usize] = self.reaction_counts[kind as usize].saturating_add(1);
+    }
+
+    fn newest_live_nova(&self, target_index: usize, now_us: u64) -> Option<u64> {
+        self.nova
+            .get(&target_index)?
+            .values()
+            .filter(|entry| entry.expires_at_us > now_us)
+            .map(|entry| entry.generation)
+            .max()
     }
 
     pub(crate) fn pause_world(&mut self, from: u64, delta: u64) -> Result<(), String> {
@@ -191,7 +201,7 @@ impl ReactionRuntime {
             anchor(&mut scorch.scheduled_until_us, delta)?;
             anchor(&mut scorch.expires_at_us, delta)?;
         }
-        for nova in self.nova.values_mut() {
+        for nova in self.nova.values_mut().flat_map(BTreeMap::values_mut) {
             future(&mut nova.expires_at_us, from, delta)?;
         }
         for remora in self.remora.values_mut() {
@@ -201,9 +211,8 @@ impl ReactionRuntime {
     }
 }
 
-/// Emit the single Discord callback for a live same-target Scorch/Nova pair.
-/// The pair key uses both application generations, so refresh/reuse cannot
-/// cause ticks or readiness checks to refire it.
+/// Use the newest live Nova when this application overlaps several.
+/// Both generation IDs prevent repeated checks from refiring the pair.
 pub(super) fn try_discord_pair(
     ctx: &mut EventContext<'_>,
     target_index: usize,
@@ -224,14 +233,7 @@ pub(super) fn try_discord_pair(
     else {
         return Ok(());
     };
-    let Some(nova) = ctx
-        .state
-        .reactions
-        .nova
-        .get(&target_index)
-        .filter(|entry| entry.expires_at_us > now_us)
-        .map(|entry| entry.generation)
-    else {
+    let Some(nova) = ctx.state.reactions.newest_live_nova(target_index, now_us) else {
         return Ok(());
     };
     if !ctx
@@ -587,15 +589,13 @@ fn validate_discord_pair_admission(
         .scorch
         .get(&target_index)
         .filter(|entry| entry.expires_at_us > now_us);
-    let live_nova = state
-        .reactions
-        .nova
-        .get(&target_index)
-        .filter(|entry| entry.expires_at_us > now_us);
     let creates_new_pair = match reaction {
         // A qualified Scorch application receives a fresh pair identity even
         // when its existing generation keeps the prior tick phase.
-        ntesim_data::reaction_values::ReactionResult::Scorch => live_nova.is_some(),
+        ntesim_data::reaction_values::ReactionResult::Scorch => state
+            .reactions
+            .newest_live_nova(target_index, now_us)
+            .is_some(),
         // Nova always receives a fresh generation when admitted.
         ntesim_data::reaction_values::ReactionResult::Nova => live_scorch.is_some(),
         _ => false,

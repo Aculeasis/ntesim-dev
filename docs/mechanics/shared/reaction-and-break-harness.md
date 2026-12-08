@@ -66,7 +66,7 @@ The caller explicitly selects a reaction; the listed fixed damage values are har
   - Duration: $15.0\text{ seconds}$ (`15_000_000` $\mu\text{s}$).
   - Max stacks: $3$.
   - Stacking refreshes duration; ticks occur on schedule without immediate tick on application.
-- `ReactionKind::Nova`: explosive reaction dealing $45\,000$ base damage, detonating immediately on refresh.
+- `ReactionKind::Nova`: explicit detonation dealing $45\,000$ base damage at the supplied timestamp. The [gameplay simulation](cycles-and-break.md#selected-aurelia-nova-stain-and-discord-dependencies) schedules Nova timers separately.
 - `ReactionKind::Remora`: charging remora bomb dealing $10\,000$ base damage.
 
 Scorch retains the latest applying actor as its owner. Advancing time settles every scheduled tick before expiry, even when the caller jumps across the entire duration; no tick occurs at the expiry boundary. Attack and explicit-reaction calls return the periodic receipts produced while advancing to their timestamp. Polling frequency cannot change damage or attribution.

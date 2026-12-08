@@ -58,7 +58,7 @@ Some guides repeat the English client's +10% ATK translation error for R6. The C
 
 ### Nova MaxHP extraction
 
-At each eligible [Nova end](../../shared/cycles-and-break.md) on a living enemy, the model grants each party member flat MaxHP of 10% of Fadia's combat base MaxHP, including A3. Each accepted grant `a` lowers the target's MaxHP by `20 × a` once. Each party member's cumulative gain from this Fadia is capped at 50% of her combat base MaxHP. The target's 1 MaxHP floor can reduce the grant proportionally.
+When the [last Nova expires naturally](../../shared/cycles-and-break.md) on a living enemy, the model grants each party member flat MaxHP of 10% of Fadia's combat base MaxHP, including A3. Each accepted grant `a` lowers the target's MaxHP by `20 × a` once. Each party member's cumulative gain from this Fadia is capped at 50% of her combat base MaxHP. The target's 1 MaxHP floor can reduce the grant proportionally.
 
 This changes stat caps and may clamp the target's current HP. It creates no ordinary damage or healing packet. The modeled ledger survives Fadia's defeat and rolls back on combat exit. The ratio and cap interpretation uses the client extraction curves and the end-trigger description. Native cap aggregation, target limits and extraction behavior on refresh or dispel remain unmeasured.
 

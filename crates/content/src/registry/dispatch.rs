@@ -1681,14 +1681,15 @@ pub(crate) fn on_nova_removed(
     target_index: usize,
     generation: u64,
     command_index: usize,
+    status_ended: bool,
 ) -> Result<Vec<crate::runtime_api::NovaEndEffect>, String> {
     let mut effects = Vec::new();
     for owner in 0..ctx.request.actors.len() {
         match ctx.request.actors[owner].character_id.as_str() {
-            "character:1020" => {
+            "character:1020" if status_ended => {
                 crate::characters::haniel::stats::nova_end(ctx, owner, target_index, generation)?
             }
-            "character:1039" => {
+            "character:1039" if status_ended => {
                 crate::characters::fadia::stats::nova_end(ctx, owner, target_index)?
             }
             "character:1042" => {
@@ -1698,11 +1699,12 @@ pub(crate) fn on_nova_removed(
                     owner,
                     target_index,
                     generation,
+                    status_ended,
                 )? {
                     effects.push(effect);
                 }
             }
-            "character:1070" => {
+            "character:1070" if status_ended => {
                 crate::characters::aurelia::harmonics::schedule_harmonics_if_eligible(
                     ctx,
                     owner,

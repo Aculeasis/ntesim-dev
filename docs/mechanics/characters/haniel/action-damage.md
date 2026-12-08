@@ -172,7 +172,7 @@ applies at the required breakthrough stages.
 
 ### It's Friendship! (B2)
 
-At the end of each Nova generation on a living target, each ally gains
+When the last Nova expires naturally on a living target, each ally gains
 flat ATK equal to 8% of Haniel's weapon-inclusive base ATK captured at
 combat entry. The target loses half the accepted gain. The cumulative
 gain per ally is capped at 16% of Haniel's captured base ATK across all

@@ -1,4 +1,4 @@
-//! Nova has one damage deadline and a separate, generation-checked removal.
+//! Each Nova owner has a damage deadline and a separate status expiry.
 use super::*;
 
 pub(in crate::simulation) fn apply(
@@ -23,29 +23,34 @@ fn apply_with_lineage(
     let end_at = now_us
         .checked_add(NOVA_STATUS_US)
         .ok_or("Nova expiry deadline overflow")?;
-    // Refresh ends the previous generation even if its5s damage already fired.
-    // The end callback flushes only still-pending damage, before notifying owners.
-    if let Some(pending) = ctx.state.reactions.nova.remove(&target_index) {
+    let generation = ctx.state.reactions.next_id;
+    ctx.state.reactions.next_id += 1;
+    let replaced = ctx
+        .state
+        .reactions
+        .nova
+        .entry(target_index)
+        .or_default()
+        .insert(
+            snapshot.owner_index,
+            NovaGeneration {
+                generation,
+                snapshot: snapshot.clone(),
+                expires_at_us: end_at,
+            },
+        );
+    if let Some(replaced) = replaced {
+        // The replacement is already active when the old packet settles.
         schedule(
             ctx,
             now_us,
             GameEventData::ReactionNovaEnd(Box::new(NovaEvent {
                 target_index,
-                generation: pending.generation,
-                snapshot: pending.snapshot,
+                generation: replaced.generation,
+                snapshot: replaced.snapshot,
             })),
         )?;
     }
-    let generation = ctx.state.reactions.next_id;
-    ctx.state.reactions.next_id += 1;
-    ctx.state.reactions.nova.insert(
-        target_index,
-        NovaGeneration {
-            generation,
-            snapshot: snapshot.clone(),
-            expires_at_us: end_at,
-        },
-    );
     let event = NovaEvent {
         target_index,
         generation,
@@ -150,13 +155,22 @@ pub(in crate::simulation) fn end(
         return Ok(());
     }
     settle(ctx, event.clone())?;
-    if ctx
+    let owner_index = event.snapshot.owner_index;
+    let last_expired = ctx
         .state
         .reactions
         .nova
-        .get(&event.target_index)
-        .is_some_and(|current| current.generation == event.generation)
-    {
+        .get_mut(&event.target_index)
+        .is_some_and(|owners| {
+            if owners
+                .get(&owner_index)
+                .is_some_and(|current| current.generation == event.generation)
+            {
+                owners.remove(&owner_index);
+            }
+            owners.is_empty()
+        });
+    if last_expired {
         ctx.state.reactions.nova.remove(&event.target_index);
         ctx.state.buffs.remove_target_buff(
             NOVA_STATUS_ID,
@@ -164,6 +178,7 @@ pub(in crate::simulation) fn end(
             &event.target_index.to_string(),
         );
     }
+    let status_ended = last_expired && ctx.state.targets[event.target_index].hp_current > 0;
     let effects = crate::registry::on_nova_removed(
         &mut crate::runtime_api::CallbackContext {
             request: ctx.request,
@@ -175,6 +190,7 @@ pub(in crate::simulation) fn end(
         event.target_index,
         event.generation,
         event.snapshot.command_index,
+        status_ended,
     )?;
     let reapply = effects.iter().any(|effect| effect.reapply);
     for effect in effects {
@@ -193,9 +209,6 @@ pub(in crate::simulation) fn end(
             ..Default::default()
         }),
     );
-    // A simultaneous authored switch has already installed its new generation.
-    // It wins over this automatic child, whose lineage cannot make a grandchild.
-    let owner_index = event.snapshot.owner_index;
     if reapply && !ctx.state.reactions.nova.contains_key(&event.target_index) {
         apply_with_lineage(
             ctx,

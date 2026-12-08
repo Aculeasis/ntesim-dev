@@ -13,7 +13,7 @@ pub(crate) fn action(owner: usize, command: usize, active_stop: bool) -> ClockDo
 
 pub(crate) fn immediate_callback(event: &GameEventData) -> bool {
     match event {
-        GameEventData::ReactionNovaEnd(_) => true, // Explicit reapplication or Discord closure.
+        GameEventData::ReactionNovaEnd(_) => true, // Same-owner reapplication.
         GameEventData::Content(content) => content.immediate_at_same_timestamp(),
         _ => false,
     }

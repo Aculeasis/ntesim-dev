@@ -59,7 +59,7 @@ The modeled early grounded transitions occur after the outgoing damage requests 
 | Effect | Implemented behavior |
 | --- | --- |
 | Cadenza | Skill refreshes the state to 12 seconds. It powers jellyfish projectiles. Canon Chorus has no Cadenza producer. |
-| Harmonics, B2 | Ending a Nova generation on a living target schedules hits at +.3, +.6 and +.9 seconds. Aurelia supplies live stats even off field. The owner and target must still be alive at delivery. |
+| Harmonics, B2 | Natural expiry of the last Nova on a living target schedules hits at +.3, +.6 and +.9 seconds. Aurelia supplies live stats even off field. The owner and target must still be alive at delivery. |
 | Crescendo, B4 | Each connected jellyfish-bullet recipient adds one stack worth 1% of base ATK. The model uses a common five-second expiry refreshed on hit. Crossing to 10 stacks grants a one-time two-second extension for that stack generation. |
 | A1 | +15 percentage points of CR while Cadenza is active. |
 | A2 | Explicit Critical Dodge success or admitted Dissonance grants five seconds of Cadenza or adds five seconds up to 12 remaining. |
