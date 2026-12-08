@@ -1,7 +1,7 @@
 use super::native::native_unbal_value;
 use super::*;
 use std::hash::BuildHasher;
-use std::sync::{LazyLock, RwLock};
+use std::sync::{Arc, LazyLock, RwLock};
 
 type ActionPacketCoords<'a> = (&'a str, &'a str, &'a str, &'a str);
 
@@ -356,8 +356,8 @@ pub(super) fn action_from_research(
     hypothesis_id: &str,
     description: &str,
     input_action_role: Option<InputActionRole>,
-    source_evidence: Option<NativeEvidence>,
-    identity_evidence: Option<NativeEvidence>,
+    source_evidence: Option<Arc<NativeEvidence>>,
+    identity_evidence: Option<Arc<NativeEvidence>>,
 ) -> Result<ActionMetadata, String> {
     let mut categories = BTreeSet::new();
     for tag in raw_tags {
@@ -410,7 +410,7 @@ fn packet_from_research(
     description: &str,
     assumptions: &BTreeMap<String, String>,
     native_ga_name: Option<String>,
-    source_evidence: Option<NativeEvidence>,
+    source_evidence: Option<Arc<NativeEvidence>>,
     (fixed_crit_rate, fixed_crit_rate_provenance): (
         Option<ExactFraction>,
         Option<MetadataProvenance>,

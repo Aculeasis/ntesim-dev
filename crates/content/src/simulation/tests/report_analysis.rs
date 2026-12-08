@@ -170,6 +170,28 @@ fn delta_timeline_and_buff_catalog_reject_tampering_and_round_trip_null_clears()
     let base = program.run(program.seed()).unwrap().report;
     base.validate_state_timeline().unwrap();
 
+    // A refreshed modifier snapshot can change its definition under the same instance ID.
+    let active = crate::simulation::ActiveBuffRef {
+        instance_id: 1,
+        buff_def_id: 0,
+        stacks: 1,
+        duration: ntesim_core::buffs::dispatch::BuffDuration::Permanent,
+    };
+    let mut buff = active.into_instance(&base.buff_catalog[0]);
+    let mut recorder = crate::simulation::timeline::Recorder::default();
+    assert_eq!(recorder.encode_buffs(std::slice::from_ref(&buff)), [active]);
+    buff.duration = ntesim_core::buffs::dispatch::BuffDuration::Timed {
+        duration_us: 10,
+        expires_at_us: 30,
+    };
+    assert_eq!(
+        recorder.encode_buffs(std::slice::from_ref(&buff))[0].buff_def_id,
+        0
+    );
+    buff.stat_modifiers
+        .insert("changed_stat".into(), crate::formula::Ratio::one());
+    assert_eq!(recorder.encode_buffs(&[buff])[0].buff_def_id, 1);
+
     // JSON round-trip preserves delta_option Some(None) ("null") and full timeline parity.
     let mut clearance_actor = base.final_actor_states[0].clone();
     clearance_actor.charge_remainder = Some(ExactFraction::new(1, 2).unwrap());

@@ -10,6 +10,7 @@ pub(crate) const ABILITY: &str = "GA_ForkTrigger_TigerTally_ready";
 // GA_ForkTrigger_TigerTally_ready uses CoolDwonCurveTable.GA_AbyssCard_CD_share.
 pub(crate) const COOLDOWN_US: u64 = 1_000_000;
 
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Parameters {
     pub(crate) duration_us: u64,
     damage_bonus: Ratio,

@@ -278,7 +278,14 @@ pub fn charge_add(
     if content_id != "ntesim-current" && !tables.contains_key(OVERLAY_TABLE) {
         return Err("explicit native damage table required outside the baseline package".into());
     }
-    if !tables.contains_key(OVERLAY_TABLE) && !tables.contains_key(TABLE_NAME) {
+    // The embedded transport is generated from these same typed packets.
+    // A caller-owned table, even with the same name, supplies its own values.
+    let uses_typed_rows = !tables.contains_key(OVERLAY_TABLE)
+        && tables.get(TABLE_NAME).is_none_or(|value| {
+            crate::skill_levels::frozen::table(TABLE_NAME)
+                .is_some_and(|frozen| std::ptr::eq(value, frozen))
+        });
+    if uses_typed_rows {
         let Some(packet) = lookup_typed_packet(id)? else {
             return Ok(None);
         };
@@ -547,8 +554,31 @@ mod tests {
         assert!(lookup(&tables, key).is_err());
         tables.get_mut(OVERLAY_TABLE).unwrap()["rows"][key] = json!({"GAName":"GA_Mint019_Skill"});
         assert!(lookup(&tables, key).unwrap().1.get("ChargeAdd").is_none());
+        assert_eq!(charge_add("research", &tables, key).unwrap(), None);
         tables.get_mut(OVERLAY_TABLE).unwrap()["source_id"] = json!(SOURCE_ID);
         assert!(lookup(&tables, key).is_err());
+    }
+
+    #[test]
+    fn charge_uses_typed_values_only_for_the_embedded_damage_table() {
+        let id = "GE_Player_Hathor_AirAttack_Damage";
+        let frozen = crate::skill_levels::frozen::tables();
+        let charge = charge_add("ntesim-current", frozen, &id.to_ascii_lowercase())
+            .unwrap()
+            .unwrap();
+        assert_eq!((charge.numerator(), charge.denominator()), (63, 10));
+
+        let mut row = frozen[TABLE_NAME]["rows"][id].clone();
+        row["ChargeAdd"] = json!(0.125);
+        let custom = BTreeMap::from([(
+            TABLE_NAME.into(),
+            json!({
+                "schema_version": 1, "source_id": SOURCE_ID, "rows": { (id): row }
+            }),
+        )]);
+        let charge = charge_add("ntesim-current", &custom, id).unwrap().unwrap();
+        assert_eq!((charge.numerator(), charge.denominator()), (1, 8));
+        assert!(charge_add("research", frozen, id).is_err());
     }
 }
 #[test]

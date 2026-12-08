@@ -2,6 +2,7 @@ use crate::HypothesisId;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{GameActorConfig, GearProcConfig};
 
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Arc {
     SilentGarden(crate::weapons::jingmotingyuan::arc::Parameters),
     Eclipse { duration_us: u64, cooldown_us: u64 },

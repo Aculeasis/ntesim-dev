@@ -1662,8 +1662,12 @@ impl PreparedExecution {
             declared_model_assumption_ids: request.model_assumptions.keys().cloned().collect(),
             resolved_model_assumption_ids: resolved_model_assumptions.into_keys().collect(),
             callback_model_assumption_ids: callback_model_assumptions.into_keys().collect(),
-            evidence_catalog: std::mem::take(&mut self.state.evidence_catalog),
-            metadata_catalog: std::mem::take(&mut self.state.metadata_catalog),
+            evidence_catalog: std::sync::Arc::unwrap_or_clone(std::mem::take(
+                &mut self.state.evidence_catalog,
+            )),
+            metadata_catalog: std::sync::Arc::unwrap_or_clone(std::mem::take(
+                &mut self.state.metadata_catalog,
+            )),
             buff_catalog: self.timeline.buff_catalog,
             success: self.success,
             execution_completed: self.execution_completed,

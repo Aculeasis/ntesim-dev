@@ -12,7 +12,7 @@ description = "Universal, auditable combat and damage simulator for Neverness to
 readme = "README.md"
 
 [workspace.dependencies]
-serde = { version = "=1.0.228", features = ["derive"] }
+serde = { version = "=1.0.228", features = ["derive", "rc"] }
 serde_json = { version = "=1.0.145", features = ["arbitrary_precision", "float_roundtrip"] }
 sha2 = "=0.10.9"
 ntesim-contracts = { path = "crates/contracts" }

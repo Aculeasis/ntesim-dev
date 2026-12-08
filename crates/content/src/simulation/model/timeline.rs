@@ -85,6 +85,21 @@ pub struct GameBuffCatalogEntry {
 }
 
 impl GameBuffCatalogEntry {
+    pub(crate) fn matches_instance(&self, buff: &ActiveBuffInstance) -> bool {
+        self.id == buff.id
+            && self.owner_actor == buff.owner_actor
+            && self.source == buff.source
+            && self.recipient == buff.recipient
+            && self.stacking_scope == buff.stacking_scope
+            && self.source_lifetime == buff.source_lifetime
+            && self.refresh_policy == buff.refresh_policy
+            && self.max_stacks == buff.max_stacks
+            && self.decay_policy == buff.decay_policy
+            && self.semantic_tags == buff.semantic_tags
+            && self.stat_modifiers == buff.stat_modifiers
+            && self.clock_basis == ntesim_core::kernel::timing::ClockDomain::World
+    }
+
     pub(crate) fn from_instance(buff: &ActiveBuffInstance) -> Self {
         Self {
             clock_basis: ntesim_core::kernel::timing::ClockDomain::World,

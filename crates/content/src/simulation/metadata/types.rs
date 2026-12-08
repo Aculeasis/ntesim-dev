@@ -3,6 +3,7 @@ use ntesim_core::combat::DamageKind;
 use ntesim_data::native_action_metadata::NativeEvidence;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use ntesim_contracts::hypotheses::HypothesisId;
 
@@ -90,7 +91,7 @@ impl ActionCategory {
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum MetadataProvenance {
-    Native { evidence: NativeEvidence },
+    Native { evidence: Arc<NativeEvidence> },
     AcceptedModelHypothesis { id: String, description: String },
 }
 
@@ -104,8 +105,8 @@ pub struct ActionMetadata {
     pub input_role: Option<InputActionRole>,
     pub input_role_provenance: Option<MetadataProvenance>,
     pub primary_slot: Option<PrimaryActionSlot>,
-    pub source_evidence: Option<NativeEvidence>,
-    pub identity_evidence: Option<NativeEvidence>,
+    pub source_evidence: Option<Arc<NativeEvidence>>,
+    pub identity_evidence: Option<Arc<NativeEvidence>>,
     pub provenance: MetadataProvenance,
 }
 
@@ -258,7 +259,7 @@ pub struct PacketMetadata {
     pub unbal_value_provenance: Option<MetadataProvenance>,
     pub semantic_tags: BTreeSet<String>,
     pub semantic_provenance: Option<MetadataProvenance>,
-    pub source_evidence: Option<NativeEvidence>,
+    pub source_evidence: Option<Arc<NativeEvidence>>,
     pub provenance: MetadataProvenance,
     #[serde(default)]
     pub packet_kind: PacketClassification,

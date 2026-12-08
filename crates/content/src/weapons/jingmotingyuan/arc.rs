@@ -39,6 +39,7 @@ impl State {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Parameters {
     pub(crate) cooldown_us: u64,
     hp_ratio: ExactFraction,

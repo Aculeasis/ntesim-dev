@@ -2,6 +2,7 @@ use super::config::GearProcConfig;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RuntimeState {
+    arc_projection: std::sync::OnceLock<Result<super::arc::Arc, String>>,
     pub(crate) good_boy: crate::weapons::good_boy::State,
     pub(crate) noros: crate::weapons::noros::State,
     pub(crate) mind_royale: crate::weapons::mind_royale::State,
@@ -25,6 +26,18 @@ pub(crate) struct RuntimeState {
     pub(crate) black_book: crate::weapons::black_book::State,
     pub(crate) echoes_on_hold: crate::weapons::echoes_on_hold::State,
     pub(crate) quiet_manor_attacks: std::collections::BTreeSet<usize>,
+}
+
+impl RuntimeState {
+    /// Equipment configuration is fixed for this actor throughout the run.
+    pub(crate) fn projected_arc(
+        &self,
+        config: &crate::simulation::GameActorConfig,
+    ) -> Result<super::arc::Arc, String> {
+        self.arc_projection
+            .get_or_init(|| super::arc::Arc::project(config))
+            .clone()
+    }
 }
 
 pub(crate) fn initialize_runtime(

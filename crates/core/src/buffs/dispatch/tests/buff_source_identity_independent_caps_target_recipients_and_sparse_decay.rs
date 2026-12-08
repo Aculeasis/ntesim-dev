@@ -65,7 +65,11 @@ fn buff_source_identity_independent_caps_target_recipients_and_sparse_decay() {
         }
     );
     let mut advanced = manager.clone();
+    assert!(!advanced.has_due_expiry(9));
+    assert!(advanced.has_due_expiry(10));
     advanced.advance_time(21);
+    assert!(!advanced.has_due_expiry(21));
+    assert!(advanced.has_due_expiry(30));
     assert_eq!(
         advanced
             .get_stat_modifiers_for_target("target-a", 21)

@@ -254,7 +254,7 @@ pub(crate) fn apply(
         // Reapplication replaces the pending delivery as well as its deadline.
         // Otherwise an obsolete snapshot can deal damage and retrigger gear.
         if let Some(stale_seq) = train.pending_tick_seq.take() {
-            ctx.queue.retain(|event| event.seq != stale_seq);
+            ctx.queue.remove_seq(stale_seq);
         }
         let active = train.stacks > 0 && kind.active_at(apply_us, train.deadline_us);
         let next_tick_us = if active {
@@ -369,7 +369,7 @@ pub(crate) fn target_defeated(ctx: &mut CallbackContext<'_>, target: usize) -> R
                 if let Some(train) = trains.remove(&target)
                     && let Some(seq) = train.pending_tick_seq
                 {
-                    ctx.queue.retain(|e| e.seq != seq);
+                    ctx.queue.remove_seq(seq);
                 }
             }
         }

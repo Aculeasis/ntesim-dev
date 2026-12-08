@@ -603,56 +603,35 @@ impl BuffManager {
         Ok(())
     }
 
+    pub fn has_due_expiry(&self, now_us: u64) -> bool {
+        self.active_buffs.iter().any(|buff| {
+            matches!(buff.duration, BuffDuration::Timed { expires_at_us, .. } if expires_at_us <= now_us)
+        })
+    }
+
     pub fn advance_time(&mut self, now_us: u64) {
-        let mut i = 0;
-        let mut removed_any = false;
-        while i < self.active_buffs.len() {
-            let mut expired = false;
-            let mut one_stack_decay = false;
-            let mut dur_step = 0;
-
-            let is_expired = match self.active_buffs[i].duration {
-                BuffDuration::Timed {
-                    expires_at_us,
-                    duration_us,
-                } => {
-                    dur_step = duration_us;
-                    now_us >= expires_at_us
-                }
-                BuffDuration::Permanent => false,
+        let before = self.active_buffs.len();
+        self.active_buffs.retain_mut(|buff| {
+            let BuffDuration::Timed {
+                duration_us,
+                expires_at_us,
+            } = &mut buff.duration
+            else {
+                return true;
             };
-
-            if is_expired {
-                if self.active_buffs[i].decay_policy == DecayPolicy::OneByOne
-                    && self.active_buffs[i].stacks > 1
-                {
-                    one_stack_decay = true;
-                } else {
-                    expired = true;
+            // A sparse advance can cross several one-stack decay deadlines.
+            while *expires_at_us <= now_us {
+                if buff.decay_policy != DecayPolicy::OneByOne || buff.stacks <= 1 {
+                    return false;
                 }
+                buff.stacks -= 1;
+                *expires_at_us = expires_at_us
+                    .checked_add(*duration_us)
+                    .expect("validated decay horizon");
             }
-
-            if expired {
-                self.active_buffs.remove(i);
-                removed_any = true;
-            } else if one_stack_decay {
-                let old_expiry = match self.active_buffs[i].duration {
-                    BuffDuration::Timed { expires_at_us, .. } => expires_at_us,
-                    _ => unreachable!(),
-                };
-                self.active_buffs[i].stacks -= 1;
-                self.active_buffs[i].duration = BuffDuration::Timed {
-                    duration_us: dur_step,
-                    expires_at_us: old_expiry
-                        .checked_add(dur_step)
-                        .expect("validated decay horizon"),
-                };
-                // Revisit this stack when a sparse advance crossed several deadlines.
-            } else {
-                i += 1;
-            }
-        }
-        if removed_any {
+            true
+        });
+        if self.active_buffs.len() != before {
             self.rebuild_id_bloom();
         }
     }

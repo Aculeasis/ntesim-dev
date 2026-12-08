@@ -213,8 +213,7 @@ impl EventQueue {
             return;
         }
         self.bud_stop_exception = enabled;
-        let events = self.drain().collect::<Vec<_>>();
-        for event in events {
+        for event in self.drain() {
             if matches!(event.data, GameEventData::ReactionPistil(_)) {
                 self.detached_domains.remove(&event.seq);
             }
@@ -229,8 +228,7 @@ impl EventQueue {
         let target = (context.owner, generation);
         self.mode_contexts.insert(target, context);
         // Mode setup schedules its finite callbacks before admission commits.
-        let events = self.drain().collect::<Vec<_>>();
-        for event in events {
+        for event in self.drain() {
             if Self::mode_clock_key(&event.data) == Some(target) {
                 self.detached_domains.remove(&event.seq);
                 let domain = self.domain(&event.data);
@@ -272,8 +270,11 @@ impl EventQueue {
         };
         if let Some(queue) = self.domains.remove(&old) {
             self.next_head.set(None);
-            for event in &queue.events {
-                self.push_on(old, self.projected(&queue, event));
+            for event in queue.events {
+                self.push_on(
+                    old,
+                    Self::project_owned(self.now_us, queue.elapsed_us, event),
+                );
             }
         }
     }
@@ -356,6 +357,12 @@ impl EventQueue {
         self.domains
             .values()
             .any(|queue| queue.events.iter().any(|timed| timed.event.seq == seq))
+    }
+    pub(crate) fn remove_seq(&mut self, seq: u64) {
+        self.next_head.set(None);
+        for queue in self.domains.values_mut() {
+            queue.events.retain(|timed| timed.event.seq != seq);
+        }
     }
     pub(crate) fn mutate_by_seq(
         &mut self,
@@ -494,13 +501,13 @@ impl EventQueue {
     }
     pub(crate) fn drain(&mut self) -> std::vec::IntoIter<ScheduledGameEvent> {
         self.next_head.set(None);
-        for (&domain, queue) in &self.domains {
-            for event in &queue.events {
+        let mut events = Vec::with_capacity(self.len());
+        for (domain, queue) in std::mem::take(&mut self.domains) {
+            for event in queue.events {
                 self.detached_domains.insert(event.event.seq, domain);
+                events.push(Self::project_owned(self.now_us, queue.elapsed_us, event));
             }
         }
-        let events = self.iter().collect::<Vec<_>>();
-        self.domains.clear();
         events.into_iter()
     }
     pub(crate) fn replace(&mut self, events: Vec<ScheduledGameEvent>) {

@@ -95,7 +95,7 @@ pub(super) fn settle(
         identity.resource_multiplier,
         &delivery.metadata,
     )?;
-    effects::after_damage(ctx, &delivery, &outcome, &calculated)?;
+    effects::after_damage(ctx, &delivery, &outcome, calculated.assumptions)?;
     if !outcome.connected {
         crate::registry::on_zero_periodic_delivery(
             &mut crate::runtime_api::CallbackContext {

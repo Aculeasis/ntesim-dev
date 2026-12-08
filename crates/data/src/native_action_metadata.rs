@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
     collections::BTreeMap,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 // Only exact immutable embedded row identities enter this cache. Injected table
@@ -115,13 +115,13 @@ pub struct NativeAbilityMetadata {
     /// Native Value.AbilityIndex, kept separate from the serialized list position.
     pub native_ability_index: Option<u64>,
     pub raw_ability_config_entry: Value,
-    pub config_evidence: NativeEvidence,
+    pub config_evidence: Arc<NativeEvidence>,
     pub row_state: RowState,
     pub tag_state: FieldState,
     pub gameplay_tag_names: Vec<NativeTagName>,
     pub raw_ability_gameplay_tag: Option<Value>,
     pub raw_row: Option<Value>,
-    pub evidence: Option<NativeEvidence>,
+    pub evidence: Option<Arc<NativeEvidence>>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -135,7 +135,7 @@ pub struct NativeDamageEffectMetadata {
     pub raw_damage_type_ex: Option<Value>,
     pub raw_damage_source_category: Option<Value>,
     pub raw_row: Option<Value>,
-    pub evidence: Option<NativeEvidence>,
+    pub evidence: Option<Arc<NativeEvidence>>,
 }
 
 pub const SUMMON_DAMAGE_TAG: &str = "State.Damage.Summon";
@@ -143,7 +143,7 @@ pub const SUMMON_DAMAGE_TAG: &str = "State.Damage.Summon";
 /// Consumed InheritableAssetTags from the released Iroi lamb GameplayEffects.
 pub fn damage_summon_tag_evidence(
     native: &NativeDamageEffectMetadata,
-) -> Result<Option<NativeEvidence>, String> {
+) -> Result<Option<Arc<NativeEvidence>>, String> {
     let Some((lamb, action)) = native
         .effect_id
         .strip_prefix("GE_Player_Oneiroi_")
@@ -211,16 +211,16 @@ fn evidence(
     row: &str,
     value: &Value,
     field_pointer: Option<&str>,
-) -> Result<NativeEvidence, String> {
+) -> Result<Arc<NativeEvidence>, String> {
     let escaped = row.replace('~', "~0").replace('/', "~1");
     let pointer = format!("/rows/{escaped}{}", field_pointer.unwrap_or(""));
-    Ok(NativeEvidence {
+    Ok(Arc::new(NativeEvidence {
         content_id: content_id.to_owned(),
         table: table.to_owned(),
         row: row.to_owned(),
         pointer,
         row_sha256: row_hash(table, row, value)?,
-    })
+    }))
 }
 
 fn collect_tags(value: &Value, pointer: &str, output: &mut Vec<NativeTagName>) {

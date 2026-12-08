@@ -8,6 +8,10 @@ use crate::simulation::{
 };
 use std::collections::BTreeMap;
 use std::hash::BuildHasher;
+use std::sync::Arc;
+
+type PacketMetadataIds =
+    ntesim_core::FastHashMap<u64, Vec<(crate::simulation::metadata::ActionPacketMetadata, usize)>>;
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct AbilityTimingOverrides {
@@ -29,19 +33,17 @@ pub(crate) struct GameSimulatorState {
     pub(crate) record_detail: bool,
     pub(crate) healing_receipts: Vec<crate::simulation::GameHealingReceipt>,
     pub(crate) seed: u64,
-    pub(crate) damage_bonuses:
-        Option<std::sync::Arc<[crate::simulation::hit::PreparedDamageBonuses]>>,
+    pub(crate) damage_bonuses: Option<Arc<[crate::simulation::hit::PreparedDamageBonuses]>>,
     pub(crate) origins: crate::simulation::origin::Origins,
     pub(crate) combat_stamina: Option<crate::simulation::CombatStaminaReport>,
     pub(crate) input_receipts: Vec<crate::simulation::PlayerInputReceipt>,
-    pub(crate) evidence_catalog: Vec<ntesim_data::native_action_metadata::NativeEvidence>,
-    pub(crate) metadata_catalog: Vec<crate::simulation::metadata::NormalizedActionPacketMetadata>,
+    // Support admission snapshots share the catalogs until either state adds a row.
+    pub(crate) evidence_catalog: Arc<Vec<ntesim_data::native_action_metadata::NativeEvidence>>,
+    pub(crate) metadata_catalog:
+        Arc<Vec<crate::simulation::metadata::NormalizedActionPacketMetadata>>,
     // Per-run normalized IDs are assigned on first use. The lookup key keeps
     // the complete source metadata except for the separately returned group.
-    packet_metadata_ids: ntesim_core::FastHashMap<
-        u64,
-        Vec<(crate::simulation::metadata::ActionPacketMetadata, usize)>,
-    >,
+    packet_metadata_ids: Arc<PacketMetadataIds>,
     pub(crate) receipt_model_assumptions: BTreeMap<String, String>,
     pub(crate) execution_model_assumptions: BTreeMap<String, String>,
     pub(crate) current_time_us: u64,
@@ -322,7 +324,7 @@ impl GameSimulatorState {
             return index;
         }
         let index = self.evidence_catalog.len();
-        self.evidence_catalog.push(evidence.clone());
+        Arc::make_mut(&mut self.evidence_catalog).push(evidence.clone());
         index
     }
 
@@ -515,7 +517,7 @@ impl GameSimulatorState {
             index
         } else {
             let index = self.metadata_catalog.len();
-            self.metadata_catalog.push(normalized);
+            Arc::make_mut(&mut self.metadata_catalog).push(normalized);
             index
         };
         const MAX_PACKET_LOOKUPS: usize = 512;
@@ -524,7 +526,7 @@ impl GameSimulatorState {
             key.binding.energy_group_id = None;
             // Every key field except the execution-local group is represented
             // in the normalized catalog, so unique keys fit the same bound.
-            self.packet_metadata_ids
+            Arc::make_mut(&mut self.packet_metadata_ids)
                 .entry(hash)
                 .or_default()
                 .push((key, metadata_id));
@@ -650,8 +652,8 @@ impl GameSimulatorState {
             damage_bonuses: None,
             origins: crate::simulation::origin::Origins::default(),
             input_receipts: Vec::new(),
-            evidence_catalog: Vec::new(),
-            metadata_catalog: Vec::new(),
+            evidence_catalog: Default::default(),
+            metadata_catalog: Default::default(),
             packet_metadata_ids: Default::default(),
             receipt_model_assumptions: BTreeMap::new(),
             combat_stamina: request
@@ -707,6 +709,10 @@ impl GameSimulatorState {
                 }),
             });
         }
+        let world_us = self.mode_clock.relative_us();
+        if !self.buffs.has_due_expiry(world_us) {
+            return;
+        }
         let gear_tracker = crate::gear::pre_expire_gear_buffs(&self.buffs, self.actors.len());
         let has_hp_suit_buff = self
             .buffs
@@ -727,7 +733,7 @@ impl GameSimulatorState {
                 .unwrap_or(0);
             }
         }
-        self.buffs.advance_time(self.mode_clock.relative_us());
+        self.buffs.advance_time(world_us);
         crate::gear::post_expire_gear_buffs(
             gear_tracker,
             &self.buffs,

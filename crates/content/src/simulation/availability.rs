@@ -12,7 +12,7 @@ pub(super) fn arc(
     state: &GameSimulatorState,
     actor_index: usize,
 ) -> Result<bool, String> {
-    use crate::gear::arc::{Arc, hypothesis};
+    use crate::gear::arc::hypothesis;
 
     let config = &request.actors[actor_index];
     let actor = &state.actors[actor_index];
@@ -20,7 +20,10 @@ pub(super) fn arc(
         return Ok(false);
     }
     let now = state.current_time_us;
-    let arc = Arc::project(config)?.for_admission(actor, now)?;
+    let arc = actor
+        .equipment
+        .projected_arc(config)?
+        .for_admission(actor, now)?;
     Ok(actor
         .ability_cooldowns
         .get(arc.ability_id())

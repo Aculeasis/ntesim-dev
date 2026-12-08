@@ -26,15 +26,16 @@ impl Recorder {
         instances
             .iter()
             .map(|buff| {
-                let entry = GameBuffCatalogEntry::from_instance(buff);
-                let buff_def_id = match self.buff_catalog.iter().position(|e| e == &entry) {
-                    Some(index) => index,
-                    None => {
+                let buff_def_id = self
+                    .buff_catalog
+                    .iter()
+                    .position(|entry| entry.matches_instance(buff))
+                    .unwrap_or_else(|| {
                         let index = self.buff_catalog.len();
-                        self.buff_catalog.push(entry);
+                        self.buff_catalog
+                            .push(GameBuffCatalogEntry::from_instance(buff));
                         index
-                    }
-                };
+                    });
                 ActiveBuffRef {
                     instance_id: buff.instance_id,
                     buff_def_id,
@@ -295,6 +296,9 @@ fn compute_buff_diff(
     previous: &[ActiveBuffRef],
     current: &[ActiveBuffRef],
 ) -> Option<BuffTimelineDiff> {
+    if previous == current {
+        return None;
+    }
     let mut remove = Vec::new();
     for prev in previous {
         if !current.iter().any(|c| c.instance_id == prev.instance_id) {

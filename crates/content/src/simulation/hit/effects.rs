@@ -160,7 +160,7 @@ pub(super) fn after_damage(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
     outcome: &HitOutcome,
-    calculated: &CalculatedHit,
+    mut execution_assumptions: std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
     let HitIdentity {
         command_index,
@@ -177,7 +177,6 @@ pub(super) fn after_damage(
     let connected_hit = outcome.connected;
     let separate_parry_packet = metadata.packet.is_separate_parry();
     let arc_packet = metadata.packet.is_arc_chain();
-    let mut execution_assumptions = calculated.assumptions.clone();
     execution_assumptions.extend(packet_assumptions(request, metadata)?);
     for (id, description) in &execution_assumptions {
         if ctx.state.execution_model_assumptions.get(id) != Some(description) {
