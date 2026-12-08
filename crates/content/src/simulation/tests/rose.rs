@@ -433,7 +433,6 @@ fn rose_thorn_crit_damage_scales_with_stacks() {
         actor: &state.actors[0],
         world_time_us: 1_000_000,
         time_us: 1_000_000,
-        debuff_count: 0,
         damage_effect_id: "caller-effect",
         actor_index: 0,
         active_actor_index: 0,

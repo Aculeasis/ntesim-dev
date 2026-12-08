@@ -1062,23 +1062,12 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     kit.on_hit(ctx)
 }
 
-pub(crate) fn validate_packet_delivery(
+pub(crate) fn validate_unmodeled_scorch_dot_delivery(
     source_config: &GameActorConfig,
     source_actor: &ActorRuntime,
-    packet: &PacketMetadata,
-    target_has_scorch: bool,
-    scorch_replacement_modeled: bool,
-    target_would_be_defeated: bool,
 ) -> Result<(), String> {
     lookup_kit(&source_config.character_id).map_or(Ok(()), |kit| {
-        kit.validate_packet_delivery(
-            source_config,
-            source_actor,
-            packet,
-            target_has_scorch,
-            scorch_replacement_modeled,
-            target_would_be_defeated,
-        )
+        kit.validate_unmodeled_scorch_dot_delivery(source_actor)
     })
 }
 

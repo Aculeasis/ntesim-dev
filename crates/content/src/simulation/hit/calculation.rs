@@ -267,14 +267,34 @@ pub(super) fn evaluate(
     };
     let target = &state.targets[target_index];
 
-    let buff_stats = live_buff_stats(state, actor_index, speculative_buffs)?;
-    let buff_stat = |key: &str| -> Result<ExactFraction, String> {
-        for (stat, ratio) in &buff_stats {
-            if *stat == key {
-                return ExactFraction::from_ratio(*ratio);
-            }
+    let has_actor_modifiers = speculative_buffs.has_actor_modifiers();
+    let cached = if has_actor_modifiers && state.actors.iter().all(|actor| actor.hp > 0) {
+        speculative_buffs
+            .cached_party_actor_modifiers(
+                actor_index,
+                state.active_actor_index,
+                state.mode_clock.relative_us(),
+                state.actors.len(),
+            )
+            .map_err(|error| format!("buff query failed: {error:?}"))?
+    } else {
+        None
+    };
+    let uncached;
+    let buff_stats = match cached.as_ref() {
+        Some(stats) => crate::runtime_api::BuffStats::Cached(stats.entries()),
+        None if !has_actor_modifiers => crate::runtime_api::BuffStats::default(),
+        None => {
+            uncached = live_buff_stats(state, actor_index, speculative_buffs)?;
+            crate::runtime_api::BuffStats::new(&uncached)
         }
-        ExactFraction::new(0, 1)
+    };
+    let buff_stat = |key: &str| {
+        buff_stats
+            .get(key)
+            .copied()
+            .map(ExactFraction::from_ratio)
+            .unwrap_or_else(|| ExactFraction::new(0, 1))
     };
     let team_def_ignore = buff_stat("def_ignore")?;
     let mut rate_exact = ExactFraction::from_ratio(atk_rate)?;
@@ -321,9 +341,6 @@ pub(super) fn evaluate(
         .unwrap_or(target.resistance);
     modifiers = team_damage_modifiers(request, state, target_count, &metadata.packet, modifiers)?;
 
-    let debuff_count =
-        crate::simulation::state::target_status_count(speculative_buffs, target_index);
-
     let team_has_three_elements = state.team_has_three_elements()?;
 
     let damage_ctx = crate::runtime_api::DamageContext {
@@ -342,14 +359,13 @@ pub(super) fn evaluate(
         actor,
         world_time_us: state.mode_clock.relative_us(),
         time_us: state.current_time_us,
-        debuff_count,
         damage_effect_id,
         actor_index,
         active_actor_index: state.active_actor_index,
         target_count,
         target_index,
         buffs: speculative_buffs,
-        buff_stats: crate::runtime_api::BuffStats::new(&buff_stats),
+        buff_stats,
         owned_status_counts,
         team_has_three_elements,
     };

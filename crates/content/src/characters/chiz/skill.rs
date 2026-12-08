@@ -136,7 +136,7 @@ pub(crate) fn before_hit(ctx: &mut crate::runtime_api::HitContext<'_>) -> Result
         use ntesim_core::buffs::dispatch::RefreshPolicy;
 
         apply_target_status_with_policy(
-            ctx.buffs,
+            ctx.buffs.to_mut(),
             TargetStatusDeclaration {
                 source_actor: ctx.actor_index,
                 source: ctx.config.character_id.clone(),

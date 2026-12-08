@@ -4,6 +4,7 @@ use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, PacketMetadata};
 use crate::simulation::{ExactFraction, GameScenarioRequest, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffManager, BuffRecipient, BuffStackingScope};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsDiabolosV2;
@@ -22,8 +23,8 @@ pub(crate) fn on_reaction_participation(
     actor_index: usize,
     time_us: u64,
     reaction: &ntesim_data::reaction_values::ReactionResult,
-    buffs: &mut BuffManager,
-    assumptions: &mut BTreeMap<String, String>,
+    buffs: &mut Cow<'_, BuffManager>,
+    assumptions: &mut Cow<'_, BTreeMap<String, String>>,
 ) -> Result<bool, String> {
     if !eligible_reaction(reaction) {
         return Ok(false);
@@ -38,9 +39,9 @@ pub(crate) fn on_reaction_participation(
         else {
             continue;
         };
-        crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
+        crate::runtime_api::record_hypothesis_id(request, assumptions.to_mut(), HYPOTHESIS_ID)?;
         crate::simulation::state::apply_timed_buff(
-            buffs,
+            buffs.to_mut(),
             crate::simulation::state::TimedBuffDeclaration::reset(
                 "diabolos.reaction_window",
                 "set:Suit1",

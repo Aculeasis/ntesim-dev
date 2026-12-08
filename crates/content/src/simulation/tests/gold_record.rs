@@ -225,7 +225,6 @@ fn gold_record_adds_support_crit_damage_to_linkos_tagged_synced_strikes() {
             actor: &state.actors[0],
             world_time_us: 0,
             time_us: 0,
-            debuff_count: 0,
             damage_effect_id: effect,
             actor_index: 0,
             active_actor_index: 0,

@@ -11,7 +11,8 @@ pub use icd::{
 mod modifiers;
 pub use modifiers::{
     ActiveBuffInstance, BuffDefinition, BuffDuration, BuffManager, BuffRecipient,
-    BuffSourceLifetime, BuffStackingScope, DecayPolicy, RefreshPolicy, TargetRecipient,
+    BuffSourceLifetime, BuffStackingScope, CachedActorModifiers, DecayPolicy, RefreshPolicy,
+    TargetRecipient,
 };
 mod callbacks;
 pub use callbacks::{

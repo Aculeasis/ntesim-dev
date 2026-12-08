@@ -728,32 +728,42 @@ pub(crate) struct BreakContext<'a> {
     pub buffs: &'a ntesim_core::buffs::dispatch::BuffManager,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct BuffStats<'a> {
-    entries: &'a [(&'a str, ntesim_core::formula::Ratio)],
-    map: Option<&'a std::collections::BTreeMap<String, ntesim_core::formula::Ratio>>,
+#[derive(Clone, Copy, Debug)]
+pub enum BuffStats<'a> {
+    Borrowed(&'a [(&'a str, ntesim_core::formula::Ratio)]),
+    Cached(&'a [(String, ntesim_core::formula::Ratio)]),
+    Map(&'a std::collections::BTreeMap<String, ntesim_core::formula::Ratio>),
+}
+
+impl Default for BuffStats<'_> {
+    fn default() -> Self {
+        Self::Borrowed(&[])
+    }
 }
 
 impl<'a> BuffStats<'a> {
     #[inline]
     pub fn new(entries: &'a [(&'a str, ntesim_core::formula::Ratio)]) -> Self {
-        Self { entries, map: None }
+        Self::Borrowed(entries)
     }
 
     #[inline]
     pub fn get(&self, key: &str) -> Option<&ntesim_core::formula::Ratio> {
-        if let Some(map) = self.map {
-            return map.get(key);
+        match self {
+            Self::Borrowed(entries) => entries
+                .iter()
+                .find_map(|(name, ratio)| (*name == key).then_some(ratio)),
+            Self::Cached(entries) => entries
+                .iter()
+                .find_map(|(name, ratio)| (name == key).then_some(ratio)),
+            Self::Map(map) => map.get(key),
         }
-        self.entries
-            .iter()
-            .find_map(|(s, r)| if *s == key { Some(r) } else { None })
     }
 }
 
 impl<'a> From<&'a [(&'a str, ntesim_core::formula::Ratio)]> for BuffStats<'a> {
     fn from(entries: &'a [(&'a str, ntesim_core::formula::Ratio)]) -> Self {
-        Self { entries, map: None }
+        Self::new(entries)
     }
 }
 
@@ -761,10 +771,7 @@ impl<'a> From<&'a std::collections::BTreeMap<String, ntesim_core::formula::Ratio
     for BuffStats<'a>
 {
     fn from(map: &'a std::collections::BTreeMap<String, ntesim_core::formula::Ratio>) -> Self {
-        Self {
-            entries: &[],
-            map: Some(map),
-        }
+        Self::Map(map)
     }
 }
 
@@ -796,7 +803,6 @@ pub struct DamageContext<'a> {
     pub(crate) target: &'a TargetRuntime,
     pub(crate) actor: &'a ActorRuntime,
     pub(crate) time_us: u64,
-    pub(crate) debuff_count: usize,
     pub(crate) damage_effect_id: &'a str,
     pub(crate) actor_index: usize,
     pub(crate) active_actor_index: usize,
@@ -808,6 +814,12 @@ pub struct DamageContext<'a> {
     /// the status IDs they define; shared settlement does not know kit IDs.
     pub(crate) owned_status_counts: &'a std::collections::BTreeMap<String, usize>,
     pub(crate) team_has_three_elements: bool,
+}
+
+impl DamageContext<'_> {
+    pub(crate) fn debuff_count(&self) -> usize {
+        crate::simulation::state::target_status_count(self.buffs, self.target_index)
+    }
 }
 
 pub struct RecipientContext<'a> {
@@ -828,7 +840,7 @@ pub struct HitContext<'a> {
     pub(crate) ability_id: &'a str,
     pub(crate) damage_effect_id: &'a str,
     pub(crate) target_index: usize,
-    pub(crate) buffs: &'a mut ntesim_core::buffs::dispatch::BuffManager,
+    pub(crate) buffs: std::borrow::Cow<'a, ntesim_core::buffs::dispatch::BuffManager>,
 }
 pub(crate) struct CallbackContext<'a> {
     pub(crate) state: &'a mut GameSimulatorState,
@@ -1162,7 +1174,7 @@ impl HitContext<'_> {
         reductions: std::collections::BTreeMap<String, ExactFraction>,
     ) -> Result<(), String> {
         crate::simulation::state::apply_target_status(
-            self.buffs,
+            self.buffs.to_mut(),
             crate::simulation::state::TargetStatusDeclaration {
                 source_actor: self.actor_index,
                 source: self.config.character_id.clone(),

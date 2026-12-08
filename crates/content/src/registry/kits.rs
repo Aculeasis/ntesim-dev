@@ -5141,23 +5141,8 @@ impl CharacterKit for ZankouKit {
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
         crate::characters::zankou::skill::direct_packet_energy(ability, packet)
     }
-    fn validate_packet_delivery(
-        &self,
-        source_config: &GameActorConfig,
-        source_actor: &ActorRuntime,
-        packet: &PacketMetadata,
-        target_has_scorch: bool,
-        scorch_replacement_modeled: bool,
-        target_would_be_defeated: bool,
-    ) -> Result<(), String> {
-        crate::characters::zankou::skill::validate_packet_delivery(
-            source_config,
-            source_actor,
-            packet,
-            target_has_scorch,
-            scorch_replacement_modeled,
-            target_would_be_defeated,
-        )
+    fn validate_unmodeled_scorch_dot_delivery(&self, actor: &ActorRuntime) -> Result<(), String> {
+        crate::characters::zankou::skill::validate_unmodeled_scorch_dot_delivery(actor)
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::zankou::primary_packet(ability)

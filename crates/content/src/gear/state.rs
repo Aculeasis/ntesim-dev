@@ -3,6 +3,7 @@ use super::config::GearProcConfig;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RuntimeState {
     arc_projection: std::sync::OnceLock<Result<super::arc::Arc, String>>,
+    pub(super) atk_percent_projection: std::sync::OnceLock<super::source_stats::AtkPercent>,
     pub(crate) good_boy: crate::weapons::good_boy::State,
     pub(crate) noros: crate::weapons::noros::State,
     pub(crate) mind_royale: crate::weapons::mind_royale::State,

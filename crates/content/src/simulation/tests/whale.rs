@@ -293,7 +293,6 @@ fn zone_modifiers(
         actor: &state.actors[0],
         world_time_us: 1,
         time_us: 1,
-        debuff_count: 0,
         damage_effect_id: "GE_Test_Damage",
         actor_index: 0,
         active_actor_index: 0,

@@ -487,15 +487,7 @@ pub(crate) trait CharacterKit: Sync {
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
         None
     }
-    fn validate_packet_delivery(
-        &self,
-        _source_config: &GameActorConfig,
-        _source_actor: &ActorRuntime,
-        _packet: &PacketMetadata,
-        _target_has_scorch: bool,
-        _scorch_replacement_modeled: bool,
-        _target_would_be_defeated: bool,
-    ) -> Result<(), String> {
+    fn validate_unmodeled_scorch_dot_delivery(&self, _actor: &ActorRuntime) -> Result<(), String> {
         Ok(())
     }
     fn on_hp_loss_hit(&self, _ctx: &mut CastContext<'_>) -> Result<(), String> {

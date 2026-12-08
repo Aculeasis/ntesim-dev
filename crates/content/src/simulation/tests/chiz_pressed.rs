@@ -332,7 +332,7 @@ fn chiz_r6_causal_primary_uses_short_target_resistance_status_before_calculation
     req = normal_request;
     let mut buffs = ntesim_core::buffs::dispatch::BuffManager::default();
     let apply = |buffs: &mut ntesim_core::buffs::dispatch::BuffManager, time| {
-        crate::characters::chiz::skill::before_hit(&mut crate::runtime_api::HitContext {
+        let mut context = crate::runtime_api::HitContext {
             request: &req,
             config: &req.actors[0],
             actor_index: 0,
@@ -341,9 +341,12 @@ fn chiz_r6_causal_primary_uses_short_target_resistance_status_before_calculation
             world_time_us: time,
 
             target_index: 0,
-            buffs,
-        })
-        .unwrap();
+            buffs: std::borrow::Cow::Borrowed(buffs),
+        };
+        crate::characters::chiz::skill::before_hit(&mut context).unwrap();
+        if let std::borrow::Cow::Owned(updated) = context.buffs {
+            *buffs = updated;
+        }
     };
     let reduction = |buffs: &ntesim_core::buffs::dispatch::BuffManager| {
         crate::simulation::state::target_resistance_reduction(

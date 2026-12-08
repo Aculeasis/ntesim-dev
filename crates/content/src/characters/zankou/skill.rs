@@ -96,22 +96,10 @@ pub(crate) fn initialize_team_effect(
     super::modifiers::initialize(config, actor_index, buffs)
 }
 
-pub(crate) fn validate_packet_delivery(
-    _config: &crate::simulation::GameActorConfig,
+pub(crate) fn validate_unmodeled_scorch_dot_delivery(
     actor: &crate::simulation::state::ActorRuntime,
-    packet: &crate::simulation::metadata::PacketMetadata,
-    target_has_scorch: bool,
-    scorch_replacement_modeled: bool,
-    _target_would_be_defeated: bool,
 ) -> Result<(), String> {
-    if actor.hp == 0 || !target_has_scorch {
-        return Ok(());
-    }
-    if !scorch_replacement_modeled
-        && packet
-            .semantic_tags
-            .contains(crate::characters::packet_semantics::DOT_DAMAGE_TAG)
-    {
+    if actor.hp > 0 {
         return Err(
             "unsupported reached Zankou Passive1 dependency: DoT delivery on a Scorch target requires source-bound Scorch refresh and damage payload".into(),
         );

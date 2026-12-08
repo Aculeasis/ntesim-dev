@@ -94,7 +94,6 @@ fn blackbird_relative_upgrades_select_primary_packets_and_exclude_extra_siblings
                 actor: &state.actors[0],
                 world_time_us: 0,
                 time_us: 0,
-                debuff_count: 0,
                 damage_effect_id: packet,
                 actor_index: 0,
                 active_actor_index: 0,

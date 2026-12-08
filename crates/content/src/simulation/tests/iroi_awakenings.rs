@@ -125,7 +125,6 @@ fn packet_kit_crit_bonus(req: &GameScenarioRequest, state: &GameSimulatorState) 
         actor: &state.actors[0],
         world_time_us: 0,
         time_us: 0,
-        debuff_count: 0,
         damage_effect_id: "GE_Player_Oneiroi_Melee1_Damage",
         actor_index: 0,
         active_actor_index: 0,

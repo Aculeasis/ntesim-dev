@@ -1,5 +1,4 @@
 use super::calculation::{CalculatedHit, RolledHit};
-use super::eligibility::PreparedHit;
 use super::*;
 
 pub(super) struct HitOutcome {
@@ -13,7 +12,7 @@ pub(super) struct HitOutcome {
 pub(super) fn apply_damage(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
-    prepared: PreparedHit,
+    speculative_buffs: Option<ntesim_core::buffs::dispatch::BuffManager>,
     calculated: &CalculatedHit,
     rolled: RolledHit,
 ) -> Result<HitOutcome, String> {
@@ -35,7 +34,6 @@ pub(super) fn apply_damage(
     let trace = &mut *ctx.trace;
     let actor_config = &request.actors[actor_index];
     let target = &state.targets[target_index];
-    let speculative_buffs = prepared.buffs;
     let non_crit = calculated.non_crit;
     let crit_damage = calculated.crit_damage;
     let rate = calculated.crit_rate;
@@ -53,18 +51,6 @@ pub(super) fn apply_damage(
         .map_err(|error| format!("target damage settlement failed: {error:?}"))?;
     let applied_hp_loss = settlement.hp_lost;
     let target_defeated = settlement.died;
-    for (source_config, source_actor) in request.actors.iter().zip(&state.actors) {
-        crate::registry::validate_packet_delivery(
-            source_config,
-            source_actor,
-            &metadata.packet,
-            prepared.target_has_scorch,
-            state
-                .reactions
-                .supports_dot_replacement(target_index, state.current_time_us),
-            target_defeated,
-        )?;
-    }
     if !damage_exact.is_zero()
         && let Some(speculative) = speculative_buffs
     {
@@ -177,7 +163,17 @@ pub(super) fn after_damage(
     let connected_hit = outcome.connected;
     let separate_parry_packet = metadata.packet.is_separate_parry();
     let arc_packet = metadata.packet.is_arc_chain();
-    execution_assumptions.extend(packet_assumptions(request, metadata)?);
+    if metadata.packet.packet_kind != crate::simulation::metadata::PacketClassification::Standard
+        && let crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
+            id,
+            description,
+        } = &metadata.packet.provenance
+    {
+        crate::runtime_api::validate_hypothesis(request, id, description)?;
+        if execution_assumptions.get(id) != Some(description) {
+            execution_assumptions.insert(id.clone(), description.clone());
+        }
+    }
     for (id, description) in &execution_assumptions {
         if ctx.state.execution_model_assumptions.get(id) != Some(description) {
             ctx.state
@@ -381,22 +377,6 @@ fn observe_party_defeat(
         owner,
         target,
     )
-}
-
-fn packet_assumptions(
-    request: &crate::simulation::GameScenarioRequest,
-    metadata: &crate::simulation::metadata::ActionPacketMetadata,
-) -> Result<std::collections::BTreeMap<String, String>, String> {
-    let mut assumptions = std::collections::BTreeMap::new();
-    if metadata.packet.packet_kind != crate::simulation::metadata::PacketClassification::Standard
-        && let crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id,
-            description,
-        } = &metadata.packet.provenance
-    {
-        crate::runtime_api::record_hypothesis(request, &mut assumptions, id, description)?;
-    }
-    Ok(assumptions)
 }
 
 fn observe_positive_direct(

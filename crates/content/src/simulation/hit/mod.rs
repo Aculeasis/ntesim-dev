@@ -66,8 +66,8 @@ pub(super) fn settle(
         &ctx.request.actors[delivery.identity.actor_index],
         &delivery.metadata,
     )?;
-    let prepared = eligibility::prepare(ctx, &delivery)?;
-    let buffs_ref = prepared.buffs.as_ref().unwrap_or(&ctx.state.buffs);
+    let speculative_buffs = eligibility::prepare(ctx, &delivery)?;
+    let buffs_ref = speculative_buffs.as_ref().unwrap_or(&ctx.state.buffs);
     let calculated = calculation::evaluate(ctx.request, ctx.state, &delivery, buffs_ref)?;
     super::reactions::validate_dot_replacement(
         ctx,
@@ -76,7 +76,7 @@ pub(super) fn settle(
     )?;
     let rolled = calculation::roll(ctx, &delivery, &calculated)?;
     let trigger_hit_index = ctx.hits.len();
-    let outcome = effects::apply_damage(ctx, &delivery, prepared, &calculated, rolled)?;
+    let outcome = effects::apply_damage(ctx, &delivery, speculative_buffs, &calculated, rolled)?;
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,

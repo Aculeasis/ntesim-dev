@@ -65,6 +65,22 @@ fn sakiri_typed_defeat_and_debuff_parameters_preserve_caps_and_expiry() {
         on_team_defeat(&req.actors[0], &mut state.actors[0], 0).unwrap();
     }
     let score = |state: &GameSimulatorState, time_us, debuff_count| {
+        let mut buffs = state.buffs.clone();
+        for index in 0..debuff_count {
+            crate::simulation::state::apply_target_status(
+                &mut buffs,
+                crate::simulation::state::TargetStatusDeclaration {
+                    source_actor: 0,
+                    source: req.actors[0].character_id.clone(),
+                    target_index: 0,
+                    id: format!("test.debuff.{index}"),
+                    now_us: time_us,
+                    duration_us: 1,
+                    reductions: Default::default(),
+                },
+            )
+            .unwrap();
+        }
         let action_metadata = super::support::declared_test_action(
             "GA_Sagiri_Skill",
             crate::simulation::metadata::ActionCategory::Skill,
@@ -80,13 +96,12 @@ fn sakiri_typed_defeat_and_debuff_parameters_preserve_caps_and_expiry() {
             actor: &state.actors[0],
             world_time_us: time_us,
             time_us,
-            debuff_count,
             damage_effect_id: "GE_Player_Sagiri_Skill1_Damage",
             actor_index: 0,
             active_actor_index: 0,
             target_count: 1,
             target_index: 0,
-            buffs: &state.buffs,
+            buffs: &buffs,
             buff_stats: Default::default(),
             owned_status_counts: &Default::default(),
             team_has_three_elements: false,

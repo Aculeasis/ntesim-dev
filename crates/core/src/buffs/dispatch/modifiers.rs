@@ -15,9 +15,13 @@ impl TargetRecipient {
     }
 
     pub fn matches_index(&self, index: usize) -> bool {
+        self.numeric_index() == Some(index)
+    }
+
+    fn numeric_index(&self) -> Option<usize> {
         match self {
-            Self::Index(idx) => *idx == index,
-            Self::Name(name) => name.parse::<usize>().ok() == Some(index),
+            Self::Index(idx) => Some(*idx),
+            Self::Name(name) => name.parse().ok(),
         }
     }
 }
@@ -288,10 +292,13 @@ impl ActiveBuffInstance {
 }
 
 use std::hash::BuildHasher;
+use std::sync::{LazyLock, Mutex, MutexGuard};
 
 #[derive(Clone, Copy, Debug, Default, Eq)]
 struct BuffIndex {
     id_bloom: u64,
+    target_bloom: u64,
+    has_actor_modifiers: bool,
     earliest_expiry: Option<u64>,
 }
 
@@ -308,9 +315,15 @@ impl BuffIndex {
         (1u64 << (hash & 63)) | (1u64 << ((hash >> 6) & 63))
     }
 
-    fn insert(&mut self, id: &str, expiry: Option<u64>) {
-        self.id_bloom |= Self::mask(id);
-        self.include_expiry(expiry);
+    fn insert(&mut self, buff: &ActiveBuffInstance) {
+        self.id_bloom |= Self::mask(&buff.id);
+        if let BuffRecipient::SpecificTarget(target) = &buff.recipient
+            && let Some(index) = target.numeric_index()
+        {
+            self.target_bloom |= 1 << (index & 63);
+        }
+        self.has_actor_modifiers |= affects_actor_modifiers(&buff.recipient, &buff.stat_modifiers);
+        self.include_expiry(buff.duration.expiry());
     }
 
     fn include_expiry(&mut self, expiry: Option<u64>) {
@@ -325,12 +338,63 @@ impl BuffIndex {
     }
 }
 
+type ActorModifiers = BTreeMap<String, Ratio>;
+type PartyModifierSlots = Option<Box<[ActorModifierSnapshot; 4]>>;
+
+#[derive(Debug, Default)]
+struct ActorModifierSnapshot {
+    context: Option<(usize, bool)>,
+    stats: Vec<(String, Ratio)>,
+    used: usize,
+}
+
+#[derive(Debug, Default)]
+struct PartyModifiers(Mutex<PartyModifierSlots>);
+
+impl PartyModifiers {
+    fn invalidate(&mut self) {
+        if let Ok(Some(slots)) = self.0.get_mut() {
+            for slot in slots.iter_mut() {
+                slot.context = None;
+            }
+        }
+    }
+}
+
+impl Clone for PartyModifiers {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl PartialEq for PartyModifiers {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for PartyModifiers {}
+
+pub struct CachedActorModifiers<'a> {
+    slots: MutexGuard<'a, PartyModifierSlots>,
+    actor_index: usize,
+}
+
+impl CachedActorModifiers<'_> {
+    pub fn entries(&self) -> &[(String, Ratio)] {
+        let snapshot = &self.slots.as_ref().expect("resolved party slots")[self.actor_index];
+        &snapshot.stats[..snapshot.used]
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct BuffManager {
     pub(super) next_instance_id: u64,
     pub(super) active_buffs: Vec<ActiveBuffInstance>,
     #[serde(skip)]
     index: BuffIndex,
+    #[serde(skip)]
+    party_modifiers: PartyModifiers,
 }
 
 impl BuffManager {
@@ -343,10 +407,19 @@ impl BuffManager {
         self.index.may_contain(id)
     }
 
+    /// False excludes the target. Indices sharing a bit still need the exact recipient check.
+    pub fn may_have_target_index(&self, index: usize) -> bool {
+        self.index.target_bloom & (1 << (index & 63)) != 0
+    }
+
+    pub fn has_actor_modifiers(&self) -> bool {
+        self.index.has_actor_modifiers
+    }
+
     fn rebuild_index(&mut self) {
         self.index = BuffIndex::default();
         for buff in &self.active_buffs {
-            self.index.insert(&buff.id, buff.duration.expiry());
+            self.index.insert(buff);
         }
     }
 
@@ -371,9 +444,18 @@ impl BuffManager {
 
     pub fn remove_owned_buff(&mut self, id: &str, source: &str, owner_actor: usize) -> usize {
         let before = self.active_buffs.len();
+        let mut actor_modifiers_changed = false;
         self.active_buffs.retain(|buff| {
-            buff.id != id || buff.source != source || buff.owner_actor != owner_actor
+            let remove = buff.id == id && buff.source == source && buff.owner_actor == owner_actor;
+            if remove {
+                actor_modifiers_changed |=
+                    affects_actor_modifiers(&buff.recipient, &buff.stat_modifiers);
+            }
+            !remove
         });
+        if actor_modifiers_changed {
+            self.party_modifiers.invalidate();
+        }
         let removed = before - self.active_buffs.len();
         if removed > 0 {
             self.rebuild_index();
@@ -449,6 +531,7 @@ impl BuffManager {
         stacks: u32,
     ) -> Result<(), DispatchError> {
         def.validate()?;
+        let affects_actor = affects_actor_modifiers(&def.recipient, &def.stat_modifiers);
         let deadline = def
             .duration_us
             .map(|dur| {
@@ -515,6 +598,9 @@ impl BuffManager {
         if independent_stacks >= def.max_stacks {
             if let Some((previous, index)) = earliest {
                 let buff = &mut self.active_buffs[index];
+                let actor_modifiers_changed = affects_actor
+                    && (buff.owner_actor != owner_actor
+                        || buff.stat_modifiers != def.stat_modifiers);
                 buff.duration = BuffDuration::Timed {
                     duration_us: def.duration_us.expect("validated timed replacement"),
                     expires_at_us: deadline.expect("validated timed replacement"),
@@ -523,6 +609,9 @@ impl BuffManager {
                 buff.source = def.source;
                 buff.owner_actor = owner_actor;
                 self.update_expiry(Some(previous), deadline);
+                if actor_modifiers_changed {
+                    self.party_modifiers.invalidate();
+                }
             }
             self.advance_time(now_us);
             return Ok(());
@@ -628,7 +717,12 @@ impl BuffManager {
                         },
                         _ => BuffDuration::Permanent,
                     };
-                    buff.stacks = buff.stacks.saturating_add(stacks).min(buff.max_stacks);
+                    let new_stacks = buff.stacks.saturating_add(stacks).min(buff.max_stacks);
+                    let actor_modifiers_changed = affects_actor
+                        && (buff.stacks != new_stacks
+                            || buff.owner_actor != owner_actor
+                            || buff.stat_modifiers != def.stat_modifiers);
+                    buff.stacks = new_stacks;
                     let new_expiry = refreshed_duration.expiry();
                     buff.duration = refreshed_duration;
                     buff.stat_modifiers = def.stat_modifiers;
@@ -637,6 +731,9 @@ impl BuffManager {
                     buff.source = def.source;
                     buff.owner_actor = owner_actor;
                     self.update_expiry(old_expiry, new_expiry);
+                    if actor_modifiers_changed {
+                        self.party_modifiers.invalidate();
+                    }
                 }
                 RefreshPolicy::Independent | RefreshPolicy::IndependentReplaceEarliest => {
                     unreachable!()
@@ -654,8 +751,7 @@ impl BuffManager {
                 .next_instance_id
                 .checked_add(1)
                 .ok_or(DispatchError::ArithmeticOverflow)?;
-            self.index.insert(&def.id, deadline);
-            self.active_buffs.push(ActiveBuffInstance {
+            let buff = ActiveBuffInstance {
                 instance_id: self.next_instance_id,
                 stacking_scope: def.stacking_scope,
                 semantic_tags: def.semantic_tags,
@@ -670,7 +766,12 @@ impl BuffManager {
                 max_stacks: def.max_stacks,
                 decay_policy: def.decay_policy,
                 stat_modifiers: def.stat_modifiers,
-            });
+            };
+            self.index.insert(&buff);
+            self.active_buffs.push(buff);
+            if affects_actor {
+                self.party_modifiers.invalidate();
+            }
         }
         Ok(())
     }
@@ -686,6 +787,7 @@ impl BuffManager {
             return;
         }
         let before = self.active_buffs.len();
+        let mut actor_modifiers_changed = false;
         self.active_buffs.retain_mut(|buff| {
             let BuffDuration::Timed {
                 duration_us,
@@ -694,6 +796,10 @@ impl BuffManager {
             else {
                 return true;
             };
+            if *expires_at_us <= now_us {
+                actor_modifiers_changed |=
+                    affects_actor_modifiers(&buff.recipient, &buff.stat_modifiers);
+            }
             // A sparse advance can cross several one-stack decay deadlines.
             while *expires_at_us <= now_us {
                 if buff.decay_policy != DecayPolicy::OneByOne || buff.stacks <= 1 {
@@ -706,12 +812,19 @@ impl BuffManager {
             }
             true
         });
+        if actor_modifiers_changed {
+            self.party_modifiers.invalidate();
+        }
         if self.active_buffs.len() != before {
             self.rebuild_index();
         } else {
             self.reindex_expiry();
         }
     }
+}
+
+fn affects_actor_modifiers(recipient: &BuffRecipient, modifiers: &ActorModifiers) -> bool {
+    !matches!(recipient, BuffRecipient::SpecificTarget(_)) && !modifiers.is_empty()
 }
 
 fn add_stacked_modifier(
@@ -744,6 +857,54 @@ fn add_stacked_modifier(
 }
 
 impl BuffManager {
+    /// Reuse an aggregate when all party actors are alive. The caller falls back
+    /// to the ordinary query for other liveness sets or when a deadline is due.
+    pub fn cached_party_actor_modifiers(
+        &self,
+        actor_index: usize,
+        active_actor: usize,
+        now_us: u64,
+        living_actor_count: usize,
+    ) -> Result<Option<CachedActorModifiers<'_>>, DispatchError> {
+        static LIVING_PARTY: LazyLock<[std::collections::BTreeSet<usize>; 5]> =
+            LazyLock::new(|| std::array::from_fn(|count| (0..count).collect()));
+
+        if !self.has_actor_modifiers()
+            || actor_index >= 4
+            || living_actor_count > 4
+            || self.has_due_expiry(now_us)
+        {
+            return Ok(None);
+        }
+        let Ok(mut slots) = self.party_modifiers.0.try_lock() else {
+            return Ok(None);
+        };
+        let snapshot = &mut slots.get_or_insert_with(Box::default)[actor_index];
+        let context = (living_actor_count, actor_index == active_actor);
+        if snapshot.context != Some(context) {
+            let values = self.get_stat_modifiers_for_actor_with_living_sources_borrowed(
+                actor_index,
+                active_actor,
+                now_us,
+                &LIVING_PARTY[living_actor_count],
+            )?;
+            snapshot.used = values.len();
+            for (index, (stat, ratio)) in values.into_iter().enumerate() {
+                if let Some((name, value)) = snapshot.stats.get_mut(index) {
+                    if name != stat {
+                        name.clear();
+                        name.push_str(stat);
+                    }
+                    *value = ratio;
+                } else {
+                    snapshot.stats.push((stat.into(), ratio));
+                }
+            }
+            snapshot.context = Some(context);
+        }
+        Ok(Some(CachedActorModifiers { slots, actor_index }))
+    }
+
     pub fn get_stat_modifiers_for_actor(
         &self,
         actor_index: usize,
@@ -812,6 +973,9 @@ impl BuffManager {
         now_us: u64,
         stat: &str,
     ) -> Result<Ratio, DispatchError> {
+        if !self.may_have_target_index(target_index) {
+            return Ok(Ratio::zero());
+        }
         let mut entry = Ratio::zero();
         for buff in &self.active_buffs {
             let stacks = buff.effective_stacks_at(now_us);
@@ -855,6 +1019,9 @@ impl BuffManager {
         tag: &str,
         now_us: u64,
     ) -> Result<u32, DispatchError> {
+        if !self.may_have_target_index(target_index) {
+            return Ok(0);
+        }
         let mut total = 0u32;
         for buff in &self.active_buffs {
             let stacks = buff.effective_stacks_at(now_us);

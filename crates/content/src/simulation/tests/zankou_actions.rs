@@ -84,7 +84,6 @@ fn zankou_kindling_uses_packet_identity_and_magic_ultra_requires_a4() {
                     actor: &state.actors[0],
                     world_time_us: 0,
                     time_us: 0,
-                    debuff_count: 0,
                     damage_effect_id: packet,
                     actor_index: 0,
                     active_actor_index: 0,

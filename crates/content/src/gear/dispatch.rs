@@ -2,6 +2,7 @@ use super::config::GearProcConfig;
 use super::source_stats;
 use crate::HypothesisId;
 use crate::runtime_api::CastContext;
+use std::borrow::Cow;
 
 pub(crate) fn needs_successful_skill_finish(config: &crate::simulation::GameActorConfig) -> bool {
     config.gear_procs.iter().any(|proc| {
@@ -51,8 +52,8 @@ pub(crate) fn on_reaction_participation(
         return Ok(());
     }
     // Prepare participant and team-listener effects before publishing any state.
-    let mut buffs = ctx.state.buffs.clone();
-    let mut assumptions = ctx.state.execution_model_assumptions.clone();
+    let mut buffs = Cow::Borrowed(&ctx.state.buffs);
+    let mut assumptions = Cow::Borrowed(&ctx.state.execution_model_assumptions);
     let mut receipts = Vec::new();
     for actor_index in 0..ctx.state.actors.len() {
         if ctx.state.actors[actor_index].hp == 0 {
@@ -93,8 +94,12 @@ pub(crate) fn on_reaction_participation(
             });
         }
     }
-    ctx.state.buffs = buffs;
-    ctx.state.execution_model_assumptions = assumptions;
+    if let Cow::Owned(buffs) = buffs {
+        ctx.state.buffs = buffs;
+    }
+    if let Cow::Owned(assumptions) = assumptions {
+        ctx.state.execution_model_assumptions = assumptions;
+    }
     ctx.trace.extend(receipts);
     Ok(())
 }

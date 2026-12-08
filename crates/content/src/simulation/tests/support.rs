@@ -528,7 +528,6 @@ pub(super) fn gear_zone_modifiers_for_element(
         actor: &state.actors[0],
         world_time_us: time_us,
         time_us,
-        debuff_count: 0,
         damage_effect_id: "GE_Test_Damage",
         actor_index: 0,
         active_actor_index: 0,

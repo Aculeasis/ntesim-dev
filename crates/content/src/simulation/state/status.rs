@@ -243,18 +243,22 @@ pub(crate) fn target_has_status(
     target_index: usize,
     id: &str,
 ) -> bool {
-    buffs.instances().iter().any(|buff| {
-        buff.owner_actor == source_actor
-            && buff.source == source
-            && buff.id == id
-            && buff.recipient.matches_target_index(target_index)
-    })
+    buffs.may_have_target_index(target_index)
+        && buffs.instances().iter().any(|buff| {
+            buff.owner_actor == source_actor
+                && buff.source == source
+                && buff.id == id
+                && buff.recipient.matches_target_index(target_index)
+        })
 }
 
 pub(crate) fn target_status_count(
     buffs: &ntesim_core::buffs::dispatch::BuffManager,
     target_index: usize,
 ) -> usize {
+    if !buffs.may_have_target_index(target_index) {
+        return 0;
+    }
     buffs
         .instances()
         .iter()
@@ -304,6 +308,9 @@ pub(crate) fn target_resistance_reduction(
     target_index: usize,
     element: &str,
 ) -> Result<ExactFraction, String> {
+    if !buffs.may_have_target_index(target_index) {
+        return ExactFraction::new(0, 1);
+    }
     const PREFIX: &[u8] = b"resistance_reduction:";
     let mut stack = [0u8; 128];
     let key_owned: String;

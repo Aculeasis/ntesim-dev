@@ -345,7 +345,7 @@ pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
     if applies_pact
         && (!natural
             || !crate::simulation::state::target_has_status(
-                ctx.buffs,
+                &ctx.buffs,
                 ctx.actor_index,
                 &ctx.config.character_id,
                 ctx.target_index,

@@ -84,4 +84,19 @@ fn tagged_target_stack_query_is_target_scoped_and_excludes_other_semantics() {
             .unwrap(),
         1
     );
+
+    let mut numeric_name = definition("dot-alias", "actor-a", "64", &[&dot_tag]);
+    numeric_name.recipient = BuffRecipient::SpecificTarget(TargetRecipient::Name("064".into()));
+    manager.apply_buff(numeric_name, 0, 1).unwrap();
+    assert_eq!(
+        manager.active_tagged_stacks_for_target_index(64, &dot_tag, 1),
+        Ok(1)
+    );
+    assert_eq!(
+        manager.active_tagged_stacks_for_target_index(128, &dot_tag, 1),
+        Ok(0)
+    );
+    assert!(!manager.may_have_target_index(2));
+    manager.advance_time(11);
+    assert!(!manager.may_have_target_index(64));
 }

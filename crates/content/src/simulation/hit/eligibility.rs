@@ -1,4 +1,5 @@
 use super::*;
+use std::borrow::Cow;
 
 pub(super) fn can_deliver(
     ctx: &mut EventContext<'_>,
@@ -93,15 +94,10 @@ pub(super) fn can_deliver(
     Ok(true)
 }
 
-pub(super) struct PreparedHit {
-    pub buffs: Option<ntesim_core::buffs::dispatch::BuffManager>,
-    pub target_has_scorch: bool,
-}
-
 pub(super) fn prepare(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
-) -> Result<PreparedHit, String> {
+) -> Result<Option<ntesim_core::buffs::dispatch::BuffManager>, String> {
     let HitIdentity {
         actor_index,
         target_index,
@@ -120,22 +116,22 @@ pub(super) fn prepare(
         crate::characters::packet_semantics::SCORCH_STATUS_TAG,
         state.mode_clock.relative_us(),
     )?;
-    for (source_config, source_actor) in request.actors.iter().zip(&state.actors) {
-        crate::registry::validate_packet_delivery(
-            source_config,
-            source_actor,
-            &metadata.packet,
-            scorch_stacks > 0,
-            state
-                .reactions
-                .supports_dot_replacement(target_index, state.current_time_us),
-            false,
-        )?;
+    if scorch_stacks > 0
+        && metadata
+            .packet
+            .semantic_tags
+            .contains(crate::characters::packet_semantics::DOT_DAMAGE_TAG)
+        && !state
+            .reactions
+            .supports_dot_replacement(target_index, state.current_time_us)
+    {
+        for (source_config, source_actor) in request.actors.iter().zip(&state.actors) {
+            crate::registry::validate_unmodeled_scorch_dot_delivery(source_config, source_actor)?;
+        }
     }
     let speculative_buffs =
         if atk_rate.numerator != 0 && crate::registry::has_before_hit(&actor_config.character_id) {
-            let mut speculative = state.buffs.clone();
-            crate::registry::before_hit(&mut crate::runtime_api::HitContext {
+            let mut hit_context = crate::runtime_api::HitContext {
                 request,
                 config: actor_config,
                 actor_index,
@@ -144,14 +140,15 @@ pub(super) fn prepare(
                 world_time_us: state.mode_clock.relative_us(),
 
                 target_index,
-                buffs: &mut speculative,
-            })?;
-            Some(speculative)
+                buffs: Cow::Borrowed(&state.buffs),
+            };
+            crate::registry::before_hit(&mut hit_context)?;
+            match hit_context.buffs {
+                Cow::Borrowed(_) => None,
+                Cow::Owned(buffs) => Some(buffs),
+            }
         } else {
             None
         };
-    Ok(PreparedHit {
-        buffs: speculative_buffs,
-        target_has_scorch: scorch_stacks > 0,
-    })
+    Ok(speculative_buffs)
 }

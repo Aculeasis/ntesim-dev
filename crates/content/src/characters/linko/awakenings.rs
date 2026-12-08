@@ -51,7 +51,7 @@ pub(crate) fn damage_bonus(
         super::skill::FINISHER | super::skill::FINISHER_A2
     ) {
         value = value.add_damage(ExactFraction::new(
-            4 * ctx.debuff_count.min(5) as u128,
+            4 * ctx.debuff_count().min(5) as u128,
             100,
         )?)?;
     }

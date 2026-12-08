@@ -1384,7 +1384,6 @@ fn iroi_a4_modifies_only_regression_lamb_ai_skill_ratios_not_tap_skill_or_qte() 
             target: &state.targets[0],
             actor: &state.actors[0],
             time_us: 0,
-            debuff_count: 0,
             damage_effect_id: effect_id,
             actor_index: 0,
             active_actor_index: 0,

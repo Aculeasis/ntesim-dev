@@ -43,6 +43,21 @@ impl HypothesisRef for &String {
     }
 }
 
+pub(crate) fn validate_hypothesis(
+    request: &GameScenarioRequest,
+    id: &str,
+    description: &str,
+) -> Result<(), String> {
+    if request
+        .model_assumptions
+        .get(id)
+        .is_some_and(|value| value != description)
+    {
+        return Err(format!("conflicting reached model hypothesis {id}"));
+    }
+    Ok(())
+}
+
 pub(crate) fn record_hypothesis(
     request: &GameScenarioRequest,
     execution_assumptions: &mut BTreeMap<String, String>,
@@ -51,13 +66,7 @@ pub(crate) fn record_hypothesis(
 ) -> Result<(), String> {
     let id = id.as_ref();
     let description = description.as_ref();
-    if request
-        .model_assumptions
-        .get(id)
-        .is_some_and(|value| value != description)
-    {
-        return Err(format!("conflicting reached model hypothesis {id}"));
-    }
+    validate_hypothesis(request, id, description)?;
     if let Some(existing) = execution_assumptions.get(id) {
         if existing != description {
             return Err(format!("conflicting reached model hypothesis {id}"));
