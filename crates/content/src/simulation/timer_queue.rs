@@ -526,14 +526,12 @@ impl EventQueue {
         let now = self.now_us;
         for queue in self.domains.values_mut() {
             let elapsed = queue.elapsed_us;
-            queue.events.retain(|event| {
-                let mut projected = event.event.clone();
-                projected.time_us = now.saturating_add(event.event.time_us.saturating_sub(elapsed));
-                super::timer_policy::project_payload(
-                    &mut projected.data,
-                    now - elapsed - event.payload_pause_offset,
-                );
-                keep(&projected)
+            queue.events.retain(|timed| {
+                if now == elapsed && timed.event.time_us >= now {
+                    keep(&timed.event)
+                } else {
+                    keep(&Self::project_owned(now, elapsed, timed.clone()))
+                }
             });
         }
     }

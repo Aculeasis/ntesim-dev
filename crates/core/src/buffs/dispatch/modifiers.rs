@@ -318,6 +318,7 @@ impl BuffManager {
         &self.active_buffs
     }
 
+    #[inline]
     pub fn may_have_id(&self, id: &str) -> bool {
         self.id_bloom.may_contain(id)
     }
@@ -380,6 +381,34 @@ impl BuffManager {
         def: BuffDefinition,
         owner_actor: usize,
         now_us: u64,
+    ) -> Result<(), DispatchError> {
+        self.apply(def, owner_actor, now_us, 1)
+    }
+
+    /// Apply simultaneous stacks that share a single reset deadline and expire together.
+    pub fn apply_reset_stacks(
+        &mut self,
+        def: BuffDefinition,
+        owner_actor: usize,
+        now_us: u64,
+        stacks: u32,
+    ) -> Result<(), DispatchError> {
+        if stacks == 0 {
+            return Ok(());
+        }
+        if def.refresh_policy != RefreshPolicy::Reset || def.decay_policy != DecayPolicy::AllAtOnce
+        {
+            return Err(DispatchError::InvalidBuff(def.id));
+        }
+        self.apply(def, owner_actor, now_us, stacks)
+    }
+
+    fn apply(
+        &mut self,
+        def: BuffDefinition,
+        owner_actor: usize,
+        now_us: u64,
+        stacks: u32,
     ) -> Result<(), DispatchError> {
         def.validate()?;
         let deadline = def
@@ -554,11 +583,7 @@ impl BuffManager {
                         },
                         _ => BuffDuration::Permanent,
                     };
-                    buff.stacks = if buff.stacks < buff.max_stacks {
-                        buff.stacks + 1
-                    } else {
-                        buff.stacks
-                    };
+                    buff.stacks = buff.stacks.saturating_add(stacks).min(buff.max_stacks);
                     buff.duration = refreshed_duration;
                     buff.stat_modifiers = def.stat_modifiers;
                     buff.semantic_tags = def.semantic_tags;
@@ -594,7 +619,7 @@ impl BuffManager {
                 recipient: def.recipient,
                 duration,
                 refresh_policy: def.refresh_policy,
-                stacks: 1,
+                stacks: stacks.min(def.max_stacks),
                 max_stacks: def.max_stacks,
                 decay_policy: def.decay_policy,
                 stat_modifiers: def.stat_modifiers,
@@ -637,10 +662,33 @@ impl BuffManager {
     }
 }
 
-fn gcd_u128(a: u128, b: u128) -> u128 {
+fn add_stacked_modifier(
+    total: Ratio,
+    per_stack: Ratio,
+    stacks: u32,
+) -> Result<Ratio, DispatchError> {
+    let added = u128::from(per_stack.numerator) * u128::from(stacks);
+    let per_stack_d = u128::from(per_stack.denominator);
+    let (n, d) = if total.numerator == 0 {
+        (added, per_stack_d)
+    } else {
+        let left = u128::from(total.numerator) * per_stack_d;
+        let right = added
+            .checked_mul(u128::from(total.denominator))
+            .ok_or(DispatchError::ArithmeticOverflow)?;
+        (
+            left.checked_add(right)
+                .ok_or(DispatchError::ArithmeticOverflow)?,
+            u128::from(total.denominator) * per_stack_d,
+        )
+    };
     #[cfg(feature = "performance-diagnostics")]
-    crate::performance::modifier_gcd(a, b);
-    crate::formula::gcd(a, b)
+    crate::performance::modifier_gcd(n, d);
+    let (n, d) = crate::formula::reduce_pair(n, d);
+    Ok(Ratio {
+        numerator: u64::try_from(n).map_err(|_| DispatchError::ArithmeticOverflow)?,
+        denominator: u64::try_from(d).map_err(|_| DispatchError::ArithmeticOverflow)?,
+    })
 }
 
 impl BuffManager {
@@ -719,45 +767,7 @@ impl BuffManager {
                 continue;
             }
             if let Some(ratio) = buff.stat_modifiers.get(stat) {
-                let stacks = stacks as u128;
-                let added_num = ratio.numerator as u128 * stacks;
-                let added_denom = ratio.denominator as u128;
-                if entry.numerator == 0 {
-                    let g = if added_denom == 1 {
-                        1
-                    } else {
-                        gcd_u128(added_num, added_denom)
-                    };
-                    let g = if g == 0 { 1 } else { g };
-                    entry = Ratio {
-                        numerator: u64::try_from(added_num / g)
-                            .map_err(|_| DispatchError::ArithmeticOverflow)?,
-                        denominator: u64::try_from(added_denom / g)
-                            .map_err(|_| DispatchError::ArithmeticOverflow)?,
-                    };
-                } else {
-                    let new_num = (entry.numerator as u128)
-                        .checked_mul(added_denom)
-                        .and_then(|left| {
-                            added_num
-                                .checked_mul(entry.denominator as u128)
-                                .and_then(|right| left.checked_add(right))
-                        })
-                        .ok_or(DispatchError::ArithmeticOverflow)?;
-                    let new_denom = (entry.denominator as u128)
-                        .checked_mul(added_denom)
-                        .ok_or(DispatchError::ArithmeticOverflow)?;
-                    let g = if new_denom == 1 {
-                        1
-                    } else {
-                        gcd_u128(new_num, new_denom)
-                    };
-                    let g = if g == 0 { 1 } else { g };
-                    entry.numerator = u64::try_from(new_num / g)
-                        .map_err(|_| DispatchError::ArithmeticOverflow)?;
-                    entry.denominator = u64::try_from(new_denom / g)
-                        .map_err(|_| DispatchError::ArithmeticOverflow)?;
-                }
+                entry = add_stacked_modifier(entry, *ratio, stacks)?;
             }
         }
         Ok(entry)
@@ -834,46 +844,11 @@ impl BuffManager {
                 if !source_is_active {
                     continue;
                 }
-                let stacks = stacks as u128;
                 for (stat, ratio) in &buff.stat_modifiers {
-                    let stat_str = stat.as_str();
-                    let idx = result.iter().position(|(s, _)| *s == stat_str);
-                    let added_num = ratio.numerator as u128 * stacks;
-                    let added_denom = ratio.denominator as u128;
-                    match idx {
-                        Some(i) => {
-                            let entry = &mut result[i].1;
-                            let new_num = (entry.numerator as u128)
-                                .checked_mul(added_denom)
-                                .and_then(|left| {
-                                    added_num
-                                        .checked_mul(entry.denominator as u128)
-                                        .and_then(|right| left.checked_add(right))
-                                })
-                                .ok_or(DispatchError::ArithmeticOverflow)?;
-                            let new_denom = (entry.denominator as u128)
-                                .checked_mul(added_denom)
-                                .ok_or(DispatchError::ArithmeticOverflow)?;
-                            let g = gcd_u128(new_num, new_denom);
-                            let g = if g == 0 { 1 } else { g };
-                            entry.numerator = u64::try_from(new_num / g)
-                                .map_err(|_| DispatchError::ArithmeticOverflow)?;
-                            entry.denominator = u64::try_from(new_denom / g)
-                                .map_err(|_| DispatchError::ArithmeticOverflow)?;
-                        }
-                        None => {
-                            let g = gcd_u128(added_num, added_denom);
-                            let g = if g == 0 { 1 } else { g };
-                            result.push((
-                                stat_str,
-                                Ratio {
-                                    numerator: u64::try_from(added_num / g)
-                                        .map_err(|_| DispatchError::ArithmeticOverflow)?,
-                                    denominator: u64::try_from(added_denom / g)
-                                        .map_err(|_| DispatchError::ArithmeticOverflow)?,
-                                },
-                            ));
-                        }
+                    if let Some((_, total)) = result.iter_mut().find(|(name, _)| *name == stat) {
+                        *total = add_stacked_modifier(*total, *ratio, stacks)?;
+                    } else {
+                        result.push((stat, add_stacked_modifier(Ratio::zero(), *ratio, stacks)?));
                     }
                 }
             }

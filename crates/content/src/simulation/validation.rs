@@ -34,7 +34,7 @@ pub(crate) fn validate_target_count(count: usize, max_work: u64) -> Result<(), S
 pub(super) fn validate_and_resolve(
     request: &GameScenarioRequest,
     limits: &ExecutionLimits,
-) -> Result<Vec<Option<super::metadata::ActionPacketMetadata>>, String> {
+) -> Result<Vec<Option<super::metadata::SharedPacketMetadata>>, String> {
     validate_request_options(request)?;
     if let Some(halt) = &request.source_halt {
         halt.validate(request)?;
@@ -63,7 +63,10 @@ pub(super) fn validate_and_resolve(
     super::inputs::validate_dash_directions(request)?;
     validate_aim_targets(request)?;
     crate::registry::validate_action_inputs(request, &packets)?;
-    Ok(packets)
+    Ok(packets
+        .into_iter()
+        .map(|packet| packet.map(Into::into))
+        .collect())
 }
 
 fn validate_aim_targets(request: &GameScenarioRequest) -> Result<(), String> {

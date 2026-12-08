@@ -869,7 +869,7 @@ pub(super) fn apply_status(
     tags: BTreeSet<String>,
     duration_us: u64,
 ) -> Result<(), String> {
-    apply_status_with_cap(ctx, target_index, owner_index, id, tags, duration_us, 1)
+    apply_status_with_cap(ctx, target_index, owner_index, id, tags, duration_us, 1, 1)
 }
 
 pub(super) fn apply_status_with_cap(
@@ -880,10 +880,11 @@ pub(super) fn apply_status_with_cap(
     tags: BTreeSet<String>,
     duration_us: u64,
     stack_cap: u32,
+    stacks: u32,
 ) -> Result<(), String> {
     ctx.state
         .buffs
-        .apply_buff(
+        .apply_reset_stacks(
             BuffDefinition {
                 stacking_scope: BuffStackingScope::Shared,
                 source_lifetime: Default::default(),
@@ -899,6 +900,7 @@ pub(super) fn apply_status_with_cap(
             },
             owner_index,
             ctx.state.mode_clock.relative_us(),
+            stacks,
         )
         .map_err(|error| format!("reaction status application failed: {error:?}"))
 }

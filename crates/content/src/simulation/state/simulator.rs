@@ -11,7 +11,7 @@ use std::hash::BuildHasher;
 use std::sync::Arc;
 
 type PacketMetadataIds =
-    ntesim_core::FastHashMap<u64, Vec<(crate::simulation::metadata::ActionPacketMetadata, usize)>>;
+    ntesim_core::FastHashMap<u64, Vec<(crate::simulation::metadata::SharedPacketMetadata, usize)>>;
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct AbilityTimingOverrides {
@@ -410,7 +410,7 @@ impl GameSimulatorState {
 
     pub(crate) fn intern_action_packet_metadata(
         &mut self,
-        metadata: &crate::simulation::metadata::ActionPacketMetadata,
+        metadata: &crate::simulation::metadata::SharedPacketMetadata,
     ) -> Result<(usize, Option<String>), String> {
         use crate::simulation::metadata::{
             NormalizedActionMetadata, NormalizedActionPacketBinding,
@@ -422,12 +422,14 @@ impl GameSimulatorState {
         ));
         if let Some((_, index)) = self.packet_metadata_ids.get(&hash).and_then(|entries| {
             entries.iter().find(|(key, _)| {
-                key.action == metadata.action
-                    && key.packet == metadata.packet
-                    && key.binding.kind == metadata.binding.kind
-                    && key.binding.initiating_ability_id == metadata.binding.initiating_ability_id
-                    && key.binding.packet_ga_name == metadata.binding.packet_ga_name
-                    && key.binding.provenance == metadata.binding.provenance
+                Arc::ptr_eq(key, metadata)
+                    || (key.action == metadata.action
+                        && key.packet == metadata.packet
+                        && key.binding.kind == metadata.binding.kind
+                        && key.binding.initiating_ability_id
+                            == metadata.binding.initiating_ability_id
+                        && key.binding.packet_ga_name == metadata.binding.packet_ga_name
+                        && key.binding.provenance == metadata.binding.provenance)
             })
         }) {
             return Ok((*index, metadata.binding.energy_group_id.clone()));
@@ -522,14 +524,12 @@ impl GameSimulatorState {
         };
         const MAX_PACKET_LOOKUPS: usize = 512;
         if self.metadata_catalog.len() <= MAX_PACKET_LOOKUPS {
-            let mut key = metadata.clone();
-            key.binding.energy_group_id = None;
-            // Every key field except the execution-local group is represented
-            // in the normalized catalog, so unique keys fit the same bound.
+            // Hold the original allocation so repeated deliveries can use
+            // pointer identity. Structural lookup ignores the per-cast group.
             Arc::make_mut(&mut self.packet_metadata_ids)
                 .entry(hash)
                 .or_default()
-                .push((key, metadata_id));
+                .push((metadata.clone(), metadata_id));
         }
         Ok((metadata_id, metadata.binding.energy_group_id.clone()))
     }

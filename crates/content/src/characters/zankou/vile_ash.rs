@@ -237,7 +237,7 @@ pub(crate) fn apply(
         let train = kind
             .trains(state)
             .entry(target_index)
-            .or_insert(VileAshTrain {
+            .or_insert_with(|| VileAshTrain {
                 kind,
                 actor_index,
                 command_index,
@@ -319,12 +319,9 @@ fn sync_status(
         ]),
         stat_modifiers: Default::default(),
     };
-    for _ in 0..train.stacks {
-        buffs
-            .apply_buff(definition.clone(), train.actor_index, world_time_us)
-            .map_err(|e| format!("Zankou DoT status: {e:?}"))?;
-    }
-    Ok(())
+    buffs
+        .apply_reset_stacks(definition, train.actor_index, world_time_us, train.stacks)
+        .map_err(|e| format!("Zankou DoT status: {e:?}"))
 }
 
 pub(crate) fn active_trains(

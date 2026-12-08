@@ -204,7 +204,7 @@ pub(in crate::simulation) fn on_hp_damage(
         .checked_add(1)
         .ok_or("hit count overflow")?;
     ctx.state.add_rounded_damage(rounded)?;
-    let metadata = hexed_metadata(packet.element.clone())?;
+    let metadata = std::sync::Arc::new(hexed_metadata(packet.element.clone())?);
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,

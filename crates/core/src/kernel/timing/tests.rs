@@ -167,6 +167,13 @@ fn live_domains_compose_cinematic_ownership_hotori_exceptions_and_local_hitlag()
     assert_eq!(clock.relative_us(), 3);
     assert_eq!(clock.elapsed_us(action), Some(8));
     assert_eq!(clock.elapsed_us(unrelated), Some(3));
+    let (absolute, domains, _, _) = clock.replay_state();
+    assert_eq!(absolute, 11);
+    assert_eq!(domains.len(), 7);
+    assert!(domains.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    for (domain, elapsed) in domains {
+        assert_eq!(clock.elapsed_us(domain), Some(elapsed));
+    }
     // Local contact dilation composes on the eligible action coordinate alone.
     let mut hitlag = HitlagTracker::default();
     hitlag

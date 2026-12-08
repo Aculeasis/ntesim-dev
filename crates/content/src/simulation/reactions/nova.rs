@@ -252,7 +252,7 @@ fn settle_extension(
         event.target_index,
         &snapshot,
         effect.pending_damage,
-        &metadata,
+        &metadata.into(),
         GameEventPayload {
             target_index: Some(event.target_index),
             nova_generation: Some(event.generation),

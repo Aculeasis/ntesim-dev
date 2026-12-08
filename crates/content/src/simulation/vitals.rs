@@ -18,32 +18,24 @@ pub(crate) struct HpChange {
     pub(crate) after: u64,
 }
 
+#[derive(Default)]
 pub(crate) struct Snapshot(Vec<(u64, u64)>);
 
 impl Snapshot {
-    pub(crate) fn capture(state: &super::state::GameSimulatorState) -> Result<Self, String> {
-        state
-            .actors
-            .iter()
-            .enumerate()
-            .map(|(index, actor)| {
-                Ok((
-                    actor.hp,
-                    super::state::effective_hp_max(
-                        &state.buffs,
-                        actor.hp_max_base,
-                        &actor.hp_max_static_bonus,
-                        index,
-                        actor.hp_max,
-                    )?,
-                ))
-            })
-            .collect::<Result<Vec<_>, String>>()
-            .map(Self)
+    pub(crate) fn capture(
+        &mut self,
+        state: &super::state::GameSimulatorState,
+    ) -> Result<(), String> {
+        self.0.clear();
+        let max_hp = super::state::HpMaxModifiers::new(&state.buffs);
+        for (index, actor) in state.actors.iter().enumerate() {
+            self.0.push((actor.hp, max_hp.for_actor(index, actor)?));
+        }
+        Ok(())
     }
 
     pub(crate) fn settle(
-        self,
+        &self,
         ctx: &mut CallbackContext<'_>,
         trigger: GameCausalTrigger,
     ) -> Result<(), String> {
@@ -62,20 +54,15 @@ impl Snapshot {
             _ => None,
         };
         let mut changes = Vec::new();
-        for (index, (before, old_max)) in self.0.into_iter().enumerate() {
+        let max_hp = super::state::HpMaxModifiers::new(&ctx.state.buffs);
+        for (index, &(before, old_max)) in self.0.iter().enumerate() {
             let actor = &mut ctx.state.actors[index];
             let combat_losses = actor
                 .combat_hp_losses
                 .as_mut()
                 .map(std::mem::take)
                 .unwrap_or_default();
-            let max = super::state::effective_hp_max(
-                &ctx.state.buffs,
-                actor.hp_max_base,
-                &actor.hp_max_static_bonus,
-                index,
-                actor.hp_max,
-            )?;
+            let max = max_hp.for_actor(index, actor)?;
             if before != actor.hp
                 || old_max != max
                 || equality_actor == Some(index)

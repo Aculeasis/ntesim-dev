@@ -54,7 +54,7 @@ fn dotted_horizon_counts_each_recipient_refreshes_at_cap_and_buffs_only_owner_su
 
     let limits = ExecutionLimits::default();
     let prepared = crate::simulation::validation::validate_and_resolve(&request, &limits).unwrap();
-    let direct = prepared[0].clone().unwrap();
+    let direct = prepared[0].as_deref().unwrap().clone();
     let mut chaos = direct.clone();
     chaos.packet.element = Some(DamageElement::Chaos);
     chaos.packet.native_damage_type_ex = "EExecutionDamageTypeEX::DAMAGE_TYPE_CHAOS".into();

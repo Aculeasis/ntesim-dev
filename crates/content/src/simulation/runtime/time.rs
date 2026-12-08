@@ -22,7 +22,7 @@ impl PreparedExecution {
     pub(super) fn switch_input(
         &mut self,
         request: &GameScenarioRequest,
-        packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         command_index: usize,
         target_actor_index: usize,
         cooldown_us: u64,
@@ -52,19 +52,12 @@ impl PreparedExecution {
         }
     }
 
-    pub(super) fn advance_clock(
+    fn advance_paused_timers(
         &mut self,
-        request: &GameScenarioRequest,
+        from_us: u64,
         end_us: u64,
+        delta: u64,
     ) -> Result<(), String> {
-        let from_us = self.state.current_time_us;
-        let delta = end_us
-            .checked_sub(from_us)
-            .ok_or("runtime clock reversal")?;
-        let world_paused = !self
-            .state
-            .mode_clock
-            .progresses(ntesim_core::kernel::timing::ClockDomain::World);
         let object_paused = !self
             .state
             .mode_clock
@@ -79,23 +72,21 @@ impl PreparedExecution {
         for (owner_index, actor) in self.state.actors.iter_mut().enumerate() {
             actor
                 .character
-                .pause_owner_timers(from_us, delta, world_paused, object_paused)?;
+                .pause_owner_timers(from_us, delta, true, object_paused)?;
             let shift = |deadline: &mut u64| {
                 crate::simulation::timer_state::shift_runtime_deadline(deadline, from_us, delta)
             };
-            if world_paused {
-                actor.equipment.pause_world_timers(from_us, delta)?;
-                shift(&mut actor.switch_cooldown_until_us)?;
-                for shield in &mut actor.shields {
-                    shift(&mut shield.expires_at_us)?;
-                }
-                actor.character.pause_special_mode(
-                    owner_index,
-                    from_us,
-                    end_us,
-                    &self.state.mode_clock,
-                )?;
+            actor.equipment.pause_world_timers(from_us, delta)?;
+            shift(&mut actor.switch_cooldown_until_us)?;
+            for shield in &mut actor.shields {
+                shift(&mut shield.expires_at_us)?;
             }
+            actor.character.pause_special_mode(
+                owner_index,
+                from_us,
+                end_us,
+                &self.state.mode_clock,
+            )?;
             if actor
                 .action_clock
                 .is_some_and(|domain| !self.state.mode_clock.progresses(domain))
@@ -107,7 +98,7 @@ impl PreparedExecution {
                     .pause_owner_action(owner_index, from_us, delta)?;
             }
         }
-        if world_paused && let Some(stamina) = &mut self.state.combat_stamina {
+        if let Some(stamina) = &mut self.state.combat_stamina {
             stamina.advance(from_us)?;
             if stamina.recovery_ready_at_us > from_us {
                 stamina.recovery_ready_at_us = stamina
@@ -117,20 +108,29 @@ impl PreparedExecution {
             }
             stamina.updated_at_us = end_us;
         }
-        if world_paused {
-            self.state.reactions.pause_world(from_us, delta)?;
-            for target in &mut self.state.targets {
-                crate::simulation::timer_state::future(
-                    &mut target.airborne_until_us,
-                    from_us,
-                    delta,
-                )?;
-                if let Some(state) = &mut target.break_state
-                    && let Some(deadline) = &mut state.broken_until_us
-                {
-                    crate::simulation::timer_state::future(deadline, from_us, delta)?;
-                }
+        self.state.reactions.pause_world(from_us, delta)?;
+        for target in &mut self.state.targets {
+            crate::simulation::timer_state::future(&mut target.airborne_until_us, from_us, delta)?;
+            if let Some(state) = &mut target.break_state
+                && let Some(deadline) = &mut state.broken_until_us
+            {
+                crate::simulation::timer_state::future(deadline, from_us, delta)?;
             }
+        }
+        Ok(())
+    }
+
+    pub(super) fn advance_clock(
+        &mut self,
+        request: &GameScenarioRequest,
+        end_us: u64,
+    ) -> Result<(), String> {
+        let from_us = self.state.current_time_us;
+        let delta = end_us
+            .checked_sub(from_us)
+            .ok_or("runtime clock reversal")?;
+        if self.state.mode_clock.is_paused() {
+            self.advance_paused_timers(from_us, end_us, delta)?;
         }
         let relative_from_us = self.state.mode_clock.relative_us();
         self.state
@@ -146,10 +146,10 @@ impl PreparedExecution {
             "segment invariant violated: relative delta must be 0 or equal to absolute delta"
         );
         for actor in &mut self.state.actors {
-            actor.world_time_us = self.state.mode_clock.relative_us();
+            actor.world_time_us = relative_end_us;
             actor
                 .ability_cooldowns
-                .advance(end_us, self.state.mode_clock.relative_us())
+                .advance(end_us, relative_end_us)
                 .map_err(|e| e.to_string())?;
         }
         if end_us > from_us

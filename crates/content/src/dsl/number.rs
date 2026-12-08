@@ -83,6 +83,16 @@ impl From<i64> for ExactNumber {
 }
 
 impl ExactNumber {
+    pub(crate) fn from_unsigned(value: u64) -> Self {
+        Self(BigRational::from_integer(value.into()))
+    }
+
+    pub(crate) fn from_fraction(
+        value: ntesim_core::combat::exact::ExactFraction,
+    ) -> Result<Self, String> {
+        ntesim_core::kernel::state::wide_fraction(value).map(Self)
+    }
+
     pub(crate) fn from_rational(value: BigRational) -> Result<Self, String> {
         Self::bounded(value)
     }
@@ -108,6 +118,11 @@ impl ExactNumber {
         }
         if whole.len() + fraction.len() > MAX_LITERAL_DIGITS {
             return Err("Numeric literal exceeds its size limit.".into());
+        }
+        if fraction.is_empty()
+            && let Ok(integer) = whole.parse::<u64>()
+        {
+            return Ok(Self::from_unsigned(integer));
         }
         let digits = format!("{whole}{fraction}");
         let numerator =

@@ -468,7 +468,10 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
         &req.model_assumptions,
     )
     .unwrap();
-    let prepared_packets = vec![Some(atk_metadata.clone()), Some(def_metadata.clone())];
+    let prepared_packets = vec![
+        Some(atk_metadata.clone().into()),
+        Some(def_metadata.clone().into()),
+    ];
     let mut state = GameSimulatorState::new(&req);
     state
         .apply_buff(
@@ -714,7 +717,7 @@ fn adler_def_scaling_reads_live_base_percent_and_flat_buffs_until_expiry() {
         &req.model_assumptions,
     )
     .unwrap();
-    let prepared_packets = vec![Some(metadata.clone())];
+    let prepared_packets = vec![Some(metadata.clone().into())];
     let mut state = GameSimulatorState::new(&req);
     state
         .apply_buff(

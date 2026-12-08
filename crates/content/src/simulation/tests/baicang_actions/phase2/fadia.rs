@@ -279,7 +279,8 @@ fn fadia_autonomous_max_hp_settlement_is_a_causal_callback_and_does_not_touch_sk
     req.actors[1].initial_hp_max = 10000;
     req.actors[1].static_stats.hp = 10000;
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
-    let before = crate::simulation::vitals::Snapshot::capture(&state).unwrap();
+    let mut before = crate::simulation::vitals::Snapshot::default();
+    before.capture(&state).unwrap();
     state.actors[1].hp_max = 15000;
     state.actors[0].locked_until_us = 15_000_000;
     state.actors[0]

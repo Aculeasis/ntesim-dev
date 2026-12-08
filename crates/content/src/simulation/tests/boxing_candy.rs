@@ -111,7 +111,7 @@ fn boxing_candy_reads_each_target_independently() {
             "caller-effect".into(),
             Ratio::one(),
             crate::simulation::NativeScalingStat::Atk,
-            std::sync::Arc::new(packets[0].as_ref().unwrap().clone()),
+            packets[0].as_ref().unwrap().clone(),
         )
         .unwrap();
     }

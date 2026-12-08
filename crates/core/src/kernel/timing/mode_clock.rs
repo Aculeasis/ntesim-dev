@@ -36,13 +36,6 @@ pub enum ClockDomain {
 }
 
 impl ClockDomain {
-    fn progresses(self, owner: PauseOwner, kind: ModePauseKind) -> bool {
-        match kind {
-            ModePauseKind::Cinematic => self.progresses_during_cinematic(owner),
-            ModePauseKind::ActiveStop => self.progresses_during_active_stop(),
-        }
-    }
-
     fn progresses_during_cinematic(self, owner: PauseOwner) -> bool {
         self == Self::Absolute || matches!(self, Self::Action { context, .. } if context == owner)
     }
@@ -105,7 +98,10 @@ pub struct OwnedModePause {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuntimeModeClock {
     absolute_us: u64,
-    clocks: BTreeMap<ClockDomain, u64>,
+    world_us: u64,
+    object_us: u64,
+    action_clocks: BTreeMap<ClockDomain, u64>,
+    policy: ClockProgression,
     active: BTreeMap<PauseOwner, (ModePauseKind, u64)>,
     retired: BTreeSet<PauseOwner>,
     completed: Vec<OwnedModePause>,
@@ -116,24 +112,10 @@ impl Default for RuntimeModeClock {
     fn default() -> Self {
         Self {
             absolute_us: 0,
-            clocks: [
-                (ClockDomain::Absolute, 0),
-                (ClockDomain::World, 0),
-                (ClockDomain::ObjectLifetime, 0),
-                (
-                    ClockDomain::AutonomousActivity {
-                        advance_during_active_stop: false,
-                    },
-                    0,
-                ),
-                (
-                    ClockDomain::AutonomousActivity {
-                        advance_during_active_stop: true,
-                    },
-                    0,
-                ),
-            ]
-            .into(),
+            world_us: 0,
+            object_us: 0,
+            action_clocks: BTreeMap::new(),
+            policy: ClockProgression::default(),
             active: BTreeMap::new(),
             retired: BTreeSet::new(),
             completed: Vec::new(),
@@ -154,7 +136,7 @@ impl RuntimeModeClock {
     }
 
     pub fn relative_us(&self) -> u64 {
-        self.clocks[&ClockDomain::World]
+        self.world_us
     }
 
     pub fn is_paused(&self) -> bool {
@@ -166,12 +148,15 @@ impl RuntimeModeClock {
     }
 
     pub fn progresses(&self, domain: ClockDomain) -> bool {
-        self.active_pauses()
-            .all(|(owner, kind)| domain.progresses(owner, kind))
+        self.policy.progresses(domain)
     }
 
     /// A small current policy snapshot without historical observations.
     pub fn progression_policy(&self) -> ClockProgression {
+        self.policy
+    }
+
+    fn refresh_policy(&mut self) {
         let mut policy = ClockProgression::default();
         for (owner, kind) in self.active_pauses() {
             match kind {
@@ -184,7 +169,7 @@ impl RuntimeModeClock {
                 ModePauseKind::ActiveStop => policy.active_stop = true,
             }
         }
-        policy
+        self.policy = policy;
     }
 
     /// Exact reconstructed state for replay identity, independent of whether
@@ -197,12 +182,32 @@ impl RuntimeModeClock {
         Vec<(PauseOwner, ModePauseKind, u64)>,
         Vec<PauseOwner>,
     ) {
+        let mut clocks = vec![
+            (ClockDomain::Absolute, self.absolute_us),
+            (ClockDomain::World, self.world_us),
+            (ClockDomain::ObjectLifetime, self.object_us),
+            (
+                ClockDomain::AutonomousActivity {
+                    advance_during_active_stop: false,
+                },
+                self.world_us,
+            ),
+            (
+                ClockDomain::AutonomousActivity {
+                    advance_during_active_stop: true,
+                },
+                self.object_us,
+            ),
+        ];
+        clocks.extend(
+            self.action_clocks
+                .iter()
+                .map(|(&domain, &time)| (domain, time)),
+        );
+        clocks.sort_unstable_by_key(|&(domain, _)| domain);
         (
             self.absolute_us,
-            self.clocks
-                .iter()
-                .map(|(&domain, &time)| (domain, time))
-                .collect(),
+            clocks,
             self.active
                 .iter()
                 .map(|(&owner, &(kind, start))| (owner, kind, start))
@@ -214,7 +219,7 @@ impl RuntimeModeClock {
     /// Register a finite action context at its creation boundary. Its coordinate
     /// starts at zero; registering it again never resets its elapsed progress.
     pub fn register_action(&mut self, context: PauseOwner, advance_during_active_stop: bool) {
-        self.clocks
+        self.action_clocks
             .entry(ClockDomain::Action {
                 context,
                 advance_during_active_stop,
@@ -223,14 +228,27 @@ impl RuntimeModeClock {
     }
 
     pub fn remove_action(&mut self, context: PauseOwner) {
-        self.clocks.retain(|domain, _| {
+        self.action_clocks.retain(|domain, _| {
             !matches!(domain,
             ClockDomain::Action { context: registered, .. } if *registered == context)
         });
     }
 
     pub fn elapsed_us(&self, domain: ClockDomain) -> Option<u64> {
-        self.clocks.get(&domain).copied()
+        match domain {
+            ClockDomain::Absolute => Some(self.absolute_us),
+            ClockDomain::World
+            | ClockDomain::AutonomousActivity {
+                advance_during_active_stop: false,
+            } => Some(self.world_us),
+            ClockDomain::ObjectLifetime
+            | ClockDomain::AutonomousActivity {
+                advance_during_active_stop: true,
+            } => Some(self.object_us),
+            ClockDomain::Action { .. } | ClockDomain::ReplayAction { .. } => {
+                self.action_clocks.get(&domain).copied()
+            }
+        }
     }
 
     pub fn advance_to(&mut self, absolute_us: u64) -> Result<(), TimingError> {
@@ -242,12 +260,14 @@ impl RuntimeModeClock {
         }
         // Every elapsed coordinate is bounded by absolute_us, so these additions
         // cannot overflow once the checked absolute difference succeeds.
-        for (domain, elapsed) in &mut self.clocks {
-            if self
-                .active
-                .iter()
-                .all(|(&owner, &(kind, _))| domain.progresses(owner, kind))
-            {
+        if self.policy.progresses(ClockDomain::World) {
+            self.world_us += delta;
+        }
+        if self.policy.progresses(ClockDomain::ObjectLifetime) {
+            self.object_us += delta;
+        }
+        for (&domain, elapsed) in &mut self.action_clocks {
+            if self.policy.progresses(domain) {
                 *elapsed += delta;
             }
         }
@@ -267,6 +287,7 @@ impl RuntimeModeClock {
             return Ok(false);
         }
         self.active.insert(owner, (kind, at_us));
+        self.refresh_policy();
         Ok(true)
     }
 
@@ -285,6 +306,7 @@ impl RuntimeModeClock {
             });
         }
         self.retired.insert(owner);
+        self.refresh_policy();
         Ok(true)
     }
 
@@ -313,6 +335,7 @@ impl RuntimeModeClock {
         }
         *previous = kind;
         *start_absolute_us = at_us;
+        self.refresh_policy();
         Ok(true)
     }
 

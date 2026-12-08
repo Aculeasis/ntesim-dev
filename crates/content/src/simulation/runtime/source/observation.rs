@@ -45,9 +45,7 @@ impl ExpressionContext for Observation<'_> {
                 } else {
                     crate::simulation::ExactFraction::from_ratio(stamina.profile.capacity)?
                 };
-                return ntesim_core::kernel::state::wide_fraction(value)
-                    .and_then(ExactNumber::from_rational)
-                    .map(Value::Number);
+                return ExactNumber::from_fraction(value).map(Value::Number);
             }
             [
                 name,
@@ -79,7 +77,7 @@ impl ExpressionContext for Observation<'_> {
             [name, field] => return self.actor_field(name, field),
             _ => return Err(format!("Unsupported live field .{}.", parts.join("."))),
         };
-        number(value).map(Value::Number)
+        Ok(number(value))
     }
 }
 
@@ -94,7 +92,7 @@ impl Observation<'_> {
         let actor = &self.state.actors[index];
         let now = self.state.current_time_us;
         let result = match kind {
-            "res" if field == "cycle" => number(actor.cycle.current()).map(Value::Number),
+            "res" if field == "cycle" => Ok(number(actor.cycle.current())),
             "res"
                 if field == "rating"
                     && matches!(actor.character, crate::characters::RuntimeState::Exe(_)) =>
@@ -103,9 +101,7 @@ impl Observation<'_> {
                     self.state.mode_clock.relative_us(),
                     &self.request.actors[index],
                 )?;
-                ntesim_core::kernel::state::wide_fraction(score)
-                    .and_then(ExactNumber::from_rational)
-                    .map(Value::Number)
+                ExactNumber::from_fraction(score).map(Value::Number)
             }
             "res" => actor
                 .character
@@ -119,7 +115,7 @@ impl Observation<'_> {
             "state" => self
                 .state
                 .live_owner_state_active(index, field)
-                .and_then(|active| number(u64::from(active)).map(Value::Number)),
+                .map(|active| number(u64::from(active))),
             _ => unreachable!("closed native query kind"),
         };
         result.map_err(|message| format!(".{name}.{path}: {message}"))
@@ -167,7 +163,7 @@ impl Observation<'_> {
         if property == "cd" {
             seconds(availability.cooldown_us)
         } else {
-            number(u64::from(availability.ready)).map(Value::Number)
+            Ok(number(u64::from(availability.ready)))
         }
     }
 
@@ -178,8 +174,8 @@ impl Observation<'_> {
             "hp" => actor.hp,
             "hpmax" => self.hp_max(index)?,
             "hpratio" => {
-                return number(actor.hp)?
-                    .divide(&number(self.hp_max(index)?)?)
+                return ExactNumber::from_unsigned(actor.hp)
+                    .divide(&ExactNumber::from_unsigned(self.hp_max(index)?))
                     .map(Value::Number);
             }
             "energy" => return self.energy(index),
@@ -188,14 +184,12 @@ impl Observation<'_> {
             "normal" => actor.character.next_normal(self.state.current_time_us)?,
             _ => return Err(format!("Unsupported live field .{name}.{field}.")),
         };
-        number(value).map(Value::Number)
+        Ok(number(value))
     }
 
     fn energy(&self, index: usize) -> Result<Value, String> {
         let energy = self.state.actors[index].combat_energy(self.state.current_time_us)?;
-        ntesim_core::kernel::state::wide_fraction(energy)
-            .and_then(ExactNumber::from_rational)
-            .map(Value::Number)
+        ExactNumber::from_fraction(energy).map(Value::Number)
     }
 
     fn hp_max(&self, index: usize) -> Result<u64, String> {
@@ -210,12 +204,14 @@ impl Observation<'_> {
     }
 }
 
-fn number(value: u64) -> Result<ExactNumber, String> {
-    ExactNumber::decimal(&value.to_string())
+fn number(value: u64) -> Value {
+    Value::Number(ExactNumber::from_unsigned(value))
 }
 
 fn seconds(value: u64) -> Result<Value, String> {
-    number(value)?
-        .divide(&ExactNumber::from(1_000_000))
-        .map(Value::Number)
+    ExactNumber::from_fraction(crate::simulation::ExactFraction {
+        numerator: u128::from(value),
+        denominator: 1_000_000,
+    })
+    .map(Value::Number)
 }

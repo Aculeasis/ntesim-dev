@@ -294,7 +294,7 @@ pub(super) fn admit_ability(
     ctx: &mut super::context::EventContext<'_>,
     command_index: usize,
     command: &GameActionCommand,
-    resolved: Option<super::metadata::ActionPacketMetadata>,
+    resolved: Option<super::metadata::SharedPacketMetadata>,
     origin: AdmissionOrigin,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
     let request = ctx.request;
@@ -347,6 +347,7 @@ pub(super) fn admit_ability(
         Ok(opt) => opt,
         Err(failure) => return Ok(Some(failure)),
     };
+    let selected_override = selected_override.map(super::metadata::SharedPacketMetadata::new);
     let metadata = selected_override.as_ref().unwrap_or(prepared);
 
     validate_packet(
@@ -461,7 +462,7 @@ pub(super) fn admit_ability(
         command_index,
         &cmd,
         request.aim_target(command_index),
-        std::sync::Arc::new(metadata.clone()),
+        metadata.clone(),
     )?;
 
     let actor_config = &request.actors[cmd.actor_idx];
@@ -519,7 +520,7 @@ fn finish_admission(
     ctx: &mut super::context::EventContext<'_>,
     command_index: usize,
     cmd: &AdmittedInvocation,
-    metadata: &super::metadata::ActionPacketMetadata,
+    metadata: &super::metadata::SharedPacketMetadata,
     mut execution_assumptions: std::collections::BTreeMap<String, String>,
     origin: AdmissionOrigin,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
@@ -620,15 +621,9 @@ pub(crate) fn team_hp_snapshot(
     out: &mut [(u64, u64); 4],
 ) -> Result<usize, String> {
     let count = state.actors.len().min(4);
+    let max_hp = super::state::HpMaxModifiers::new(&state.buffs);
     for (index, actor) in state.actors.iter().enumerate().take(count) {
-        let max_hp = crate::simulation::state::effective_hp_max(
-            &state.buffs,
-            actor.hp_max_base,
-            &actor.hp_max_static_bonus,
-            index,
-            actor.hp_max,
-        )?;
-        out[index] = (actor.hp, max_hp);
+        out[index] = (actor.hp, max_hp.for_actor(index, actor)?);
     }
     Ok(count)
 }
@@ -639,7 +634,7 @@ fn admission_receipt(
     command_index: usize,
     actor_index: usize,
     ability_id: &str,
-    metadata: &super::metadata::ActionPacketMetadata,
+    metadata: &super::metadata::SharedPacketMetadata,
     execution_model_assumptions: std::collections::BTreeMap<String, String>,
 ) -> Result<super::ActionMetadataOccurrence, String> {
     let execution_model_assumption_ids =

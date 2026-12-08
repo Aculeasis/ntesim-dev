@@ -273,6 +273,11 @@ fn typed_arithmetic_and_operators_work_without_heap_strings() {
     );
     assert_eq!(noncanonical.try_mul(one).unwrap(), noncanonical);
     let wide = 1_u128 << 100;
+    let wide_thirds = ExactFraction::try_new(wide, 3).unwrap();
+    assert_eq!(
+        wide_thirds.try_mul(ExactFraction::try_new(5, wide).unwrap()),
+        ExactFraction::try_new(5, 3)
+    );
     assert_eq!(
         ExactFraction::try_new(wide * 3, wide * 5),
         ExactFraction::try_new(3, 5)

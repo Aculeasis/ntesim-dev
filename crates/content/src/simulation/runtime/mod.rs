@@ -51,7 +51,7 @@ pub struct PreparedGameScenario {
     request: GameScenarioRequest,
     talent_receipts: Vec<Value>,
     serialized_talents: Box<RawValue>,
-    packets: Vec<Option<crate::simulation::metadata::ActionPacketMetadata>>,
+    packets: Vec<Option<crate::simulation::metadata::SharedPacketMetadata>>,
     limits: ExecutionLimits,
 }
 
@@ -152,7 +152,7 @@ fn run_prepared(
     request: &GameScenarioRequest,
     seed: u64,
     limits: &ExecutionLimits,
-    prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+    prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
     branches: &[crate::simulation::GameLiveBranch],
     energy_waits: &[crate::simulation::GameLiveEnergyWait],
 ) -> Result<GameScenarioReport, String> {

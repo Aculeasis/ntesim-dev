@@ -109,7 +109,7 @@ type CachedAction = Result<std::sync::Arc<ResolvedActionDescriptor>, String>;
 pub(crate) struct ResolvedActionDescriptor {
     pub(crate) projected_command: GameActionCommand,
     pub(crate) replay_command: GameActionCommand,
-    pub(crate) packet: Option<crate::simulation::metadata::ActionPacketMetadata>,
+    pub(crate) packet: Option<crate::simulation::metadata::SharedPacketMetadata>,
     pub(crate) talent_receipts: Vec<serde_json::Value>,
     pub(crate) model_assumptions: std::collections::BTreeMap<String, String>,
 }
@@ -656,7 +656,7 @@ struct Trial<'a> {
     program: &'a PreparedSourceScenario,
     request: GameScenarioRequest,
     execution: PreparedExecution,
-    packets: Vec<Option<crate::simulation::metadata::ActionPacketMetadata>>,
+    packets: Vec<Option<crate::simulation::metadata::SharedPacketMetadata>>,
     // Preserve the actual input before native talent projection for exact replay.
     replay_actions: Vec<GameActionCommand>,
     talents: Vec<serde_json::Value>,

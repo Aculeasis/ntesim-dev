@@ -139,21 +139,20 @@ pub(super) fn apply_scorch_with_application(
         },
     );
     let target_stacks_needed = if resonance_refresh { stack_cap } else { 1 };
-    for _ in 0..target_stacks_needed {
-        apply_status_with_cap(
-            ctx,
-            target_index,
-            snapshot.owner_index,
-            SCORCH_STATUS_ID,
-            BTreeSet::from([
-                crate::characters::packet_semantics::SCORCH_STATUS_TAG.to_owned(),
-                crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned(),
-                "Ability.Player.Buff.Reaction.ZhouAn".to_owned(),
-            ]),
-            SCORCH_DURATION_US,
-            stack_cap,
-        )?;
-    }
+    apply_status_with_cap(
+        ctx,
+        target_index,
+        snapshot.owner_index,
+        SCORCH_STATUS_ID,
+        BTreeSet::from([
+            crate::characters::packet_semantics::SCORCH_STATUS_TAG.to_owned(),
+            crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned(),
+            "Ability.Player.Buff.Reaction.ZhouAn".to_owned(),
+        ]),
+        SCORCH_DURATION_US,
+        stack_cap,
+        target_stacks_needed,
+    )?;
     trace(
         ctx,
         "reaction_scorch_applied",

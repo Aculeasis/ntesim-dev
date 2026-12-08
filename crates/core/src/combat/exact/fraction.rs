@@ -1,10 +1,11 @@
 use crate::formula::Ratio;
 use serde::{Deserialize, Serialize};
 
-fn gcd(a: u128, b: u128) -> u128 {
+#[inline]
+fn reduce_pair(a: u128, b: u128) -> (u128, u128) {
     #[cfg(feature = "performance-diagnostics")]
     crate::performance::fraction_gcd(a, b);
-    crate::formula::gcd(a, b)
+    crate::formula::reduce_pair(a, b)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,22 +131,10 @@ impl ExactFraction {
                 denominator: 1,
             });
         }
-        let g = gcd(n, d);
-        if g == 1 {
-            return Ok(Self {
-                numerator: n,
-                denominator: d,
-            });
-        }
-        if (n | d) <= u128::from(u64::MAX) {
-            return Ok(Self {
-                numerator: u128::from(n as u64 / g as u64),
-                denominator: u128::from(d as u64 / g as u64),
-            });
-        }
+        let (numerator, denominator) = reduce_pair(n, d);
         Ok(Self {
-            numerator: n / g,
-            denominator: d / g,
+            numerator,
+            denominator,
         })
     }
 
@@ -183,13 +172,13 @@ impl ExactFraction {
         if other.numerator == 1 && other.denominator == 1 {
             return Ok(self);
         }
-        let g1 = gcd(self.numerator, other.denominator);
-        let g2 = gcd(other.numerator, self.denominator);
-        let n = (self.numerator / g1)
-            .checked_mul(other.numerator / g2)
+        let (left_n, right_d) = reduce_pair(self.numerator, other.denominator);
+        let (right_n, left_d) = reduce_pair(other.numerator, self.denominator);
+        let n = left_n
+            .checked_mul(right_n)
             .ok_or(ExactArithmeticError::MultiplicationOverflow)?;
-        let d = (self.denominator / g2)
-            .checked_mul(other.denominator / g1)
+        let d = left_d
+            .checked_mul(right_d)
             .ok_or(ExactArithmeticError::MultiplicationOverflow)?;
         Ok(Self {
             numerator: n,
@@ -221,19 +210,19 @@ impl ExactFraction {
                 .ok_or(ExactArithmeticError::AdditionOverflow)?;
             return Self::try_new(n, self.denominator);
         }
-        let common = gcd(self.denominator, other.denominator);
+        let (left_d, right_d) = reduce_pair(self.denominator, other.denominator);
         let n1 = self
             .numerator
-            .checked_mul(other.denominator / common)
+            .checked_mul(right_d)
             .ok_or(ExactArithmeticError::AdditionOverflow)?;
         let n2 = other
             .numerator
-            .checked_mul(self.denominator / common)
+            .checked_mul(left_d)
             .ok_or(ExactArithmeticError::AdditionOverflow)?;
         let n = n1
             .checked_add(n2)
             .ok_or(ExactArithmeticError::AdditionOverflow)?;
-        let d = (self.denominator / common)
+        let d = left_d
             .checked_mul(other.denominator)
             .ok_or(ExactArithmeticError::AdditionOverflow)?;
         Self::try_new(n, d)
@@ -260,20 +249,20 @@ impl ExactFraction {
             let n = self.numerator - other.numerator;
             return Self::try_new(n, self.denominator);
         }
-        let common = gcd(self.denominator, other.denominator);
+        let (left_d, right_d) = reduce_pair(self.denominator, other.denominator);
         let n1 = self
             .numerator
-            .checked_mul(other.denominator / common)
+            .checked_mul(right_d)
             .ok_or(ExactArithmeticError::SubtractionUnderflow)?;
         let n2 = other
             .numerator
-            .checked_mul(self.denominator / common)
+            .checked_mul(left_d)
             .ok_or(ExactArithmeticError::SubtractionUnderflow)?;
         if n1 < n2 {
             return Err(ExactArithmeticError::SubtractionUnderflow);
         }
         let n = n1 - n2;
-        let d = (self.denominator / common)
+        let d = left_d
             .checked_mul(other.denominator)
             .ok_or(ExactArithmeticError::SubtractionUnderflow)?;
         Self::try_new(n, d)

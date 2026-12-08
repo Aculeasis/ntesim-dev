@@ -282,6 +282,8 @@ pub struct ActionPacketMetadata {
     pub binding: ActionPacketBinding,
 }
 
+pub(crate) type SharedPacketMetadata = Arc<ActionPacketMetadata>;
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ActionPacketBindingKind {

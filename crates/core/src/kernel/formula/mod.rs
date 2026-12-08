@@ -156,16 +156,31 @@ fn gcd_binary(mut a: u64, mut b: u64) -> u64 {
     }
     a << shared_shift
 }
+
+/// Cancel a common factor. Combat ratios usually fit in u64, including on
+/// targets that implement u128 division in software.
+#[inline]
+pub(crate) fn reduce_pair(a: u128, b: u128) -> (u128, u128) {
+    let g = gcd(a, b);
+    if g <= 1 {
+        (a, b)
+    } else if (a | b) <= u128::from(u64::MAX) {
+        (
+            u128::from(a as u64 / g as u64),
+            u128::from(b as u64 / g as u64),
+        )
+    } else {
+        (a / g, b / g)
+    }
+}
+
 impl Exact {
     fn new(n: u128, d: u128) -> Result<Self, FormulaError> {
         if d == 0 {
             return Err(FormulaError::ZeroDenominator);
         }
-        let common = gcd(n, d);
-        Ok(Self {
-            n: n / common,
-            d: d / common,
-        })
+        let (n, d) = reduce_pair(n, d);
+        Ok(Self { n, d })
     }
     fn from_ratio(value: Ratio) -> Result<Self, FormulaError> {
         Self::new(u128::from(value.numerator), u128::from(value.denominator))

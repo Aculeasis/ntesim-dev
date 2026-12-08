@@ -1,5 +1,6 @@
 use crate::formula::Ratio;
 use crate::simulation::ExactFraction;
+use ntesim_core::buffs::dispatch::{ActiveBuffInstance, BuffManager};
 #[derive(Clone, Debug)]
 pub(crate) struct ActorRuntime {
     pub(crate) combat_hp_losses: Option<Vec<crate::simulation::vitals::CombatHpLoss>>,
@@ -337,32 +338,60 @@ pub(crate) fn effective_hp_max(
     actor_index: usize,
     current_hp_max: u64,
 ) -> Result<u64, String> {
-    if !buffs.may_have_id(crate::sets::hp_suit::BUFF_ID) {
-        return Ok(current_hp_max);
+    HpMaxModifiers::new(buffs).calculate(base_hp_max, static_bonus, actor_index, current_hp_max)
+}
+
+pub(crate) struct HpMaxModifiers<'a>(&'a [ActiveBuffInstance]);
+
+impl<'a> HpMaxModifiers<'a> {
+    pub(crate) fn new(buffs: &'a BuffManager) -> Self {
+        Self(if buffs.may_have_id(crate::sets::hp_suit::BUFF_ID) {
+            buffs.instances()
+        } else {
+            &[]
+        })
     }
-    let mut bonus = *static_bonus;
-    let mut has_dynamic = false;
-    for buff in buffs.instances() {
-        if buff.id == crate::sets::hp_suit::BUFF_ID
-            && buff.owner_actor == actor_index
-            && let Some(ratio) = buff
-                .stat_modifiers
-                .get(crate::sets::hp_suit::MAX_HP_BONUS_KEY)
-        {
-            has_dynamic = true;
-            let per_stack = ExactFraction::from_ratio(*ratio)?;
-            let stacks = ExactFraction::new(buff.stacks.into(), 1)?;
-            bonus = bonus.add(per_stack.mul(stacks)?)?;
+
+    pub(crate) fn for_actor(&self, index: usize, actor: &ActorRuntime) -> Result<u64, String> {
+        self.calculate(
+            actor.hp_max_base,
+            &actor.hp_max_static_bonus,
+            index,
+            actor.hp_max,
+        )
+    }
+
+    fn calculate(
+        &self,
+        base_hp_max: ExactFraction,
+        static_bonus: &ExactFraction,
+        actor_index: usize,
+        current_hp_max: u64,
+    ) -> Result<u64, String> {
+        let mut bonus = *static_bonus;
+        let mut has_dynamic = false;
+        for buff in self.0 {
+            if buff.id == crate::sets::hp_suit::BUFF_ID
+                && buff.owner_actor == actor_index
+                && let Some(ratio) = buff
+                    .stat_modifiers
+                    .get(crate::sets::hp_suit::MAX_HP_BONUS_KEY)
+            {
+                has_dynamic = true;
+                let per_stack = ExactFraction::from_ratio(*ratio)?;
+                let stacks = ExactFraction::new(buff.stacks.into(), 1)?;
+                bonus = bonus.add(per_stack.mul(stacks)?)?;
+            }
         }
+        // Without dynamic stacks, return the live hp_max as-is so manual
+        // overrides (e.g. test fixtures) are respected.
+        if !has_dynamic {
+            return Ok(current_hp_max);
+        }
+        base_hp_max
+            .mul(ExactFraction::new(1, 1)?.add(bonus)?)?
+            .round_u64()
     }
-    // Without dynamic stacks, return the live hp_max as-is so manual
-    // overrides (e.g. test fixtures) are respected.
-    if !has_dynamic {
-        return Ok(current_hp_max);
-    }
-    base_hp_max
-        .mul(ExactFraction::new(1, 1)?.add(bonus)?)?
-        .round_u64()
 }
 
 pub(crate) fn initial_hp_projection(

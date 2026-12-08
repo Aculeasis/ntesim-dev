@@ -267,6 +267,16 @@ pub fn first_charging_support_packet(ability: &str) -> Option<&'static str> {
         .map(|packet| packet.native_id)
 }
 
+fn uses_typed_rows(tables: &BTreeMap<String, Value>) -> bool {
+    // The embedded transport is generated from these same typed packets.
+    // A caller-owned table, even with the same name, supplies its own values.
+    !tables.contains_key(OVERLAY_TABLE)
+        && tables.get(TABLE_NAME).is_none_or(|value| {
+            crate::skill_levels::frozen::table(TABLE_NAME)
+                .is_some_and(|frozen| std::ptr::eq(value, frozen))
+        })
+}
+
 pub fn charge_add(
     content_id: &str,
     tables: &BTreeMap<String, Value>,
@@ -278,14 +288,7 @@ pub fn charge_add(
     if content_id != "ntesim-current" && !tables.contains_key(OVERLAY_TABLE) {
         return Err("explicit native damage table required outside the baseline package".into());
     }
-    // The embedded transport is generated from these same typed packets.
-    // A caller-owned table, even with the same name, supplies its own values.
-    let uses_typed_rows = !tables.contains_key(OVERLAY_TABLE)
-        && tables.get(TABLE_NAME).is_none_or(|value| {
-            crate::skill_levels::frozen::table(TABLE_NAME)
-                .is_some_and(|frozen| std::ptr::eq(value, frozen))
-        });
-    if uses_typed_rows {
+    if uses_typed_rows(tables) {
         let Some(packet) = lookup_typed_packet(id)? else {
             return Ok(None);
         };
@@ -310,7 +313,7 @@ pub fn cycle_add(
     let Some(milli) = cycle_milli(id) else {
         return Ok(None);
     };
-    if tables.contains_key(OVERLAY_TABLE) || tables.contains_key(TABLE_NAME) {
+    if !uses_typed_rows(tables) {
         let value = lookup(tables, id)?
             .1
             .get("HeterochromeAdd")
@@ -560,7 +563,7 @@ mod tests {
     }
 
     #[test]
-    fn charge_uses_typed_values_only_for_the_embedded_damage_table() {
+    fn charge_and_cycle_use_typed_values_only_for_the_embedded_damage_table() {
         let id = "GE_Player_Hathor_AirAttack_Damage";
         let frozen = crate::skill_levels::frozen::tables();
         let charge = charge_add("ntesim-current", frozen, &id.to_ascii_lowercase())
@@ -569,7 +572,10 @@ mod tests {
         assert_eq!((charge.numerator(), charge.denominator()), (63, 10));
 
         let mut row = frozen[TABLE_NAME]["rows"][id].clone();
+        let expected = crate::native::parse_native_scalar(&row["HeterochromeAdd"]).unwrap();
+        assert_eq!(cycle_add(frozen, id).unwrap(), Some(expected));
         row["ChargeAdd"] = json!(0.125);
+        row["HeterochromeAdd"] = json!(0.375);
         let custom = BTreeMap::from([(
             TABLE_NAME.into(),
             json!({
@@ -578,6 +584,8 @@ mod tests {
         )]);
         let charge = charge_add("ntesim-current", &custom, id).unwrap().unwrap();
         assert_eq!((charge.numerator(), charge.denominator()), (1, 8));
+        let cycle = cycle_add(&custom, id).unwrap().unwrap();
+        assert_eq!((cycle.numerator(), cycle.denominator()), (3, 8));
         assert!(charge_add("research", frozen, id).is_err());
     }
 }

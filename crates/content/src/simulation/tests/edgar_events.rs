@@ -440,7 +440,8 @@ fn edgar_loss_listener_ignores_stat_clamps_and_retains_healed_costs_at_each_loss
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
     let mut trace = Vec::new();
-    let snapshot = Snapshot::capture(&state).unwrap();
+    let mut snapshot = Snapshot::default();
+    snapshot.capture(&state).unwrap();
     state.actors[0].hp_max_base = ExactFraction::new(8000, 1).unwrap();
     state.actors[0].hp_max = 10000;
     state.actors[0].hp = 10000;
@@ -468,7 +469,7 @@ fn edgar_loss_listener_ignores_stat_clamps_and_retains_healed_costs_at_each_loss
             .current()
             .is_zero()
     );
-    let snapshot = Snapshot::capture(ctx.state).unwrap();
+    snapshot.capture(ctx.state).unwrap();
     // Two paid150HP costs surround a stat-only MaxHP change; each is healed in the same event.
     let actor = &mut ctx.state.actors[0];
     actor.hp -= 150;
@@ -503,8 +504,8 @@ fn edgar_loss_listener_ignores_stat_clamps_and_retains_healed_costs_at_each_loss
             .unwrap()
             .is_empty()
     );
-    Snapshot::capture(ctx.state)
-        .unwrap()
+    snapshot.capture(ctx.state).unwrap();
+    snapshot
         .settle(
             &mut ctx,
             GameCausalTrigger::VitalChange { event_sequence: 3 },

@@ -25,7 +25,8 @@ fn checked(value: BigRational) -> Result<BigRational, String> {
 
 pub fn wide_fraction(value: ExactFraction) -> Result<BigRational, String> {
     let value = ExactFraction::new(value.numerator, value.denominator)?;
-    checked(BigRational::new(
+    // Both components are bounded by u128 and try_new has already reduced them.
+    Ok(BigRational::new_raw(
         BigInt::from(value.numerator),
         BigInt::from(value.denominator),
     ))

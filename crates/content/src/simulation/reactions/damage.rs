@@ -246,7 +246,7 @@ pub(in crate::simulation) fn settle_damage(
     target_index: usize,
     snapshot: &ReactionSnapshot,
     non_crit_damage: ExactFraction,
-    metadata: &ActionPacketMetadata,
+    metadata: &std::sync::Arc<ActionPacketMetadata>,
     trace_data: GameEventPayload,
     critical: bool,
     crit_sample: Option<crate::rng::Sample>,

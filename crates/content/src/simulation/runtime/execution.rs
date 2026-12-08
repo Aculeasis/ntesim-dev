@@ -18,7 +18,7 @@ pub(crate) struct PreparedExecution {
     pub(crate) limit_reached: Option<crate::simulation::GameExecutionLimit>,
     pub(super) input_time: crate::simulation::GameTimeLedger,
     pub(super) active_input: Option<usize>,
-    pub(crate) observe_vitals: bool,
+    vitals: Option<crate::simulation::vitals::Snapshot>,
     pub(crate) state: GameSimulatorState,
     pub(crate) queue: BinaryHeap,
     pub(crate) seq: u64,
@@ -136,7 +136,7 @@ impl PreparedExecution {
             limit_reached: None,
             input_time: Default::default(),
             active_input: None,
-            observe_vitals: crate::registry::observes_vitals(request),
+            vitals: crate::registry::observes_vitals(request).then(Default::default),
             state,
             queue,
             seq,
@@ -175,7 +175,7 @@ impl PreparedExecution {
         &mut self,
         request: &GameScenarioRequest,
         limits: &ExecutionLimits,
-        prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
     ) -> Result<(), String> {
@@ -197,7 +197,7 @@ impl PreparedExecution {
         &mut self,
         request: &GameScenarioRequest,
         limits: &ExecutionLimits,
-        packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         deadline_us: u64,
     ) -> Result<(), String> {
         if deadline_us < self.state.current_time_us || deadline_us > request.absolute_limit_us {
@@ -228,7 +228,7 @@ impl PreparedExecution {
         &mut self,
         request: &GameScenarioRequest,
         limits: &ExecutionLimits,
-        prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
         deadline_us: Option<u64>,
@@ -282,10 +282,9 @@ impl PreparedExecution {
                 break;
             }
             self.events_processed += 1;
-            let vitals = self
-                .observe_vitals
-                .then(|| crate::simulation::vitals::Snapshot::capture(&self.state))
-                .transpose()?;
+            if let Some(snapshot) = &mut self.vitals {
+                snapshot.capture(&self.state)?;
+            }
             let trigger = crate::simulation::vitals::trigger(&event.data, event.seq);
             self.advance_clock(request, event.time_us)?;
             if let Some(stamina) = &mut self.state.combat_stamina {
@@ -315,8 +314,17 @@ impl PreparedExecution {
             }
             self.queue.end_event();
             let continuing = continuing?;
-            if continuing && let Some(vitals) = vitals {
-                self.settle_vitals(request, vitals, trigger)?;
+            if continuing && let Some(snapshot) = &self.vitals {
+                snapshot.settle(
+                    &mut crate::runtime_api::CallbackContext {
+                        state: &mut self.state,
+                        request,
+                        queue: &mut self.queue,
+                        sequence: &mut self.seq,
+                        trace: &mut self.trace,
+                    },
+                    trigger,
+                )?;
             }
             while let Some(actor) = self
                 .state
@@ -356,24 +364,6 @@ impl PreparedExecution {
         Ok(())
     }
 
-    fn settle_vitals(
-        &mut self,
-        request: &GameScenarioRequest,
-        snapshot: crate::simulation::vitals::Snapshot,
-        trigger: crate::simulation::GameCausalTrigger,
-    ) -> Result<(), String> {
-        snapshot.settle(
-            &mut crate::runtime_api::CallbackContext {
-                state: &mut self.state,
-                request,
-                queue: &mut self.queue,
-                sequence: &mut self.seq,
-                trace: &mut self.trace,
-            },
-            trigger,
-        )
-    }
-
     pub(super) fn record_pending_events(&mut self) {
         self.pending_events = self.pending_event_count() + 1;
         self.execution_completed = false;
@@ -409,7 +399,7 @@ impl PreparedExecution {
         &mut self,
         event: GameEventData,
         request: &GameScenarioRequest,
-        prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
     ) -> Result<bool, String> {
@@ -663,7 +653,7 @@ impl PreparedExecution {
     fn settle_reaction_event(
         &mut self,
         request: &GameScenarioRequest,
-        prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         event: GameEventData,
     ) -> Result<(), String> {
         let mut ctx = self.event_context(request, prepared_packets);
@@ -701,7 +691,7 @@ impl PreparedExecution {
     pub(crate) fn event_context<'a>(
         &'a mut self,
         request: &'a GameScenarioRequest,
-        prepared_packets: &'a [Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &'a [Option<crate::simulation::metadata::SharedPacketMetadata>],
     ) -> crate::simulation::context::EventContext<'a> {
         crate::simulation::context::EventContext {
             request,
@@ -719,7 +709,7 @@ impl PreparedExecution {
     fn admit_action(
         &mut self,
         request: &GameScenarioRequest,
-        prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         command_index: usize,
     ) -> Result<bool, String> {
         let mut ctx = crate::simulation::context::EventContext {
@@ -764,7 +754,7 @@ impl PreparedExecution {
     fn settle_hit(
         &mut self,
         request: &GameScenarioRequest,
-        prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         hit: HitPacket,
         parent_hit_index: Option<usize>,
     ) -> Result<(), String> {
@@ -816,7 +806,7 @@ impl PreparedExecution {
     pub(crate) fn switch_actor(
         &mut self,
         request: &GameScenarioRequest,
-        prepared_packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+        prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
         command_index: usize,
         target_actor_index: usize,
         cooldown_us: u64,

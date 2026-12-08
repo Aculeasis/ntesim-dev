@@ -5,7 +5,7 @@ use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 
 pub(super) struct EventContext<'a> {
     pub request: &'a GameScenarioRequest,
-    pub prepared_packets: &'a [Option<super::metadata::ActionPacketMetadata>],
+    pub prepared_packets: &'a [Option<super::metadata::SharedPacketMetadata>],
     pub state: &'a mut GameSimulatorState,
     pub queue: &'a mut BinaryHeap,
     pub sequence: &'a mut u64,

@@ -100,7 +100,7 @@ fn admit_support(
         ctx,
         command_index,
         command,
-        Some(metadata),
+        Some(metadata.into()),
         super::admission::AdmissionOrigin::SupportDispatch,
     );
     if !matches!(result, Ok(None)) {

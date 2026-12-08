@@ -43,8 +43,9 @@ pub(super) fn after_hit(
     let execution_model_assumption_ids = ctx
         .state
         .record_receipt_assumptions([(id.as_str().into(), id.description().into())])?;
-    let (metadata_id, energy_group_id) =
-        ctx.state.intern_action_packet_metadata(&finish.metadata)?;
+    let (metadata_id, energy_group_id) = ctx
+        .state
+        .intern_action_packet_metadata(&finish.metadata.into())?;
     let hit_index = ctx.hits.len();
     ctx.hits.push(GameHitReceipt {
         active_actor_index: ctx.state.active_actor_index,

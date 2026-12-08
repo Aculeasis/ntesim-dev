@@ -19,7 +19,7 @@ pub(crate) struct BreakPacket {
     pub target_index: usize,
     pub damage: F,
     pub contribution: GameBreakContribution,
-    pub metadata: super::metadata::ActionPacketMetadata,
+    pub metadata: super::metadata::SharedPacketMetadata,
 }
 
 pub(crate) fn schedule(
@@ -136,7 +136,7 @@ pub(crate) fn schedule(
                 bonus,
                 defense_ignore: ignore,
             },
-            metadata: metadata::packet(name)?,
+            metadata: metadata::packet(name)?.into(),
         };
         if let Some(repeat) = kit.repeat {
             let mut extra = packet.clone();

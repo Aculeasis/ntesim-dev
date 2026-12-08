@@ -145,7 +145,7 @@ pub(super) fn admit(
             ctx,
             command_index,
             &command,
-            Some(metadata),
+            Some(metadata.into()),
             super::admission::AdmissionOrigin::Authored,
         )?;
         if result.is_none() {

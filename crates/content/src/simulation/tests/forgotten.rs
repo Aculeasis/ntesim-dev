@@ -170,7 +170,7 @@ fn forgotten_def_oracle_composes_static_live_flat_and_weapon_base_percent() {
             damage_effect_id,
             Ratio::one(),
             scaling_stat,
-            std::sync::Arc::new(prepared[0].as_ref().unwrap().clone()),
+            prepared[0].as_ref().unwrap().clone(),
         )
         .unwrap();
         ctx.hits[0].rounded_damage

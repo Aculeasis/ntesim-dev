@@ -42,3 +42,23 @@ fn buff_stacking_and_decay_policies() {
     manager.advance_time(6_200_000);
     assert!(manager.active_buffs.is_empty());
 }
+
+#[test]
+fn simultaneous_reset_stacks_match_repeated_applications() {
+    let mut definition = synthetic_buff(BuffStackingScope::Shared, RefreshPolicy::Reset);
+    definition.max_stacks = 3;
+    let mut grouped = BuffManager::default();
+    let mut single = BuffManager::default();
+    for (time, owner, count) in [(0, 0, 2), (3, 1, 5), (13, 1, 0), (14, 0, 1)] {
+        grouped
+            .apply_reset_stacks(definition.clone(), owner, time, count)
+            .unwrap();
+        for _ in 0..count {
+            single.apply_buff(definition.clone(), owner, time).unwrap();
+        }
+        assert_eq!(grouped, single);
+    }
+    definition.decay_policy = DecayPolicy::OneByOne;
+    assert!(grouped.apply_reset_stacks(definition, 0, 14, 2).is_err());
+    assert_eq!(grouped, single);
+}
