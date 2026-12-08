@@ -9,7 +9,7 @@ pub(super) struct CalculatedHit {
     pub crit_eligible: bool,
     pub static_element_bonus: ExactFraction,
     pub static_mental_bonus: ExactFraction,
-    pub assumptions: std::collections::BTreeMap<String, String>,
+    pub assumptions: crate::runtime_api::HitAssumptions<'static>,
 }
 
 pub(crate) use super::scaling::effective_def;

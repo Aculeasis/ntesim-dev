@@ -410,7 +410,7 @@ pub(crate) fn ordinary_hit_grants(
     applied_hp_loss: u64,
     resource_multiplier: u32,
     metadata: &ActionPacketMetadata,
-    hit_assumptions: &mut std::collections::BTreeMap<String, String>,
+    hit_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
     trace: &mut Vec<GameEventReceipt>,
     time_us: u64,
 ) -> Result<bool, String> {
@@ -462,7 +462,7 @@ pub(crate) fn ordinary_hit_grants(
     let hypothesis_id = direct_packet_policy
         .map(|policy| policy.hypothesis_id)
         .unwrap_or(owner.hypothesis_id);
-    crate::runtime_api::record_hypothesis_id(request, hit_assumptions, hypothesis_id)?;
+    hit_assumptions.record_known(request, hypothesis_id)?;
 
     let charge_owner = charged_partner.unwrap_or(actor_index);
     let charge_effect = if let Some(partner) = charged_partner {

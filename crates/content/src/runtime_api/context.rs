@@ -1,5 +1,5 @@
 use super::actions::*;
-use super::hypotheses::{record_hypothesis, record_hypothesis_id};
+use super::hypotheses::record_hypothesis_id;
 use super::modifiers::{HEALING_MODIFIERS_HYPOTHESIS_ID, HealingSettlement};
 use crate::HypothesisId;
 use crate::simulation::ExactFraction;
@@ -33,7 +33,7 @@ pub struct CastContext<'a> {
     /// Effective coordinate of the admitted native action, which may be an
     /// automatic Support owned by a switch rather than the source command.
     pub(crate) native_array_index: Option<usize>,
-    pub(crate) execution_assumptions: &'a mut std::collections::BTreeMap<String, String>,
+    pub(crate) execution_assumptions: &'a mut dyn super::HypothesisRecorder,
     pub(crate) config: &'a GameActorConfig,
     pub(crate) request: &'a crate::simulation::GameScenarioRequest,
     pub(crate) actor_index: usize,
@@ -645,17 +645,10 @@ impl CastContext<'_> {
         &mut self,
         id: impl super::hypotheses::HypothesisRef,
     ) -> Result<(), String> {
-        record_hypothesis_id(self.request, self.execution_assumptions, id)
+        self.execution_assumptions
+            .record_known(self.request, id.resolve_hypothesis()?)
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn record_hypothesis_with_desc(
-        &mut self,
-        id: impl AsRef<str>,
-        description: impl AsRef<str>,
-    ) -> Result<(), String> {
-        record_hypothesis(self.request, self.execution_assumptions, id, description)
-    }
     pub(crate) fn child_packet_metadata(
         &self,
         damage_effect_id: &str,

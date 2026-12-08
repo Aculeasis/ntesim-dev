@@ -15,7 +15,7 @@ pub(crate) fn on_team_hit(
     source_actor_index: usize,
     packet: &crate::simulation::metadata::PacketMetadata,
     time_us: u64,
-    execution_assumptions: &mut std::collections::BTreeMap<String, String>,
+    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
     let is_anima = packet.damage_kind == ntesim_core::combat::DamageKind::Elemental
         && packet.element == Some(crate::simulation::metadata::DamageElement::Nature);
@@ -41,16 +41,8 @@ pub(crate) fn on_team_hit(
     if wearers.is_empty() {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        execution_assumptions,
-        TEAM_HIT_HYPOTHESIS_ID,
-    )?;
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        execution_assumptions,
-        ALL_IN_RANGE_HYPOTHESIS_ID,
-    )?;
+    execution_assumptions.record_known(ctx.request, TEAM_HIT_HYPOTHESIS_ID)?;
+    execution_assumptions.record_known(ctx.request, ALL_IN_RANGE_HYPOTHESIS_ID)?;
 
     let queue = &mut *ctx.queue;
     let seq = &mut *ctx.sequence;

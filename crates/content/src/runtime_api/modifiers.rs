@@ -31,7 +31,7 @@ pub struct HitModifiers {
     pub(crate) crit_rate_bonus: ExactFraction,
     pub(crate) defense_ignore: ExactFraction,
     pub(crate) resistance_reduction: ExactFraction,
-    pub(crate) assumptions: std::collections::BTreeMap<String, String>,
+    pub(crate) assumptions: super::HitAssumptions<'static>,
 }
 
 impl HitModifiers {
@@ -50,7 +50,7 @@ impl HitModifiers {
             crit_rate_bonus: zero,
             defense_ignore: zero,
             resistance_reduction: zero,
-            assumptions: std::collections::BTreeMap::new(),
+            assumptions: Default::default(),
         })
     }
     pub(crate) fn record_hypothesis(
@@ -59,16 +59,9 @@ impl HitModifiers {
         id: HypothesisId,
     ) -> Result<(), String> {
         if let Some(req) = request {
-            crate::runtime_api::record_hypothesis_id(req, &mut self.assumptions, id)
-        } else {
-            let key = id.as_str();
-            let desc = id.description();
-            if self.assumptions.get(key).is_some_and(|v| v == desc) {
-                return Ok(());
-            }
-            self.assumptions.insert(key.to_string(), desc.to_string());
-            Ok(())
+            super::validate_hypothesis(req, id.as_str(), id.description())?;
         }
+        self.assumptions.insert_known(id)
     }
     pub(crate) fn add_damage(mut self, value: ExactFraction) -> Result<Self, String> {
         self.damage_bonus = self.damage_bonus.add(value)?;

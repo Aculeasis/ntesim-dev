@@ -472,7 +472,7 @@ pub(crate) fn commit_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         CausalPriority::ModePause,
         Event::RewindSettled { owner, generation },
     )?;
-    crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, MODEL)?;
+    ctx.execution_assumptions.record_known(ctx.request, MODEL)?;
     Ok(())
 }
 
@@ -545,7 +545,7 @@ pub(crate) fn commit_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
         CausalPriority::ModePause,
         Event::Playback { owner, generation },
     )?;
-    crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, MODEL)?;
+    ctx.execution_assumptions.record_known(ctx.request, MODEL)?;
     Ok(())
 }
 

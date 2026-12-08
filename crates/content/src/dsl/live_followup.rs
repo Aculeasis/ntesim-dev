@@ -41,7 +41,7 @@ pub(crate) struct ConditionalFollowup<'a> {
 
 enum Branch<'a> {
     Completion,
-    Action(FollowupAction<'a>),
+    Action(usize),
     Decision {
         condition: &'a Expression,
         depth: usize,
@@ -51,11 +51,11 @@ enum Branch<'a> {
 }
 
 impl<'a> ConditionalFollowup<'a> {
-    pub(crate) fn selected(
+    pub(crate) fn selected_index(
         &self,
         rotation: &Rotation<'a>,
         host: &impl ExpressionContext,
-    ) -> Option<FollowupAction<'a>> {
+    ) -> Option<usize> {
         let mut evaluator = Evaluator::new(MAX_EXPRESSION_STEPS);
         let mut branch = &self.root;
         loop {
@@ -187,14 +187,17 @@ impl<'a> Preview<'a> {
             action,
             depth,
         };
-        if !self
+        let index = self
             .actions
             .iter()
-            .any(|known| std::ptr::eq(known.action, action) && known.depth == depth)
-        {
-            self.actions.push(candidate);
-        }
-        Branch::Action(candidate)
+            .position(|known| {
+                std::ptr::eq(known.action, action) && known.depth == depth && known.actor == actor
+            })
+            .unwrap_or_else(|| {
+                self.actions.push(candidate);
+                self.actions.len() - 1
+            });
+        Branch::Action(index)
     }
 
     fn decision(

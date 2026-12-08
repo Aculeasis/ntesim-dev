@@ -202,23 +202,25 @@ impl Trial<'_> {
         if release > now {
             return Ok(release);
         }
-        let mut open = full <= now;
-        let mut pending = if open { u64::MAX } else { full };
-        for &action in &guarded.actions {
+        let mut pending = if full <= now { u64::MAX } else { full };
+        let mut selected = None;
+        let mut selection =
+            || *selected.get_or_insert_with(|| guarded.selected_index(rotation, host));
+        for (index, &action) in guarded.actions.iter().enumerate() {
             let deadline = input_deadline(action).unwrap_or(full);
-            if deadline <= now {
-                open = true;
-            } else {
+            if deadline > now {
                 pending = pending.min(deadline);
+            } else if selection() == Some(index) {
+                return Ok(deadline);
             }
         }
-        if !open {
-            return Ok(pending);
-        }
-        let chosen = guarded
-            .selected(rotation, host)
-            .map_or(full, |action| input_deadline(action).unwrap_or(full));
-        Ok(pending.min(chosen))
+        // A selected future gate is already included in pending. Completion is
+        // the only open choice that has no candidate in the loop.
+        Ok(if full <= now && selection().is_none() {
+            full
+        } else {
+            pending
+        })
     }
 
     fn input_window(&self, actor: usize, window: SourceActionWindow) -> Result<u64, String> {

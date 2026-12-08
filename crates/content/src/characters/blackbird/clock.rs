@@ -529,39 +529,42 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         .packet_group_id
         .ok_or("Blackbird contact requires a causal packet group")?;
     let is_melee5 = ctx.damage_effect_id == "GE_Player_BlackBird_Evolve_Melee5_Damage";
-    let mut clock = std::mem::take(&mut ctx.actor.character.blackbird_mut()?.clock);
-    if clock.contacts.insert(group.into()) {
-        clock
-            .tracker
-            .add_window(HitlagWindow {
-                actor_index: ctx.actor_index,
-                start_real_us: ctx.time_us,
-                duration_real_us: if burst {
-                    67_000
-                } else if matches!(
-                    ctx.damage_effect_id,
-                    super::secondary::PLUNGE
-                        | super::secondary::RIPOSTE
-                        | super::secondary::EVOLVE_PLUNGE
-                        | super::secondary::EVOLVE_RIPOSTE
-                        | super::support::PACKET
-                        | super::support::EVOLVED_PACKET
-                ) {
-                    130_000
-                } else {
-                    30_000
-                },
-                dilated_rate_ppm: if burst {
-                    300_000
-                } else if is_melee5 {
-                    500_000
-                } else {
-                    10_000
-                },
-            })
-            .map_err(|e| format!("Blackbird hitstop: {e:?}"))?;
-        project(ctx.actor, ctx.queue, &mut clock, ctx.time_us, false)?;
+    let clock = &mut ctx.actor.character.blackbird_mut()?.clock;
+    if clock.contacts.contains(group) {
+        return Ok(());
     }
+    clock.contacts.insert(group.into());
+    let mut clock = std::mem::take(clock);
+    clock
+        .tracker
+        .add_window(HitlagWindow {
+            actor_index: ctx.actor_index,
+            start_real_us: ctx.time_us,
+            duration_real_us: if burst {
+                67_000
+            } else if matches!(
+                ctx.damage_effect_id,
+                super::secondary::PLUNGE
+                    | super::secondary::RIPOSTE
+                    | super::secondary::EVOLVE_PLUNGE
+                    | super::secondary::EVOLVE_RIPOSTE
+                    | super::support::PACKET
+                    | super::support::EVOLVED_PACKET
+            ) {
+                130_000
+            } else {
+                30_000
+            },
+            dilated_rate_ppm: if burst {
+                300_000
+            } else if is_melee5 {
+                500_000
+            } else {
+                10_000
+            },
+        })
+        .map_err(|e| format!("Blackbird hitstop: {e:?}"))?;
+    project(ctx.actor, ctx.queue, &mut clock, ctx.time_us, false)?;
     ctx.actor.character.blackbird_mut()?.clock = clock;
     Ok(())
 }

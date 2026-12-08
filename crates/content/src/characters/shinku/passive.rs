@@ -181,7 +181,7 @@ pub(crate) fn on_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String>
     let cap = watch_stack_cap(ctx.config);
     let state = ctx.actor.character.shinku_mut()?;
     if state.menacing_gaze_active {
-        crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, MODEL)?;
+        ctx.execution_assumptions.record_known(ctx.request, MODEL)?;
         state.watch_stacks = state.watch_stacks.saturating_add(1).min(cap);
     }
     Ok(())

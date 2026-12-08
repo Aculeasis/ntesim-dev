@@ -35,3 +35,31 @@ fn fireflies_hypotheses_require_exact_strict_acceptance() {
         request.model_assumptions.remove(id);
     }
 }
+
+#[test]
+fn hit_assumptions_preserve_packet_overrides_and_validate_later_callbacks() {
+    use crate::runtime_api::{HitAssumptions, HypothesisRecorder};
+    use crate::sets::fireflies::hit::{
+        ALL_IN_RANGE_HYPOTHESIS_ID as RANGE, TEAM_HIT_HYPOTHESIS_ID as HIT,
+    };
+
+    let mut request = sample_s1_request();
+    request.model_assumptions.remove(HIT.as_str());
+    let mut reached = HitAssumptions::default();
+    reached.record_known(&request, HIT).unwrap();
+    reached.record_known(&request, RANGE).unwrap();
+    reached.set_packet(HIT.as_str(), "packet description");
+    assert!(reached.record_known(&request, HIT).is_err());
+    reached.set_packet(HIT.as_str(), HIT.description());
+    reached.record_known(&request, HIT).unwrap();
+    let mut expected = [
+        (HIT.as_str(), HIT.description()),
+        (RANGE.as_str(), RANGE.description()),
+    ];
+    expected.sort();
+    assert_eq!(reached.ordered_pairs().collect::<Vec<_>>(), expected);
+    request
+        .model_assumptions
+        .insert(HIT.as_str().into(), "conflict".into());
+    assert!(reached.record_known(&request, HIT).is_err());
+}

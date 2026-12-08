@@ -1,45 +1,118 @@
 use crate::simulation::GameScenarioRequest;
 use std::collections::BTreeMap;
 
+use crate::HypothesisId;
+
 pub(crate) trait HypothesisRef {
-    fn resolve_hypothesis(&self) -> Result<(&str, &str), String>;
+    fn resolve_hypothesis(&self) -> Result<HypothesisId, String>;
 }
 
-impl HypothesisRef for crate::HypothesisId {
-    fn resolve_hypothesis(&self) -> Result<(&str, &str), String> {
-        Ok((self.as_str(), self.description()))
+impl HypothesisRef for HypothesisId {
+    fn resolve_hypothesis(&self) -> Result<HypothesisId, String> {
+        Ok(*self)
     }
 }
 
-impl HypothesisRef for &crate::HypothesisId {
-    fn resolve_hypothesis(&self) -> Result<(&str, &str), String> {
-        Ok((self.as_str(), self.description()))
+impl<T: HypothesisRef + ?Sized> HypothesisRef for &T {
+    fn resolve_hypothesis(&self) -> Result<HypothesisId, String> {
+        (**self).resolve_hypothesis()
     }
 }
 
 impl HypothesisRef for str {
-    fn resolve_hypothesis(&self) -> Result<(&str, &str), String> {
-        let desc = ntesim_contracts::get_hypothesis_description(self)
-            .ok_or_else(|| format!("unknown hypothesis id: {self}"))?;
-        Ok((self, desc))
-    }
-}
-
-impl HypothesisRef for &str {
-    fn resolve_hypothesis(&self) -> Result<(&str, &str), String> {
-        (*self).resolve_hypothesis()
+    fn resolve_hypothesis(&self) -> Result<HypothesisId, String> {
+        HypothesisId::parse(self).ok_or_else(|| format!("unknown hypothesis id: {self}"))
     }
 }
 
 impl HypothesisRef for String {
-    fn resolve_hypothesis(&self) -> Result<(&str, &str), String> {
+    fn resolve_hypothesis(&self) -> Result<HypothesisId, String> {
         self.as_str().resolve_hypothesis()
     }
 }
 
-impl HypothesisRef for &String {
-    fn resolve_hypothesis(&self) -> Result<(&str, &str), String> {
-        self.as_str().resolve_hypothesis()
+pub(crate) trait HypothesisRecorder {
+    fn record_known(
+        &mut self,
+        request: &GameScenarioRequest,
+        id: HypothesisId,
+    ) -> Result<(), String>;
+}
+
+impl HypothesisRecorder for BTreeMap<String, String> {
+    fn record_known(
+        &mut self,
+        request: &GameScenarioRequest,
+        id: HypothesisId,
+    ) -> Result<(), String> {
+        record_hypothesis(request, self, id.as_str(), id.description())
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum HitAssumption<'a> {
+    Known(HypothesisId),
+    Packet(&'a str, &'a str),
+}
+
+impl<'a> HitAssumption<'a> {
+    fn pair(self) -> (&'a str, &'a str) {
+        match self {
+            Self::Known(id) => (id.as_str(), id.description()),
+            Self::Packet(id, description) => (id, description),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct HitAssumptions<'a>(Vec<HitAssumption<'a>>);
+
+impl<'a> HitAssumptions<'a> {
+    pub(crate) fn insert_known(&mut self, id: HypothesisId) -> Result<(), String> {
+        for entry in &self.0 {
+            match *entry {
+                HitAssumption::Known(previous) if previous == id => return Ok(()),
+                HitAssumption::Packet(key, desc) if key == id.as_str() => {
+                    return if desc == id.description() {
+                        Ok(())
+                    } else {
+                        Err(format!("conflicting reached model hypothesis {key}"))
+                    };
+                }
+                _ => {}
+            }
+        }
+        self.0.push(HitAssumption::Known(id));
+        Ok(())
+    }
+
+    pub(crate) fn set_packet(&mut self, id: &'a str, description: &'a str) {
+        let packet = HitAssumption::Packet(id, description);
+        if let Some(entry) = self.0.iter_mut().find(|entry| entry.pair().0 == id) {
+            *entry = packet;
+        } else {
+            self.0.push(packet);
+        }
+    }
+
+    pub(crate) fn pairs(&self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
+        self.0.iter().map(|entry| entry.pair())
+    }
+
+    pub(crate) fn ordered_pairs(&mut self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
+        self.0.sort_unstable_by_key(|entry| entry.pair().0);
+        self.pairs()
+    }
+}
+
+impl HypothesisRecorder for HitAssumptions<'_> {
+    fn record_known(
+        &mut self,
+        request: &GameScenarioRequest,
+        id: HypothesisId,
+    ) -> Result<(), String> {
+        validate_hypothesis(request, id.as_str(), id.description())?;
+        self.insert_known(id)
     }
 }
 
@@ -82,6 +155,5 @@ pub(crate) fn record_hypothesis_id(
     execution_assumptions: &mut BTreeMap<String, String>,
     id: impl HypothesisRef,
 ) -> Result<(), String> {
-    let (id_str, desc) = id.resolve_hypothesis()?;
-    record_hypothesis(request, execution_assumptions, id_str, desc)
+    execution_assumptions.record_known(request, id.resolve_hypothesis()?)
 }

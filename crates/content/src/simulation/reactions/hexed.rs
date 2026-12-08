@@ -226,7 +226,7 @@ pub(in crate::simulation) fn on_hp_damage(
         .ok_or("Hexed damage parent receipt missing")?
         .switch_origin
         .clone();
-    let execution_model_assumption_ids = ctx.state.record_receipt_assumption_pairs(&[(
+    let execution_model_assumption_ids = ctx.state.record_receipt_assumption_pairs([(
         super::HYPOTHESIS_ID.as_str(),
         super::HYPOTHESIS_ID.description(),
     )])?;

@@ -142,11 +142,11 @@ pub(super) fn apply_damage(
     })
 }
 
-pub(super) fn after_damage(
+pub(super) fn after_damage<'a>(
     ctx: &mut EventContext<'_>,
-    delivery: &HitDelivery,
+    delivery: &'a HitDelivery,
     outcome: &HitOutcome,
-    mut execution_assumptions: std::collections::BTreeMap<String, String>,
+    mut execution_assumptions: crate::runtime_api::HitAssumptions<'a>,
 ) -> Result<(), String> {
     let HitIdentity {
         command_index,
@@ -170,15 +170,19 @@ pub(super) fn after_damage(
         } = &metadata.packet.provenance
     {
         crate::runtime_api::validate_hypothesis(request, id, description)?;
-        if execution_assumptions.get(id) != Some(description) {
-            execution_assumptions.insert(id.clone(), description.clone());
-        }
+        execution_assumptions.set_packet(id, description);
     }
-    for (id, description) in &execution_assumptions {
-        if ctx.state.execution_model_assumptions.get(id) != Some(description) {
+    for (id, description) in execution_assumptions.pairs() {
+        if ctx
+            .state
+            .execution_model_assumptions
+            .get(id)
+            .map(String::as_str)
+            != Some(description)
+        {
             ctx.state
                 .execution_model_assumptions
-                .insert(id.clone(), description.clone());
+                .insert(id.into(), description.into());
         }
     }
     observe_positive_direct(ctx, delivery, outcome, separate_parry_packet, arc_packet)?;
@@ -353,7 +357,7 @@ pub(super) fn after_damage(
     }
     let assumption_ids = ctx
         .state
-        .record_receipt_assumptions(execution_assumptions)?;
+        .record_receipt_assumption_pairs(execution_assumptions.ordered_pairs())?;
     ctx.hits
         .get_mut(outcome.hit_index)
         .expect("delivered hit was recorded")
@@ -407,7 +411,7 @@ fn trigger_equipment_hit(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
     outcome: &HitOutcome,
-    execution_assumptions: &mut std::collections::BTreeMap<String, String>,
+    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
     controls: &[crate::simulation::GameControlApplication],
 ) -> Result<(), String> {
     let HitIdentity {

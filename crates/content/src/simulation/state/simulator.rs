@@ -328,12 +328,12 @@ impl GameSimulatorState {
         index
     }
 
-    pub(crate) fn record_receipt_assumption_pairs(
+    pub(crate) fn record_receipt_assumption_pairs<'a>(
         &mut self,
-        assumptions: &[(&str, &str)],
+        assumptions: impl IntoIterator<Item = (&'a str, &'a str)>,
     ) -> Result<Vec<String>, String> {
         let mut ids = Vec::new();
-        for &(id, description) in assumptions {
+        for (id, description) in assumptions {
             self.record_receipt_assumption(id, description)?;
             if self.record_detail && !ids.iter().any(|existing: &String| existing == id) {
                 ids.push(id.to_owned());

@@ -273,12 +273,12 @@ pub(in crate::simulation) fn settle_damage(
         if let MetadataProvenance::AcceptedModelHypothesis { id, description } =
             &metadata.packet.provenance
         {
-            ctx.state.record_receipt_assumption_pairs(&[
+            ctx.state.record_receipt_assumption_pairs([
                 (HYPOTHESIS_ID.as_str(), HYPOTHESIS_ID.description()),
                 (id.as_str(), description.as_str()),
             ])?
         } else {
-            ctx.state.record_receipt_assumption_pairs(&[(
+            ctx.state.record_receipt_assumption_pairs([(
                 HYPOTHESIS_ID.as_str(),
                 HYPOTHESIS_ID.description(),
             )])?

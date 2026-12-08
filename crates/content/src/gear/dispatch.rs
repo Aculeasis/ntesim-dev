@@ -317,7 +317,7 @@ pub(crate) fn on_broken_target_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor_index: usize,
     target_index: usize,
-    execution_assumptions: &mut std::collections::BTreeMap<String, String>,
+    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
     crate::weapons::rose::on_broken_target_hit(
         ctx,
@@ -340,7 +340,7 @@ pub(crate) fn on_team_hit(
     actor_index: usize,
     packet: &crate::simulation::metadata::PacketMetadata,
     callback_time_us: u64,
-    execution_assumptions: &mut std::collections::BTreeMap<String, String>,
+    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
     crate::sets::crimson::on_team_hit(
         ctx,

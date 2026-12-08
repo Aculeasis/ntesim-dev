@@ -126,7 +126,7 @@ pub(crate) fn on_broken_target_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor_index: usize,
     target_index: usize,
-    execution_assumptions: &mut BTreeMap<String, String>,
+    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
     let Some(config) = ctx.request.actors.get(actor_index) else {
         return Err("Bohemian Rose hit actor index is out of range".into());
@@ -159,11 +159,7 @@ pub(crate) fn on_broken_target_hit(
         if !can_extend {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            execution_assumptions,
-            BREAK_EXTENSION_HYPOTHESIS_ID,
-        )?;
+        execution_assumptions.record_known(ctx.request, BREAK_EXTENSION_HYPOTHESIS_ID)?;
         crate::simulation::break_state::extend_broken_for_rose(
             ctx.request,
             ctx.state,
