@@ -21,6 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatEsperCycleReactionsV1;
 pub(crate) const STAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatStainSwitchV1;
+const REACTION_DAMAGE_TAG: &str = "State.Damage.Reaction";
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,

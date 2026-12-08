@@ -10,6 +10,18 @@ Responsibility: decoded/source numeric and lifecycle findings for cycles/Break, 
 
 These facts do not authorize automatic reaction admission, universal fixture bases or arbitrary layer coefficients. Formula composition belongs to [damage/stat zones](damage-and-stat-zones.md); explicit fixture behavior belongs to [reaction/Break harness](reaction-and-break-harness.md). Missing decisions/conflicts belong to [cycle/Break questions](cycles-and-break.md).
 
+## Hexed follow-up eligibility
+
+The Global PC 1.4 snapshot (`PC_140`, logic `566459`, acquired October 16, 2026) joins these decoded objects through the `manifest.json` package paths in the two acquisition bundles.
+
+| Export | Field and observed result |
+| --- | --- |
+| `client-2026-10-16/bundle-v1/exports.zip`, `DT_ReactionData` and `GE_ActorReaction_1_Damage` | `Rows.REACTION_RESULT_TYPE_1.DefaultDamageGE` selects the base pistil effect. Its default object's `InheritableGameplayEffectTags.CombinedTags` and asset-tag component both contain `State.Damage.Reaction`. |
+| `client-2026-10-16-expansion-v2/bundle-v2/exports.zip`, `BP_HTAbilityDataAssetSet` and `buff_reaction_display2_new` | `HTReactionEffectTwo_0.Properties.MultiTargetGEClass` selects the Hexed status effect. `Default__buff_reaction_display2_new_C.Properties.ExtraDamageCoefficientForTarget2[0]` requires the target tag `Ability.Player.Buff.Reaction.LingZhou` and binds `Con_Reaction2_new_C` as its `ApplicationRequirement`. |
+| Same expansion bundle, `Con_Reaction2_new` | The default object's `Tag Container` is `["State.Damage.Reaction"]`. `CanApplyGameplayEffectContent.ScriptBytecode` checks the incoming gameplay effect for that tag at statements 151–231 and exits on a match, before `GetExecutionDamageType` at 274. |
+
+The source tag and damage element describe separate properties of the same packet. The configured predicate excludes a base Blossom pistil even when its element is Anima. The projectile's damage dispatch and the native execution that calls the copy predicate remain outside these exports. The live Iroi copy and Global 1.5 dispatch were not verified. The Chinese 1.0 report and the Traditional Chinese 1.5.4 summary both describe the base-pistil exclusion. [666bj mirror, §2.4](https://m.sdwyzx.com/view/1311.html) · [Esper Cycles 1.5.4](https://yuanaruru.com/nte-wiki/zh-tw/systems/esper-cycles/)
+
 ## Hexed and Stain calculation helpers recovered, October 18
 
 The expansion bundle contains warning-free Blueprint helper bodies, without requiring native execution. `Cau_Reaction2_new:CustomCalculateBaseMagnitude` (`#/2`, statements 131..958) evaluates `DT_ReactionEffectFigure:LingZhouCopyCoef` at coordinate **1**, giving saved base **b=0.2**. It obtains `e=GetLingZhouReactionExpendOneDamageRatio(ASC)`, `m=ASC.GetFinalReactionDamageUpCoefficient(2)`, and `f=ASC.GetFinalDamageUpFinalCoefficient(HitActor ASC)`. Its successful return expression is:

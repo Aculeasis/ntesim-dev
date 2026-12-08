@@ -1,4 +1,6 @@
-use super::{EventContext, ExactFraction, REACTION_SOURCE, ReactionSnapshot, trace};
+use super::{
+    EventContext, ExactFraction, REACTION_DAMAGE_TAG, REACTION_SOURCE, ReactionSnapshot, trace,
+};
 use crate::simulation::metadata::{
     ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
     ActionPacketMetadata, DamageElement, InputActionRole, MetadataProvenance, PacketMetadata,
@@ -100,7 +102,7 @@ pub(crate) fn hexed_metadata(
     Ok(ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),
-            gameplay_tags: vec!["State.Damage.Reaction".into()],
+            gameplay_tags: vec![REACTION_DAMAGE_TAG.into()],
             ability_id: REACTION_SOURCE.into(),
             native_ability_index: None,
             input_role: Some(InputActionRole::Other),
@@ -123,7 +125,7 @@ pub(crate) fn hexed_metadata(
             unbal_value: Some(zero),
             unbal_value_provenance: Some(provenance.clone()),
             semantic_tags: BTreeSet::from([
-                "State.Damage.Reaction".into(),
+                REACTION_DAMAGE_TAG.into(),
                 "hexed_followup".into(),
                 crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG.into(),
             ]),
@@ -155,9 +157,8 @@ pub(in crate::simulation) fn on_hp_damage(
     if applied_hp_loss == 0 {
         return Ok(());
     }
-    if packet.damage_effect_id == FOLLOWUP_EFFECT_ID
-        || packet.semantic_tags.contains("hexed_followup")
-    {
+    // The Hexed copy predicate checks the reaction damage tag before the element.
+    if packet.semantic_tags.contains(REACTION_DAMAGE_TAG) {
         return Ok(());
     }
     if !matches!(

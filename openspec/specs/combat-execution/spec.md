@@ -503,7 +503,7 @@ Blossom pistils SHALL deal the captured owner's element and use that element's r
 - **GIVEN** a dummy with distinct Cosmos and Anima resistances is affected by Hexed
 - **WHEN** a Cosmos-owned or Anima-owned Blossom pistil damages the dummy
 - **THEN** the hit uses the captured element and its resistance
-- **AND** only the Anima pistil is eligible for a Hexed follow-up
+- **AND** neither pistil creates a Hexed follow-up
 
 #### Scenario: A Diabolos wearer owns Chaos Scorch
 
@@ -540,3 +540,13 @@ A living Mint with awakening three selected SHALL receive 15% ATK for 15 World s
 - **GIVEN** Mint has selected awakening three and two teammates can trigger Blossom or Hexed
 - **WHEN** those teammates trigger an eligible reaction without Mint participating
 - **THEN** Mint gains Attendance Bonus
+
+### Requirement: Hexed follow-up eligibility
+
+While Hexed is active, only applied Anima or Incantation HP damage from outside the reaction damage category SHALL be eligible to create a Hexed follow-up on a surviving target.
+
+#### Scenario: An ordinary hit lands on a Hexed dummy
+
+- **GIVEN** a surviving Hexed dummy and a damage actor with zero Cycle Intensity and the base Hexed coefficient
+- **WHEN** an ordinary Anima or Incantation hit removes 1000 HP
+- **THEN** the hit creates one Hexed follow-up for 200 damage

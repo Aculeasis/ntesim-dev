@@ -261,7 +261,7 @@ fn cycle_damage_owner_compares_level_scaled_intensity_and_gives_ties_to_the_inco
 }
 
 #[test]
-fn blossom_owner_element_selects_resistance_and_controls_hexed_followups() {
+fn blossom_uses_owner_resistance_without_triggering_hexed_followups() {
     for (mint_ci, owner, element, expected_damage) in
         [(0, 2, "cosmos", "7200/1"), (600, 1, "nature", "9000/1")]
     {
@@ -288,30 +288,32 @@ fn blossom_owner_element_selects_resistance_and_controls_hexed_followups() {
             ),
         ]);
         req.actions = vec![switch(0, 1), switch(3_000_000, 2)];
-        req.relative_duration_us = 6_000_000;
+        req.relative_duration_us = 10_000_000;
         let report = run(&req);
         assert_eq!(report["execution_completed"], true, "{report}");
+        assert_eq!(trace_count(&report, "reaction_hexed_applied"), 1);
         let hits = report["hit_receipts"].as_array().unwrap();
-        let (pistil_index, pistil) = hits
+        let pistils: Vec<_> = hits
             .iter()
             .enumerate()
-            .find(|(_, hit)| hit["damage_effect_id"] == "ntesim.reaction.blossom")
-            .unwrap();
-        assert_eq!(pistil["actor_index"], owner);
-        assert_eq!(
-            super::support::hit_metadata(&report, pistil)["packet"]["element"],
-            element
-        );
-        assert_eq!(pistil["non_crit_damage"], expected_damage);
-        assert_eq!(
-            hits.iter()
-                .filter(|hit| {
+            .filter(|(_, hit)| hit["damage_effect_id"] == "ntesim.reaction.blossom")
+            .collect();
+        assert_eq!(pistils.len(), 3);
+        for (pistil_index, pistil) in pistils {
+            assert_eq!(pistil["actor_index"], owner);
+            assert_eq!(
+                super::support::hit_metadata(&report, pistil)["packet"]["element"],
+                element
+            );
+            assert_eq!(pistil["non_crit_damage"], expected_damage);
+            assert!(
+                !hits.iter().any(|hit| {
                     hit["damage_effect_id"] == "ntesim.reaction.hexed_followup"
                         && hit["parent_hit_index"] == pistil_index
-                })
-                .count(),
-            usize::from(element == "nature")
-        );
+                }),
+                "{element} pistil created a Hexed follow-up: {pistil}"
+            );
+        }
     }
 }
 

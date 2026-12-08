@@ -35,13 +35,14 @@ While Oversync is active, Link Time Event (LTE) becomes available, emitting Sync
 - **AND** LTE Synced Strike packets are emitted.
 
 ### Requirement: Hexed Reaction Application
-Linko's Burst and special abilities SHALL apply the Hexed status.
-While Hexed is active on an enemy, incoming elemental damage triggers Hexed reaction follow-up damage according to the active Hexed coefficient.
+
+Linko's Burst and special abilities SHALL apply the Hexed status. While Hexed is active, damage eligible under the shared Hexed rule SHALL use the active Hexed coefficient.
 
 #### Scenario: Hexed reaction trigger
-- **GIVEN** target enemy has Hexed status
-- **WHEN** any teammate lands an elemental damage packet on the target
-- **THEN** Hexed reaction bonus packet is computed and delivered.
+
+- **GIVEN** a surviving enemy has Hexed status
+- **WHEN** a teammate deals eligible Anima or Incantation HP damage to the enemy
+- **THEN** the Hexed follow-up is computed and delivered using the active coefficient
 
 ### Requirement: Off-field pet retention
 

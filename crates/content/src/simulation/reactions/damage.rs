@@ -179,7 +179,7 @@ pub(in crate::simulation) fn reaction_metadata(
     Ok(ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),
-            gameplay_tags: vec!["State.Damage.Reaction".into()],
+            gameplay_tags: vec![REACTION_DAMAGE_TAG.into()],
             ability_id: REACTION_SOURCE.into(),
             native_ability_index: None,
             input_role: Some(InputActionRole::Other),
@@ -201,7 +201,7 @@ pub(in crate::simulation) fn reaction_metadata(
             fixed_crit_rate_provenance: Some(provenance.clone()),
             unbal_value: Some(zero),
             unbal_value_provenance: Some(provenance.clone()),
-            semantic_tags: BTreeSet::from(["State.Damage.Reaction".into()]),
+            semantic_tags: BTreeSet::from([REACTION_DAMAGE_TAG.into()]),
             semantic_provenance: Some(provenance.clone()),
             source_evidence: None,
             provenance: provenance.clone(),
