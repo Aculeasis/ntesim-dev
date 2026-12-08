@@ -24,8 +24,8 @@ fn s4_four_actor_packets_shared_stats_resources_and_replay() {
     assert_eq!(report["hits_settled"], 37);
     let hits = report["hit_receipts"].as_array().unwrap();
     // Full owner trains: Sakiri 5+1, Zero Skill4+A1, Iroi Support1+Skill(1+7+1), Mint 2+2+7.
-    // Zero additionally owns five Blossom pistils after the Skill handoff.
-    for (actor, count) in [(0, 11), (1, 6), (2, 10), (3, 10)] {
+    // Iroi owns the five Blossom pistils as the incoming tie winner.
+    for (actor, count) in [(0, 11), (1, 6), (2, 5), (3, 15)] {
         assert_eq!(
             hits.iter()
                 .filter(|hit| hit["actor_index"] == actor)

@@ -108,7 +108,7 @@ fn worldrain_native_refinement_ci_refresh_changes_real_blossom_ownership_and_dam
                     exact(&base["non_crit_damage"]).mul(factor).unwrap(),
                     "T{tier}, packet{index}, expired={expired}"
                 );
-                assert_eq!(hit["actor_index"], if boosted { 0 } else { 2 });
+                assert_eq!(hit["actor_index"], 0);
             }
             assert!(
                 crate::simulation::tests::support::final_buffs(&report)

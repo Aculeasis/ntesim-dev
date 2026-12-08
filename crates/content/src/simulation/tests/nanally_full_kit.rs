@@ -60,10 +60,11 @@ fn nanally_full_kit_equipped_a0_two_continuing_periods_reconcile_all_native_path
         .hit_receipts
         .iter()
         .find(|hit| {
-            hit.damage_effect_id == "ntesim.reaction.blossom" && hit.active_actor_index == 1
+            hit.damage_effect_id == "ntesim.reaction.blossom"
+                && hit.actor_index == 1
+                && hit.active_actor_index == 0
         })
         .unwrap();
-    assert_eq!(off_field_pistil.actor_index, 0);
     assert_eq!(
         off_field_pistil.damage,
         ExactFraction::new(4500, 1).unwrap()
@@ -74,7 +75,7 @@ fn nanally_full_kit_equipped_a0_two_continuing_periods_reconcile_all_native_path
             .trace
             .iter()
             .any(|event| event.time_us == off_field_pistil.time_us
-                && event.active_actor == 1
+                && event.active_actor == 0
                 && event.hit_index.is_some())
     );
     // Authority retains its World-time follow-up ICD through the next

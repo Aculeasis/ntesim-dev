@@ -117,7 +117,7 @@ fn twinbirds_all_refinements_supply_ci_before_any_cast_and_snapshot_off_field() 
 fn twinbirds_ci_adds_with_authored_points_and_never_leaks_to_the_other_participant() {
     for (other_ci, wearer_ci, owner, damage) in [
         (73, 0, 0, 50475),
-        (72, 0, 0, 50400),
+        (72, 0, 1, 50400),
         (73, 2, 1, 50550),
         (0, 528, 1, 90000),
     ] {

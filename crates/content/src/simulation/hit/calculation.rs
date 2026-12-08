@@ -375,7 +375,7 @@ pub(super) fn evaluate(
             speculative_buffs,
             target_index,
             state.mode_clock.relative_us(),
-        )
+        )?
         && let Some(hexed) = crate::registry::hexed_modifiers(request, state)
     {
         modifiers = modifiers.add_damage(hexed.followup_damage_bonus)?;

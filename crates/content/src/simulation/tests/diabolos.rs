@@ -1,4 +1,5 @@
 use super::*;
+use crate::formula::Ratio;
 use crate::simulation::GameActionCommand;
 use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
@@ -114,6 +115,31 @@ fn diabolos_nova_and_scorch_participation_replace_ignore_and_expire_exactly() {
 }
 
 #[test]
+fn diabolos_chaos_scorch_uses_the_damage_owners_powered_resistance_ignore() {
+    let mut req = participation_fixture("character:1033", &[], None);
+    let adler = &mut req.actors[1];
+    adler.character_level = 1;
+    adler.character_max_level = Some(20);
+    adler.talent_levels = Some([1, 1, 1]);
+    adler.purchased_skill_level = 1;
+    adler.purchased_qte_level = Some(1);
+    let report = run(&req);
+    assert_eq!(report["execution_completed"], true, "{report}");
+    let ticks = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.scorch")
+        .collect::<Vec<_>>();
+    assert_eq!(ticks.len(), 15);
+    for tick in ticks {
+        assert_eq!(tick["actor_index"], 0);
+        // 2700 * .5 DEF and the same .20 - .24 negative RES as direct Chaos damage.
+        assert_eq!(tick["non_crit_damage"], "18225/13");
+    }
+}
+
+#[test]
 fn diabolos_incoming_participant_does_not_need_reaction_ownership() {
     let mut req = participation_fixture("character:1042", &[2_000_000], None);
     req.actors.swap(0, 1);
@@ -121,6 +147,7 @@ fn diabolos_incoming_participant_does_not_need_reaction_ownership() {
         actor.slot = index;
         actor.initial_cycle = if index == 0 { 100 } else { 0 };
     }
+    req.actors[0].static_stats.cycle_intensity = Ratio::one();
     if let GameActionCommand::SwitchActor {
         target_actor_index, ..
     } = &mut req.actions[1]
@@ -145,7 +172,7 @@ fn diabolos_incoming_participant_does_not_need_reaction_ownership() {
         .unwrap();
     assert_eq!(
         nova["actor_index"], 0,
-        "outgoing CI tie winner does not wear Diabolos"
+        "the higher-scoring outgoing actor does not wear Diabolos"
     );
     assert_eq!(
         report["trace"]

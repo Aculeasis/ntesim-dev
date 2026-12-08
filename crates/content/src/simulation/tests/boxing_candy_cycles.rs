@@ -38,7 +38,9 @@ fn boxing_candy_native_chains_select_each_live_target_hp_branch_without_stacking
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["actor_index"] == 0)
+            .filter(|hit| {
+                hit["actor_index"] == 0 && hit["damage_effect_id"] != "ntesim.reaction.blossom"
+            })
         {
             let coefficient = match hit["damage_effect_id"].as_str().unwrap() {
                 "GE_Player_Nanally_Melee1_Damage" => 296,

@@ -90,7 +90,9 @@ fn prokaryon_native_chains_preserve_support_exclusion_at_every_refinement() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["actor_index"] == 0)
+            .filter(|hit| {
+                hit["actor_index"] == 0 && hit["damage_effect_id"] != "ntesim.reaction.blossom"
+            })
         {
             let effect = hit["damage_effect_id"].as_str().unwrap();
             let expected = if effect == "GE_Player_Nanally_QTE1_Damage" {

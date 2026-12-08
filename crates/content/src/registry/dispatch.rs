@@ -1519,12 +1519,7 @@ pub(crate) fn validate_discord_extensions(
     state: &crate::simulation::state::GameSimulatorState,
     assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
-    if request
-        .actors
-        .iter()
-        .enumerate()
-        .any(|(index, actor)| actor.character_id == "character:1054" && state.actors[index].hp > 0)
-    {
+    if crate::characters::daffodil::discord::owner(request, state)?.is_some() {
         crate::runtime_api::record_hypothesis_id(
             request,
             assumptions,
@@ -1540,6 +1535,7 @@ pub(crate) fn on_discord(
     target_index: usize,
     source_command_key: usize,
 ) -> Result<bool, String> {
+    crate::characters::lacrimosa::skill::on_discord(ctx, target_index, source_command_key)?;
     let daffodil_broke = crate::characters::daffodil::discord::on_discord(
         ctx.request,
         ctx.state,
@@ -1549,7 +1545,6 @@ pub(crate) fn on_discord(
         source_actor,
         target_index,
     )?;
-    crate::characters::lacrimosa::skill::on_discord(ctx, target_index, source_command_key)?;
     Ok(daffodil_broke)
 }
 

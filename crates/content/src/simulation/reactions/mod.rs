@@ -16,7 +16,7 @@ use ntesim_core::buffs::dispatch::{
 };
 use ntesim_core::combat::exact::{ExactFraction, defense_factor, resistance_factor};
 use ntesim_core::combat::{DamageKind, NegativeResistanceModel};
-use ntesim_data::reaction_values::ReactionResult;
+use ntesim_data::reaction_values::{ReactionDamage, ReactionResult};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatEsperCycleReactionsV1;
@@ -91,10 +91,11 @@ mod stain;
 
 pub(crate) use blossom::{BLOSSOM_PARTY_BUD_CAP, BudGeneration, PistilEvent};
 pub(super) use blossom::{create_blossom, settle_pistil};
+use damage::base_with_intensity;
 pub(crate) use damage::{ReactionSnapshot, element_from_key};
 pub(super) use damage::{
-    cached_reaction_metadata, element_resistance, fraction_greater, intensity_factor,
-    reaction_metadata, settle_damage,
+    cached_reaction_metadata, element_resistance, fraction_greater, reaction_metadata,
+    settle_damage,
 };
 #[allow(unused_imports)]
 pub(crate) use hexed::STATUS_TAG as HEXED_STATUS_TAG;
@@ -624,7 +625,27 @@ fn validate_discord_pair_admission(
     Ok(())
 }
 
-/// Qualified switches snapshot higher-CI ownership, admit equipment windows,
+fn incoming_owns_reaction(
+    result: ReactionResult,
+    old_level: u32,
+    old_ci: ExactFraction,
+    new_level: u32,
+    new_ci: ExactFraction,
+) -> Result<bool, String> {
+    let damage_kind = match result {
+        ReactionResult::Blossom => ReactionDamage::Blossom,
+        ReactionResult::Scorch => ReactionDamage::Scorch,
+        ReactionResult::Nova => ReactionDamage::Nova,
+        ReactionResult::Hexed | ReactionResult::Stain | ReactionResult::Remora => {
+            return fraction_greater(&new_ci, &old_ci);
+        }
+    };
+    let outgoing = base_with_intensity(damage_kind, old_level, old_ci)?;
+    let incoming = base_with_intensity(damage_kind, new_level, new_ci)?;
+    Ok(!fraction_greater(&outgoing, &incoming)?)
+}
+
+/// Qualified switches capture reaction ownership, admit equipment windows,
 /// spend outgoing Cycle and create the reaction on the switch's locked aim.
 pub(super) fn admit_on_switch(
     ctx: &mut EventContext<'_>,
@@ -648,7 +669,13 @@ pub(super) fn admit_on_switch(
     )?;
     let old_ci = cycle_intensity(ctx, old_actor)?;
     let new_ci = cycle_intensity(ctx, new_actor)?;
-    let owner_index = if fraction_greater(&new_ci, &old_ci)? {
+    let owner_index = if incoming_owns_reaction(
+        result,
+        request.actors[old_actor].character_level,
+        old_ci,
+        request.actors[new_actor].character_level,
+        new_ci,
+    )? {
         new_actor
     } else {
         old_actor
@@ -701,43 +728,6 @@ pub(super) fn admit_on_switch(
         [old_actor, new_actor],
         &result,
     )?;
-    for &actor_idx in &[old_actor, new_actor] {
-        if actor_idx < request.actors.len() {
-            let config = &request.actors[actor_idx];
-            if config.character_id == "character:1019"
-                && config.awakening.has_resonance_3()
-                && ctx.state.actors[actor_idx].hp > 0
-                && matches!(
-                    result,
-                    ntesim_data::reaction_values::ReactionResult::Blossom
-                        | ntesim_data::reaction_values::ReactionResult::Hexed
-                )
-            {
-                crate::characters::mint::awakenings::apply_a3_attendance_bonus(
-                    &mut ctx.state.buffs,
-                    actor_idx,
-                    ctx.state.mode_clock.relative_us(),
-                )?;
-                ctx.trace.push(GameEventReceipt {
-                    time_us: ctx.state.current_time_us,
-                    phase: "ReactionOrBreak".into(),
-                    event_kind: "mint_a3_attendance_bonus_applied".into(),
-                    active_actor: ctx.state.active_actor_index,
-                    hit_index: None,
-                    from_actor: Some(actor_idx),
-                    to_actor: Some(actor_idx),
-                    energy_change: None,
-                    energy_fanout: None,
-                    data: Some(GameEventPayload {
-                        reaction: Some(format!("{result:?}")),
-                        atk_percent: Some(ExactFraction::new(3, 20)?),
-                        duration_us: Some(15_000_000),
-                        ..Default::default()
-                    }),
-                });
-            }
-        }
-    }
     if qualified.free_lacrimosa_entry {
         crate::characters::lacrimosa::support::consume(
             &mut crate::runtime_api::CallbackContext {
@@ -860,16 +850,15 @@ fn direct_anima_reaction(
 
 fn record_esper_cycle(ctx: &mut EventContext<'_>, result: ReactionResult) -> Result<(), String> {
     ctx.state.reactions.record_reaction(result.into());
-    crate::characters::exe::passives::reaction(
-        &mut crate::runtime_api::CallbackContext {
-            state: ctx.state,
-            request: ctx.request,
-            queue: ctx.queue,
-            sequence: ctx.sequence,
-            trace: ctx.trace,
-        },
-        &result,
-    )
+    let mut callback = crate::runtime_api::CallbackContext {
+        state: ctx.state,
+        request: ctx.request,
+        queue: ctx.queue,
+        sequence: ctx.sequence,
+        trace: ctx.trace,
+    };
+    crate::characters::mint::awakenings::on_reaction(&mut callback, result)?;
+    crate::characters::exe::passives::reaction(&mut callback, &result)
 }
 
 pub(super) fn apply_status(

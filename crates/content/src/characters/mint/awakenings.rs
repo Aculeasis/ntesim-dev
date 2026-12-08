@@ -1,7 +1,14 @@
 use super::parameters::PARAMETERS;
 use crate::HypothesisId;
-use crate::runtime_api::DamageContext;
-use crate::simulation::ExactFraction;
+use crate::runtime_api::{CallbackContext, DamageContext};
+use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
+use ntesim_data::reaction_values::ReactionResult;
+
+const ATTENDANCE_DURATION_US: u64 = 15_000_000;
+const ATTENDANCE_ATK: ExactFraction = ExactFraction {
+    numerator: 3,
+    denominator: 20,
+};
 
 #[allow(dead_code)]
 pub(crate) const A3_REACTION_TRIGGER_HYPOTHESIS_ID: HypothesisId =
@@ -48,7 +55,6 @@ pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, 
     }
 }
 
-#[allow(dead_code)]
 pub(crate) fn apply_a3_attendance_bonus(
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
     actor_index: usize,
@@ -60,12 +66,52 @@ pub(crate) fn apply_a3_attendance_bonus(
             "mint.a3_attendance_bonus",
             "character:1019",
             ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
-            15_000_000,
+            ATTENDANCE_DURATION_US,
             ntesim_core::buffs::dispatch::BuffStackingScope::PerSource,
-            std::collections::BTreeMap::from([("atk_percent".into(), ExactFraction::new(3, 20)?)]),
+            std::collections::BTreeMap::from([("atk_percent".into(), ATTENDANCE_ATK)]),
         ),
         actor_index,
         now_us,
     )
     .map_err(|error| format!("Mint A3 buff application failed: {error}"))
+}
+
+pub(crate) fn on_reaction(
+    ctx: &mut CallbackContext<'_>,
+    reaction: ReactionResult,
+) -> Result<(), String> {
+    if !matches!(reaction, ReactionResult::Blossom | ReactionResult::Hexed) {
+        return Ok(());
+    }
+    for (actor, config) in ctx.request.actors.iter().enumerate() {
+        if config.character_id != "character:1019"
+            || !config.awakening.has_effect(3)
+            || ctx.state.actors[actor].hp == 0
+        {
+            continue;
+        }
+        apply_a3_attendance_bonus(
+            &mut ctx.state.buffs,
+            actor,
+            ctx.state.mode_clock.relative_us(),
+        )?;
+        ctx.trace.push(GameEventReceipt {
+            time_us: ctx.state.current_time_us,
+            phase: "ReactionOrBreak".into(),
+            event_kind: "mint_a3_attendance_bonus_applied".into(),
+            active_actor: ctx.state.active_actor_index,
+            hit_index: None,
+            from_actor: Some(actor),
+            to_actor: Some(actor),
+            energy_change: None,
+            energy_fanout: None,
+            data: Some(GameEventPayload {
+                reaction: Some(reaction.key().into()),
+                atk_percent: Some(ATTENDANCE_ATK),
+                duration_us: Some(ATTENDANCE_DURATION_US),
+                ..Default::default()
+            }),
+        });
+    }
+    Ok(())
 }

@@ -40,7 +40,7 @@ Values are per packet, before efficiency, recipient sharing and caps. The multip
 | R3 Minty Bubble Tea | Three selected nodes give +1 effective level to Normal, Skill and Burst. Support uses its own level. |
 | R6 | Six selected nodes make Redirect Skill's `Display.1` add 2 flat Esper Cycle to Mint once. The effect requires reaching the event and works on a miss. `Cau_Mint019Advance6_AddCharge` calls owner `AddHeterochromeValue(2)`. |
 
-The A3 descriptions specify Blossom or Hexed. The asset parent declares `BUFF_EVENT_QTE_BEGIN_ALL_PLAYER`. The native dispatcher and buff refresh rules remain unverified. A4 models `LockRange_MintPas2` under the all-in-range dummy convention. The native query has radius 500 and a result cap of 10. A6 uses the explicit `LessEqual` asset predicate at 40%, while the description says “below”.
+Attendance Bonus uses the selected A3 node independently of the R3 talent milestone. Living Mint receives one 15-second refresh when any teammate triggers Blossom or Hexed through a modeled reaction path, including autonomous owner paths. The asset parent declares `BUFF_EVENT_QTE_BEGIN_ALL_PLAYER`; the native dispatcher remains unverified. [Published kit](https://www.icy-veins.com/neverness-to-everness/mint-profile-skills) A4 models `LockRange_MintPas2` under the all-in-range dummy convention. The native query has radius 500 and a result cap of 10. A6 uses the explicit `LessEqual` asset predicate at 40%, while the description says “below”.
 
 ## Passives
 

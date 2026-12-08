@@ -284,7 +284,7 @@ fn hathor_power_does_not_credit_another_owners_reaction_kill() {
         cooldown_us: 0,
     }];
     let r = run(&req);
-    assert_eq!(r["hit_receipts"][0]["actor_index"], 1);
+    assert_eq!(r["hit_receipts"][0]["actor_index"], 2);
     assert_eq!(power(&r)["current"], json!("0/1"));
 }
 

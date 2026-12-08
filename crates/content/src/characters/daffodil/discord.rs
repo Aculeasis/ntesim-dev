@@ -22,6 +22,25 @@ pub(crate) struct CapState {
     pub(crate) expires_at_us: u64,
 }
 
+pub(crate) fn owner(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+) -> Result<Option<usize>, String> {
+    for (actor, config) in request.actors.iter().enumerate() {
+        if config.character_id == "character:1054"
+            && state.actors[actor].hp > 0
+            && ntesim_data::skill_levels::breakthrough(
+                &config.character_id,
+                config.character_level,
+                config.character_max_level,
+            )? >= 2
+        {
+            return Ok(Some(actor));
+        }
+    }
+    Ok(None)
+}
+
 /// Returns true when the cap step itself exhausted the target gauge.
 pub(crate) fn on_discord(
     request: &GameScenarioRequest,
@@ -43,15 +62,7 @@ pub(crate) fn on_discord(
     if state.targets[target_index].hp_current == 0 {
         return Ok(false);
     }
-    let daffodil_actor = request
-        .actors
-        .iter()
-        .enumerate()
-        .find(|(index, actor)| {
-            actor.character_id == "character:1054" && state.actors[*index].hp > 0
-        })
-        .map(|(index, _)| index);
-    let Some(daffodil_actor) = daffodil_actor else {
+    let Some(daffodil_actor) = owner(request, state)? else {
         return Ok(false);
     };
     crate::runtime_api::record_hypothesis_id(

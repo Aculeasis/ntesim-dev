@@ -120,8 +120,8 @@ fn remora_charge_observes_half_open_five_seconds_and_the_fifth_pistil() {
         for grant in grants {
             assert_eq!(grant["energy_change"]["source"], "reaction_charge");
             assert_eq!(
-                grant["energy_change"]["source_actor_index"], 0,
-                "the bud retains its outgoing tie owner"
+                grant["energy_change"]["source_actor_index"], 1,
+                "the bud retains its incoming tie owner"
             );
             assert_eq!(grant["energy_change"]["recipient_actor_index"], 2);
             assert_eq!(grant["energy_change"]["charge_basis"], json!("10/1"));

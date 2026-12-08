@@ -329,11 +329,11 @@ pub(in crate::simulation) fn settle_scorch_tick(
     }
     let snapshot = current.snapshot.clone();
     let stacks = current.stacks;
-    let base = ntesim_data::reaction_values::base_at_level(
-        ntesim_data::reaction_values::ReactionDamage::Scorch,
+    let base = base_with_intensity(
+        ReactionDamage::Scorch,
         snapshot.level,
+        snapshot.cycle_intensity,
     )?;
-    let base = ExactFraction::new(base.into(), 1)?;
     let defense = defense_factor(
         snapshot.level,
         crate::runtime_api::target_defense(
@@ -345,13 +345,12 @@ pub(in crate::simulation) fn settle_scorch_tick(
         ExactFraction::new(0, 1)?,
         ExactFraction::new(0, 1)?,
     )?;
-    let resistance = element_resistance(ctx, event.target_index, &snapshot.element_key)?;
+    let resistance = element_resistance(ctx, event.target_index, &snapshot)?;
     let scorch_final_multiplier = ExactFraction::new(1, 1)?.add(
         crate::characters::team::dot_final_bonus(ctx.request, ctx.state, event.target_index)?
             .unwrap_or(ExactFraction::new(0, 1)?),
     )?;
     let damage = base
-        .mul(intensity_factor(&snapshot)?)?
         .mul(ExactFraction::new(stacks.into(), 1)?)?
         .mul(defense)?
         .mul(resistance)?

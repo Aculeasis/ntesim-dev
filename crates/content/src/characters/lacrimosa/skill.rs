@@ -463,6 +463,15 @@ pub(crate) fn on_discord(
     target_index: usize,
     source_command_key: usize,
 ) -> Result<(), String> {
+    // Sample Broken before Discord can enter it through gauge loss or cap reduction.
+    if ctx.state.targets[target_index]
+        .break_state
+        .as_ref()
+        .and_then(|state| state.broken_until_us)
+        .is_none_or(|until| until <= ctx.state.current_time_us)
+    {
+        return Ok(());
+    }
     let lacrimosa_actor = ctx.request.actors.iter().enumerate().find(|(idx, actor)| {
         actor.character_id == "character:1004" && ctx.state.actors[*idx].hp > 0
     });

@@ -121,3 +121,32 @@ fn daffodil_discord_admission_errors_leave_switch_state_unchanged() {
         assert_eq!(cap_before, ExactFraction::new(100, 1).unwrap());
     }
 }
+
+#[test]
+fn discord_with_locked_blade_draw_deducts_gauge_without_reducing_capacity() {
+    let mut request = discord_switch_request(
+        Some(Ratio {
+            numerator: 1,
+            denominator: 5,
+        }),
+        &[crate::HypothesisId::CombatDiscordBreakGaugeV1],
+    );
+    let daffodil = &mut request.actors[1];
+    daffodil.character_level = 1;
+    daffodil.character_max_level = Some(20);
+    daffodil.talent_levels = Some([1, 1, 1]);
+    daffodil.purchased_skill_level = 1;
+    daffodil.purchased_qte_level = Some(1);
+    let (mut execution, _) = PreparedExecution::new(&request, request.seed, &[], &[]).unwrap();
+    assert!(execution.switch_actor(&request, &[], 0, 1, 0).unwrap());
+    assert!(execution.switch_actor(&request, &[], 1, 2, 0).unwrap());
+    let bar = execution.state.targets[0].break_state.as_ref().unwrap();
+    assert_eq!(bar.capacity, ExactFraction::new(100, 1).unwrap());
+    assert_eq!(bar.gauge, ExactFraction::new(80, 1).unwrap());
+    assert!(
+        !execution
+            .state
+            .execution_model_assumptions
+            .contains_key(crate::HypothesisId::DaffodilDiscordCapReductionV1.as_str())
+    );
+}

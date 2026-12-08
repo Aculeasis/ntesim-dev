@@ -6,7 +6,7 @@ In integrated combat, ordinary Scorch, Nightmare, Heartwrench, Vile Ash and othe
 
 This contract describes the explicit-trigger research harness in `ntesim-core::reaction`, including spatial targets, break state and resource conservation. It does not implement native aura-driven reaction admission or complete the gameplay reaction work tracked in the [OpenSpec changes](../../../openspec/README.md).
 
-The content simulation owns the reviewed switch model (`combat.esper_cycle_reactions_v1`) for Blossom, Scorch and Nova, plus the explicit Stain, Remora/Charge and Discord extensions (`combat.stain_switch_v1`, `combat.remora_charge_v1`, `combat.discord_break_gauge_v1`), per [cycles and Break](cycles-and-break.md). Daffodil's selected Discord cap reduction is separately bound by `daffodil.discord_cap_reduction_v1`. These are typed content-simulation models over authored stationary dummies; they do not add automatic native target profiles or establish hidden game defaults. Hexed and other owner extensions remain pending there. The selected stationary-dummy models in that card supersede historical movement/harness examples below.
+The [content simulation](cycles-and-break.md) owns the switch model for Blossom, Hexed, Scorch, Nova, Stain, Remora, Charge and Discord, with separate owner effects documented in the consuming character references. The behavior below belongs to the explicit-trigger research harness.
 
 The [combat formula contract](damage-and-stat-zones.md) owns shared zones, CI/BI scaling and game-formula hypotheses. Fixed bases, stacking, Remora damage and four-actor contributions below are explicit harness behavior, not evidence overriding the game-formula contract.
 

@@ -167,21 +167,32 @@ pub(in crate::simulation) fn settle_pistil(
         None
     };
     let snapshot = event.snapshot;
-    let base = ntesim_data::reaction_values::base_at_level(
-        ntesim_data::reaction_values::ReactionDamage::Blossom,
+    let mut base = base_with_intensity(
+        ReactionDamage::Blossom,
         snapshot.level,
+        snapshot.cycle_intensity,
     )?;
-    let mut base = ExactFraction::new(base.into(), 1)?;
     if event.is_copy {
         base = base.mul(ExactFraction::new(3, 8)?)?;
     }
     let target_count = ctx.state.targets.len();
     let mut charge_eligible = false;
+    let (element, damage_type) = match snapshot.element_key.as_str() {
+        "COSMOS" => (
+            DamageElement::Cosmos,
+            "EExecutionDamageTypeEX::DAMAGE_TYPE_COSMOS",
+        ),
+        "NATURE" => (
+            DamageElement::Nature,
+            "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE",
+        ),
+        other => return Err(format!("invalid Blossom owner element {other}")),
+    };
     let metadata = cached_reaction_metadata(
         "ntesim.reaction.blossom",
         DamageKind::Elemental,
-        Some(DamageElement::Nature),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE",
+        Some(element),
+        damage_type,
         None,
     )?;
     for target_index in 0..target_count {
@@ -200,11 +211,8 @@ pub(in crate::simulation) fn settle_pistil(
             ExactFraction::new(0, 1)?,
             ExactFraction::new(0, 1)?,
         )?;
-        let resistance = element_resistance(ctx, target_index, "NATURE")?;
-        let damage = base
-            .mul(intensity_factor(&snapshot)?)?
-            .mul(defense)?
-            .mul(resistance)?;
+        let resistance = element_resistance(ctx, target_index, &snapshot)?;
+        let damage = base.mul(defense)?.mul(resistance)?;
         let trace_data = GameEventPayload {
             target_index: Some(target_index),
             bud_id: Some(event.bud_id),

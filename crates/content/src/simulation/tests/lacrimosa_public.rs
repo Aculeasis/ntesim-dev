@@ -458,7 +458,7 @@ fn lacrimosa_broken_nightmare_without_discord_does_not_trigger_passive() {
 }
 
 #[test]
-fn lacrimosa_passive_triggers_on_discord_reaction() {
+fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target() {
     let mut req = super::reactions::request(&[
         (0, "character:1003", 100, 0), // Sakiri (Incantation)
         (1, "character:1004", 100, 0), // Lacrimosa (Chaos)
@@ -476,7 +476,7 @@ fn lacrimosa_passive_triggers_on_discord_reaction() {
             numerator: 100,
             denominator: 1,
         },
-        broken_duration_us: 1_000_000,
+        broken_duration_us: 2_000_000,
         discord_fraction: Some(Ratio {
             numerator: 1,
             denominator: 5,
@@ -487,6 +487,56 @@ fn lacrimosa_passive_triggers_on_discord_reaction() {
         super::reactions::switch(1_000_000, 2),
     ];
 
+    let intact = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(intact["execution_completed"], true);
+    let passive_effect = "GE_Player_Lacrimosa_AnHunZhouTwo_Damage";
+    assert!(
+        !intact["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|hit| { hit["damage_effect_id"] == passive_effect })
+    );
+    assert!(
+        intact["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| { event["event_kind"] == "reaction_discord_triggered" })
+    );
+
+    req.targets[0]
+        .break_profile
+        .as_mut()
+        .unwrap()
+        .discord_fraction = Some(Ratio::one());
+    let newly_broken = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(newly_broken["execution_completed"], true);
+    assert!(
+        newly_broken["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| {
+                event["event_kind"] == "target_broken" && event["time_us"] == 1_000_000
+            })
+    );
+    assert!(
+        !newly_broken["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|hit| { hit["damage_effect_id"] == passive_effect })
+    );
+
+    req.actions.insert(
+        1,
+        GameActionCommand::TargetGauge {
+            timestamp_us: 500_000,
+            target_index: 0,
+            gauge: Ratio::zero(),
+        },
+    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -497,7 +547,7 @@ fn lacrimosa_passive_triggers_on_discord_reaction() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
+        .filter(|hit| hit["damage_effect_id"] == passive_effect)
         .collect::<Vec<_>>();
     assert_eq!(
         passive_hits.len(),

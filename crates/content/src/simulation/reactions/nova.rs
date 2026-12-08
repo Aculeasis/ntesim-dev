@@ -103,9 +103,10 @@ pub(in crate::simulation) fn settle(
         return Ok(());
     }
     let snapshot = event.snapshot;
-    let base = ntesim_data::reaction_values::base_at_level(
-        ntesim_data::reaction_values::ReactionDamage::Nova,
+    let base = base_with_intensity(
+        ReactionDamage::Nova,
         snapshot.level,
+        snapshot.cycle_intensity,
     )?;
     let resistance = resistance_factor(
         ExactFraction::from_ratio(ctx.request.targets[event.target_index].resistance)?,
@@ -116,9 +117,7 @@ pub(in crate::simulation) fn settle(
         )?,
         NegativeResistanceModel::StandardRational,
     )?;
-    let damage = ExactFraction::new(base.into(), 1)?
-        .mul(intensity_factor(&snapshot)?)?
-        .mul(resistance)?;
+    let damage = base.mul(resistance)?;
     let metadata = cached_reaction_metadata(
         "ntesim.reaction.nova",
         DamageKind::Mental,

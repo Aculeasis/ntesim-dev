@@ -7,7 +7,7 @@ pub(crate) struct ReactionSnapshot {
     pub owner_index: usize,
     pub level: u32,
     pub cycle_intensity: ExactFraction,
-    /// Winner element key (INCANTATION or CHAOS) selecting Scorch's RES channel.
+    /// Captured owner element for Blossom and Scorch.
     pub element_key: String,
     pub crit_damage: ExactFraction,
 }
@@ -35,8 +35,9 @@ pub(crate) fn element_from_key(key: &str) -> Option<ntesim_data::constants::char
 pub(in crate::simulation) fn element_resistance(
     ctx: &EventContext<'_>,
     target_index: usize,
-    element_key: &str,
+    snapshot: &ReactionSnapshot,
 ) -> Result<ExactFraction, String> {
+    let element_key = snapshot.element_key.as_str();
     let target = &ctx.request.targets[target_index];
     let resistance = target
         .elemental_resistances
@@ -53,11 +54,18 @@ pub(in crate::simulation) fn element_resistance(
         "MENTAL" => "ECharacterElementType::CHARACTER_ELEMENT_TYPE_MENTAL".into(),
         other => format!("ECharacterElementType::CHARACTER_ELEMENT_TYPE_{other}").into(),
     };
-    let reduction = super::super::state::target_resistance_reduction(
+    let mut reduction = super::super::state::target_resistance_reduction(
         &ctx.state.buffs,
         target_index,
         &element_tag,
     )?;
+    if element_key == "CHAOS" {
+        let ignore = crate::sets::diabolos::chaos_resistance_ignore(
+            &ctx.request.actors[snapshot.owner_index],
+            |key| buff_stat(ctx, snapshot.owner_index, key),
+        )?;
+        reduction = reduction.add(ignore)?;
+    }
     resistance_factor(
         ExactFraction::from_ratio(resistance)?,
         reduction,
@@ -65,14 +73,15 @@ pub(in crate::simulation) fn element_resistance(
     )
 }
 
-pub(in crate::simulation) fn intensity_factor(
-    snapshot: &ReactionSnapshot,
+pub(super) fn base_with_intensity(
+    kind: ntesim_data::reaction_values::ReactionDamage,
+    level: u32,
+    cycle_intensity: ExactFraction,
 ) -> Result<ExactFraction, String> {
-    // Q(CI) = 1 + CI/600 = (600 + CI) / 600.
-    ExactFraction::new(600, 1)?
-        .add(snapshot.cycle_intensity)?
-        .try_div(ExactFraction::new(600, 1)?)
-        .map_err(|error| format!("Cycle Intensity zone overflow: {error:?}"))
+    let base = ntesim_data::reaction_values::base_at_level(kind, level)?;
+    let factor =
+        ExactFraction::new(1, 1)?.add(cycle_intensity.div(ExactFraction::new(600, 1)?)?)?;
+    ExactFraction::new(base.into(), 1)?.mul(factor)
 }
 
 struct ReactionMetadataCacheEntry {

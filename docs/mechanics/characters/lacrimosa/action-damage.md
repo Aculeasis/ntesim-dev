@@ -40,7 +40,7 @@ Timings use rate-one client montage markers. Tomato Devil's missiles settle on t
 
 | Effect | Combat model |
 | --- | --- |
-| Tomato Banquet | Unlocks at breakthrough 2. A qualifying Discord on a Broken dummy adds one 400%-ATK packet from a living Lacrimosa, including off field. |
+| Tomato Banquet | Unlocks at breakthrough 2. A qualifying Discord adds one 400%-ATK packet from a living Lacrimosa, including off field, if the dummy is already Broken when the overlap is detected. Sample that state before Discord's gauge deduction or Daffodil's cap change. [Current kit cross-check](https://gachafans.com/nte/guides/lacrimosa-build-and-teams) |
 | Sleep In | Unlocks at breakthrough 4. Five admitted ordinary Normal sections during the live Skill cooldown earn one extra Morning Tomato. Field exit clears partial count. An earned use survives field exit and preserves the original deadline when spent. Expiry clears unused permission. |
 | A1 | Nightmare uses its enhanced per-stack talent row. |
 | A2 | Entering with Support grants +15% damage for 15 World seconds. |

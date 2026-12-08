@@ -126,19 +126,10 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
         .iter()
         .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
         .collect::<Vec<_>>();
-    assert_eq!(passive_hits.len(), 2);
-    for (hit, expected_command) in passive_hits.iter().zip([1, 2]) {
-        assert!(hit["command_index"].is_null());
-        assert!(hit["parent_hit_index"].is_null());
-        assert_eq!(hit["actor_index"], 3);
-        let origin =
-            &report["autonomous_events"][hit["autonomous_event_index"].as_u64().unwrap() as usize];
-        assert_eq!(origin["ability_id"], "GA_lacrimosa_Passive_1");
-        assert_eq!(
-            origin["trigger"],
-            json!({"kind":"action","command_index":expected_command})
-        );
-    }
+    assert!(
+        passive_hits.is_empty(),
+        "neither Discord found the target Broken"
+    );
     let trace = report["trace"].as_array().unwrap();
     for kind in [
         "reaction_discord_triggered",
@@ -261,6 +252,25 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
             .count(),
         2
     );
+    let passive_hits = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
+        .collect::<Vec<_>>();
+    assert_eq!(passive_hits.len(), 2);
+    for (hit, expected_command) in passive_hits.iter().zip([2, 3]) {
+        assert!(hit["command_index"].is_null());
+        assert!(hit["parent_hit_index"].is_null());
+        assert_eq!(hit["actor_index"], 3);
+        let origin =
+            &report["autonomous_events"][hit["autonomous_event_index"].as_u64().unwrap() as usize];
+        assert_eq!(origin["ability_id"], "GA_lacrimosa_Passive_1");
+        assert_eq!(
+            origin["trigger"],
+            json!({"kind":"action","command_index":expected_command})
+        );
+    }
     // The first overlap takes gauge20 -> cap-shifted10 -> direct-loss0.
     // Later overlaps and the qualified-entry Support occur while Broken,
     // refresh the capped effect without another transition, and the shared

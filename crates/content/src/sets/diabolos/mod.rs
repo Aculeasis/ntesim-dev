@@ -63,26 +63,40 @@ pub(crate) fn on_reaction_participation(
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     packet: &PacketMetadata,
-    mut modifiers: HitModifiers,
+    modifiers: HitModifiers,
 ) -> Result<HitModifiers, String> {
     if packet.element != Some(DamageElement::Chaos) {
         return Ok(modifiers);
     }
-    for proc in &ctx.config.gear_procs {
-        let GearProcConfig::DiabolosChaosIgnore {
+    let ignore = chaos_resistance_ignore(ctx.config, |key| {
+        ExactFraction::from_ratio(
+            ctx.buff_stats
+                .get(key)
+                .copied()
+                .unwrap_or(crate::formula::Ratio::zero()),
+        )
+    })?;
+    modifiers.add_resistance_reduction(ignore)
+}
+
+pub(crate) fn chaos_resistance_ignore(
+    config: &crate::simulation::GameActorConfig,
+    powered_ignore: impl FnOnce(&str) -> Result<ExactFraction, String>,
+) -> Result<ExactFraction, String> {
+    let Some(baseline) = config.gear_procs.iter().find_map(|proc| match proc {
+        GearProcConfig::DiabolosChaosIgnore {
             chaos_res_ignore, ..
-        } = proc
-        else {
-            continue;
-        };
-        let value = ctx
-            .buff_stats
-            .get(POWERED_MODIFIER)
-            .copied()
-            .unwrap_or(*chaos_res_ignore);
-        modifiers = modifiers.add_resistance_reduction(ExactFraction::from_ratio(value)?)?;
+        } => Some(*chaos_res_ignore),
+        _ => None,
+    }) else {
+        return ExactFraction::new(0, 1);
+    };
+    let powered = powered_ignore(POWERED_MODIFIER)?;
+    if powered.is_zero() {
+        ExactFraction::from_ratio(baseline)
+    } else {
+        Ok(powered)
     }
-    Ok(modifiers)
 }
 
 pub(crate) fn validate_config(

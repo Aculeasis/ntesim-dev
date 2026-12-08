@@ -62,11 +62,17 @@ pub(crate) fn clear_target(buffs: &mut BuffManager, target_index: usize) {
     buffs.remove_target_buff(STATUS_ID, REACTION_SOURCE, &target_index.to_string());
 }
 
-pub(crate) fn is_hexed_active(buffs: &BuffManager, target_index: usize, now_us: u64) -> bool {
-    buffs
-        .active_tagged_stacks_for_target(&target_index.to_string(), STATUS_TAG, now_us)
-        .unwrap_or(0)
-        > 0
+pub(crate) fn is_hexed_active(
+    buffs: &BuffManager,
+    target_index: usize,
+    now_us: u64,
+) -> Result<bool, String> {
+    Ok(crate::simulation::state::target_tagged_status_stacks(
+        buffs,
+        target_index,
+        STATUS_TAG,
+        now_us,
+    )? > 0)
 }
 
 /// Calculate Hexed follow-up multiplier h(CI) = 1.2 * (1 + 0.2 * CI / (CI + 180)) - 1.
@@ -163,23 +169,13 @@ pub(in crate::simulation) fn on_hp_damage(
         &ctx.state.buffs,
         target_index,
         ctx.state.mode_clock.relative_us(),
-    ) {
+    )? {
         return Ok(());
     }
     if target_index >= ctx.state.targets.len() || ctx.state.targets[target_index].hp_current == 0 {
         return Ok(());
     }
-    let live_ci = crate::simulation::hit::live_buff_stats(ctx.state, actor_index, &ctx.state.buffs)
-        .ok()
-        .and_then(|modifiers| {
-            modifiers
-                .into_iter()
-                .find_map(|(k, v)| (k == "cycle_intensity").then_some(v))
-        })
-        .unwrap_or(crate::formula::Ratio::zero());
-    let ci =
-        ExactFraction::from_ratio(ctx.request.actors[actor_index].static_stats.cycle_intensity)?
-            .add(ExactFraction::from_ratio(live_ci)?)?;
+    let ci = super::cycle_intensity(ctx, actor_index)?;
     let h_ci = if let Some(hexed) = crate::registry::hexed_modifiers(ctx.request, ctx.state) {
         hexed_factor_with_base(ci, hexed.base_multiplier)?
             .mul(ExactFraction::new(1, 1)?.add(hexed.followup_damage_bonus)?)?

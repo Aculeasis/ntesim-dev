@@ -207,6 +207,115 @@ fn blossom_pistils_explode_with_captured_owner_intensity() {
 }
 
 #[test]
+fn cycle_damage_owner_compares_level_scaled_intensity_and_gives_ties_to_the_incoming_actor() {
+    for (outgoing, incoming, reaction, winning_damage, tied_damage) in [
+        (
+            "character:1046",
+            "character:1019",
+            "blossom",
+            "11430/1",
+            "10500/1",
+        ),
+        // Living Sakiri applies her separate 25% Scorch bonus after owner selection.
+        (
+            "character:1003",
+            "character:1004",
+            "scorch",
+            "17145/4",
+            "7875/2",
+        ),
+        (
+            "character:1004",
+            "character:1020",
+            "nova",
+            "57150/1",
+            "52500/1",
+        ),
+    ] {
+        for (old_ci, new_ci, expected_owner, expected_damage) in
+            [(162, 360, 0, winning_damage), (100, 300, 1, tied_damage)]
+        {
+            let mut req = request(&[(0, outgoing, 100, old_ci), (1, incoming, 0, new_ci)]);
+            req.actors[0].character_level = 80;
+            req.actors[1].character_level = 70;
+            req.targets[0].defense = 0;
+            req.targets[0].resistance = Ratio::zero();
+            req.relative_duration_us = 6_000_000;
+            req.actions = vec![switch(0, 1)];
+            let report = run(&req);
+            assert_eq!(
+                report["execution_completed"], true,
+                "{reaction}: {}",
+                report["halt_diagnostic"]
+            );
+            let hits = reaction_hits(&report, &format!("ntesim.reaction.{reaction}"));
+            assert!(!hits.is_empty(), "{reaction} did not deal damage");
+            for hit in hits {
+                assert_eq!(hit["actor_index"], expected_owner, "{reaction}");
+                assert_eq!(hit["non_crit_damage"], expected_damage, "{reaction}");
+                assert_eq!(hit["switch_origin"]["outgoing_actor_index"], 0);
+                assert_eq!(hit["switch_origin"]["incoming_actor_index"], 1);
+            }
+        }
+    }
+}
+
+#[test]
+fn blossom_owner_element_selects_resistance_and_controls_hexed_followups() {
+    for (mint_ci, owner, element, expected_damage) in
+        [(0, 2, "cosmos", "7200/1"), (600, 1, "nature", "9000/1")]
+    {
+        let mut req = request(&[
+            (0, "character:1003", 100, 0),
+            (1, "character:1019", 100, mint_ci),
+            (2, "character:1046", 0, 0),
+        ]);
+        req.targets[0].defense = 0;
+        req.targets[0].elemental_resistances = BTreeMap::from([
+            (
+                "COSMOS".into(),
+                Ratio {
+                    numerator: 1,
+                    denominator: 5,
+                },
+            ),
+            (
+                "NATURE".into(),
+                Ratio {
+                    numerator: 1,
+                    denominator: 2,
+                },
+            ),
+        ]);
+        req.actions = vec![switch(0, 1), switch(3_000_000, 2)];
+        req.relative_duration_us = 6_000_000;
+        let report = run(&req);
+        assert_eq!(report["execution_completed"], true, "{report}");
+        let hits = report["hit_receipts"].as_array().unwrap();
+        let (pistil_index, pistil) = hits
+            .iter()
+            .enumerate()
+            .find(|(_, hit)| hit["damage_effect_id"] == "ntesim.reaction.blossom")
+            .unwrap();
+        assert_eq!(pistil["actor_index"], owner);
+        assert_eq!(
+            super::support::hit_metadata(&report, pistil)["packet"]["element"],
+            element
+        );
+        assert_eq!(pistil["non_crit_damage"], expected_damage);
+        assert_eq!(
+            hits.iter()
+                .filter(|hit| {
+                    hit["damage_effect_id"] == "ntesim.reaction.hexed_followup"
+                        && hit["parent_hit_index"] == pistil_index
+                })
+                .count(),
+            usize::from(element == "nature")
+        );
+    }
+}
+
+#[test]
 fn qualified_switches_spend_outgoing_cycle_once() {
     let mut req = request(&[(0, "character:1046", 100, 0), (1, "character:1019", 100, 0)]);
     req.actions = vec![switch(0, 1), switch(1_000_000, 0), switch(2_000_000, 1)];
@@ -500,13 +609,13 @@ fn scorch_rng_is_seeded_persistent_and_independent_of_ordinary_crit_policy() {
     );
     let hits = reaction_hits(&report, "ntesim.reaction.scorch");
     assert_eq!(hits.len(), 16);
-    // Seed 42, selector 54 starts with a15c02b7: odd -> noncritical;
-    // selector 55 starts an independent stream when refresh changes the owner.
-    assert_eq!(hits[0]["crit_sample"]["draws"][0]["value"], 0xa15c02b7u64);
-    assert_eq!(hits[0]["crit_sample"]["draws"][0]["stream"], "scorch:0");
+    // Seed 42, selector 55 starts with add2c78f: odd -> noncritical;
+    // selector 54 starts an independent stream when refresh changes the owner.
+    assert_eq!(hits[0]["crit_sample"]["draws"][0]["value"], 0xadd2c78fu64);
+    assert_eq!(hits[0]["crit_sample"]["draws"][0]["stream"], "scorch:1");
     assert_eq!(hits[0]["critical"], false);
-    assert_eq!(report["reaction_rng"]["streams"]["scorch:0"]["draws"], 1);
-    assert_eq!(report["reaction_rng"]["streams"]["scorch:1"]["draws"], 15);
+    assert_eq!(report["reaction_rng"]["streams"]["scorch:0"]["draws"], 15);
+    assert_eq!(report["reaction_rng"]["streams"]["scorch:1"]["draws"], 1);
     assert!(report.get("rng").is_none());
     req.stochastic_crit = Some(ResearchCritPolicy {
         roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
@@ -551,12 +660,12 @@ fn reaction_refresh_keeps_one_shared_status_with_the_latest_real_owner() {
             .unwrap();
         assert_eq!(statuses.len(), 1);
         assert_eq!(statuses[0]["id"], id);
-        assert_eq!(statuses[0]["source_actor_index"], 1);
+        assert_eq!(statuses[0]["source_actor_index"], 0);
         assert_eq!(statuses[0]["stacks"], 1);
         let buffs = crate::simulation::tests::support::final_buffs(&report);
         let status = buffs.iter().find(|buff| buff["id"] == id).unwrap();
         assert_eq!(status["stacking_scope"], "shared");
-        assert_eq!(status["owner_actor"], 1);
+        assert_eq!(status["owner_actor"], 0);
         for hit in report["hit_receipts"].as_array().unwrap() {
             let origin = &hit["switch_origin"];
             if origin["kind"] == "support" {
@@ -572,7 +681,7 @@ fn reaction_refresh_keeps_one_shared_status_with_the_latest_real_owner() {
 
 #[test]
 fn reaction_kill_runs_the_same_equipment_defeat_callback_as_an_ordinary_kill() {
-    let mut req = request(&[(0, "character:1003", 100, 0), (1, "character:1004", 0, 0)]);
+    let mut req = request(&[(0, "character:1003", 100, 1), (1, "character:1004", 0, 0)]);
     req.actors[0].initial_hp = 50;
     req.actors[0].initial_hp_max = 100;
     req.actors[0].weapon_id = "weapon:fork_vine".into();
@@ -797,20 +906,33 @@ fn hexed_followup_ignores_unrelated_elements_and_does_not_recurse() {
 }
 
 #[test]
-fn mint_a3_attendance_bonus_applied_on_reaction_participation() {
-    // Cosmos (Zero, 1046) + Nature (Mint, 1019) = Blossom
-    let mut req = request(&[(0, "character:1046", 100, 0), (1, "character:1019", 0, 0)]);
-    req.actors[1].awakening = ntesim_data::AwakeningSelection::prefix(3);
-    req.actions = vec![switch(0, 1)];
-    let report = run(&req);
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(trace_count(&report, "reaction_blossom_created"), 1);
-    assert_eq!(trace_count(&report, "mint_a3_attendance_bonus_applied"), 1);
-    assert_eq!(report["reaction_counts"]["Blossom"], 1);
+fn mint_a3_attendance_bonus_observes_team_cycles_with_the_selected_node() {
+    for (selected, expected) in [(vec![3], 2), (vec![1, 2, 4], 0)] {
+        let mut req = request(&[
+            (0, "character:1046", 100, 0),
+            (1, "character:1010", 100, 0),
+            (2, "character:1003", 0, 0),
+            (3, "character:1019", 0, 0),
+        ]);
+        req.actors[3].awakening = ntesim_data::AwakeningSelection::selected(selected).unwrap();
+        req.actions = vec![switch(0, 1), switch(3_000_000, 2)];
+        let report = run(&req);
+        assert_eq!(report["execution_completed"], true, "{report}");
+        assert_eq!(report["reaction_counts"]["Blossom"], 1);
+        assert_eq!(report["reaction_counts"]["Hexed"], 1);
+        let buffs = report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event["event_kind"] == "mint_a3_attendance_bonus_applied")
+            .collect::<Vec<_>>();
+        assert_eq!(buffs.len(), expected);
+        for event in buffs {
+            assert_ne!(event["active_actor"], 3);
+            assert_eq!(event["to_actor"], 3);
+            assert_eq!(event["data"]["atk_percent"], "3/20");
+        }
+    }
 }
 
 #[test]

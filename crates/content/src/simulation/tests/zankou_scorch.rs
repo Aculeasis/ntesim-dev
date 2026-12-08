@@ -185,7 +185,7 @@ fn silent_sunset_requires_living_zankou_and_keeps_armed_snapshots_after_his_deat
     req.actors[2].initial_hp = 0;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(scorch(&report).len(), 15);
-    assert!(scorch(&report).iter().all(|hit| hit["actor_index"] == 0
+    assert!(scorch(&report).iter().all(|hit| hit["actor_index"] == 1
         && hit["non_crit_damage"] == json!(damage_with_live_temperance(&report, hit, 1350))));
     req.actors[2].initial_hp = req.actors[2].initial_hp_max;
     let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
@@ -254,8 +254,8 @@ fn silent_sunset_dot_ticks_do_not_retrigger_discord_against_active_nova() {
         .collect();
     assert_eq!(
         tomato_hits.len(),
-        1,
-        "Lacrimosa Tomato Banquet passive must trigger exactly once on Discord"
+        0,
+        "this Discord leaves the target unbroken"
     );
     let scorch_replacements = report["trace"]
         .as_array()
