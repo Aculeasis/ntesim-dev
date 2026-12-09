@@ -5,13 +5,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(form: bool) -> GameScenarioRequest {
     let mut req = super::chaos_verdict::request(3, form);
-    for model in [
-        crate::HypothesisId::ChaosSecondaryActionsV1,
-        crate::HypothesisId::ChaosJumpCancelV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     stamina(&mut req, 100);
     req
 }
@@ -340,9 +333,6 @@ fn chaos_airborne_profile_is_required_and_captured_form_survives_landing_after_e
 fn chaos_plunge_combo_uses_real_hold_during_flight_and_strict_landing_progress() {
     for time in [720_000, 720_001] {
         let mut req = request(false);
-        let model = crate::HypothesisId::ChaosNormalComboVerdictV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         plunge(&mut req, 0, Ratio::one());
         req.hold_inputs.insert(
             1,
@@ -440,9 +430,6 @@ fn chaos_plunge_and_support_admit_jump_at_their_exact_any_skill_boundary() {
         (airborne, 759_289),
         (super::chaos_support::request(), 1_376_352),
     ] {
-        let jump = crate::HypothesisId::ChaosJumpCancelV1;
-        req.model_assumptions
-            .insert(jump.into(), jump.description().into());
         for time in [boundary - 1, boundary] {
             req.actions.push(GameActionCommand::PlayerInput {
                 timestamp_us: time,

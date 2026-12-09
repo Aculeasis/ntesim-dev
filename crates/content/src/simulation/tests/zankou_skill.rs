@@ -1233,9 +1233,6 @@ fn zero_damage_periodics_continue_without_energy_or_equipment_procs_and_owner_de
     }
     req.actors[0].weapon_id.clear();
     req.actors[0].gear_procs.clear();
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 7_000_000,

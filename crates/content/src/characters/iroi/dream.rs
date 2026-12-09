@@ -1,5 +1,4 @@
 use super::parameters::{HealKind, heal_ratio};
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{
@@ -8,16 +7,7 @@ use crate::simulation::{
 };
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiDreamStateV1;
 pub(crate) const PULSE_PACKET: &str = "GE_Player_Oneiroi_UltraSkill1_Damage";
-
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
 
 pub(crate) fn defeat(actor: &mut crate::simulation::state::ActorRuntime) {
     if let crate::characters::RuntimeState::Iroi(state) = &mut actor.character
@@ -56,8 +46,6 @@ pub(crate) fn start_dream(ctx: &mut CastContext<'_>, coordinate: u32) -> Result<
     state.dream_generation = generation_id;
     state.dream_release_us = release_us;
     state.dream_end_us = end_us;
-
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
 
     let queue = &mut *ctx.queue;
     let seq = &mut *ctx.sequence;
@@ -246,7 +234,6 @@ fn deliver_pulse_damage(ctx: &mut CallbackContext<'_>, actor_index: usize) -> Re
         "GA_Oneiroi_UltraSkill",
         PULSE_PACKET,
         None,
-        &ctx.state.execution_model_assumptions,
     )?;
 
     let target_count = ctx.request.targets.len().min(20);

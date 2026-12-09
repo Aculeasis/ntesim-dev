@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Required on current native/source/report transports; obsolete clock data is
 /// rejected by serde rather than reconstructed from action names or timestamps.
@@ -37,8 +36,8 @@ impl TimerPolicy {
 #[serde(rename_all = "snake_case")]
 pub enum Quality {
     Confirmed,
-    BoundedHypothesis,
-    UnboundedHypothesis,
+    Modeled,
+    Research,
     Incomplete,
     Synthetic,
 }
@@ -64,43 +63,9 @@ impl<T> TimeBasisPair<T> {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Assumption {
-    pub value: f64,
-    pub unit: String,
-    pub justification: String,
-    pub interval: Option<[f64; 2]>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Scenario {
-    pub schema_version: u32,
-    pub content_id: String,
-    pub duration_us: u64,
-    pub seed: u64,
-    pub dependencies: Vec<String>,
-    pub assumptions: BTreeMap<String, Assumption>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Dependency {
-    pub confirmed: bool,
-    pub implemented: bool,
-    pub gap: Option<String>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
     pub code: String,
     pub path: String,
     pub message: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Validation {
-    pub valid: bool,
-    pub quality: Quality,
-    pub diagnostics: Vec<Diagnostic>,
 }

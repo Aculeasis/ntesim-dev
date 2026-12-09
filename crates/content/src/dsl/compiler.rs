@@ -146,13 +146,12 @@ fn compile(
     warnings.append(&mut compiler.warnings);
     let steps = compiler.steps();
     let locations = compiler.locations;
-    let mut request = compiler.request;
-    if let Some((projected, _)) = crate::simulation::project_talent_inputs(&request)
+    let request = compiler.request;
+    if let Some((_projected, _)) = crate::simulation::project_talent_inputs(&request)
         .map_err(|message| failure(message, loc))?
     {
         // Native execution still projects action coefficients itself. Retain the
         // same authored action templates while validating purchases and metadata.
-        request.model_assumptions = projected.model_assumptions;
     }
     crate::simulation::validate_game_request(
         &request,
@@ -218,7 +217,6 @@ pub(crate) fn scenario_request(config: &CompiledConfiguration) -> GameScenarioRe
         source_halt: None,
         input_time_contexts: Vec::new(),
         content_id: "ntesim-current".into(),
-        model_assumptions: config.model_assumptions.clone(),
         relative_duration_us: config.options.relative_duration_us,
         stop: config.options.stop,
         combat_stamina: config.options.combat_stamina.clone(),
@@ -233,6 +231,7 @@ pub(crate) fn scenario_request(config: &CompiledConfiguration) -> GameScenarioRe
             .iter()
             .map(|(event, _)| event.clone())
             .collect(),
+        source_replay_binding: None,
         hp_cost_events: Vec::new(),
         interrupt_events: config.interrupt_events.clone(),
         tenacity_events: Vec::new(),

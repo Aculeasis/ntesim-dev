@@ -2,13 +2,12 @@
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::hit_history::SettledHit;
 use crate::simulation::{
-    GameCausalTrigger, GameScenarioRequest,
+    GameCausalTrigger,
     events::{GameEventData, ScheduledGameEvent},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
 mod packet;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdCoordinatedBirdV1;
 pub(crate) const ABILITY: &str = "GA_BlackBird_Skill";
 pub(crate) const PACKET: &str = "GE_Player_BlackBird_SkillAssist_Damage";
 
@@ -28,22 +27,7 @@ pub(crate) struct Controller {
     packets: BTreeSet<String>,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(crate) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
-    if !super::malice::accepted(ctx.request) {
-        return Err("Blackbird bird admission requires blackbird.ordinary_malice_v1".into());
-    }
-    ctx.record_hypothesis(MODEL)?;
     let bird = &mut ctx.actor.character.blackbird_mut()?.bird;
     if bird.command == Some(ctx.command_index) {
         return Ok(());
@@ -64,8 +48,7 @@ pub(crate) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request)
-        || ctx.applied_hp_loss == 0
+    if ctx.applied_hp_loss == 0
         || !ctx.target_alive
         || ctx.damage_effect_id != "GE_Player_BlackBird_Skill_Damage"
     {
@@ -90,7 +73,7 @@ pub(crate) fn observe(
     hits: &[SettledHit],
     packet_group: Option<&str>,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.state.actors[owner].hp == 0 {
+    if ctx.state.actors[owner].hp == 0 {
         return Ok(());
     }
     let hit = hits

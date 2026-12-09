@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -12,11 +11,7 @@ use crate::simulation::metadata::{
     PacketMetadata,
 };
 use crate::{execution::CausalPriority, formula::Ratio};
-use std::collections::{BTreeMap, BTreeSet};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsYaodaoV1;
-
-pub(crate) const PACKET_HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsYaodaoSeparatePacketV1;
+use std::collections::BTreeSet;
 
 pub(crate) const PARRY_ATTACK_TAG: &str = "ntesim.trigger.parry_attack";
 const PARRY_PACKET_EFFECT_ID: &str = "weapon:fork_yaodao:parry_incantation";
@@ -47,22 +42,6 @@ pub(crate) fn is_separate_packet(metadata: &ActionPacketMetadata) -> bool {
         && matches!(metadata.binding.kind, ActionPacketBindingKind::OwnerChild)
 }
 
-pub(crate) fn validate_trigger_assumption(
-    request: &crate::simulation::GameScenarioRequest,
-    config: &crate::simulation::GameActorConfig,
-    parent: &ActionPacketMetadata,
-) -> Result<(), String> {
-    if requires_separate_packet(config, parent) {
-        crate::runtime_api::record_hypothesis(
-            request,
-            &mut BTreeMap::new(),
-            PACKET_HYPOTHESIS_ID.as_str(),
-            PACKET_HYPOTHESIS_ID.description(),
-        )?;
-    }
-    Ok(())
-}
-
 fn requires_separate_packet_action(
     config: &crate::simulation::GameActorConfig,
     action: &ActionMetadata,
@@ -79,13 +58,6 @@ fn requires_separate_packet_action(
             .any(|proc| matches!(proc, GearProcConfig::YaodaoParry { .. }))
 }
 
-fn requires_separate_packet(
-    config: &crate::simulation::GameActorConfig,
-    parent: &ActionPacketMetadata,
-) -> bool {
-    requires_separate_packet_action(config, &parent.action)
-}
-
 pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if !requires_separate_packet_action(ctx.config, ctx.action_metadata) {
         return Ok(());
@@ -96,10 +68,7 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }) else {
         return Ok(());
     };
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: PACKET_HYPOTHESIS_ID.as_str().into(),
-        description: PACKET_HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let metadata = ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),

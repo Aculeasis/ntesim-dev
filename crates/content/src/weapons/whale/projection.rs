@@ -97,8 +97,7 @@ pub(crate) fn project(
             "native_description": {
                 "key": description["Description"]["Key"],
                 "localized": description["Description"]["LocalizedString"],
-            },
-            "scope": crate::weapons::whale::HYPOTHESIS_ID.description()
+            }
         }),
     )
 }

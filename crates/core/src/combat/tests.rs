@@ -38,7 +38,6 @@ fn direct_damage_matches_independent_hand_calculation() {
         hit: &hit,
         crit_mode: EvaluationCritMode::Expected,
         rounding: Rounding::Floor,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let result = evaluate_direct_damage(&req).unwrap();
 
@@ -146,7 +145,6 @@ fn mental_damage_bypasses_defense_and_retains_resistance() {
         hit: &hit,
         crit_mode: EvaluationCritMode::Expected,
         rounding: Rounding::Floor,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let result = evaluate_direct_damage(&req).unwrap();
 
@@ -184,7 +182,6 @@ fn true_damage_bypasses_defense_and_resistance() {
         hit: &hit,
         crit_mode: EvaluationCritMode::Expected,
         rounding: Rounding::Floor,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let result = evaluate_direct_damage(&req).unwrap();
 
@@ -193,14 +190,9 @@ fn true_damage_bypasses_defense_and_resistance() {
 }
 
 #[test]
-fn negative_resistance_models_distinguish_conflicts() {
-    let standard = resistance_factor(-0.20, NegativeResistanceModel::StandardRational).unwrap();
-    let drive = resistance_factor(-0.20, NegativeResistanceModel::LinearScaled).unwrap();
-
-    // standard: 1 - (-0.2 / 1.2) = 1 + 1/6 = 7/6 = 1.1666666666666667
-    assert!((standard - 7.0 / 6.0).abs() < 1e-12);
-    // drive: 1 - (-0.2 / 1.1) = 1 + 2/11 = 13/11 = 1.1818181818181819
-    assert!((drive - 13.0 / 11.0).abs() < 1e-12);
+fn negative_resistance_uses_the_rational_factor() {
+    let factor = resistance_factor(-0.20).unwrap();
+    assert!((factor - 7.0 / 6.0).abs() < 1e-12);
 }
 
 #[test]
@@ -219,7 +211,6 @@ fn published_reference_break_example_matches_zero_mint_lv1() {
         shred: 0.0,
         ignore: 0.0,
         special: 1.0,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let d1 = break_damage(&req1).unwrap();
 
@@ -234,7 +225,6 @@ fn published_reference_break_example_matches_zero_mint_lv1() {
         shred: 0.0,
         ignore: 0.0,
         special: 1.0,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let d2 = break_damage(&req2).unwrap();
 
@@ -332,7 +322,6 @@ fn healing_uses_explicit_recipient_bonus_and_continuing_vitals() {
         healings: vec![],
         healing_target: None,
         shields: vec![],
-        negative_resistance_model: NegativeResistanceModel::StandardRational,
         rounding: Rounding::Floor,
     })
     .unwrap();
@@ -428,7 +417,6 @@ fn explicit_damage_base_does_not_hide_a_nonfinite_scaling_stat() {
         hit: &hit,
         crit_mode: EvaluationCritMode::Expected,
         rounding: Rounding::Floor,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
 
     assert!(matches!(

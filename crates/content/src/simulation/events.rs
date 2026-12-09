@@ -1,9 +1,5 @@
 use super::ExactFraction;
-use crate::HypothesisId;
 use crate::{execution::CausalPriority, formula::Ratio};
-
-pub(crate) const INCOMING_DAMAGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::CombatIncomingDamageFixtureV1;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ScheduledGameEvent {

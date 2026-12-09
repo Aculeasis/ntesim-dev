@@ -33,7 +33,6 @@ impl OwnedAction {
             origins: &mut ctx.state.origins,
             command_index: self.command,
             native_array_index: Some(self.coordinate),
-            execution_assumptions: &mut ctx.state.execution_model_assumptions,
             config: &ctx.request.actors[owner],
             request: ctx.request,
             actor_index: owner,

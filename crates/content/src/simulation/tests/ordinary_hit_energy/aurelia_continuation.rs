@@ -21,43 +21,17 @@ fn aurelia_continuing_request() -> GameScenarioRequest {
     for actor in &mut req.actors {
         actor.energy_capacity = 120;
     }
-    let mut actions = Vec::new();
-    for input in 0..36 {
-        let mut normal = action("GA_Mitsuki_Melee", "GE_Player_Mitsuki_Melee1_Damage", 0);
-        if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut normal {
-            *timestamp_us = input * 500_000;
-        }
-        actions.push(normal);
-    }
-    let mut skill = action("GA_Mitsuki_Skill", "GE_Player_Mitsuki_Skill_Damage", 0);
-    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut skill {
-        *timestamp_us = 18_000_000;
-    }
-    actions.push(skill);
-    let mut burst = action(
-        "GA_Mitsuki_UltraSkill",
-        "GE_Player_Mitsuki_UltraSkill_Damage",
-        0,
+    let rotation = crate::simulation::tests::support::live_source_request(
+        "options duration=55 crit=fixed;
+        aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=1080 resist%=0; active aurelia;
+        aurelia attack:36; aurelia skill; aurelia burst; aurelia attack:4;",
     );
-    if let GameActionCommand::InvokeAbility {
-        timestamp_us,
-        energy_cost,
-        ..
-    } = &mut burst
-    {
-        *timestamp_us = 19_000_000;
-        *energy_cost = 100;
-    }
-    actions.push(burst);
-    for input in 0..4 {
-        let mut normal = action("GA_Mitsuki_Melee", "GE_Player_Mitsuki_Melee1_Damage", 0);
-        if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut normal {
-            *timestamp_us = 20_000_000 + input * 500_000;
-        }
-        actions.push(normal);
-    }
-    req.actions = actions;
-    req.relative_duration_us = 24_000_000;
+    req.action_timing = rotation.action_timing;
+    req.action_admission_order = rotation.action_admission_order;
+    req.input_time_contexts = rotation.input_time_contexts;
+    req.actions = rotation.actions;
+    req.relative_duration_us = rotation.relative_duration_us;
     req
 }
 
@@ -79,10 +53,10 @@ fn apply_aurelia_cost(change: &Value, oracle: &mut AureliaEnergyOracle) {
         assert_eq!(change["energy_after"], oracle.energy[0]);
         return;
     }
-    assert_eq!(cost, 100);
+    assert_eq!(cost, 120);
     assert_eq!(oracle.energy[0], 120);
-    assert_eq!(change["energy_after"], 20);
-    oracle.energy[0] = 20;
+    assert_eq!(change["energy_after"], 0);
+    oracle.energy[0] = 0;
     oracle.spent[0] += cost;
 }
 
@@ -178,10 +152,10 @@ fn aurelia_continuing_normal_skill_burst_reconciles_energy_and_post_spend_chain(
     let packets = aurelia_expected_charge_packets();
     assert_eq!(packets.len(), 91);
     assert_aurelia_continuing_energy_ledger(&report, &packets);
-    assert_eq!(report["final_actor_states"][0]["energy"], 34);
+    assert_eq!(report["final_actor_states"][0]["energy"], 14);
     assert_eq!(report["final_actor_states"][0]["granted_energy"], 148);
     assert_eq!(report["final_actor_states"][0]["overflow_energy"], 14);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
     assert_eq!(report["final_actor_states"][1]["energy"], 89);
     assert_eq!(report["final_actor_states"][2]["energy"], 89);
 }

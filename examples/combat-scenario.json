@@ -88,6 +88,5 @@
       "rounding": "floor"
     }
   ],
-  "negative_resistance_model": "standard_rational",
   "rounding": "floor"
 }

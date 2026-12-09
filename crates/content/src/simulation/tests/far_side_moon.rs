@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn request() -> GameScenarioRequest {
@@ -49,24 +48,6 @@ fn request() -> GameScenarioRequest {
     request
 }
 
-#[test]
-fn far_side_of_the_moon_hypothesis_records_and_validates_conflicts() {
-    let mut request = request();
-    let id = crate::weapons::far_side_moon::HYPOTHESIS_ID.as_str();
-    let description = crate::weapons::far_side_moon::HYPOTHESIS_ID.description();
-    let mut resolved = std::collections::BTreeMap::new();
-    crate::runtime_api::record_hypothesis(&request, &mut resolved, id, description).unwrap();
-    assert_eq!(resolved[id], description);
-
-    request
-        .model_assumptions
-        .insert(id.into(), "mismatched hypothesis".into());
-    let mismatch =
-        crate::runtime_api::record_hypothesis(&request, &mut Default::default(), id, description)
-            .unwrap_err();
-    assert!(mismatch.contains("conflicting reached model hypothesis"));
-}
-
 fn append(
     request: &mut GameScenarioRequest,
     time_us: u64,
@@ -111,14 +92,9 @@ fn append_synthetic(
         &damage_effect_id,
         hit_delay_us,
     );
-    request.model_assumptions.insert(
-        "test.far_side_moon_synthetic_v1".into(),
-        "Synthetic packets keep delivery categories, elements, cast roles and impact times independently selectable for weapon boundary checks.".into(),
-    );
     request.action_metadata.insert(
         index,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: "test.far_side_moon_synthetic_v1".into(),
             ability_id,
             damage_effect_id,
             action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
@@ -136,49 +112,19 @@ fn append_synthetic(
 
 #[test]
 fn far_side_of_the_moon_scales_native_daffodil_skill_normal_and_burst_packets_by_delivery() {
+    use super::daffodil_clock::{burst, normal, skill};
     let mut equipped = request();
-    append(
-        &mut equipped,
-        0,
-        "GA_Daffodill_Skill",
-        "GE_Player_Daffodill_Skill1_Damage",
-        0,
-    );
-    append(
-        &mut equipped,
-        1_000_000,
-        "GA_Daffodill_Melee",
-        "GE_Player_Daffodill_Melee1_Damage",
-        14_000_000,
-    );
-    append(
-        &mut equipped,
-        2_000_000,
-        "GA_Daffodill_UltraSkill",
-        "GE_Player_Daffodill_UltraSkill1_Damage",
-        0,
-    );
-    append(
-        &mut equipped,
-        14_000_000,
-        "GA_Daffodill_Melee",
-        "GE_Player_Daffodill_Melee1_Damage",
-        0,
-    );
-    append(
-        &mut equipped,
-        15_000_000,
-        "GA_Daffodill_Melee",
-        "GE_Player_Daffodill_Melee1_Damage",
-        0,
-    );
-    append(
-        &mut equipped,
-        16_000_000,
-        "GA_Daffodill_Skill",
-        "GE_Player_Daffodill_Skill1_Damage",
-        0,
-    );
+    equipped.actors[0].energy_capacity = 120;
+    equipped.actors[0].initial_energy = 120;
+    equipped.actions = vec![
+        skill(0),
+        normal(1_300_000),
+        burst(3_000_000),
+        normal(18_000_000),
+        normal(19_100_000),
+        skill(22_000_000),
+        normal(24_000_000),
+    ];
 
     let mut baseline = equipped.clone();
     baseline.actors[0].gear_procs.clear();
@@ -193,7 +139,7 @@ fn far_side_of_the_moon_scales_native_daffodil_skill_normal_and_burst_packets_by
     assert_eq!(base_report["execution_completed"], true);
     let base_hits = base_report["hit_receipts"].as_array().unwrap();
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits.len(), 34);
+    assert_eq!(hits.len(), 35);
     assert_eq!(hits.len(), base_hits.len());
     for (base, hit) in base_hits.iter().zip(hits) {
         let category =
@@ -201,19 +147,19 @@ fn far_side_of_the_moon_scales_native_daffodil_skill_normal_and_burst_packets_by
                 .as_str()
                 .unwrap_or_default();
         let time = hit["time_us"].as_u64().unwrap();
-        let zone = if time >= 2_000_000 {
+        let zone = if time >= 3_000_000 {
             ExactFraction::new(11, 10).unwrap()
         } else {
             ExactFraction::new(1, 1).unwrap()
         };
         let mut bonus = ExactFraction::new(0, 1).unwrap();
-        if category.ends_with("_E") && time >= 16_000_000 {
+        if category.ends_with("_E") && time >= 22_000_000 {
             bonus = bonus.add(ExactFraction::new(14, 100).unwrap()).unwrap();
         }
         if category.ends_with("_A")
             && ((support::world_time_at(&report, time) < 15_000_000)
-                || (support::world_time_at(&report, 16_000_000)
-                    ..support::world_time_at(&report, 16_000_000) + 15_000_000)
+                || (support::world_time_at(&report, 22_000_000)
+                    ..support::world_time_at(&report, 22_000_000) + 15_000_000)
                     .contains(&support::world_time_at(&report, time)))
         {
             bonus = bonus.add(ExactFraction::new(28, 100).unwrap()).unwrap();
@@ -227,10 +173,6 @@ fn far_side_of_the_moon_scales_native_daffodil_skill_normal_and_burst_packets_by
         assert_eq!(base["damage_effect_id"], hit["damage_effect_id"]);
     }
     assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("53/50"));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::far_side_moon::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -246,7 +188,6 @@ fn far_side_of_the_moon_crit_bonus_clamps_random_rate_and_fixed_packet_rate_over
     );
     saturated.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Test whether additive weapon crit rate clamps the sampled probability.".into(),
         eligible_effects: std::collections::BTreeMap::from([(
             "character:1054".into(),
             std::collections::BTreeSet::from(["far-side-moon-effect-0".into()]),
@@ -262,14 +203,6 @@ fn far_side_of_the_moon_crit_bonus_clamps_random_rate_and_fixed_packet_rate_over
 
     let mut fixed = saturated;
     fixed.actors[0].static_stats.crit_rate = Ratio::zero();
-    fixed.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
     fixed.action_metadata.get_mut(&0).unwrap().fixed_crit_rate =
         Some(crate::simulation::ResearchFixedCritRate::Probability {
             rate: Ratio {
@@ -280,10 +213,6 @@ fn far_side_of_the_moon_crit_bonus_clamps_random_rate_and_fixed_packet_rate_over
     let report = run_game_scenario(&fixed, &ExecutionLimits::default()).unwrap();
     let hit = &report["hit_receipts"][0];
     assert_eq!(hit["crit_rate"], json!("1/2"));
-    assert_eq!(
-        super::support::hit_metadata(&report, hit)["packet"]["fixed_crit_rate_provenance"]["hypothesis_id"],
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID.as_str()
-    );
     assert_eq!(report["rng"]["streams"]["character:1054"]["draws"], 1);
 }
 

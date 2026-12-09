@@ -1,5 +1,5 @@
 use crate::{
-    combat::{BreakDamageRequest, NegativeResistanceModel, break_damage},
+    combat::{BreakDamageRequest, break_damage},
     formula::Ratio,
     state::Pool,
 };

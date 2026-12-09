@@ -83,7 +83,7 @@ rounding/clamping, enough to fill this controlled MaxHP.
 Native source execution and replay compare all ranks through full reports.
 Browser transport parity is checked at the affected integration boundary. Existing independent Rust checks retain DEF-layer
 numbers, missing base-DEF provenance rejection, odd/large HP thresholds,
-delayed off-field sampling and strict hypothesis acceptance. An incoming DEF
+delayed off-field sampling. An incoming DEF
 regression exercises the transition from exactly half HP to below half between
 two authored contacts. The threshold read and owner action/heal policies
 remain disclosed simulator models.

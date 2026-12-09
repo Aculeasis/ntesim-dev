@@ -110,7 +110,10 @@ fn authored_break_profile_runs_continuing_break_and_recovery_cycles() {
     };
     let broken = times("target_broken");
     let recovered = times("target_break_recovered");
-    assert_eq!(broken.len(), 3, "{report}");
+    assert_eq!(
+        broken,
+        [154_636, 326_256, 2_954_636, 3_126_256, 5_754_636, 5_926_256]
+    );
     assert_eq!(
         recovered,
         broken.iter().map(|time| time + 100_000).collect::<Vec<_>>()

@@ -111,11 +111,10 @@ Use explicit dummy DEF assumptions. `600 + 6 × target_level` is an optional com
 ```text
 R = original_resistance − applicable_ignore − applicable_shred
 F_res = max(0, 1 − R)                    when R >= 0
-F_res = 1 − R/(1 − R)                    when R < 0: standard_rational
-F_res = 1 − R/1.10                       when R < 0: linear_scaled
+F_res = 1 − R/(1 − R)                    when R < 0
 ```
 
-The negative branch is **unresolved**: `standard_rational` is the current gameplay candidate; pinned Drive Calculator evidence uses `linear_scaled`. At `R=−0.20` they give `7/6` and `13/11`. Keep the selected model explicit. RES-ignore20% subtracts 0.20 points, not 20% of existing RES. Obtain original/weakness RES from the target profile; do not assume all enemies have 20%.
+The simulator uses the rational factor above and gives `7/6` at `R=−0.20`. The pinned [Drive Calculator reference](../../DRIVE_CALCULATOR_RESEARCH.md) uses `1 − R/1.10` and gives `13/11` at the same resistance. The native negative-resistance formula remains unverified. A 20% RES-ignore subtracts 0.20 points. Read the original or weakness RES from the declared target profile.
 
 ## 4. Esper Cycle effects
 
@@ -151,7 +150,7 @@ shield_raw = [sum(stat_i × shield_coefficient_i) + shield_flat] × (1 + shield_
 
 Break Damage, gauge depletion, BI and Break Efficiency differ. Baseline break has no ordinary damage bonus or crit factor; a broken target has no automatic vulnerability. `original_break_cap` is not remaining gauge. Base break and resistance-channel/aggregation policies require the scenario/owner profile; the generic four-actor harness does not prove native dead-actor eligibility. Existing reference arithmetic: two Lv1 contributions with base91, cap45, DEF654, RES0.20/0.16 sum to about 1076.66 before rounding.
 
-Healing uses the healer's outgoing and the recipient's incoming bonuses. A healer's received-healing stat cannot affect another recipient. Settlement requires valid current/max HP and does not implicitly revive. Shield stacking/absorption belong to lifecycle/settlement. Live healing remains the tested `combat.live_healing_modifiers_v1` hypothesis where supported.
+Healing uses the healer's outgoing and the recipient's incoming bonuses. A healer's received-healing stat cannot affect another recipient. Settlement requires valid current/max HP and does not implicitly revive. Shield stacking/absorption belong to lifecycle/settlement.
 
 The formula harness requires explicit `healing_target: {current_hp, max_hp}` with positive living HP within capacity. Healing packets settle in order against continuing HP through shared `VitalState`/`Pool`; omitted state cannot use demonstration vitals.
 

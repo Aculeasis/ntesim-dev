@@ -62,8 +62,7 @@ pub(crate) fn project(
                 "key": description["Key"],
                 "localized": description["LocalizedString"],
             },
-            "arc_scope": "buff_rishi_CD2 binds eclipse_duration_us (40s field), buff_rishi_energy binds the defeat charge basis, buff_rishi_stack binds max_defeats and buff_rishi_CD binds arc_cooldown_us (300s). Explicit wearer Arc admission creates the field. A second press dismisses it during the field after the 2s press gate, with a separate 3s press cooldown. Each wearer-credited defeat inside the field window grants defeat_energy through the live grant path up to max_defeats per field.",
-            "scope": crate::weapons::rishi::HYPOTHESIS_ID.description()
+            "arc_scope": "buff_rishi_CD2 binds eclipse_duration_us (40s field), buff_rishi_energy binds the defeat charge basis, buff_rishi_stack binds max_defeats and buff_rishi_CD binds arc_cooldown_us (300s). Explicit wearer Arc admission creates the field. A second press dismisses it during the field after the 2s press gate, with a separate 3s press cooldown. Each wearer-credited defeat inside the field window grants defeat_energy through the live grant path up to max_defeats per field."
         }),
     )
 }

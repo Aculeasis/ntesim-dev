@@ -1,5 +1,4 @@
 use crate::simulation::ExactFraction;
-use crate::{HypothesisDescription, HypothesisId};
 
 /// Supported additive content sources saturate at the documented 100% bound.
 /// Individual exact-formula requests still validate their own input range.
@@ -31,7 +30,6 @@ pub struct HitModifiers {
     pub(crate) crit_rate_bonus: ExactFraction,
     pub(crate) defense_ignore: ExactFraction,
     pub(crate) resistance_reduction: ExactFraction,
-    pub(crate) assumptions: super::HitAssumptions<'static>,
 }
 
 impl HitModifiers {
@@ -50,18 +48,7 @@ impl HitModifiers {
             crit_rate_bonus: zero,
             defense_ignore: zero,
             resistance_reduction: zero,
-            assumptions: Default::default(),
         })
-    }
-    pub(crate) fn record_hypothesis(
-        &mut self,
-        request: Option<&crate::simulation::GameScenarioRequest>,
-        id: HypothesisId,
-    ) -> Result<(), String> {
-        if let Some(req) = request {
-            super::validate_hypothesis(req, id.as_str(), id.description())?;
-        }
-        self.assumptions.insert_known(id)
     }
     pub(crate) fn add_damage(mut self, value: ExactFraction) -> Result<Self, String> {
         self.damage_bonus = self.damage_bonus.add(value)?;
@@ -140,13 +127,11 @@ pub(crate) struct NovaEndEffect {
     pub(crate) pending_damage: ExactFraction,
     pub(crate) damage_effect_id: &'static str,
     pub(crate) ability_id: &'static str,
-    pub(crate) hypothesis: HypothesisId,
     pub(crate) reapply: bool,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct DirectPacketEnergyPolicy {
-    pub(crate) hypothesis_id: HypothesisId,
     pub(crate) event_kind: &'static str,
     pub(crate) trigger: PacketEnergyTrigger,
 }
@@ -164,14 +149,7 @@ pub(crate) struct HexedModifiers {
 
 pub(crate) struct PacketCycleGrant {
     pub raw: ExactFraction,
-    pub hypothesis: HypothesisId,
 }
-
-pub(crate) const HEALING_MODIFIERS_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::CombatLiveHealingModifiersV1;
-#[allow(dead_code)]
-pub(crate) const HEALING_MODIFIERS_HYPOTHESIS: HypothesisDescription =
-    HypothesisDescription(HEALING_MODIFIERS_HYPOTHESIS_ID);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct HealingSettlement {

@@ -28,7 +28,6 @@ pub(crate) fn observe_support(
     state: &mut GameSimulatorState,
     actor: usize,
     metadata: &crate::simulation::metadata::ActionMetadata,
-    assumptions: &mut BTreeMap<String, String>,
     trace: &mut Vec<GameEventReceipt>,
 ) -> Result<(), String> {
     if state.actors[actor].hp == 0
@@ -45,7 +44,6 @@ pub(crate) fn observe_support(
             && unlocked(config, 4)?
             && (owner == actor || config.awakening.has_effect(1))
         {
-            crate::runtime_api::record_hypothesis_id(request, assumptions, super::clock::MODEL)?;
             grant_key(state, owner, trace, "support")?;
         }
     }
@@ -349,9 +347,6 @@ pub(crate) fn on_vitals(
     owner: usize,
     changes: &[crate::simulation::vitals::HpChange],
 ) -> Result<(), String> {
-    if !super::clock::accepted(ctx.request) {
-        return Ok(());
-    }
     if ctx.state.actors[owner].hp == 0 {
         clear_field(ctx, owner)?;
         let state = ctx.state.actors[owner].character.edgar_mut()?;
@@ -419,11 +414,7 @@ pub(super) fn burst_refund(ctx: &mut CastContext<'_>) -> Result<(), String> {
 pub(crate) fn charge(
     request: &GameScenarioRequest,
     state: &mut GameSimulatorState,
-    assumptions: &mut BTreeMap<String, String>,
 ) -> Result<Option<u64>, String> {
-    if !super::clock::accepted(request) {
-        return Ok(None);
-    }
     let recipient = state.active_actor_index;
     let now = state.mode_clock.relative_us();
     let mut source = None;
@@ -453,7 +444,6 @@ pub(crate) fn charge(
     let until = now
         .checked_add(30_000_000)
         .ok_or("Edgar Charge guard overflow")?;
-    crate::runtime_api::record_hypothesis_id(request, assumptions, super::clock::MODEL)?;
     state.actors[owner]
         .character
         .edgar_mut()?
@@ -473,11 +463,6 @@ pub(crate) fn transition(
     {
         return Err("Edgar combat transition requires a living actor and alternating state".into());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        super::clock::MODEL,
-    )?;
     ctx.state.actors[owner].character.edgar_mut()?.out_of_combat = leaving;
     if leaving {
         clear_field(ctx, owner)?;

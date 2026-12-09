@@ -80,10 +80,7 @@ retain independent first damage, paid Verdicts and captured-form expiry.
 
 The same integration boundary compiles and executes every supported weapon at
 all five refinements and all twelve sets at two/four pieces. It checks canonical
-IDs, refinement retention and disclosed model quality through source. Charge
-efficiency uses the canonical shared hypothesis description, preserving its
-bounded assessment instead of treating a stale duplicate description as a custom
-model. Existing Rust equipment tests own
+IDs, refinement retention and charge-efficiency projection through source. Existing Rust equipment tests own
 independent trigger/expiry, recipient, static-bonus and five-rank numbers; the
 access grid does not claim every proc is triggered by its first ordinary hit.
 Representative continuing source gear recipes remain in `examples/`, including

@@ -25,7 +25,7 @@ fn native_request(source: &str) -> GameScenarioRequest {
         config,
         Default::default(),
         &ExecutionLimits::default(),
-        &script.options[0].loc,
+        &script,
     )
     .unwrap()
     .run(42)
@@ -157,9 +157,6 @@ fn officer_whisker_stops_at_equal_time_wearer_defeat_without_a_second_cycle_rese
         .retain(|command| command.timestamp_us() <= 1_000_000);
     req.input_time_contexts.clear();
     req.relative_duration_us = 10_000_000;
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 3_887_510,

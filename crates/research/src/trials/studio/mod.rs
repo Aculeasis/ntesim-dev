@@ -13,6 +13,7 @@ use statistics::{Statistics, summarize};
 
 pub struct Collector {
     request: GameScenarioRequest,
+    combat_setup_sha256: String,
     requested: u64,
     rows: Vec<Observation>,
     seen: HashSet<u64>,
@@ -28,6 +29,7 @@ impl Collector {
             return Err("trials and duration must be positive".into());
         }
         Ok(Self {
+            combat_setup_sha256: request.aggregation_setup_sha256()?,
             request,
             requested,
             rows: Vec::new(),
@@ -58,14 +60,9 @@ impl Collector {
             || !self.accepts_seed(report.seed)
             || report.engine_version != ENGINE_VERSION
             || report.engine_source_sha256 != ENGINE_SOURCE_SHA256
-            || report
-                .declared_model_assumption_ids
-                .iter()
-                .ne(self.request.model_assumptions.keys())
+            || report.combat_setup_sha256 != self.combat_setup_sha256
         {
-            return Err(
-                "Report identity differs from the declared scenario/engine/assumptions".into(),
-            );
+            return Err("Report identity differs from the declared combat setup or engine".into());
         }
         let is_sample = report.seed == self.request.seed;
         let row = observe::observe(&self.request, report, is_sample)?;

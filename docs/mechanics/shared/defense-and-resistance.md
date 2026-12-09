@@ -3,7 +3,7 @@
 
 Responsibility: unresolved native reduction/cap/profile behavior, beyond the explicit damage model.
 
-- Which negative-resistance branch applies at the Global cutoff? The known card retains selectable research models; [pinned calculator audit](../../DRIVE_CALCULATOR_RESEARCH.md) and [formula audit](../../../reviews/combat-formula-audit/review.md) disagree. A neutral/positive-RES match cannot distinguish them.
+- Which negative-resistance formula applies at the Global cutoff? The simulator uses the rational factor. The [pinned calculator audit](../../DRIVE_CALCULATOR_RESEARCH.md) documents a linear alternative. Both agree at neutral and positive resistance.
 - How do multiple DEF-ignore/shred sources stack and cap natively? Current model aggregation is tested; native multi-source semantics are not independently established.
 - How are boosted/flat and negative DEF handled by the gameplay adapter? Supported unbuffed target DEF does not implement an arbitrary layered profile.
 - Which DEF/RES stats apply to a chosen target? Under [ADR 0009](../../decisions/0009-anonymous-targets-and-typed-content.md), target catalogs, monster profiles, pack lookups and Abyss logic manager overrides are retired. Targets are [anonymous stationary dummies](dummy-targets.md) whose base DEF and RES are explicitly authored in the shared simulation script rather than derived from native mob tables or community presets.

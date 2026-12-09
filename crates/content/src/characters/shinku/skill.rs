@@ -2,24 +2,11 @@ use super::events::Event;
 use super::parameters::PARAMETERS;
 use super::passive;
 use super::timing::{Action, Montage};
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 use ntesim_core::execution::CausalPriority;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::ShinkuNormalChainV1;
-pub(crate) const SKILL_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::ShinkuSkillPacketsV1;
-pub(crate) const BURST_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::ShinkuBurstPacketsV1;
-pub(crate) const DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ShinkuDirectUltimateFollowupsV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ShinkuAoeAllInRangeDummyV1;
-pub(crate) const PRE_DAWN_REFRESH_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ShinkuPreDawnRefreshV1;
-pub(crate) const DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ShinkuDefiantSpiritAndRageV1;
 
 pub(crate) fn is_burst_followup(effect_id: &str) -> bool {
     matches!(
@@ -34,7 +21,6 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .map(|packet| packet.damage_effect_id.as_str())
         == super::primary_packet("GA_Shinku_Melee")
     {
-        ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
         let montage = Montage::normal(ctx.actor.character.shinku()?, ctx.time_us);
         let Montage::Normal {
             stage,
@@ -44,9 +30,6 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             unreachable!();
         };
-        if in_rage {
-            ctx.record_hypothesis(DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID)?;
-        }
         {
             let state = ctx.actor.character.shinku_mut()?;
             state.normal_stage = (stage + 1) % 5;
@@ -175,11 +158,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .map(|packet| packet.damage_effect_id.as_str());
         let rage = packet_id == Some("GE_Player_Shinku_Skill1_Rage_Damage");
         if rage {
-            ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
-            ctx.record_hypothesis(DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID)?;
-            if ctx.request.targets.len() > 1 {
-                ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-            }
             ctx.schedule_native_child_packet(
                 "GE_Player_Shinku_Skill2_Rage_Damage",
                 ctx.target_index,
@@ -212,7 +190,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
 
             if ctx.config.awakening.has_effect(5) {
-                ctx.record_hypothesis(passive::MODEL)?;
                 crate::runtime_api::increment_sequence(ctx.sequence)?;
                 ctx.queue.push(ScheduledGameEvent {
                     time_us: ctx.hit_time_us,
@@ -225,10 +202,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 });
             }
         } else if packet_id == Some("GE_Player_Shinku_Skill1_1_Damage") {
-            ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
-            if ctx.request.targets.len() > 1 {
-                ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-            }
             for packet in [
                 "GE_Player_Shinku_Skill1_2_Damage",
                 "GE_Player_Shinku_Skill1_3_Damage",
@@ -263,8 +236,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .packet_metadata
             .map(|packet| packet.damage_effect_id.as_str());
         if packet_id == Some("GE_Player_Shinku_UltraSkillPre_Rage_Damage") {
-            ctx.record_hypothesis(DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID)?;
-
             let is_judgment_dash = ctx
                 .actor
                 .character
@@ -276,9 +247,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 })
                 .unwrap_or(false);
             if is_judgment_dash {
-                if ctx.request.targets.len() > 1 {
-                    ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                }
                 for _ in 0..3 {
                     ctx.schedule_native_child_packet(
                         "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
@@ -311,7 +279,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 shinku.crimson_judgment_combo = true;
             }
         } else if packet_id == Some("GE_Player_Shinku_UltraSkill_Rage_Damage") {
-            ctx.record_hypothesis(DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID)?;
             let is_verdict = ctx
                 .actor
                 .character
@@ -323,10 +290,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 })
                 .unwrap_or(false);
             if is_verdict {
-                ctx.record_hypothesis(DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID)?;
-                if ctx.request.targets.len() > 1 {
-                    ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                }
                 for _ in 0..9 {
                     ctx.schedule_native_child_packet(
                         "GE_Player_Shinku_UltraSkill_Rage_Damage",
@@ -375,11 +338,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     "Shinku Burst train requires the modeled first packet as its admitted primary"
                         .into(),
                 );
-            }
-            ctx.record_hypothesis(BURST_PACKETS_HYPOTHESIS_ID)?;
-            ctx.record_hypothesis(DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID)?;
-            if ctx.request.targets.len() > 1 {
-                ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
             }
             ctx.schedule_native_child_packet(
                 "GE_Player_Shinku_UltraSkill2_Damage",
@@ -457,7 +415,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             shinku.crimson_judgment_combo = false;
             ctx.actor.ability_cooldowns.remove("GA_Shinku_Skill");
             if ctx.config.awakening.has_effect(5) {
-                ctx.record_hypothesis(passive::MODEL)?;
                 passive::apply_a5_def_buff(
                     ctx.buffs,
                     ctx.actor_index,
@@ -604,11 +561,6 @@ fn grant_gauges_on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        ctx.execution_assumptions,
-        DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID,
-    )?;
     if in_rage {
         let state = ctx.actor.character.shinku_mut()?;
         let pool = state
@@ -664,11 +616,6 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     if ctx.config.awakening.has_effect(2) && ctx.ability_id == "GA_Shinku_UltraSkill" {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            ctx.execution_assumptions,
-            PRE_DAWN_REFRESH_HYPOTHESIS_ID,
-        )?;
         let reductions = std::collections::BTreeMap::from([(
             "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS".into(),
             PARAMETERS.a2_cosmos_resistance_reduction,

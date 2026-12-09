@@ -1,6 +1,6 @@
 //! Per-trial source execution over the existing combat scheduler and admission.
 
-use super::{PreparedGameScenario, execution::PreparedExecution};
+use super::execution::PreparedExecution;
 use crate::dsl::{
     SetDestination, SourceLocation,
     compiler::{CompileLimits, scenario_request},
@@ -15,7 +15,6 @@ use crate::simulation::{
     GameActionCommand, GameScenarioRequest, SourceOccurrence, SourceOccurrenceKind,
     SourceRunResponse, SourceScenarioReport,
 };
-use std::collections::BTreeMap;
 
 mod actions;
 mod diagnostics;
@@ -111,7 +110,6 @@ pub(crate) struct ResolvedActionDescriptor {
     pub(crate) replay_command: GameActionCommand,
     pub(crate) packet: Option<crate::simulation::metadata::SharedPacketMetadata>,
     pub(crate) talent_receipts: Vec<serde_json::Value>,
-    pub(crate) model_assumptions: std::collections::BTreeMap<String, String>,
 }
 
 impl PreparedSourceScenario {
@@ -122,8 +120,7 @@ impl PreparedSourceScenario {
     ) -> Result<Self, Vec<Diagnostic>> {
         let (script, config) =
             crate::dsl::inspection::prepare_with_event_limit(source, limits.max_events)?;
-        let loc = &script.options[0].loc;
-        Self::from_configuration(source, config, source_limits, limits, loc)
+        Self::from_configuration(source, config, source_limits, limits, &script)
             .map_err(|diagnostic| vec![diagnostic])
     }
 
@@ -132,10 +129,11 @@ impl PreparedSourceScenario {
         config: CompiledConfiguration,
         source_limits: CompileLimits,
         limits: &ExecutionLimits,
-        loc: &SourceLocation,
+        script: &crate::dsl::Script,
     ) -> Result<Self, Diagnostic> {
         #[cfg(feature = "performance-diagnostics")]
         let _span = crate::performance::Span::new("source.from_configuration");
+        let loc = &script.options[0].loc;
         if source_limits.max_steps == 0
             || source_limits.max_steps > 1_000_000
             || source_limits.max_actions == 0
@@ -156,7 +154,7 @@ impl PreparedSourceScenario {
         request.action_admission_order =
             crate::simulation::GameActionAdmissionOrder::AfterSettledEvents;
         request.action_timing = crate::simulation::GameActionTiming::Source;
-        let required_actions = actions::declare_assumptions(&config, &mut request)?;
+        let required_actions = actions::validate_actions(&config)?;
         {
             #[cfg(feature = "performance-diagnostics")]
             let _span = crate::performance::Span::new("source.talent_projection");
@@ -253,6 +251,11 @@ impl PreparedSourceScenario {
             .iter()
             .map(crate::simulation::hit::PreparedDamageBonuses::new)
             .collect();
+        let program_sha256 = crate::dsl::editing::report_source_sha256(source, script)
+            .map_err(|message| failure(message, loc))?;
+        request
+            .bind_source(program_sha256, None)
+            .map_err(|message| failure(message, loc))?;
         Ok(Self {
             source: source.into(),
             options_location: loc.clone(),
@@ -280,7 +283,7 @@ impl PreparedSourceScenario {
             actor,
             command,
             // A name denotes one immutable descriptor within this owner and
-            // prepared program, including its complete model assumptions.
+            // prepared program, including its authored scenario inputs.
             descriptor: self.descriptor_ids[actor][name],
             approach: params.approach,
             plunge: params.plunge,
@@ -332,17 +335,13 @@ impl PreparedSourceScenario {
     fn compute_action_resolution_static(
         request: &GameScenarioRequest,
         limits: &ExecutionLimits,
-        descriptor: &crate::build::PublicAction,
+        _descriptor: &crate::build::PublicAction,
         command: &GameActionCommand,
         params: &actions::Parameters,
     ) -> Result<ResolvedActionDescriptor, String> {
         #[cfg(feature = "performance-diagnostics")]
         let _span = crate::performance::Span::new("source.compute_descriptor");
         let mut selected = request.clone();
-        crate::dsl::configuration::merge_assumptions(
-            &mut selected.model_assumptions,
-            &descriptor.model_assumptions,
-        )?;
         if params.approach {
             selected.approach_inputs.insert(0);
         }
@@ -376,18 +375,12 @@ impl PreparedSourceScenario {
                 .parry_events
                 .push(crate::simulation::GameActorParryEvent::AfterAction { command_index: 0 });
         }
-        let prepared = PreparedGameScenario::new(&selected, limits)?;
+        let (prepared, talent_receipts, packets) = super::prepare_actions(&selected, limits)?;
         Ok(ResolvedActionDescriptor {
-            projected_command: prepared.request.actions[0].clone(),
+            projected_command: prepared.actions[0].clone(),
             replay_command: selected.actions[0].clone(),
-            packet: prepared.packets[0].clone(),
-            talent_receipts: prepared.talent_receipts,
-            model_assumptions: prepared
-                .request
-                .model_assumptions
-                .into_iter()
-                .filter(|(id, description)| request.model_assumptions.get(id) != Some(description))
-                .collect(),
+            packet: packets[0].clone(),
+            talent_receipts,
         })
     }
 
@@ -500,11 +493,9 @@ impl PreparedSourceScenario {
 
     /// Summarize a successful trial and rerun failed seeds for inspection.
     pub fn run_batch(&self, seed: u64) -> Result<super::SourceTrialOutcome, String> {
-        let (trial, assumptions, _) = self.execute_trial(seed, None, false, |_| Ok(false))?;
+        let (trial, _) = self.execute_trial(seed, None, false, |_| Ok(false))?;
         if trial.diagnostic.is_none()
-            && let Some(summary) = trial
-                .execution
-                .into_batch(&trial.request, seed, assumptions)?
+            && let Some(summary) = trial.execution.into_batch(&trial.request, seed)?
         {
             return Ok(super::SourceTrialOutcome::Completed(summary));
         }
@@ -521,13 +512,22 @@ impl PreparedSourceScenario {
         resume: Option<&SourceCheckpoint>,
         cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<SourceControlReport, String> {
-        let (mut trial, lifecycle, checkpoint) = self.execute_trial(seed, resume, true, cancel)?;
+        let (mut trial, checkpoint) = self.execute_trial(seed, resume, true, cancel)?;
         let failure_context = trial.failure_context();
-        let mut report = trial
-            .execution
-            .into_report(&trial.request, seed, lifecycle)?;
+        let program_sha256 = self
+            .request
+            .source_program_sha256()
+            .expect("prepared source binding");
+        let mut report = trial.execution.into_report_with_identity(
+            &trial.request,
+            seed,
+            program_sha256.into(),
+        )?;
         report.talent_projection_receipts = trial.talents;
         trial.request.actions = trial.replay_actions;
+        trial
+            .request
+            .bind_source(program_sha256.into(), Some(seed))?;
         Ok(SourceControlReport {
             execution: SourceScenarioReport {
                 source: self.source.clone(),
@@ -549,14 +549,7 @@ impl PreparedSourceScenario {
         resume: Option<&SourceCheckpoint>,
         record_timeline: bool,
         mut cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
-    ) -> Result<
-        (
-            Trial<'_>,
-            BTreeMap<String, String>,
-            Option<SourceCheckpoint>,
-        ),
-        String,
-    > {
+    ) -> Result<(Trial<'_>, Option<SourceCheckpoint>), String> {
         if let Some(checkpoint) = resume {
             checkpoint.validate(self, seed)?;
         }
@@ -583,7 +576,7 @@ impl PreparedSourceScenario {
                 .map(|(_, loc)| loc.clone())
                 .collect()
         };
-        let (mut execution, lifecycle) =
+        let mut execution =
             PreparedExecution::new_with_timeline_option(&request, seed, &[], &[], record_timeline)?;
         execution.state.damage_bonuses = Some(self.damage_bonuses.clone());
         execution.live_source = true;
@@ -648,7 +641,7 @@ impl PreparedSourceScenario {
         if trial.execution.limit_reached.is_some() {
             trial.retain_source_halt();
         }
-        Ok((trial, lifecycle, checkpoint))
+        Ok((trial, checkpoint))
     }
 }
 

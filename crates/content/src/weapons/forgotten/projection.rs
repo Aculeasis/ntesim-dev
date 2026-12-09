@@ -38,8 +38,7 @@ pub(crate) fn project(
         proc,
         native,
         json!({
-            "runtime_execution_validated": true,
-            "scope": crate::weapons::forgotten::HYPOTHESIS_ID.description()
+            "runtime_execution_validated": true
         }),
     )
 }

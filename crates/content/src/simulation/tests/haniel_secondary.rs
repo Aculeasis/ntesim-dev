@@ -1,11 +1,9 @@
 use super::*;
-use crate::characters::haniel::secondary::{MODEL, PLUNGE, QTE, RIPOSTE};
+use crate::characters::haniel::secondary::{PLUNGE, QTE, RIPOSTE};
 use crate::simulation::GameTargetBreakProfileConfig;
 use serde_json::{Value, json};
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::haniel_clock::request();
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
     for target_index in 1..targets {
         let mut t = req.targets[0].clone();
         t.target_index = target_index;

@@ -1,5 +1,4 @@
 //! Preserved partial cast behavior; no additional game applicability is inferred.
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
 use crate::simulation::{
@@ -7,13 +6,6 @@ use crate::simulation::{
     events::{GameEventData, ScheduledGameEvent},
 };
 use ntesim_core::execution::CausalPriority;
-
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::SakiriSkillBurstPacketsV1;
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::SakiriNormalChainV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::SakiriAoeAllInRangeDummyV1;
-pub(crate) const DIRECT_PACKET_INPUTS_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::SakiriDirectPlungePacketV1;
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
@@ -31,7 +23,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .map(|packet| packet.damage_effect_id.as_str());
         if packet_id == Some("GE_Player_Sagiri_AirAttack1_Damage") {
             ctx.actor.character.sakiri_mut()?.follow_up = None;
-            ctx.record_hypothesis(DIRECT_PACKET_INPUTS_HYPOTHESIS_ID)?;
             ctx.scope_primary_aoe("GE_Player_Sagiri_AirAttack1_Damage")?;
             return Ok(());
         } else {
@@ -41,7 +32,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                         .into(),
                 );
             }
-            ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
             let state = ctx.actor.character.sakiri_mut()?;
             let wraps_finisher = super::timing::wraps_finisher(state, ctx.time_us);
             let stage = super::timing::normal_stage(state, ctx.time_us);
@@ -149,11 +139,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
         super::control::preflight(ctx)?;
-        if ctx.request.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         for child in children {
             ctx.schedule_native_child_packet(child, ctx.target_index, ctx.hit_time_us)?;
         }
@@ -176,7 +162,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
     if ability_id == "GA_Sagiri_UltraSkill" {
         super::timing::burst(ctx)?;
-        ctx.record_hypothesis(super::BURST_ATK_MODEL)?;
         // Separate native ordinary and A4 carriers both use GetAtkBase.
         for a4 in [false, true] {
             if a4 && !actor_config.awakening.has_effect(4) {

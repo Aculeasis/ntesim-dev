@@ -44,8 +44,6 @@ pub(super) fn validate_and_resolve(
     if let Some(profile) = &request.combat_stamina {
         profile.validate()?;
     }
-    validate_model_assumptions(request)?;
-    validate_incoming_damage_assumption(request)?;
     validate_stochastic_crit(request)?;
     validate_scenario_dimensions(request, limits)?;
     validate_incoming_damage_events(request)?;
@@ -105,28 +103,10 @@ fn validate_request_options(request: &GameScenarioRequest) -> Result<(), String>
     Ok(())
 }
 
-fn validate_incoming_damage_assumption(request: &GameScenarioRequest) -> Result<(), String> {
-    if !request.incoming_damage_events.is_empty()
-        && request
-            .model_assumptions
-            .get(super::events::INCOMING_DAMAGE_HYPOTHESIS_ID.as_str())
-            .map(String::as_str)
-            != Some(super::events::INCOMING_DAMAGE_HYPOTHESIS_ID.description())
-    {
-        return Err(format!(
-            "incoming_damage_events require accepted model assumption {}",
-            super::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-        ));
-    }
-    Ok(())
-}
-
 fn validate_stochastic_crit(request: &GameScenarioRequest) -> Result<(), String> {
     if let Some(policy) = &request.stochastic_crit {
-        if policy.hypothesis.trim().is_empty() || policy.eligible_effects.is_empty() {
-            return Err(
-                "stochastic_crit requires a hypothesis and explicit effect eligibility".into(),
-            );
+        if policy.eligible_effects.is_empty() {
+            return Err("stochastic_crit requires explicit effect eligibility".into());
         }
         if policy
             .eligible_effects
@@ -455,8 +435,8 @@ fn validate_player_input_action(
         return Err("critical_success is only valid for dash inputs".into());
     }
     if critical_success
-        && crate::registry::critical_dodge_model(request, actor).is_some()
         && request.combat_stamina.is_none()
+        && crate::registry::requires_stamina_for_critical_dodge(actor)
     {
         return Err("owner Critical Dodge requires an explicit combat stamina profile".into());
     }
@@ -499,8 +479,19 @@ fn validate_invoke_ability_action(
         ability_id,
         damage_effect_id,
         request.action_metadata.get(&index),
-        &request.model_assumptions,
     )?;
+    if metadata.is_authored_research_packet()
+        && (request.uses_source_timing()
+            || request.hold_inputs.contains_key(&index)
+            || request.plunge_inputs.contains_key(&index)
+            || request.branch_inputs.contains_key(&index)
+            || request.approach_inputs.contains(&index)
+            || request.linko_sync_inputs.contains_key(&index))
+    {
+        return Err(format!(
+            "action {index} declares a research packet with native action controls"
+        ));
+    }
     crate::gear::validate_action_deadlines(
         &actor.gear_procs,
         &metadata.action,
@@ -564,12 +555,6 @@ fn validate_actors(request: &GameScenarioRequest, limits: &ExecutionLimits) -> R
             &a.initial_resources,
         )
         .map_err(|error| format!("actor {i}: {error}"))?;
-        for (id, description) in crate::registry::initial_resource_assumptions(&a.initial_resources)
-        {
-            if request.model_assumptions.get(&id) != Some(&description) {
-                return Err(format!("actor {i} initial resources require model {id}"));
-            }
-        }
         if a.initial_cycle > crate::simulation::reactions::CYCLE_CAPACITY {
             return Err(format!(
                 "actor {i} initial_cycle exceeds the nominal {} Cycle capacity",
@@ -655,40 +640,6 @@ pub(crate) fn validate_target_break_profile(
             return Err(format!(
                 "target {target_index} break_profile discord_fraction must be in (0, 1]"
             ));
-        }
-    }
-    Ok(())
-}
-
-pub fn validate_model_assumptions(request: &GameScenarioRequest) -> Result<(), String> {
-    validate_model_assumption_entries(request)
-}
-
-fn validate_model_assumption_entries(request: &GameScenarioRequest) -> Result<(), String> {
-    // Canonical declarations are bounded by the finite engine registry. A
-    // four-member party can legitimately project more than 32 owner models.
-    if request.model_assumptions.len() > 32
-        && request
-            .model_assumptions
-            .iter()
-            .filter(|(id, description)| {
-                ntesim_contracts::get_hypothesis_description(id) != Some(description.as_str())
-            })
-            .count()
-            > 32
-    {
-        return Err("custom model_assumptions exceeds 32 entries".into());
-    }
-    for (id, description) in &request.model_assumptions {
-        if id.is_empty()
-            || id.len() > 128
-            || !id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"_:-./".contains(&b))
-            || description.trim().is_empty()
-            || description.len() > 4096
-        {
-            return Err("model_assumptions requires a bounded ASCII identity and nonempty description of at most 4096 UTF-8 bytes".into());
         }
     }
     Ok(())

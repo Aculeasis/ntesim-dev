@@ -1,5 +1,4 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 
 #[derive(Clone, Debug, Default)]
@@ -23,22 +22,12 @@ pub(crate) struct State {
     pub(crate) remora_bonuses: std::collections::BTreeMap<usize, crate::simulation::ExactFraction>,
 }
 
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::ChaosNormalChainV1;
-
-pub(crate) const SKILL_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::ChaosSkillBitesV1;
-
-pub(crate) const BURST_PACKETS_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ChaosSuppressionPacketsV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::ChaosAoeAllInRangeDummyV1;
-
 fn handle_melee(ctx: &mut CastContext<'_>, ability_id: &str) -> Result<(), String> {
     if ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str())
         == super::primary_packet(ability_id)
     {
-        ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
         let state = ctx.actor.character.chaos_mut()?;
         state.normal_stage = crate::characters::normal::after_gap(
             state.normal_stage,
@@ -122,7 +111,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if super::verdict::on_cast(ctx)? {
         return Ok(());
     }
-    if super::resources::accepted(ctx.request) && super::grouped::on_cast(ctx)? {
+    if super::grouped::on_cast(ctx)? {
         awakening_buff(ctx)?;
         super::form::on_cast(ctx)?;
         super::warrant::on_cast(ctx)?;
@@ -148,7 +137,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
         ctx.schedule_native_child_packet(
             "GE_Player_Chaos_Skill2_Damage",
             ctx.target_index,
@@ -166,7 +154,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 "Chaos Retribution requires the modeled first Suppression packet as its admitted primary packet".into(),
             );
         }
-        ctx.record_hypothesis(BURST_PACKETS_HYPOTHESIS_ID)?;
         for _ in 0..3 {
             ctx.schedule_native_child_packet(
                 "GE_Player_Chaos_UltraSkill1_Damage",
@@ -184,7 +171,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.request.targets.len() > 1
         && (ability_id == "GA_Chaos071_Skill" || ability_id == "GA_Chaos071_UltraSkill")
     {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
         for target_index in 0..ctx.request.targets.len() {
             if target_index == ctx.target_index {
                 continue;
@@ -227,28 +213,6 @@ fn awakening_buff(ctx: &mut CastContext<'_>) -> Result<(), String> {
         )?;
     }
 
-    Ok(())
-}
-
-pub(crate) fn before_hit(ctx: &mut crate::runtime_api::HitContext<'_>) -> Result<(), String> {
-    if super::clock::accepted(ctx.request) {
-        return Ok(());
-    }
-    if matches!(
-        ctx.ability_id,
-        "GA_Chaos071_Skill" | "GA_Chaos071_UltraSkill"
-    ) {
-        let reductions = if ctx.config.awakening.has_resonance_6() {
-            // Source: DT_ChaosEffectFigure.json Chaos_StarExtra2ResDown = 0.10.
-            std::collections::BTreeMap::from([(
-                "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA".into(),
-                PARAMETERS.resonance_resistance_reduction,
-            )])
-        } else {
-            Default::default()
-        };
-        ctx.refresh_status("chaos.warrant", PARAMETERS.warrant_duration_us, reductions)?;
-    }
     Ok(())
 }
 

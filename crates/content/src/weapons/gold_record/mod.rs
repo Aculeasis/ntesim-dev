@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -12,19 +11,8 @@ use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsGoldRecordV2;
-
 pub(crate) const BUFF_ID: &str = "gold_record.ultimate_crit_damage";
 pub(crate) const SOURCE: &str = "weapon:fork_GoldRecord";
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    for proc in &ctx.config.gear_procs {
-        if matches!(proc, GearProcConfig::GoldRecord { .. }) {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
-        }
-    }
-    Ok(())
-}
 
 pub(crate) fn hit_modifiers(
     ctx: &DamageContext<'_>,

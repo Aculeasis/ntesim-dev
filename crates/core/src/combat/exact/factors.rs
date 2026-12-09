@@ -32,7 +32,6 @@ pub fn defense_factor(
 pub fn try_resistance_factor(
     resistance: ExactFraction,
     reduction: ExactFraction,
-    model: crate::combat::NegativeResistanceModel,
 ) -> Result<ExactFraction, ExactArithmeticError> {
     let one = ExactFraction::try_new(1, 1)?;
     let lhs = resistance
@@ -52,20 +51,15 @@ pub fn try_resistance_factor(
         }
     } else {
         let magnitude = reduction.try_sub(resistance)?;
-        let denominator = match model {
-            crate::combat::NegativeResistanceModel::StandardRational => one.try_add(magnitude)?,
-            crate::combat::NegativeResistanceModel::LinearScaled => ExactFraction::try_new(11, 10)?,
-        };
-        one.try_add(magnitude.try_div(denominator)?)
+        one.try_add(magnitude.try_div(one.try_add(magnitude)?)?)
     }
 }
 
 pub fn resistance_factor(
     resistance: ExactFraction,
     reduction: ExactFraction,
-    model: crate::combat::NegativeResistanceModel,
 ) -> Result<ExactFraction, String> {
-    try_resistance_factor(resistance, reduction, model).map_err(Into::into)
+    try_resistance_factor(resistance, reduction).map_err(Into::into)
 }
 
 pub fn try_direct_damage(

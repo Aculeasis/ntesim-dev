@@ -15,9 +15,6 @@ fn request() -> GameScenarioRequest {
     req.targets[0].hp_max = 100_000_000;
     req.targets[0].defense = 1080;
     req.stochastic_crit = None;
-    let model = crate::characters::nanally::combat::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actions = [0, 20, 45]
         .map(|s| {
             make_action(

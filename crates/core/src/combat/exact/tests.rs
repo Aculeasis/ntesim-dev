@@ -14,7 +14,6 @@ fn damage_kind_zones_follow_independent_packet_arithmetic() {
         defense_ignore: q(0, 1),
         target_resistance: q(1, 4),
         resistance_reduction: q(0, 1),
-        negative_resistance_model: crate::combat::NegativeResistanceModel::StandardRational,
         final_multiplier: q(3, 2),
         special_multiplier: q(7, 5),
         crit_bonus: q(1, 2),
@@ -85,7 +84,6 @@ fn small_damage_with_large_exact_terms_survives_report_json() {
         defense_ignore: q(0, 1),
         target_resistance: q(0, 1),
         resistance_reduction: q(0, 1),
-        negative_resistance_model: crate::combat::NegativeResistanceModel::StandardRational,
         final_multiplier: q(1, 1),
         special_multiplier: q(1, 1),
         crit_bonus: q(0, 1),
@@ -137,33 +135,8 @@ fn level_and_negative_resistance_use_independent_rational_oracles() {
         defense_factor(80, q(606, 1), q(0, 1), q(0, 1)).unwrap(),
         q(180, 281)
     );
-    assert_eq!(
-        resistance_factor(
-            q(1, 5),
-            q(2, 5),
-            crate::combat::NegativeResistanceModel::StandardRational
-        )
-        .unwrap(),
-        q(7, 6)
-    );
-    assert_eq!(
-        resistance_factor(
-            q(1, 5),
-            q(2, 5),
-            crate::combat::NegativeResistanceModel::LinearScaled
-        )
-        .unwrap(),
-        q(13, 11)
-    );
-    assert_eq!(
-        resistance_factor(
-            q(3, 2),
-            q(0, 1),
-            crate::combat::NegativeResistanceModel::StandardRational
-        )
-        .unwrap(),
-        q(0, 1)
-    );
+    assert_eq!(resistance_factor(q(1, 5), q(2, 5)).unwrap(), q(7, 6));
+    assert_eq!(resistance_factor(q(3, 2), q(0, 1)).unwrap(), q(0, 1));
     assert!(defense_factor(1, q(1, 1), q(0, 1), q(2, 1)).is_err());
 }
 

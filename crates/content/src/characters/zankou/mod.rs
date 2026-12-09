@@ -16,12 +16,6 @@ pub(crate) mod skill;
 pub(crate) mod spread;
 pub(crate) mod state;
 pub(crate) mod vile_ash;
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [forms::MODEL, modifiers::MODEL, combat_passives::MODEL]
-        .into_iter()
-        .map(|id| (id.into(), id.description().into()))
-        .collect()
-}
 
 pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
     match ability {

@@ -5,9 +5,6 @@ use serde_json::json;
 
 fn request(time: u64, targets: usize) -> GameScenarioRequest {
     let mut req = super::chaos_clock::request(targets);
-    let model = crate::HypothesisId::ChaosForcedInterruptV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.interrupt_events = vec![GameActorInterruptEvent {
         timestamp_us: time,
         actor_index: 0,
@@ -83,9 +80,6 @@ fn chaos_interrupt_after_contact_retains_damage_crime_and_warrant_without_second
 fn chaos_interrupt_burst_cancels_unreached_entry_but_preserves_live_form_and_committed_cost() {
     for (time, hits, ticks) in [(2_718_887, 0, 0), (2_718_888, 0, 60), (3_180_295, 6, 60)] {
         let mut req = request(time, 3);
-        let model = crate::HypothesisId::ChaosPrimaryFormV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.actors[0].initial_energy = 100;
         req.actions = vec![make_action(
             0,
@@ -116,16 +110,9 @@ fn chaos_interrupt_burst_cancels_unreached_entry_but_preserves_live_form_and_com
 }
 
 #[test]
-fn chaos_interrupt_requires_explicit_model_and_is_idle_after_recovery() {
+fn chaos_interrupt_is_idle_after_recovery() {
     let mut req = request(1_054_994, 1);
     req.actions = vec![skill(0)];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert!(report["interrupt_receipts"][0]["interrupted_command_index"].is_null());
-    req.model_assumptions
-        .remove(crate::HypothesisId::ChaosForcedInterruptV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("forced_interrupt_v1")
-    );
 }

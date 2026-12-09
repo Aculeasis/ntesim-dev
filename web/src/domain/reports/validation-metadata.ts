@@ -3,7 +3,6 @@ import { INPUT_ACTION_ROLES } from '../contracts/action-role';
 import type {
   ActionMetadataReceipt,
   ActionPacketMetadataReceipt,
-  MetadataProvenance,
   NativeEvidence,
   PacketMetadataReceipt,
 } from '../contracts/report';
@@ -20,8 +19,6 @@ export function createMetadataValidator(
   request: ScenarioRequest,
   evidenceCatalog: NativeEvidence[],
   metadataCatalog: ActionPacketMetadataReceipt[],
-  resolvedAssumptions: ReadonlySet<string>,
-  recordResolvedProvenance: (provenance: MetadataProvenance) => void,
 ) {
   const validateActionMetadata = (
     actionMetadata: ActionMetadataReceipt,
@@ -33,9 +30,8 @@ export function createMetadataValidator(
       actionMetadata.source_evidence_id ?? null,
       evidenceCatalog,
       request.content_id,
-      resolvedAssumptions,
     );
-    recordResolvedProvenance(actionMetadata.provenance);
+
     if (
       actionMetadata.primary_slot !== undefined &&
       actionMetadata.primary_slot !== null &&
@@ -80,8 +76,8 @@ export function createMetadataValidator(
     if (identityEvidence) validateEvidence(identityEvidence, request.content_id);
     else if (
       actionMetadata.primary_slot &&
-      (actionMetadata.provenance.kind !== 'accepted_model_hypothesis' ||
-        actionMetadata.input_role_provenance?.kind !== 'accepted_model_hypothesis')
+      (actionMetadata.provenance.kind !== 'modeled' ||
+        actionMetadata.input_role_provenance?.kind !== 'modeled')
     )
       throw new Error('Owner primary slot has no native identity or accepted declaration.');
     if (
@@ -89,8 +85,8 @@ export function createMetadataValidator(
       (identityEvidence
         ? !isActionConfigTable(identityEvidence.table) ||
           !identityEvidence.pointer.includes('/CharacterAbilityList/')
-        : actionMetadata.provenance.kind !== 'accepted_model_hypothesis' ||
-          actionMetadata.input_role_provenance?.kind !== 'accepted_model_hypothesis')
+        : actionMetadata.provenance.kind !== 'modeled' ||
+          actionMetadata.input_role_provenance?.kind !== 'modeled')
     )
       throw new Error('Native primary slot has no character action identity binding.');
     if (actionMetadata.input_role_provenance) {
@@ -99,17 +95,14 @@ export function createMetadataValidator(
         actionMetadata.identity_evidence_id ?? null,
         evidenceCatalog,
         request.content_id,
-        resolvedAssumptions,
       );
-      recordResolvedProvenance(actionMetadata.input_role_provenance);
+
       if (actionMetadata.input_role === undefined || actionMetadata.input_role === null)
         throw new Error('Input role provenance has no resolved role.');
       if (
         !identityEvidence &&
-        (actionMetadata.provenance.kind !== 'accepted_model_hypothesis' ||
-          actionMetadata.input_role_provenance.kind !== 'accepted_model_hypothesis' ||
-          actionMetadata.provenance.hypothesis_id !==
-            actionMetadata.input_role_provenance.hypothesis_id)
+        (actionMetadata.provenance.kind !== 'modeled' ||
+          actionMetadata.input_role_provenance.kind !== 'modeled')
       )
         throw new Error('Research input role is not bound to its accepted action declaration.');
     } else if (actionMetadata.input_role !== undefined && actionMetadata.input_role !== null) {
@@ -129,9 +122,7 @@ export function createMetadataValidator(
         packet.source_evidence_id ?? null,
         evidenceCatalog,
         request.content_id,
-        resolvedAssumptions,
       );
-      recordResolvedProvenance(packet.fixed_crit_rate_provenance);
     } else if (packet.fixed_crit_rate_provenance) {
       throw new Error('Packet fixed-crit provenance has no resolved value.');
     }
@@ -153,14 +144,12 @@ export function createMetadataValidator(
         semanticEvidenceId ?? null,
         evidenceCatalog,
         request.content_id,
-        resolvedAssumptions,
       );
       if (
         packet.semantic_provenance.kind === 'native' &&
         evidenceCatalog[packet.semantic_provenance.evidence_id].row !== packet.damage_effect_id
       )
         throw new Error('Native packet semantic evidence names a different effect.');
-      recordResolvedProvenance(packet.semantic_provenance);
     } else if (packet.semantic_provenance) {
       throw new Error('Packet semantic provenance has no resolved tags.');
     }
@@ -189,23 +178,16 @@ export function createMetadataValidator(
       packet.source_evidence_id ?? null,
       evidenceCatalog,
       request.content_id,
-      resolvedAssumptions,
     );
-    recordResolvedProvenance(binding.provenance);
+
     if (binding.kind === 'owner_child') {
       const bindingProvenance = binding.provenance;
       const modeledChild =
         (binding.packet_ga_name ?? null) === null &&
-        action.provenance.kind === 'accepted_model_hypothesis' &&
-        packet.provenance.kind === 'accepted_model_hypothesis' &&
-        bindingProvenance.kind === 'accepted_model_hypothesis' &&
-        [action.provenance, packet.provenance].every(
-          (provenance) => provenance.hypothesis_id === bindingProvenance.hypothesis_id,
-        );
-      if (
-        (!binding.packet_ga_name && !modeledChild) ||
-        binding.provenance.kind !== 'accepted_model_hypothesis'
-      )
+        action.provenance.kind === 'modeled' &&
+        packet.provenance.kind === 'modeled' &&
+        bindingProvenance.kind === 'modeled';
+      if ((!binding.packet_ga_name && !modeledChild) || binding.provenance.kind !== 'modeled')
         throw new Error('Owner child action/packet binding is not an accepted exact relationship.');
     }
   };
@@ -228,9 +210,8 @@ export function createMetadataValidator(
       metadata.packet.source_evidence_id ?? null,
       evidenceCatalog,
       request.content_id,
-      resolvedAssumptions,
     );
-    recordResolvedProvenance(metadata.packet.provenance);
+
     validatePacketInterpretations(metadata.packet);
     validateBinding(metadata);
     return metadata;

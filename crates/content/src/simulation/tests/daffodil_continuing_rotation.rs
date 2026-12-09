@@ -1,7 +1,7 @@
-use super::daffodil_actions::{make_action, request};
+use super::daffodil_actions::request;
+use super::daffodil_clock::{burst, chain, skill};
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn add_receipt_damage(
@@ -27,31 +27,10 @@ fn add_receipt_damage(
         .unwrap()
 }
 
-fn normal_action(timestamp_us: u64) -> GameActionCommand {
-    let mut action = make_action(
-        timestamp_us,
-        0,
-        "GA_Daffodill_Melee",
-        "GE_Player_Daffodill_Melee1_Damage",
-        0,
-        0,
-    );
-    if let GameActionCommand::InvokeAbility {
-        recovery_us,
-        hit_delay_us,
-        ..
-    } = &mut action
-    {
-        *recovery_us = 800_000;
-        *hit_delay_us = 100;
-    }
-    action
-}
-
 #[test]
 fn daffodil_zero_start_skill_burst_and_normal_continuation() {
     let mut req = request();
-    req.relative_duration_us = 36_000_000;
+    req.relative_duration_us = 51_000_000;
     req.actors[0].talent_levels = Some([8, 8, 8]);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
     req.actors[0].static_stats.base_atk = 1000;
@@ -82,47 +61,13 @@ fn daffodil_zero_start_skill_burst_and_normal_continuation() {
     req.targets[0].hp_current = 10_000_000;
     req.targets[0].defense = 1080;
     req.targets[0].resistance = Ratio::zero();
-    req.actions = (0..30)
-        .map(|index| normal_action(index * 800_000))
-        .collect();
-    let mut skill = make_action(
-        24_000_000,
-        0,
-        "GA_Daffodill_Skill",
-        "GE_Player_Daffodill_Skill1_Damage",
-        0,
-        16_000_000,
-    );
-    if let GameActionCommand::InvokeAbility {
-        recovery_us,
-        hit_delay_us,
-        ..
-    } = &mut skill
-    {
-        *recovery_us = 1_200_000;
-        *hit_delay_us = 100;
+    req.actions.clear();
+    let mut time = 0;
+    for _ in 0..6 {
+        time = chain(&mut req, time);
     }
-    let mut burst = make_action(
-        26_000_000,
-        0,
-        "GA_Daffodill_UltraSkill",
-        "GE_Player_Daffodill_UltraSkill1_Damage",
-        120,
-        20_000_000,
-    );
-    if let GameActionCommand::InvokeAbility {
-        recovery_us,
-        hit_delay_us,
-        ..
-    } = &mut burst
-    {
-        *recovery_us = 2_000_000;
-        *hit_delay_us = 100;
-    }
-    req.actions.push(skill);
-    req.actions.push(burst);
-    req.actions
-        .extend((0..5).map(|index| normal_action(32_000_000 + index * 800_000)));
+    req.actions.extend([skill(time), burst(38_000_000)]);
+    chain(&mut req, 43_200_000);
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -130,7 +75,7 @@ fn daffodil_zero_start_skill_burst_and_normal_continuation() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["relative_duration_us"], 36_000_000);
+    assert_eq!(report["relative_duration_us"], 51_000_000);
     assert_eq!(report["hits_settled"], 155);
     assert_eq!(
         add_receipt_damage(&report, 0..=29),
@@ -152,22 +97,14 @@ fn daffodil_zero_start_skill_burst_and_normal_continuation() {
         serde_json::json!(formula_damage_total(&report)),
         json!("118031/4")
     );
-    assert_eq!(
-        ExactFraction::new(118_031, 144).unwrap(),
-        ExactFraction::new(118_031, 4)
-            .unwrap()
-            .div(ExactFraction::new(36, 1).unwrap())
-            .unwrap()
-    );
-
     let receipts = report["hit_receipts"].as_array().unwrap();
     for (command_index, time_us) in [
-        (0, 100),
-        (29, 23_200_100),
-        (30, 24_000_100),
-        (31, 26_000_100),
-        (32, 32_000_100),
-        (36, 35_200_100),
+        (0, 185_308),
+        (29, 35_022_002),
+        (30, 36_206_659),
+        (31, 40_849_375),
+        (32, 43_385_308),
+        (36, 48_213_682),
     ] {
         let first_hit = receipts
             .iter()
@@ -193,16 +130,4 @@ fn daffodil_zero_start_skill_burst_and_normal_continuation() {
             json!("1239/5000")
         );
     }
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "daffodil.normal_chain_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "daffodil.skill_burst_packets_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "daffodil.ordinary_hit_energy_v1"
-    ));
 }

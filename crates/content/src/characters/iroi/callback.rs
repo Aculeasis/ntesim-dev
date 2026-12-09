@@ -232,28 +232,6 @@ pub(crate) fn apply(
     Ok(())
 }
 
-pub(crate) fn apply_a2_assist(
-    ctx: &mut CallbackContext<'_>,
-    actor_index: usize,
-) -> Result<(), String> {
-    let state = &mut *ctx.state;
-    let trace = &mut *ctx.trace;
-    state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    trace.push(GameEventReceipt {
-        time_us: state.current_time_us,
-        phase: "ProcCallback".into(),
-        event_kind: "iroi_a2_assist".into(),
-        active_actor: state.active_actor_index,
-        hit_index: None,
-        from_actor: Some(actor_index),
-        to_actor: None,
-        energy_change: None,
-        energy_fanout: None,
-        data: None,
-    });
-    Ok(())
-}
-
 pub(crate) fn apply_a6_revive(
     ctx: &mut CallbackContext<'_>,
     actor_index: usize,

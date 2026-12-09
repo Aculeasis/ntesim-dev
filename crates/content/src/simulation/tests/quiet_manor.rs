@@ -1,6 +1,12 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
-use serde_json::json;
+use serde_json::{Value, json};
+
+fn manor_stacks(report: &Value) -> Vec<Value> {
+    super::support::final_buffs(report)
+        .into_iter()
+        .filter(|buff| buff["id"] == "quiet_manor.mental_damage")
+        .collect()
+}
 
 fn fixture(timeline: &[(u64, bool)]) -> GameScenarioRequest {
     let mut req = research_request();
@@ -70,11 +76,7 @@ fn quiet_manor_independent_expiry_after_replacement_at_cap() {
         [1100, 1220, 1340, 1460, 1460, 1460, 1340, 1220, 1100]
             .map(|n| json!(format!("{}/{}", n, 1)))
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
-    ));
-    let buffs = crate::simulation::tests::support::final_buffs(&report);
+    let buffs = manor_stacks(&report);
     assert_eq!(buffs.len(), 1);
     assert_eq!(buffs[0]["duration"]["expires_at_us"], 15_000_000);
 }
@@ -114,13 +116,9 @@ fn quiet_manor_off_field_mental_uses_source_stacks_and_live_expiry() {
         json!("1340/1")
     );
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
-    let instances = crate::simulation::tests::support::final_buffs(&report);
+    let instances = manor_stacks(&report);
     assert_eq!(instances.len(), 2);
-    // Ally isolation (hypothesis sets.quiet_manor_v1): every Quiet Manor stack is
-    // owned by the wearer (actor 0); the active ally (actor 1) holds none, so its
-    // own static_stats.mental_damage_bonus (1/1 here) never enters the packet.
-    // The 1340 oracle above already pins this: with the ally's stats the hit
-    // would be 1000 * (1 + 1 + 0.24) = 2240, not 1340.
+    // The delayed Mental hit uses the wearer's two surviving stacks.
     assert!(
         instances
             .iter()
@@ -158,10 +156,6 @@ fn quiet_manor_cap_refreshes_only_earliest_deadline() {
             .collect::<Vec<_>>(),
         [1100, 1220, 1340, 1460, 1460, 1340].map(|n| json!(format!("{}/{}", n, 1)))
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
-    ));
     let grants: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
@@ -245,14 +239,10 @@ fn quiet_manor_multi_hit_normal_input_grants_single_stack() {
         1,
         "one Normal input grants one stack even with two hits (a per-hit model would grant two)"
     );
-    let instances = crate::simulation::tests::support::final_buffs(&report);
+    let instances = manor_stacks(&report);
     assert_eq!(instances.len(), 1);
     assert_eq!(instances[0]["id"], "quiet_manor.mental_damage");
     assert_eq!(instances[0]["stacks"], 1);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -286,10 +276,6 @@ fn quiet_manor_live_stacks_do_not_buff_psyche_packets() {
     // and give 1470.
     assert_eq!(hits[1]["non_crit_damage"], json!("1250/1"));
     assert_eq!(hits[2]["non_crit_damage"], json!("1220/1"));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -316,7 +302,7 @@ fn quiet_manor_invalid_config_and_failed_admission_do_not_grant_stacks() {
     req.actors[0].initial_energy = 0;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], false);
-    assert!(crate::simulation::tests::support::final_buffs(&report).is_empty());
+    assert!(manor_stacks(&report).is_empty());
     assert!(
         !report["trace"]
             .as_array()
@@ -332,5 +318,5 @@ fn quiet_manor_invalid_config_and_failed_admission_do_not_grant_stacks() {
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true);
     assert!(report["hit_receipts"].as_array().unwrap().is_empty());
-    assert!(crate::simulation::tests::support::final_buffs(&report).is_empty());
+    assert!(manor_stacks(&report).is_empty());
 }

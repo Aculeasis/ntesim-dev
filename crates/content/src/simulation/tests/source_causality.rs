@@ -15,7 +15,7 @@ pub(crate) fn assert_native_replay(result: &SourceScenarioReport) {
 }
 
 /// Different authored probes/windows/waits can preserve all combat outcomes
-/// while intentionally changing source ranges or the input-time partition.
+/// while intentionally changing setup declarations or the input-time partition.
 pub(crate) fn assert_same_combat(
     a: &crate::simulation::GameScenarioReport,
     b: &crate::simulation::GameScenarioReport,
@@ -23,7 +23,7 @@ pub(crate) fn assert_same_combat(
     let a = serde_json::to_value(a).unwrap();
     let b = serde_json::to_value(b).unwrap();
     for (key, value) in a.as_object().unwrap() {
-        if key != "input_time" {
+        if !matches!(key.as_str(), "combat_setup_sha256" | "input_time") {
             assert!(
                 value == &b[key],
                 "combat report.{key}{}",

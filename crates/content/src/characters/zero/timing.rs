@@ -5,7 +5,7 @@ use crate::simulation::{
     state::ActorRuntime, timer_queue::EventQueue,
 };
 
-use super::{awakenings::State, secondary, skill, support};
+use super::{awakenings::State, secondary, support};
 
 pub(super) const NORMAL_HITS: &[&[u64]] = &[
     &[216_710],
@@ -91,7 +91,7 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     if !request.uses_source_timing() {
         return None;
     }
@@ -102,12 +102,6 @@ pub(crate) fn recovery(
     if action.start_us != actor.last_action_start_us {
         return None;
     }
-    let model = match action.kind {
-        Kind::Normal(_) => skill::CHAIN_HYPOTHESIS_ID,
-        Kind::Burst => skill::BURST_PACKETS_HYPOTHESIS_ID,
-        Kind::Support => support::HYPOTHESIS_ID,
-        Kind::Riposte | Kind::Dodge { .. } => secondary::MODEL,
-    };
     let offset = match (action.kind, ability) {
         (Kind::Normal(stage), secondary::MELEE) => NEXT_NORMAL
             .get(stage)
@@ -185,10 +179,7 @@ pub(crate) fn recovery(
         ) => 1_001_267,
         _ => return None,
     };
-    action
-        .start_us
-        .checked_add(offset)
-        .map(|time| (time, model))
+    action.start_us.checked_add(offset)
 }
 
 fn cancel_unissued(queue: &mut EventQueue, action: Option<Action>, owner: usize, now: u64) {

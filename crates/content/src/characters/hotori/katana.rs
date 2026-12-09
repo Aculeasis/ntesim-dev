@@ -1,6 +1,5 @@
 //! World's Tide Katana chain: five Q-category stages, the count markers and
 //! the single finisher selected at exactly ten.
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext, NormalActionOverride};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
@@ -33,10 +32,6 @@ pub(crate) fn validate_hold(
         .ok_or("Hotori hold deadline overflow")?;
     Ok(())
 }
-
-pub(crate) const MODEL: HypothesisId = HypothesisId::HotoriKatanaV1;
-
-const ALL_IN_RANGE: HypothesisId = HypothesisId::HotoriAoeAllInRangeDummyV1;
 
 struct Stage {
     /// Local source hit coordinates; the first row is the admitted primary.
@@ -157,14 +152,12 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
             Some(NormalActionOverride {
                 packet: stage.hits[0].0,
                 role: None,
-                model: MODEL,
                 timing: Some((stage.any_recovery_us, stage.hits[0].1)),
             })
         }
         10 => Some(NormalActionOverride {
             packet: finisher_packet(timepiece.breakthrough),
             role: None,
-            model: MODEL,
             timing: Some((FINISHER_ANY_US, FINISHER_HIT_US)),
         }),
         _ => None,
@@ -194,11 +187,7 @@ pub(crate) fn held_replacement(
 
 /// The next queued Katana input may start at its native next-Basic window even
 /// though the previous input's Any recovery has not elapsed.
-pub(crate) fn recovery_lock(
-    actor: &ActorRuntime,
-    ability_id: &str,
-    now_us: u64,
-) -> Option<(u64, HypothesisId)> {
+pub(crate) fn recovery_lock(actor: &ActorRuntime, ability_id: &str, now_us: u64) -> Option<u64> {
     if ability_id != "GA_Jin_Melee" {
         return None;
     }
@@ -209,9 +198,7 @@ pub(crate) fn recovery_lock(
     if !timepiece.mode_active(now_us) {
         return None;
     }
-    timepiece
-        .katana_next_input_us
-        .map(|deadline| (deadline, MODEL))
+    timepiece.katana_next_input_us
 }
 
 fn schedule(
@@ -271,10 +258,6 @@ fn cast_stage(ctx: &mut CastContext<'_>, index: usize, mode_generation: u64) -> 
     let packet = stage.hits[0].0;
     let owner = ctx.actor_index;
     let now_us = ctx.time_us;
-    ctx.record_hypothesis(MODEL)?;
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE)?;
-    }
     ctx.scope_primary_aoe(packet)?;
     for (effect, offset_us) in &stage.hits[1..] {
         let time_us = now_us
@@ -300,7 +283,7 @@ fn cast_stage(ctx: &mut CastContext<'_>, index: usize, mode_generation: u64) -> 
         .hold_inputs
         .get(&ctx.command_index)
         .map_or(0, |input| input.duration_us);
-    super::timing::set_jump_gate(ctx, stage.jump_us.max(held_us), MODEL)?;
+    super::timing::set_jump_gate(ctx, stage.jump_us.max(held_us))?;
     let next_input_us = now_us
         .checked_add(stage.next_window_us.max(held_us))
         .ok_or("Hotori Katana next input overflow")?;
@@ -331,17 +314,13 @@ fn cast_finisher(
             "Hotori Katana finisher {packet} does not match breakthrough {breakthrough}"
         ));
     }
-    ctx.record_hypothesis(MODEL)?;
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE)?;
-    }
     ctx.scope_primary_aoe(packet)?;
     let held_us = ctx
         .request
         .hold_inputs
         .get(&ctx.command_index)
         .map_or(0, |input| input.duration_us);
-    super::timing::set_jump_gate(ctx, FINISHER_JUMP_US.max(held_us), MODEL)?;
+    super::timing::set_jump_gate(ctx, FINISHER_JUMP_US.max(held_us))?;
     let hit_us = now_us
         .checked_add(FINISHER_HIT_US)
         .ok_or("Hotori finisher hit overflow")?;
@@ -399,11 +378,6 @@ fn count_marker(
         timepiece.katana_count += 1;
         timepiece.katana_count
     };
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     crate::characters::hotori::timepiece::record_trace(
         ctx,
         "ModePause",

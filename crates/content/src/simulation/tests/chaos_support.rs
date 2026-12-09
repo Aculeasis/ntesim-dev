@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = super::chaos_clock::request(3);
-    let model = crate::HypothesisId::ChaosQualifiedSupportV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actors[0].purchased_skill_level = 8;
     req.actors[0].talent_levels = Some([1, 8, 1]);
     let mut outgoing = req.actors[0].clone();
@@ -147,9 +144,6 @@ fn chaos_support_requires_qualified_adjacent_switch_and_never_authored_qte() {
 fn chaos_interrupted_support_retains_reached_charge_but_cannot_authorize_appear() {
     for (time, qte_hits) in [(300_000, 0), (704_643, 3)] {
         let mut req = request();
-        let model = crate::HypothesisId::ChaosForcedInterruptV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.interrupt_events = vec![crate::simulation::GameActorInterruptEvent {
             timestamp_us: time,
             actor_index: 0,
@@ -184,13 +178,6 @@ fn chaos_appear_combo_requires_its_quarter_second_hold_and_strict_progress() {
         (1_696_153, 250_000, true),
     ] {
         let mut req = request();
-        for model in [
-            crate::HypothesisId::ChaosNeutralVerdictV1,
-            crate::HypothesisId::ChaosNormalComboVerdictV1,
-        ] {
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
-        }
         req.actions.push(normal(1_376_352));
         req.hold_inputs.insert(
             2,
@@ -262,9 +249,6 @@ fn chaos_appear_permission_ends_on_another_action_or_field_exit_without_resettin
 fn chaos_support_inside_form_keeps_real_expiry_and_next_appear_uses_live_form() {
     for (entry, transformed) in [(6_000_000, true), (16_083_605, false)] {
         let mut req = request();
-        let model = crate::HypothesisId::ChaosPrimaryFormV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.active_actor_index = 0;
         req.actors[0].initial_energy = 100;
         req.actions = vec![

@@ -1,7 +1,6 @@
-use super::HYPOTHESIS_ID;
 use crate::execution::CausalPriority;
 use crate::formula::Ratio;
-use crate::runtime_api::{CallbackContext, increment_sequence, record_hypothesis_id};
+use crate::runtime_api::{CallbackContext, increment_sequence};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::{
     ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
@@ -76,11 +75,6 @@ pub(crate) fn activate(
     parameters: Parameters,
     cooldown_until_us: u64,
 ) -> Result<(), String> {
-    record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let actor = &mut ctx.state.actors[actor_index];
     actor.equipment.police_rat.command_index = command_index;
     actor.equipment.police_rat.arc_active_until_us = ctx
@@ -226,10 +220,7 @@ pub(crate) fn whisker_tick(
 }
 
 fn metadata(effect: &str) -> ActionPacketMetadata {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: HYPOTHESIS_ID.as_str().into(),
-        description: HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),

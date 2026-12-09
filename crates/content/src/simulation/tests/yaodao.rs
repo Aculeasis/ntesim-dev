@@ -180,19 +180,12 @@ fn parry_packet(tags: &[&str]) -> crate::simulation::metadata::PacketMetadata {
         semantic_tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
         semantic_provenance: None,
         source_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.parry_packet".into(),
-            description: "Test-owned synthetic parry packet metadata.".into(),
-        },
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
         packet_kind: Default::default(),
     }
 }
 
 fn parry_action_packet(tagged: bool) -> ActionPacketMetadata {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: "test.parry_parent_packet_v1".into(),
-        description: "Synthetic connected parent packet for Crimson Hexblade runtime tests.".into(),
-    };
     let gameplay_tags = if tagged {
         vec![crate::weapons::yaodao::PARRY_ATTACK_TAG.to_owned()]
     } else {
@@ -200,6 +193,7 @@ fn parry_action_packet(tagged: bool) -> ActionPacketMetadata {
     };
     let mut packet = parry_packet(&[]);
     packet.damage_effect_id = "test-parry-parent".into();
+    let provenance = MetadataProvenance::Modeled;
     ActionPacketMetadata {
         action: ActionMetadata {
             categories: std::collections::BTreeSet::from([ActionCategory::Skill]),
@@ -506,25 +500,6 @@ fn yaodao_tagged_connected_packet_emits_separate_ratio_child() {
         );
         assert_eq!(child.rounded_damage, expected_damage);
         assert_eq!(child.crit_sample, None);
-        assert!(
-            child
-                .execution_model_assumption_ids
-                .iter()
-                .any(|id| id == crate::weapons::yaodao::PACKET_HYPOTHESIS_ID.as_str())
-        );
-        assert_eq!(
-            state
-                .receipt_model_assumptions
-                .get(crate::weapons::yaodao::PACKET_HYPOTHESIS_ID.as_str())
-                .map(String::as_str),
-            Some(crate::weapons::yaodao::PACKET_HYPOTHESIS_ID.description())
-        );
-        assert_eq!(
-            child_meta.packet.provenance,
-            crate::simulation::metadata::NormalizedMetadataProvenance::AcceptedModelHypothesis {
-                hypothesis_id: crate::weapons::yaodao::PACKET_HYPOTHESIS_ID.into(),
-            }
-        );
     }
 }
 
@@ -542,22 +517,6 @@ fn yaodao_requires_configured_proc_and_explicit_action_tag() {
         assert_eq!(hits.receipts()[0].damage_effect_id, "test-parry-parent");
         assert_eq!(state.hits_settled, 1);
     }
-}
-
-#[test]
-fn yaodao_conflicting_packet_hypothesis_fails_before_parent_damage() {
-    let mut conflicting_req = parry_request();
-    conflicting_req.model_assumptions.insert(
-        crate::weapons::yaodao::PACKET_HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let (state, queue, hits, result) =
-        settle_test_parent(&conflicting_req, parry_action_packet(true));
-    let error = result.unwrap_err();
-    assert!(error.contains("conflicting reached model hypothesis"));
-    assert!(queue.is_empty());
-    assert!(hits.is_empty());
-    assert_eq!(state.rounded_damage_total, 0);
 }
 
 #[test]
@@ -609,16 +568,6 @@ fn yaodao_refinement_scaling_and_continuing_cycles_t1_through_t5() {
             },
         }];
         req.relative_duration_us = 40_000_000;
-        req.model_assumptions.insert(
-            crate::weapons::yaodao::PACKET_HYPOTHESIS_ID.as_str().into(),
-            crate::weapons::yaodao::PACKET_HYPOTHESIS_ID
-                .description()
-                .into(),
-        );
-        req.model_assumptions.insert(
-            crate::weapons::yaodao::HYPOTHESIS_ID.as_str().into(),
-            crate::weapons::yaodao::HYPOTHESIS_ID.description().into(),
-        );
 
         req.actions.clear();
         req.action_metadata.clear();
@@ -646,7 +595,6 @@ fn yaodao_refinement_scaling_and_continuing_cycles_t1_through_t5() {
                 hit_delay_us: 0,
             });
             let meta = crate::simulation::ResearchActionMetadata {
-                hypothesis_id: "test.synthetic_action".into(),
                 ability_id: "caller-test".into(),
                 damage_effect_id: "caller-effect".into(),
                 action_gameplay_tags: if is_parry {

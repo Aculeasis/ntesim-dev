@@ -125,10 +125,6 @@ fn fixture(tier: u32) -> GameScenarioRequest {
     actor1.gear_procs.clear();
     req.actors.push(actor1);
 
-    req.model_assumptions.insert(
-        "test.synthetic_action".into(),
-        "Test-only explicit metadata for synthetic actions.".into(),
-    );
     req.active_actor_index = 0;
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
@@ -167,7 +163,6 @@ fn append_action(
     req.action_metadata.insert(
         index,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: "test.synthetic_action".into(),
             ability_id: format!("caller-test-{index}"),
             damage_effect_id: format!("caller-effect-{index}"),
             action_gameplay_tags: Some(vec!["Ability.Melee".into()]),

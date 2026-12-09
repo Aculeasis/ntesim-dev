@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn native_source_quality_separates_disclosed_dps_from_failure_and_strict_evidence() {
+fn native_source_quality_distinguishes_supported_runs_and_research_metadata() {
     use crate::dsl::compiler::SourceRequest;
     let source = "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint attack;";
     let trial = run_source(
@@ -14,12 +14,6 @@ fn native_source_quality_separates_disclosed_dps_from_failure_and_strict_evidenc
     .unwrap()
     .execution
     .unwrap();
-    assert_eq!(
-        trial.report.quality,
-        ntesim_contracts::Quality::BoundedHypothesis,
-        "{:?}",
-        trial.report.declared_model_assumption_ids
-    );
     assert!(trial.report.game_dps_computed);
     assert_eq!(trial.report.absolute_elapsed_us, 10_000_000);
     let replay = run_game_scenario_report(&trial.request, &Default::default()).unwrap();
@@ -35,20 +29,22 @@ fn native_source_quality_separates_disclosed_dps_from_failure_and_strict_evidenc
     .unwrap()
     .execution
     .unwrap();
-    assert_eq!(
-        failed.report.quality,
-        ntesim_contracts::Quality::BoundedHypothesis
-    );
+    assert_eq!(failed.report.quality, ntesim_contracts::Quality::Modeled);
     assert!(!failed.report.game_dps_computed && !failed.report.execution_completed);
-    let mut unsupported = trial.request;
-    unsupported
-        .model_assumptions
-        .insert("unsupported.model".into(), "Unresolved rule".into());
-    let report = run_game_scenario_report(&unsupported, &Default::default()).unwrap();
-    assert_eq!(
-        report.quality,
-        ntesim_contracts::Quality::UnboundedHypothesis
+    let mut research = trial.request;
+    let mut authored = research_request();
+    authored.actions.truncate(1);
+    authored.action_metadata.retain(|index, _| *index == 0);
+    research.actions = authored.actions;
+    research.action_metadata = authored.action_metadata;
+    assert!(
+        run_game_scenario_report(&research, &Default::default())
+            .unwrap_err()
+            .contains("research packet with native action controls")
     );
+    research.action_timing = Default::default();
+    let report = run_game_scenario_report(&research, &Default::default()).unwrap();
+    assert_eq!(report.quality, ntesim_contracts::Quality::Incomplete);
     assert!(!report.game_dps_computed);
 }
 
@@ -136,9 +132,6 @@ pub(crate) fn stochastic_crit_rejects_implicit_policy_bad_rates_and_streams() {
         req.actors[0].static_stats.crit_rate = rate;
         assert!(run_game_scenario(&req, &limits).is_err());
     }
-    let mut req = research_request();
-    req.stochastic_crit.as_mut().unwrap().hypothesis.clear();
-    assert!(run_game_scenario(&req, &limits).is_err());
     let mut req = research_request();
     req.stochastic_crit
         .as_mut()
@@ -271,14 +264,6 @@ fn explicit_all_hit_wildcard_includes_new_packets_and_content_child_hits() {
 pub(crate) fn fixed_packet_crit_probability_replaces_actor_rate_for_manual_actions() {
     let mut req = research_request();
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
     for metadata in req.action_metadata.values_mut() {
         metadata.fixed_crit_rate = Some(crate::simulation::ResearchFixedCritRate::Probability {
             rate: Ratio {

@@ -31,13 +31,13 @@ fn live_normal_stage_selects_heavy_and_retains_release_time_and_three_explosions
             1,
             "GE_Player_Cang_Branch1_Damage",
             416_667,
-            vec![736_667; 3],
+            vec![666_667; 3],
         ),
         (
             2,
             "GE_Player_Cang_Branch1_Damage",
             416_667,
-            vec![736_667; 3],
+            vec![666_667; 3],
         ),
         (
             3,
@@ -244,9 +244,6 @@ fn heavy_does_not_renew_dodge_immunity_or_offer_a_free_dodge_without_the_word_mo
     req.actions.clear();
     dodge(&mut req);
     held(&mut req, 500_000, 200_000, true);
-    let id = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 800_000,
@@ -258,10 +255,6 @@ fn heavy_does_not_renew_dodge_immunity_or_offer_a_free_dodge_without_the_word_mo
         100
     );
     req.combat_stamina = None;
-    req.model_assumptions
-        .remove(crate::HypothesisId::BaicangPowerWordsV1.as_str());
-    req.model_assumptions
-        .remove(crate::HypothesisId::BaicangRiposteV1.as_str());
     assert!(
         run_game_scenario(&req, &ExecutionLimits::default())
             .unwrap_err()

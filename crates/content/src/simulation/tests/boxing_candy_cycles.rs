@@ -11,9 +11,7 @@ fn boxing_candy_native_chains_select_each_live_target_hp_branch_without_stacking
     ] {
         let source = include_str!("../../../../../examples/boxing-candy-hp-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
-            .unwrap()
-            .request;
+        let mut req = super::support::live_source_request(&source);
         let stats = &mut req.actors[0].static_stats;
         stats.base_atk = 1000;
         stats.atk = Ratio {
@@ -69,7 +67,7 @@ fn boxing_candy_native_chains_select_each_live_target_hp_branch_without_stacking
             counts[target] += 1;
         }
         // Both ordinary melee and automatic Support hit both living dummies.
-        assert_eq!(counts, [29, 29]);
+        assert_eq!(counts, [27, 27]);
         assert!(
             report["final_target_states"][0]["hp_current"]
                 .as_u64()

@@ -8,7 +8,6 @@ use crate::simulation::{
     state::{ActorRuntime, GameSimulatorState},
 };
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::DaffodilPhantomStepV1;
 pub(crate) const ENTRY1: &str = "GE_Player_Daffodill_EntryAttack1_Damage";
 pub(crate) const ENTRY2: &str = "GE_Player_Daffodill_EntryAttack2_Damage";
 pub(crate) const ENTRY2_1: &str = "GE_Player_Daffodill_EntryAttack2_1_Damage";
@@ -61,25 +60,6 @@ pub(crate) enum Plan {
     QualifiedSupportParry(Vec<Hit>),
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(request)
-        && (!super::clock::accepted(request)
-            || !super::clock::cancel::accepted(request)
-            || !super::secondary::accepted(request))
-    {
-        return Err("Daffodil Phantom Step requires ordinary_clock_v1, action_cancels_v1, and secondary_actions_v1".into());
-    }
-    Ok(())
-}
-
 fn first_living_target(state: &GameSimulatorState) -> Option<usize> {
     state
         .targets
@@ -101,8 +81,7 @@ pub(crate) fn select(
     old_actor: usize,
     new_actor: usize,
 ) -> Result<Option<OwnerEntryAttack>, String> {
-    if !accepted(request)
-        || old_actor == new_actor
+    if old_actor == new_actor
         || request.actors[new_actor].character_id != "character:1054"
         || state.actors[new_actor].hp == 0
         || state.actors[new_actor].locked_until_us > state.current_time_us
@@ -135,15 +114,10 @@ pub(crate) fn step_entry(
         coordinate,
         hit_delay_us: ENTRY1_US,
         recovery_us: STEP_RECOVERY_US,
-        model: MODEL,
     }))
 }
 
 pub(crate) fn burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
-    ctx.record_hypothesis(MODEL)?;
     let expires_at_us = ctx
         .time_us
         .checked_add(CHARGE_WINDOW_US)
@@ -212,9 +186,6 @@ pub(crate) fn plan(
     ctx: &mut CastContext<'_>,
     qualified_support_selected: bool,
 ) -> Result<Option<Plan>, String> {
-    if !accepted(ctx.request) {
-        return Ok(None);
-    }
     let effect = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str())
@@ -231,9 +202,7 @@ pub(crate) fn plan(
         let a2 = ctx.config.awakening.has_effect(2);
         // Schedule the conditional packet without inspecting future parry input.
         // The live marker callback removes it unless success or the A2 fallback qualifies.
-        let finisher_scheduled = true;
-        consume_charge(ctx, Route::Step, target_index, a2, finisher_scheduled)?;
-        ctx.record_hypothesis(MODEL)?;
+        consume_charge(ctx, Route::Step, target_index, a2, true)?;
         let mut hits = vec![
             (ENTRY1, ENTRY1_US),
             (ENTRY2, ENTRY2_US),
@@ -244,9 +213,9 @@ pub(crate) fn plan(
             hits.push((ENTRY3_1, ENTRY3_1_US));
         }
         hits.push((ENTRY4, ENTRY4_US));
-        if finisher_scheduled {
-            hits.push((APPEAR_SUCCESS, FINISHER_US));
-        }
+
+        hits.push((APPEAR_SUCCESS, FINISHER_US));
+
         return Ok(Some(Plan::Step(hits)));
     }
     if qualified_support_selected && effect == QTE && action_is_switch_cast(ctx) {
@@ -274,7 +243,6 @@ pub(crate) fn plan(
             energy_rewarded: false,
             charge_consumed: false,
         });
-        ctx.record_hypothesis(MODEL)?;
         return Ok(Some(Plan::QualifiedSupportParry(vec![
             (QTE, 745_033),
             (APPEAR_SUCCESS, FINISHER_US),
@@ -312,16 +280,13 @@ pub(crate) fn finisher_scheduled(actor: &ActorRuntime, command: usize) -> bool {
 }
 
 pub(crate) fn validate_parry(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     config: &GameActorConfig,
 ) -> Result<(), String> {
     if config.character_id != "character:1054" {
         return Ok(());
     }
-    if !accepted(request) {
-        return Err("Daffodil explicit parry requires phantom_step_v1".into());
-    }
-    validate(request)
+    Ok(())
 }
 
 pub(crate) fn parry(
@@ -377,11 +342,6 @@ pub(crate) fn parry(
     if extend_qte_recovery {
         super::clock::after_parry_success(&mut ctx.state.actors[actor_index], ctx.queue, now_us)?;
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     Ok(GameActorParryReceipt {
         event_index,
         actor_index,
@@ -473,8 +433,7 @@ pub(crate) fn damage_bonus_applies(ctx: &DamageContext<'_>) -> bool {
 }
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.damage_effect_id != APPEAR_SUCCESS || ctx.applied_hp_loss == 0
-    {
+    if ctx.damage_effect_id != APPEAR_SUCCESS || ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let reward = if let crate::characters::RuntimeState::Daffodil(owner) = &mut ctx.actor.character
@@ -494,7 +453,6 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if reward.is_none() {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, MODEL)?;
     let snapshot = crate::simulation::energy::EnergySnapshot::capture(ctx.actor);
     let missing = ctx
         .actor

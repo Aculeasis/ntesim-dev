@@ -1,5 +1,4 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::{ActorHitContext, CastContext, HitContext};
 use crate::simulation::{
     GameActionCommand, GameScenarioRequest, events::GameEventData, state::ActorRuntime,
@@ -18,12 +17,6 @@ pub(crate) struct State {
     pub(crate) pacts: std::collections::BTreeMap<usize, super::pact::Pact>,
 }
 
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::JiuyuanNormalChainV1;
-
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::JiuyuanSkillBurstPacketsV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::JiuyuanAoeAllInRangeDummyV1;
 const SKILL_HIT_US: u64 = 166_614;
 // Round the opening gate up so its integer coordinate does not permit an early input.
 const SKILL_RECOVERY_US: u64 = 1_449_923;
@@ -60,7 +53,7 @@ pub(crate) fn public_timing(kind: &str) -> Option<(u64, u64, u64)> {
 }
 
 fn source_skill(request: &GameScenarioRequest) -> bool {
-    request.uses_source_timing() && super::pact::accepted(request)
+    request.uses_source_timing()
 }
 
 pub(crate) fn burst_switch(actor: &ActorRuntime, request: &GameScenarioRequest) -> Option<u64> {
@@ -212,17 +205,12 @@ fn schedule_packet_train(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Jiuyuan packet train requires the modeled first packet as its admitted primary".into(),
         );
     }
-    ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-    }
     let primary_target = ctx.target_index;
     let targets: Vec<_> = std::iter::once(primary_target)
         .chain((0..ctx.targets.len()).filter(|&index| index != primary_target))
         .filter(|&index| ctx.targets[index].hp_current > 0)
         .collect();
     let primary_packet = super::primary_packet(ctx.ability_id).ok_or("missing Jiuyuan primary")?;
-    let pact_active = super::pact::accepted(ctx.request);
     let offsets: &[u64] = if ctx.ability_id == "GA_Kuhara_UltraSkill" {
         &BURST_CHILD_US
     } else if source_skill(ctx.request) {
@@ -240,12 +228,10 @@ fn schedule_packet_train(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 "GE_Player_Kuhara_UltraSkill4_Damage" if ordinal >= 30 => continue,
                 _ => {}
             }
-            let hit_time_us = if pact_active {
+            let hit_time_us = {
                 ctx.time_us
                     .checked_add(offset)
                     .ok_or("Jiuyuan packet time overflow")?
-            } else {
-                ctx.hit_time_us
             };
             ctx.schedule_native_child_packet(packet, target_index, hit_time_us)?;
         }
@@ -278,31 +264,28 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .checked_add(SKILL_CONNECTED_RECOVERY_US)
                 .ok_or("Jiuyuan Skill switch fallback overflow")?;
         }
-        if super::pact::accepted(ctx.request) {
-            let bullet_progress = if source_skill(ctx.request) {
-                SKILL_SOURCE_BULLETS_US
-            } else {
-                SKILL_BULLETS_US
-            };
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: ctx
-                        .time_us
-                        .checked_add(bullet_progress)
-                        .ok_or("Jiuyuan ammunition marker overflow")?,
-                    priority: ntesim_core::execution::CausalPriority::ProcCallback,
-                    seq: *ctx.sequence,
-                    data: crate::simulation::events::GameEventData::Content(
-                        crate::callbacks::ContentEvent::JiuyuanSkillBullets {
-                            actor_index: ctx.actor_index,
-                            command_index: ctx.command_index,
-                        },
-                    ),
-                });
+
+        let bullet_progress = if source_skill(ctx.request) {
+            SKILL_SOURCE_BULLETS_US
         } else {
-            super::resource::add(ctx.actor, 4)?;
-        }
+            SKILL_BULLETS_US
+        };
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        ctx.queue
+            .push(crate::simulation::events::ScheduledGameEvent {
+                time_us: ctx
+                    .time_us
+                    .checked_add(bullet_progress)
+                    .ok_or("Jiuyuan ammunition marker overflow")?,
+                priority: ntesim_core::execution::CausalPriority::ProcCallback,
+                seq: *ctx.sequence,
+                data: crate::simulation::events::GameEventData::Content(
+                    crate::callbacks::ContentEvent::JiuyuanSkillBullets {
+                        actor_index: ctx.actor_index,
+                        command_index: ctx.command_index,
+                    },
+                ),
+            });
     }
     if ctx.ability_id == "GA_Kuhara_UltraSkill" && ctx.request.uses_source_timing() {
         ctx.actor.switch_action_locked_until_us = ctx
@@ -310,7 +293,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .checked_add(BURST_SWITCH_US)
             .ok_or("Jiuyuan Burst switch gate overflow")?;
     }
-    if ctx.ability_id == "GA_Kuhara_UltraSkill" && super::pact::accepted(ctx.request) {
+    if ctx.ability_id == "GA_Kuhara_UltraSkill" {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue
             .push(crate::simulation::events::ScheduledGameEvent {
@@ -337,20 +320,17 @@ pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
     // When Secrets Take Shape binds the target on its final hit. The shared
     // Melee action also owns earlier stages, aimed/branch/plunge and Pact packets;
     // matching the action alone would incorrectly apply or refresh their Pact.
-    let natural = super::pact::accepted(ctx.request);
-    let applies_pact = (ctx.ability_id == "GA_Kuhara_Skill"
-        || (!natural && ctx.ability_id == "GA_Kuhara_UltraSkill"))
+    let applies_pact = (ctx.ability_id == "GA_Kuhara_Skill")
         || (ctx.ability_id == "GA_Kuhara_Melee"
             && ctx.damage_effect_id == "GE_Player_Kuhara_Melee5_Damage");
     if applies_pact
-        && (!natural
-            || !crate::simulation::state::target_has_status(
-                &ctx.buffs,
-                ctx.actor_index,
-                &ctx.config.character_id,
-                ctx.target_index,
-                super::pact::STATUS,
-            ))
+        && (!crate::simulation::state::target_has_status(
+            &ctx.buffs,
+            ctx.actor_index,
+            &ctx.config.character_id,
+            ctx.target_index,
+            super::pact::STATUS,
+        ))
     {
         let reductions = if ctx.config.awakening.has_resonance_6() {
             std::collections::BTreeMap::from([(
@@ -360,11 +340,7 @@ pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
         } else {
             Default::default()
         };
-        let duration = if natural {
-            super::pact::NATURAL_DURATION_US + 200_000
-        } else {
-            PARAMETERS.pact_duration_us
-        };
+        let duration = { super::pact::NATURAL_DURATION_US + 200_000 };
         ctx.refresh_status(super::pact::STATUS, duration, reductions)?;
     }
     Ok(())

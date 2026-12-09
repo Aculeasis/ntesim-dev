@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -6,17 +5,7 @@ use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, PacketMetadata};
 use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsWorldrainV1;
-
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::WorldrainDamage { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
     if ctx.action_metadata.input_role
         == Some(crate::simulation::metadata::InputActionRole::RedirectSkill)
     {

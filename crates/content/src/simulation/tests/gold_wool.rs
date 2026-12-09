@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -68,8 +67,8 @@ fn gold_wool_combines_element_bonus_with_input_cast_refresh_and_exact_expiry() {
         (1_000_000, InputActionRole::RedirectSkill, "NATURE"),
         (5_000_000, InputActionRole::Ultimate, "LAKSHANA"),
         (21_000_000, InputActionRole::Normal, "LAKSHANA"),
-        (28_903_488, InputActionRole::Normal, "LAKSHANA"),
-        (28_903_489, InputActionRole::Normal, "LAKSHANA"),
+        (24_999_999, InputActionRole::Normal, "LAKSHANA"),
+        (25_000_000, InputActionRole::Normal, "LAKSHANA"),
     ] {
         append(&mut req, time, role, element, 0);
     }
@@ -104,10 +103,6 @@ fn gold_wool_combines_element_bonus_with_input_cast_refresh_and_exact_expiry() {
             .iter()
             .any(|buff| buff["id"] == "gold_wool.crit_damage")
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::gold_wool::HYPOTHESIS_ID.as_str()
-    ));
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     let noncritical = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(

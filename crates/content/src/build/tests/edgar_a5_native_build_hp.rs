@@ -109,12 +109,6 @@ fn edgar_a5_native_build_preserves_full_and_damaged_hp_and_uses_frozen_scalar() 
     assert_eq!(compiled.scenario.actors[0].initial_hp_max, expected);
     assert_eq!(compiled.scenario.actors[0].initial_hp, expected);
     assert!(compiled.receipt["actor_build_receipts"][0]["awakening_hp_projection"].is_object());
-    assert!(
-        !compiled
-            .scenario
-            .model_assumptions
-            .contains_key("edgar.a5_max_hp_v1")
-    );
 
     let mut damaged = request.clone();
     damaged.scenario.actors[0].initial_hp = base_hp - 137;

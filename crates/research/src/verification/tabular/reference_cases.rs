@@ -22,7 +22,6 @@ pub fn default_tabular_cases() -> Vec<TabularTestCase> {
             defense_shred: 0.0,
             defense_ignore: 0.0,
             target_resistance: 0.20,
-            negative_res_model: NegativeResistanceModel::StandardRational,
             // 1151 * 2.014725 = 2318.948475 ATK; multiply by
             // 1.542 * 1.1 * .5 * .8, then 1.94 for guaranteed critical.
             expected_non_crit: 1573.360161318,
@@ -50,7 +49,6 @@ pub fn default_tabular_cases() -> Vec<TabularTestCase> {
             defense_shred: 0.0,
             defense_ignore: 0.0,
             target_resistance: 0.20,
-            negative_res_model: NegativeResistanceModel::StandardRational,
             // ATK = 2000, Base = 4000, DmgBonus = 1.2 -> 4800
             // DEF = 0.50, RES = 0.80 -> Non-crit = 4800 * 0.5 * 0.8 = 1920.0
             // Crit = 1920 * 2.0 = 3840.0
@@ -64,7 +62,7 @@ pub fn default_tabular_cases() -> Vec<TabularTestCase> {
             source_kind: ReferenceSourceKind::IndependentDeterministicOracle,
             description: "Standard Rational negative resistance: 1.0 - R / (1.0 - R) at R = -0.20 yields 1.166667".into(),
             reference: "Independent 500 * 7/6 oracle; docs/mechanics/shared/defense-and-resistance.md".into(),
-            applicability: "Selected standard_rational hypothesis at RES=-.2; model arithmetic, not selection proof".into(),
+            applicability: "Arithmetic for the simulator's resistance factor at RES=-.2.".into(),
             tolerance_rationale: "1e-10 percent covers binary float representation of 1750/3".into(),
             attacker_level: 80,
             base_atk: 1000.0,
@@ -79,43 +77,13 @@ pub fn default_tabular_cases() -> Vec<TabularTestCase> {
             defense_shred: 0.0,
             defense_ignore: 0.0,
             target_resistance: -0.20,
-            negative_res_model: NegativeResistanceModel::StandardRational,
             // Base = 1000, DEF = 0.50 -> 500
             // RES = 1.0 - (-0.20) / (1.0 - (-0.20)) = 1.0 + 0.20/1.20 = 1.166666667
             // DMG = 500 * 1.166666667 = 583.333333
             expected_non_crit: 1750.0 / 3.0,
             expected_crit: None,
             tolerance_pct: 1e-10,
-            discrepancy_note: Some("Standard rational hypothesis: 7/6 multiplier at R=-1/5".into()),
-        },
-        TabularTestCase {
-            case_id: "drive_calc_negative_res_conflict".into(),
-            source_kind: ReferenceSourceKind::PublishedCalculator,
-            description: "Drive Calculator community negative resistance model: 1.0 - R / 1.10 at R = -0.20 yields 1.181818".into(),
-            reference: "docs/DRIVE_CALCULATOR_RESEARCH.md; hxwd94666/NTE-Drive-Calculator@765d78a6631718db15bfbecfa615dd5c99b3547a, docs/reference/damage/core-formula.md:187".into(),
-            applicability: "Alternative linear_scaled hypothesis at RES=-.2, explicitly selected; not evidence that the default is wrong".into(),
-            tolerance_rationale: "1e-10 percent covers binary float representation of 6500/11".into(),
-            attacker_level: 80,
-            base_atk: 1000.0,
-            atk_percent: 0.0,
-            atk_flat: 0.0,
-            crit_rate: 0.0,
-            crit_damage: 0.50,
-            damage_bonus: 0.0,
-            hit_ratio: 1.0,
-            hit_flat: 0.0,
-            target_defense: 1080.0,
-            defense_shred: 0.0,
-            defense_ignore: 0.0,
-            target_resistance: -0.20,
-            negative_res_model: NegativeResistanceModel::LinearScaled,
-            // Base = 1000, DEF = 0.50 -> 500
-            // RES = 1.0 - (-0.20) / 1.10 = 1.0 + 0.181818182 = 1.181818182
-            // DMG = 500 * 1.181818182 = 590.909091 (+1.30% delta vs standard)
-            expected_non_crit: 6500.0 / 11.0,
-            expected_crit: None,
-            tolerance_pct: 1e-10,
-            discrepancy_note: Some("Documented formula conflict in docs/DRIVE_CALCULATOR_RESEARCH.md".into()),
+            discrepancy_note: None,
         },
         TabularTestCase {
             case_id: "defense_shred_30pct".into(),
@@ -137,7 +105,6 @@ pub fn default_tabular_cases() -> Vec<TabularTestCase> {
             defense_shred: 0.30,
             defense_ignore: 0.0,
             target_resistance: 0.0,
-            negative_res_model: NegativeResistanceModel::StandardRational,
             // Effective DEF = 1080 * 0.70 = 756
             // DEF Factor = 1080 / (1080 + 756) = 1080 / 1836 = 0.588235294
             // DMG = 1000 * 0.588235294 = 588.235294
@@ -166,7 +133,6 @@ pub fn default_tabular_cases() -> Vec<TabularTestCase> {
             defense_shred: 0.0,
             defense_ignore: 0.0,
             target_resistance: 0.20,
-            negative_res_model: NegativeResistanceModel::StandardRational,
             // ATK = 1200 * 1.50 + 100 = 1900.0
             // With DMG Bonus = 1900 * 1.30 = 2470.0
             // DEF Factor = 0.50, RES = 0.80

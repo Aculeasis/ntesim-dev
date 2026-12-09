@@ -5,6 +5,7 @@ fn request(amount: u64) -> GameScenarioRequest {
     req.actions.clear();
     req.relative_duration_us = 2_000_000;
     let actor = &mut req.actors[0];
+    actor.character_id = "character:1008".into();
     actor.gear_procs.clear();
     actor.weapon_id.clear();
     actor.set_id = None;
@@ -23,13 +24,6 @@ fn request(amount: u64) -> GameScenarioRequest {
         denominator: 1,
     };
     req.targets[0].level = 80;
-    for model in [
-        crate::HypothesisId::CombatIncomingDamageFixtureV1,
-        crate::HypothesisId::CombatIncomingDefenseV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 500_000,
         actor_index: 0,
@@ -96,10 +90,6 @@ fn incoming_defense_samples_the_forgotten_before_each_authored_contact() {
         "1800/1"
     );
     assert_eq!(receipts[1]["delivered_damage"], 375);
-    assert!(super::support::has_assumption_id(
-        &report["callback_model_assumption_ids"],
-        crate::weapons::forgotten::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -218,16 +208,9 @@ fn incoming_defense_omitted_and_explicit_external_basis_keep_the_declared_final_
     }
 }
 #[test]
-fn incoming_defense_preflight_requires_model_source_positive_level_and_valid_indices() {
+fn incoming_defense_requires_source_positive_level_and_valid_indices() {
     let req = request(1000);
-    let mut bad = req.clone();
-    bad.model_assumptions
-        .remove(crate::HypothesisId::CombatIncomingDefenseV1.as_str());
-    assert!(
-        validate_game_request(&bad, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("incoming_defense_v1")
-    );
+    validate_game_request(&req, &ExecutionLimits::default()).unwrap();
     let mut bad = req.clone();
     bad.incoming_dummy_sources.clear();
     assert!(

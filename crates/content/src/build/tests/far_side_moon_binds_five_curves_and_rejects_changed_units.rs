@@ -97,9 +97,4 @@ fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_ex
         .unwrap();
     assert_eq!(procs.len(), 5);
     assert!(procs.iter().all(|proc| proc["kind"] == "far_side_moon"));
-    assert!(catalog["gear_assumptions"]["far_side_moon"]["weapons.far_side_moon_v2"].is_string());
-    assert!(
-        catalog["gear_assumptions"]["far_side_moon"]["gear.skill_cast_buff_before_hits_v1"]
-            .is_string()
-    );
 }

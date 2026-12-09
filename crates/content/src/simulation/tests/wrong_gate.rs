@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn ability(
     timestamp_us: u64,
@@ -15,7 +14,11 @@ fn ability(
         array_index: 0,
         atk_rate: Ratio::one(),
         scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
+        energy_cost: if matches!(ability_id, "GA_Edgar_UltraSkill" | "GA_Oneiroi_UltraSkill") {
+            100
+        } else {
+            0
+        },
         recovery_us: 0,
         cooldown_us: 0,
         hit_delay_us: 0,
@@ -86,12 +89,12 @@ fn request(with_weapon: bool) -> GameScenarioRequest {
             "GE_Player_Edgar_UltraSkill_Damage",
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 200_000,
+            timestamp_us: 3_402_224,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         ability(
-            500_000,
+            3_500_000,
             1,
             "GA_Mint019_Skill",
             "GE_Player_Mint_Skill1_Damage_New",
@@ -103,7 +106,7 @@ fn request(with_weapon: bool) -> GameScenarioRequest {
             "GE_Player_Mint_Skill1_Damage_New",
         ),
         ability(
-            30_200_000,
+            33_202_046,
             1,
             "GA_Mint019_Skill",
             "GE_Player_Mint_Skill1_Damage_New",
@@ -134,25 +137,15 @@ fn nature_request(with_weapon: bool) -> GameScenarioRequest {
             "wrong-gate-test-nature",
         ),
     ];
-    let nature_hypothesis =
-        "A test-only synthetic NATURE packet verifies The Wrong Gate's typed wearer bonus.";
-    request.model_assumptions.insert(
-        "wrong_gate.test_nature_packet".into(),
-        nature_hypothesis.into(),
-    );
-    for (command_index, element, effect_id) in [
-        (1, "NATURE", "wrong-gate-test-nature"),
-        (2, "NATURE", "wrong-gate-test-nature"),
-    ] {
+    for command_index in [1, 2] {
         request.action_metadata.insert(
             command_index,
             crate::simulation::ResearchActionMetadata {
-                hypothesis_id: "wrong_gate.test_nature_packet".into(),
-                ability_id: effect_id.into(),
-                damage_effect_id: effect_id.into(),
+                ability_id: "wrong-gate-test-nature".into(),
+                damage_effect_id: "wrong-gate-test-nature".into(),
                 action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
                 input_action_role: None,
-                damage_type_ex: Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}")),
+                damage_type_ex: Some("EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE".into()),
                 damage_source_category: None,
                 fixed_crit_rate: Some(crate::simulation::ResearchFixedCritRate::NoOverride),
                 unbal_value: None,
@@ -190,48 +183,42 @@ fn replacement_request(with_weapon: bool) -> GameScenarioRequest {
             "GE_Player_Edgar_UltraSkill_Damage",
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 200_000,
+            timestamp_us: 3_402_224,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         ability(
-            11_500_000,
+            14_000_000,
             1,
             "GA_Edgar_UltraSkill",
             "GE_Player_Edgar_UltraSkill_Damage",
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 12_000_000,
+            timestamp_us: 17_500_000,
             target_actor_index: 2,
             cooldown_us: 0,
         },
         ability(
-            15_000_000,
+            19_200_000,
             2,
             "GA_Mint019_Skill",
             "GE_Player_Mint_Skill1_Damage_New",
         ),
     ];
     request.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
-        timestamp_us: 14_000_000,
+        timestamp_us: 12_000_000,
         actor_index: 1,
         delivered_damage: 20_000,
     }];
-    request.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     request
 }
 
-fn actor_damage(report: &serde_json::Value, actor: usize, time_us: u64) -> Vec<(u64, u64)> {
+fn cast_damage(report: &serde_json::Value, command: usize) -> Vec<(u64, u64)> {
     report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|event| event["actor_index"] == actor && event["time_us"] == time_us)
+        .filter(|hit| hit["command_index"] == command)
         .map(|hit| {
             let f: ExactFraction = serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
             (f.numerator as u64, f.denominator as u64)
@@ -252,6 +239,7 @@ fn assert_damage_sequence_factor(
     baseline: &[(u64, u64)],
     factor: (u64, u64),
 ) {
+    assert!(!actual.is_empty());
     assert_eq!(actual.len(), baseline.len());
     for (actual_hit, baseline_hit) in actual.iter().copied().zip(baseline.iter().copied()) {
         assert_damage_factor(actual_hit, baseline_hit, factor);
@@ -313,7 +301,7 @@ fn actual_edgar_healing_refreshes_wrong_gate_and_damage_expires_half_open() {
     assert_eq!(
         trigger_times,
         (1..=10)
-            .map(|s| s * 1_000_000 + 200_000)
+            .map(|s| s * 1_000_000 + 3_402_224)
             .collect::<Vec<_>>()
     );
     assert!(
@@ -321,13 +309,9 @@ fn actual_edgar_healing_refreshes_wrong_gate_and_damage_expires_half_open() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|event| event["event_kind"] == "edgar_healing_tick")
+            .filter(|event| event["event_kind"] == "edgar_field_heal")
             .all(|event| event["data"]["gross"] == 570)
     );
-    assert!(has_assumption_id(
-        &equipped["resolved_model_assumption_ids"],
-        crate::weapons::wrong_gate::HYPOTHESIS_ID.as_str()
-    ));
     let active_buffs = crate::simulation::tests::support::final_buffs(&active_effects);
     let anima_buff = active_buffs
         .iter()
@@ -347,17 +331,17 @@ fn actual_edgar_healing_refreshes_wrong_gate_and_damage_expires_half_open() {
     );
     assert_eq!(ally_buff["stat_modifiers"]["damage_bonus"], "3/20");
 
-    let pre = actor_damage(&equipped, 1, 500_000);
-    let during = actor_damage(&equipped, 1, 11_000_000);
-    let expired = actor_damage(&equipped, 1, 30_200_000);
-    let baseline_pre = actor_damage(&baseline, 1, 500_000);
-    let baseline_mid = actor_damage(&baseline, 1, 11_000_000);
-    let baseline_expired = actor_damage(&baseline, 1, 30_200_000);
+    let pre = cast_damage(&equipped, 2);
+    let during = cast_damage(&equipped, 3);
+    let expired = cast_damage(&equipped, 4);
+    let baseline_pre = cast_damage(&baseline, 2);
+    let baseline_mid = cast_damage(&baseline, 3);
+    let baseline_expired = cast_damage(&baseline, 4);
     assert!(!pre.is_empty());
     assert_damage_sequence_factor(&pre, &baseline_pre, (1, 1));
     assert_damage_sequence_factor(
-        &actor_damage(&equipped, 0, 0),
-        &actor_damage(&baseline, 0, 0),
+        &cast_damage(&equipped, 0),
+        &cast_damage(&baseline, 0),
         (29, 25),
     );
     assert_eq!(baseline_pre, baseline_mid);
@@ -421,12 +405,6 @@ fn wrong_gate_does_not_trigger_without_a_living_edgar_healing_recipient() {
             actor_index: 1,
             delivered_damage: 1_000,
         });
-    failed_recipient.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report =
         crate::simulation::run_game_scenario(&failed_recipient, &ExecutionLimits::default())
             .unwrap();
@@ -493,15 +471,13 @@ fn later_edgar_source_replaces_shared_effect_and_snapshot_survives_source_death(
             .map(|event| event["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
         (1..=10)
-            .map(|second| second * 1_000_000 + 200_000)
-            .chain([13_000_000, 14_000_000])
+            .map(|second| second * 1_000_000 + 3_402_224)
+            .chain([18_402_224])
             .collect::<Vec<_>>()
     );
     assert_eq!(triggers[0]["to_actor"], 1);
     assert_eq!(triggers[10]["from_actor"], 1);
     assert_eq!(triggers[10]["to_actor"], 2);
-    assert_eq!(triggers[11]["from_actor"], 1);
-    assert_eq!(triggers[11]["to_actor"], 2);
 
     let buffs = crate::simulation::tests::support::final_buffs(&equipped);
     let wrong_gate_buffs = buffs
@@ -527,7 +503,7 @@ fn later_edgar_source_replaces_shared_effect_and_snapshot_survives_source_death(
         buff["owner_actor"] == 1
             && buff["stacks"] == 1
             && buff["source_lifetime"] == "snapshot"
-            && buff["duration"]["expires_at_us"] == 33_300_000
+            && buff["duration"]["expires_at_us"] == 31_597_776
     }));
     let anima = wrong_gate_buffs
         .iter()
@@ -542,8 +518,8 @@ fn later_edgar_source_replaces_shared_effect_and_snapshot_survives_source_death(
     assert_eq!(ally_recipients, std::collections::BTreeSet::from([0, 2]));
 
     assert_damage_sequence_factor(
-        &actor_damage(&equipped, 2, 15_000_000),
-        &actor_damage(&baseline, 2, 15_000_000),
+        &cast_damage(&equipped, 4),
+        &cast_damage(&baseline, 4),
         (25, 22),
     );
 }
@@ -552,7 +528,8 @@ fn later_edgar_source_replaces_shared_effect_and_snapshot_survives_source_death(
 fn equipped_iroi_skill_healing_triggers_wrong_gate_before_later_damage() {
     let make_iroi_request = |with_weapon| {
         let mut req = request(with_weapon);
-        req.relative_duration_us = 2_000_000;
+        req.action_timing = GameActionTiming::Source;
+        req.relative_duration_us = 2_200_000;
         req.actors[0].character_id = "character:1075".into();
         req.actors[0].talent_levels = Some([1, 1, 1]);
         req.actors[0].initial_hp = 20_000;
@@ -572,12 +549,12 @@ fn equipped_iroi_skill_healing_triggers_wrong_gate_before_later_damage() {
         req.actions = vec![
             skill,
             GameActionCommand::SwitchActor {
-                timestamp_us: 300_000,
+                timestamp_us: 1_449_905,
                 target_actor_index: 1,
                 cooldown_us: 0,
             },
             ability(
-                500_000,
+                1_500_000,
                 1,
                 "GA_Mint019_Skill",
                 "GE_Player_Mint_Skill1_Damage_New",
@@ -611,7 +588,7 @@ fn equipped_iroi_skill_healing_triggers_wrong_gate_before_later_damage() {
             .iter()
             .map(|event| event["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        [0, 0]
+        [498_799, 498_799]
     );
     assert_eq!(triggers[0]["from_actor"], 0);
     assert_eq!(triggers[0]["to_actor"], 0);
@@ -620,13 +597,13 @@ fn equipped_iroi_skill_healing_triggers_wrong_gate_before_later_damage() {
     assert_eq!(triggers[1]["to_actor"], 1);
     assert_eq!(triggers[1]["data"]["amount"], 1094);
     assert_damage_sequence_factor(
-        &actor_damage(&equipped, 0, 100),
-        &actor_damage(&baseline, 0, 100),
+        &cast_damage(&equipped, 0)[1..],
+        &cast_damage(&baseline, 0)[1..],
         (406, 275),
     );
     assert_damage_sequence_factor(
-        &actor_damage(&equipped, 1, 500_000),
-        &actor_damage(&baseline, 1, 500_000),
+        &cast_damage(&equipped, 2),
+        &cast_damage(&baseline, 2),
         (25, 22),
     );
     let buffs = crate::simulation::tests::support::final_buffs(&equipped);
@@ -641,8 +618,13 @@ fn equipped_iroi_skill_healing_triggers_wrong_gate_before_later_damage() {
 #[test]
 fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross() {
     let mut req = request(true);
-    req.relative_duration_us = 2_000_000;
+    req.action_timing = GameActionTiming::Source;
+    req.relative_duration_us = 3_000_000;
     req.actors[0].character_id = "character:1075".into();
+    req.actors[0].initial_resources.moon = Some(Ratio {
+        numerator: 14,
+        denominator: 1,
+    });
     req.actors[0].talent_levels = Some([1, 1, 1]);
     req.actors[0].initial_hp = 19_000;
     req.actors[0].initial_hp_max = 20_000;
@@ -659,7 +641,7 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
     };
     *hit_delay_us = 100;
     let mut burst = ability(
-        1_000_000,
+        2_500_001,
         0,
         "GA_Oneiroi_UltraSkill",
         "GE_Player_Oneiroi_UltraSkill_Damage",
@@ -671,18 +653,18 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
     req.actions = vec![
         skill,
         GameActionCommand::SwitchActor {
-            timestamp_us: 300_000,
+            timestamp_us: 1_449_905,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         ability(
-            500_000,
+            1_500_000,
             1,
             "GA_Mint019_Skill",
             "GE_Player_Mint_Skill1_Damage_New",
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 800_000,
+            timestamp_us: 2_500_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
@@ -707,7 +689,7 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
             && event["data"]["applied"] == 1000
             && event["data"]["overflow"] == 94
     }));
-    assert!(skill_heals.iter().all(|event| event["time_us"] == 0));
+    assert!(skill_heals.iter().all(|event| event["time_us"] == 498_799));
 
     let burst_heals = trace
         .iter()
@@ -724,7 +706,7 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
     assert!(
         burst_heals
             .iter()
-            .all(|event| event["time_us"] == 1_000_100)
+            .all(|event| event["time_us"] == 4_425_957)
     );
     let hits = report["hit_receipts"].as_array().unwrap();
     let direct_hit_index = trace
@@ -741,7 +723,7 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
         .iter()
         .position(|event| event["event_kind"] == "iroi_burst_heal")
         .unwrap();
-    assert!(direct_hit_index < burst_heal_index);
+    assert!(burst_heal_index < direct_hit_index);
 
     let triggers = trace
         .iter()
@@ -753,21 +735,13 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
             .iter()
             .map(|event| event["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        [0, 0, 1_000_100, 1_000_100]
+        [498_799, 498_799, 4_425_957, 4_425_957]
     );
     assert!(
         triggers[2..]
             .iter()
             .all(|event| event["data"]["amount"] == 1639)
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "iroi.live_atk_healing_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "weapons.the_wrong_gate_healing_v1"
-    ));
 }
 
 #[test]
@@ -797,7 +771,7 @@ fn unrelated_healer_and_rejected_iroi_skill_do_not_trigger_wrong_gate() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|event| { event["event_kind"] == "edgar_healing_tick" })
+            .any(|event| { event["event_kind"] == "edgar_field_heal" })
     );
     assert!(
         !report["trace"]

@@ -1,7 +1,4 @@
-use crate::HypothesisId;
 use crate::simulation::{PlayerInput, state::ActorRuntime};
-
-pub(crate) const AIM_HYPOTHESIS_ID: HypothesisId = HypothesisId::AimModeTransitionsV1;
 
 pub(crate) fn aim_packet(character: &str) -> Option<&'static str> {
     crate::registry::lookup_kit(character).and_then(|kit| kit.aim_packet())
@@ -24,10 +21,6 @@ pub(crate) fn special_ability(
     actor: &ActorRuntime,
 ) -> Option<(&'static str, &'static str)> {
     crate::registry::lookup_kit(character).and_then(|kit| kit.special_input(actor))
-}
-
-pub(crate) fn mode_hypothesis(character: &str) -> Option<HypothesisId> {
-    crate::registry::lookup_kit(character).and_then(|kit| kit.input_mode_hypothesis())
 }
 
 pub(crate) fn apply(

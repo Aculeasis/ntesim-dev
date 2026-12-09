@@ -1,21 +1,8 @@
 //! Paid finite Cyclone stages and their source-owned DEF carrier.
 use crate::runtime_api::{CallbackContext, CastContext, DamageContext};
-use crate::simulation::{ExactFraction as F, GameScenarioRequest, state::ActorRuntime};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorCycloneV1;
+use crate::simulation::{ExactFraction as F, state::ActorRuntime};
 pub(super) const DEF: &str = "hathor.cyclone_def";
 pub(super) const SOURCE: &str = "character:1025";
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(req) && !super::burst::accepted(req) {
-        return Err("Hathor cyclone_v1 requires burst_emergency_v1".into());
-    }
-    Ok(())
-}
 pub(super) fn plan(stage: u8) -> super::held::Plan {
     use super::clock::Boundary;
     let (hits, recovery, success) = match stage {
@@ -61,7 +48,6 @@ pub(super) fn plan(stage: u8) -> super::held::Plan {
     }
 }
 pub(super) fn commit(ctx: &mut CastContext<'_>, stage: u8) -> Result<u8, String> {
-    ctx.record_hypothesis(MODEL)?;
     let counter = super::burst::counter(ctx.actor);
     let state = ctx.actor.character.hathor_mut()?;
     if state.express_delivery_power < u32::from(stage) {
@@ -108,15 +94,11 @@ pub(super) fn clear(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
     ctx.state.buffs.remove_owned_buff(DEF, SOURCE, owner);
     super::burst::finish_cyclone(ctx, owner, "ModePause")
 }
-pub(crate) fn recovery(
-    actor: &ActorRuntime,
-    ability: &str,
-    now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+pub(crate) fn recovery(actor: &ActorRuntime, ability: &str, now: u64) -> Option<u64> {
     if ability != "GA_Hathor_Skill" || !super::burst::active(actor, now) {
         return None;
     }
-    super::clock::combo_gate(actor, now).map(|gate| (gate, MODEL))
+    super::clock::combo_gate(actor, now)
 }
 pub(crate) fn failure(
     actor: &ActorRuntime,

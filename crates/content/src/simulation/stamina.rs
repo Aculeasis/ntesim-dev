@@ -2,8 +2,6 @@ use super::{ExactFraction, GameAdmissionReason};
 use crate::formula::Ratio;
 use serde::{Deserialize, Serialize};
 
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::CombatStaminaV1;
-
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CombatStaminaProfile {

@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn native_kill_request() -> crate::simulation::GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -174,10 +173,6 @@ fn native_skia_kill_heals_owner_and_reports_capped_exact_hp_settlement() {
     assert_eq!(event["data"]["gross"], 12);
     assert_eq!(event["data"]["applied"], 12);
     assert_eq!(event["data"]["overflow"], 0);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::be_happy::HYPOTHESIS_ID.as_str()
-    ));
 
     req.actors[0].gear_procs.clear();
     let no_gear = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -231,36 +226,6 @@ fn be_happy_rounds_fractional_gross_once_and_full_hp_still_consumes_trigger() {
             && event["data"]["applied"] == 0
             && event["data"]["overflow"] == 12
     }));
-}
-
-#[test]
-fn runtime_recorder_records_and_validates_the_be_happy_hypothesis() {
-    let mut req = native_kill_request();
-    req.actors[0].gear_procs.clear();
-    let mut reached = std::collections::BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::be_happy::HYPOTHESIS_ID,
-        crate::weapons::be_happy::HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        reached[crate::weapons::be_happy::HYPOTHESIS_ID.as_str()],
-        crate::weapons::be_happy::HYPOTHESIS_ID.description()
-    );
-    req.model_assumptions.insert(
-        crate::weapons::be_happy::HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let rejected = crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::be_happy::HYPOTHESIS_ID,
-        crate::weapons::be_happy::HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(rejected.contains("conflicting reached model hypothesis"));
 }
 
 #[test]
@@ -408,10 +373,6 @@ fn delayed_native_kill_heals_its_off_field_owner() {
             .unwrap()["active_actor"],
         1
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::be_happy::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -520,16 +481,10 @@ fn be_happy_applies_static_source_healing_bonus() {
         trace[0].data.as_ref().and_then(|d| d.gross.zip(d.applied)),
         Some((4, 4))
     );
-    assert_eq!(
-        state.execution_model_assumptions
-            [crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()],
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
-    );
 }
 
 #[test]
 fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
-    let hypothesis_id = crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str();
     let req = callback_fixture();
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     state.advance_unpaused_test_clock(1);
@@ -552,11 +507,6 @@ fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
         },
     )
     .unwrap();
-    assert!(
-        !state
-            .execution_model_assumptions
-            .contains_key(hypothesis_id)
-    );
     assert_eq!(state.actors[0].hp, 54);
     for modifier in ["healing_bonus", "incoming_healing_bonus"] {
         state.actors[0].hp = 50;
@@ -602,10 +552,6 @@ fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
                 .as_ref()
                 .and_then(|d| d.gross.zip(d.applied)),
             Some((4, 4))
-        );
-        assert_eq!(
-            state.execution_model_assumptions[hypothesis_id],
-            crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
         );
         state.buffs = Default::default();
         trace.clear();

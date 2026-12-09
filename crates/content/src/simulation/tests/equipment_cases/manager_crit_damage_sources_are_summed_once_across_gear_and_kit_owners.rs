@@ -21,6 +21,8 @@ fn manager_crit_damage_sources_are_summed_once_across_gear_and_kit_owners() {
     haniel.character_id = "character:1020".into();
     haniel.awakening = ntesim_data::AwakeningSelection::prefix(6);
     haniel.gear_procs.clear();
+    haniel.initial_energy = 120;
+    haniel.energy_capacity = 120;
     req.actors.push(haniel);
     req.action_metadata.clear();
     req.actions = vec![
@@ -50,18 +52,18 @@ fn manager_crit_damage_sources_are_summed_once_across_gear_and_kit_owners() {
             array_index: 0,
             atk_rate: Ratio::one(),
             scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 100,
+            energy_cost: 120,
             recovery_us: 0,
             cooldown_us: 0,
             hit_delay_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 5_000_000,
+            timestamp_us: 5_240_809,
             target_actor_index: 0,
             cooldown_us: 4_000_000,
         },
         GameActionCommand::InvokeAbility {
-            timestamp_us: 5_000_000,
+            timestamp_us: 5_240_810,
             actor_index: 0,
             ability_id: "GA_Mint019_Melee".into(),
             damage_effect_id: "GE_Player_Mint_Melee1_Damage_New".into(),
@@ -74,9 +76,8 @@ fn manager_crit_damage_sources_are_summed_once_across_gear_and_kit_owners() {
             hit_delay_us: 0,
         },
     ];
-    req.relative_duration_us = 5_000_001;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["success"], true);
+    req.relative_duration_us = 6_000_000;
+    let report = crate::simulation::tests::edgar_full::run(&req);
     let hit = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -84,11 +85,13 @@ fn manager_crit_damage_sources_are_summed_once_across_gear_and_kit_owners() {
         .find(|hit| hit["command_index"] == 4)
         .unwrap();
     let exact = |fraction: &serde_json::Value| {
-        serde_json::from_value::<crate::simulation::ExactFraction>(fraction.clone())
-            .unwrap()
-            .to_f64()
+        serde_json::from_value::<ExactFraction>(fraction.clone()).unwrap()
     };
-    let multiplier = exact(&hit["crit_damage"]) / exact(&hit["non_crit_damage"]);
     // 1 + base 1/2 + Fireflies 1/4 + Mint A5 1/4 + Haniel A6 3/25.
-    assert!((multiplier - 2.12).abs() < 1e-9, "{multiplier}");
+    assert_eq!(
+        exact(&hit["crit_damage"]),
+        exact(&hit["non_crit_damage"])
+            .mul(ExactFraction::new(53, 25).unwrap())
+            .unwrap()
+    );
 }

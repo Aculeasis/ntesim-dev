@@ -131,14 +131,11 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
-    if !super::accepted(request) {
-        return Ok(None);
-    }
+) -> Result<Option<u64>, String> {
     let family = match ability {
         "jump" => Family::Jump,
         crate::characters::redirect_swap::INPUT => Family::RedirectSwap,
-        "dash" if super::super::secondary::accepted(request) => Family::Movement,
+        "dash" => Family::Movement,
         "GA_Elyms_Skill" if request.uses_source_timing() => Family::RedirectSkill,
         "GA_Elyms_Skill" => Family::Skill,
         "GA_Elyms_UltraSkill" | "GA_Elyms_UltraSkillB" => Family::Burst,
@@ -146,17 +143,7 @@ pub(crate) fn recovery(
         "switch_actor" => Family::Switch,
         _ => return Ok(None),
     };
-    let model = match family {
-        Family::Movement => super::super::secondary::MODEL,
-        Family::Jump
-        | Family::Skill
-        | Family::RedirectSkill
-        | Family::RedirectSwap
-        | Family::Burst
-        | Family::Normal
-        | Family::Switch => super::MODEL,
-    };
-    Ok(gate(actor, now, family)?.map(|deadline| (deadline, model)))
+    gate(actor, now, family)
 }
 
 pub(crate) fn held_recovery(
@@ -164,14 +151,13 @@ pub(crate) fn held_recovery(
     actor: &ActorRuntime,
     ability: &str,
     input: crate::simulation::GameHoldInput,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     let state = actor.character.elyms().ok()?;
     (request.uses_source_timing()
-        && super::accepted(request)
         && ability == "GA_Elyms_Melee"
         && input.duration_us >= super::super::parameters::PARAMETERS.hold_threshold_us
         && !state.riposte_ready)
-        .then_some((actor.locked_until_us, super::MODEL))
+        .then_some(actor.locked_until_us)
 }
 
 pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Option<u64>, String> {

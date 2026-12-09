@@ -1,9 +1,5 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::ZankouNormalChainV1;
-pub(crate) const HEARTWRENCH_HYPOTHESIS_ID: HypothesisId = super::forms::MODEL;
 
 pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
     (
@@ -34,7 +30,6 @@ pub(crate) fn direct_packet_energy(
             )))
     .then_some(crate::runtime_api::DirectPacketEnergyPolicy {
         trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-        hypothesis_id: HEARTWRENCH_HYPOTHESIS_ID,
         event_kind: "zankou_skill_direct_packet_energy_grant",
     })
 }

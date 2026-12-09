@@ -9,9 +9,6 @@ fn request_with_moon(moon: Ratio, dummies: usize) -> GameScenarioRequest {
     req.actors[0].initial_energy = 100;
     req.actors[0].initial_hp = 1000;
     req.actors[0].initial_resources.moon = Some(moon);
-    let model = crate::characters::iroi::dream::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn burst(time: u64) -> GameActionCommand {

@@ -5,24 +5,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ntesim_contracts::hypotheses::HypothesisId;
-
-pub(crate) const NORMAL_PHYSICAL_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::DamageTypeNormalAsPhysicalV1;
-#[cfg(test)]
-pub(crate) const NORMAL_PHYSICAL_ID: HypothesisId = NORMAL_PHYSICAL_HYPOTHESIS_ID;
-pub(crate) const NORMAL_PHYSICAL_HYPOTHESIS: &str = NORMAL_PHYSICAL_HYPOTHESIS_ID.as_str();
-pub(crate) const NORMAL_PHYSICAL_DESCRIPTION: &str = NORMAL_PHYSICAL_HYPOTHESIS_ID.description();
-
-pub(crate) const FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::DamageFixedCritRateAsProbabilityV1;
-#[cfg(test)]
-pub(crate) const FIXED_CRIT_PROBABILITY_ID: HypothesisId = FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID;
-pub(crate) const FIXED_CRIT_PROBABILITY_HYPOTHESIS: &str =
-    FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID.as_str();
-pub(crate) const FIXED_CRIT_PROBABILITY_DESCRIPTION: &str =
-    FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID.description();
-
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 pub enum ActionCategory {
@@ -92,7 +74,7 @@ impl ActionCategory {
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum MetadataProvenance {
     Native { evidence: Arc<NativeEvidence> },
-    AcceptedModelHypothesis { id: String, description: String },
+    Modeled,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -169,7 +151,7 @@ impl PacketClassification {
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum NormalizedMetadataProvenance {
     Native { evidence_id: usize },
-    AcceptedModelHypothesis { hypothesis_id: String },
+    Modeled,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -283,6 +265,11 @@ pub struct ActionPacketMetadata {
 }
 
 impl ActionPacketMetadata {
+    pub(crate) fn is_authored_research_packet(&self) -> bool {
+        self.binding.kind == ActionPacketBindingKind::ResearchDeclared
+            && self.action.identity_evidence.is_none()
+    }
+
     pub(crate) fn action_mut(&mut self) -> &mut ActionMetadata {
         Arc::make_mut(&mut self.action)
     }

@@ -3,11 +3,7 @@ use super::*;
 use serde_json::{Value, json};
 
 fn request(form: bool) -> GameScenarioRequest {
-    let mut req = super::chaos_verdict::request(3, form);
-    let model = crate::HypothesisId::ChaosVerdictContinuationV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    req
+    super::chaos_verdict::request(3, form)
 }
 fn normal(time: u64) -> GameActionCommand {
     make_action(
@@ -79,19 +75,6 @@ fn chaos_full_verdict_continuation_has_strict_lower_and_exclusive_end_after_gene
                 report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]["current"],
                 json!("0/1")
             );
-            let last_entry = report["action_metadata_ledger"]
-                .as_array()
-                .unwrap()
-                .last()
-                .unwrap();
-            assert!(support::has_assumption(
-                last_entry,
-                crate::HypothesisId::ChaosVerdictContinuationV1.as_str()
-            ));
-            assert!(!support::has_assumption(
-                last_entry,
-                crate::HypothesisId::ChaosNormalComboVerdictV1.as_str()
-            ));
         }
     }
     let mut req = ordinary();
@@ -155,9 +138,6 @@ fn chaos_continuation_keeps_captured_old_form_predicate_and_selects_new_live_bra
 #[test]
 fn chaos_interrupt_and_other_admission_end_the_live_continuation_after_recovery() {
     let mut req = ordinary();
-    let model = crate::HypothesisId::ChaosForcedInterruptV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.interrupt_events = vec![crate::simulation::GameActorInterruptEvent {
         timestamp_us: 20_100_000,
         actor_index: 0,
@@ -183,18 +163,22 @@ fn chaos_interrupt_and_other_admission_end_the_live_continuation_after_recovery(
         json!("1000/1")
     );
     let mut req = ordinary();
-    req.actions.push(normal(20_000_000));
+    req.actions.push(GameActionCommand::PlayerInput {
+        timestamp_us: 19_943_252,
+        actor_index: 0,
+        input: PlayerInput::Jump,
+        critical_success: false,
+    });
     hold(&mut req, 20_328_841, 200_000);
-    assert_eq!(run(&req)["execution_completed"], false); // No Normal-combo binding can replace the new Normal.
+    let report = run(&req);
+    assert_eq!(report["execution_completed"], false);
+    assert!(branch(&report, 17).is_empty());
 }
 
 #[test]
 fn chaos_full_stage_jump_retains_its_native_gate_during_live_continuation() {
     for time in [19_943_251, 19_943_252] {
         let mut req = ordinary();
-        let model = crate::HypothesisId::ChaosJumpCancelV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.actions.push(GameActionCommand::PlayerInput {
             timestamp_us: time,
             actor_index: 0,

@@ -6,7 +6,6 @@ pub(crate) fn bonus(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
     recipient: usize,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<F, String> {
     let element = |index: usize| {
         crate::registry::get_character_descriptor_by_id(&request.actors[index].character_id)
@@ -15,23 +14,16 @@ pub(crate) fn bonus(
     let recipient_element = element(recipient)?;
     let mut own = F::new(0, 1)?;
     for proc in &request.actors[recipient].gear_procs {
-        let (amount, id) = match proc {
+        let amount = match proc {
             GearProcConfig::BlackBookBreak {
                 break_intensity_bonus,
-            } => (
-                *break_intensity_bonus,
-                crate::weapons::black_book::HYPOTHESIS_ID,
-            ),
+            } => *break_intensity_bonus,
             GearProcConfig::JiaojuanBreak {
                 break_intensity_bonus,
                 ..
-            } => (
-                *break_intensity_bonus,
-                crate::weapons::jiaojuan::HYPOTHESIS_ID,
-            ),
+            } => *break_intensity_bonus,
             _ => continue,
         };
-        crate::runtime_api::record_hypothesis_id(request, assumptions, id)?;
         own = own.add(F::from_ratio(amount)?)?;
     }
     let matching = (0..request.actors.len())
@@ -57,11 +49,6 @@ pub(crate) fn bonus(
             else {
                 continue;
             };
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                assumptions,
-                crate::weapons::tuansanlang::HYPOTHESIS_ID,
-            )?;
             let candidate = F::from_ratio(*break_intensity_bonus)?;
             let lhs = candidate
                 .numerator

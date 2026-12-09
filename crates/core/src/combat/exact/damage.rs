@@ -13,7 +13,6 @@ pub struct ExactDirectDamageRequest {
     pub defense_ignore: ExactFraction,
     pub target_resistance: ExactFraction,
     pub resistance_reduction: ExactFraction,
-    pub negative_resistance_model: crate::combat::NegativeResistanceModel,
     pub final_multiplier: ExactFraction,
     pub special_multiplier: ExactFraction,
     pub crit_bonus: ExactFraction,
@@ -46,11 +45,7 @@ pub fn evaluate_direct_damage(
         one
     };
     let resistance = if standard {
-        resistance_factor(
-            req.target_resistance,
-            req.resistance_reduction,
-            req.negative_resistance_model,
-        )?
+        resistance_factor(req.target_resistance, req.resistance_reduction)?
     } else {
         one
     };

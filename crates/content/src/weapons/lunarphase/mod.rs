@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -10,8 +9,6 @@ use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearP
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 use ntesim_core::formula::Ratio;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsLunarphaseV1;
-
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     for proc in &ctx.config.gear_procs {
         if let GearProcConfig::LunarPhase {
@@ -20,19 +17,17 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
             ..
         } = proc
+            && ctx.action_metadata.input_role == Some(InputActionRole::Ultimate)
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
-            if ctx.action_metadata.input_role == Some(InputActionRole::Ultimate) {
-                crate::gear::schedule_cast_buff(
-                    ctx,
-                    ContentEvent::LunarPhaseProcGrant {
-                        actor_index: ctx.actor_index,
-                        cosmos_bonus: *cosmos_bonus,
-                        def_ignore: *def_ignore,
-                        duration_us: *duration_us,
-                    },
-                )?;
-            }
+            crate::gear::schedule_cast_buff(
+                ctx,
+                ContentEvent::LunarPhaseProcGrant {
+                    actor_index: ctx.actor_index,
+                    cosmos_bonus: *cosmos_bonus,
+                    def_ignore: *def_ignore,
+                    duration_us: *duration_us,
+                },
+            )?;
         }
     }
     Ok(())

@@ -19,13 +19,6 @@ struct InputRequest {
 
 pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
     match action {
-        "model_assumption" => {
-            let id: String = serde_json::from_slice(payload)
-                .map_err(|error| format!("invalid model assumption identity: {error}"))?;
-            ntesim_contracts::get_hypothesis_description(&id)
-                .map(|description| json!(description))
-                .ok_or_else(|| format!("unknown model assumption: {id}"))
-        }
         "inspect_script" => {
             let request: ntesim_content::dsl::inspection::InspectionRequest =
                 serde_json::from_slice(payload)

@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_market::request(targets);
-    let model = crate::HypothesisId::ChizHeldFullV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let mut ally = crate::dsl::compiler::compile_scenario(
         "options duration=20; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
          target hp=100000000 def=1080 resist%=0; active hotori;",
@@ -43,34 +40,15 @@ fn chiz_switch_during_loop_keeps_market_capital_until_expiry() {
     );
     assert_eq!(report["hits_settled"], 47);
     let pools = &report["final_actor_states"][0]["fractional_resources"];
-    // Fifteen 1293.75 pulses precede expiry. The last 1293.75 repays
-    // principal at expiry, then the final pulse draws that freed capacity.
-    assert_eq!(pools["chiz.market"]["spent"], json!("20700/1"));
-    assert_eq!(pools["chiz.loan_debt"]["spent"], json!("5175/4"));
-    assert_eq!(pools["chiz.loan_debt"]["granted"], json!("65175/4"));
+    // The 32% loss spends 4800 from the market wallet. Fifteen 637.5
+    // pulses precede expiry. The remaining 637.5 repays principal at
+    // expiry, then the final pulse draws that freed capacity.
+    assert_eq!(pools["chiz.market"]["spent"], json!("15000/1"));
+    assert_eq!(pools["chiz.loan_debt"]["spent"], json!("1275/2"));
+    assert_eq!(pools["chiz.loan_debt"]["granted"], json!("31275/2"));
     assert_eq!(pools["chiz.loan_debt"]["current"], json!("15000/1"));
     assert_eq!(pools["chiz.grain"]["current"], json!("0/1"));
     assert_eq!(pools["chiz.loan_debt"]["conserved"], true);
-}
-
-#[test]
-fn chiz_complete_invested_hold_never_silently_omits_a_missing_domain_model() {
-    for model in [
-        crate::HypothesisId::ChizOrdinaryClockV1,
-        crate::HypothesisId::ChizExactFinanceV1,
-        crate::HypothesisId::ChizPressedSkillV1,
-        crate::HypothesisId::ChizHeldSkillV1,
-        crate::HypothesisId::ChizHeldFullV1,
-        crate::HypothesisId::ChizMarketV1,
-    ] {
-        let mut req = request(1);
-        req.model_assumptions.remove(model.as_str());
-        assert!(
-            run_game_scenario(&req, &ExecutionLimits::default()).is_err(),
-            "{}",
-            model.as_str()
-        );
-    }
 }
 
 #[test]
@@ -88,7 +66,7 @@ fn chiz_paid_held_afterimage_preserves_market_until_expiry_and_reserved_full() {
         let pools = &actor["fractional_resources"];
         for (pool, current, granted, spent) in [
             ("chiz.grain", "0/1", "0/1", "0/1"),
-            ("chiz.loan_debt", "15000/1", "65175/4", "5175/4"),
+            ("chiz.loan_debt", "15000/1", "31275/2", "1275/2"),
         ] {
             for (key, amount) in [("current", current), ("granted", granted), ("spent", spent)] {
                 assert_eq!(pools[pool][key], json!(amount));
@@ -103,7 +81,7 @@ fn chiz_paid_held_afterimage_preserves_market_until_expiry_and_reserved_full() {
         assert_eq!(coins.len(), 16 * targets);
         assert!(coins.iter().all(|hit| hit["time_us"].as_u64().unwrap()
             > (5_779_881 + MARKET_PAUSE_US)
-            && hit["damage_base_override"] == json!("3879/1")));
+            && hit["damage_base_override"] == json!("1911/1")));
         let full = hits
             .iter()
             .filter(|hit| {

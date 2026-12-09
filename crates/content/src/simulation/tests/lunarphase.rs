@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -125,14 +124,6 @@ fn lunarphase_applies_atk_bonus_and_cosmos_damage_and_def_ignore_on_ultimate() {
         .map(|hit| hit["rounded_damage"].as_u64().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(hit_values, vec![600, 843, 638, 843, 843, 600]);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::lunarphase::HYPOTHESIS_ID.as_str()
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

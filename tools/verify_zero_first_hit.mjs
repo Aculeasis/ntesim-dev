@@ -29,12 +29,10 @@ const native = (request, name) => {
   const { audit, input_hashes, request_sha256, ...gameplay } = report;
   return gameplay;
 };
-const hypothesis = 'zero.a1_first_hit_v1';
 const publicRequest = compileNte(source).request;
 const publicReport = wasm.simulateGame(publicRequest);
 assert.deepEqual(publicReport, native(publicRequest, 'public-script'));
 validateObservations(publicRequest, publicReport);
-assert.ok(publicReport.resolved_model_assumption_ids.includes(hypothesis));
 const request = structuredClone(publicRequest);
 request.actors[0].talent_levels = [1, 1, 1];
 request.actors[0].static_stats.atk = '1000/1';
@@ -74,10 +72,16 @@ overlapping.actions.push({ kind: 'switch_actor', timestamp_us: 15, target_actor_
 const report = wasm.simulateGame(overlapping);
 validateObservations(overlapping, report);
 assert.deepEqual(report, native(overlapping, 'overlapping-off-field'));
-assert.equal(report.hits_settled, 10);
-assert.deepEqual(report.hit_receipts.map((hit) => hit.command_index), [1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
+const zeroHits = report.hit_receipts.filter((hit) => hit.actor_index === 0);
+const supportHits = report.hit_receipts.filter((hit) => hit.actor_index === 1);
+assert.deepEqual(zeroHits.map((hit) => hit.command_index), [1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
+assert.equal(supportHits.length, 1);
+assert.equal(supportHits[0].command_index, 2);
+assert.equal(supportHits[0].damage_effect_id, 'GE_Player_Mint_QTE1_Damage');
+assert.equal(supportHits[0].switch_origin.kind, 'support');
+assert.equal(report.hits_settled, zeroHits.length + supportHits.length);
 for (const commandIndex of [0, 1]) {
-  const hits = report.hit_receipts.filter((hit) => hit.command_index === commandIndex);
+  const hits = zeroHits.filter((hit) => hit.command_index === commandIndex);
   assert.deepEqual(hits.slice(0, 4).map((hit) => hit.damage_effect_id), skillPackets);
   assert.equal(hits.filter((hit) => hit.damage_effect_id.startsWith('GE_Player_Female046_Skill_Kill_Damage')).length, 1);
 }
@@ -85,13 +89,6 @@ assert.deepEqual(report, wasm.simulateGame(overlapping));
 const wrongCommand = structuredClone(report);
 wrongCommand.hit_receipts[0].command_index = 2;
 assert.throws(() => validateObservations(overlapping, wrongCommand), /command identity/);
-const omittedAssumption = structuredClone(report);
-for (const action of omittedAssumption.action_metadata_ledger)
-  delete action.execution_model_assumption_ids;
-assert.throws(() => validateObservations(overlapping, omittedAssumption), /resolved model assumptions/i);
-const conflictingAssumption = structuredClone(report);
-conflictingAssumption.action_metadata_ledger[0].execution_model_assumption_ids = ['contradictory'];
-assert.throws(() => validateObservations(overlapping, conflictingAssumption), /resolved model assumptions/i);
 const worker = new Worker(new URL('../web/tests/node_worker_bridge.mjs', import.meta.url), {
   workerData: { script: new URL('../web/src/infrastructure/worker/worker.ts', import.meta.url).href },
 });
@@ -108,5 +105,5 @@ try {
 } finally {
   await worker.terminate();
 }
-writeFileSync(new URL('verification.json', output), JSON.stringify({ status: 'passed', quality: 'incomplete', engine_source_sha256: report.engine_source_sha256, wasm_sha256: createHash('sha256').update(bytes).digest('hex'), cases, full_native_wasm_worker_parity: true, exact_replay: true, model_assumption_id: hypothesis }, null, 2) + '\n');
+writeFileSync(new URL('verification.json', output), JSON.stringify({ status: 'passed', quality: 'incomplete', engine_source_sha256: report.engine_source_sha256, wasm_sha256: createHash('sha256').update(bytes).digest('hex'), cases, full_native_wasm_worker_parity: true, exact_replay: true }, null, 2) + '\n');
 console.log('Zero A1: four-packet Skills, levels 79/80/81, off-field overlapping casts, per-target first-hit gating, independent damage arithmetic, and full CLI/WASM/Worker report parity.');

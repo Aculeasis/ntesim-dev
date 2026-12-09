@@ -178,7 +178,6 @@ pub(crate) fn held(
     Ok(Some(NormalActionOverride {
         packet: BRANCH,
         role: Some(InputActionRole::Normal),
-        model: MODEL,
         timing: Some((timing::BRANCH_GATES.recovery, 566_439)),
     }))
 }
@@ -192,7 +191,6 @@ pub(crate) fn riposte(actor: &ActorRuntime) -> Option<NormalActionOverride> {
         .then_some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(InputActionRole::CriticalRiposte),
-            model: MODEL,
             timing: Some((
                 timing::RIPOSTE_GATES.recovery,
                 RIPOSTE_SPAWN_TIME + RIPOSTE_FIRST_HIT,
@@ -201,7 +199,6 @@ pub(crate) fn riposte(actor: &ActorRuntime) -> Option<NormalActionOverride> {
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
     let packet = ctx
         .packet_metadata
         .map_or("", |packet| packet.damage_effect_id.as_str());
@@ -624,7 +621,7 @@ pub(crate) fn validate_plunge(
     {
         return Err("Exe Vertical Breach requires an authored airborne landing and a height bonus from 0 to 1".into());
     }
-    crate::runtime_api::record_hypothesis_id(ctx.request, &mut Default::default(), MODEL)
+    Ok(())
 }
 
 pub(crate) fn public_plunge() -> crate::build::PublicAction {
@@ -643,6 +640,5 @@ pub(crate) fn public_plunge() -> crate::build::PublicAction {
             hit_delay_us: 133_270,
         },
         advance_us: timing::PLUNGE_GATES.recovery,
-        model_assumptions: super::source_assumptions(),
     }
 }

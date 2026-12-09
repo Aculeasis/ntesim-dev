@@ -71,7 +71,6 @@ pub(crate) fn project(
                 "localized": upgrade["Description"]["LocalizedString"],
 
             },
-            "scope": crate::weapons::marching_beyond_time::HYPOTHESIS_ID.description(),
         }),
     )
 }

@@ -42,16 +42,7 @@ fn blackbird_normal_chain_has_seventeen_primary_groups_and_one_resource_grant_pe
         if first_dead {
             req.targets[0].hp_current = 0;
         }
-        let template = req.actions[0].clone();
-        req.actions = (0..5)
-            .map(|index| {
-                let mut action = template.clone();
-                if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
-                    *timestamp_us = index * 1000;
-                }
-                action
-            })
-            .collect();
+        req.actions = super::blackbird_actions::chain(0).collect();
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,

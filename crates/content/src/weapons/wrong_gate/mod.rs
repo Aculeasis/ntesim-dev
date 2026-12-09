@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -8,17 +7,7 @@ use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearP
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsTheWrongGateHealingV1;
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::WrongGate { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
@@ -54,11 +43,6 @@ pub(crate) fn on_healing(
     else {
         return Ok(());
     };
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let time_us = ctx.state.current_time_us;
     for owner in 0..ctx.state.actors.len() {
         ctx.state

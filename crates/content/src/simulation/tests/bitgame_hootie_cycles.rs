@@ -31,7 +31,7 @@ fn bitgame_refinements_use_real_off_field_ensembles_across_continuing_cycles() {
             config,
             Default::default(),
             &ExecutionLimits::default(),
-            &script.options[0].loc,
+            &script,
         )
         .unwrap()
         .run(42)

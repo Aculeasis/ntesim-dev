@@ -1,5 +1,4 @@
 use super::timing;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
@@ -10,23 +9,11 @@ const SKILL_INITIAL: &str = "GE_Player_Adler_Skill2_Damage";
 const SKILL_EARLY: &str = "GE_Player_Adler_Skill3_Damage";
 const SKILL_DOT: &str = "GE_Player_Adler_Skill_Damage";
 
-pub(crate) const BLESSING_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerBlessingShieldV1;
-
-pub(crate) const A4_OVERFLOW_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerBlessingA4OverflowV1;
-
-pub(crate) const R6_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerBlessingR6V1;
-
-pub(crate) const SKILL_TRAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerSkillTrainV1;
-pub(crate) const SKILL_ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::AdlerSkillAllInRangeDummyV1;
-pub(crate) const KARMA_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerKarmaV1;
-
 pub(crate) fn blessing_shield_id(granter_index: usize) -> String {
     format!("adler.blessing:{granter_index}")
 }
 
 pub(crate) fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(BLESSING_HYPOTHESIS_ID)?;
     let array_index = match ctx.request.actions.get(ctx.command_index) {
         Some(crate::simulation::GameActionCommand::InvokeAbility { array_index, .. }) => {
             *array_index
@@ -37,9 +24,10 @@ pub(crate) fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> 
         .ok()
         .and_then(|index| index.checked_add(1))
         .ok_or("Adler Skill shield level exceeds native curve coordinates")?;
-    if timing::selected(ctx.request) {
+    if ctx.request.uses_source_timing() {
         return schedule_marker(ctx, timing::SKILL_BLESSING, MarkerEffect::Blessing(level));
     }
+
     let living_sources = ctx
         .team_hp_snapshot
         .iter()
@@ -55,20 +43,18 @@ pub(crate) fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> 
         &living_sources,
         level,
     )?;
-    let duration_us = blessing_duration(ctx.config);
-    crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue.push(ScheduledGameEvent {
-        time_us: ctx.time_us,
-        priority: CausalPriority::ProcCallback,
-        seq: *ctx.sequence,
-        data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerBlessingShield {
-            granter_index: ctx.actor_index,
-            recipient_index: ctx.active_actor_index,
-            amount,
-            duration_us,
+    ctx.enqueue_content(
+        ctx.time_us,
+        CausalPriority::ProcCallback,
+        crate::callbacks::ContentEvent::AdlerSkillMarker(SkillMarker {
+            actor_index: ctx.actor_index,
+            command_index: ctx.command_index,
+            effect: MarkerEffect::CastBlessing {
+                recipient: ctx.active_actor_index,
+                amount,
+            },
         }),
-    });
-    Ok(())
+    )
 }
 
 fn blessing_amount(
@@ -109,21 +95,20 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Adler Skill requires its modeled Skill2 initial packet".into());
     }
-    ctx.record_hypothesis(SKILL_TRAIN_HYPOTHESIS_ID)?;
-    ctx.record_hypothesis(SKILL_ALL_IN_RANGE_HYPOTHESIS_ID)?;
-    ctx.record_hypothesis(KARMA_HYPOTHESIS_ID)?;
-    ctx.record_hypothesis(
-        crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID,
-    )?;
-    let timed = timing::selected(ctx.request);
-    if timed {
-        ctx.record_hypothesis(timing::MODEL)?;
+
+    let early_contacts = if ctx.request.uses_source_timing() {
         ctx.set_primary_timing(timing::SKILL_ARRIVAL, timing::SKILL_RECOVERY)?;
         schedule_marker(ctx, timing::SKILL_COOLDOWN_MARKER, MarkerEffect::Cooldown)?;
         schedule_marker(ctx, timing::SKILL_KARMA, MarkerEffect::Karma)?;
+        [
+            timing::arrival(ctx, timing::SKILL_FIRST_CONTACT)?,
+            timing::arrival(ctx, timing::SKILL_SECOND_CONTACT)?,
+        ]
     } else {
         capture_karma(ctx.actor.character.adler_mut()?, ctx.command_index);
-    }
+        [ctx.hit_time_us; 2]
+    };
+
     on_blessing_cast(ctx)?;
 
     let targets = std::iter::once(ctx.target_index)
@@ -132,14 +117,6 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .take(timing::SKILL_TARGET_CAP)
         .collect::<Vec<_>>();
     ctx.scope_primary_capped_aoe_group(SKILL_INITIAL, timing::SKILL_TARGET_CAP)?;
-    let early_contacts = if timed {
-        [
-            timing::arrival(ctx, timing::SKILL_FIRST_CONTACT)?,
-            timing::arrival(ctx, timing::SKILL_SECOND_CONTACT)?,
-        ]
-    } else {
-        [ctx.hit_time_us; 2]
-    };
     for time in early_contacts {
         ctx.schedule_native_capped_aoe_packet(SKILL_EARLY, time, timing::SKILL_TARGET_CAP)?;
     }
@@ -160,7 +137,6 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .try_into()
                 .map_err(|_| "Adler Skill coordinate exceeds u32")?,
             research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
     let metadata = ctx.child_packet_metadata(SKILL_DOT)?;
@@ -195,6 +171,10 @@ enum MarkerEffect {
     Cooldown,
     Karma,
     Blessing(u32),
+    CastBlessing {
+        recipient: usize,
+        amount: ExactFraction,
+    },
     InstallTrain(SkillTrain),
 }
 
@@ -289,6 +269,10 @@ pub(crate) fn apply_marker(
             )?;
             let duration = blessing_duration(&ctx.request.actors[actor_index]);
             apply_blessing_shield(ctx, actor_index, active, amount, duration)?;
+        }
+        MarkerEffect::CastBlessing { recipient, amount } => {
+            let duration = blessing_duration(&ctx.request.actors[actor_index]);
+            apply_blessing_shield(ctx, actor_index, recipient, amount, duration)?;
         }
         MarkerEffect::InstallTrain(train) => {
             let interval_us = super::values::SKILL_TICK_INTERVAL_US;
@@ -406,13 +390,13 @@ fn shield_owner(shield_id: &str) -> Option<usize> {
         .and_then(|index| index.parse().ok())
 }
 
-pub(crate) fn shield_break_overflow_model(
+pub(crate) fn shield_break_overflow_effect(
     config: &crate::simulation::GameActorConfig,
     owner: usize,
     shield_id: &str,
-) -> Option<crate::HypothesisId> {
+) -> Option<&'static str> {
     (shield_owner(shield_id) == Some(owner) && config.awakening.has_effect(4))
-        .then_some(A4_OVERFLOW_HYPOTHESIS_ID)
+        .then_some("adler.blessing_shield_overflow")
 }
 
 pub(crate) fn recipient_modifiers(
@@ -436,7 +420,6 @@ pub(crate) fn recipient_modifiers(
         });
         if shield_active {
             value = value.add_damage(crate::simulation::ExactFraction::new(1, 10)?)?;
-            value.record_hypothesis(ctx.request, R6_HYPOTHESIS_ID)?;
         }
     }
     Ok(value)
@@ -510,12 +493,6 @@ pub(crate) fn a4_overflow_cap(
     Ok(Some(def.mul(ExactFraction::new(1, 2)?)?.round_u64()?))
 }
 
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerNormalChainV1;
-
-pub(crate) const BURST_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerBurstSunyasV1;
-
-pub(crate) const A5_ENERGY_HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerA5BurstEnergyRefundV1;
-
 fn on_burst_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.ability_id != "GA_Adler_UltraSkill" {
         return Ok(());
@@ -532,108 +509,75 @@ fn on_burst_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.targets.len() != ctx.request.targets.len() {
         return Err("Adler Burst requires live target population at admission".into());
     }
-    let timed = timing::selected(ctx.request);
-    let use_intervals = timed
-        || ctx
-            .request
-            .model_assumptions
-            .contains_key(HypothesisId::AdlerBurstIntervalsV1.as_str());
-    if use_intervals {
-        if timed {
-            ctx.record_hypothesis(timing::MODEL)?;
-            ctx.actor.switch_action_locked_until_us = timing::arrival(ctx, timing::BURST_SWAP)?;
-        }
-        ctx.record_hypothesis(HypothesisId::AdlerBurstIntervalsV1)?;
-        let targets: Vec<_> = ctx
-            .targets
-            .iter()
-            .enumerate()
-            .filter_map(|(index, target)| (target.hp_current > 0).then_some(index))
-            .collect();
-        let is_sole = targets.len() == 1;
-        ctx.cancel_primary_delivery()?;
-        let volley1_time_us = timing::arrival(ctx, timing::BURST_LAUNCH)?;
-        for _ in 0..5 {
-            for &target in &targets {
-                ctx.schedule_native_child_packet(packet, target, volley1_time_us)?;
-            }
-        }
-        if is_sole {
-            let volley2_time_us = timing::arrival(ctx, timing::BURST_REBOUND)?;
-            for _ in 0..5 {
-                ctx.schedule_native_child_packet(rebound, targets[0], volley2_time_us)?;
-            }
-        }
-        let callback_time_us = timing::arrival(ctx, timing::BURST_REBOUND)?;
-        if ctx.config.awakening.has_effect(5) {
-            ctx.record_hypothesis(A5_ENERGY_HYPOTHESIS_ID)?;
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue.push_on(
-                crate::simulation::timer_policy::action(ctx.actor_index, ctx.command_index, false),
-                ScheduledGameEvent {
-                    time_us: callback_time_us,
-                    priority: CausalPriority::ProcCallback,
-                    seq: *ctx.sequence,
-                    data: GameEventData::Content(
-                        crate::callbacks::ContentEvent::AdlerA5EnergyGrant {
-                            actor_index: ctx.actor_index,
-                        },
-                    ),
-                },
-            );
-        }
-        if ctx.config.awakening.has_effect(1) {
-            ctx.record_hypothesis(KARMA_HYPOTHESIS_ID)?;
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue.push_on(
-                crate::simulation::timer_policy::action(ctx.actor_index, ctx.command_index, false),
-                ScheduledGameEvent {
-                    time_us: callback_time_us,
-                    priority: CausalPriority::ProcCallback,
-                    seq: *ctx.sequence,
-                    data: GameEventData::Content(
-                        crate::callbacks::ContentEvent::AdlerA1KarmaGrant {
-                            actor_index: ctx.actor_index,
-                        },
-                    ),
-                },
-            );
-        }
-        return Ok(());
-    }
 
-    ctx.record_hypothesis(BURST_HYPOTHESIS_ID)?;
-    if ctx.config.awakening.has_effect(5) {
-        ctx.record_hypothesis(A5_ENERGY_HYPOTHESIS_ID)?;
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: ctx.time_us,
-            priority: CausalPriority::ProcCallback,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerA5EnergyGrant {
-                actor_index: ctx.actor_index,
-            }),
-        });
-    }
-    if ctx.config.awakening.has_effect(1) {
-        ctx.record_hypothesis(KARMA_HYPOTHESIS_ID)?;
-        let state = ctx.actor.character.adler_mut()?;
-        state.karma_stacks = state.karma_stacks.saturating_add(20).min(20);
-    }
+    let source_timing = ctx.request.uses_source_timing();
+    let (launch_time_us, rebound_time_us) = if source_timing {
+        ctx.actor.switch_action_locked_until_us = timing::arrival(ctx, timing::BURST_SWAP)?;
+        ctx.cancel_primary_delivery()?;
+        (
+            timing::arrival(ctx, timing::BURST_LAUNCH)?,
+            timing::arrival(ctx, timing::BURST_REBOUND)?,
+        )
+    } else {
+        (ctx.hit_time_us, ctx.hit_time_us)
+    };
+
     let targets: Vec<_> = ctx
         .targets
         .iter()
         .enumerate()
         .filter_map(|(index, target)| (target.hp_current > 0).then_some(index))
         .collect();
-    let strikes = if targets.len() == 1 { 10 } else { 5 };
-    for strike in 0..strikes {
-        let effect = if strike < 5 { packet } else { rebound };
+    for strike in 0..5 {
         for &target in &targets {
-            if strike != 0 || target != ctx.target_index {
-                ctx.schedule_native_child_packet(effect, target, ctx.hit_time_us)?;
+            if source_timing || strike != 0 || target != ctx.target_index {
+                ctx.schedule_native_child_packet(packet, target, launch_time_us)?;
             }
         }
+    }
+    if let [target] = targets.as_slice() {
+        for _ in 0..5 {
+            ctx.schedule_native_child_packet(rebound, *target, rebound_time_us)?;
+        }
+    }
+    if ctx.config.awakening.has_effect(5) {
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        let event = ScheduledGameEvent {
+            time_us: if source_timing {
+                rebound_time_us
+            } else {
+                ctx.time_us
+            },
+            priority: CausalPriority::ProcCallback,
+            seq: *ctx.sequence,
+            data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerA5EnergyGrant {
+                actor_index: ctx.actor_index,
+            }),
+        };
+        if source_timing {
+            ctx.queue.push_on(
+                crate::simulation::timer_policy::action(ctx.actor_index, ctx.command_index, false),
+                event,
+            );
+        } else {
+            ctx.queue.push(event);
+        }
+    }
+    if ctx.config.awakening.has_effect(1) && source_timing {
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        ctx.queue.push_on(
+            crate::simulation::timer_policy::action(ctx.actor_index, ctx.command_index, false),
+            ScheduledGameEvent {
+                time_us: rebound_time_us,
+                priority: CausalPriority::ProcCallback,
+                seq: *ctx.sequence,
+                data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerA1KarmaGrant {
+                    actor_index: ctx.actor_index,
+                }),
+            },
+        );
+    } else if ctx.config.awakening.has_effect(1) {
+        ctx.actor.character.adler_mut()?.karma_stacks = 20;
     }
     Ok(())
 }
@@ -663,10 +607,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.actor.character.reset_normal_chain();
     match (ability_id, effect) {
         (SKILL, _) => on_skill_cast(ctx),
-        ("GA_Adler_Melee", Some(timing::AIM)) if timing::selected(ctx.request) => {
-            ctx.record_hypothesis(timing::MODEL)?;
-            ctx.set_primary_timing(52_044, 500_000)
-        }
+        ("GA_Adler_Melee", Some(timing::AIM)) => ctx.set_primary_timing(52_044, 500_000),
         _ => on_burst_cast(ctx),
     }
 }
@@ -683,7 +624,6 @@ fn on_normal_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ],
         &["GE_Player_Adler_Melee5_Damage"],
     ];
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.adler_mut()?;
     let stage = crate::characters::normal::after_gap(
         state.normal_stage,
@@ -692,15 +632,12 @@ fn on_normal_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     );
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
-    let timed = timing::selected(ctx.request);
     let contacts = timing::NORMAL_CONTACTS[stage];
-    if timed {
-        ctx.record_hypothesis(timing::MODEL)?;
+    let source_timing = ctx.request.uses_source_timing();
+    if source_timing {
         ctx.set_primary_timing(contacts[0], timing::NORMAL_RECOVERY[stage])?;
     }
-    if stage == 3 {
-        ctx.record_hypothesis(HypothesisId::AdlerNormalChain13V1)?;
-    }
+
     let (primary, rest) = PACKETS[stage].split_first().expect("nonempty Normal stage");
     if stage != 0 {
         ctx.replace_native_primary_packet(primary)?;
@@ -711,7 +648,7 @@ fn on_normal_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.scope_primary_capped_aoe_group(primary, timing::MELEE_TARGET_CAP)?;
     }
     for (&packet, &offset) in rest.iter().zip(&contacts[1..]) {
-        let time_us = if timed {
+        let time_us = if source_timing {
             timing::arrival(ctx, offset)?
         } else {
             ctx.hit_time_us
@@ -770,11 +707,6 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         | "GE_Player_Adler_AirAttack_Damage" => 1,
         _ => return Ok(()),
     };
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        ctx.execution_assumptions,
-        KARMA_HYPOTHESIS_ID,
-    )?;
     let state = ctx.actor.character.adler_mut()?;
     if ctx
         .packet_group_id
@@ -797,13 +729,6 @@ pub(crate) fn transfer_party_shield(
     if ctx.state.actors[new_active_actor].hp == 0 || ctx.state.actors[granter_index].hp == 0 {
         return Ok(());
     }
-    let interception = ctx
-        .request
-        .model_assumptions
-        .contains_key(HypothesisId::AdlerBlessingPartyInterceptionV1.as_str());
-    if !interception {
-        return Ok(());
-    }
     let now_us = ctx.state.current_time_us;
     let shield_id = blessing_shield_id(granter_index);
     let actor_count = ctx.state.actors.len();
@@ -817,11 +742,6 @@ pub(crate) fn transfer_party_shield(
             .position(|s| s.id == shield_id && s.remaining_hp > 0 && s.expires_at_us > now_us)
         {
             let shield = ctx.state.actors[other].shields.remove(pos);
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                HypothesisId::AdlerBlessingPartyInterceptionV1,
-            )?;
             let max_hp = crate::simulation::state::effective_hp_max(
                 &ctx.state.buffs,
                 ctx.state.actors[new_active_actor].hp_max_base,
@@ -892,11 +812,6 @@ pub(crate) fn skill_tick(
     let Some(&end_time_us) = state.skill_deadlines.get(&target_index) else {
         return Ok(());
     };
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        SKILL_TRAIN_HYPOTHESIS_ID,
-    )?;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: ctx.state.current_time_us,

@@ -24,12 +24,6 @@ fn switch(timestamp_us: u64, target: usize) -> GameActionCommand {
     }
 }
 
-fn accept_incoming_damage(req: &mut GameScenarioRequest) {
-    let id = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
-}
-
 fn incoming(timestamp_us: u64, actor_index: usize, delivered_damage: u64) -> GameActorDamageEvent {
     GameActorDamageEvent {
         timestamp_us,
@@ -84,7 +78,6 @@ fn hotori_time_stop_pauses_enemy_schedules_for_the_actual_interval() {
     req.relative_duration_us = 60_000_000;
     req.actions = vec![burst(20_000_000)];
     req.incoming_damage_events = vec![incoming(25_000_000, 0, 100), incoming(40_000_000, 0, 100)];
-    accept_incoming_damage(&mut req);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -138,7 +131,6 @@ fn hotori_pause_forced_cancellation_clips_setup_and_active_stop_without_refund()
             armor_damage: None,
         }];
         req.incoming_damage_events = vec![incoming(21_000_000, 0, 100)];
-        accept_incoming_damage(&mut req);
         let report = run_game_scenario(&req, &Default::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -204,7 +196,7 @@ fn hotori_time_stop_pauses_vita_buds_only_without_b2() {
         req.actions = vec![
             switch(0, 1),
             switch(28_000_000, 2),
-            switch(29_000_000, 0),
+            switch(29_700_000, 0),
             burst(30_000_000),
         ];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();

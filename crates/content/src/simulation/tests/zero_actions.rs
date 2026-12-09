@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -143,10 +142,6 @@ fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
         hits,
         [147_581, 265_589, 382_343, 1_131_924].map(|time| (time, 0, Some(0)))
     );
-    assert!(has_assumption_id(
-        &serde_json::to_value(&result.report).unwrap()["resolved_model_assumption_ids"],
-        "combat.redirect_swap_v1",
-    ));
     super::assert_native_replay(&result);
 
     let mut request = result.request;
@@ -518,10 +513,6 @@ fn zero_skill_train_matches_all_four_native_packets_and_resonance_projection() {
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
             );
         }
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::zero::skill::SKILL_PACKETS_HYPOTHESIS_ID.as_str()
-        ));
     }
 }
 
@@ -605,13 +596,14 @@ fn zero_off_field_delivery_and_dead_target_boundary() {
         },
     ];
     let off_field = run_game_scenario(&req_off_field, &ExecutionLimits::default()).unwrap();
-    assert_eq!(off_field["hits_settled"], 9);
+    assert_eq!(off_field["hits_settled"], 10);
     assert!(
         off_field["hit_receipts"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|receipt| receipt["damage_effect_id"] != "ntesim.reaction.blossom")
+            .filter(|receipt| receipt["actor_index"] == 0
+                && receipt["damage_effect_id"] != "ntesim.reaction.blossom")
             .all(|receipt| {
                 receipt["actor_index"] == 0
                     && receipt["ability_id"] == "GA_Female046_Skill"
@@ -958,28 +950,6 @@ fn zero_normal_chain_strict_and_pending_final_stage() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        "owner.action_role.character_1046_melee_v1".into(),
-        "Classify this exact Zero action as Melee because the frozen character action identity names its primary attack and the effect-config row is absent; owner role is an explicit model hypothesis.".into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -1162,35 +1132,6 @@ fn zero_burst_multi_target_aoe_dummy_strict_acceptance() {
     target2.target_index = 1;
     req.targets.push(target2);
     req.actors[0].talent_levels = None;
-    let role =
-        crate::characters::action_roles::resolve("character:1046", "GA_Female046_UltraSkill")
-            .unwrap();
-    req.model_assumptions
-        .insert(role.hypothesis_id.into(), role.description.into());
-    req.model_assumptions.insert(
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,

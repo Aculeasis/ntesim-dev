@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn hp_suit_request() -> GameScenarioRequest {
     let mut request = research_request();
@@ -26,12 +25,6 @@ fn hp_suit_request() -> GameScenarioRequest {
     request.targets[0].resistance = Ratio::zero();
     request.action_metadata.clear();
     request.stochastic_crit = None;
-    request.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     request.actions.clear();
     request
 }
@@ -149,10 +142,6 @@ fn hp_suit_damage_grants_stack_and_raises_effective_max_hp() {
             .count(),
         1
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::hp_suit::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

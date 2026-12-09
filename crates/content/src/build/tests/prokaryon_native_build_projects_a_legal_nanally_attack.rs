@@ -30,14 +30,9 @@ fn prokaryon_native_build_projects_a_legal_nanally_attack() {
         Some(BTreeMap::from([("GA_Nanally_Melee".into(), 8)]));
     request.action_projection = Some(ActionProjection {
         policy: ActionProjectionPolicy::NativeSkillLevelV1,
-        hypothesis: "Project Nanally's purchased Basic Attack coordinate from frozen native data."
-            .into(),
     });
     request.gear_projection = Some(GearProjection {
         policy: GearProjectionPolicy::NativeWeaponCurveV1,
-        hypothesis: crate::weapons::prokaryon::HYPOTHESIS_ID
-            .description()
-            .into(),
     });
     let limits = ExecutionLimits::default();
     let native_build = equipment::compile(&tables, &request.builds[0].build).unwrap();

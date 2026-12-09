@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "projection_policy": "known_static_additive_v1",
-  "hypothesis": "Use the partial known static additive build constants for every hit, with native character element plus general bonus; passive application and game eligibility remain unresolved.",
   "scenario": {
     "schema_version": 1,
     "content_id": "ntesim-current",
@@ -47,7 +46,8 @@
             "max_stacks": 7,
             "duration_us": 10000000
           }
-        ]
+        ],
+        "initial_cycle": 100
       },
       {
         "slot": 1,
@@ -62,8 +62,8 @@
         "purchased_qte_level": 10,
         "initial_hp": 22083,
         "initial_hp_max": 22083,
-        "initial_energy": 100,
-        "energy_capacity": 100,
+        "initial_energy": 120,
+        "energy_capacity": 120,
         "weapon_id": "weapon:fork_mofeikesi",
         "weapon_tier": 1,
         "set_id": "set:Suit11",
@@ -76,7 +76,8 @@
           "crit_damage_bonus": "1/2",
           "elemental_bonus": "27/50"
         },
-        "gear_procs": []
+        "gear_procs": [],
+        "initial_cycle": 100
       }
     ],
     "targets": [
@@ -91,69 +92,103 @@
     ],
     "actions": [
       {
-        "kind": "invoke_ability",
-        "timestamp_us": 0,
+        "ability_id": "GA_Mint019_Melee",
         "actor_index": 0,
-        "ability_id": "ga_mint019_melee",
-        "damage_effect_id": "ge_player_mint_melee1_damage_new",
         "array_index": 0,
-        "atk_rate": "0/1",
-        "energy_cost": 0,
-        "recovery_us": 800000,
+        "atk_rate": "1/1",
         "cooldown_us": 0,
-        "hit_delay_us": 0
-      },
-      {
-        "kind": "invoke_ability",
-        "timestamp_us": 1000000,
-        "actor_index": 0,
-        "ability_id": "ga_mint019_skill",
-        "damage_effect_id": "ge_player_mint_skill1_damage_new",
-        "array_index": 0,
-        "atk_rate": "0/1",
+        "damage_effect_id": "GE_Player_Mint_Melee1_Damage_New",
         "energy_cost": 0,
-        "recovery_us": 1200000,
-        "cooldown_us": 8000000,
-        "hit_delay_us": 0
+        "hit_delay_us": 0,
+        "kind": "invoke_ability",
+        "recovery_us": 800000,
+        "scaling_stat": "atk",
+        "timestamp_us": 0
       },
       {
-        "kind": "invoke_ability",
-        "timestamp_us": 2500000,
+        "ability_id": "GA_Mint019_Skill",
         "actor_index": 0,
-        "ability_id": "ga_mint019_ultraskill",
-        "damage_effect_id": "ge_player_mint_utraskill1_damage_new",
         "array_index": 0,
-        "atk_rate": "0/1",
-        "energy_cost": 100,
-        "recovery_us": 2000000,
-        "cooldown_us": 20000000,
-        "hit_delay_us": 0
-      },
-      {
-        "kind": "switch_actor",
-        "timestamp_us": 4600000,
-        "target_actor_index": 1,
-        "cooldown_us": 1000000
-      },
-      {
+        "atk_rate": "1/1",
+        "cooldown_us": 6000000,
+        "damage_effect_id": "GE_Player_Mint_Skill1_Damage_New",
+        "energy_cost": 0,
+        "hit_delay_us": 0,
         "kind": "invoke_ability",
-        "timestamp_us": 4700000,
-        "actor_index": 1,
-        "ability_id": "GA_Sagiri_UltraSkill",
-        "damage_effect_id": "GE_Player_Sagiri_UltraSkill1_Damage",
+        "recovery_us": 1200000,
+        "scaling_stat": "atk",
+        "timestamp_us": 848860
+      },
+      {
+        "ability_id": "GA_Mint019_UltraSkill",
+        "actor_index": 0,
         "array_index": 0,
-        "atk_rate": "0/1",
+        "atk_rate": "1/1",
+        "cooldown_us": 15000000,
+        "damage_effect_id": "GE_Player_Mint_UtraSkill1_Damage_New",
         "energy_cost": 100,
-        "recovery_us": 1000000,
+        "hit_delay_us": 0,
+        "kind": "invoke_ability",
+        "recovery_us": 2000000,
+        "scaling_stat": "atk",
+        "timestamp_us": 1816183
+      },
+      {
+        "cooldown_us": 250000,
+        "kind": "switch_actor",
+        "target_actor_index": 1,
+        "timestamp_us": 5719672
+      },
+      {
+        "ability_id": "GA_Sagiri_Skill",
+        "actor_index": 1,
+        "array_index": 0,
+        "atk_rate": "1/1",
+        "cooldown_us": 16000000,
+        "damage_effect_id": "GE_Player_Sagiri_Skill1_Damage",
+        "energy_cost": 0,
+        "hit_delay_us": 0,
+        "kind": "invoke_ability",
+        "recovery_us": 1200000,
+        "scaling_stat": "atk",
+        "timestamp_us": 7495791
+      },
+      {
+        "ability_id": "GA_Sagiri_UltraSkill",
+        "actor_index": 1,
+        "array_index": 0,
+        "atk_rate": "1/1",
         "cooldown_us": 20000000,
-        "hit_delay_us": 100000
+        "damage_effect_id": "GE_Player_Sagiri_UltraSkill1_Damage",
+        "energy_cost": 120,
+        "hit_delay_us": 0,
+        "kind": "invoke_ability",
+        "recovery_us": 2000000,
+        "scaling_stat": "atk",
+        "timestamp_us": 9162364
+      },
+      {
+        "ability_id": "GA_Sagiri_Melee",
+        "actor_index": 1,
+        "array_index": 0,
+        "atk_rate": "1/1",
+        "cooldown_us": 0,
+        "damage_effect_id": "GE_Player_Sagiri_Melee1_Damage",
+        "energy_cost": 0,
+        "hit_delay_us": 0,
+        "kind": "invoke_ability",
+        "recovery_us": 800000,
+        "scaling_stat": "atk",
+        "timestamp_us": 12696300
       }
     ],
-    "model_assumptions": {},
     "relative_duration_us": 20000000,
     "clock_contract": "relative-combat-v1",
     "timer_policy": "paused-world-v1",
-    "absolute_limit_us": 3600000000
+    "absolute_limit_us": 3600000000,
+    "action_timing": "source",
+    "action_admission_order": "after_settled_events",
+    "source_exhausted": true
   },
   "builds": [
     {
@@ -236,11 +271,9 @@
     }
   ],
   "action_projection": {
-    "policy": "native_skill_level_v1",
-    "hypothesis": "Initial purchased level 1; upgrade coordinate L buys level L+1; effective level selects damage-array coordinate level-1; resonance_3 grants +1 at awakening 3..6 to configured resonance abilities across supported released characters. ATK-only single-hit partial execution and caller timing/cost policies remain explicit."
+    "policy": "native_skill_level_v1"
   },
   "gear_projection": {
-    "policy": "native_weapon_curve_v1",
-    "hypothesis": "Equipped native weapon parameters select exact refinement values: Mind Royale grants energy on Skill; Good Boy grants team ATK percentage on Ultimate."
+    "policy": "native_weapon_curve_v1"
   }
 }

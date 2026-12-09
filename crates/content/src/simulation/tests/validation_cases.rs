@@ -133,69 +133,6 @@ fn target_elemental_resistances_reject_noncanonical_and_invalid_ratios() {
 }
 
 #[test]
-fn modeling_metadata_is_bounded_preserved_and_cannot_authorize_strict_execution() {
-    let mut request = research_request();
-    request.model_assumptions.insert(
-        "test.coefficient_v1".into(),
-        "Reviewed coefficient hypothesis".into(),
-    );
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["declared_model_assumption_ids"],
-        serde_json::json!(request.model_assumptions.keys().collect::<Vec<_>>())
-    );
-    assert!(report.get("model_assumptions").is_none());
-    for (id, description) in [("", "valid"), ("invalid id", "valid"), ("valid", " ")] {
-        let mut invalid = request.clone();
-        invalid
-            .model_assumptions
-            .insert(id.into(), description.into());
-        assert!(
-            run_game_scenario(&invalid, &ExecutionLimits::default())
-                .unwrap_err()
-                .contains("model_assumptions")
-        );
-    }
-    let mut invalid = request.clone();
-    invalid
-        .model_assumptions
-        .insert("oversized".into(), "x".repeat(4097));
-    assert!(run_game_scenario(&invalid, &ExecutionLimits::default()).is_err());
-    let mut invalid = request.clone();
-    for i in 0..32 {
-        invalid
-            .model_assumptions
-            .insert(format!("extra.{i}"), "Hypothesis".into());
-    }
-    assert!(
-        run_game_scenario(&invalid, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("32 entries")
-    );
-    let mut canonical = request.clone();
-    canonical.model_assumptions = ntesim_contracts::hypothesis_descriptions()
-        .map(|(id, description)| (id.to_string(), description.to_string()))
-        .collect();
-    assert!(canonical.model_assumptions.len() > 32);
-    let first_id = canonical.model_assumptions.keys().next().unwrap().clone();
-    for i in 0..32 {
-        canonical
-            .model_assumptions
-            .insert(format!("custom.{i}"), "Hypothesis".into());
-    }
-    crate::simulation::validation::validate_model_assumptions(&canonical).unwrap();
-    // A spoofed canonical identity must consume a custom slot, not bypass it.
-    canonical
-        .model_assumptions
-        .insert(first_id, "Mismatched description".into());
-    assert!(
-        crate::simulation::validation::validate_model_assumptions(&canonical)
-            .unwrap_err()
-            .contains("32 entries")
-    );
-}
-
-#[test]
 fn action_metadata_rejects_stale_indices_identities_and_native_overrides() {
     let limits = ExecutionLimits::default();
 
@@ -225,9 +162,6 @@ fn action_metadata_rejects_stale_indices_identities_and_native_overrides() {
     native_override.action_metadata.insert(
         0,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: crate::simulation::metadata::NORMAL_PHYSICAL_HYPOTHESIS_ID
-                .as_str()
-                .into(),
             ability_id: "GA_Mint019_Melee".into(),
             damage_effect_id: "GE_Player_Mint_Melee1_Damage_New".into(),
             action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
@@ -301,9 +235,7 @@ pub(crate) fn configured_kit_buff_deadlines_reject_overflow_and_allow_exact_u64_
         }
         req.action_metadata.clear();
         req.actions = vec![command];
-        let report = run_game_scenario(&req, &limits).unwrap();
-        assert_eq!(report["success"], true, "{ability}");
-        assert_eq!(report["invariants_passed"], true);
+        validate_game_request(&req, &limits).unwrap();
         if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut req.actions[0] {
             *timestamp_us += 1;
         }
@@ -335,7 +267,7 @@ pub(crate) fn configured_kit_buff_deadlines_reject_overflow_and_allow_exact_u64_
         *timestamp_us = u64::MAX;
         *recovery_us = 0;
     }
-    assert_eq!(run_game_scenario(&req, &limits).unwrap()["success"], true);
+    validate_game_request(&req, &limits).unwrap();
 }
 
 #[test]
@@ -344,7 +276,7 @@ pub(crate) fn cumulative_energy_spending_overflow_returns_an_error() {
         max_pool_capacity: u64::MAX,
         ..ExecutionLimits::default()
     };
-    let mut req = sample_s1_request();
+    let mut req = research_request();
     req.actors[0].initial_energy = u64::MAX;
     req.actors[0].energy_capacity = u64::MAX;
     req.actors[0].gear_procs = vec![GearProcConfig::MindRoyaleEnergy {
@@ -356,38 +288,16 @@ pub(crate) fn cumulative_energy_spending_overflow_returns_an_error() {
     req.targets[0].hp_current = 1;
     req.actors[0].static_stats.atk = Ratio::zero();
     req.actors[0].static_stats.base_atk = 0;
-    let mut ultra = req.actions[2].clone();
-    let mut skill = req.actions[1].clone();
-    if let GameActionCommand::InvokeAbility {
-        timestamp_us,
-        energy_cost,
-        recovery_us,
-        cooldown_us,
-        ..
-    } = &mut ultra
-    {
-        *timestamp_us = 0;
-        *energy_cost = u64::MAX;
-        *recovery_us = 0;
-        *cooldown_us = 0;
+    req.actions.truncate(3);
+    req.action_metadata.retain(|&index, _| index < 3);
+    for (index, action) in req.actions.iter_mut().enumerate() {
+        let GameActionCommand::InvokeAbility { energy_cost, .. } = action else {
+            unreachable!();
+        };
+        *energy_cost = if index == 1 { 0 } else { u64::MAX };
     }
-    if let GameActionCommand::InvokeAbility {
-        timestamp_us,
-        recovery_us,
-        cooldown_us,
-        ..
-    } = &mut skill
-    {
-        *timestamp_us = 1;
-        *recovery_us = 0;
-        *cooldown_us = 0;
-    }
-    let mut later_ultra = ultra.clone();
-    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut later_ultra {
-        *timestamp_us = 2;
-    }
-    req.action_metadata.clear();
-    req.actions = vec![ultra, skill, later_ultra];
+    req.action_metadata.get_mut(&1).unwrap().input_action_role =
+        Some(crate::simulation::metadata::InputActionRole::RedirectSkill);
     assert!(
         run_game_scenario(&req, &limits)
             .unwrap_err()

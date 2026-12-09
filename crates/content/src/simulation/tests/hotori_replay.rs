@@ -1,9 +1,4 @@
 use super::*;
-use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
-
-const SYNTHETIC_ACTION_HYPOTHESIS: &str = "test.synthetic_action";
-const SYNTHETIC_ACTION_DESCRIPTION: &str = "Test-only explicit metadata for synthetic actions.";
 
 const SKILL_TIME_US: u64 = 11_000_000;
 const SWITCH_TO_ALLY_US: u64 = 12_500_000;
@@ -120,39 +115,6 @@ fn switch(timestamp_us: u64, target_actor_index: usize) -> GameActionCommand {
     }
 }
 
-/// Research-declared single-packet Redirect Skill for an arbitrary ally slot.
-fn synthetic_redirect(req: &mut GameScenarioRequest, actor_index: usize, timestamp_us: u64) {
-    let index = req.actions.len();
-    let ability_id = format!("caller-ability-{index}");
-    let damage_effect_id = format!("caller-packet-{index}");
-    req.actions.push(GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.clone(),
-        damage_effect_id: damage_effect_id.clone(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: 0,
-    });
-    let mut metadata = research_request().action_metadata[&0].clone();
-    metadata.ability_id = ability_id;
-    metadata.damage_effect_id = damage_effect_id;
-    metadata.input_action_role = Some(InputActionRole::RedirectSkill);
-    metadata.action_gameplay_tags = Some(vec!["Ability.Skill".into()]);
-    req.action_metadata.insert(index, metadata);
-}
-
-fn accept_synthetic_action(req: &mut GameScenarioRequest) {
-    req.model_assumptions.insert(
-        SYNTHETIC_ACTION_HYPOTHESIS.into(),
-        SYNTHETIC_ACTION_DESCRIPTION.into(),
-    );
-}
-
 fn trace_events<'a>(report: &'a serde_json::Value, kind: &str) -> Vec<&'a serde_json::Value> {
     report["trace"]
         .as_array()
@@ -160,11 +122,6 @@ fn trace_events<'a>(report: &'a serde_json::Value, kind: &str) -> Vec<&'a serde_
         .iter()
         .filter(|event| event["event_kind"] == kind)
         .collect()
-}
-
-fn accept(req: &mut GameScenarioRequest, id: crate::HypothesisId) {
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
 }
 
 fn assert_hotori_playback_grants_and_hits(report: &serde_json::Value) {
@@ -186,10 +143,10 @@ fn assert_hotori_playback_grants_and_hits(report: &serde_json::Value) {
     let ally_hits: Vec<_> = hits.iter().filter(|hit| hit["actor_index"] == 1).collect();
     assert_eq!(ally_hits.len(), 4);
     let (authored, replayed) = ally_hits.split_at(2);
-    assert_eq!(authored[0]["time_us"], 13_000_000);
-    assert_eq!(authored[1]["time_us"], 13_365_246);
-    assert_eq!(replayed[0]["time_us"], PLAYBACK_TIME_US);
-    assert_eq!(replayed[1]["time_us"], PLAYBACK_TIME_US + 365_246);
+    assert_eq!(authored[0]["time_us"], 13_200_178);
+    assert_eq!(authored[1]["time_us"], 13_565_424);
+    assert_eq!(replayed[0]["time_us"], PLAYBACK_TIME_US + 200_178);
+    assert_eq!(replayed[1]["time_us"], PLAYBACK_TIME_US + 565_424);
     for (recorded_hit, replay_hit) in authored.iter().zip(replayed) {
         assert_eq!(
             replay_hit["damage_effect_id"],
@@ -207,10 +164,6 @@ fn assert_hotori_playback_grants_and_hits(report: &serde_json::Value) {
     }
     // Playback is not an admission, so it must not produce another record.
     assert_eq!(trace_events(report, "hotori_record_slot").len(), 1);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "hotori.recorded_replay_v1"
-    ));
 }
 
 #[test]
@@ -347,93 +300,83 @@ fn hotori_recording_window_is_half_open_and_needs_redirect_inputs() {
 
 #[test]
 fn hotori_recording_keeps_one_slot_per_owner_and_at_most_three_owners() {
-    // Per-owner dedupe: the first admitted Redirect fills the owner's slot.
     let mut dedupe = request();
-    dedupe.actors.push(mint_ally(1));
-    dedupe.actions = vec![hotori_skill(SKILL_TIME_US), switch(SWITCH_TO_ALLY_US, 1)];
-    synthetic_redirect(&mut dedupe, 1, 13_000_000);
-    synthetic_redirect(&mut dedupe, 1, 13_500_000);
-    dedupe.actions.push(switch(SWITCH_TO_HOTORI_US, 0));
-    dedupe.actions.push(hotori_burst(BURST_TIME_US));
-    accept_synthetic_action(&mut dedupe);
-    let report = run_game_scenario(&dedupe, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
+    dedupe.actors[0].initial_cycle = 100;
+    let mut nanally = ally(1);
+    nanally.character_id = "character:1010".into();
+    dedupe.actors.push(nanally);
+    dedupe.actions = vec![
+        hotori_skill(SKILL_TIME_US),
+        switch(SWITCH_TO_ALLY_US, 1),
+        GameActionCommand::InvokeAbility {
+            timestamp_us: 14_000_000,
+            actor_index: 1,
+            ability_id: "GA_Nanally_Skill".into(),
+            damage_effect_id: "GE_Player_Nanally_Skill1_Damage".into(),
+            array_index: 0,
+            atk_rate: Ratio::one(),
+            scaling_stat: crate::simulation::NativeScalingStat::Atk,
+            energy_cost: 0,
+            recovery_us: 0,
+            cooldown_us: 0,
+            hit_delay_us: 0,
+        },
+        switch(16_000_000, 0),
+        hotori_burst(BURST_TIME_US),
+    ];
+    let report = super::edgar_full::run(&dedupe);
     let records = trace_events(&report, "hotori_record_slot");
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0]["time_us"], 13_000_000);
+    assert_eq!(records[0]["time_us"], SWITCH_TO_ALLY_US);
     assert_eq!(records[0]["from_actor"], 1);
-    assert_eq!(records[0]["data"]["ability_id"], "caller-ability-2");
-    assert_eq!(records[0]["data"]["damage_effect_id"], "caller-packet-2");
-    let dispatches = trace_events(&report, "hotori_replay_dispatch");
-    assert_eq!(dispatches.len(), 1);
-    assert_eq!(
-        trace_events(&report, "hotori_replay_clear")[0]["data"]["count"],
-        1
+    assert_eq!(records[0]["data"]["ability_id"], "GA_Nanally_QTE");
+    assert!(
+        report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|hit| hit["ability_id"] == "GA_Nanally_Skill")
     );
-    let replay_hits: Vec<_> = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|hit| hit["time_us"] == PLAYBACK_TIME_US)
-        .collect();
-    assert_eq!(replay_hits.len(), 1);
-    assert_eq!(replay_hits[0]["actor_index"], 1);
+    assert_eq!(trace_events(&report, "hotori_replay_dispatch").len(), 1);
 
-    // Three distinct allied owners fill all three slots; admission order is
-    // preserved and the record order drives playback order.
+    // Every adjacent swap spends the outgoing actor's initial Cycle.
     let mut capped = request();
-    for slot in 1..=3 {
-        capped.actors.push(ally(slot));
+    capped.actors[0].initial_cycle = 100;
+    for (slot, id) in [
+        (1, "character:1019"),
+        (2, "character:1003"),
+        (3, "character:1054"),
+    ] {
+        let mut actor = ally(slot);
+        actor.character_id = id.into();
+        actor.initial_cycle = 100;
+        capped.actors.push(actor);
     }
-    capped.actions = vec![hotori_skill(SKILL_TIME_US), switch(SWITCH_TO_ALLY_US, 1)];
-    for owner in 1..=3u64 {
-        let redirect_time = 13_000_000 + 100_000 * (owner - 1);
-        if owner > 1 {
-            capped
-                .actions
-                .push(switch(redirect_time - 50_000, owner as usize));
-        }
-        synthetic_redirect(&mut capped, owner as usize, redirect_time);
-    }
-    capped.actions.push(switch(SWITCH_TO_HOTORI_US, 0));
-    capped.actions.push(hotori_burst(BURST_TIME_US));
-    accept_synthetic_action(&mut capped);
-    let report = run_game_scenario(&capped, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
+    capped.actions = vec![
+        hotori_skill(SKILL_TIME_US),
+        switch(12_500_000, 1),
+        switch(14_250_000, 2),
+        switch(15_800_000, 3),
+        switch(18_000_000, 0),
+        hotori_burst(BURST_TIME_US),
+    ];
+    let report = super::edgar_full::run(&capped);
     let records = trace_events(&report, "hotori_record_slot");
     assert_eq!(records.len(), 3);
-    let owners: Vec<u64> = records
-        .iter()
-        .map(|record| record["from_actor"].as_u64().unwrap())
-        .collect();
-    assert_eq!(owners, vec![1, 2, 3]);
-    assert_eq!(
-        trace_events(&report, "hotori_replay_dispatch").len(),
-        3,
-        "one dispatch per stored owner"
-    );
-    let replay_hits: Vec<_> = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|hit| hit["time_us"] == PLAYBACK_TIME_US)
-        .collect();
-    assert_eq!(replay_hits.len(), 3);
-    assert_eq!(
-        replay_hits
-            .iter()
-            .map(|hit| hit["actor_index"].as_u64().unwrap())
-            .collect::<Vec<_>>(),
-        vec![1, 2, 3]
-    );
+    for (record, (owner, ability)) in records.iter().zip([
+        (1, "GA_Mint019_QTE"),
+        (2, "GA_Sagiri_QTE"),
+        (3, "GA_Daffodill_QTE"),
+    ]) {
+        assert_eq!(record["from_actor"], owner);
+        assert_eq!(record["data"]["ability_id"], ability);
+    }
+    let dispatches = trace_events(&report, "hotori_replay_dispatch");
+    assert_eq!(dispatches.len(), 3);
+    for (dispatch, owner) in dispatches.iter().zip([1, 2, 3]) {
+        assert_eq!(dispatch["from_actor"], owner);
+        assert_eq!(dispatch["time_us"], PLAYBACK_TIME_US);
+    }
 }
 
 #[test]
@@ -452,12 +395,6 @@ fn hotori_playback_skips_defeated_recorded_owners() {
         actor_index: 1,
         delivered_damage: 20_000,
     }];
-    req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -556,7 +493,7 @@ fn hotori_records_and_replays_engine_dispatched_support_entries() {
 }
 
 #[test]
-fn hotori_replay_model_is_required_in_strict_mode() {
+fn hotori_replay_delivers_the_native_packet_train() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors.push(ally(1));
@@ -567,19 +504,6 @@ fn hotori_replay_model_is_required_in_strict_mode() {
         switch(SWITCH_TO_HOTORI_US, 0),
         hotori_burst(BURST_TIME_US),
     ];
-    for id in [
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-        crate::characters::hotori::timepiece::MODEL,
-        crate::characters::hotori::timepiece::CLOCK_MODEL,
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID,
-        crate::characters::mint::skill::PACKETS_HYPOTHESIS_ID,
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID,
-        crate::simulation::energy::MINT_HIT_ENERGY_HYPOTHESIS_ID,
-        crate::HypothesisId::CombatPacketCycleAccrualV1,
-    ] {
-        accept(&mut req, id);
-    }
-    accept(&mut req, crate::characters::hotori::replay::MODEL);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -603,10 +527,6 @@ fn hotori_playback_without_records_does_not_touch_the_replay_model() {
     assert_eq!(report["hits_settled"], 10);
     assert_eq!(trace_events(&report, "hotori_replay_clear").len(), 0);
     assert_eq!(trace_events(&report, "hotori_replay_dispatch").len(), 0);
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "hotori.recorded_replay_v1"
-    ));
     assert_eq!(
         report["trace"]
             .as_array()

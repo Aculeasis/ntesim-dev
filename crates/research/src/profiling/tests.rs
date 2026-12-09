@@ -405,9 +405,10 @@ fn adler_pilot_projects_def_and_executes_the_skill_train() {
         .collect::<Vec<_>>();
     assert_eq!(hits.len(), 13);
     assert!(hits[..3].iter().all(|hit| hit["scaling_stat"] == "def"));
+    // Adler's B4 adds 20% of the preview's 994 base DEF.
     assert_eq!(
         hits[0]["non_crit_damage"],
-        serde_json::json!("1932336/3125")
+        serde_json::json!("11594016/15625")
     );
     assert!(
         scenario.stochastic_crit.as_ref().unwrap().eligible_effects["character:1033"]
@@ -450,8 +451,8 @@ fn preview_entry_offset_keeps_hotori_first_cast_timepiece_legal() {
     else {
         panic!("preview must end with a wait");
     };
-    assert_eq!(*timestamp_us, 23_470_000);
-    assert_eq!(*duration_us, 120_000_000 - 23_470_000);
+    assert_eq!(*timestamp_us, 25_510_000);
+    assert_eq!(*duration_us, 120_000_000 - 25_510_000);
     let report = simulation::run_game_scenario(&scenario, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true);
 }

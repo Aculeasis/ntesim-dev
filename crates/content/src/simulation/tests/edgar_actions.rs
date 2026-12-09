@@ -1,7 +1,9 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
+
+const NORMAL_STARTS: [u64; 6] = [0, 1_125_906, 2_105_958, 3_392_882, 4_699_077, 6_064_027];
+const TAP_RECOVERY_US: u64 = 1_350_100;
 
 pub(super) fn make_action(
     timestamp_us: u64,
@@ -24,11 +26,6 @@ pub(super) fn make_action(
         cooldown_us,
         hit_delay_us: 100,
     }
-}
-
-pub(super) fn add_assumption(req: &mut GameScenarioRequest, id: crate::HypothesisId) {
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
 }
 
 pub(super) fn request() -> GameScenarioRequest {
@@ -73,7 +70,7 @@ pub(super) fn set_a5_vitals(actor: &mut crate::simulation::GameActorConfig, base
 }
 
 #[test]
-fn edgar_a6_def_hypothesis_is_a_strict_native_boundary() {
+fn edgar_a6_def_uses_native_awakenings() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     req.actors[0].talent_levels = None;
@@ -88,32 +85,12 @@ fn edgar_a6_def_hypothesis_is_a_strict_native_boundary() {
         100,
         0,
     )];
-    add_assumption(
-        &mut req,
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-    );
-    add_assumption(
-        &mut req,
-        crate::characters::edgar::skill::PACKETS_HYPOTHESIS_ID,
-    );
-    add_assumption(
-        &mut req,
-        crate::characters::edgar::skill::HEALING_HYPOTHESIS_ID,
-    );
-    add_assumption(
-        &mut req,
-        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID,
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::edgar::skill::A6_DEF_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -124,19 +101,11 @@ fn edgar_normal_chain_uses_all_stages_and_loops_with_independent_totals() {
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
-        req.actions = (0..6)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_Edgar_Melee",
-                    "GE_Player_Edgar_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
+        req.actions = NORMAL_STARTS
+            .into_iter()
+            .map(super::edgar_full::normal)
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        let report = super::edgar_full::run(&req);
         assert_eq!(report["hits_settled"], 7);
         for (hit, coefficient) in report["hit_receipts"]
             .as_array()
@@ -177,35 +146,16 @@ fn edgar_normal_chain_uses_all_stages_and_loops_with_independent_totals() {
 }
 
 #[test]
-fn edgar_normal_chain_strict_requires_own_hypothesis() {
+fn edgar_normal_chain_delivers_its_native_packets() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    add_assumption(
-        &mut req,
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-    );
-    add_assumption(
-        &mut req,
-        crate::characters::edgar::skill::CHAIN_HYPOTHESIS_ID,
-    );
-    add_assumption(
-        &mut req,
-        crate::simulation::energy::EDGAR_HIT_ENERGY_HYPOTHESIS_ID,
-    );
-    req.actions = (0..5)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_Edgar_Melee",
-                "GE_Player_Edgar_Melee1_Damage",
-                0,
-                0,
-            )
-        })
+    req.actions = NORMAL_STARTS[..5]
+        .iter()
+        .copied()
+        .map(super::edgar_full::normal)
         .collect();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    let report = super::edgar_full::run(&req);
     assert_eq!(report["hits_settled"], 6);
 }
 
@@ -225,7 +175,7 @@ fn edgar_normal_chain_resets_after_gap_other_ability_and_field_exit() {
         match boundary {
             0 => {}
             1 => req.actions.push(make_action(
-                1000,
+                NORMAL_STARTS[1],
                 0,
                 "GA_Edgar_Skill",
                 "GE_Player_Edgar_Skill_Damage",
@@ -235,19 +185,23 @@ fn edgar_normal_chain_resets_after_gap_other_ability_and_field_exit() {
             _ => {
                 req.actors.push(req.actors[0].clone());
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 1000,
+                    timestamp_us: NORMAL_STARTS[1],
                     target_actor_index: 1,
                     cooldown_us: 0,
                 });
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 2000,
+                    timestamp_us: 2_000_000,
                     target_actor_index: 0,
                     cooldown_us: 0,
                 });
             }
         }
         req.actions.push(make_action(
-            if boundary == 0 { 2_000_001 } else { 3000 },
+            match boundary {
+                0 => NORMAL_STARTS[1] + 1,
+                1 => NORMAL_STARTS[1] + TAP_RECOVERY_US,
+                _ => 3_200_000,
+            },
             0,
             "GA_Edgar_Melee",
             "GE_Player_Edgar_Melee1_Damage",
@@ -272,12 +226,12 @@ fn edgar_normal_chain_preserves_noop_switch_and_exact_gap_boundary() {
     let mut req = request();
     req.relative_duration_us = 3_000_000;
     req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 1000,
+        timestamp_us: NORMAL_STARTS[1],
         target_actor_index: 0,
         cooldown_us: 0,
     });
     req.actions.push(make_action(
-        2_000_000,
+        NORMAL_STARTS[1],
         0,
         "GA_Edgar_Melee",
         "GE_Player_Edgar_Melee1_Damage",
@@ -293,30 +247,17 @@ fn edgar_normal_chain_preserves_noop_switch_and_exact_gap_boundary() {
 }
 
 #[test]
-fn edgar_third_stage_pending_projectiles_keep_owner_after_switch() {
+fn edgar_third_normal_delivers_the_second_projectile_after_hit_pause() {
     let mut req = request();
-    req.actors.push(req.actors[0].clone());
-    req.actions = (0..3)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_Edgar_Melee",
-                "GE_Player_Edgar_Melee1_Damage",
-                0,
-                0,
-            )
-        })
+    req.actions = NORMAL_STARTS[..3]
+        .iter()
+        .copied()
+        .map(super::edgar_full::normal)
         .collect();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 2050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 2099;
+    req.relative_duration_us = 2_599_991;
     let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(pending["hits_settled"], 2);
-    req.relative_duration_us = 2100;
+    assert_eq!(pending["hits_settled"], 3);
+    req.relative_duration_us += 1;
     let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(delivered["hits_settled"], 4);
     for hit in &delivered["hit_receipts"].as_array().unwrap()[2..] {
@@ -386,6 +327,7 @@ fn edgar_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             0,
             16_000_000,
         )];
+        super::edgar_full::hold(&mut req, 0, 4_900_000);
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -466,7 +408,7 @@ fn edgar_key_extends_a0_wake_without_changing_packet_damage() {
             16_000_000,
         ),
         make_action(
-            1_000_000,
+            TAP_RECOVERY_US,
             0,
             "GA_Edgar_UltraSkill",
             "GE_Player_Edgar_UltraSkill_Damage",
@@ -480,9 +422,9 @@ fn edgar_key_extends_a0_wake_without_changing_packet_damage() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 8);
+    assert_eq!(report["hits_settled"], 2);
     assert_eq!(
-        report["hit_receipts"][7]["non_crit_damage"],
+        report["hit_receipts"][1]["non_crit_damage"],
         json!("6855/2")
     );
     let ticks = healing_ticks(&report);
@@ -492,547 +434,209 @@ fn edgar_key_extends_a0_wake_without_changing_packet_damage() {
             .iter()
             .map(|tick| tick["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        (2..=12)
-            .map(|second| second * 1_000_000 + 3_402_224)
+        (1..=11)
+            .map(|second| TAP_RECOVERY_US + 3_402_224 + second * 1_000_000)
             .collect::<Vec<_>>()
     );
 }
 
-#[test]
-fn edgar_teammate_qte_grants_a1_key_and_three_keys_cap_wake_at_thirteen_ticks() {
-    let mut req = request();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    req.actors.push(ally);
-    req.actions = vec![
-        GameActionCommand::SwitchActor {
-            timestamp_us: 0,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        make_action(1, 1, "GA_Mint019_QTE", "GE_Player_Mint_QTE1_Damage", 0, 0),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 2,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            1_000_000,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-            100,
-            0,
-        ),
-    ];
-    req.relative_duration_us = 12_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["execution_completed"], true, "{report}");
-    assert_eq!(healing_ticks(&report).len(), 11);
-    let grants: Vec<_> = report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == "edgar_key_of_truth_granted")
-        .collect();
-    assert_eq!(grants.len(), 1);
-    assert_eq!(grants[0]["data"]["stacks_before"], 0);
-    assert_eq!(grants[0]["data"]["stacks"], 1);
-    assert_eq!(grants[0]["data"]["max_stacks"], 3);
+fn switch(timestamp_us: u64, target_actor_index: usize) -> GameActionCommand {
+    GameActionCommand::SwitchActor {
+        timestamp_us,
+        target_actor_index,
+        cooldown_us: 0,
+    }
+}
 
-    let mut capped = request();
-    capped.relative_duration_us = 17_000_000;
-    capped.actions = [0, 1_000_000, 2_000_000]
+fn add_mint(req: &mut GameScenarioRequest) {
+    let mut ally = req.actors[0].clone();
+    ally.slot = req.actors.len();
+    ally.character_id = "character:1019".into();
+    ally.awakening = Default::default();
+    ally.initial_cycle = 0;
+    req.actors.push(ally);
+}
+
+#[test]
+fn edgar_teammate_support_grants_a1_key_and_shares_the_held_skill_and_burst_path() {
+    for (awakening, expected_keys) in [([4].as_slice(), 1), ([1, 4].as_slice(), 2)] {
+        let mut req = request();
+        req.actors[0].awakening =
+            ntesim_data::AwakeningSelection::selected(awakening.iter().copied()).unwrap();
+        req.actors[0].talent_levels = Some([1, 8, 1]);
+        req.actors[0].initial_cycle = 100;
+        add_mint(&mut req);
+        req.actions = vec![
+            switch(0, 1),
+            switch(2_000_000, 0),
+            super::edgar_full::skill(2_100_000),
+            super::edgar_full::burst(7_500_000),
+        ];
+        super::edgar_full::hold(&mut req, 2, 4_900_000);
+        req.relative_duration_us = 22_000_000;
+        let report = super::edgar_full::run(&req);
+        assert_eq!(report["final_actor_states"][0]["cycle"]["spent"], 100);
+        assert_eq!(
+            super::edgar_full::heals(&report, "support_dispatch").len(),
+            1
+        );
+        let hits: Vec<_> = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["actor_index"] == 0)
+            .collect();
+        assert_eq!(hits.len(), 8);
+        for hit in &hits[..7] {
+            assert_eq!(hit["damage_effect_id"], "GE_Player_Edgar_Skill_Damage");
+            // Level 8 Skill with A4 is .5 DEF × 1.371 × 1000 ATK × 1.5.
+            assert_eq!(hit["non_crit_damage"], json!("4113/4"));
+        }
+        assert_eq!(
+            hits[7]["damage_effect_id"],
+            "GE_Player_Edgar_UltraSkill_Damage"
+        );
+        assert_eq!(hits[7]["non_crit_damage"], json!("2000/1"));
+        let grants = super::edgar_full::heals(&report, "edgar_key_of_truth_granted");
+        assert_eq!(grants.len(), expected_keys);
+        for (index, grant) in grants.iter().enumerate() {
+            assert_eq!(grant["data"]["stacks_before"], index);
+            assert_eq!(grant["data"]["stacks"], index + 1);
+            assert_eq!(grant["data"]["max_stacks"], 3);
+        }
+        let spawn = super::edgar_full::heals(&report, "edgar_field_spawned");
+        assert_eq!(spawn.len(), 1);
+        assert_eq!(spawn[0]["data"]["consumed"], expected_keys);
+        assert_eq!(healing_ticks(&report).len(), 10 + expected_keys);
+    }
+}
+
+#[test]
+fn edgar_three_keys_cap_wake_at_thirteen_ticks() {
+    let mut req = request();
+    req.relative_duration_us = 68_000_000;
+    // A native tap's 16s cooldown starts at .849585s.
+    req.actions = [0, 17_000_000, 34_000_000, 51_000_000]
         .into_iter()
-        .map(|time| {
-            make_action(
-                time,
-                0,
-                "GA_Edgar_Skill",
-                "GE_Player_Edgar_Skill_Damage",
-                0,
-                0,
-            )
-        })
-        .chain([
-            make_action(
-                3_000_000,
-                0,
-                "GA_Edgar_QTE",
-                "GE_Player_Edgar_QTE_Damage",
-                0,
-                0,
-            ),
-            make_action(
-                4_000_000,
-                0,
-                "GA_Edgar_UltraSkill",
-                "GE_Player_Edgar_UltraSkill_Damage",
-                100,
-                0,
-            ),
-        ])
+        .map(super::edgar_full::skill)
+        .chain([super::edgar_full::burst(53_000_000)])
         .collect();
-    let capped_report = run_game_scenario(&capped, &ExecutionLimits::default()).unwrap();
-    assert_eq!(healing_ticks(&capped_report).len(), 13);
-    let grants: Vec<_> = capped_report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == "edgar_key_of_truth_granted")
-        .collect();
+    let report = super::edgar_full::run(&req);
+    let grants = super::edgar_full::heals(&report, "edgar_key_of_truth_granted");
     assert_eq!(grants.len(), 4);
     assert_eq!(grants[3]["data"]["stacks_before"], 3);
     assert_eq!(grants[3]["data"]["stacks"], 3);
     assert_eq!(grants[3]["data"]["max_stacks"], 3);
-    let sampled = capped_report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|event| event["event_kind"] == "edgar_key_of_truth_sampled")
-        .unwrap();
-    assert_eq!(sampled["data"]["stacks"], 3);
-    assert_eq!(sampled["data"]["max_stacks"], 3);
-    assert_eq!(sampled["data"]["consumed"], 0);
+    let spawn = super::edgar_full::heals(&report, "edgar_field_spawned");
+    assert_eq!(spawn[0]["data"]["consumed"], 3);
+    assert_eq!(healing_ticks(&report).len(), 13);
 }
 
 #[test]
-fn edgar_teammate_qte_skill_a4_train_and_burst_share_the_key_of_truth_path() {
-    let mut req = request();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([1, 4]).unwrap();
-    req.actors[0].talent_levels = Some([1, 8, 1]);
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    ally.awakening = ntesim_data::AwakeningSelection::prefix(0);
-    req.actors.push(ally);
-    req.relative_duration_us = 14_000_000;
-    req.actions = vec![
-        GameActionCommand::SwitchActor {
-            timestamp_us: 0,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        make_action(1, 1, "GA_Mint019_QTE", "GE_Player_Mint_QTE1_Damage", 0, 0),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 2,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            1_000_000,
-            0,
-            "GA_Edgar_Skill",
-            "GE_Player_Edgar_Skill_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_000_000,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-            100,
-            0,
-        ),
-    ];
-
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["execution_completed"], true, "{report}");
-    let edgar_hits: Vec<_> = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|hit| hit["actor_index"] == 0)
-        .collect();
-    assert_eq!(edgar_hits.len(), 8, "{report}");
-
-    // A1 + A4 are independently selected, so A4's +50% applies without R3.
-    // Lv8 Skill: 1000 ATK * 1.371 * 1/2 DEF * (1 + 1/2 A4) = 4113/4 per hit.
-    assert_eq!(
-        edgar_hits[..7]
-            .iter()
-            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
-            .collect::<Vec<_>>(),
-        vec!["GE_Player_Edgar_Skill_Damage"; 7]
-    );
-    for hit in &edgar_hits[..7] {
-        assert_eq!(hit["non_crit_damage"], json!("4113/4"));
-    }
-    assert_eq!(
-        edgar_hits[7]["damage_effect_id"],
-        "GE_Player_Edgar_UltraSkill_Damage"
-    );
-    assert_eq!(edgar_hits[7]["non_crit_damage"], json!("2000/1"));
-
-    let grants: Vec<_> = report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == "edgar_key_of_truth_granted")
-        .collect();
-    assert_eq!(grants.len(), 2, "{report}");
-    assert_eq!(grants[0]["data"]["stacks_before"], 0);
-    assert_eq!(grants[0]["data"]["stacks"], 1);
-    assert_eq!(grants[0]["data"]["max_stacks"], 3);
-    assert_eq!(grants[1]["data"]["stacks_before"], 1);
-    assert_eq!(grants[1]["data"]["stacks"], 2);
-    assert_eq!(grants[1]["data"]["max_stacks"], 3);
-    let sampled = report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|event| event["event_kind"] == "edgar_key_of_truth_sampled")
-        .unwrap();
-    assert_eq!(sampled["data"]["stacks"], 2);
-    assert_eq!(sampled["data"]["max_stacks"], 3);
-    assert_eq!(sampled["data"]["consumed"], 0);
-    assert_eq!(sampled["data"]["expires_at_us"], 14_000_000);
-}
-
-#[test]
-fn edgar_own_qte_grants_once_and_keys_gained_during_wake_extend_only_the_next_burst() {
-    let mut own_qte = request();
-    own_qte.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    own_qte.actions = vec![
-        make_action(0, 0, "GA_Edgar_QTE", "GE_Player_Edgar_QTE_Damage", 0, 0),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-            100,
-            0,
-        ),
-    ];
-    own_qte.relative_duration_us = 12_000_000;
-    let own_report = run_game_scenario(&own_qte, &ExecutionLimits::default()).unwrap();
-    assert_eq!(healing_ticks(&own_report).len(), 11);
-    assert_eq!(
-        own_report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|event| event["event_kind"] == "edgar_key_of_truth_granted")
-            .count(),
-        1
-    );
-
-    let mut later_key = request();
-    later_key.actors[0].initial_energy = 200;
-    later_key.actors[0].energy_capacity = 200;
-    later_key.relative_duration_us = 11_000_000;
-    later_key.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-            100,
-            0,
-        ),
-        make_action(
-            2_000_000,
-            0,
-            "GA_Edgar_Skill",
-            "GE_Player_Edgar_Skill_Damage",
-            0,
-            0,
-        ),
-    ];
-    let later_report = run_game_scenario(&later_key, &ExecutionLimits::default()).unwrap();
-    assert_eq!(healing_ticks(&later_report).len(), 10);
-    assert!(
-        later_report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|event| event["event_kind"] == "edgar_key_of_truth_sampled"
-                && event["data"]["stacks"] == 0
-                && event["data"]["max_stacks"] == 3
-                && event["data"]["consumed"] == 0)
-    );
-
-    later_key.actions.push(make_action(
-        12_000_001,
-        0,
-        "GA_Edgar_UltraSkill",
-        "GE_Player_Edgar_UltraSkill_Damage",
-        100,
-        0,
-    ));
-    later_key.relative_duration_us = 22_000_000;
-    let persisted_report = run_game_scenario(&later_key, &ExecutionLimits::default()).unwrap();
-    assert_eq!(healing_ticks(&persisted_report).len(), 21);
-    let sampled: Vec<_> = persisted_report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == "edgar_key_of_truth_sampled")
-        .collect();
-    assert_eq!(sampled.len(), 2);
-    assert_eq!(sampled[0]["data"]["stacks"], 0);
-    assert_eq!(sampled[0]["data"]["max_stacks"], 3);
-    assert_eq!(sampled[0]["data"]["consumed"], 0);
-    assert_eq!(sampled[1]["data"]["stacks"], 1);
-    assert_eq!(sampled[1]["data"]["max_stacks"], 3);
-    assert_eq!(sampled[1]["data"]["consumed"], 0);
-}
-
-#[test]
-fn edgar_qte_grants_other_edgar_by_actor_index() {
+fn edgar_support_grants_one_key_to_its_owner_and_one_to_the_other_a1_edgar() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
     let mut other_edgar = req.actors[0].clone();
     other_edgar.slot = 1;
     req.actors.push(other_edgar);
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Edgar_QTE",
-        "GE_Player_Edgar_QTE_Damage",
-        0,
-        0,
-    )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    let grants: Vec<_> = report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == "edgar_key_of_truth_granted")
-        .collect();
+    add_mint(&mut req);
+    req.actors[2].initial_cycle = 100;
+    req.active_actor_index = 2;
+    req.actions = vec![switch(0, 0), super::edgar_full::burst(2_000_000)];
+    let report = super::edgar_full::run(&req);
+    let grants = super::edgar_full::heals(&report, "edgar_key_of_truth_granted");
     assert_eq!(grants.len(), 2);
-    assert!(grants.iter().any(|event| {
-        event["from_actor"] == 0
-            && event["to_actor"] == 0
-            && event["data"]["ability_id"] == "GA_Edgar_QTE"
-            && event["data"]["stacks_before"] == 0
-            && event["data"]["stacks"] == 1
-            && event["data"]["max_stacks"] == 3
-    }));
-    assert!(grants.iter().any(|event| {
-        event["from_actor"] == 0
-            && event["to_actor"] == 1
-            && event["data"]["reason"] == "teammate_qte"
-            && event["data"]["stacks_before"] == 0
-            && event["data"]["stacks"] == 1
-            && event["data"]["max_stacks"] == 3
-    }));
+    for (owner, grant) in grants.iter().enumerate() {
+        assert_eq!(grant["to_actor"], owner);
+        assert_eq!(grant["data"]["reason"], "support");
+        assert_eq!(grant["data"]["stacks_before"], 0);
+        assert_eq!(grant["data"]["stacks"], 1);
+        assert_eq!(grant["data"]["max_stacks"], 3);
+    }
+    let owner = &report["final_actor_states"][0];
+    let other = &report["final_actor_states"][1];
+    assert_eq!(owner["resources"]["edgar.keys_of_truth"]["current"], 0);
+    assert_eq!(other["resources"]["edgar.keys_of_truth"]["current"], 1);
+    assert_eq!(healing_ticks(&report).len(), 11);
 }
 
 #[test]
-fn edgar_key_hypothesis_is_required_in_strict_mode_and_accepted_for_own_qte() {
+fn edgar_key_gained_during_wake_extends_only_the_next_burst() {
     let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 1;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Edgar_QTE",
-        "GE_Player_Edgar_QTE_Damage",
-        0,
-        0,
-    )];
-    add_assumption(
-        &mut req,
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-    );
-    let qte_role =
-        crate::characters::action_roles::resolve("character:1021", "GA_Edgar_QTE").unwrap();
-    req.model_assumptions
-        .insert(qte_role.hypothesis_id.into(), qte_role.description.into());
-    add_assumption(&mut req, crate::characters::edgar::skill::KEY_HYPOTHESIS_ID);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|event| event["event_kind"] == "edgar_key_of_truth_granted")
-            .count(),
-        1
-    );
+    req.actors[0].initial_energy = 200;
+    req.actors[0].energy_capacity = 200;
+    req.relative_duration_us = 32_000_000;
+    req.actions = vec![
+        super::edgar_full::burst(0),
+        super::edgar_full::skill(4_000_000),
+        super::edgar_full::burst(23_402_224),
+    ];
+    let report = super::edgar_full::run(&req);
+    let spawn = super::edgar_full::heals(&report, "edgar_field_spawned");
+    assert_eq!(spawn.len(), 2);
+    assert_eq!(spawn[0]["data"]["consumed"], 0);
+    assert_eq!(spawn[1]["data"]["consumed"], 1);
+    let ticks = healing_ticks(&report);
+    assert_eq!(ticks.len(), 21);
+    assert_eq!(ticks[9]["time_us"], 13_402_224);
+    assert_eq!(ticks[10]["time_us"], 27_804_448);
 }
 
 #[test]
-fn edgar_a1_key_ignores_non_qte_actions_and_failed_qte_admission() {
+fn edgar_a1_ignores_ally_skill_and_defeated_support_recipient() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    req.actors.push(ally);
+    add_mint(&mut req);
+    req.active_actor_index = 1;
     req.actions = vec![
-        GameActionCommand::SwitchActor {
-            timestamp_us: 0,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
         make_action(
-            1,
+            0,
             1,
             "GA_Mint019_Skill",
             "GE_Player_Mint_Skill1_Damage_New",
             0,
             0,
         ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 2,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            3,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-            100,
-            0,
-        ),
+        switch(2_000_000, 0),
+        super::edgar_full::burst(2_100_000),
     ];
-    req.relative_duration_us = 10_000_003;
-    let non_qte_report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(healing_ticks(&non_qte_report).len(), 10);
-    assert!(
-        non_qte_report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|event| event["event_kind"] != "edgar_key_of_truth_granted")
-    );
+    let report = super::edgar_full::run(&req);
+    assert!(super::edgar_full::heals(&report, "edgar_key_of_truth_granted").is_empty());
+    assert_eq!(healing_ticks(&report).len(), 10);
 
-    req.actions = vec![
-        GameActionCommand::SwitchActor {
-            timestamp_us: 0,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        make_action(
-            1,
-            1,
-            "GA_Mint019_QTE",
-            "GE_Player_Mint_QTE1_Damage",
-            100,
-            10_000_000,
-        ),
-        make_action(2, 1, "GA_Mint019_QTE", "GE_Player_Mint_QTE1_Damage", 1, 0),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 3,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            4,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-            100,
-            0,
-        ),
-    ];
-    req.relative_duration_us = 10_000_004;
-    let failed_report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    let grants: Vec<_> = failed_report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == "edgar_key_of_truth_granted")
-        .collect();
-    assert_eq!(grants.len(), 1);
-    assert_eq!(grants[0]["time_us"], 1);
-    assert_eq!(grants[0]["data"]["stacks_before"], 0);
-    assert_eq!(grants[0]["data"]["stacks"], 1);
-    assert_eq!(grants[0]["data"]["max_stacks"], 3);
-    assert_eq!(failed_report["rejected_action"]["time_us"], 2);
+    req.active_actor_index = 0;
+    req.actors[0].initial_cycle = 100;
+    req.actors[1].initial_hp = 0;
+    req.actions = vec![switch(0, 1)];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], false);
+    assert!(super::edgar_full::heals(&report, "support_dispatch").is_empty());
+    assert!(super::edgar_full::heals(&report, "edgar_key_of_truth_granted").is_empty());
+}
 
-    let mut failed_only = request();
-    failed_only.actions = vec![make_action(
-        0,
-        0,
-        "GA_Edgar_QTE",
-        "GE_Player_Edgar_QTE_Damage",
-        101,
-        0,
-    )];
-    let failed_only_report = run_game_scenario(&failed_only, &ExecutionLimits::default()).unwrap();
-    assert_eq!(failed_only_report["execution_completed"], false);
+#[test]
+fn edgar_team_support_grants_no_key_to_a_defeated_edgar() {
+    let mut req = request();
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
+    add_mint(&mut req);
+    let mut outgoing = req.actors[1].clone();
+    outgoing.slot = 2;
+    outgoing.character_id = "character:1003".into();
+    outgoing.initial_cycle = 100;
+    req.actors.push(outgoing);
+    req.active_actor_index = 2;
+    req.actors[0].initial_hp = 0;
+    req.actions = vec![switch(0, 1)];
+    let report = super::edgar_full::run(&req);
     assert_eq!(
-        failed_only_report["rejected_action"]["time_us"], 0,
-        "{failed_only_report}"
+        super::edgar_full::heals(&report, "support_dispatch").len(),
+        1
     );
-    assert!(
-        failed_only_report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|event| event["event_kind"] != "edgar_key_of_truth_granted")
-    );
+    assert!(super::edgar_full::heals(&report, "edgar_key_of_truth_granted").is_empty());
 }
 
 #[test]
-fn edgar_team_qte_grants_no_key_to_or_from_a_defeated_actor() {
-    let mut dead_owner = request();
-    dead_owner.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    dead_owner.actors[0].initial_hp = 0;
-    let mut living_ally = dead_owner.actors[0].clone();
-    living_ally.slot = 1;
-    living_ally.character_id = "character:1019".into();
-    living_ally.initial_hp = 100;
-    dead_owner.actors.push(living_ally);
-    dead_owner.actions = vec![
-        GameActionCommand::SwitchActor {
-            timestamp_us: 0,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        make_action(1, 1, "GA_Mint019_QTE", "GE_Player_Mint_QTE1_Damage", 0, 0),
-    ];
-    let dead_owner_report = run_game_scenario(&dead_owner, &ExecutionLimits::default()).unwrap();
-    assert_eq!(dead_owner_report["execution_completed"], true);
-    assert_eq!(dead_owner_report["hits_settled"], 1);
-    assert!(
-        dead_owner_report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|event| event["event_kind"] != "edgar_key_of_truth_granted")
-    );
-
-    let mut dead_caster = request();
-    dead_caster.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    let mut defeated_ally = dead_caster.actors[0].clone();
-    defeated_ally.slot = 1;
-    defeated_ally.character_id = "character:1019".into();
-    defeated_ally.initial_hp = 0;
-    dead_caster.actors.push(defeated_ally);
-    dead_caster.actions = vec![make_action(
-        0,
-        1,
-        "GA_Mint019_QTE",
-        "GE_Player_Mint_QTE1_Damage",
-        0,
-        0,
-    )];
-    let dead_caster_report = run_game_scenario(&dead_caster, &ExecutionLimits::default()).unwrap();
-    assert!(!dead_caster_report["rejected_action"].is_null());
-    assert!(
-        dead_caster_report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|event| event["event_kind"] != "edgar_key_of_truth_granted")
-    );
-}
-
-#[test]
-fn edgar_off_field_delivery_and_target_boundary_checks() {
+fn edgar_skill_admits_switch_after_recovery_and_respects_defeated_targets() {
     let mut req = request();
     let mut ally = req.actors[0].clone();
     ally.character_id = "character:1019".into();
@@ -1048,7 +652,7 @@ fn edgar_off_field_delivery_and_target_boundary_checks() {
             16_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 10,
+            timestamp_us: TAP_RECOVERY_US,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -1059,7 +663,7 @@ fn edgar_off_field_delivery_and_target_boundary_checks() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 7);
+    assert_eq!(report["hits_settled"], 1);
     for receipt in report["hit_receipts"].as_array().unwrap() {
         assert_eq!(receipt["actor_index"], 0);
     }
@@ -1069,41 +673,6 @@ fn edgar_off_field_delivery_and_target_boundary_checks() {
     let report_dead = run_game_scenario(&req_dead, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_dead["execution_completed"], true);
     assert_eq!(report_dead["hits_settled"], 0);
-}
-
-#[test]
-fn edgar_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Edgar_Skill",
-        "GE_Player_Edgar_Skill_Damage",
-        0,
-        16_000_000,
-    )];
-    add_assumption(
-        &mut req,
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-    );
-    add_assumption(
-        &mut req,
-        crate::characters::edgar::skill::PACKETS_HYPOTHESIS_ID,
-    );
-    add_assumption(&mut req, crate::characters::edgar::skill::KEY_HYPOTHESIS_ID);
-    add_assumption(
-        &mut req,
-        crate::simulation::energy::EDGAR_HIT_ENERGY_HYPOTHESIS_ID,
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 7);
 }
 
 #[test]
@@ -1123,7 +692,7 @@ fn edgar_two_skill_one_burst_rotation_hit_count_and_energy() {
             16_000_000,
         ),
         make_action(
-            1_000_000,
+            TAP_RECOVERY_US,
             0,
             "GA_Edgar_UltraSkill",
             "GE_Player_Edgar_UltraSkill_Damage",
@@ -1131,7 +700,7 @@ fn edgar_two_skill_one_burst_rotation_hit_count_and_energy() {
             20_000_000,
         ),
         make_action(
-            19_402_224,
+            20_251_809,
             0,
             "GA_Edgar_Skill",
             "GE_Player_Edgar_Skill_Damage",
@@ -1145,7 +714,7 @@ fn edgar_two_skill_one_burst_rotation_hit_count_and_energy() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 15);
+    assert_eq!(report["hits_settled"], 3);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
 }
 
@@ -1154,7 +723,7 @@ fn healing_ticks(report: &serde_json::Value) -> Vec<serde_json::Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|event| event["event_kind"] == "edgar_healing_tick")
+        .filter(|event| event["event_kind"] == "edgar_field_heal")
         .cloned()
         .collect()
 }
@@ -1175,7 +744,7 @@ fn edgar_ultimate_healing_curves_follow_native_burst_coordinate() {
             0,
             "GA_Edgar_UltraSkill",
             "GE_Player_Edgar_UltraSkill_Damage",
-            0,
+            100,
             0,
         )];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -1190,9 +759,11 @@ fn edgar_ultimate_healing_curves_follow_native_burst_coordinate() {
 #[test]
 fn edgar_healing_tracks_field_switch_overflow_deadlines_and_recast_generation() {
     let mut req = request();
-    req.relative_duration_us = 12_000_000;
+    req.relative_duration_us = 32_000_000;
     req.actors[0].initial_hp = 10_000;
     req.actors[0].initial_hp_max = 10_000;
+    req.actors[0].initial_energy = 200;
+    req.actors[0].energy_capacity = 200;
     req.actors[0].talent_levels = Some([1, 1, 1]);
     let mut ally = req.actors[0].clone();
     ally.slot = 1;
@@ -1206,42 +777,39 @@ fn edgar_healing_tracks_field_switch_overflow_deadlines_and_recast_generation() 
             0,
             "GA_Edgar_UltraSkill",
             "GE_Player_Edgar_UltraSkill_Damage",
-            0,
+            100,
             0,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 1_500_000,
+            timestamp_us: 3_500_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 3_500_000,
+            timestamp_us: 5_000_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
         make_action(
-            4_000_000,
+            23_402_224,
             0,
             "GA_Edgar_UltraSkill",
             "GE_Player_Edgar_UltraSkill_Damage",
-            0,
+            100,
             0,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    let report = super::edgar_full::run(&req);
     let ticks = healing_ticks(&report);
     let times = ticks
         .iter()
         .map(|tick| tick["time_us"].as_u64().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(
-        times,
-        [
-            2_500_000, 3_500_000, 8_402_224, 9_402_224, 10_402_224, 11_402_224, 12_402_224,
-            13_402_224, 14_402_224, 15_402_224, 16_402_224
-        ]
-    );
-    assert!(ticks.iter().all(|tick| tick["phase"] == "BuffTickOrExpiry"));
+    let expected_times: Vec<_> = [3_402_224, 26_804_448]
+        .into_iter()
+        .flat_map(|release| (1..=10).map(move |second| release + second * 1_000_000))
+        .collect();
+    assert_eq!(times, expected_times);
     assert_eq!(ticks[0]["data"]["applied"], 460);
     assert_eq!(ticks[1]["active_actor"], 0);
     assert_eq!(ticks[1]["to_actor"], 0);
@@ -1252,7 +820,7 @@ fn edgar_healing_tracks_field_switch_overflow_deadlines_and_recast_generation() 
             .iter()
             .filter(|tick| tick["data"]["applied"] == 0 && tick["data"]["overflow"] == 460)
             .count(),
-        10
+        19
     );
 
     req.relative_duration_us = 9_999_999;
@@ -1267,25 +835,17 @@ fn edgar_healing_tracks_field_switch_overflow_deadlines_and_recast_generation() 
 }
 
 #[test]
-fn edgar_healing_strict_hypothesis_and_failed_admission_control_stream_creation() {
+fn edgar_failed_admission_does_not_create_healing_stream() {
     let mut req = request();
     req.actors[0].talent_levels = None;
-    add_assumption(
-        &mut req,
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-    );
     req.actions = vec![make_action(
         0,
         0,
         "GA_Edgar_UltraSkill",
         "GE_Player_Edgar_UltraSkill_Damage",
-        0,
+        100,
         0,
     )];
-    add_assumption(
-        &mut req,
-        crate::characters::edgar::skill::HEALING_HYPOTHESIS_ID,
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(healing_ticks(&report).len(), 10);
     req.actors[0].initial_energy = 0;
@@ -1315,7 +875,7 @@ fn edgar_a5_burst_heals_from_projected_max_hp_and_rejects_missing_or_contradicto
         0,
         "GA_Edgar_UltraSkill",
         "GE_Player_Edgar_UltraSkill_Damage",
-        0,
+        100,
         0,
     )];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -1547,11 +1107,6 @@ fn edgar_healing_callback_samples_live_source_max_hp_and_applies_healing_modifie
             Some((627, 627))
         );
         assert_eq!(state.actors[0].hp, 727);
-        assert_eq!(
-            state.execution_model_assumptions
-                [crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()],
-            crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
-        );
     }
 }
 
@@ -1762,36 +1317,6 @@ fn edgar_healing_samples_off_field_source_current_recipient_expiry_and_source_li
 }
 
 #[test]
-fn healing_modifier_hypothesis_is_known_and_exact_text_is_required() {
-    let mut req = request();
-    crate::simulation::validate_model_assumptions(&req).unwrap();
-    let mut reached = std::collections::BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID,
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        reached[crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()],
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
-    );
-    req.model_assumptions.insert(
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.into(),
-        "different formula".into(),
-    );
-    let error = crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID,
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(error.contains("conflicting reached model hypothesis"));
-}
-
-#[test]
 fn edgar_a5_burst_succeeds_with_fadia_b4_r6_team_max_hp_bonus() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(5);
@@ -1808,12 +1333,6 @@ fn edgar_a5_burst_succeeds_with_fadia_b4_r6_team_max_hp_bonus() {
     fadia.initial_hp = 10_000;
     fadia.initial_hp_max = 10_000;
     req.actors.push(fadia);
-    req.model_assumptions.insert(
-        crate::characters::fadia::effects::MODEL.as_str().into(),
-        crate::characters::fadia::effects::MODEL
-            .description()
-            .into(),
-    );
     req.relative_duration_us = 2_000_000;
     req.actions = vec![make_action(
         0,

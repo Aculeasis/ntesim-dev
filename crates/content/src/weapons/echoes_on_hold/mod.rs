@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -17,7 +16,6 @@ use ntesim_core::formula::Ratio;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const WEAPON_ID: &str = "weapon:fork_elyms";
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsEchoesOnHoldV1;
 
 const TEAM_DEF_IGNORE_BUFF_ID: &str = "echoes_on_hold.team_def_ignore";
 const WEARER_DEF_IGNORE_BUFF_ID: &str = "echoes_on_hold.wearer_def_ignore";
@@ -129,7 +127,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         match ctx.action_metadata.input_role {
             Some(InputActionRole::Ultimate) => {
                 let state = &mut ctx.actor.equipment.echoes_on_hold;
@@ -198,7 +195,6 @@ pub(crate) fn on_hp_loss_hit(
         *def_ignore_duration_us,
     )?;
     grant.phase = CausalPriority::ProcCallback;
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: ctx.time_us,

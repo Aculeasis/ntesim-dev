@@ -1,5 +1,4 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 
 #[derive(Clone, Debug, Default)]
@@ -9,7 +8,7 @@ pub(crate) struct State {
     pub(crate) melee: bool,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
-    pub(crate) next_normal: Option<(u64, HypothesisId)>,
+    pub(crate) next_normal: Option<u64>,
     pub(super) skill_followup_until_world_us: Option<u64>,
     pub(crate) gift: super::gift::State,
     pub(crate) nightmare: std::collections::BTreeMap<usize, super::dot::NightmareTargetState>,
@@ -17,15 +16,6 @@ pub(crate) struct State {
     pub(crate) free_support_until_us: u64,
     pub(crate) free_support_cd_until_us: u64,
 }
-
-pub(crate) const FORM_HYPOTHESIS_ID: HypothesisId = HypothesisId::LacrimosaFormsV1;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::LacrimosaRangedNormalChainV1;
-
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::LacrimosaSkillBurstPacketsV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::LacrimosaAoeAllInRangeDummyV1;
 
 // Lacrimosa_Skill_001's Skill.2 notify installs the Melee5 carrier for 1s.
 const SKILL_FOLLOWUP_NOTIFY_US: u64 = 471_370;
@@ -46,7 +36,7 @@ pub(crate) fn recovery_override(
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, HypothesisId)> {
+) -> Option<u64> {
     let crate::characters::RuntimeState::Lacrimosa(state) = &actor.character else {
         return None;
     };
@@ -57,12 +47,8 @@ pub(crate) fn recovery_override(
         "GA_Lacrimosa_Melee" => state.next_normal,
         // Both ordinary Evade montages admit Skill at frame zero. The
         // perfect-dodge handler clears the ordinary Evade carrier.
-        "GA_Lacrimosa_Skill" if state.bat_evade_until_us > now => {
-            Some((actor.last_action_start_us, FORM_HYPOTHESIS_ID))
-        }
-        _ => state
-            .next_normal
-            .map(|(_, model)| (actor.locked_until_us, model)),
+        "GA_Lacrimosa_Skill" if state.bat_evade_until_us > now => Some(actor.last_action_start_us),
+        _ => state.next_normal.map(|_| actor.locked_until_us),
     }
 }
 
@@ -73,7 +59,6 @@ fn handle_form_switch(ctx: &mut CastContext<'_>, packet: Option<&str>) -> Result
             Some("GE_Player_Lacrimosa_Pan_Damage" | "GE_Player_Lacrimosa_SwitchModB_Damage")
         )
     {
-        ctx.record_hypothesis(FORM_HYPOTHESIS_ID)?;
         let melee = ctx.actor.character.lacrimosa_mut()?.melee;
         let expected = if melee {
             "GE_Player_Lacrimosa_Pan_Damage"
@@ -137,10 +122,9 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .time_us
             .checked_add(offsets[stage])
             .ok_or("Lacrimosa Normal continuation overflow")?;
-        state.next_normal = Some((deadline, CHAIN_HYPOTHESIS_ID));
+        state.next_normal = Some(deadline);
     }
     if state.melee {
-        ctx.record_hypothesis(FORM_HYPOTHESIS_ID)?;
         let packets: &[&str] = match stage {
             0 => &[
                 "GE_Player_Lacrimosa_B_Melee1_Damage",
@@ -174,7 +158,6 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
         return Ok(());
     }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let packet = [
         "GE_Player_Lacrimosa_Melee1_Damage",
         "GE_Player_Lacrimosa_Melee2_Damage",
@@ -230,34 +213,23 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if handle_form_switch(ctx, packet)? {
         return Ok(());
     }
-    if matches!(ability_id, "GA_Lacrimosa_Skill" | "GA_Lacrimosa_UltraSkill") {
-        super::dot::on_skill_or_burst(ctx)?;
-    }
     if ability_id == "GA_Lacrimosa_Skill" {
+        ctx.scope_primary_aoe("GE_Player_Lacrimosa_Skill1_Damage")?;
         super::sleep_in::on_skill(ctx)?;
         super::support::arm(ctx)?;
-        if super::dot::uses_contact_application(ctx.request) {
-            let until = ctx
-                .world_time_us
-                .checked_add(SKILL_FOLLOWUP_NOTIFY_US + SKILL_FOLLOWUP_DURATION_US)
-                .ok_or("Lacrimosa Morning Tomato follow-up deadline overflow")?;
-            let state = ctx.actor.character.lacrimosa_mut()?;
-            state.skill_followup_until_world_us = Some(until);
-            if ctx.request.uses_source_timing() {
-                let deadline = ctx
-                    .time_us
-                    .checked_add(SKILL_NORMAL_CANCEL_US)
-                    .ok_or("Lacrimosa Morning Tomato input gate overflow")?;
-                state.next_normal = Some((deadline, PACKETS_HYPOTHESIS_ID));
-            }
-            ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
+        let until = ctx
+            .world_time_us
+            .checked_add(SKILL_FOLLOWUP_NOTIFY_US + SKILL_FOLLOWUP_DURATION_US)
+            .ok_or("Lacrimosa Morning Tomato follow-up deadline overflow")?;
+        let state = ctx.actor.character.lacrimosa_mut()?;
+        state.skill_followup_until_world_us = Some(until);
+        if ctx.request.uses_source_timing() {
+            let deadline = ctx
+                .time_us
+                .checked_add(SKILL_NORMAL_CANCEL_US)
+                .ok_or("Lacrimosa Morning Tomato input gate overflow")?;
+            state.next_normal = Some(deadline);
         }
-    }
-    if matches!(
-        ability_id,
-        "GA_Lacrimosa_ExtremEvadeAtk" | "GA_Lacrimosa_AirAttack"
-    ) {
-        ctx.record_hypothesis(HypothesisId::LacrimosaSecondaryTimingV1)?;
     }
     if ability_id == "GA_Lacrimosa_ExtremEvadeAtk" {
         ctx.scope_primary_aoe("GE_Player_Lacrimosa_PerfectEvadeAttack_Damage")?;
@@ -286,7 +258,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     if ability_id == "GA_Lacrimosa_UltraSkill" && ctx.actor.character.lacrimosa_mut()?.melee {
-        ctx.record_hypothesis(FORM_HYPOTHESIS_ID)?;
         ctx.replace_native_primary_packet("GE_Player_Lacrimosa_UltraSkillModB_Damage")?;
         for (packet, count) in [
             ("GE_Player_Lacrimosa_UltraSkillModB_Damage", 1),
@@ -298,7 +269,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
         }
         if ctx.request.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
             for target_index in 0..ctx.request.targets.len() {
                 if target_index == ctx.target_index {
                     continue;
@@ -337,14 +307,12 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
         for child in children {
             ctx.schedule_native_child_packet(child, ctx.target_index, ctx.hit_time_us)?;
         }
     }
 
     if ctx.request.targets.len() > 1 && ability_id == "GA_Lacrimosa_UltraSkill" {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
         let extra_packets: &[&str] = &[
             "GE_Player_Lacrimosa_UltraSkill1_Damage",
             "GE_Player_Lacrimosa_UltraSkill1_Damage",
@@ -377,7 +345,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
 fn schedule_an_hun_zhou_two(
     content_id: &str,
-    model_assumptions: &std::collections::BTreeMap<String, String>,
     sequence: &mut u64,
     queue: &mut crate::simulation::timer_queue::EventQueue,
     command_index: usize,
@@ -390,7 +357,6 @@ fn schedule_an_hun_zhou_two(
         content_id,
         ntesim_data::skill_levels::frozen::tables(),
         "GE_Player_Lacrimosa_AnHunZhouTwo_Damage",
-        model_assumptions,
     )?;
     let provenance = packet.provenance.clone();
     let action_meta = crate::simulation::metadata::ActionMetadata {
@@ -511,7 +477,6 @@ pub(crate) fn on_discord(
     )?;
     schedule_an_hun_zhou_two(
         &ctx.request.content_id,
-        &ctx.request.model_assumptions,
         ctx.sequence,
         ctx.queue,
         command_key,
@@ -559,7 +524,7 @@ impl State {
         use crate::simulation::timer_state::future;
 
         self.gift.pause_action(start, duration)?;
-        if let Some((deadline, _)) = &mut self.next_normal {
+        if let Some(deadline) = &mut self.next_normal {
             future(deadline, start, duration)?;
         }
         Ok(())

@@ -373,56 +373,6 @@ fn hotori_off_field_delivery_and_target_boundary_checks() {
 }
 
 #[test]
-fn hotori_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        11_000_000,
-        0,
-        "GA_Jin_Skill",
-        "GE_Player_Jin_Skill1_Damage",
-        0,
-        16_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hotori::timepiece::MODEL.into(),
-        crate::characters::hotori::timepiece::MODEL
-            .description()
-            .into(),
-    );
-
-    req.model_assumptions.insert(
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let cycle = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    req.model_assumptions
-        .insert(cycle.into(), cycle.description().into());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 7);
-}
-
-#[test]
 fn hotori_two_skill_one_burst_rotation_hit_count_and_energy() {
     // 11s Skill: 66 -> 6. Passive resumes when the fixed rewind settles at
     // 16.167475s. 36s Burst: capped at exactly 120 (4.99515 wasted), spends
@@ -655,37 +605,10 @@ fn hotori_normal_chain_reset_and_noop_boundaries() {
 }
 
 #[test]
-fn hotori_normal_chain_strict_hypothesis_and_off_field_four_hit_delivery() {
+fn hotori_normal_chain_and_off_field_four_hit_delivery() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hotori::timepiece::MODEL.into(),
-        crate::characters::hotori::timepiece::MODEL
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hotori::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::hotori::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let cycle = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    req.model_assumptions
-        .insert(cycle.into(), cycle.description().into());
     req.actors.push(req.actors[0].clone());
     req.actions = (0..2)
         .map(|index| {
@@ -799,30 +722,6 @@ fn hotori_multi_target_strict_acceptance() {
     req.targets.push(target2);
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hotori::timepiece::MODEL.into(),
-        crate::characters::hotori::timepiece::MODEL
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         11_000_000,
         0,
@@ -832,15 +731,6 @@ fn hotori_multi_target_strict_acceptance() {
         20_000_000,
     )];
 
-    req.model_assumptions.insert(
-        crate::characters::hotori::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::hotori::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let cycle = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    req.model_assumptions
-        .insert(cycle.into(), cycle.description().into());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

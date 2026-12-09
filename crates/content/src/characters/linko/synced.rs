@@ -78,7 +78,6 @@ pub(super) fn strike(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         effect,
-        &ctx.request.model_assumptions,
     )?;
     let cause = ctx.state.origins.register(
         ctx.request,
@@ -147,12 +146,8 @@ fn schedule(
     energy_group: Option<String>,
 ) -> Result<(), String> {
     let tables = ntesim_data::skill_levels::frozen::tables();
-    let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
-        &ctx.request.content_id,
-        tables,
-        effect,
-        &ctx.request.model_assumptions,
-    )?;
+    let (mut packet, ga_name) =
+        crate::simulation::metadata::cached_packet_by_id(&ctx.request.content_id, tables, effect)?;
     let (_, row) = ntesim_data::native_damage::lookup(tables, effect)?;
     let rate = row["AtkRateBaseArray"]
         .get(coordinate)
@@ -309,11 +304,6 @@ pub(crate) fn on_pulse(
         .iter()
         .position(|target| target.hp_current > 0)
     {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            super::skill::PET_HYPOTHESIS_ID,
-        )?;
         let trigger = state
             .pulse_trigger
             .map_or(GameCausalTrigger::InitialState, |command_index| {

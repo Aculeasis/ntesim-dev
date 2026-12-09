@@ -54,7 +54,7 @@ Record source facts, reasoned model hypotheses, applicability limits and indepen
 
    If a character's unique resource replaces Ultimate Energy, as with Hotori and Shinku, use the same Energy gauge, `.energy` query and `start_energy` input. The character starts at their own cap unless the script overrides it. Keep native names and special rules in the character implementation and its mechanics reference.
    Native weapon projection uses the adapter table in `build/gear.rs` for both native compilation and Studio, and the shared compile, unit-conversion and receipt helpers in `build/weapon_projection.rs`. Add owner projection and validation under `weapons/<owner>/` or `sets/<owner>/`; `gear/validation.rs` routes proc variants but owns no item IDs or item-specific constraints. Keep character primary-packet routing in `registry/`.
-   Research constructors resolve admitted primary packets through that registry; historical preview effects can be child packets and cannot define executable input identity. Bind research critical eligibility to the admitted effects and use explicit assumption declarations where a research input requires them. Integration examples must either finish scheduled effects or explicitly expect a horizon cutoff. Test unsupported outcomes separately from successful execution.
+   Research constructors resolve admitted primary packets through that registry; historical preview effects can be child packets and cannot define executable input identity. Bind research critical eligibility to the admitted effects and supply any required typed inputs. Integration examples must either finish scheduled effects or explicitly expect a horizon cutoff. Test unsupported outcomes separately from successful execution.
 3. Add shared reusable behavior to core, character/weapon/set transitions to their owner in content, and orchestration to research. Do not add source-site brands or another preview default.
 4. Connect admission, packet delivery, callbacks, resources/clocks and final receipts in the actual gameplay path. A synthetic service alone does not complete the mechanic.
 5. Check formula values against independent calculations or compatible damage spreadsheets; verify causal logic, invalid inputs and native replay. Keep assumptions/unsupported branches visible. Update the owning card and follow the [delivery rules](../AGENTS.md#checks-and-delivery). Use the affected-boundary checks below.
@@ -174,10 +174,9 @@ sequence, crit mode, targets and stop/duration conditions. Curated teams share
 [comparison profile](../presets/studio/teams.md), including fifteen useful console
 substat lines per character. Nanally Blossom is the default Studio script.
 S5 and older partial examples are retained outside the list for regression
-coverage. The list retains the scenario
-conditions and ranks teams by the precomputed scenario DPS. The JSON run report
-records declared, reached and callback assumptions by ID. The owning mechanics
-references explain the modeled behavior.
+coverage. The list retains the scenario conditions and ranks teams by the
+precomputed scenario DPS. The owning mechanics references explain the modeled
+behavior. JSON run reports retain packet evidence and causal execution receipts.
 Failed or incomplete
 calculations remain loadable with unavailable DPS and a reason.
 

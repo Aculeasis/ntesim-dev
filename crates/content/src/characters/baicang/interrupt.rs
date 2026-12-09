@@ -1,24 +1,7 @@
 //! Explicit interruption keeps native emission ownership and committed costs.
 use super::cancel::{EmissionKind, Window};
 use crate::runtime_api::CallbackContext;
-use crate::simulation::{GameActorInterruptReceipt, GameScenarioRequest, events::GameEventData};
-
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::BaicangForcedInterruptV1;
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
-
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(request) || !super::words::accepted(request) {
-        return Err("Baicang interrupt_events require baicang.forced_interrupt_v1 and baicang.power_words_v1".into());
-    }
-    Ok(())
-}
+use crate::simulation::{GameActorInterruptReceipt, events::GameEventData};
 
 fn cancelled_deliveries(
     ctx: &CallbackContext<'_>,
@@ -76,11 +59,6 @@ pub(crate) fn apply(
     actor_index: usize,
     event_index: usize,
 ) -> Result<GameActorInterruptReceipt, String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let now = ctx.state.current_time_us;
     let actor = &ctx.state.actors[actor_index];
     let mut receipt = GameActorInterruptReceipt {

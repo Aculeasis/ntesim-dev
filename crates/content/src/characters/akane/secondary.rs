@@ -4,7 +4,6 @@ use crate::runtime_api::{
 };
 use crate::simulation::{ExactFraction, GameScenarioRequest, PlayerInput, state::ActorRuntime};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::AkaneSecondaryActionsV1;
 pub(crate) const PLUNGE: &str = "GE_Player_Akane_Airattack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Akane_PerfectEvadeAttack_Damage";
 
@@ -24,39 +23,10 @@ pub(crate) fn public_plunge() -> crate::build::PublicAction {
             hit_delay_us: super::clock::profile::PLUNGE_HIT,
         },
         advance_us: super::clock::profile::PLUNGE_RECOVERY,
-        model_assumptions: [
-            MODEL,
-            super::clock::MODEL,
-            super::skill::STRING_ENERGY_HYPOTHESIS_ID,
-        ]
-        .into_iter()
-        .map(|id| (id.into(), id.description().into()))
-        .collect(),
     }
-}
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
-fn require(request: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(request) || !super::clock::accepted(request) {
-        return Err(
-            "Akane secondary actions require akane.secondary_actions_v1 and akane.ordinary_clock_v1"
-                .into(),
-        );
-    }
-    Ok(())
 }
 
 pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(request) {
-        require(request)?;
-    }
     for (index, command) in request.actions.iter().enumerate() {
         let crate::simulation::GameActionCommand::InvokeAbility {
             actor_index,
@@ -88,19 +58,17 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
 pub(crate) fn validate_input(
     request: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if input != PlayerInput::Dash || !accepted(request) {
-        return Ok(None);
+) -> Result<bool, String> {
+    if input != PlayerInput::Dash {
+        return Ok(false);
     }
-    require(request)?;
     if request.combat_stamina.is_none() {
         return Err("Akane Evade requires an explicit combat stamina profile".into());
     }
-    Ok(Some(MODEL))
+    Ok(true)
 }
 
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
-    require(ctx.request)?;
     if ctx.metadata.action.ability_id != "GA_Akane_Melee"
         || ctx.metadata.packet.damage_effect_id != PLUNGE
     {
@@ -118,7 +86,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         .then_some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: MODEL,
             timing: Some((
                 super::clock::profile::RIPOSTE_RECOVERY,
                 super::clock::profile::RIPOSTE_HIT,
@@ -138,8 +105,6 @@ pub(crate) fn validate_packet(
 }
 
 pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    require(ctx.request)?;
-    ctx.record_hypothesis(MODEL)?;
     let state = ctx.actor.character.akane_mut()?;
     state.riposte_ready = true;
     state.melee_pre_ready = false;
@@ -168,7 +133,7 @@ pub(crate) fn committed_input(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if input == PlayerInput::Dash && accepted(ctx.request) {
+    if input == PlayerInput::Dash {
         super::clock::secondary::dodge(ctx, owner, command)
     } else if input == PlayerInput::Jump {
         super::clock::cancel::on_jump(ctx, owner)
@@ -187,13 +152,8 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::
         RIPOSTE => super::clock::Kind::Riposte,
         _ => return Ok(None),
     };
-    require(ctx.request)?;
     if ctx.ability_id != "GA_Akane_Melee" {
         return Err("Akane secondary requires GA_Akane_Melee initiator".into());
-    }
-    ctx.record_hypothesis(MODEL)?;
-    if ctx.targets.len() > 1 {
-        ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
     }
     if matches!(kind, super::clock::Kind::Plunge) {
         let input = ctx
@@ -229,7 +189,6 @@ pub(crate) fn energy(ability: &str, packet: &str) -> Option<DirectPacketEnergyPo
         ("GA_Akane_PerfectEvade", RIPOSTE)
         | ("GA_Akane_Melee", RIPOSTE | PLUNGE)
         | ("GA_Akane_QTE", "GE_Player_Akane_QTE_Damage") => Some(DirectPacketEnergyPolicy {
-            hypothesis_id: crate::HypothesisId::AkaneOrdinaryHitEnergyV1,
             event_kind: "akane_direct_packet_energy_grant",
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
         }),

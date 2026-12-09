@@ -7,7 +7,6 @@ use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::AkaneAwakeningsV1;
 pub(crate) const ANTHEM_BUFF_ID: &str = "akane.starlit_anthem";
 pub(crate) const A1_BUFF_ID: &str = "akane.a1_def";
 pub(crate) const A4_BUFF_ID: &str = "akane.a4_crit_dmg";
@@ -107,7 +106,6 @@ pub(crate) fn damage_bonus(
 pub(crate) fn apply_starlit_anthem(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let mut stats = BTreeMap::from([("atk_percent".into(), PARAMETERS.anthem_atk_bonus)]);
     if ctx.config.awakening.has_effect(6) {
-        ctx.record_hypothesis(MODEL)?;
         stats.insert("def_ignore".into(), PARAMETERS.a6_def_ignore);
     }
     ctx.refresh_buff(
@@ -140,13 +138,6 @@ pub(crate) fn apply_mode_status_debuff(
             .remove_target_buff(REVERB_STATUS_ID, char_id, &target.to_string());
     }
     let a2 = ctx.request.actors[owner].awakening.has_effect(2);
-    if a2 {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
-    }
     let reductions = if a2 {
         BTreeMap::from([(LAKSHANA_KEY.into(), PARAMETERS.a2_res_reduction)])
     } else {
@@ -210,11 +201,6 @@ pub(crate) fn apply_synced_buffs(
     let char_id = config.character_id.clone();
 
     if a1 {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         let base_atk = ExactFraction::new(u128::from(base_atk_raw), 1)?;
         let raw_heal = base_atk.mul(PARAMETERS.a1_heal_base_atk_ratio)?;
         let settlement = ctx.settle_healing(owner, owner, raw_heal)?;
@@ -258,11 +244,6 @@ pub(crate) fn apply_synced_buffs(
     }
 
     if a4 {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         ctx.state.apply_buff(
             owner,
             TimedBuffDeclaration::reset(
@@ -281,11 +262,6 @@ pub(crate) fn apply_synced_buffs(
     }
 
     if r6 {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         crate::simulation::state::apply_timed_buff(
             &mut ctx.state.buffs,
             TimedBuffDeclaration::reset(

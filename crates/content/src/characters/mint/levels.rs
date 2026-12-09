@@ -56,7 +56,6 @@ pub(crate) fn bonus(
     Ok((
         bonus,
         json!({"effect_id":"resonance_3", "active":active, "applied_bonus":bonus, "modifications":modifications,
-        "evidence":{"source_id":format!("table:{table_name}"), "pointer":format!("/rows/1019/AwakenEffectStructList/{index}")},
-        "model_assumption":"Mint resonance_3 activates at awakening 3 and remains active at higher awakenings."}),
+        "evidence":{"source_id":format!("table:{table_name}"), "pointer":format!("/rows/1019/AwakenEffectStructList/{index}")}}),
     ))
 }

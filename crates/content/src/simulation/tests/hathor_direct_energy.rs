@@ -1,6 +1,5 @@
 use super::hathor_actions::{make_action, request};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn team_request() -> GameScenarioRequest {
@@ -71,14 +70,6 @@ fn hathor_direct_branch_and_airattack_energy_use_independent_team_carry_oracle()
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hits_settled"], 2);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
-    ));
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID.as_str()
-    ));
 
     // Independent literal oracle: source ChargeAdd is 12.0/6.3, other-element
     // distribution is 3/5, then recipient efficiencies are 28/25, 3/2 and 7/5.
@@ -109,7 +100,12 @@ fn hathor_direct_branch_and_airattack_energy_use_independent_team_carry_oracle()
         .as_array()
         .unwrap()
         .iter()
-        .filter(|event| event["event_kind"] == "hathor_direct_packet_energy_grant")
+        .filter(|event| {
+            matches!(
+                event["event_kind"].as_str(),
+                Some("hathor_direct_packet_energy_grant" | "hathor_airattack_energy")
+            )
+        })
         .collect::<Vec<_>>();
     assert_eq!(grant_events.len(), 2);
     assert_eq!(grant_events[0]["active_actor"], 1);
@@ -182,8 +178,4 @@ fn hathor_direct_energy_requires_positive_hp_loss_and_respects_fatal_cap_and_dea
             .iter()
             .all(|event| event["event_kind"] != "hathor_direct_packet_energy_grant")
     );
-    assert!(!has_assumption_id(
-        &zero["resolved_model_assumption_ids"],
-        crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
-    ));
 }

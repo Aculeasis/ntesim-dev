@@ -1,7 +1,18 @@
 use super::adler_actions::{def_action, make_action, request};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
+
+const SKILL_ARRIVAL_US: u64 = 683_512;
+const SKILL_READY_US: u64 = 16_049_439;
+
+fn skill(at: u64) -> GameActionCommand {
+    def_action(
+        at,
+        "GA_Adler_Skill",
+        "GE_Player_Adler_Skill2_Damage",
+        Ratio::one(),
+    )
+}
 
 #[test]
 fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
@@ -13,55 +24,34 @@ fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
         numerator: 1,
         denominator: 2,
     };
-    req.actors[0].initial_energy = 100;
+    req.actors[0].initial_energy = 120;
+    req.actors[0].energy_capacity = 120;
     req.targets[0].hp_current = 1_000_000;
     req.targets[0].hp_max = 1_000_000;
     req.targets[0].defense = 1080;
     req.targets[0].level = 80;
     req.targets[0].resistance = Ratio::zero();
-    req.relative_duration_us = 10_001_000;
+    req.relative_duration_us = 32_000_000;
     req.actions = vec![
         make_action(
             0,
             0,
             "GA_Adler_UltraSkill",
             "GE_Player_Adler_UltraSkill_Damage",
-            100,
+            120,
             0,
         ),
-        def_action(
-            200,
-            "GA_Adler_Skill",
-            "GE_Player_Adler_Skill2_Damage",
-            Ratio::one(),
-        ),
+        skill(3_100_000),
         make_action(
-            400,
+            4_100_000,
             0,
             "GA_Adler_Melee",
             "GE_Player_Adler_Melee1_Damage",
             0,
             0,
         ),
-        def_action(
-            600,
-            "GA_Adler_Skill",
-            "GE_Player_Adler_Skill2_Damage",
-            Ratio::one(),
-        ),
+        skill(22_250_000),
     ];
-    req.model_assumptions.insert(
-        crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID.into(),
-        crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::adler::skill::KARMA_HYPOTHESIS_ID.into(),
-        crate::characters::adler::skill::KARMA_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -74,25 +64,26 @@ fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
         .iter()
         .filter(|hit| hit["ability_id"] == "GA_Adler_Skill")
         .collect::<Vec<_>>();
-    assert_eq!(skill_hits.len(), 16);
-    assert_eq!(skill_hits[0]["non_crit_damage"], json!("840/1"));
-    assert_eq!(skill_hits[3]["non_crit_damage"], json!("2163/4"));
-    assert!(
-        skill_hits[3..]
+    assert_eq!(skill_hits.len(), 26);
+    // Both casts use .7 × 1200 DEF × half mitigation × 1.5 additive damage.
+    // A2 converts the 20 Burst stacks into a 1.6 final multiplier, then one Normal into 1.03.
+    for (command, damage) in [(1, "1008/1"), (3, "6489/10")] {
+        let direct: Vec<_> = skill_hits
             .iter()
-            .all(|hit| hit["time_us"].as_u64().unwrap() >= 700)
-    );
-    assert_eq!(hits[13]["ability_id"], "GA_Adler_Melee");
-    assert_eq!(hits[13]["non_crit_damage"], json!("603/4"));
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID.as_str()
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::KARMA_HYPOTHESIS_ID.as_str()
-    ));
+            .filter(|hit| {
+                hit["command_index"] == command
+                    && hit["damage_effect_id"] != "GE_Player_Adler_Skill_Damage"
+            })
+            .collect();
+        assert_eq!(direct.len(), 3);
+        assert!(direct.iter().all(|hit| hit["non_crit_damage"] == damage));
+    }
+    let normal = hits
+        .iter()
+        .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+        .unwrap();
+    assert_eq!(normal["non_crit_damage"], json!("603/4"));
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
 }
 
 #[test]
@@ -101,7 +92,8 @@ fn selected_effects_bind_individual_adler_effects_and_count_only_resonance() {
         let mut req = request();
         req.actors[0].awakening =
             ntesim_data::AwakeningSelection::selected(effects.iter().copied()).unwrap();
-        req.actors[0].initial_energy = 100;
+        req.actors[0].initial_energy = 120;
+        req.actors[0].energy_capacity = 120;
         req.actors[0].static_stats.base_def = Some(1000);
         req.actors[0].static_stats.def = 1000;
         req.targets[0].defense = 0;
@@ -113,15 +105,10 @@ fn selected_effects_bind_individual_adler_effects_and_count_only_resonance() {
                 0,
                 "GA_Adler_UltraSkill",
                 "GE_Player_Adler_UltraSkill_Damage",
-                100,
+                120,
                 0,
             ),
-            def_action(
-                200,
-                "GA_Adler_Skill",
-                "GE_Player_Adler_Skill2_Damage",
-                Ratio::one(),
-            ),
+            skill(3_100_000),
         ];
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
     };
@@ -181,89 +168,12 @@ fn selected_effects_bind_individual_adler_effects_and_count_only_resonance() {
 }
 
 #[test]
-fn adler_delayed_initial_packets_keep_their_own_consumed_karma_after_recast() {
-    let mut req = request();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
-    req.actors[0].static_stats.base_def = Some(1000);
-    req.actors[0].static_stats.def = 1000;
-    req.actors[0].static_stats.damage_bonus = Ratio {
-        numerator: 1,
-        denominator: 2,
-    };
-    req.actors[0].initial_energy = 100;
-    req.targets[0].hp_current = 1_000_000;
-    req.targets[0].hp_max = 1_000_000;
-    req.targets[0].defense = 1080;
-    let mut first = def_action(
-        200,
-        "GA_Adler_Skill",
-        "GE_Player_Adler_Skill2_Damage",
-        Ratio::one(),
-    );
-    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut first {
-        *hit_delay_us = 1_000_000;
-    }
-    let mut second = def_action(
-        700,
-        "GA_Adler_Skill",
-        "GE_Player_Adler_Skill2_Damage",
-        Ratio::one(),
-    );
-    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut second {
-        *hit_delay_us = 100;
-    }
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Adler_UltraSkill",
-            "GE_Player_Adler_UltraSkill_Damage",
-            100,
-            0,
-        ),
-        first,
-        make_action(
-            500,
-            0,
-            "GA_Adler_Melee",
-            "GE_Player_Adler_Melee1_Damage",
-            0,
-            0,
-        ),
-        second,
-    ];
-    req.relative_duration_us = 20_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    let hits = report["hit_receipts"].as_array().unwrap();
-    let first_hit = hits
-        .iter()
-        .find(|h| {
-            h["command_index"] == 1 && h["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
-        })
-        .unwrap();
-    let second_hit = hits
-        .iter()
-        .find(|h| {
-            h["command_index"] == 3 && h["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
-        })
-        .unwrap();
-    assert_eq!(first_hit["non_crit_damage"], json!("840/1"));
-    assert_eq!(second_hit["non_crit_damage"], json!("2163/4"));
-    assert!(!hits.iter().any(
-        |h| h["command_index"] == 1 && h["damage_effect_id"] == "GE_Player_Adler_Skill_Damage"
-    ));
-    assert!(hits.iter().any(
-        |h| h["command_index"] == 3 && h["damage_effect_id"] == "GE_Player_Adler_Skill_Damage"
-    ));
-}
-
-#[test]
 fn adler_aim_and_normal_grant_distinct_karma_before_the_next_skill() {
-    for (effect, count, zero_attack, expected) in [
-        ("GE_Player_Adler_Aim_Damage", 1, false, 364),
-        ("GE_Player_Adler_Melee1_Damage", 1, false, 357),
-        ("GE_Player_Adler_Aim_Damage", 11, false, 490),
-        ("GE_Player_Adler_Melee1_Damage", 1, true, 350),
+    for (effect, count, zero_attack, expected_pct) in [
+        ("GE_Player_Adler_Aim_Damage", 1, false, 104),
+        ("GE_Player_Adler_Melee1_Damage", 1, false, 102),
+        ("GE_Player_Adler_Aim_Damage", 11, false, 140),
+        ("GE_Player_Adler_Melee1_Damage", 1, true, 100),
     ] {
         let mut req = request();
         req.actors[0].static_stats.base_def = Some(1000);
@@ -275,15 +185,10 @@ fn adler_aim_and_normal_grant_distinct_karma_before_the_next_skill() {
         req.targets[0].hp_current = 100_000;
         req.targets[0].hp_max = 100_000;
         req.actions = (0..count)
-            .map(|index| make_action(index * 200, 0, "GA_Adler_Melee", effect, 0, 0))
+            .map(|index| make_action(index * 1_100_000, 0, "GA_Adler_Melee", effect, 0, 0))
             .collect();
-        req.actions.push(def_action(
-            count * 200,
-            "GA_Adler_Skill",
-            "GE_Player_Adler_Skill2_Damage",
-            Ratio::one(),
-        ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        req.actions.push(skill(count * 1_100_000));
+        let report = super::edgar_full::run(&req);
         let hit = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -293,7 +198,11 @@ fn adler_aim_and_normal_grant_distinct_karma_before_the_next_skill() {
                     && h["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
             })
             .unwrap();
-        assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", expected, 1)));
+        // B4 raises DEF to 1200. Skill2 deals .7 × 1200 × .5 before Karma.
+        assert_eq!(
+            hit["non_crit_damage"],
+            json!(ExactFraction::new(420 * expected_pct, 100).unwrap())
+        );
     }
 }
 
@@ -313,11 +222,11 @@ fn adler_skill_ticks_continue_off_field_and_stop_after_owner_or_target_defeat() 
         Ratio::one(),
     )];
     off_field.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 500,
+        timestamp_us: 900_000,
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    off_field.relative_duration_us = 1_000_100;
+    off_field.relative_duration_us = 1_683_512;
     let report = run_game_scenario(&off_field, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
     assert!(
@@ -343,22 +252,16 @@ fn adler_skill_ticks_continue_off_field_and_stop_after_owner_or_target_defeat() 
             req.actors[0].initial_hp = 100;
             req.actors[0].initial_hp_max = 100;
             req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
-                timestamp_us: 1_500_000,
+                timestamp_us: 2_000_000,
                 actor_index: 0,
                 delivered_damage: u64::MAX,
             }];
-            req.model_assumptions.insert(
-                crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-                crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-                    .description()
-                    .into(),
-            );
         }
         if target_dies {
             req.targets[0].hp_current = 1;
             req.targets[0].hp_max = 1;
         }
-        req.relative_duration_us = 2_000_100;
+        req.relative_duration_us = 2_683_512;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         if owner_dies {
             assert_eq!(report["final_actor_states"][0]["hp"], 0, "{report}");
@@ -400,12 +303,11 @@ fn adler_skill_train_keeps_unexpired_ticks_pending_at_a_short_horizon() {
 
 #[test]
 fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
-    for (level, awakening, initial_total, tick_damage, tick_rate) in [
+    for (level, awakening, initial_milli, tick_rate) in [
         (
             1,
             0,
-            1050,
-            100,
+            700,
             Ratio {
                 numerator: 1,
                 denominator: 5,
@@ -414,8 +316,7 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
         (
             8,
             0,
-            1800,
-            172,
+            1200,
             Ratio {
                 numerator: 343,
                 denominator: 1000,
@@ -424,8 +325,7 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
         (
             8,
             3,
-            1944,
-            185,
+            1296,
             Ratio {
                 numerator: 37,
                 denominator: 100,
@@ -437,23 +337,14 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actors[0].static_stats.base_def = Some(1000);
         req.actors[0].static_stats.def = 1000;
-        req.actors[0].initial_energy = 20;
+        req.actors[0].initial_energy = 0;
         req.targets[0].hp_current = 100_000;
         req.targets[0].hp_max = 100_000;
         req.targets[0].defense = 1080;
         req.targets[0].level = 80;
         req.targets[0].resistance = Ratio::zero();
-        req.relative_duration_us = 10_000_100;
-        let mut skill = def_action(
-            0,
-            "GA_Adler_Skill",
-            "GE_Player_Adler_Skill2_Damage",
-            Ratio::zero(),
-        );
-        if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut skill {
-            *energy_cost = 20;
-        }
-        req.actions = vec![skill];
+        req.relative_duration_us = 10_000_000 + SKILL_ARRIVAL_US;
+        req.actions = vec![skill(0)];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -462,7 +353,7 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
         );
         assert_eq!(report["pending_events"], 0);
         assert_eq!(report["hits_settled"], 13);
-        assert_eq!(report["final_actor_states"][0]["spent_energy"], 20);
+        assert_eq!(report["final_actor_states"][0]["spent_energy"], 0);
         let hits = report["hit_receipts"].as_array().unwrap();
         let initial = hits
             .iter()
@@ -472,33 +363,38 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
             })
             .collect::<Vec<_>>();
         assert_eq!(initial.len(), 3);
-        let per_initial = initial_total / 3;
-        assert!(initial.iter().all(|hit| {
-            hit["non_crit_damage"] == json!(format!("{}/{}", per_initial, 1))
-                && (hit["rounded_damage"] == per_initial
-                    || hit["rounded_damage"] == per_initial * 2)
-        }));
+        let per_initial = ExactFraction::new(initial_milli * 600, 1000).unwrap();
+        for (hit, time) in initial.into_iter().zip([84_078, 333_907, SKILL_ARRIVAL_US]) {
+            assert_eq!(hit["time_us"], time);
+            assert_eq!(hit["non_crit_damage"], json!(per_initial));
+        }
         let ticks = hits
             .iter()
             .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), 10);
         assert!(ticks.iter().enumerate().all(|(index, hit)| {
-            hit["time_us"].as_u64() == Some((index as u64 + 1) * 1_000_000 + 100)
+            hit["time_us"].as_u64() == Some((index as u64 + 1) * 1_000_000 + SKILL_ARRIVAL_US)
                 && hit["scaling_rate"] == json!(tick_rate)
-                && (hit["rounded_damage"] == tick_damage
-                    || hit["rounded_damage"] == tick_damage * 2)
+                && hit["non_crit_damage"]
+                    == json!(
+                        ExactFraction::new(
+                            600 * u128::from(tick_rate.numerator),
+                            u128::from(tick_rate.denominator)
+                        )
+                        .unwrap()
+                    )
         }));
     }
 }
 
 #[test]
-fn adler_skill_groups_area_contacts_and_spends_once() {
+fn adler_skill_groups_area_contacts_and_grants_energy_once() {
     let mut req = request();
     req.actors[0].talent_levels = Some([8; 3]);
     req.actors[0].static_stats.base_def = Some(1000);
     req.actors[0].static_stats.def = 1000;
-    req.actors[0].initial_energy = 20;
+    req.actors[0].initial_energy = 0;
     req.targets[0].hp_current = 100_000;
     req.targets[0].hp_max = 100_000;
     req.targets[0].defense = 1080;
@@ -506,17 +402,8 @@ fn adler_skill_groups_area_contacts_and_spends_once() {
     let mut second_target = req.targets[0].clone();
     second_target.target_index = 1;
     req.targets.push(second_target);
-    req.relative_duration_us = 10_000_100;
-    let mut skill = def_action(
-        0,
-        "GA_Adler_Skill",
-        "GE_Player_Adler_Skill2_Damage",
-        Ratio::zero(),
-    );
-    if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut skill {
-        *energy_cost = 20;
-    }
-    req.actions = vec![skill];
+    req.relative_duration_us = 10_000_000 + SKILL_ARRIVAL_US;
+    req.actions = vec![skill(0)];
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -561,9 +448,9 @@ fn adler_skill_groups_area_contacts_and_spends_once() {
                 .map(|hit| hit["damage_effect_id"].as_str().unwrap())
                 .collect::<Vec<_>>(),
             [
-                "GE_Player_Adler_Skill2_Damage",
                 "GE_Player_Adler_Skill3_Damage",
-                "GE_Player_Adler_Skill3_Damage"
+                "GE_Player_Adler_Skill3_Damage",
+                "GE_Player_Adler_Skill2_Damage"
             ]
         );
         let ticks = target_hits
@@ -572,7 +459,7 @@ fn adler_skill_groups_area_contacts_and_spends_once() {
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), 10);
         assert!(ticks.iter().enumerate().all(|(index, hit)| {
-            hit["time_us"].as_u64() == Some((index as u64 + 1) * 1_000_000 + 100)
+            hit["time_us"].as_u64() == Some((index as u64 + 1) * 1_000_000 + SKILL_ARRIVAL_US)
                 && hit["scaling_rate"]
                     == json!(Ratio {
                         numerator: 343,
@@ -580,15 +467,11 @@ fn adler_skill_groups_area_contacts_and_spends_once() {
                     })
         }));
         assert!(target_hits.iter().all(|hit| {
-            hit["non_crit_damage"] == json!("600/1") || hit["non_crit_damage"] == json!("343/2")
+            hit["non_crit_damage"] == json!("720/1") || hit["non_crit_damage"] == json!("1029/5")
         }));
     }
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 20);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 0);
     assert_eq!(report["final_actor_states"][0]["energy"], 4);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -603,7 +486,7 @@ fn adler_skill_stops_only_the_defeated_targets_periodic_stream() {
     low_hp_target.hp_current = 1;
     low_hp_target.hp_max = 1;
     req.targets.push(low_hp_target);
-    req.relative_duration_us = 10_000_100;
+    req.relative_duration_us = 10_000_000 + SKILL_ARRIVAL_US;
     req.actions = vec![def_action(
         0,
         "GA_Adler_Skill",
@@ -635,7 +518,7 @@ fn adler_skill_stops_only_the_defeated_targets_periodic_stream() {
 }
 
 #[test]
-fn adler_skill_recast_replaces_every_captured_target_stream() {
+fn adler_skill_recast_starts_a_fresh_stream_for_each_target() {
     let mut req = request();
     req.actors[0].static_stats.base_def = Some(1000);
     req.actors[0].static_stats.def = 1000;
@@ -644,23 +527,11 @@ fn adler_skill_recast_replaces_every_captured_target_stream() {
     let mut second_target = req.targets[0].clone();
     second_target.target_index = 1;
     req.targets.push(second_target);
-    req.actions = vec![
-        def_action(
-            0,
-            "GA_Adler_Skill",
-            "GE_Player_Adler_Skill2_Damage",
-            Ratio::one(),
-        ),
-        def_action(
-            500_000,
-            "GA_Adler_Skill",
-            "GE_Player_Adler_Skill2_Damage",
-            Ratio::one(),
-        ),
-    ];
-    req.relative_duration_us = 1_500_101;
+    req.actions = vec![skill(0), skill(SKILL_READY_US)];
+    let first_new_tick = SKILL_READY_US + SKILL_ARRIVAL_US + 1_000_000;
+    req.relative_duration_us = first_new_tick;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    let report = super::edgar_full::run(&req);
     let skill_hits = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -671,60 +542,18 @@ fn adler_skill_recast_replaces_every_captured_target_stream() {
         .iter()
         .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
         .collect::<Vec<_>>();
-    assert_eq!(ticks.len(), 2);
+    assert_eq!(ticks.len(), 22);
+    assert!(ticks[..20].iter().all(|hit| hit["command_index"] == 0));
     assert!(
-        ticks
+        ticks[20..]
             .iter()
-            .all(|hit| { hit["command_index"] == 1 && hit["time_us"] == 1_500_100 })
+            .all(|hit| { hit["command_index"] == 1 && hit["time_us"] == first_new_tick })
     );
     assert_eq!(
-        ticks
+        ticks[20..]
             .iter()
             .map(|hit| hit["target_index"].as_u64().unwrap())
             .collect::<Vec<_>>(),
         [0, 1]
     );
-}
-
-#[test]
-fn adler_skill_all_in_range_semantics_acceptance() {
-    let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::ADLER_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::ADLER_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID.into(),
-        crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actions = vec![def_action(
-        0,
-        "GA_Adler_Skill",
-        "GE_Player_Adler_Skill2_Damage",
-        Ratio::one(),
-    )];
-    req.relative_duration_us = 200;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::SKILL_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
 }

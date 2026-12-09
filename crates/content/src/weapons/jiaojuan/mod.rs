@@ -1,12 +1,9 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::PacketMetadata;
 use crate::simulation::{ExactFraction, GearProcConfig};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsJiaojuanV2;
 
 pub(crate) const BROKEN_STATUS_TAG: &str = "ntesim.status.broken";
 

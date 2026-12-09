@@ -13,6 +13,7 @@ fn request(dummies: usize) -> GameScenarioRequest {
     )
     .unwrap()
     .request;
+    req.action_timing = GameActionTiming::Source;
     req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].static_stats.atk = Ratio::one();
     req.actors[0].static_stats.atk.numerator = 1000;
@@ -25,9 +26,6 @@ fn request(dummies: usize) -> GameScenarioRequest {
             target
         })
         .collect();
-    let model = crate::characters::iroi::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.action_admission_order = GameActionAdmissionOrder::AfterSettledEvents;
     req
 }
@@ -87,17 +85,13 @@ fn iroi_clock_two_queued_chains_preserve_sixteen_causal_packets_and_moon_across_
             iroi attack:5; if .iroi.res.moon!=40.02 {{let assertion_failure=1/0;}}",
             "target hp=100000000 def=1080 resist%=0;".repeat(dummies)
         );
-        let (parsed, mut config) = crate::dsl::inspection::prepare(&script).unwrap();
-        let model = crate::characters::iroi::clock::MODEL;
-        config
-            .model_assumptions
-            .insert(model.into(), model.description().into());
+        let (parsed, config) = crate::dsl::inspection::prepare(&script).unwrap();
         let observed = PreparedSourceScenario::from_configuration(
             &script,
             config,
             Default::default(),
             &Default::default(),
-            &parsed.options[0].loc,
+            &parsed,
         )
         .unwrap()
         .run(42)
@@ -180,10 +174,6 @@ fn iroi_clock_normal_two_retargets_each_projectile_without_becoming_aoe() {
         iroi attack; iroi attack[target=t1];
         if .iroi.res.moon!=5 {let assertion_failure=1/0;}";
     let (parsed, mut config) = crate::dsl::inspection::prepare(source).unwrap();
-    let model = crate::characters::iroi::clock::MODEL;
-    config
-        .model_assumptions
-        .insert(model.into(), model.description().into());
     config.actors[0].actor.static_stats = req.actors[0].static_stats.clone();
     config.actors[0].projection.static_stats = req.actors[0].static_stats.clone();
     let observed = PreparedSourceScenario::from_configuration(
@@ -191,7 +181,7 @@ fn iroi_clock_normal_two_retargets_each_projectile_without_becoming_aoe() {
         config,
         Default::default(),
         &Default::default(),
-        &parsed.options[0].loc,
+        &parsed,
     )
     .unwrap()
     .run(42)
@@ -244,9 +234,6 @@ fn iroi_clock_death_before_actor_birth_or_after_three_ticks_cancels_only_unissue
         let mut req = request(1);
         chain(&mut req, 0);
         req.actions.truncate(3);
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.incoming_damage_events.push(GameActorDamageEvent {
             timestamp_us: 1590159 + delay,
             actor_index: 0,

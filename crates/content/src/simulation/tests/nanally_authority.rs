@@ -141,9 +141,6 @@ fn authority_a3_checks_selected_identity_half_open_lifetime_and_field_exit_at_de
     ally.character_id = "character:1019".into();
     ally.awakening = Default::default();
     req.actors.push(ally);
-    let clock = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(clock.into(), clock.description().into());
     // An explicit interrupt cancels unborn Authority before a legal field exit.
     req.interrupt_events.push(GameActorInterruptEvent {
         timestamp_us: 400_000,

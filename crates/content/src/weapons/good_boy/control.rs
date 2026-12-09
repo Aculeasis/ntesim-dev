@@ -26,7 +26,6 @@ pub(crate) fn on_control(
         if control_atk_bonus.numerator == 0 {
             continue;
         }
-        ctx.record_hypothesis(super::HYPOTHESIS_ID)?;
         let window = ctx.actor.equipment.good_boy;
         if window.command_index != Some(ctx.command_index)
             || window.upgraded

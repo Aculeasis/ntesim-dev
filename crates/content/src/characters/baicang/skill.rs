@@ -1,41 +1,7 @@
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangNormalChainV1;
-pub(crate) const DOMAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangJudgmentOfAutumnDomainV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::BaicangAoeAllInRangeDummyV1;
-pub(crate) const EXECUTE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::BaicangExecuteAndFatalHitDebtV1;
-
-pub(crate) fn validate_hit_target(
-    request: &crate::simulation::GameScenarioRequest,
-    ability_id: &str,
-    packet: &crate::simulation::metadata::PacketMetadata,
-    target: &crate::simulation::state::TargetRuntime,
-) -> Result<(), String> {
-    if request
-        .model_assumptions
-        .contains_key(EXECUTE_HYPOTHESIS_ID.as_str())
-    {
-        return Ok(());
-    }
-    let domain_packet = ability_id == "GA_Cang_UltraSkill"
-        && matches!(
-            packet.damage_effect_id.as_str(),
-            "GE_Player_Cang_UltraSkill2_Damage" | "GE_Player_Cang_UltraSkill_Damage"
-        );
-    if domain_packet
-        && target.hp_current > 0
-        && u128::from(target.hp_current) * 10 < u128::from(target.hp_max)
-    {
-        return Err("UNSUPPORTED_BAICANG_EXECUTE: Judgment of Autumn reached its unsupported below-10%-HP execute branch".into());
-    }
-    Ok(())
-}
 
 fn handle_domain_cast(
     ctx: &mut CastContext<'_>,
@@ -49,17 +15,14 @@ fn handle_domain_cast(
     {
         return Err("Baicang domain requires the native Ultimate primary packet".into());
     }
-    ctx.record_hypothesis(DOMAIN_HYPOTHESIS_ID)?;
     let duration_us =
         super::buff_duration(awakenings, ability_id).ok_or("Baicang domain duration missing")?;
-    let field_start = if super::words::accepted(ctx.request) {
+    let field_start = {
         ctx.time_us
             .checked_add(2_664_744)
             .ok_or("Baicang field start overflow")?
-    } else {
-        ctx.time_us
     };
-    if super::words::accepted(ctx.request) {
+    {
         super::timing::primary(ctx, 2_665_367, 2_871_112)?;
     }
     let baicang = ctx.actor.character.baicang_mut()?;
@@ -97,7 +60,6 @@ fn handle_domain_cast(
             damage_effect_id: "GE_Player_Cang_UltraSkill_Damage",
             array_index: coordinate,
             research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
     let atk_rate = coeff.rate;
@@ -140,23 +102,13 @@ fn handle_domain_cast(
     });
 
     if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
         ctx.scope_primary_capped_aoe_group(
             "GE_Player_Cang_UltraSkill2_Damage",
             super::timing::SKILL_TARGET_CAP,
         )?;
     }
 
-    let power_words_accepted = ctx
-        .request
-        .model_assumptions
-        .contains_key("baicang.power_words_v1");
-
     {
-        let state = ctx.actor.character.baicang_mut()?;
-        state.power_words_mode = power_words_accepted;
-    }
-    if power_words_accepted {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue.push(ScheduledGameEvent {
             time_us: field_start,
@@ -196,15 +148,12 @@ fn handle_melee_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Baicang normal chain requires the modeled first packet as its admitted input".into(),
         );
     }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.baicang_mut()?;
     let stage = next_normal_stage(state, ctx.time_us);
     state.normal_stage = (stage + 1) % 5;
-    state.normal_started_us = Some(if super::words::accepted(ctx.request) {
+    state.normal_started_us = Some({
         ctx.time_us
             .saturating_add(super::timing::NORMAL_RECOVERY[stage])
-    } else {
-        ctx.time_us
     });
     let packet = [
         "GE_Player_Cang_Melee1_Damage",
@@ -216,25 +165,11 @@ fn handle_melee_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if stage != 0 {
         ctx.replace_native_primary_packet(packet)?;
     }
-    if super::words::accepted(ctx.request) {
+    {
         super::timing::normal(ctx, stage, packet)?;
-        if super::clock::accepted(ctx.request) {
+        {
             ctx.actor.character.baicang_mut()?.normal_started_us = Some(ctx.actor.locked_until_us);
         }
-    } else {
-        for _ in 1..[1, 1, 1, 3, 1][stage] {
-            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
-        }
-    }
-
-    let power_words_accepted = ctx
-        .request
-        .model_assumptions
-        .contains_key("baicang.power_words_v1");
-
-    {
-        let state = ctx.actor.character.baicang_mut()?;
-        state.power_words_mode = power_words_accepted;
     }
 
     Ok(())
@@ -250,16 +185,6 @@ pub(crate) fn next_normal_stage(state: &super::awakenings::State, now: u64) -> u
 }
 
 fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let power_words_accepted = ctx
-        .request
-        .model_assumptions
-        .contains_key("baicang.power_words_v1");
-
-    {
-        let state = ctx.actor.character.baicang_mut()?;
-        state.power_words_mode = power_words_accepted;
-    }
-
     let (derived_stage, is_derived_active) = {
         let state = ctx.actor.character.baicang_mut()?;
         (
@@ -268,7 +193,7 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         )
     };
 
-    if power_words_accepted && is_derived_active && derived_stage == 3 {
+    if is_derived_active && derived_stage == 3 {
         ctx.replace_native_primary_packet("GE_Player_Cang_SkillA_Damage")?;
         super::timing::primary(ctx, 216_575, 974_591)?;
         let t2 = ctx.hit_time_us.saturating_add(6);
@@ -277,14 +202,14 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage2", ctx.target_index, t3)?;
         let exp_t = ctx.hit_time_us.saturating_add(300_000);
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage1", ctx.target_index, exp_t)?;
-    } else if power_words_accepted && is_derived_active && derived_stage == 2 {
+    } else if is_derived_active && derived_stage == 2 {
         ctx.replace_native_primary_packet("GE_Player_Cang_SkillB_Damage")?;
         super::timing::primary(ctx, 666_652, 971_565)?;
         ctx.scope_primary_capped_aoe_group(
             "GE_Player_Cang_SkillB_Damage",
             super::timing::SKILL_TARGET_CAP,
         )?;
-    } else if power_words_accepted {
+    } else {
         super::timing::primary(ctx, 668_070, 961_682)?;
         ctx.scope_primary_capped_aoe_group(
             "GE_Player_Cang_Skill_Damage",
@@ -292,7 +217,7 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         )?;
     }
 
-    if power_words_accepted {
+    {
         ctx.actor.ability_cooldowns.insert(
             "GA_Cang_Skill".into(),
             ctx.time_us.saturating_add(14_000_000),
@@ -319,15 +244,6 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
     }
 
-    if !power_words_accepted && ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        let packet = ctx
-            .packet_metadata
-            .map(|p| p.damage_effect_id.as_str())
-            .unwrap_or("GE_Player_Cang_Skill_Damage");
-        ctx.scope_primary_capped_aoe_group(packet, super::timing::SKILL_TARGET_CAP)?;
-    }
-
     Ok(())
 }
 
@@ -339,7 +255,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
 
-    if ability_id == "GA_Cang_Skill" && super::cancel::accepted(ctx.request) {
+    if ability_id == "GA_Cang_Skill" {
         super::cancel::drop_unreleased_direct_hits(
             ctx.actor,
             ctx.queue,
@@ -348,7 +264,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         );
     }
     super::entry_jump::on_cast(ctx)?;
-    super::support::on_cast(ctx)?;
 
     let awakenings = &actor_config.awakening;
 
@@ -369,46 +284,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ability_id == "GA_Cang_UltraSkill" {
         handle_domain_cast(ctx, ability_id, awakenings)?;
     }
-    if ability_id == "GA_Cang_QTE" && super::words::accepted(ctx.request) {
-        let recovery = if super::clock::accepted(ctx.request) {
-            1_356_945
-        } else {
-            1_566_945
-        };
+    if ability_id == "GA_Cang_QTE" {
+        let recovery = { 1_356_945 };
         super::timing::primary(ctx, 1_000_358, recovery)?;
         ctx.scope_primary_capped_aoe_group(
             "GE_Player_Cang_QTE_Damage",
             super::timing::MELEE_TARGET_CAP,
         )?;
-    }
-
-    let power_words_accepted = ctx
-        .request
-        .model_assumptions
-        .contains_key("baicang.power_words_v1");
-
-    {
-        let state = ctx.actor.character.baicang_mut()?;
-        state.power_words_mode = power_words_accepted;
-    }
-
-    if !power_words_accepted {
-        let generates_word = ability_id == "GA_Cang_Skill"
-            || ability_id == "GA_Cang_QTE"
-            || ability_id == "GA_Cang_Melee";
-
-        if generates_word && awakenings.has_effect(2) {
-            let baicang = ctx.actor.character.baicang_mut()?;
-            if baicang.power_word_until_us <= ctx.time_us {
-                baicang.power_word_stacks = 1;
-            } else {
-                baicang.power_word_stacks = (baicang.power_word_stacks + 1).min(4);
-            }
-            baicang.power_word_until_us = ctx
-                .time_us
-                .checked_add(10_000_000)
-                .ok_or("Baicang power word deadline overflow")?;
-        }
     }
 
     super::cancel::capture(ctx)?;
@@ -510,11 +392,6 @@ pub(crate) fn domain_tick(
     if !current {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        DOMAIN_HYPOTHESIS_ID,
-    )?;
     if ctx.state.actors[actor_index].hp == 0 {
         if let crate::characters::RuntimeState::Baicang(state) =
             &mut ctx.state.actors[actor_index].character
@@ -541,29 +418,7 @@ pub(crate) fn domain_tick(
         });
         return Ok(());
     }
-    if ctx.state.targets[target_index].hp_current == 0 && !super::words::accepted(ctx.request) {
-        ctx.trace.push(crate::simulation::GameEventReceipt {
-            time_us: ctx.state.current_time_us,
-            phase: "BuffTickOrExpiry".into(),
-            event_kind: "baicang_domain_target_defeated".into(),
-            active_actor: ctx.state.active_actor_index,
-            hit_index: None,
-            from_actor: Some(actor_index),
-            to_actor: None,
-            energy_change: None,
-            energy_fanout: None,
-            data: Some(crate::simulation::GameEventPayload {
-                target_index: Some(target_index),
-                ..Default::default()
-            }),
-        });
-        return Ok(());
-    }
-    let recipients: Vec<_> = if super::words::accepted(ctx.request) {
-        (0..ctx.state.targets.len()).collect()
-    } else {
-        vec![target_index]
-    };
+    let recipients: Vec<_> = { (0..ctx.state.targets.len()).collect() };
     for recipient in recipients {
         if ctx.state.targets[recipient].hp_current == 0 {
             continue;

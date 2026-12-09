@@ -49,9 +49,7 @@ export interface NativeEvidence {
   pointer: string;
   row_sha256: string;
 }
-export type MetadataProvenance =
-  | { kind: 'native'; evidence_id: number }
-  | { kind: 'accepted_model_hypothesis'; hypothesis_id: string };
+export type MetadataProvenance = { kind: 'native'; evidence_id: number } | { kind: 'modeled' };
 export type ActionCategory = 'melee' | 'skill' | 'ultra_skill' | 'qte' | 'other';
 export type DamageKind = 'elemental' | 'mental' | 'true';
 export type DamageElement =
@@ -97,7 +95,7 @@ export interface ActionPacketMetadataReceipt {
 }
 export interface ActionMetadataOccurrence {
   switch_origin?: SwitchOrigin;
-  execution_model_assumption_ids?: string[];
+
   command_indices: number[];
   actor_index: number;
   ability_id: string;
@@ -168,7 +166,6 @@ export interface PlayerInputReceipt {
   critical_success?: boolean;
   attack_mode_before: ActorState['attack_mode'];
   attack_mode_after: ActorState['attack_mode'];
-  execution_model_assumption_ids?: string[];
 }
 export interface BuffState {
   time_us: number;
@@ -208,7 +205,7 @@ export interface ScenarioReport {
   schema_version: number;
   content_id: string;
   status: string;
-  quality: 'confirmed' | 'bounded_hypothesis' | 'unbounded_hypothesis' | 'incomplete' | 'synthetic';
+  quality: 'confirmed' | 'modeled' | 'research' | 'incomplete' | 'synthetic';
   game_dps_computed: boolean;
   success: boolean;
   execution_completed: boolean;
@@ -218,9 +215,7 @@ export interface ScenarioReport {
   available_shield_hp: import('./clocks').TimeBasisPair<number>;
   seed: number;
   stochastic_crit?: StochasticCrit;
-  declared_model_assumption_ids?: string[];
-  resolved_model_assumption_ids?: string[];
-  callback_model_assumption_ids?: string[];
+
   evidence_catalog?: NativeEvidence[];
   metadata_catalog?: ActionPacketMetadataReceipt[];
   buff_catalog?: import('./timeline').BuffCatalogEntry[];
@@ -291,4 +286,5 @@ export interface ScenarioReport {
   halt_diagnostic?: string;
   engine_version: string;
   engine_source_sha256: string;
+  combat_setup_sha256: string;
 }

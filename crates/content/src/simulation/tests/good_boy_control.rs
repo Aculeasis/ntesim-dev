@@ -46,7 +46,7 @@ fn good_boy_control_upgrades_once_per_cast_at_all_ranks_and_preserves_original_w
     ] {
         let source = include_str!("../../../../../examples/good-boy-control-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let mut req = compile(&source);
+        let mut req = super::support::live_source_request(&source);
         normalize(&mut req);
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
@@ -212,9 +212,9 @@ fn good_boy_old_wearer_control_cannot_upgrade_a_newer_shared_wearers_window() {
 
 #[test]
 fn good_boy_stale_same_wearer_control_cannot_upgrade_a_later_cast() {
-    let mut req = compile(include_str!(
-        "../../../../../examples/good-boy-control-cycles.nte"
-    ));
+    let source = include_str!("../../../../../examples/good-boy-control-cycles.nte")
+        .replace("mint attack:5;", "repeat 5 { mint attack; wait(0.8); }");
+    let mut req = compile(&source);
     req.relative_duration_us = 130_000_000;
     let mut cast = 0;
     for action in &mut req.actions {

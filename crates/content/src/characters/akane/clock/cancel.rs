@@ -92,24 +92,17 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
-    if !super::accepted(request) {
-        return Ok(None);
-    }
+) -> Result<Option<u64>, String> {
     let family = match ability {
         "jump" => Family::Jump,
         crate::characters::redirect_swap::INPUT => Family::RedirectSwap,
-        "dash" if super::super::secondary::accepted(request) => Family::Movement,
+        "dash" => Family::Movement,
         "GA_Akane_Skill" => Family::Skill,
         "GA_Akane_UltraSkill" => Family::Burst,
         "GA_Akane_Melee" if request.uses_source_timing() => Family::Normal,
         _ => return Ok(None),
     };
-    let model = match family {
-        Family::Movement => super::super::secondary::MODEL,
-        _ => super::MODEL,
-    };
-    Ok(gate(actor, now, family)?.map(|deadline| (deadline, model)))
+    gate(actor, now, family)
 }
 
 pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Option<u64>, String> {

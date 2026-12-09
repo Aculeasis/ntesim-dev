@@ -6,14 +6,6 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req =
         super::reactions::request(&[(0, "character:1004", 100, 0), (1, "character:1042", 0, 0)]);
     req.relative_duration_us = 20_000_000;
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryClockV1,
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdQualifiedSupportV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     for actor in &mut req.actors {
         actor.character_level = 80;
         actor.character_max_level = Some(80);
@@ -194,9 +186,6 @@ fn blackbird_support_cannot_be_forged_or_refilled_by_an_unqualified_entry() {
 #[test]
 fn blackbird_support_death_before_the_b4_marker_preserves_prior_hp_and_charge_only() {
     let mut req = request(1);
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 1_050_000,

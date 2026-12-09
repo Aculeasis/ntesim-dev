@@ -23,7 +23,7 @@ pub(super) fn apply_damage(
         target_index,
         ..
     } = delivery.identity;
-    let ability_id = &delivery.ability_id;
+    let _ability_id = &delivery.ability_id;
     let atk_rate = delivery.atk_rate;
     let scaling_stat = delivery.scaling_stat;
     let metadata = &delivery.metadata;
@@ -57,13 +57,6 @@ pub(super) fn apply_damage(
         state.buffs = speculative;
     }
     state.targets[target_index].hp_current = target_vitals.hp();
-    crate::registry::validate_hit_target(
-        request,
-        actor_config,
-        ability_id,
-        &metadata.packet,
-        &state.targets[target_index],
-    )?;
     state.hits_settled = state
         .hits_settled
         .checked_add(1)
@@ -101,7 +94,6 @@ pub(super) fn apply_damage(
             damage_base_override: calculated.damage_base_override,
             control_applications: Vec::new(),
             break_contribution: None,
-            execution_model_assumption_ids: Vec::new(),
             static_general_damage_bonus,
             static_element_damage_bonus: calculated.static_element_bonus,
             static_mental_damage_bonus: calculated.static_mental_bonus,
@@ -144,11 +136,10 @@ pub(super) fn apply_damage(
     })
 }
 
-pub(super) fn after_damage<'a>(
+pub(super) fn after_damage(
     ctx: &mut EventContext<'_>,
-    delivery: &'a HitDelivery,
+    delivery: &HitDelivery,
     outcome: &HitOutcome,
-    mut execution_assumptions: crate::runtime_api::HitAssumptions<'a>,
 ) -> Result<(), String> {
     let HitIdentity {
         command_index,
@@ -165,28 +156,6 @@ pub(super) fn after_damage<'a>(
     let connected_hit = outcome.connected;
     let separate_parry_packet = metadata.packet.is_separate_parry();
     let arc_packet = metadata.packet.is_arc_chain();
-    if metadata.packet.packet_kind != crate::simulation::metadata::PacketClassification::Standard
-        && let crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id,
-            description,
-        } = &metadata.packet.provenance
-    {
-        crate::runtime_api::validate_hypothesis(request, id, description)?;
-        execution_assumptions.set_packet(id, description);
-    }
-    for (id, description) in execution_assumptions.pairs() {
-        if ctx
-            .state
-            .execution_model_assumptions
-            .get(id)
-            .map(String::as_str)
-            != Some(description)
-        {
-            ctx.state
-                .execution_model_assumptions
-                .insert(id.into(), description.into());
-        }
-    }
     observe_positive_direct(ctx, delivery, outcome, separate_parry_packet, arc_packet)?;
     let state = &mut *ctx.state;
     let queue = &mut *ctx.queue;
@@ -206,7 +175,6 @@ pub(super) fn after_damage<'a>(
             applied_hp_loss,
             delivery.identity.resource_multiplier,
             metadata,
-            &mut execution_assumptions,
             trace,
             state.current_time_us,
         )?;
@@ -240,7 +208,6 @@ pub(super) fn after_damage<'a>(
             active_actor_index: state.active_actor_index,
             command_index,
             request,
-            execution_assumptions: &mut state.execution_model_assumptions,
             action_metadata: &metadata.action,
             target_level: request.targets[target_index].level,
             queue,
@@ -277,13 +244,7 @@ pub(super) fn after_damage<'a>(
         )?;
     }
     if connected_hit && !separate_parry_packet {
-        trigger_equipment_hit(
-            ctx,
-            delivery,
-            outcome,
-            &mut execution_assumptions,
-            &control_applications,
-        )?;
+        trigger_equipment_hit(ctx, delivery, outcome, &control_applications)?;
     }
     if target_defeated {
         observe_party_defeat(ctx, actor_index, target_index)?;
@@ -342,7 +303,6 @@ pub(super) fn after_damage<'a>(
             },
             actor_index,
             target_index,
-            &mut execution_assumptions,
         )?;
     }
     if connected_hit && !separate_parry_packet && !arc_packet {
@@ -361,12 +321,6 @@ pub(super) fn after_damage<'a>(
                 energy_group_id: delivery.metadata.binding.energy_group_id.as_deref(),
             },
         )?;
-    }
-    let assumption_ids = ctx
-        .state
-        .record_receipt_assumption_pairs(execution_assumptions.ordered_pairs())?;
-    if let Some(receipt) = ctx.hits.receipt_mut(outcome.hit_index) {
-        receipt.execution_model_assumption_ids = assumption_ids;
     }
     Ok(())
 }
@@ -417,7 +371,6 @@ fn trigger_equipment_hit(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
     outcome: &HitOutcome,
-    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
     controls: &[crate::simulation::GameControlApplication],
 ) -> Result<(), String> {
     let HitIdentity {
@@ -439,7 +392,6 @@ fn trigger_equipment_hit(
         origins: &mut state.origins,
         command_index,
         native_array_index: None,
-        execution_assumptions,
         config: actor_config,
         request,
         actor_index,
@@ -483,7 +435,6 @@ fn trigger_equipment_hit(
             actor_index,
             &metadata.packet,
             callback_time_us,
-            execution_assumptions,
         )?;
     }
     Ok(())

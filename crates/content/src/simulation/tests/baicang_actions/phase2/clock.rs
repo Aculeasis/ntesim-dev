@@ -2,13 +2,6 @@ use super::*;
 
 fn scenario() -> GameScenarioRequest {
     let mut req = phase2_request();
-    for id in [
-        crate::HypothesisId::BaicangActorHitstopV1,
-        crate::HypothesisId::BaicangCancelWindowsV1,
-    ] {
-        req.model_assumptions
-            .insert(id.into(), id.description().into());
-    }
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req
 }
@@ -251,13 +244,6 @@ fn zero_hp_damage_creates_no_pause_and_cannot_keep_the_baked_contact_recovery() 
             .iter()
             .any(|e| e["event_kind"] == "baicang_hitstop")
     );
-    req.model_assumptions
-        .remove(crate::HypothesisId::BaicangPowerWordsV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("requires baicang.power_words_v1")
-    );
 }
 
 #[test]
@@ -278,9 +264,6 @@ fn field_activation_follows_caster_progress_then_all_six_ticks_keep_the_real_lif
             .collect::<Vec<_>>()
     );
     // A later heavy pauses the caster, while already activated world ticks keep their clock.
-    let id = crate::HypothesisId::BaicangForcedInterruptV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.actions.pop();
     for (at, cancelled, ticks) in [(3_184_743, true, 0), (3_184_744, false, 6)] {
         req.interrupt_events = vec![crate::simulation::GameActorInterruptEvent {
@@ -303,9 +286,6 @@ fn field_activation_follows_caster_progress_then_all_six_ticks_keep_the_real_lif
 #[test]
 fn interruption_uses_projected_emission_and_retains_contact_pauses_after_the_action_ends() {
     let mut req = scenario();
-    let id = crate::HypothesisId::BaicangForcedInterruptV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.actions = vec![heavy(0), normal(450_001)];
     req.interrupt_events = vec![crate::simulation::GameActorInterruptEvent {
         timestamp_us: 450_000,

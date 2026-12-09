@@ -9,11 +9,6 @@ impl ActorHitContext<'_> {
         kind: GameControlKind,
         duration_us: u64,
     ) -> Result<bool, String> {
-        crate::runtime_api::record_hypothesis_id(
-            self.request,
-            self.execution_assumptions,
-            crate::HypothesisId::CombatControlEffectsV1,
-        )?;
         if !self.target_alive
             || self.actor.hp == 0
             || self.request.targets[self.target_index].control_immune

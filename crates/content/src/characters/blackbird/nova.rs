@@ -1,12 +1,9 @@
 //! B2 pending-settlement value, captured base-ATK cap and bounded Nova lineage.
-use crate::HypothesisId;
 use crate::runtime_api::NovaEndEffect;
 use crate::simulation::{
     ExactFraction, GameScenarioRequest, metadata::ActionPacketMetadata, state::GameSimulatorState,
 };
-use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BlackbirdB2NovaV1;
 pub(crate) const PACKET: &str = "GE_Reaction_4_new_1042_Damage";
 
 #[derive(Clone, Debug)]
@@ -21,12 +18,10 @@ pub(crate) struct Accumulator {
 pub(crate) fn validate(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
-    assumptions: &mut BTreeMap<String, String>,
 ) -> Result<bool, String> {
     let mut enabled = false;
     for (owner, actor) in request.actors.iter().enumerate() {
         if eligible(actor, state.actors[owner].hp)? {
-            crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
             enabled = true;
         }
     }
@@ -54,8 +49,7 @@ pub(crate) fn create(
     until_us: u64,
     reapply: bool,
 ) -> Result<(), String> {
-    let mut assumptions = BTreeMap::new();
-    validate(request, state, &mut assumptions)?;
+    validate(request, state)?;
     for (owner, config) in request.actors.iter().enumerate() {
         if !eligible(config, state.actors[owner].hp)? {
             continue;
@@ -72,7 +66,6 @@ pub(crate) fn create(
             },
         );
     }
-    state.execution_model_assumptions.extend(assumptions);
     Ok(())
 }
 
@@ -149,7 +142,6 @@ pub(crate) fn end(
         pending_damage,
         damage_effect_id: PACKET,
         ability_id: "GA_BlackBird_Passive_1",
-        hypothesis: HYPOTHESIS_ID,
         reapply: entry.reapply,
     }))
 }

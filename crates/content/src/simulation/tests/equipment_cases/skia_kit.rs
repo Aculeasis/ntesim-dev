@@ -6,6 +6,7 @@ fn skia_a3_and_resonance_6_apply_after_the_skill_lock() {
     let mut req = research_request();
     req.stochastic_crit = None;
     req.actors[0].character_id = "character:1008".into();
+    req.actors[0].initial_energy = 100;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].static_stats.atk = Ratio {
@@ -37,20 +38,20 @@ fn skia_a3_and_resonance_6_apply_after_the_skill_lock() {
             hit_delay_us: 100_000,
         },
         GameActionCommand::InvokeAbility {
-            timestamp_us: 1_000_000,
+            timestamp_us: 1_350_000,
             actor_index: 0,
             ability_id: "GA_Skia_UltraSkill".into(),
             damage_effect_id: "GE_Player_Skia_UltraSkill1_Damage".into(),
             array_index: 0,
             atk_rate: Ratio::one(),
             scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
+            energy_cost: 100,
             recovery_us: 500_000,
             cooldown_us: 20_000_000,
             hit_delay_us: 100_000,
         },
     ];
-    req.relative_duration_us = 3_000_000;
+    req.relative_duration_us = 9_000_000;
     let report_a6 = run_game_scenario(&req, &limits).unwrap();
     assert_eq!(report_a6["success"], true);
     assert_eq!(report_a6["hits_settled"], 10);

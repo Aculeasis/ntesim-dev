@@ -29,22 +29,12 @@ pub(super) fn select(
     let Some(NormalActionOverride {
         packet,
         role,
-        model,
         timing,
+        ..
     }) = replacement
     else {
         return Ok(None);
     };
-    let model_id = model.as_str();
-    let model_desc = model.description();
-    let accepted: std::borrow::Cow<'_, std::collections::BTreeMap<String, String>> =
-        if request.model_assumptions.get(model_id).map(String::as_str) == Some(model_desc) {
-            std::borrow::Cow::Borrowed(&request.model_assumptions)
-        } else {
-            let mut owned = request.model_assumptions.clone();
-            crate::runtime_api::record_hypothesis_id(request, &mut owned, model)?;
-            std::borrow::Cow::Owned(owned)
-        };
     let (rate, scaling) =
         super::super::inputs::coefficient(request, config, ability, packet, coordinate)?;
     let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
@@ -54,7 +44,6 @@ pub(super) fn select(
         ability,
         packet,
         None,
-        &accepted,
     )?;
     if let Some(role) = role {
         let action = metadata.action_mut();
@@ -62,10 +51,7 @@ pub(super) fn select(
         action.primary_slot = PrimaryActionSlot::from_input_role(role);
         action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
         action.gameplay_tags.clear();
-        action.input_role_provenance = Some(MetadataProvenance::AcceptedModelHypothesis {
-            id: model.as_str().into(),
-            description: model.description().into(),
-        });
+        action.input_role_provenance = Some(MetadataProvenance::Modeled);
     }
     Ok(Some(SelectedNormal {
         metadata,

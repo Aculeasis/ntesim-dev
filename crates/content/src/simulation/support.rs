@@ -66,7 +66,6 @@ fn prepare_packet(
             damage_effect_id: effect,
             array_index,
             research_metadata: None,
-            model_assumptions: &request.model_assumptions,
         },
     )?;
     let atk_rate = coeff.atk_rate;
@@ -78,7 +77,6 @@ fn prepare_packet(
         ability_id,
         effect,
         None,
-        &request.model_assumptions,
     )?;
     Ok((atk_rate, scaling_stat, metadata))
 }
@@ -169,11 +167,6 @@ pub(super) fn dispatch_owner_entry(
         });
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions.clone(),
-        entry.model,
-    )?;
     let coordinate =
         u32::try_from(entry.coordinate).map_err(|_| "entry talent coordinate overflow")?;
     let (rate, scaling, mut metadata) =
@@ -236,7 +229,6 @@ fn dispatch_entry(
     actor_index: usize,
     entry: &crate::runtime_api::SupportEntry,
 ) -> Result<(), String> {
-    let dispatch_model = entry.dispatch_model;
     let request = ctx.request;
     let config = &request.actors[actor_index];
     let now_us = ctx.state.current_time_us;
@@ -263,13 +255,6 @@ fn dispatch_entry(
         return Ok(());
     }
     let array_index = super::talents::qte_coordinate(config)?;
-    // Validate evidence policy before admission can commit costs, packets or
-    // team observers. Strict mode requires acceptance of every reached model.
-    let mut assumptions = ctx.state.execution_model_assumptions.clone();
-    crate::runtime_api::record_hypothesis_id(request, &mut assumptions, dispatch_model)?;
-    if let Some(id) = entry.packet_model {
-        crate::runtime_api::record_hypothesis_id(request, &mut assumptions, id)?;
-    }
     for effect in entry.extra_damage_effects {
         prepare_packet(request, config, entry.ability_id, effect, array_index)?;
     }
@@ -295,11 +280,6 @@ fn dispatch_entry(
     };
     match admit_support(ctx, command_index, &command, metadata) {
         Ok(None) => {
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                &mut ctx.state.execution_model_assumptions,
-                dispatch_model,
-            )?;
             ctx.trace.push(GameEventReceipt {
                 time_us: now_us,
                 phase: "ActionAdmission".into(),

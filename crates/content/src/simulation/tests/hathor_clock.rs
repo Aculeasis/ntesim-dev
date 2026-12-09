@@ -1,5 +1,4 @@
 use super::*;
-use crate::characters::hathor::clock::MODEL;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::{Value, json};
 pub(super) const CONNECTED: [u64; 5] = [1_134_310, 1_517_336, 1_317_210, 1_867_414, 2_388_345];
@@ -10,8 +9,6 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.actors[0].talent_levels = Some([8; 3]);
     req.relative_duration_us = 30_000_000;
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
     for target_index in 1..targets {
         let mut t = req.targets[0].clone();
         t.target_index = target_index;
@@ -36,9 +33,6 @@ fn run(req: &GameScenarioRequest) -> Value {
 fn hathor_clock_two_continuing_chains_keep_independent_counts_damage_and_packet_resources() {
     for targets in [1, 3] {
         let mut req = request(targets);
-        let break_model = crate::HypothesisId::CombatUnbalValueAsTargetGaugeV1;
-        req.model_assumptions
-            .insert(break_model.into(), break_model.description().into());
         for target in &mut req.targets {
             let full = Ratio {
                 numerator: 100,

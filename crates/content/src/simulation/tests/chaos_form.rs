@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chaos_clock::request(targets);
-    let model = crate::HypothesisId::ChaosPrimaryFormV1;
-    req.model_assumptions
-        .insert(model.as_str().into(), model.description().into());
     req.actors[0].initial_energy = 100;
     req.relative_duration_us = 20_000_000;
     req.actions = vec![make_action(
@@ -216,9 +213,6 @@ fn chaos_burst_recovery_switch_lock_and_immunity_have_three_distinct_boundaries(
     req.actions[1] = normal(4_915_031);
     assert_eq!(run(&req)["execution_completed"], true);
     req.actions.truncate(1);
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     // Equal-time due damage sees the finite immunity; positive future World
     // delay is retained until cinematic release, after that immunity ends.
     req.incoming_damage_events = [0, 1]

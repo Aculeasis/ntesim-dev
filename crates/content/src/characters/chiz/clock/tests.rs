@@ -13,16 +13,6 @@ fn reached_normal4_actor_survives_montage_exit_but_not_later_source_death() {
     )
     .unwrap()
     .request;
-    let packet = crate::simulation::metadata::resolve_requested_action_packet(
-        &req.content_id,
-        ntesim_data::skill_levels::frozen::tables(),
-        "character:1073",
-        "GA_Chiichan073_Melee",
-        "GE_Player_Chiichan073_Melee4_Damage",
-        None,
-        &req.model_assumptions,
-    )
-    .unwrap();
     for (now, remaining) in [(236_105, 0), (236_106, 4), (400_000, 3)] {
         let mut state = GameSimulatorState::new(&req);
         let groups: BTreeMap<_, _> = (0..5)
@@ -34,6 +24,15 @@ fn reached_normal4_actor_survives_montage_exit_but_not_later_source_death() {
             if time <= now {
                 continue;
             }
+            let packet = crate::simulation::metadata::resolve_requested_action_packet(
+                &req.content_id,
+                ntesim_data::skill_levels::frozen::tables(),
+                "character:1073",
+                "GA_Chiichan073_Melee",
+                "GE_Player_Chiichan073_Melee4_Damage",
+                None,
+            )
+            .unwrap();
             let mut metadata = packet.clone();
             metadata.binding.energy_group_id = Some(group.clone());
             queue.push(ScheduledGameEvent {
@@ -73,10 +72,7 @@ fn reached_normal4_actor_survives_montage_exit_but_not_later_source_death() {
         );
         state.actors[0].hp = 0;
         state.current_time_us = now + 1;
-        let mut request = req.clone();
-        request
-            .model_assumptions
-            .insert(MODEL.into(), MODEL.description().into());
+        let request = req.clone();
         let mut seq = 10;
         let mut trace = Vec::new();
         exit(

@@ -13,24 +13,9 @@ struct Fixture {
 #[test]
 fn empty_wallet_stops_interest_until_a_deposit_leaves_positive_savings() {
     let mut fixture = Fixture::new();
-    for model in [
-        super::super::clock::MODEL,
-        super::super::pressed::MODEL,
-        super::super::pressed::held::MODEL,
-    ] {
-        fixture
-            .request
-            .model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     super::super::resource::initialize(&fixture.request.actors[0], &mut fixture.state.actors[0])
         .unwrap();
-    initialize(
-        &fixture.request,
-        &fixture.request.actors[0],
-        &mut fixture.state.actors[0],
-    )
-    .unwrap();
+    initialize(&fixture.request.actors[0], &mut fixture.state.actors[0]).unwrap();
     super::super::combat::deposit(&fixture.request.actors[0], &mut fixture.state.actors[0], 0)
         .unwrap();
     fixture.deposit(100, 1);
@@ -94,12 +79,9 @@ impl Fixture {
         .unwrap()
         .request;
         request.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2, 4]).unwrap();
-        request
-            .model_assumptions
-            .insert(MODEL.into(), MODEL.description().into());
         let mut state = GameSimulatorState::new(&request);
         super::super::resource::initialize(&request.actors[0], &mut state.actors[0]).unwrap();
-        initialize(&request, &request.actors[0], &mut state.actors[0]).unwrap();
+        initialize(&request.actors[0], &mut state.actors[0]).unwrap();
         super::super::combat::deposit(&request.actors[0], &mut state.actors[0], 0).unwrap();
         Self {
             request,

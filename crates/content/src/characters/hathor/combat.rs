@@ -1,16 +1,6 @@
 //! Explicit battle reset, distinct from field exit and source defeat.
 use crate::runtime_api::CallbackContext;
-use crate::simulation::{ExactFraction as F, GameScenarioRequest};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorCombatLifecycleV1;
-pub(crate) fn accepted(r: &GameScenarioRequest) -> bool {
-    r.model_assumptions.get(MODEL.as_str()).map(String::as_str) == Some(MODEL.description())
-}
-pub(crate) fn validate(r: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(r) && (!super::gaze::accepted(r) || !super::burst::accepted(r)) {
-        return Err("Hathor combat_lifecycle_v1 requires gaze_v1 and burst_emergency_v1".into());
-    }
-    Ok(())
-}
+use crate::simulation::ExactFraction as F;
 pub(crate) fn admission(actor: &crate::simulation::state::ActorRuntime) -> Result<(), String> {
     if matches!(&actor.character,crate::characters::RuntimeState::Hathor(s) if s.out_of_combat) {
         return Err("Hathor cannot act outside combat".into());
@@ -29,11 +19,6 @@ pub(crate) fn transition(
             "Hathor combat transition requires a living actor and alternating state".into(),
         );
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     if leaving {
         let s = ctx.state.actors[owner].character.hathor_mut()?;
         s.battle_generation = s

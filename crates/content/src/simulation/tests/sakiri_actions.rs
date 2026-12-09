@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -279,24 +278,6 @@ fn sakiri_normal_chain_strict_and_pending_final_stage() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::sakiri::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::sakiri::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors.push(req.actors[0].clone());
     req.actions = (0..5)
         .map(|index| {
@@ -416,10 +397,6 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             super::support::hit_metadata(&report, &report["hit_receipts"][1])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            "sakiri.skill_burst_packets_v1"
-        ));
     }
 
     // Test Ultimate/Burst (GA_Sagiri_UltraSkill) delivers 6 hits:
@@ -479,10 +456,6 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             super::support::hit_metadata(&report, &report["hit_receipts"][5])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            "sakiri.skill_burst_packets_v1"
-        ));
     }
 }
 
@@ -996,24 +969,6 @@ fn sakiri_skill_burst_timing_requires_explicit_strict_acceptance() {
         0,
         6_000_000,
     )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::sakiri::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::sakiri::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     assert_eq!(
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
         2
@@ -1113,18 +1068,6 @@ fn sakiri_direct_air_packet_preserves_rates_chain_and_energy_boundary() {
             report["final_actor_states"][0]["charge_remainder"],
             json!("1/2")
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
-        ));
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
-        ));
-        assert!(!has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.as_str()
-        ));
     }
 
     let mut chain = request();
@@ -1185,24 +1128,6 @@ fn sakiri_direct_packet_input_requires_exact_strict_acceptance() {
         0,
         0,
     )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.into(),
-        crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -1279,11 +1204,6 @@ fn sakiri_skill_and_burst_all_in_range_dummy_multi_target() {
         burst_hits.iter().filter(|h| h["target_index"] == 1).count(),
         6
     );
-
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::sakiri::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -1343,14 +1263,8 @@ fn sakiri_held_skill_continues_after_switch_and_cancels_on_source_death() {
     death_req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 0,
         actor_index: 0,
-        delivered_damage: 17720,
+        delivered_damage: 2 * death_req.actors[0].initial_hp,
     }];
-    death_req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
     let death_report = run_game_scenario(&death_req, &ExecutionLimits::default()).unwrap();
     assert_eq!(death_report["execution_completed"], true);
@@ -1375,15 +1289,9 @@ active sakiri;
 sakiri dash[critical=true]; wait(0.4); sakiri attack;
 wait(0.8); sakiri attack;
 "#;
-    let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
+    let req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    req.model_assumptions.insert(
-        crate::characters::sakiri::riposte::HYPOTHESIS_ID.into(),
-        crate::characters::sakiri::riposte::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

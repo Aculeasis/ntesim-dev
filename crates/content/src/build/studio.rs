@@ -1,7 +1,6 @@
 //! Compact source-bound build inputs for the synchronous studio compiler.
 //! Growth is compiled by the native constant adapters, never interpolated in JS.
 use super::*;
-use crate::HypothesisId;
 
 pub const TABLES: [&str; 0] = [];
 
@@ -35,7 +34,7 @@ fn progression(
     let mut breakthroughs = Vec::new();
     for (breakthrough, max_level) in max_levels.iter().enumerate() {
         let report = compile(1, breakthrough as u32)?;
-        breakthroughs.push(json!({"max_level":max_level,"attributes":attributes(&report)?,"evidence":report["evidence"],"model_assumption":report["steps"].as_array().unwrap().iter().find_map(|s| s.get("model_assumption"))}));
+        breakthroughs.push(json!({"max_level":max_level,"attributes":attributes(&report)?,"evidence":report["evidence"]}));
     }
     Ok(json!({"levels":levels,"breakthroughs":breakthroughs}))
 }
@@ -131,7 +130,7 @@ pub fn catalog(tables: &BTreeMap<String, Value>, coverage: &Value) -> Result<Val
         "fireflies_proc":gear["fireflies_proc"],"fireflies_evidence":gear["fireflies_evidence"],
         "speedy_hedgehog_proc":gear["speedy_hedgehog_proc"],"speedy_hedgehog_evidence":gear["speedy_hedgehog_evidence"],
         "actions":actions,"damage_effects":damage_effects,"native_actions":native_actions,"ability_names":ability_names,
-        "set_procs":gear["set_procs"],"gear_assumptions":gear["gear_assumptions"],
+        "set_procs":gear["set_procs"],
         "scope":"Native base/growth constants; gear main/substats are supplied by add stats. Set count declares 2/4-piece effects; console stats are authored explicitly."}),
     )
 }
@@ -247,158 +246,11 @@ pub(super) fn gear_catalog(
         "set:Suit1":{"threshold":4,"procs":[diabolos_proc],"evidence":diabolos},
         "set:Suit5":{"threshold":4,"procs":[street_boxer_proc],"evidence":street_boxer}
     });
-    let gear_assumptions = gear_assumptions();
     Ok(
         json!({"weapon_procs":weapon_procs,"sets":sets,"set_procs":set_procs,
-        "gear_assumptions":gear_assumptions,"fireflies_proc":set_proc,"fireflies_evidence":fireflies,
+        "fireflies_proc":set_proc,"fireflies_evidence":fireflies,
         "speedy_hedgehog_proc":speedy_proc,"speedy_hedgehog_evidence":speedy}),
     )
-}
-
-fn base_gear_assumptions() -> Value {
-    json!({
-          "devils_blood_damage":{(crate::sets::devils_blood::HYPOTHESIS_ID.as_str()):crate::sets::devils_blood::HYPOTHESIS_ID.description()},
-          "diabolos_chaos_ignore":{(crate::sets::diabolos::HYPOTHESIS_ID.as_str()):crate::sets::diabolos::HYPOTHESIS_ID.description()},
-          "street_boxer_crit":{(crate::sets::street_boxer::HYPOTHESIS_ID.as_str()):crate::sets::street_boxer::HYPOTHESIS_ID.description()},
-          "quiet_manor_mental":{(crate::sets::quiet_manor::HYPOTHESIS_ID.as_str()):crate::sets::quiet_manor::HYPOTHESIS_ID.description()},
-          "hp_suit_max_hp":{(crate::sets::hp_suit::HYPOTHESIS_ID.as_str()):crate::sets::hp_suit::HYPOTHESIS_ID.description()},
-          "crimson_atk":{(crate::sets::crimson::HYPOTHESIS_ID.as_str()):crate::sets::crimson::HYPOTHESIS_ID.description()},
-          "castle_healing_bonus":{
-            (crate::weapons::castle::HYPOTHESIS_ID.as_str()):crate::weapons::castle::HYPOTHESIS_ID.description(),
-            (crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()):crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
-          },
-          "noros_atk":{crate::weapons::noros::HYPOTHESIS_ID.as_str():crate::weapons::noros::HYPOTHESIS_ID.description()},
-          "gold_wool":{crate::weapons::gold_wool::HYPOTHESIS_ID.as_str():crate::weapons::gold_wool::HYPOTHESIS_ID.description()},
-          "motor_candy_atk":{crate::weapons::motor_candy::HYPOTHESIS_ID.as_str():crate::weapons::motor_candy::HYPOTHESIS_ID.description()},
-          "knight_candy_crit_damage":{crate::weapons::knight_candy::HYPOTHESIS_ID.as_str():crate::weapons::knight_candy::HYPOTHESIS_ID.description()},
-          "boxing_candy_damage":{crate::weapons::boxing_candy::HYPOTHESIS_ID.as_str():crate::weapons::boxing_candy::HYPOTHESIS_ID.description()},
-          "appliance_damage":{crate::weapons::appliance::HYPOTHESIS_ID.as_str():crate::weapons::appliance::HYPOTHESIS_ID.description()},
-          "prokaryon_damage":{crate::weapons::prokaryon::HYPOTHESIS_ID.as_str():crate::weapons::prokaryon::HYPOTHESIS_ID.description()},
-          "paper_plane_damage":{crate::weapons::paper_plane::HYPOTHESIS_ID.as_str():crate::weapons::paper_plane::HYPOTHESIS_ID.description()},
-          "worldrain_damage":{crate::weapons::worldrain::HYPOTHESIS_ID.as_str():crate::weapons::worldrain::HYPOTHESIS_ID.description()},
-          "shadow_creed_atk":{crate::sets::shadow_creed::HYPOTHESIS_ID.as_str():crate::sets::shadow_creed::HYPOTHESIS_ID.description(), crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.as_str():crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.description()},
-          "cast_buff_order":{crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str():crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()},
-          "blast_candy_atk":{crate::weapons::blast_candy::HYPOTHESIS_ID.as_str():crate::weapons::blast_candy::HYPOTHESIS_ID.description()},
-          "mind_royale_energy":{HypothesisId::WeaponsMindRoyaleV1.as_str():HypothesisId::WeaponsMindRoyaleV1.description()},
-          "good_boy_team_atk":{HypothesisId::WeaponsGoodBoyV1.as_str():HypothesisId::WeaponsGoodBoyV1.description()},
-          "fireflies_crit_damage":{
-            HypothesisId::FirefliesProcV1.as_str():HypothesisId::FirefliesProcV1.description(),
-            (crate::sets::fireflies::hit::TEAM_HIT_HYPOTHESIS_ID.as_str()):crate::sets::fireflies::hit::TEAM_HIT_HYPOTHESIS_ID.description(),
-            (crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()):crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.description()
-          },
-          "speedy_hedgehog_team_atk":{HypothesisId::SpeedyHedgehogProcV1.as_str():HypothesisId::SpeedyHedgehogProcV1.description()},
-          "lost_radiance_def_ignore":{
-            (crate::sets::lost_radiance::HYPOTHESIS_ID.as_str()):crate::sets::lost_radiance::HYPOTHESIS_ID.description(),
-            (crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "twinbirds":{
-            (crate::weapons::twinbirds::HYPOTHESIS_ID.as_str()):crate::weapons::twinbirds::HYPOTHESIS_ID.description(),
-            (crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "eternal_waltz":{
-            (crate::weapons::eternal_waltz::HYPOTHESIS_ID.as_str()):crate::weapons::eternal_waltz::HYPOTHESIS_ID.description(),
-            (crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "raging_flames":{
-            (crate::weapons::raging_flames::HYPOTHESIS_ID.as_str()):crate::weapons::raging_flames::HYPOTHESIS_ID.description(),
-            (crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::CAST_BUFF_HYPOTHESIS_ID.description(),
-            (crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "lunar_phase":{
-            (crate::weapons::lunarphase::HYPOTHESIS_ID.as_str()):crate::weapons::lunarphase::HYPOTHESIS_ID.description(),
-            (crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "demon_blade":{
-            (crate::weapons::demon_blade::HYPOTHESIS_ID.as_str()):crate::weapons::demon_blade::HYPOTHESIS_ID.description()
-          },
-          "moon":{
-            (crate::weapons::moon::HYPOTHESIS_ID.as_str()):crate::weapons::moon::HYPOTHESIS_ID.description()
-          },
-          "far_side_moon":{
-            (crate::weapons::far_side_moon::HYPOTHESIS_ID.as_str()):crate::weapons::far_side_moon::HYPOTHESIS_ID.description(),
-            (crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "oraora":{
-            (crate::weapons::oraora::HYPOTHESIS_ID.as_str()):crate::weapons::oraora::HYPOTHESIS_ID.description()
-          },
-          "forgotten_hp_stats":{
-            (crate::weapons::forgotten::HYPOTHESIS_ID.as_str()):crate::weapons::forgotten::HYPOTHESIS_ID.description()
-          },
-          "bopu_damage":{
-            (crate::weapons::bopu::HYPOTHESIS_ID.as_str()):crate::weapons::bopu::HYPOTHESIS_ID.description(),
-            (crate::gear::QTE_CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::QTE_CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "koinobori_stats":{
-            (crate::weapons::koinobori::HYPOTHESIS_ID.as_str()):crate::weapons::koinobori::HYPOTHESIS_ID.description()
-          },
-          "gold_record":{
-            (crate::weapons::gold_record::HYPOTHESIS_ID.as_str()):crate::weapons::gold_record::HYPOTHESIS_ID.description()
-          },
-          "spider_team_atk":{
-            (crate::weapons::spider::HYPOTHESIS_ID.as_str()):crate::weapons::spider::HYPOTHESIS_ID.description(),
-            (crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()):crate::gear::CAST_BUFF_HYPOTHESIS_ID.description()
-          },
-          "bit_game":{
-            (crate::weapons::bit_game::HYPOTHESIS_ID.as_str()):crate::weapons::bit_game::HYPOTHESIS_ID.description()
-          },
-          "bitter_cake":{
-            (crate::weapons::bittercake::HYPOTHESIS_ID.as_str()):crate::weapons::bittercake::HYPOTHESIS_ID.description()
-          }
-    })
-}
-
-pub(crate) const BATCH_TWO_FOUR_WEAPON_ASSUMPTIONS: &[(&str, HypothesisId)] = &[
-    ("jiaojuan_break", crate::weapons::jiaojuan::HYPOTHESIS_ID),
-    ("snowman_shield_atk", crate::weapons::snowman::HYPOTHESIS_ID),
-    ("yuren_hp", crate::weapons::yuren::HYPOTHESIS_ID),
-    (
-        "thief_candy_dodge",
-        crate::weapons::thief_candy::HYPOTHESIS_ID,
-    ),
-    ("dustbin_break", crate::weapons::dustbin::HYPOTHESIS_ID),
-    ("police_rat_boss", crate::weapons::police_rat::HYPOTHESIS_ID),
-    (
-        "tiger_tally_atk",
-        crate::weapons::tiger_tally::HYPOTHESIS_ID,
-    ),
-    ("nakupeda", crate::weapons::nakupeda::HYPOTHESIS_ID),
-    (
-        "black_book_break",
-        crate::weapons::black_book::HYPOTHESIS_ID,
-    ),
-    (
-        "jingmotingyuan_crit",
-        crate::weapons::jingmotingyuan::HYPOTHESIS_ID,
-    ),
-    ("rishi_atk", crate::weapons::rishi::HYPOTHESIS_ID),
-    (
-        "tuansanlang_team",
-        crate::weapons::tuansanlang::HYPOTHESIS_ID,
-    ),
-    ("yaodao_parry", crate::weapons::yaodao::HYPOTHESIS_ID),
-    ("rose_thorn", crate::weapons::rose::HYPOTHESIS_ID),
-    ("mamen_fons", crate::weapons::mamen::HYPOTHESIS_ID),
-];
-
-fn gear_assumptions() -> Value {
-    let mut gear_assumptions = base_gear_assumptions();
-    for &(kind, id) in &[
-        ("butterfly_damage", crate::weapons::butterfly::HYPOTHESIS_ID),
-        ("kite_atk", crate::weapons::kite::HYPOTHESIS_ID),
-        ("whale_atk", crate::weapons::whale::HYPOTHESIS_ID),
-        ("crowbar_break", crate::weapons::crowbar::HYPOTHESIS_ID),
-        ("nest_bird_gaze", crate::weapons::nest_bird::HYPOTHESIS_ID),
-    ] {
-        gear_assumptions[kind] = json!({(id.as_str()): id.description()});
-    }
-    for &(kind, id) in BATCH_TWO_FOUR_WEAPON_ASSUMPTIONS {
-        gear_assumptions[kind] = json!({(id.as_str()): id.description()});
-    }
-    gear_assumptions["echoes_on_hold"] = json!({
-        (crate::weapons::echoes_on_hold::HYPOTHESIS_ID.as_str()): crate::weapons::echoes_on_hold::HYPOTHESIS_ID.description(),
-        (crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.as_str()): crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID.description(),
-    });
-    gear_assumptions
 }
 
 /// Native membership describes candidates, not packet reachability or caller timing.
@@ -518,8 +370,6 @@ fn action_catalog(
                 "evidence":{"source_id":format!("table:{config_table}"),"row":native,
                     "pointer":format!("/rows/{native}/CharacterAbilityList/{config_index}/Value/AbilityIndex")},
                 "native_metadata":native_metadata,
-                "primary_role_hypothesis_id":ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-                "primary_role_hypothesis":ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_DESCRIPTION,
                 "scope":"UI aliases use the shared native primary-role interpretation. Native GameplayTag and DamageTypeEX remain separate source metadata; effect membership follows GAName only. Reachability, timing and cost require explicit modeled input."});
             if candidates.len() == 1 {
                 descriptor["damage_effect_id"] = json!(candidates[0]);

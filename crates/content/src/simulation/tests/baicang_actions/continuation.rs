@@ -13,7 +13,7 @@ fn baicang_zero_start_normal_skill_burst_and_continuation_rotation() {
     assert_eq!(report["hits_settled"], 66);
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
-        json!("33959/1")
+        json!("203754/5")
     );
     assert_baicang_rotation_damage(&report);
     assert_baicang_rotation_energy(&req, &report);
@@ -34,83 +34,46 @@ fn baicang_zero_start_rotation_request() -> GameScenarioRequest {
     assert_eq!(req.actors.len(), 3);
     req.targets[0].hp_max = 10_000_000;
     req.targets[0].hp_current = 10_000_000;
-    req.relative_duration_us = 70_000_000;
-    req.model_assumptions.insert(
-        crate::simulation::energy::BAICANG_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::BAICANG_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
+    req.relative_duration_us = 105_000_000;
 
     req.actions = baicang_zero_start_rotation_actions();
     req
 }
 
+const BURST_AT: u64 = 80_000_000;
+
 fn baicang_zero_start_rotation_actions() -> Vec<GameActionCommand> {
     let mut actions = Vec::new();
-    let mut now = 0_u64;
-    for chain in 0..7 {
-        push_baicang_normal_chain(&mut actions, &mut now);
-        if chain < 3 {
-            push_baicang_skill(&mut actions, &mut now);
-        }
-    }
-    assert_eq!(now, 49_600_000);
-    push_baicang_burst(&mut actions, now);
-    now += 14_000_000; // Burst recovery and its 12s modeled domain interval.
-    assert_eq!(now, 63_600_000);
-    push_baicang_normal_chain(&mut actions, &mut now);
-    assert_eq!(now, 67_600_000);
-    actions
-}
-
-fn push_baicang_normal_chain(actions: &mut Vec<GameActionCommand>, now: &mut u64) {
-    for _ in 0..5 {
-        let mut action = make_action(
-            *now,
-            0,
-            "GA_Cang_Melee",
-            "GE_Player_Cang_Melee1_Damage",
-            0,
-            0,
+    for (cycle, start) in [
+        0, 16_000_000, 32_000_000, 39_000_000, 45_000_000, 51_000_000, 57_000_000,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        actions.extend(
+            NORMAL_STARTS[..5]
+                .iter()
+                .map(|offset| normal(start + offset)),
         );
-        if let GameActionCommand::InvokeAbility { recovery_us, .. } = &mut action {
-            *recovery_us = 800_000;
+        if cycle < 3 {
+            actions.push(skill(start + NORMAL_STARTS[5]));
         }
-        actions.push(action);
-        *now += 800_000;
     }
-}
-
-fn push_baicang_skill(actions: &mut Vec<GameActionCommand>, now: &mut u64) {
-    let mut skill = make_action(
-        *now,
-        0,
-        "GA_Cang_Skill",
-        "GE_Player_Cang_Skill_Damage",
-        0,
-        6_000_000,
-    );
-    if let GameActionCommand::InvokeAbility { recovery_us, .. } = &mut skill {
-        *recovery_us = 1_200_000;
-    }
-    actions.push(skill);
-    *now += 7_200_000; // 1.2s recovery plus the authored 6s wait.
-}
-
-fn push_baicang_burst(actions: &mut Vec<GameActionCommand>, now: u64) {
-    let mut burst = make_action(
-        now,
+    // Wait out the stored Words before measuring the unmodified six-tick domain.
+    actions.push(make_action(
+        BURST_AT,
         0,
         "GA_Cang_UltraSkill",
         "GE_Player_Cang_UltraSkill2_Damage",
         120,
         20_000_000,
+    ));
+    actions.extend(
+        NORMAL_STARTS[..5]
+            .iter()
+            .map(|offset| normal(BURST_AT + 16_000_000 + offset)),
     );
-    if let GameActionCommand::InvokeAbility { recovery_us, .. } = &mut burst {
-        *recovery_us = 2_000_000;
-    }
-    actions.push(burst);
+    actions
 }
 
 fn assert_baicang_rotation_damage(report: &serde_json::Value) {
@@ -121,14 +84,14 @@ fn assert_baicang_rotation_damage(report: &serde_json::Value) {
 }
 
 fn assert_baicang_normal_packet_damage(hits: &[serde_json::Value]) {
-    // Independent level-8, A0, 1000 ATK, 0 RES, half-DEF packet oracle.
-    // Each Normal chain contributes 3173.5 across seven packets.
+    // Level 8, A0, 1200 ATK including ETD-4, zero RES, half DEF.
+    // Each Normal chain contributes 3808.2 across seven packets.
     let normal_packet_damage = [
-        ("GE_Player_Cang_Melee1_Damage", 407, 1),
-        ("GE_Player_Cang_Melee2_Damage", 725, 2),
-        ("GE_Player_Cang_Melee3_Damage", 2039, 2),
-        ("GE_Player_Cang_Melee4_Damage", 215, 1),
-        ("GE_Player_Cang_Melee5_Damage", 1479, 2),
+        ("GE_Player_Cang_Melee1_Damage", 2442, 5),
+        ("GE_Player_Cang_Melee2_Damage", 435, 1),
+        ("GE_Player_Cang_Melee3_Damage", 6117, 5),
+        ("GE_Player_Cang_Melee4_Damage", 258, 1),
+        ("GE_Player_Cang_Melee5_Damage", 4437, 5),
     ];
     for (effect, numerator, denominator) in normal_packet_damage {
         let matching = hits
@@ -156,7 +119,7 @@ fn assert_baicang_skill_packet_damage(hits: &[serde_json::Value]) {
         .iter()
         .filter(|hit| hit["ability_id"] == "GA_Cang_Skill")
     {
-        assert_eq!(hit["non_crit_damage"], json!("2057/2"));
+        assert_eq!(hit["non_crit_damage"], json!("6171/5"));
     }
     assert_eq!(
         hits.iter()
@@ -172,24 +135,21 @@ fn assert_baicang_burst_packet_damage(hits: &[serde_json::Value]) {
         .filter(|hit| hit["ability_id"] == "GA_Cang_UltraSkill")
         .collect::<Vec<_>>();
     assert_eq!(burst_hits.len(), 7);
-    assert_eq!(burst_hits[0]["non_crit_damage"], json!("6855/2"));
-    assert_eq!(
-        burst_hits
-            .iter()
-            .map(|hit| hit["time_us"].as_u64().unwrap())
-            .collect::<Vec<_>>(),
-        vec![
-            49_600_100, 54_454_959, 56_454_959, 58_454_959, 60_454_959, 62_454_959, 64_454_959
-        ]
-    );
+    assert_eq!(burst_hits[0]["non_crit_damage"], json!("4113/1"));
+    for (index, hit) in burst_hits[1..].iter().enumerate() {
+        assert_eq!(
+            hit["time_us"],
+            BURST_AT + 4_854_959 + index as u64 * 2_000_000
+        );
+    }
     for tick in &burst_hits[1..] {
-        assert_eq!(tick["non_crit_damage"], json!("343/1"));
+        assert_eq!(tick["non_crit_damage"], json!("2058/5"));
     }
 }
 
 fn assert_baicang_rotation_energy(req: &GameScenarioRequest, report: &serde_json::Value) {
     // Eight Normal chains and three Skills generate 151 base charge.
-    // The source gets 1x and both allies get 3/5 under the owner hypothesis.
+    // The source gets 1x and both allies get 3/5 under the ordinary packet rule.
     let trace = report["trace"].as_array().unwrap();
     let hit_grants = trace
         .iter()
@@ -335,7 +295,7 @@ fn assert_baicang_burst_energy_cost(trace: &[serde_json::Value]) {
         .collect::<Vec<_>>();
     assert_eq!(cost_events.len(), 1);
     let cost_event = cost_events[0];
-    assert_eq!(cost_event["time_us"], 49_600_000);
+    assert_eq!(cost_event["time_us"], BURST_AT);
     let cost = &cost_event["energy_change"];
     assert_eq!(cost["recipient_actor_index"], 0);
     assert_eq!(cost["energy_before"], 120);

@@ -5,9 +5,6 @@ pub(super) fn request() -> GameScenarioRequest {
     let mut req = super::chiz_held::request(1);
     req.relative_duration_us = 18_000_000;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4, 5, 6]).unwrap();
-    let model = crate::characters::chiz::combat::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     super::chiz_held::hold(&mut req, 0, 10_000_000);
     super::chiz_clock::chain(&mut req, 7_000_000);
     for (time, leaving) in [
@@ -100,10 +97,8 @@ fn chiz_reentry_without_selected_a5_preserves_loans_and_authored_transitions_rej
 fn chiz_a5_deposit_during_investment_preserves_capture_and_uses_market_cap_without_repaying_early()
 {
     let mut req = super::chiz_market::request(1);
+    req.seed = 44;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
-    let model = crate::characters::chiz::combat::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actions = vec![
         super::chiz_market::burst(0),
         super::chiz_pressed::press(4_000_000 + MARKET_PAUSE_US),

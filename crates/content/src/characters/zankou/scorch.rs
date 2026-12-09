@@ -1,14 +1,10 @@
-use crate::HypothesisId;
 use crate::runtime_api::ScorchEnhancement;
 use crate::simulation::{GameScenarioRequest, state::GameSimulatorState};
-use std::collections::{BTreeMap, BTreeSet};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CharacterZankouSilentSunsetV1;
+use std::collections::BTreeSet;
 
 pub(crate) fn policy(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
-    assumptions: &mut BTreeMap<String, String>,
 ) -> Result<Option<ScorchEnhancement>, String> {
     let owner = request
         .actors
@@ -18,7 +14,6 @@ pub(crate) fn policy(
     let Some(owner_actor_index) = owner else {
         return Ok(None);
     };
-    crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
     Ok(Some(ScorchEnhancement {
         owner_actor_index,
         stack_cap: 3,

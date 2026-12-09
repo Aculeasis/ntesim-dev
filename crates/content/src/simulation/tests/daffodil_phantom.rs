@@ -1,6 +1,6 @@
 use super::daffodil_clock::{burst, normal, run};
 use super::*;
-use crate::characters::daffodil::phantom::{APPEAR_SUCCESS, ENTRY1, ENTRY3_1, MODEL, QTE};
+use crate::characters::daffodil::phantom::{APPEAR_SUCCESS, ENTRY1, ENTRY3_1, QTE};
 use serde_json::json;
 
 fn switch(time: u64, actor: usize) -> GameActionCommand {
@@ -14,8 +14,6 @@ fn switch(time: u64, actor: usize) -> GameActionCommand {
 fn request(targets: usize, partner_cycle: u64) -> GameScenarioRequest {
     let mut req = super::daffodil_secondary::request(targets);
     req.relative_duration_us = 10_000_000;
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
     req.actors[0].initial_energy = 120;
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     let mut partner = req.actors[0].clone();

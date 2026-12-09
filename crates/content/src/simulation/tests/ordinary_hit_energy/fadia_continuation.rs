@@ -1,6 +1,5 @@
 use super::owner_rotations::{assert_hit_oracle, push_packets};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fadia_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -23,46 +22,19 @@ fn fadia_continuing_request(case: &Case) -> GameScenarioRequest {
     req.targets[0].hp_current = 100_000_000;
     req.targets[0].defense = 1080;
     req.targets[0].resistance = Ratio::zero();
-    req.relative_duration_us = 35_000_000;
+    req.relative_duration_us = 81_000_000;
 
-    req.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::fadia::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::fadia::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::fadia::skill::BURST_HYPOTHESIS_ID.into(),
-        crate::characters::fadia::skill::BURST_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-
-    let mut actions = Vec::new();
-    for input in 0..30 {
-        actions.push(mint_timed_action(
-            input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
+    let chain = |start: u64| {
+        [0, 1_212_790, 3_084_037, 4_670_585, 6_383_562]
+            .map(|offset| mint_timed_action(start + offset, case.melee.0, case.melee.1, 0, 0, 0))
+    };
+    let mut actions: Vec<_> = (0..6).flat_map(|cycle| chain(cycle * 8_296_917)).collect();
     let mut burst_action = mint_timed_action(
-        24_000_000,
+        52_000_000,
         "GA_Fadia_UltraSkill",
         "GE_Player_Fadia_UltraSkill1_Damage",
         120,
-        2_000_000,
+        0,
         20_000_000,
     );
     if let GameActionCommand::InvokeAbility {
@@ -80,16 +52,7 @@ fn fadia_continuing_request(case: &Case) -> GameScenarioRequest {
         *scaling_stat = NativeScalingStat::Hp;
     }
     actions.push(burst_action);
-    for input in 0..5 {
-        actions.push(mint_timed_action(
-            34_417_366 + input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
+    actions.extend(chain(72_000_000));
     req.actions = actions;
     req
 }
@@ -107,12 +70,12 @@ fn fadia_zero_start_burst_and_continuation_rotation() {
         ("GE_Player_Fadia_Melee8_Damage", 688, 1),
     ];
     const BURST: [(&str, u64, u64); 6] = [
-        ("GE_Player_Fadia_UltraSkill1_Damage", 670, 1),
-        ("GE_Player_Fadia_UltraSkill2_Damage", 210, 1),
-        ("GE_Player_Fadia_UltraSkill2_Damage", 210, 1),
-        ("GE_Player_Fadia_UltraSkill2_Damage", 210, 1),
-        ("GE_Player_Fadia_UltraSkill2_Damage", 210, 1),
-        ("GE_Player_Fadia_UltraSkill3_Damage", 1080, 1),
+        ("GE_Player_Fadia_UltraSkill1_Damage", 737, 1),
+        ("GE_Player_Fadia_UltraSkill2_Damage", 231, 1),
+        ("GE_Player_Fadia_UltraSkill2_Damage", 231, 1),
+        ("GE_Player_Fadia_UltraSkill2_Damage", 231, 1),
+        ("GE_Player_Fadia_UltraSkill2_Damage", 231, 1),
+        ("GE_Player_Fadia_UltraSkill3_Damage", 1188, 1),
     ];
     const NORMAL_CHARGE: [u64; 8] = [2707, 1859, 2247, 4819, 1768, 2075, 1703, 5022];
 
@@ -138,7 +101,7 @@ fn fadia_zero_start_burst_and_continuation_rotation() {
     assert_eq!(charge.len(), 56);
 
     let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((48, 120, 120)));
-    assert_hit_oracle(&report, &expected_hits, (47_789, 2));
+    assert_hit_oracle(&report, &expected_hits, (48_307, 2));
 
     let costs = report["trace"]
         .as_array()
@@ -150,7 +113,7 @@ fn fadia_zero_start_burst_and_continuation_rotation() {
         })
         .collect::<Vec<_>>();
     assert_eq!(costs.len(), 1);
-    assert_eq!(costs[0]["time_us"], 24_000_000);
+    assert_eq!(costs[0]["time_us"], 52_000_000);
     assert_eq!(costs[0]["energy_change"]["energy_before"], 120);
     assert_eq!(costs[0]["energy_change"]["spent"], 120);
 
@@ -179,17 +142,4 @@ fn fadia_zero_start_burst_and_continuation_rotation() {
             fraction(1200, 5000)
         );
     }
-
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "fadia.ordinary_hit_energy_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "fadia.normal_chain_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "fadia.full_hp_initial_burst_v1"
-    ));
 }

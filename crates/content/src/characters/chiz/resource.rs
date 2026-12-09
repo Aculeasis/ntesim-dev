@@ -1,8 +1,6 @@
 use crate::simulation::{ExactFraction, GameActorConfig, state::ActorRuntime};
 use ntesim_core::kernel::state::ExactPool;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizExactGrainV1;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum GrantKey {
     Normal,

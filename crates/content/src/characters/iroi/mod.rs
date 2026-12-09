@@ -26,21 +26,6 @@ pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
     (ability == "GA_Oneiroi_Skill").then_some(20000000)
 }
 
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [
-        clock::MODEL,
-        branch::HYPOTHESIS_ID,
-        bud_copy::HYPOTHESIS_ID,
-        dream::HYPOTHESIS_ID,
-        riposte::HYPOTHESIS_ID,
-        plunge::HYPOTHESIS_ID,
-        regression::HYPOTHESIS_ID,
-    ]
-    .into_iter()
-    .map(|id| (id.into(), id.description().into()))
-    .collect()
-}
-
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {

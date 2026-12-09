@@ -17,10 +17,7 @@ pub(super) fn prepare(ctx: &CallbackContext<'_>, owner: usize) -> Result<Prepare
         PACKET,
         coordinate,
     )?;
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: HYPOTHESIS_ID.as_str().into(),
-        description: HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let mut action_metadata = crate::simulation::metadata::resolve_requested_action_packet(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
@@ -28,7 +25,6 @@ pub(super) fn prepare(ctx: &CallbackContext<'_>, owner: usize) -> Result<Prepare
         "GA_Cang_Melee",
         PACKET,
         None,
-        &ctx.request.model_assumptions,
     )?
     .action;
     let action = std::sync::Arc::make_mut(&mut action_metadata);
@@ -47,7 +43,6 @@ pub(super) fn prepare(ctx: &CallbackContext<'_>, owner: usize) -> Result<Prepare
         &config.character_id,
         &action_metadata,
         PACKET,
-        &ctx.request.model_assumptions,
     )?;
     Ok(Prepared {
         rate,

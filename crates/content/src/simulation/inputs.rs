@@ -1,9 +1,4 @@
 use super::{GameActionCommand, GameEventPayload, GameEventReceipt, PlayerInput};
-use ntesim_contracts::hypotheses::HypothesisId;
-
-pub(crate) const TIMING_ID: HypothesisId = HypothesisId::InputsSpecialDodgeTimingV1;
-pub(crate) const CRITICAL_DODGE_ID: HypothesisId =
-    HypothesisId::InputsCriticalDodgeAssumedSuccessV1;
 
 pub(super) fn validate_dash_directions(request: &super::GameScenarioRequest) -> Result<(), String> {
     for (&index, direction) in &request.dash_directions {
@@ -19,11 +14,6 @@ pub(super) fn validate_dash_directions(request: &super::GameScenarioRequest) -> 
         };
         if *direction == super::GameDashDirection::Back {
             crate::registry::validate_back_dash_binding(request, &request.actors[*actor_index])?;
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                &mut Default::default(),
-                HypothesisId::InputsDashDirectionsV1,
-            )?;
         }
     }
     Ok(())
@@ -114,9 +104,7 @@ pub(super) fn admit(
         } else {
             0
         },
-        super::state::AbilityTimingOverrides::recovery(
-            recovery_override.map(|(deadline, _)| deadline),
-        ),
+        super::state::AbilityTimingOverrides::recovery(recovery_override),
     ) {
         Ok(timing) => timing,
         Err(error) => return Ok(Some(error)),
@@ -130,15 +118,14 @@ pub(super) fn admit(
             message,
         }));
     }
-    let mut assumptions = std::collections::BTreeMap::new();
-    if let Some(failure) = prepare_stamina(ctx, command_index, input, &mut assumptions)? {
+    if let Some(failure) = prepare_stamina(ctx, command_index, input)? {
         return Ok(Some(failure));
     }
     if input != PlayerInput::Dash && critical_success {
         return Err("critical_success is only valid for dash inputs".into());
     }
     if critical_success {
-        prepare_critical_dodge(ctx, actor_index, &mut assumptions)?;
+        prepare_critical_dodge(ctx, actor_index)?;
     }
     if let Some((command, metadata)) = special_action(ctx, actor_index, input)? {
         let result = super::admission::admit_ability(
@@ -156,13 +143,9 @@ pub(super) fn admit(
                 input,
                 critical_success,
                 mode_before,
-                assumptions,
             )?;
         }
         return Ok(result);
-    }
-    if let Some(model) = crate::characters::player_inputs::mode_hypothesis(&config.character_id) {
-        crate::runtime_api::record_hypothesis_id(ctx.request, &mut assumptions, model)?;
     }
     let attack_mode_after = commit_mode_input(
         ctx,
@@ -184,7 +167,7 @@ pub(super) fn admit(
         input,
     )?;
     if critical_success {
-        dispatch_critical_dodge(ctx, command_index, actor_index, &mut assumptions)?;
+        dispatch_critical_dodge(ctx, command_index, actor_index)?;
     }
     ctx.trace.push(GameEventReceipt {
         time_us: ctx.state.current_time_us,
@@ -208,7 +191,6 @@ pub(super) fn admit(
         input,
         critical_success,
         mode_before,
-        assumptions,
     )?;
     Ok(None)
 }
@@ -252,50 +234,31 @@ fn special_action(
         ability,
         packet,
         None,
-        &ctx.request.model_assumptions,
     )?;
     Ok(Some((command, metadata)))
 }
 
 fn prepare_stamina(
     ctx: &super::context::EventContext<'_>,
-    command_index: usize,
+    _command_index: usize,
     input: PlayerInput,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
-    if ctx.request.dash_directions.get(&command_index) == Some(&super::GameDashDirection::Back) {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            assumptions,
-            HypothesisId::InputsDashDirectionsV1,
-        )?;
-    }
-    if let Some(model) = crate::registry::validate_player_input(
+    crate::registry::validate_player_input(
         ctx.request,
         &ctx.request.actors[ctx.state.active_actor_index],
         input,
-    )? {
-        crate::runtime_api::record_hypothesis_id(ctx.request, assumptions, model)?;
-    }
+    )?;
     if input == PlayerInput::Jump {
         return Ok(None);
     }
     if input == PlayerInput::Dash
         && let Some(stamina) = &ctx.state.combat_stamina
+        && let Some(reason) = stamina.prepare_dodge(ctx.state.current_time_us)?
     {
-        if let Some(reason) = stamina.prepare_dodge(ctx.state.current_time_us)? {
-            return Ok(Some(super::rejection::AdmissionFailure {
-                reason,
-                message: "insufficient combat stamina for dash".into(),
-            }));
-        }
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            assumptions,
-            super::stamina::HYPOTHESIS_ID,
-        )?;
-    } else {
-        crate::runtime_api::record_hypothesis_id(ctx.request, assumptions, TIMING_ID)?;
+        return Ok(Some(super::rejection::AdmissionFailure {
+            reason,
+            message: "insufficient combat stamina for dash".into(),
+        }));
     }
     Ok(None)
 }
@@ -303,16 +266,11 @@ fn prepare_stamina(
 fn prepare_critical_dodge(
     ctx: &super::context::EventContext<'_>,
     actor_index: usize,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(ctx.request, assumptions, CRITICAL_DODGE_ID)?;
-    if let Some(model) =
-        crate::registry::critical_dodge_model(ctx.request, &ctx.request.actors[actor_index])
+    if ctx.state.combat_stamina.is_none()
+        && crate::registry::requires_stamina_for_critical_dodge(&ctx.request.actors[actor_index])
     {
-        if ctx.state.combat_stamina.is_none() {
-            return Err("owner Critical Dodge requires an explicit combat stamina profile".into());
-        }
-        crate::runtime_api::record_hypothesis_id(ctx.request, assumptions, model)?;
+        return Err("owner Critical Dodge requires an explicit combat stamina profile".into());
     }
     Ok(())
 }
@@ -369,8 +327,6 @@ fn admit_arc(
     ) {
         return Ok(Some(failure));
     }
-    let mut assumptions = std::collections::BTreeMap::new();
-    crate::runtime_api::record_hypothesis_id(ctx.request, &mut assumptions, arc.hypothesis())?;
     let mode = crate::characters::player_inputs::attack_mode(
         &config.character_id,
         &ctx.state.actors[actor_index],
@@ -428,7 +384,6 @@ fn admit_arc(
         PlayerInput::Arc,
         false,
         mode,
-        assumptions,
     )?;
     ctx.state.input_receipts[receipt_index].ability_id = Some(ability_id.into());
     Ok(None)
@@ -441,9 +396,7 @@ fn record(
     input: PlayerInput,
     critical_success: bool,
     mode_before: String,
-    assumptions: std::collections::BTreeMap<String, String>,
 ) -> Result<usize, String> {
-    let execution_model_assumption_ids = ctx.state.record_receipt_assumptions(assumptions)?;
     let receipt_index = ctx.state.input_receipts.len();
     ctx.state.input_receipts.push(super::PlayerInputReceipt {
         command_index,
@@ -458,7 +411,6 @@ fn record(
             &ctx.state.actors[actor_index],
         )
         .into(),
-        execution_model_assumption_ids,
     });
     Ok(receipt_index)
 }
@@ -467,12 +419,10 @@ fn dispatch_critical_dodge(
     ctx: &mut super::context::EventContext<'_>,
     command_index: usize,
     actor_index: usize,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
     let state = &mut *ctx.state;
     let current_time_us = state.current_time_us;
     let active_actor_index = state.active_actor_index;
-    let mut gear_assumptions = std::collections::BTreeMap::new();
     let action_metadata = std::sync::Arc::new(crate::simulation::metadata::ActionMetadata {
         categories: std::collections::BTreeSet::new(),
         gameplay_tags: vec![crate::weapons::thief_candy::CRITICAL_DODGE_TAG.into()],
@@ -483,16 +433,12 @@ fn dispatch_critical_dodge(
         primary_slot: None,
         source_evidence: None,
         identity_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: CRITICAL_DODGE_ID.as_str().into(),
-            description: CRITICAL_DODGE_ID.description().into(),
-        },
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
     });
     let mut cast = crate::runtime_api::CastContext {
         origins: &mut state.origins,
         command_index,
         native_array_index: None,
-        execution_assumptions: &mut gear_assumptions,
         config: &ctx.request.actors[actor_index],
         request: ctx.request,
         actor_index,
@@ -514,7 +460,6 @@ fn dispatch_critical_dodge(
     };
     crate::registry::on_critical_dodge(&mut cast)?;
     crate::weapons::thief_candy::on_critical_dodge(&mut cast)?;
-    assumptions.extend(gear_assumptions);
     Ok(())
 }
 
@@ -557,7 +502,6 @@ pub(crate) fn coefficient(
             damage_effect_id: packet,
             array_index: index.try_into().map_err(|_| "input coordinate overflow")?,
             research_metadata: None,
-            model_assumptions: &request.model_assumptions,
         },
     )?;
     Ok((coeff.rate, coeff.scaling_stat))

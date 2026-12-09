@@ -304,9 +304,6 @@ fn nanally_cat_support_respects_summon_expiry_and_owner_defeat_before_delivery()
                     actor_index: 0,
                     delivered_damage: req.actors[0].initial_hp,
                 });
-            let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-            req.model_assumptions
-                .insert(id.into(), id.description().into());
         }
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert!(hits(&report, crate::characters::nanally::support::CAT_PACKET).is_empty());

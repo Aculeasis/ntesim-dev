@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -7,8 +6,6 @@ use crate::simulation::metadata::PacketMetadata;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsWhaleV1;
-
 pub(crate) const BROKEN_STATUS_TAG: &str = "ntesim.status.broken";
 
 #[derive(Clone, Debug, Default)]
@@ -16,19 +13,7 @@ pub(crate) struct State {
     pub(crate) ready_at_us: u64,
 }
 
-pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
-    if ctx.request.actors.iter().any(|actor| {
-        actor
-            .gear_procs
-            .iter()
-            .any(|proc| matches!(proc, GearProcConfig::WhaleAtk { .. }))
-    }) {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            HYPOTHESIS_ID,
-        )?;
-    }
+pub(crate) fn initialize(_ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
@@ -84,11 +69,6 @@ pub(crate) fn on_target_defeated(
         else {
             continue;
         };
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            HYPOTHESIS_ID,
-        )?;
         let broken = crate::simulation::state::target_tagged_status_stacks(
             &ctx.state.buffs,
             target_index,

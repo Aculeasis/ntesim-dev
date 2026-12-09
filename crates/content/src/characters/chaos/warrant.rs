@@ -1,27 +1,11 @@
 //! Reached Skill.3 applies real Warrant before the first bite, with its own lifetime.
 use crate::runtime_api::{CallbackContext, CastContext};
-pub(crate) const TRANSFER: crate::HypothesisId = crate::HypothesisId::ChaosWarrantTransferV1;
 pub(super) const MARKER_US: u64 = 283_733;
-
-fn transfer_accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(TRANSFER.as_str())
-        .map(String::as_str)
-        == Some(TRANSFER.description())
-}
-
-pub(crate) fn validate(request: &crate::simulation::GameScenarioRequest) -> Result<(), String> {
-    if transfer_accepted(request) && !super::clock::accepted(request) {
-        return Err("Chaos Warrant transfer requires ordinary_clock_v1".into());
-    }
-    Ok(())
-}
 
 pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let all = match ctx.ability_id {
-        "GA_Chaos071_Skill" if super::clock::accepted(ctx.request) => false,
-        "GA_Chaos071_UltraSkill" if super::form::accepted(ctx.request) => true,
+        "GA_Chaos071_Skill" => false,
+        "GA_Chaos071_UltraSkill" => true,
         _ => return Ok(()),
     };
     let progress = if all { 2_700_000 } else { MARKER_US };
@@ -129,9 +113,6 @@ pub(crate) fn on_party_defeat(
     killer: usize,
     target: usize,
 ) -> Result<(), String> {
-    if !super::clock::accepted(ctx.request) {
-        return Ok(());
-    }
     let marked =
         |owner: usize, recipient: usize, buffs: &ntesim_core::buffs::dispatch::BuffManager| {
             crate::simulation::state::target_has_status(
@@ -147,14 +128,6 @@ pub(crate) fn on_party_defeat(
         && config.awakening.has_effect(4)
         && marked(killer, target, &ctx.state.buffs)
     {
-        if !transfer_accepted(ctx.request) {
-            return Err("Chaos marked kill with A4 requires warrant_transfer_v1".into());
-        }
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            TRANSFER,
-        )?;
         let next = ctx
             .state
             .targets

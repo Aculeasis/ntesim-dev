@@ -64,7 +64,6 @@ pub(crate) fn project(
                 "localized": upgrade["Description"]["LocalizedString"],
 
             },
-            "scope": crate::weapons::be_happy::HYPOTHESIS_ID.description(),
         }),
     )
 }

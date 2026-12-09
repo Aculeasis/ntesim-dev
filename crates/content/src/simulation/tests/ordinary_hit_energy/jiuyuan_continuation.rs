@@ -1,6 +1,5 @@
-use super::owner_rotations::{assert_hit_oracle, assert_one_burst_spend, push_packets};
+use super::owner_rotations::{assert_one_burst_spend, push_packets};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn jiuyuan_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -20,46 +19,23 @@ fn jiuyuan_continuing_request(case: &Case) -> GameScenarioRequest {
     req.targets[0].hp_current = 100_000_000;
     req.targets[0].defense = 1080;
     req.targets[0].resistance = Ratio::zero();
-    req.relative_duration_us = 32_000_000;
-
-    let mut actions = Vec::new();
-    for input in 0..30 {
-        actions.push(mint_timed_action(
-            input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
-    let (skill_ability, skill_effect, _) = case.skill.expect("Jiuyuan Skill");
+    req.relative_duration_us = 42_000_000;
+    let chain = |start: u64| {
+        [0, 299_995, 833_330, 1_699_999, 2_666_617]
+            .map(|offset| mint_timed_action(start + offset, case.melee.0, case.melee.1, 0, 0, 0))
+    };
+    let mut actions: Vec<_> = (0..6).flat_map(|cycle| chain(cycle * 4_000_000)).collect();
+    let (skill, effect, _) = case.skill.expect("Jiuyuan Skill");
+    actions.push(mint_timed_action(25_000_000, skill, effect, 0, 0, 0));
     actions.push(mint_timed_action(
-        24_000_000,
-        skill_ability,
-        skill_effect,
-        0,
-        1_200_000,
-        6_000_000,
-    ));
-    actions.push(mint_timed_action(
-        26_000_000,
+        28_000_000,
         "GA_Kuhara_UltraSkill",
         "GE_Player_Kuhara_UltraSkill1_Damage",
         100,
-        2_000_000,
-        20_000_000,
+        0,
+        0,
     ));
-    for input in 0..5 {
-        actions.push(mint_timed_action(
-            28_000_000 + input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
+    actions.extend(chain(34_200_000));
     req.actions = actions;
     req
 }
@@ -128,11 +104,44 @@ fn jiuyuan_zero_start_skill_burst_and_continuation_rotation() {
     assert_eq!(charge.len(), 83);
 
     let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((72, 100, 100)));
-    assert_hit_oracle(&report, &expected_hits, (23_341, 1));
-    assert_one_burst_spend(&report, 26_000_000, 100);
+    let receipts = report["hit_receipts"].as_array().unwrap();
+    let direct = receipts
+        .iter()
+        .filter(|hit| {
+            let effect = hit["damage_effect_id"].as_str().unwrap();
+            effect.starts_with("GE_Player_Kuhara_Melee")
+                || effect.starts_with("GE_Player_Kuhara_Skill")
+                || effect.starts_with("GE_Player_Kuhara_UltraSkill")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(direct.len(), expected_hits.len());
+    let mut total = ExactFraction::new(0, 1).unwrap();
+    for (hit, (ability, effect, numerator, denominator)) in direct.into_iter().zip(expected_hits) {
+        assert_eq!(hit["ability_id"], ability);
+        assert_eq!(hit["damage_effect_id"], effect);
+        assert_eq!(hit["non_crit_damage"], fraction(numerator, denominator));
+        total = total
+            .add(serde_json::from_value(hit["non_crit_damage"].clone()).unwrap())
+            .unwrap();
+    }
+    assert_eq!(total, ExactFraction::new(23_341, 1).unwrap());
+    assert!(
+        receipts
+            .iter()
+            .any(|hit| hit["damage_effect_id"] == "GE_Player_Kuhara_BudBoom_Damage")
+    );
+    assert_one_burst_spend(&report, 28_000_000, 100);
+    let boom = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "jiuyuan_bud_boom_energy")
+        .collect::<Vec<_>>();
+    assert_eq!(boom.len(), 1);
+    assert_eq!(boom[0]["energy_change"]["gross"], 40);
 
-    assert_eq!(report["final_actor_states"][0]["energy"], 17);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 121);
+    assert_eq!(report["final_actor_states"][0]["energy"], 57);
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 161);
     assert_eq!(report["final_actor_states"][0]["overflow_energy"], 4);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     assert_eq!(
@@ -156,17 +165,4 @@ fn jiuyuan_zero_start_skill_burst_and_continuation_rotation() {
             fraction(3579, 5000)
         );
     }
-
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "jiuyuan.ordinary_hit_energy_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "jiuyuan.normal_chain_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "jiuyuan.skill_burst_packets_v1"
-    ));
 }

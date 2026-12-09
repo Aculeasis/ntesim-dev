@@ -8,7 +8,6 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ElymsAwakeningsV1;
 pub(crate) const Q_ATK_BUFF_ID: &str = "elyms.ultra.atk_add";
 pub(crate) const A1_CRIT_BUFF_ID: &str = "elyms.a1.crit_dmg";
 
@@ -33,7 +32,6 @@ pub(crate) fn apply_q_buffs(
     if has_a1 {
         let stacks = consumed_before_q.min(PARAMETERS.total_consumed_cap);
         if stacks > 0 {
-            ctx.record_hypothesis(MODEL)?;
             let bonus =
                 ExactFraction::new(u128::from(stacks), 1)?.mul(PARAMETERS.a1_crit_dmg_per_stack)?;
             ctx.refresh_buff(
@@ -46,9 +44,6 @@ pub(crate) fn apply_q_buffs(
             ctx.buffs
                 .remove_owned_buff(A1_CRIT_BUFF_ID, "character:1090", ctx.actor_index);
         }
-    }
-    if has_a6 && consumed_before_q > 0 {
-        ctx.record_hypothesis(MODEL)?;
     }
     let owner = ctx.actor_index;
     let queue = &mut *ctx.queue;
@@ -87,23 +82,6 @@ pub(crate) fn apply_q_buffs(
     Ok(())
 }
 
-pub(crate) fn record_initial_hypotheses(
-    config: &crate::simulation::GameActorConfig,
-    request: &crate::simulation::GameScenarioRequest,
-    assumptions: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    if config.character_id != "character:1090" {
-        return Ok(());
-    }
-    if config.awakening.has_effect(4)
-        || config.awakening.has_effect(5)
-        || config.awakening.has_resonance_6()
-    {
-        crate::runtime_api::record_hypothesis_id(request, assumptions, MODEL)?;
-    }
-    Ok(())
-}
-
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut modifiers: HitModifiers,
@@ -130,7 +108,6 @@ pub(crate) fn damage_bonus(
         && let Some(&consumed) = state.skill3_consumed_by_cmd.get(&ctx.command_index)
         && consumed > 1
     {
-        modifiers.record_hypothesis(None, MODEL)?;
         modifiers = modifiers.modify_ratio(ExactFraction::new(u128::from(consumed - 1), 1)?)?;
     }
 
@@ -160,7 +137,6 @@ pub(crate) fn damage_bonus(
             super::on_the_line::XIETONG_A | super::on_the_line::XIETONG_B
         ) && ctx.config.awakening.has_effect(2)
         {
-            modifiers.record_hypothesis(None, MODEL)?;
             modifiers = modifiers.modify_ratio(PARAMETERS.a2_burst_coef_modify)?;
         }
     }
@@ -173,7 +149,6 @@ pub(crate) fn damage_bonus(
                 | "GE_Player_Elyms_Skill1_2_Damage"
         )
     {
-        modifiers.record_hypothesis(None, MODEL)?;
         modifiers = modifiers.modify_ratio(PARAMETERS.a5_skill1_coef_modify)?;
     }
 
@@ -185,7 +160,6 @@ pub(crate) fn damage_bonus(
             super::on_the_line::XIETONG_A | super::on_the_line::XIETONG_B
         )
     {
-        modifiers.record_hypothesis(None, MODEL)?;
         let bonus = ExactFraction::new(u128::from(state.a6_stacks), 1)?
             .mul(PARAMETERS.a6_followup_dmg_per_stack)?;
         modifiers = modifiers.add_damage(bonus)?;
@@ -238,11 +212,9 @@ pub(crate) fn recipient_modifiers(
         value = value.add_damage(PARAMETERS.q_followup_dmg_bonus)?;
     }
     if ctx.source_config.awakening.has_effect(4) {
-        value.record_hypothesis(ctx.request, MODEL)?;
         value = value.add_crit_damage(PARAMETERS.a4_team_crit_dmg_bonus)?;
     }
     if ctx.source_config.awakening.has_resonance_6() {
-        value.record_hypothesis(ctx.request, MODEL)?;
         value = value.add_resistance_reduction(PARAMETERS.r6_all_res_ignore)?;
     }
     let _ = BuffStackingScope::PerSource;

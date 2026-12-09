@@ -1,4 +1,4 @@
-use super::{HYPOTHESIS_ID, SOURCE};
+use super::SOURCE;
 use crate::runtime_api::{CallbackContext, increment_sequence};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::{
@@ -94,11 +94,6 @@ pub(crate) fn activate(
     parameters: Parameters,
     cooldown_until_us: u64,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let actor = &mut ctx.state.actors[actor_index];
     let before = actor.hp;
     let requested = ExactFraction::new(before.into(), 1)?
@@ -199,10 +194,7 @@ fn schedule_packets(
 }
 
 fn metadata(effect: &str) -> ActionPacketMetadata {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: HYPOTHESIS_ID.into(),
-        description: HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),
@@ -250,9 +242,7 @@ pub(crate) fn is_packet(
     metadata: &crate::simulation::metadata::NormalizedActionPacketMetadata,
 ) -> bool {
     use crate::simulation::metadata::NormalizedMetadataProvenance;
-    let provenance = NormalizedMetadataProvenance::AcceptedModelHypothesis {
-        hypothesis_id: HYPOTHESIS_ID.as_str().into(),
-    };
+    let provenance = NormalizedMetadataProvenance::Modeled;
     let expected = crate::simulation::metadata::NormalizedActionPacketMetadata {
         action: crate::simulation::metadata::NormalizedActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),

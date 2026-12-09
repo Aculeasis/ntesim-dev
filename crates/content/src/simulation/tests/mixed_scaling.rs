@@ -61,7 +61,6 @@ fn request() -> GameScenarioRequest {
         .collect();
     req.stochastic_crit = Some(
         serde_json::from_value(json!({
-            "hypothesis":"Independent critical roll per mixed target packet",
             "roll_policy":"independent_per_target_hit_v1", "actor_sequences":{"character:1019":54},
             "eligible_effects":{"character:1019":["*"]}
         }))
@@ -80,9 +79,9 @@ fn mixed_packet_sums_exact_terms_before_one_bonus_crit_roll_and_quantization() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hits_settled"], 2);
-    // (200/3 + 150*2/7) * (1 + 1/4) = 2875/21.
+    // Mint's field passive adds 20 base DEF: (200/3 + 170*2/7) * 1.25.
     for hit in report["hit_receipts"].as_array().unwrap() {
-        assert_eq!(hit["non_crit_damage"], json!("2875/21"));
+        assert_eq!(hit["non_crit_damage"], json!("3025/21"));
         assert_eq!(hit["scaling_stat"], json!(mixed()));
         assert!(!hit["crit_sample"].is_null());
     }
@@ -116,7 +115,7 @@ fn mixed_packet_sums_exact_terms_before_one_bonus_crit_roll_and_quantization() {
     }
     let tiny = run_game_scenario(&tiny, &ExecutionLimits::default()).unwrap();
     for hit in tiny["hit_receipts"].as_array().unwrap() {
-        assert_eq!(hit["non_crit_damage"], json!("2/3"));
+        assert_eq!(hit["non_crit_damage"], json!("11/15"));
         assert_eq!(hit["rounded_damage"], 1); // Rounding two separate 1/3 terms would give zero.
     }
 }
@@ -157,6 +156,8 @@ fn mixed_hp_uses_the_supported_owners_live_max_hp_and_preserves_other_burst_pack
     let mut req = request();
     req.stochastic_crit = None;
     req.actors[0].character_id = "character:1039".into();
+    req.actors[0].initial_energy = 120;
+    req.actors[0].energy_capacity = 120;
     req.actors[0].initial_hp = 1000;
     req.actors[0].initial_hp_max = 1000;
     req.actions.truncate(1);
@@ -164,11 +165,13 @@ fn mixed_hp_uses_the_supported_owners_live_max_hp_and_preserves_other_burst_pack
         ability_id,
         damage_effect_id,
         scaling_stat,
+        energy_cost,
         ..
     } = &mut req.actions[0]
     {
         *ability_id = "GA_Fadia_UltraSkill".into();
         *damage_effect_id = "GE_Player_Fadia_UltraSkill1_Damage".into();
+        *energy_cost = 120;
         *scaling_stat = NativeScalingStat::Mixed {
             atk: Ratio {
                 numerator: 1,
@@ -193,7 +196,7 @@ fn mixed_hp_uses_the_supported_owners_live_max_hp_and_preserves_other_burst_pack
     assert_eq!(report["hits_settled"], 6);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
-        json!("2375/8")
+        json!("2475/8")
     );
     for hit in &report["hit_receipts"].as_array().unwrap()[1..] {
         assert_eq!(hit["scaling_stat"], "hp");
@@ -201,10 +204,10 @@ fn mixed_hp_uses_the_supported_owners_live_max_hp_and_preserves_other_burst_pack
     req.actors[0].initial_hp = 2000;
     req.actors[0].initial_hp_max = 2000;
     let doubled = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    // Only the HP term grows: +100 * 1.25 = +125, not double the whole packet.
+    // The extra 1100 live Max HP adds 110 to the flat base, then ×1.25.
     assert_eq!(
         doubled["hit_receipts"][0]["non_crit_damage"],
-        json!("3375/8")
+        json!("3575/8")
     );
 }
 

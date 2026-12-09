@@ -24,8 +24,7 @@ pub fn run_pilot(
         return Err("pilot requires at least 1 seed".into());
     }
 
-    if request.hypothesis.trim().is_empty()
-        || request.seeds.len() > 1000
+    if request.seeds.len() > 1000
         || request.seeds.iter().collect::<BTreeSet<_>>().len() != request.seeds.len()
         || request
             .scenarios
@@ -45,7 +44,7 @@ pub fn run_pilot(
             .screening_prune_threshold_pct
             .is_some_and(|threshold| !threshold.is_finite() || !(0.0..=100.0).contains(&threshold))
     {
-        return Err("pilot requires a hypothesis, distinct inputs, 1..=1000 seeds, 1..=3 timing multipliers >=1 and a finite pruning threshold in [0,100]".into());
+        return Err("pilot requires distinct inputs, 1..=1000 seeds, 1..=3 timing multipliers >=1 and a finite pruning threshold in [0,100]".into());
     }
     let total_units = request
         .teams

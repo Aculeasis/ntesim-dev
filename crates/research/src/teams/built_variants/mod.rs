@@ -14,8 +14,6 @@ pub const TABLES: [&str; equipment::TABLES.len()] = equipment::TABLES;
 pub struct Request {
     pub schema_version: u32,
     pub content_id: String,
-    /// Explicit static build projection hypothesis.
-    pub hypothesis: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variants_csv: Option<String>,
     pub builds: BTreeMap<String, equipment::Request>,
@@ -33,9 +31,6 @@ pub fn run(
     }
     if request.content_id != "ntesim-current" {
         return Err("unsupported content_id in built variants request".into());
-    }
-    if request.hypothesis.trim().is_empty() {
-        return Err("built variants requires an explicit hypothesis".into());
     }
     if request.builds.is_empty() {
         return Err("built variants requires at least one character build".into());
@@ -124,7 +119,6 @@ pub fn run(
         "kind": "published-built-variants-v1",
         "schema_version": request.schema_version,
         "content_id": request.content_id,
-        "hypothesis": request.hypothesis,
         "status": "INCOMPLETE",
         "quality": "incomplete",
         "game_dps_computed": false,

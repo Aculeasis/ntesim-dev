@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn cast(t: u64, actor: usize, ultimate: bool, delay: u64) -> GameActionCommand {
     GameActionCommand::InvokeAbility {
@@ -53,38 +52,40 @@ fn fixture() -> GameScenarioRequest {
 
 #[test]
 fn blast_candy_uses_self_base_atk_refresh_and_exact_expiry_before_hits() {
-    let mut req = fixture();
-    req.actions = vec![
-        cast(0, 0, false, 0),
-        cast(1_000_000, 0, true, 0),
-        cast(5_000_000, 0, true, 0),
-        cast(11_000_000, 0, false, 0),
-        cast(18_903_488, 0, false, 0),
-        cast(18_903_489, 0, false, 0),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    // The second cast's ten World seconds resume after Mint's3903489us notify pause.
-    // Manual primaries: 2000*.5; active: (2000+1000*.25)*.5=1125.
-    // Native Burst children: 1125*.588=661.5; 1125*3.735=4201.875.
-    let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        hits.iter()
-            .map(|hit| hit["rounded_damage"].as_u64().unwrap())
-            .collect::<Vec<_>>(),
-        vec![
-            1000, 231, 1125, 662, 662, 662, 662, 662, 4202, 1125, 662, 662, 662, 662, 662, 4202,
-            1125, 260, 1125, 260, 170
-        ]
-    );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::blast_candy::HYPOTHESIS_ID.as_str()
-    ));
+    // The second paid Ultimate reopens the bonus for ten World seconds.
+    let expiry = 37_903_489;
+    for (time, expected) in [(expiry - 1, "1125/1"), (expiry, "1000/1")] {
+        let mut req = fixture();
+        req.relative_duration_us = 43_000_000;
+        req.actors[0].energy_capacity = 200;
+        req.actors[0].initial_energy = 200;
+        req.actions = vec![
+            cast(0, 0, true, 0),
+            cast(24_000_000, 0, true, 0),
+            cast(time - 154_636, 0, false, 0),
+        ];
+        for action in &mut req.actions[..2] {
+            if let GameActionCommand::InvokeAbility {
+                energy_cost,
+                cooldown_us,
+                ..
+            } = action
+            {
+                *energy_cost = 100;
+                *cooldown_us = 20_000_000;
+            }
+        }
+        let report = super::edgar_full::run(&req);
+        let hit = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|hit| hit["command_index"] == 2)
+            .unwrap();
+        assert_eq!(hit["time_us"], time);
+        assert_eq!(hit["non_crit_damage"], expected);
+        assert_eq!(report["final_actor_states"][0]["spent_energy"], 200);
+    }
 }
 
 #[test]
@@ -96,32 +97,32 @@ fn blast_candy_preserves_off_field_delivery_without_buffing_the_active_ally() {
     ally.weapon_id = String::new();
     ally.gear_procs.clear();
     req.actors.push(ally);
-    let mut ally_hit = cast(2_000_000, 1, false, 0);
-    if let GameActionCommand::InvokeAbility {
-        ability_id,
-        damage_effect_id,
-        ..
-    } = &mut ally_hit
-    {
-        *ability_id = "GA_Sagiri_Melee".into();
-        *damage_effect_id = "GE_Player_Sagiri_Melee1_Damage".into();
+    req.actions = vec![cast(0, 0, true, 0)];
+    if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut req.actions[0] {
+        *energy_cost = 100;
     }
-    req.actions = vec![
-        cast(0, 0, true, 3_000_000),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        ally_hit,
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    super::support::assert_non_support_damage_prefix(&report, &[1000, 1125]);
+    use crate::simulation::metadata::InputActionRole::Other;
+    req.action_metadata
+        .insert(0, research_request().action_metadata[&0].clone());
+    super::support::append_synthetic_cast(&mut req, 4_000_000, Other, 1_000_000, None);
+    req.actions.push(super::reactions::switch(4_100_000, 1));
+    super::support::append_synthetic_cast(&mut req, 4_200_000, Other, 0, None);
+    if let GameActionCommand::InvokeAbility { actor_index, .. } = &mut req.actions[3] {
+        *actor_index = 1;
+    }
+    req.action_metadata.remove(&0);
+    let report = super::edgar_full::run(&req);
+    let hits: Vec<_> = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .collect();
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0]["non_crit_damage"], "1000/1");
+    assert_eq!(hits[1]["active_actor_index"], 1);
+    assert_eq!(hits[1]["actor_index"], 0);
+    assert_eq!(hits[1]["non_crit_damage"], "1125/1");
 }
 
 #[test]

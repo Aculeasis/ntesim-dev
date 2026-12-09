@@ -1,12 +1,8 @@
 //! Rate-one contact and recovery markers from Adler's client montages.
 use crate::runtime_api::CastContext;
-use crate::{
-    HypothesisId,
-    simulation::{GameActionCommand, GameScenarioRequest},
-};
+use crate::simulation::{GameActionCommand, GameScenarioRequest};
 use ntesim_core::kernel::timing::ClockDomain;
 
-pub(crate) const MODEL: HypothesisId = HypothesisId::AdlerActionTimingV1;
 pub(super) const AIM: &str = "GE_Player_Adler_Aim_Damage";
 pub(super) const NORMAL_RECOVERY: [u64; 5] = [1_080_578, 867_303, 1_384_166, 1_397_777, 1_002_205];
 pub(crate) const SCHEDULED_NORMAL_ADVANCE: u64 = NORMAL_RECOVERY[3];
@@ -46,10 +42,7 @@ pub(crate) fn continuation(
     request: &GameScenarioRequest,
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
-) -> Option<(u64, HypothesisId)> {
-    if !selected(request) {
-        return None;
-    }
+) -> Option<u64> {
     if ability == "switch_actor" {
         let ClockDomain::Action { context, .. } = actor.action_clock? else {
             return None;
@@ -60,7 +53,7 @@ pub(crate) fn continuation(
         return (matches!(command, GameActionCommand::InvokeAbility { ability_id, .. }
             if ability_id == "GA_Adler_UltraSkill")
             && actor.last_action_start_us < actor.switch_action_locked_until_us)
-            .then_some((actor.switch_action_locked_until_us, MODEL));
+            .then_some(actor.switch_action_locked_until_us);
     }
     if ability != "GA_Adler_Melee" || !request.uses_source_timing() || actor.aiming {
         return None;
@@ -73,7 +66,6 @@ pub(crate) fn continuation(
     (actor.last_action_start_us == start && !state.riposte_ready)
         .then(|| start.checked_add(*offset))
         .flatten()
-        .map(|deadline| (deadline, MODEL))
 }
 
 pub(crate) fn public_timing(kind: &str) -> Option<(u64, u64, u64)> {
@@ -83,10 +75,6 @@ pub(crate) fn public_timing(kind: &str) -> Option<(u64, u64, u64)> {
         "burst" => Some((BURST_RECOVERY, 20_000_000, BURST_LAUNCH)),
         _ => None,
     }
-}
-
-pub(super) fn selected(request: &GameScenarioRequest) -> bool {
-    request.model_assumptions.contains_key(MODEL.as_str())
 }
 
 pub(super) fn arrival(ctx: &CastContext<'_>, offset: u64) -> Result<u64, String> {

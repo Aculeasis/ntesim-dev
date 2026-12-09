@@ -8,10 +8,6 @@ pub(crate) fn preflight(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result
     if !matches!(ctx.ability_id, "GA_Sagiri_UltraSkill" | "GA_Sagiri_Skill") {
         return Ok(());
     }
-    if ctx.ability_id == "GA_Sagiri_UltraSkill" {
-        ctx.record_hypothesis(crate::HypothesisId::SakiriSuppressV1)?;
-        ctx.record_hypothesis(crate::HypothesisId::CombatControlEffectsV1)?;
-    }
     ctx.hit_time_us
         .checked_add(PARAMETERS.control_def_down_us)
         .ok_or("Sakiri control DEF deadline overflow")?;
@@ -62,11 +58,6 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if ctx.ability_id != "GA_Sagiri_UltraSkill" {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        ctx.execution_assumptions,
-        crate::HypothesisId::SakiriSuppressV1,
-    )?;
     if !ctx
         .actor
         .character

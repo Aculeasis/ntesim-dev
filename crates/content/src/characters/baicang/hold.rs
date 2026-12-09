@@ -77,7 +77,6 @@ pub(crate) fn replacement(
             super::branches::BRANCH1_PACKET
         },
         role: None,
-        model: super::branches::HYPOTHESIS_ID,
         timing: None,
     }))
 }

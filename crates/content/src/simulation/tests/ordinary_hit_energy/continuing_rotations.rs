@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn mint_zero_start_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -17,84 +16,27 @@ fn mint_zero_start_request(case: &Case) -> GameScenarioRequest {
     req.targets[0].hp_current = 100_000_000;
     req.targets[0].defense = 1080;
     req.targets[0].resistance = Ratio::zero();
-    req.relative_duration_us = 55_000_000;
+    req.relative_duration_us = 63_000_000;
 
-    let mut actions = Vec::new();
-    for input in 0..40 {
-        actions.push(mint_timed_action(
-            input * 800_000,
-            "GA_Mint019_Melee",
-            "GE_Player_Mint_Melee1_Damage_New",
-            0,
-            800_000,
-            0,
-        ));
+    let chain = |start: u64| {
+        [0, 848_860, 1_544_304, 2_777_262, 3_552_663]
+            .map(|offset| mint_timed_action(start + offset, case.melee.0, case.melee.1, 0, 0, 0))
+    };
+    let mut actions: Vec<_> = (0..8).flat_map(|cycle| chain(cycle * 4_598_213)).collect();
+    let (skill, effect, _) = case.skill.unwrap();
+    for time in [37_000_000, 45_000_000] {
+        actions.push(mint_timed_action(time, skill, effect, 0, 0, 0));
     }
-    for timestamp in [32_000_000, 38_500_000] {
-        actions.push(mint_timed_action(
-            timestamp,
-            "GA_Mint019_Skill",
-            "GE_Player_Mint_Skill1_Damage_New",
-            0,
-            1_200_000,
-            6_000_000,
-        ));
-    }
-    for input in 0..5 {
-        actions.push(mint_timed_action(
-            39_700_000 + input * 800_000,
-            "GA_Mint019_Melee",
-            "GE_Player_Mint_Melee1_Damage_New",
-            0,
-            800_000,
-            0,
-        ));
-    }
+    actions.extend(chain(46_100_000));
     actions.push(mint_timed_action(
-        43_700_000,
+        52_000_000,
         "GA_Mint019_UltraSkill",
         "GE_Player_Mint_UtraSkill1_Damage_New",
         100,
-        2_000_000,
-        20_000_000,
+        0,
+        0,
     ));
-    for input in 0..5 {
-        actions.push(mint_timed_action(
-            48_700_000 + input * 800_000,
-            "GA_Mint019_Melee",
-            "GE_Player_Mint_Melee1_Damage_New",
-            0,
-            800_000,
-            0,
-        ));
-    }
-    let expected_timestamps = (0_u64..40)
-        .map(|input| input * 800_000)
-        .chain([32_000_000, 38_500_000])
-        .chain((0..5).map(|input| 39_700_000 + input * 800_000))
-        .chain([43_700_000])
-        .chain((0..5).map(|input| 48_700_000 + input * 800_000))
-        .collect::<Vec<_>>();
-    let actual_timestamps = actions
-        .iter()
-        .map(|action| match action {
-            GameActionCommand::InvokeAbility { timestamp_us, .. } => *timestamp_us,
-            _ => unreachable!("Mint rotation only contains ability inputs"),
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(actual_timestamps, expected_timestamps);
-    let timing = |index: usize| match &actions[index] {
-        GameActionCommand::InvokeAbility {
-            recovery_us,
-            cooldown_us,
-            ..
-        } => (*recovery_us, *cooldown_us),
-        _ => unreachable!("Mint rotation only contains ability inputs"),
-    };
-    assert_eq!(timing(0), (800_000, 0));
-    assert_eq!(timing(40), (1_200_000, 6_000_000));
-    assert_eq!(timing(41), (1_200_000, 6_000_000));
-    assert_eq!(timing(47), (2_000_000, 20_000_000));
+    actions.extend(chain(57_000_000));
     req.actions = actions;
     req
 }
@@ -177,7 +119,7 @@ fn assert_mint_spend_and_remainder(report: &Value) {
         })
         .collect::<Vec<_>>();
     assert_eq!(burst_costs.len(), 1);
-    assert_eq!(burst_costs[0]["time_us"], 43_700_000);
+    assert_eq!(burst_costs[0]["time_us"], 52_000_000);
     assert_eq!(
         report["final_actor_states"][0]["charge_remainder"],
         fraction(79, 100)
@@ -464,16 +406,4 @@ fn sakiri_zero_start_normal_skill_burst_and_continuation_rotation() {
             fraction(483, 500)
         );
     }
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "sakiri.ordinary_hit_energy_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "sakiri.normal_chain_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "sakiri.skill_burst_packets_v1"
-    ));
 }

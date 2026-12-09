@@ -1,7 +1,6 @@
 use super::*;
 use crate::simulation::metadata::{DamageElement, InputActionRole};
 use crate::simulation::state::GameSimulatorState;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn projection_tables() -> BTreeMap<String, serde_json::Value> {
@@ -222,10 +221,6 @@ fn butterfly_static_anima_bonus_sums_in_the_damage_zone_for_nature_packets() {
             .collect::<Vec<_>>(),
         vec![625, 550, 625, 625, 625, 625]
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::butterfly::HYPOTHESIS_ID.as_str()
-    ));
 
     let mut bare = req.clone();
     bare.actors[0].gear_procs.clear();
@@ -284,7 +279,6 @@ fn append_cast(req: &mut GameScenarioRequest, actor: usize, time_us: u64, role: 
     req.action_metadata.insert(
         index,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: "test.synthetic_action".into(),
             ability_id: "caller-test".into(),
             damage_effect_id: "caller-effect".into(),
             action_gameplay_tags: Some(vec!["Ability.Melee".into()]),
@@ -330,10 +324,6 @@ fn butterfly_overlapping_ultimate_keeps_the_first_window_and_expiry() {
         json!("1/5")
     );
     assert_eq!(buff["duration"]["expires_at_us"], 7_000_000);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::butterfly::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -403,10 +393,7 @@ fn attachment_packet(
         semantic_tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
         semantic_provenance: None,
         source_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.attachment_packet".into(),
-            description: "Test-owned synthetic packet metadata.".into(),
-        },
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
         packet_kind: Default::default(),
     }
 }

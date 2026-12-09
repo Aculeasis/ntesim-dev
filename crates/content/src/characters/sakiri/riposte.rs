@@ -1,16 +1,7 @@
 use crate::runtime_api::{CastContext, DirectPacketEnergyPolicy, NormalActionOverride};
 use crate::simulation::{metadata::InputActionRole, state::ActorRuntime};
 
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::SakiriRiposteV1;
 pub(crate) const PACKET: &str = "GE_Player_Sagiri_PerfectEvadeAttack_Damage";
-
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
 
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     let super::super::RuntimeState::Sakiri(state) = &actor.character else {
@@ -19,7 +10,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
     state.riposte_ready.then_some(NormalActionOverride {
         packet: PACKET,
         role: Some(InputActionRole::CriticalRiposte),
-        model: HYPOTHESIS_ID,
         timing: Some(if state.source_riposte_timing {
             (
                 super::timing::RIPOSTE_RECOVERY_US,
@@ -32,12 +22,13 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
 }
 
 pub(crate) fn arm(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if accepted(ctx.request) {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-        let state = ctx.actor.character.sakiri_mut()?;
-        state.riposte_ready = true;
-        state.source_riposte_timing = ctx.request.uses_source_timing();
+    // Only a paid Dodge arms Riposte.
+    if ctx.request.combat_stamina.is_none() {
+        return Ok(());
     }
+    let state = ctx.actor.character.sakiri_mut()?;
+    state.riposte_ready = true;
+    state.source_riposte_timing = ctx.request.uses_source_timing();
     Ok(())
 }
 
@@ -58,7 +49,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     {
         return Ok(false);
     }
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let state = ctx.actor.character.sakiri_mut()?;
     state.follow_up = None;
     state.riposte_ready = false;
@@ -75,7 +65,6 @@ pub(crate) fn direct_packet_energy(
 ) -> Option<DirectPacketEnergyPolicy> {
     (ability == "GA_Sagiri_Melee" && packet == PACKET).then_some(DirectPacketEnergyPolicy {
         trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-        hypothesis_id: HYPOTHESIS_ID,
         event_kind: "sakiri_riposte_energy_grant",
     })
 }

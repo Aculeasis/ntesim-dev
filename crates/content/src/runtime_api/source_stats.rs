@@ -58,11 +58,6 @@ impl CallbackContext<'_> {
             .static_stats
             .base_def
             .ok_or("DEF percent requires a native base-DEF projection")?;
-        crate::runtime_api::record_hypothesis_id(
-            self.request,
-            &mut self.state.execution_model_assumptions,
-            crate::weapons::forgotten::HYPOTHESIS_ID,
-        )?;
         defense.add(ExactFraction::new(base.into(), 1)?.mul(forgotten)?)
     }
 
@@ -141,7 +136,6 @@ impl CallbackContext<'_> {
                     time_us: self.state.current_time_us,
                     target_count,
                     packet: None,
-                    request: Some(self.request),
                 },
                 team,
             )?;

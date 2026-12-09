@@ -1,14 +1,8 @@
 use super::*;
-use crate::characters::hathor::air::MODEL as AIR;
-use crate::characters::hathor::branch::MODEL as BRANCH;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::{Value, json};
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::hathor_secondary::request(targets);
-    for model in [AIR, BRANCH] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req.actions.clear();
     req
 }
@@ -283,7 +277,7 @@ fn hathor_branch_hold_on_an_ordinary_switch_does_not_start_an_attack() {
 }
 
 #[test]
-fn hathor_branch_validation_requires_its_authored_hold_landing_and_composition() {
+fn hathor_branch_validation_requires_its_authored_hold_and_landing() {
     let base = {
         let mut req = request(1);
         req.actions = vec![normal(0)];
@@ -299,17 +293,6 @@ fn hathor_branch_validation_requires_its_authored_hold_landing_and_composition()
             .to_string();
         assert!(error.contains(text), "{error}");
     };
-    let mut req = base.clone();
-    req.model_assumptions.remove(BRANCH.as_str());
-    assert_error(req, "requires branch_v1");
-    let mut req = base.clone();
-    req.model_assumptions.remove(AIR.as_str());
-    assert_error(req, "requires ordinary_clock_v1 and airattack_v1");
-    // The accepted tap-power model also selects the ordinary clock, so Branch
-    // keeps its clock composition when only the clock-row assumption is absent.
-    let mut req = base.clone();
-    req.model_assumptions.remove("hathor.ordinary_clock_v1");
-    validate_game_request(&req, &ExecutionLimits::default()).unwrap();
     let mut req = base.clone();
     req.actions[0] = super::hathor_burst::skill(0);
     assert_error(
@@ -327,7 +310,7 @@ fn hathor_branch_validation_requires_its_authored_hold_landing_and_composition()
             ..hold(1_500_000)
         },
     );
-    assert_error(req, "canonical stationary unreserved");
+    assert_error(req, "requires a stationary unreserved hold");
     let mut req = base.clone();
     req.hold_inputs.insert(
         0,
@@ -442,9 +425,6 @@ fn hathor_branch_interrupt_and_death_cancel_unissued_landings() {
             });
         }
         if let Some(time) = damage {
-            let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
             req.incoming_damage_events.push(GameActorDamageEvent {
                 timestamp_us: time,
                 actor_index: 0,

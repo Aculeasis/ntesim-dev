@@ -8,23 +8,6 @@ pub(crate) mod preview;
 pub(crate) mod secondary;
 pub(crate) mod skill;
 
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [
-        clock::MODEL,
-        skill::CHAIN_HYPOTHESIS_ID,
-        crate::HypothesisId::ElymsOrdinaryHitEnergyV1,
-        skill::SKILL_REDIRECT_HYPOTHESIS_ID,
-        on_the_line::MODEL,
-        passive::MODEL,
-        awakenings::MODEL,
-        skill::ALL_IN_RANGE_HYPOTHESIS_ID,
-        secondary::MODEL,
-    ]
-    .into_iter()
-    .map(|id| (id.into(), id.description().into()))
-    .collect()
-}
-
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Elyms_QTE",

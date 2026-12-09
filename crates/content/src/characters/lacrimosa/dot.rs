@@ -1,5 +1,3 @@
-use crate::HypothesisId;
-use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
@@ -14,11 +12,6 @@ const BLOOD_COEFFICIENT_CLAMP: u32 = 20;
 pub(crate) const BLOOD_TICK_PERIOD_US: u64 = 1_000_000;
 pub(crate) const BLOOD_BASE_DURATION_US: u64 = 3_000_000;
 pub(crate) const BLOOD_A4_DURATION_US: u64 = 6_000_000;
-
-pub(crate) const DOT_SCHEDULING_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::LacrimosaNightmareDotSchedulingV1;
-pub(crate) const ALL_TARGETS_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::LacrimosaNightmareAllTargetsV1;
 
 /// Per-target Nightmare aggregate state, keyed by target index in `skill::State`.
 #[derive(Clone, Debug)]
@@ -79,56 +72,6 @@ pub(crate) fn stack_ratio_add(
         .mul(ExactFraction::new(u128::from(additional), 1)?)
 }
 
-fn accepted(request: &crate::simulation::GameScenarioRequest, id: HypothesisId) -> bool {
-    request
-        .model_assumptions
-        .get(id.as_str())
-        .map(String::as_str)
-        == Some(id.description())
-}
-
-pub(super) fn uses_contact_application(request: &crate::simulation::GameScenarioRequest) -> bool {
-    accepted(request, ALL_TARGETS_HYPOTHESIS_ID)
-}
-
-/// Raw research scenarios can select schedule-only application at the caller's
-/// cast coordinate. Source scenarios apply Nightmare through packet contacts.
-pub(crate) fn on_skill_or_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let all_targets = uses_contact_application(ctx.request);
-    if !accepted(ctx.request, DOT_SCHEDULING_HYPOTHESIS_ID) {
-        if all_targets {
-            return Err("multi-target Nightmare requires its accepted DoT scheduling model".into());
-        }
-        return Ok(());
-    }
-    if all_targets {
-        if ctx.ability_id == "GA_Lacrimosa_Skill" {
-            ctx.scope_primary_aoe("GE_Player_Lacrimosa_Skill1_Damage")?;
-        }
-        return Ok(());
-    }
-    ctx.record_hypothesis(DOT_SCHEDULING_HYPOTHESIS_ID)?;
-    let coordinate = ctx
-        .native_array_index
-        .ok_or("Lacrimosa Nightmare DoT requires an admitted native coordinate")?;
-    let application = NightmareApplication::new(
-        ctx.request,
-        ctx.config,
-        ctx.action_metadata,
-        ctx.actor_index,
-        ctx.command_index,
-        coordinate,
-    )?;
-    application.apply_target(
-        ctx.actor.character.lacrimosa_mut()?,
-        ctx.queue,
-        ctx.sequence,
-        0,
-        ctx.hit_time_us,
-        BLOOD_STACKS_PER_CAST,
-    )
-}
-
 pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
     // Blood producer's hit-class map. The client describes one stack per
     // connected packet for the normal attacks with a default map entry.
@@ -160,14 +103,8 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         ) => ctx.resource_multiplier,
         _ => return Ok(()),
     };
-    if !ctx.target_alive || ctx.actor.hp == 0 || !uses_contact_application(ctx.request) {
+    if !ctx.target_alive || ctx.actor.hp == 0 {
         return Ok(());
-    }
-    if !accepted(ctx.request, DOT_SCHEDULING_HYPOTHESIS_ID) {
-        return Err("multi-target Nightmare requires its accepted DoT scheduling model".into());
-    }
-    for model in [DOT_SCHEDULING_HYPOTHESIS_ID, ALL_TARGETS_HYPOTHESIS_ID] {
-        crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, model)?;
     }
     let coordinate = normal_coordinate(ctx.config)?;
     let application = NightmareApplication::new(
@@ -332,22 +269,14 @@ impl NightmareApplication {
                     .try_into()
                     .map_err(|_| "Lacrimosa Nightmare DoT coordinate exceeds u32")?,
                 research_metadata: None,
-                model_assumptions: &request.model_assumptions,
             },
         )?;
-        let (mut packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
-            &request.content_id,
-            tables,
-            effect,
-            &request.model_assumptions,
-        )?;
+        let (mut packet, ga_name) =
+            crate::simulation::metadata::cached_packet_by_id(&request.content_id, tables, effect)?;
         packet
             .semantic_tags
             .insert(crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned());
-        let provenance = Some(MetadataProvenance::AcceptedModelHypothesis {
-            id: DOT_SCHEDULING_HYPOTHESIS_ID.as_str().into(),
-            description: DOT_SCHEDULING_HYPOTHESIS_ID.description().into(),
-        });
+        let provenance = Some(MetadataProvenance::Modeled);
         packet.semantic_provenance = provenance.clone();
         Ok(Self {
             actor_index,

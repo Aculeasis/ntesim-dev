@@ -4,17 +4,9 @@ use super::*;
 fn pre_hit_status_is_rolled_back_when_final_damage_is_zero() {
     for (character, ability, effect, awakening, zero_attack, full_resistance) in [
         (
-            "character:1071",
-            "GA_Chaos071_Skill",
-            "GE_Player_Chaos_Skill1_Damage",
-            6,
-            true,
-            false,
-        ),
-        (
-            "character:1055",
-            "GA_Kuhara_Skill",
-            "GE_Player_Kuhara_Skill1_Damage",
+            "character:1073",
+            "GA_Chiichan073_Melee",
+            "GE_Player_Chiichan073_Melee1_Damage",
             6,
             true,
             false,
@@ -54,9 +46,16 @@ fn pre_hit_status_is_rolled_back_when_final_damage_is_zero() {
             cooldown_us: 0,
             hit_delay_us: 0,
         }];
-        req.relative_duration_us = 1;
+        req.relative_duration_us = 800_000;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(report["hit_receipts"][0]["damage"], "0/1", "{ability}");
+        assert_eq!(
+            report["execution_completed"], true,
+            "{}",
+            report["halt_diagnostic"]
+        );
+        let hits = report["hit_receipts"].as_array().unwrap();
+        assert!(!hits.is_empty(), "{ability}");
+        assert!(hits.iter().all(|hit| hit["damage"] == "0/1"), "{ability}");
         assert_eq!(
             report["final_target_states"][0]
                 .get("statuses")

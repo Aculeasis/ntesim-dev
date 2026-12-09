@@ -7,7 +7,6 @@ use crate::simulation::metadata::{
 use crate::simulation::{ExactFraction, GameScenarioRequest, state::GameSimulatorState};
 use std::collections::BTreeSet;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::AkanePerfectPitchV1;
 pub(crate) const ABILITY: &str = "GA_Akane_Passive_1";
 pub(crate) const PACKET: &str = "GE_Reaction_3_new_1057_Damage";
 
@@ -60,11 +59,6 @@ pub(crate) fn on_remora_applied(
         {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         let (mode_gen, need_schedule) = {
             let state = ctx.state.actors[owner].character.akane_mut()?;
             state.perfect_pitch_unlocked = true;
@@ -191,10 +185,7 @@ fn emit_proc(
     command: usize,
     final_bonus: ExactFraction,
 ) -> Result<(), String> {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: MODEL.into(),
-        description: MODEL.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let action = ActionMetadata {
         categories: BTreeSet::from([ActionCategory::Skill]),
         gameplay_tags: Vec::new(),
@@ -214,7 +205,6 @@ fn emit_proc(
         &config.character_id,
         &action.into(),
         PACKET,
-        &ctx.request.model_assumptions,
     )?;
     let (rate, scaling_stat) =
         crate::simulation::inputs::coefficient(ctx.request, config, "GA_Akane_Skill", PACKET, 0)?;

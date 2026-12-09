@@ -3,8 +3,6 @@ use super::*;
 use serde_json::{Value, json};
 fn request() -> GameScenarioRequest {
     let mut r = super::hathor_burst::request(1);
-    let m = crate::HypothesisId::HathorCycloneV1;
-    r.model_assumptions.insert(m.into(), m.description().into());
     r.relative_duration_us = 75_000_000;
     r.actions = vec![
         skill(0),
@@ -147,12 +145,6 @@ fn hathor_cyclone_a4_counts_completed_positive_stages_once_and_snapshots_previou
     }
 }
 fn incoming(r: &mut GameScenarioRequest, times: &[u64]) {
-    for m in [
-        crate::HypothesisId::CombatIncomingDamageFixtureV1,
-        crate::HypothesisId::CombatIncomingDefenseV1,
-    ] {
-        r.model_assumptions.insert(m.into(), m.description().into());
-    }
     r.actors[0].static_stats.base_def = Some(1000);
     r.actors[0].static_stats.def = 1600;
     r.actors[0].static_stats.def_percent = Ratio {
@@ -220,10 +212,10 @@ fn hathor_cyclone_state_expiry_retains_only_atk_until_pending_stage_finishes() {
     r.targets[0].is_boss = true;
     r.actions.extend([
         skill(55_000_000),
-        skill(61_518_597),
-        super::hathor_clock::normal(63_659_263),
+        skill(58_530_561),
+        super::hathor_clock::normal(60_671_227),
     ]);
-    incoming(&mut r, &[62_518_597, 63_659_263]);
+    incoming(&mut r, &[59_530_561, 60_671_227]);
     let report = run(&r);
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()
@@ -254,9 +246,9 @@ fn hathor_cyclone_state_expiry_retains_only_atk_until_pending_stage_finishes() {
 
 #[test]
 fn hathor_cyclone_pending_atk_has_two_second_safety_and_interrupt_cleans_earlier() {
-    for interrupt in [None, Some(62_818_606)] {
+    for interrupt in [None, Some(59_830_570)] {
         let mut r = request();
-        r.actions.push(skill(62_518_596));
+        r.actions.push(skill(59_530_560));
         if let Some(t) = interrupt {
             r.interrupt_events = vec![GameActorInterruptEvent {
                 timestamp_us: t,
@@ -272,7 +264,7 @@ fn hathor_cyclone_pending_atk_has_two_second_safety_and_interrupt_cleans_earlier
             .filter(|e| e["event_kind"] == "hathor_emergency_end")
             .map(|e| e["time_us"].as_u64().unwrap())
             .collect();
-        assert_eq!(ends, [interrupt.unwrap_or(64_518_597)]);
+        assert_eq!(ends, [interrupt.unwrap_or(61_530_561)]);
         assert_eq!(power(&report)["spent"], json!("1/1"));
         let state_ends: Vec<_> = report["trace"]
             .as_array()
@@ -281,7 +273,7 @@ fn hathor_cyclone_pending_atk_has_two_second_safety_and_interrupt_cleans_earlier
             .filter(|e| e["event_kind"] == "hathor_emergency_state_end")
             .map(|e| e["time_us"].as_u64().unwrap())
             .collect();
-        assert_eq!(state_ends, [62_518_597]);
+        assert_eq!(state_ends, [59_530_561]);
     }
 }
 #[test]
@@ -312,12 +304,15 @@ fn hathor_cyclone_aoe_success_is_one_increment_per_stage_and_total_cr_clamps() {
         numerator: 3,
         denominator: 4,
     };
-    r.stochastic_crit=Some(ResearchCritPolicy {
-        roll_policy:ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis:"Check that nominal A4 plus base CR saturates sampled probability without extra RNG draws.".into(),
-        eligible_effects:std::collections::BTreeMap::from([("character:1025".into(),
-            (5..=10).map(|i|format!("GE_Player_Hathor_Skill{i}_Damage")).collect())]),
-        actor_sequences:std::collections::BTreeMap::from([("character:1025".into(),13)]),
+    r.stochastic_crit = Some(ResearchCritPolicy {
+        roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
+        eligible_effects: std::collections::BTreeMap::from([(
+            "character:1025".into(),
+            (5..=10)
+                .map(|i| format!("GE_Player_Hathor_Skill{i}_Damage"))
+                .collect(),
+        )]),
+        actor_sequences: std::collections::BTreeMap::from([("character:1025".into(), 13)]),
     });
     for index in 1..3 {
         let mut target = r.targets[0].clone();

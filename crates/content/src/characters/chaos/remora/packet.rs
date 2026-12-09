@@ -11,10 +11,7 @@ pub(super) fn emit(
     command: usize,
     bonus: ExactFraction,
 ) -> Result<(), String> {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: MODEL.into(),
-        description: MODEL.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let action = ActionMetadata {
         categories: [ActionCategory::Other].into(),
         gameplay_tags: Vec::new(),
@@ -34,7 +31,6 @@ pub(super) fn emit(
         &config.character_id,
         &action.into(),
         PACKET,
-        &ctx.request.model_assumptions,
     )?;
     let coordinate = 0; // All thirteen native coordinates are exactly8ATK.
     let (rate, scaling_stat) = crate::simulation::inputs::coefficient(

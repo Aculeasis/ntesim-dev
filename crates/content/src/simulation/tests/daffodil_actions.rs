@@ -1,3 +1,4 @@
+use super::daffodil_clock::{burst, chain, normal, run, skill};
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::json;
@@ -331,86 +332,11 @@ fn daffodil_a6_def_ignore_on_skill() {
 }
 
 #[test]
-fn daffodil_off_field_delivery_and_target_boundary_checks() {
+fn daffodil_skill_does_not_hit_a_defeated_dummy() {
     let mut req = request();
-    let mut ally = req.actors[0].clone();
-    ally.character_id = "character:1019".into();
-    ally.slot = 1;
-    req.actors.push(ally);
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Skill",
-            "GE_Player_Daffodill_Skill1_Damage",
-            0,
-            16_000_000,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 10,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 8);
-    for receipt in report["hit_receipts"].as_array().unwrap() {
-        assert_eq!(receipt["actor_index"], 0);
-    }
-
-    let mut req_dead = request();
-    req_dead.targets[0].hp_current = 0;
-    let report_dead = run_game_scenario(&req_dead, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_dead["execution_completed"], true);
-    assert_eq!(report_dead["hits_settled"], 0);
-}
-
-#[test]
-fn daffodil_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Daffodill_Skill",
-        "GE_Player_Daffodill_Skill1_Damage",
-        0,
-        16_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let resonance = crate::characters::daffodil::resonance::HYPOTHESIS;
-    req.model_assumptions
-        .insert(resonance.into(), resonance.description().into());
-    req.model_assumptions.insert(
-        crate::characters::daffodil::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::daffodil::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 8);
+    req.targets[0].hp_current = 0;
+    req.actions = vec![skill(0)];
+    assert_eq!(run(&req)["hits_settled"], 0);
 }
 
 #[test]
@@ -420,32 +346,7 @@ fn daffodil_two_skill_one_burst_rotation_hit_count_and_energy() {
     req.actors[0].initial_energy = 120;
     req.actors[0].energy_capacity = 120;
     req.relative_duration_us = 35_000_000;
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Skill",
-            "GE_Player_Daffodill_Skill1_Damage",
-            0,
-            16_000_000,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Daffodill_UltraSkill",
-            "GE_Player_Daffodill_UltraSkill1_Damage",
-            120,
-            20_000_000,
-        ),
-        make_action(
-            21_099_006,
-            0,
-            "GA_Daffodill_Skill",
-            "GE_Player_Daffodill_Skill1_Damage",
-            0,
-            16_000_000,
-        ),
-    ];
+    req.actions = vec![skill(0), burst(1_257_992), skill(21_281_296)];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -476,9 +377,9 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Daffodill_Melee4_1_Damage", 193, 2),
                 ("GE_Player_Daffodill_Melee4_2_Damage", 127, 2),
                 ("GE_Player_Daffodill_Melee5_Damage", 101, 2),
+                ("GE_Player_Daffodill_Melee6_Damage", 101, 2),
+                ("GE_Player_Daffodill_Melee6_Damage", 101, 2),
                 ("GE_Player_Daffodill_Melee5_Damage", 101, 2),
-                ("GE_Player_Daffodill_Melee6_Damage", 101, 2),
-                ("GE_Player_Daffodill_Melee6_Damage", 101, 2),
                 ("GE_Player_Daffodill_Melee6_Damage", 101, 2),
                 ("GE_Player_Daffodill_Melee6_Damage", 101, 2),
                 ("GE_Player_Daffodill_Melee5_1_Damage", 473, 2),
@@ -504,9 +405,9 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Daffodill_Melee4_1_Damage", 331, 2),
                 ("GE_Player_Daffodill_Melee4_2_Damage", 109, 1),
                 ("GE_Player_Daffodill_Melee5_Damage", 173, 2),
+                ("GE_Player_Daffodill_Melee6_Damage", 173, 2),
+                ("GE_Player_Daffodill_Melee6_Damage", 173, 2),
                 ("GE_Player_Daffodill_Melee5_Damage", 173, 2),
-                ("GE_Player_Daffodill_Melee6_Damage", 173, 2),
-                ("GE_Player_Daffodill_Melee6_Damage", 173, 2),
                 ("GE_Player_Daffodill_Melee6_Damage", 173, 2),
                 ("GE_Player_Daffodill_Melee6_Damage", 173, 2),
                 ("GE_Player_Daffodill_Melee5_1_Damage", 811, 2),
@@ -532,9 +433,9 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
                 ("GE_Player_Daffodill_Melee4_1_Damage", 357, 2),
                 ("GE_Player_Daffodill_Melee4_2_Damage", 235, 2),
                 ("GE_Player_Daffodill_Melee5_Damage", 187, 2),
+                ("GE_Player_Daffodill_Melee6_Damage", 187, 2),
+                ("GE_Player_Daffodill_Melee6_Damage", 187, 2),
                 ("GE_Player_Daffodill_Melee5_Damage", 187, 2),
-                ("GE_Player_Daffodill_Melee6_Damage", 187, 2),
-                ("GE_Player_Daffodill_Melee6_Damage", 187, 2),
                 ("GE_Player_Daffodill_Melee6_Damage", 187, 2),
                 ("GE_Player_Daffodill_Melee6_Damage", 187, 2),
                 ("GE_Player_Daffodill_Melee5_1_Damage", 875, 2),
@@ -547,18 +448,9 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_Daffodill_Melee",
-                    "GE_Player_Daffodill_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
-            .collect();
+        req.actions.clear();
+        let next = chain(&mut req, 0);
+        req.actions.push(normal(next));
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -598,295 +490,74 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
 
 #[test]
 fn daffodil_normal_chain_reset_boundaries_and_noop_switch() {
-    let mut req = request();
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
+    let switch = super::reactions::switch;
+    let first = "GE_Player_Daffodill_Melee1_Damage";
+    let second = "GE_Player_Daffodill_Melee2_Damage";
+    let followup = "GE_Player_Daffodill_Melee2_1_Damage";
+    let cases = [
+        (vec![normal(0), normal(3_003_013)], vec![first, first]),
+        (
+            vec![normal(0), normal(3_003_012)],
+            vec![first, second, followup],
         ),
-        make_action(
-            2_000_001,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
+        (
+            vec![normal(0), skill(1_003_012), normal(2_261_004)],
+            vec![first, first],
         ),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 2);
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts[0]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts[1]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
-
-    let mut req_cont = request();
-    req_cont.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
+        (
+            vec![normal(0), switch(1_003_012, 0), normal(1_003_012)],
+            vec![first, second, followup],
         ),
-        make_action(
-            2_000_000,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
+        (
+            vec![
+                normal(0),
+                switch(1_003_012, 1),
+                switch(1_103_012, 0),
+                normal(1_103_012),
+            ],
+            vec![first, first],
         ),
     ];
-    let report_cont = run_game_scenario(&req_cont, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_cont["hits_settled"], 3);
-    let receipts_cont = report_cont["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts_cont[0]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_cont[1]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee2_Damage"
-    );
-    assert_eq!(
-        receipts_cont[2]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee2_1_Damage"
-    );
-
-    let mut req_skill_reset = request();
-    req_skill_reset.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            500_000,
-            0,
-            "GA_Daffodill_Skill",
-            "GE_Player_Daffodill_Skill1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report_skill = run_game_scenario(&req_skill_reset, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_skill["hits_settled"], 10);
-    let receipts_skill = report_skill["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts_skill[0]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_skill[1]["damage_effect_id"],
-        "GE_Player_Daffodill_Skill1_Damage"
-    );
-    assert_eq!(
-        receipts_skill[9]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
-
-    let mut req_noop = request();
-    req_noop.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 100_000,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            300_000,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report_noop = run_game_scenario(&req_noop, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_noop["hits_settled"], 3);
-    let receipts_noop = report_noop["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts_noop[0]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_noop[1]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee2_Damage"
-    );
-    assert_eq!(
-        receipts_noop[2]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee2_1_Damage"
-    );
-
-    let mut req_exit = request();
-    let mut ally = req_exit.actors[0].clone();
-    ally.character_id = "character:1019".into();
-    ally.slot = 1;
-    req_exit.actors.push(ally);
-    req_exit.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 100_000,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        GameActionCommand::SwitchActor {
-            timestamp_us: 200_000,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            300_000,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report_exit = run_game_scenario(&req_exit, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_exit["hits_settled"], 2);
-    let receipts_exit = report_exit["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts_exit[0]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_exit[1]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee1_Damage"
-    );
+    for (actions, expected) in cases {
+        let mut req = request();
+        let mut ally = req.actors[0].clone();
+        ally.character_id = "character:1019".into();
+        ally.slot = 1;
+        req.actors.push(ally);
+        req.actions = actions;
+        let report = run(&req);
+        let normals = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["ability_id"] == "GA_Daffodill_Melee")
+            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(normals, expected);
+    }
 }
 
 #[test]
-fn daffodil_normal_chain_strict_and_pending_final_stage() {
+fn daffodil_purchased_level_keeps_final_chain_packets_pending_until_contact() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::daffodil::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::daffodil::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 1);
+    req.actions.clear();
+    chain(&mut req, 0);
 
-    let mut req_exit = request();
-    let mut ally = req_exit.actors[0].clone();
-    ally.character_id = "character:1019".into();
-    ally.slot = 1;
-    req_exit.actors.push(ally);
-    req_exit.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            100_000,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            200_000,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            300_000,
-            0,
-            "GA_Daffodill_Melee",
-            "GE_Player_Daffodill_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    req_exit.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 300_050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req_exit.relative_duration_us = 300_150;
-    let report_exit = run_game_scenario(&req_exit, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_exit["execution_completed"], true);
-    assert_eq!(report_exit["hits_settled"], 12);
-    let receipts = report_exit["hit_receipts"].as_array().unwrap();
-    for receipt in &receipts[9..12] {
-        assert_eq!(receipt["actor_index"], 0);
-    }
+    req.relative_duration_us = 5_563_915;
+    let pending = run(&req);
+    assert_eq!(pending["hits_settled"], 18);
+
+    req.relative_duration_us = 5_563_916;
+    let arrived = run(&req);
+    assert_eq!(arrived["hits_settled"], 19);
+    let last = &arrived["hit_receipts"][18];
+    assert_eq!(last["time_us"], 5_563_916);
+    assert_eq!(last["actor_index"], 0);
     assert_eq!(
-        receipts[9]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee4_Damage"
-    );
-    assert_eq!(
-        receipts[10]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee4_1_Damage"
-    );
-    assert_eq!(
-        receipts[11]["damage_effect_id"],
-        "GE_Player_Daffodill_Melee4_2_Damage"
+        last["damage_effect_id"],
+        "GE_Player_Daffodill_Melee5_1_Damage"
     );
 }
 

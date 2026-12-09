@@ -3,9 +3,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_actions::request();
-    let model = crate::characters::chiz::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actors[0].initial_energy = 0;
     req.actions.clear();
     req.relative_duration_us = 15_000_000;
@@ -164,9 +161,6 @@ fn chiz_normal4_producer_stops_on_death_without_postmortem_grain_or_pending_puls
     let mut req = request(3);
     chain(&mut req, 0);
     req.actions.truncate(4);
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 2_900_000,

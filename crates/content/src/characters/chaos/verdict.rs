@@ -6,7 +6,6 @@ use crate::simulation::{
 };
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChaosNeutralVerdictV1;
 const ABILITY: &str = "GA_Chaos071_Melee";
 const FIRST: &str = "GE_Player_Chaos_Branch1_Damage";
 const FIRST_ULTRA: &str = "GE_Player_Chaos_Branch1_Damage_Ultra";
@@ -20,32 +19,10 @@ pub(crate) struct Pending {
     coordinate: usize,
 }
 
-fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(crate) fn validate(
     request: &GameScenarioRequest,
     packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
 ) -> Result<(), String> {
-    if accepted(request) && !super::clock::accepted(request) {
-        return Err(
-            "Chaos neutral Verdict requires ordinary_clock_v1 and ordinary_crime_v1".into(),
-        );
-    }
-    if super::cancel::accepted(request, super::cancel::JUMP) && !super::clock::accepted(request) {
-        return Err("Chaos Jump cancel requires ordinary_clock_v1".into());
-    }
-    if super::cancel::accepted(request, super::cancel::COMBO) && !accepted(request) {
-        return Err("Chaos Normal combo Verdict requires neutral_verdict_v1".into());
-    }
-    if super::cancel::accepted(request, super::cancel::CONTINUATION) && !accepted(request) {
-        return Err("Chaos Verdict continuation requires neutral_verdict_v1".into());
-    }
     for (index, command) in request.actions.iter().enumerate() {
         let GameActionCommand::InvokeAbility { actor_index, .. } = command else {
             continue;
@@ -89,15 +66,8 @@ pub(crate) fn validate_hold(
             "Chaos neutral held input requires stationary canonical Normal without plunge".into(),
         );
     }
-    if input.duration_us != 0
-        && (!accepted(request)
-            || (input.duration_us < 1_000_000
-                && !((super::cancel::accepted(request, super::cancel::COMBO)
-                    && input.duration_us >= 200_000)
-                    || (super::cancel::accepted(request, super::cancel::CONTINUATION)
-                        && input.duration_us >= 100_000))))
-    {
-        return Err("Chaos held Verdict requires neutral_verdict_v1 and at least1s; short combo holds require a matching owner binding and duration threshold".into());
+    if (1..100_000).contains(&input.duration_us) {
+        return Err("Chaos held Normal requires a hold of at least 0.1s".into());
     }
     timestamp_us
         .checked_add(input.duration_us)
@@ -121,16 +91,13 @@ pub(crate) fn replacement(
     } else {
         input.duration_us
     };
-    if !accepted(request) || (combo.is_none() && input.duration_us < 1_000_000) {
-        return Err(
-            "Chaos neutral Verdict requires accepted model and at least1s held lead-in".into(),
-        );
+    if combo.is_none() && input.duration_us < 1_000_000 {
+        return Err("Chaos neutral Verdict requires at least 1s held lead-in".into());
     }
     let transformed = super::form::active(actor);
     Ok(Some(NormalActionOverride {
         packet: if transformed { FIRST_ULTRA } else { FIRST },
         role: None,
-        model: MODEL,
         timing: Some((
             lead.checked_add(if transformed { 899_451 } else { 898_334 })
                 .ok_or("Chaos hold recovery overflow")?,
@@ -150,9 +117,6 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     if !matches!(packet, FIRST | FIRST_ULTRA) {
         return Ok(false);
     }
-    if !accepted(ctx.request) {
-        return Err("Chaos neutral Verdict model missing".into());
-    }
     let input = ctx
         .request
         .hold_inputs
@@ -160,7 +124,6 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         .ok_or("Chaos Verdict hold missing")?;
     let transformed = packet == FIRST_ULTRA;
     let coordinate = crate::simulation::inputs::normal_coordinate(ctx.config, ABILITY)?;
-    ctx.record_hypothesis(MODEL)?;
     ctx.scope_primary_aoe(packet)?;
     ctx.schedule_native_aoe_packet(packet, ctx.hit_time_us)?;
     let state = ctx.actor.character.chaos_mut()?;
@@ -283,7 +246,6 @@ fn launch(ctx: &mut CallbackContext<'_>, owner: usize, pending: Pending) -> Resu
         ABILITY,
         effect,
         None,
-        &ctx.request.model_assumptions,
     )?;
     let offsets = [
         65_847,
@@ -343,7 +305,7 @@ pub(crate) fn recovery_override(
     actor: &ActorRuntime,
     input: crate::simulation::GameHoldInput,
     now: u64,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+) -> Result<Option<u64>, String> {
     if input.duration_us == 0 {
         return Ok(None);
     }

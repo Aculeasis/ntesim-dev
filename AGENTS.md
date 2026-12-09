@@ -22,7 +22,7 @@ Targets are anonymous, stationary, script-authored dummies. Preserve owner-speci
 
 Use consumed typed Rust constants, exact units and explicit assumptions. Keep raw acquisition inputs and generated receipts in `cache/`; JSON is transport/export, not a runtime content catalog. [Mechanics references](docs/mechanics/README.md) retain sources, rationale, limits and independent calculations. Do not execute game code or untrusted acquisition scripts.
 
-Adding a character or mechanic does not require adding a report assumption. Document modeling choices in the owning mechanics reference. Use an assumption ID when an existing execution or research contract uses it.
+Document modeling choices and uncertainty in the owning mechanics reference. Combat executes the supported rules directly and reports unsupported reached dependencies.
 
 For new and revised kits, source each supported follow-up gate by outgoing action, next input and owner state. Record uncertainty and fallback behavior with the [action timing model](docs/mechanics/shared/action-timing.md#follow-up-inputs).
 

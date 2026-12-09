@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 pub(crate) mod arc;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
@@ -9,8 +8,6 @@ use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsTigerTallyV2;
 
 pub(crate) const BUFF_ID: &str = "tiger_tally.normal_damage_up";
 pub(crate) const ARC_BUFF_ID: &str = "tiger_tally.arc_boss_damage_up";
@@ -37,7 +34,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         if !matches!(
             ctx.action_metadata.input_role,
             Some(InputActionRole::RedirectSkill) | Some(InputActionRole::Ultimate)

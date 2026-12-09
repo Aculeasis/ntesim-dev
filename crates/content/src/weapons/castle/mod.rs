@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -7,8 +6,6 @@ use crate::simulation::metadata::InputActionRole;
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsCallOfTheTwistedCityV1;
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     for proc in &ctx.config.gear_procs {
@@ -19,7 +16,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         if ctx.action_metadata.input_role == Some(InputActionRole::RedirectSkill) {
             let bonus = ExactFraction::from_ratio(*healing_bonus)?;
             crate::simulation::state::apply_timed_buff(

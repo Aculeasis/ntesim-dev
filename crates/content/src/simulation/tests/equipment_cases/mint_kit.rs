@@ -22,7 +22,7 @@ fn mint_a4_crit_rate_is_connected_to_the_shared_hit_calculation() {
         cooldown_us: 0,
         hit_delay_us: 0,
     }];
-    req.relative_duration_us = 1;
+    req.relative_duration_us = 500_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hit_receipts"][0]["crit_rate"], "3/25");
 }

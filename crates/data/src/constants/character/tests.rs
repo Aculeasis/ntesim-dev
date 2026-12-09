@@ -45,7 +45,6 @@ fn caps_gate_growth_and_only_the_selected_breakthrough_applies() {
     request.breakthrough = 0;
     let report = compile(&request).unwrap();
     assert_eq!(report["attributes"]["AtkBase"]["numerator"], "152");
-    assert!(report["steps"][2]["model_assumption"].is_string());
     request.level = 21;
     assert!(compile(&request).is_err());
     request.breakthrough = 1;

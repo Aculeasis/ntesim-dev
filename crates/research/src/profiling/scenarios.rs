@@ -27,15 +27,14 @@ pub fn preview_entry_offset_us(team_slug: &str) -> u64 {
     }
 }
 
-fn preview_schedule(first: &str, entry: u64) -> ([u64; 4], [u64; 3], u64) {
-    // Opening Nanally E needs1.164219s before switching. The authored500ms
-    // tail shift preserves entry-to-action gaps and source slot order; no polling.
-    let tail = if first == "nanally" { 500_000 } else { 0 };
+fn preview_schedule(entry: u64) -> ([u64; 4], [u64; 3], u64) {
     const ENTRY_RECOVERY_US: u64 = 2_100_000;
-    const SLOT_SPACING_US: u64 = ENTRY_RECOVERY_US + 2_790_000;
-    let switches = [0, 1, 2].map(|slot| 1_000_000 + entry + tail + slot * SLOT_SPACING_US);
+    const CAST_TO_SWITCH_US: u64 = 2_790_000;
+    const SLOT_SPACING_US: u64 = ENTRY_RECOVERY_US + CAST_TO_SWITCH_US;
+    let first_cast = 250_000 + entry;
+    let switches = [0, 1, 2].map(|slot| first_cast + CAST_TO_SWITCH_US + slot * SLOT_SPACING_US);
     let actions = [
-        250_000 + entry,
+        first_cast,
         switches[0] + ENTRY_RECOVERY_US,
         switches[1] + ENTRY_RECOVERY_US,
         switches[2] + ENTRY_RECOVERY_US,
@@ -49,6 +48,8 @@ fn preview_actor(
     overrides: Option<&BTreeMap<String, ActorOverride>>,
 ) -> Result<GameActorConfig, String> {
     let p = get_character_profile(slug)?;
+    let energy_capacity =
+        u64::from(ntesim_data::character::definition(p.character_id)?.base_energy());
     let o = overrides
         .map(|m| {
             m.get(slug)
@@ -66,7 +67,7 @@ fn preview_actor(
             hp_percent: Ratio::zero(),
             hp_flat: Ratio::zero(),
             def: p.def,
-            base_def: None,
+            base_def: Some(p.def),
             def_percent: Ratio::zero(),
             def_flat: Ratio::zero(),
             crit_rate: Ratio {
@@ -103,8 +104,8 @@ fn preview_actor(
         character_max_level: None,
         initial_hp: static_stats.hp,
         initial_hp_max: static_stats.hp,
-        initial_energy: 100,
-        energy_capacity: 100,
+        initial_energy: energy_capacity,
+        energy_capacity,
         initial_cycle: 0,
         initial_resources: Default::default(),
         cycle_gain_efficiency: ntesim_core::formula::Ratio::one(),
@@ -152,19 +153,13 @@ pub fn build_pilot_scenario(
     }
 
     let mut actions = Vec::new();
-    let mut preview_action_assumptions = BTreeMap::new();
-    preview_action_assumptions.insert(
-        ntesim_content::build::preview_projection::PREVIEW_SINGLE_PACKET_HYPOTHESIS_ID.into(),
-        ntesim_content::build::preview_projection::PREVIEW_SINGLE_PACKET_HYPOTHESIS_DESCRIPTION
-            .into(),
-    );
     let switch_cooldown_us = 4_000_000u64;
     // The fixed preview allows 2.1s after each entry for connected Support
     // recovery and preserves the preceding cast's switch margin.
     // Teams with Hotori shift the whole schedule so her authored cast has
     // enough accrued Timepiece; relative spacing is unchanged.
     let entry_offset_us = preview_entry_offset_us(team_slug);
-    let (action_times, switch_times, wait_at_us) = preview_schedule(slots[0], entry_offset_us);
+    let (action_times, switch_times, wait_at_us) = preview_schedule(entry_offset_us);
 
     for step in 0..4 {
         let actor_idx = sequence[step];
@@ -179,14 +174,9 @@ pub fn build_pilot_scenario(
                 damage_effect_id: admitted_packet(&p)?,
                 purchased_skill_level: 8,
                 awakening: p.awakening,
-                model_assumptions: &preview_action_assumptions,
             },
         )
         .map_err(|error| format!("unsupported preview action: {error}"))?;
-        let packet_assumptions: BTreeMap<String, String> =
-            serde_json::from_value(action_projection["packet_model_assumptions"].clone())
-                .map_err(|error| format!("projected packet assumptions are invalid: {error}"))?;
-        preview_action_assumptions.extend(packet_assumptions);
         let ability_id = action_projection["ability_id"]
             .as_str()
             .ok_or("projected preview ability ID missing")?;
@@ -237,7 +227,6 @@ pub fn build_pilot_scenario(
 
     let mut research_crit = ResearchCritPolicy {
         roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Native profiling pilot execution".into(),
         eligible_effects: BTreeMap::new(),
         actor_sequences: BTreeMap::new(),
     };
@@ -277,13 +266,10 @@ pub fn build_pilot_scenario(
         source_halt: None,
         input_time_contexts: Vec::new(),
         content_id: "ntesim-current".into(),
-        model_assumptions: preview_action_assumptions,
         relative_duration_us: horizon_us,
         combat_stamina: None,
         seed,
         stochastic_crit: Some(research_crit),
-        // Profiling actions use frozen native ability/effect rows; only an
-        // explicitly missing row may receive an action-indexed hypothesis.
         action_metadata: BTreeMap::new(),
         plunge_inputs: BTreeMap::new(),
         approach_inputs: Default::default(),
@@ -296,6 +282,7 @@ pub fn build_pilot_scenario(
         active_actor_index: initial_actor,
         targets,
         incoming_damage_events: Vec::new(),
+        source_replay_binding: None,
         hp_cost_events: Vec::new(),
         interrupt_events: Vec::new(),
         tenacity_events: Vec::new(),

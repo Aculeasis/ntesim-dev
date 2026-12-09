@@ -2,7 +2,6 @@ use super::*;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::{ActionMetadata, InputActionRole, MetadataProvenance};
 use crate::simulation::state::GameSimulatorState;
-use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -262,37 +261,6 @@ fn tiger_tally_config_rejects_invalid() {
     assert!(crate::weapons::tiger_tally::validate_config(&bad_ratio, &ctx).is_err());
 }
 
-#[test]
-fn tiger_tally_v2_hypothesis_records_and_validates_conflicts() {
-    let mut req = cast_request();
-    req.model_assumptions.clear();
-    let mut resolved = std::collections::BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut resolved,
-        crate::weapons::tiger_tally::HYPOTHESIS_ID,
-        crate::weapons::tiger_tally::HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        resolved[crate::weapons::tiger_tally::HYPOTHESIS_ID.as_str()],
-        crate::weapons::tiger_tally::HYPOTHESIS_ID.description()
-    );
-
-    req.model_assumptions.insert(
-        crate::weapons::tiger_tally::HYPOTHESIS_ID.into(),
-        "The earlier Normal-only model does not include the talisman and Arc clauses.".into(),
-    );
-    let mismatch = crate::runtime_api::record_hypothesis(
-        &req,
-        &mut resolved,
-        crate::weapons::tiger_tally::HYPOTHESIS_ID,
-        crate::weapons::tiger_tally::HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(mismatch.contains("conflicting reached model hypothesis"));
-}
-
 fn atk_request() -> GameScenarioRequest {
     let mut req = research_request();
     req.stochastic_crit = None;
@@ -325,10 +293,6 @@ fn tiger_tally_static_atk_is_base_scaled_not_static_multiplied() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert!(has_assumption_id(
-        &report["callback_model_assumption_ids"],
-        crate::weapons::tiger_tally::HYPOTHESIS_ID.as_str()
-    ));
     // 2000 static ATK + 1000 base ATK * 3/20 = 2150; static * 1.15 would be 2300.
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
@@ -356,10 +320,7 @@ fn action_metadata_with_role(role: Option<InputActionRole>) -> ActionMetadata {
         primary_slot: None,
         source_evidence: None,
         identity_evidence: None,
-        provenance: MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.tiger_tally_cast".into(),
-            description: "Test-owned cast metadata.".into(),
-        },
+        provenance: MetadataProvenance::Modeled,
     }
 }
 
@@ -370,14 +331,12 @@ fn grant_on_cast(
     time_us: u64,
 ) {
     let metadata = action_metadata_with_role(role);
-    let mut assumptions = BTreeMap::new();
     let mut queue = BinaryHeap::new();
     let mut sequence = 0u64;
     let mut ctx = CastContext {
         origins: &mut state.origins,
         command_index: 0,
         native_array_index: None,
-        execution_assumptions: &mut assumptions,
         config: &req.actors[0],
         request: req,
         actor_index: 0,
@@ -674,27 +633,6 @@ fn damage_modifiers_for_packet(
     category: Option<&str>,
 ) -> Result<HitModifiers, String> {
     let action_metadata = action_metadata_with_role(role);
-    let packet = crate::simulation::metadata::PacketMetadata {
-        damage_effect_id: "GE_Test_Damage".into(),
-        native_ga_name: None,
-        native_damage_type_ex: "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE".into(),
-        native_damage_source_category: category
-            .map(|value| format!("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_{value}")),
-        damage_kind: ntesim_core::combat::DamageKind::Elemental,
-        element: None,
-        fixed_crit_rate: None,
-        unbal_value: None,
-        fixed_crit_rate_provenance: None,
-        unbal_value_provenance: None,
-        semantic_tags: BTreeSet::new(),
-        semantic_provenance: None,
-        source_evidence: None,
-        provenance: MetadataProvenance::AcceptedModelHypothesis {
-            id: "test".into(),
-            description: "Test-owned packet metadata.".into(),
-        },
-        packet_kind: Default::default(),
-    };
     let owned_status_counts = BTreeMap::new();
     let buff_stats = state
         .buffs
@@ -720,6 +658,24 @@ fn damage_modifiers_for_packet(
         buff_stats: (&buff_stats).into(),
         owned_status_counts: &owned_status_counts,
         team_has_three_elements: false,
+    };
+    let packet = crate::simulation::metadata::PacketMetadata {
+        damage_effect_id: "GE_Test_Damage".into(),
+        native_ga_name: None,
+        native_damage_type_ex: "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE".into(),
+        native_damage_source_category: category
+            .map(|value| format!("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_{value}")),
+        damage_kind: ntesim_core::combat::DamageKind::Elemental,
+        element: None,
+        fixed_crit_rate: None,
+        unbal_value: None,
+        fixed_crit_rate_provenance: None,
+        unbal_value_provenance: None,
+        semantic_tags: BTreeSet::new(),
+        semantic_provenance: None,
+        source_evidence: None,
+        provenance: MetadataProvenance::Modeled,
+        packet_kind: Default::default(),
     };
     crate::gear::damage_bonus(
         &ctx,

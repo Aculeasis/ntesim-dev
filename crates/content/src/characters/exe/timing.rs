@@ -1,5 +1,5 @@
 //! Offsets in microseconds on the release montage profiles.
-use super::{BRANCH, BURST, MELEE, MODEL, PLUNGE, RIPOSTE, SKILL, SUPPORT_ABILITY};
+use super::{BRANCH, BURST, MELEE, PLUNGE, RIPOSTE, SKILL, SUPPORT_ABILITY};
 use crate::simulation::state::ActorRuntime;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,11 +96,7 @@ impl Kind {
     }
 }
 
-pub(crate) fn gate(
-    actor: &ActorRuntime,
-    next: &str,
-    now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+pub(crate) fn gate(actor: &ActorRuntime, next: &str, now: u64) -> Option<u64> {
     let active = actor.character.exe().ok()?.action?;
     let gates = active.kind.gates();
     let progress = match next {
@@ -117,18 +113,15 @@ pub(crate) fn gate(
     if now >= actor.locked_until_us && now >= deadline {
         return None;
     }
-    Some((deadline, MODEL))
+    Some(deadline)
 }
 
-pub(crate) fn held_gate(actor: &ActorRuntime) -> Option<(u64, crate::HypothesisId)> {
+pub(crate) fn held_gate(actor: &ActorRuntime) -> Option<u64> {
     let active = actor.character.exe().ok()?.action?;
     let Normal(stage) = active.kind else {
         return None;
     };
-    Some((
-        active.start.saturating_add(HOLD_WINDOWS[stage].0 + 1),
-        MODEL,
-    ))
+    Some(active.start.saturating_add(HOLD_WINDOWS[stage].0 + 1))
 }
 
 pub(super) fn cancel(

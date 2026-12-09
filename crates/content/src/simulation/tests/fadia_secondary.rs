@@ -232,9 +232,6 @@ fn fadia_riposte_preserves_form_permission_and_only_mental_followups_keep_high_q
 fn fadia_back_dodge_distinguishes_ordinary_and_critical_montages() {
     let mut req = request(1);
     super::blackbird_secondary::stamina(&mut req, 100);
-    let model = crate::HypothesisId::InputsDashDirectionsV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.dash_directions.insert(0, GameDashDirection::Back);
     req.actions = vec![super::blackbird_secondary::dash(0, false), normal(383060)];
     let r = super::edgar_full::run(&req);

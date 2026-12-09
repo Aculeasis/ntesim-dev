@@ -168,6 +168,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             0,
             6_000_000,
         )];
+        req.relative_duration_us = 1_398_983;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -315,6 +316,7 @@ fn skia_a2_crit_rate_buff_on_skill_cast() {
         0,
         6_000_000,
     )];
+    req.relative_duration_us = 1_398_983;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -347,6 +349,7 @@ fn skia_a2_crit_rate_buff_absent_below_effect2() {
         0,
         0,
     )];
+    req.relative_duration_us = 1_398_983;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -389,9 +392,9 @@ fn skia_a2_crit_rate_buff_expires_after_15s() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 7);
+    assert_eq!(report["hits_settled"], 21);
     let receipts = report["hit_receipts"].as_array().unwrap();
-    for hit in &receipts[0..6] {
+    for hit in &receipts[..20] {
         assert_eq!(hit["crit_rate"], json!("3/20"));
     }
     let last = receipts.last().unwrap();
@@ -400,12 +403,9 @@ fn skia_a2_crit_rate_buff_expires_after_15s() {
 }
 
 #[test]
-fn skia_a2_crit_rate_buff_recast_inside_window_refreshes_duration() {
-    // refresh_buff uses TimedBuffDeclaration::reset: recasting GA_Skia_Skill at
-    // t=10_000_000 (inside the 15s window) re-arms the 15_000_000 us duration,
-    // so a GA_Skia_Melee hit at t=16_000_000 still carries the +1/10 bonus.
-    // Without the refresh it would have expired at t=15_000_000 (see the expiry
-    // test above).
+fn skia_a2_crit_rate_buff_reapplies_at_native_skill_readiness() {
+    // The 15 s A2 window ends before the native Skill can be recast.
+    // Reapplication restores the bonus and starts a fresh window.
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 1]);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
@@ -416,7 +416,7 @@ fn skia_a2_crit_rate_buff_recast_inside_window_refreshes_duration() {
     req.actions = vec![
         make_action(0, 0, "GA_Skia_Skill", "GE_Player_Skia_Skill1_Damage", 0, 0),
         make_action(
-            10_000_000,
+            15_154_028,
             0,
             "GA_Skia_Skill",
             "GE_Player_Skia_Skill1_Damage",
@@ -424,7 +424,7 @@ fn skia_a2_crit_rate_buff_recast_inside_window_refreshes_duration() {
             0,
         ),
         make_action(
-            16_000_000,
+            16_500_000,
             0,
             "GA_Skia_Melee",
             "GE_Player_Skia_Melee1_Damage",
@@ -432,13 +432,20 @@ fn skia_a2_crit_rate_buff_recast_inside_window_refreshes_duration() {
             0,
         ),
     ];
+    let mut early = req.clone();
+    early.actions[1].set_timestamp_us(15_154_027);
+    let rejected = run_game_scenario(&early, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        rejected["rejected_action"]["reason"]["until_us"],
+        15_154_028
+    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 13);
+    assert_eq!(report["hits_settled"], 27);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let last = receipts.last().unwrap();
     assert_eq!(last["damage_effect_id"], "GE_Player_Skia_Melee1_Damage");
@@ -446,7 +453,7 @@ fn skia_a2_crit_rate_buff_recast_inside_window_refreshes_duration() {
 }
 
 #[test]
-fn skia_off_field_delivery_and_target_boundary_checks() {
+fn skia_switch_leaves_sneak_and_dead_target_takes_no_damage() {
     let mut req = request();
     let mut ally = req.actors[0].clone();
     ally.character_id = "character:1019".into();
@@ -462,7 +469,7 @@ fn skia_off_field_delivery_and_target_boundary_checks() {
             6_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 10,
+            timestamp_us: 1_335_873,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -486,51 +493,12 @@ fn skia_off_field_delivery_and_target_boundary_checks() {
 }
 
 #[test]
-fn skia_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::SKIA_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::SKIA_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Skia_Skill",
-        "GE_Player_Skia_Skill1_Damage",
-        0,
-        6_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 6);
-}
-
-#[test]
 fn skia_two_skill_one_burst_rotation_hit_count_and_energy() {
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 8]);
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
+    req.relative_duration_us = 28_000_000;
     req.actions = vec![
         make_action(
             0,
@@ -541,7 +509,7 @@ fn skia_two_skill_one_burst_rotation_hit_count_and_energy() {
             6_000_000,
         ),
         make_action(
-            6_000_000,
+            15_154_028,
             0,
             "GA_Skia_Skill",
             "GE_Player_Skia_Skill1_Damage",
@@ -549,7 +517,7 @@ fn skia_two_skill_one_burst_rotation_hit_count_and_energy() {
             6_000_000,
         ),
         make_action(
-            12_000_000,
+            16_500_000,
             0,
             "GA_Skia_UltraSkill",
             "GE_Player_Skia_UltraSkill1_Damage",
@@ -563,7 +531,7 @@ fn skia_two_skill_one_burst_rotation_hit_count_and_energy() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 16);
+    assert_eq!(report["hits_settled"], 30);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
 }
 
@@ -762,6 +730,7 @@ fn skia_normal_chain_reset_and_noop_boundaries() {
         let timestamp = match boundary {
             0 => 2_000_001,
             1 => 2_000_000,
+            2 => 1_350_000,
             _ => 3000,
         };
         match boundary {
@@ -774,7 +743,10 @@ fn skia_normal_chain_reset_and_noop_boundaries() {
                 0,
             )),
             3 => {
-                req.actors.push(req.actors[0].clone());
+                let mut ally = req.actors[0].clone();
+                ally.slot = 1;
+                ally.character_id = "character:1019".into();
+                req.actors.push(ally);
                 req.actions.push(GameActionCommand::SwitchActor {
                     timestamp_us: 1000,
                     target_actor_index: 1,
@@ -820,28 +792,10 @@ fn skia_normal_chain_reset_and_noop_boundaries() {
 }
 
 #[test]
-fn skia_normal_chain_strict_hypothesis_and_off_field_three_hit_delivery() {
+fn skia_normal_chain_and_off_field_three_hit_delivery() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::SKIA_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::SKIA_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors.push(req.actors[0].clone());
     req.actions = (0..2)
         .map(|index| {
@@ -881,18 +835,6 @@ fn skia_normal_chain_strict_hypothesis_and_off_field_three_hit_delivery() {
 #[test]
 fn skia_gnaw_retains_lock_and_uses_native_packet_resources() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
-        crate::characters::skia::entry_state::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -954,24 +896,6 @@ fn skia_gnaw_retains_lock_and_uses_native_packet_resources() {
 #[test]
 fn skia_melee_exits_gnaw_before_the_first_contact() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
-        crate::characters::skia::entry_state::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     // Skill recovery finishes at 1_335_873. Cast Melee at 1_350_000 (after recovery, during sneak, before hound at 1_398_984).
     req.actions = vec![
         make_action(
@@ -1053,18 +977,6 @@ fn skia_suppression_reapplies_existing_remora_once_per_skill_lock() {
 #[test]
 fn skia_gnaw_ratio_uses_a6_and_post_burst_damage_uses_apprehension() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
-        crate::characters::skia::entry_state::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -1122,18 +1034,6 @@ fn skia_gnaw_ratio_uses_a6_and_post_burst_damage_uses_apprehension() {
 #[test]
 fn skia_state_38_expires_after_5s_without_teammate_switch() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
-        crate::characters::skia::entry_state::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -1155,24 +1055,6 @@ fn skia_state_38_expires_after_5s_without_teammate_switch() {
 #[test]
 fn skia_two_continuing_cycles_fixture() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::skia::entry_state::HYPOTHESIS_ID.into(),
-        crate::characters::skia::entry_state::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::skia::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::skia::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
 

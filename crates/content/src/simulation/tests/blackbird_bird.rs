@@ -7,15 +7,9 @@ pub(super) fn request(times: &[u64]) -> GameScenarioRequest {
     req.relative_duration_us = 20_000_000;
     req.actors[0].initial_energy = 0;
     req.actors[0].initial_cycle = 0;
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdCoordinatedBirdV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
+    req.actors[0].cycle_gain_efficiency = Ratio::zero();
     let mut ally = req.actors[0].clone();
-    ally.character_id = "character:1004".into();
+    ally.character_id = "character:1023".into();
     ally.slot = 1;
     req.actors.push(ally);
     for target_index in 1..3 {
@@ -27,26 +21,17 @@ pub(super) fn request(times: &[u64]) -> GameScenarioRequest {
         target.hp_current = 100_000_000;
         target.hp_max = 100_000_000;
     }
-    let mut skill = req.actions[0].clone();
-    if let GameActionCommand::InvokeAbility {
-        ability_id,
-        damage_effect_id,
-        hit_delay_us,
-        ..
-    } = &mut skill
-    {
-        *ability_id = "GA_BlackBird_Skill".into();
-        *damage_effect_id = "GE_Player_BlackBird_Skill_Damage".into();
-        *hit_delay_us = 0;
-    }
-    req.actions = vec![skill, super::reactions::switch(500_000, 1)];
+    req.actions = vec![
+        super::blackbird_actions::skill(0),
+        super::reactions::switch(1_500_000, 1),
+    ];
     for &time in times {
         req.actions.push(GameActionCommand::InvokeAbility {
             timestamp_us: time,
             actor_index: 1,
-            ability_id: "GA_Lacrimosa_Melee".into(),
+            ability_id: "GA_Cang_Melee".into(),
             array_index: 0,
-            damage_effect_id: "GE_Player_Lacrimosa_Melee1_Damage".into(),
+            damage_effect_id: "GE_Player_Cang_Melee1_Damage".into(),
             atk_rate: Ratio::one(),
             scaling_stat: crate::simulation::NativeScalingStat::Atk,
             energy_cost: 0,
@@ -73,8 +58,9 @@ fn run(req: &GameScenarioRequest) -> Value {
 #[test]
 fn blackbird_bird_has_one_shared_five_count_inclusive_icd_full_aoe_and_real_causes() {
     let req = request(&[
-        1_100_000, 2_000_000, 3_000_000, 5_000_000, 7_000_000, 9_000_000, 11_000_000,
+        2_000_000, 4_200_000, 6_400_000, 8_600_000, 10_800_000, 13_000_000,
     ]);
+    let expected = [2_184_377, 4_399_754, 6_566_255, 8_733_698, 11_164_066];
     let report = run(&req);
     assert_eq!(
         report["execution_completed"], true,
@@ -83,11 +69,7 @@ fn blackbird_bird_has_one_shared_five_count_inclusive_icd_full_aoe_and_real_caus
     );
     let hits = birds(&report);
     assert_eq!(hits.len(), 15);
-    for (index, (group, time)) in hits
-        .chunks(3)
-        .zip([600_000, 3_000_000, 5_000_000, 7_000_000, 9_000_000])
-        .enumerate()
-    {
+    for (index, (group, time)) in hits.chunks(3).zip(expected).enumerate() {
         for (target, hit) in group.iter().enumerate() {
             assert_eq!(hit["time_us"], time);
             assert_eq!(hit["target_index"], target);
@@ -107,58 +89,50 @@ fn blackbird_bird_has_one_shared_five_count_inclusive_icd_full_aoe_and_real_caus
         assert_eq!(parent["time_us"], event["time_us"]);
         assert_ne!(parent["applied_hp_loss"], 0);
     }
-    // The bird contributes exactly five grants of2 to its source. Peer grants
-    // from Lacrimosa are independent and remain present in both executions.
-    let mut without = req.clone();
-    without
-        .model_assumptions
-        .remove(crate::HypothesisId::BlackbirdCoordinatedBirdV1.as_str());
-    let baseline = run(&without);
-    assert_eq!(
-        report["final_actor_states"][0]["granted_energy"]
-            .as_u64()
-            .unwrap()
-            - baseline["final_actor_states"][0]["granted_energy"]
-                .as_u64()
-                .unwrap(),
-        10
-    );
-    assert_eq!(
-        report["final_actor_states"][0]["charge_remainder"],
-        baseline["final_actor_states"][0]["charge_remainder"]
-    );
-    assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 17);
-    assert_eq!(
-        report["final_actor_states"][0]["cycle"]["carry"],
-        json!("1/10")
-    );
+    // Five native bird packets grant 2 Charge each, independently of AoE fanout.
+    let bird_grants = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| {
+            event["energy_fanout"]["source"] == "blackbird_hit"
+                && event["energy_fanout"]["base"] == "2/1"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(bird_grants.len(), 5);
+    for (grant, time) in bird_grants.into_iter().zip(expected) {
+        assert_eq!(grant["time_us"], time);
+        assert_eq!(grant["energy_fanout"]["source_actor_index"], 0);
+    }
+    // Cang's second Normal has a 199754us lead-in. Probe one us before readiness and at readiness.
+    for (second, count) in [(3_984_622, 3), (3_984_623, 6)] {
+        let report = super::edgar_full::run(&request(&[2_000_000, second]));
+        assert_eq!(birds(&report).len(), count);
+    }
 }
 
 #[test]
 fn blackbird_bird_mark_expiry_and_zero_hp_filter_prevent_invented_requests() {
-    let mut req = request(&[15_000_000]);
-    assert!(
-        birds(&run(&req))
-            .iter()
-            .all(|hit| hit["time_us"] == 600_000)
-    );
-    req = request(&[1_100_000]);
-    for target in &mut req.targets {
+    // The fourth Skill packet at 990873 refreshes the 15 s mark.
+    for (at, count) in [(15_806_495, 3), (15_806_496, 0)] {
+        let req = request(&[at]);
+        let report = super::edgar_full::run(&req);
+        assert_eq!(birds(&report).len(), count);
+    }
+    let mut immune = request(&[2_000_000]);
+    for target in &mut immune.targets {
         target.resistance = Ratio::one();
     }
-    assert!(birds(&run(&req)).is_empty());
-    req = request(&[]);
-    // Retreating Blackbird's Skill and the shared Nova tick cannot grant requests.
-    let report = run(&req);
-    assert_eq!(birds(&report).len(), 3);
-    assert!(birds(&report).iter().all(|hit| hit["time_us"] == 600_000));
+    let resisted = super::edgar_full::run(&immune);
+    assert!(birds(&resisted).is_empty());
+    assert!(birds(&super::edgar_full::run(&request(&[]))).is_empty());
 }
 
 #[test]
 fn blackbird_a6_bird_malice_is_once_per_packet_and_stays_separate_from_charge() {
-    let mut req = request(&[1_100_000, 3_000_000]);
+    let mut req = request(&[2_000_000, 4_000_000]);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    let report = run(&req);
+    let report = super::edgar_full::run(&req);
     assert_eq!(birds(&report).len(), 6);
     let pool = &report["final_actor_states"][0]["fractional_resources"]["blackbird.malice"];
     assert_eq!(pool["granted"], json!("68/1"));
@@ -170,7 +144,7 @@ fn blackbird_a6_bird_malice_is_once_per_packet_and_stays_separate_from_charge() 
 #[test]
 fn blackbird_bird_recast_rearms_once_and_retains_new_cast_causality() {
     let mut req = request(&[
-        1_100_000, 3_000_000, 5_000_000, 7_000_000, 9_000_000, 11_000_000,
+        2_000_000, 4_200_000, 6_400_000, 8_600_000, 10_800_000, 13_000_000,
     ]);
     req.relative_duration_us = 30_000_000;
     req.actions.push(super::reactions::switch(16_000_000, 0));
@@ -180,10 +154,10 @@ fn blackbird_bird_recast_rearms_once_and_retains_new_cast_causality() {
     }
     let cast = req.actions.len();
     req.actions.push(skill);
-    req.actions.push(super::reactions::switch(16_500_000, 1));
+    req.actions.push(super::reactions::switch(17_500_000, 1));
     let mut ally = req.actions[2].clone();
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut ally {
-        *timestamp_us = 17_100_000;
+        *timestamp_us = 18_000_000;
     }
     req.actions.push(ally);
     let report = run(&req);
@@ -192,7 +166,22 @@ fn blackbird_bird_recast_rearms_once_and_retains_new_cast_causality() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(birds(&report).len(), 18);
+    assert_eq!(
+        birds(&report).len(),
+        18,
+        "last cast and allied contact: {:?}",
+        report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| { hit["time_us"].as_u64().unwrap() >= 16_000_000 })
+            .map(|hit| (
+                &hit["time_us"],
+                &hit["damage_effect_id"],
+                &hit["actor_index"]
+            ))
+            .collect::<Vec<_>>()
+    );
     assert_eq!(
         report["autonomous_events"][5]["trigger"]["cast_command_index"],
         cast
@@ -200,38 +189,43 @@ fn blackbird_bird_recast_rearms_once_and_retains_new_cast_causality() {
 }
 
 #[test]
-fn blackbird_bird_ignores_an_ally_packet_delivered_after_that_ally_leaves() {
-    let mut req = request(&[1_100_000]);
-    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut req.actions[2] {
-        *hit_delay_us = 2_000_000;
-    }
-    req.actions.push(super::reactions::switch(2_000_000, 0));
-    let report = run(&req);
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|h| h["actor_index"] == 1 && h["time_us"] == 3_100_000)
-    );
-    assert_eq!(birds(&report).len(), 3);
-    assert!(birds(&report).iter().all(|hit| hit["time_us"] == 600_000));
+fn blackbird_bird_ignores_native_burst_ticks_after_their_owner_leaves() {
+    let mut req = request(&[]);
+    req.actors[1].initial_energy = 120;
+    req.actors[1].energy_capacity = 120;
+    req.actions.push(super::baicang_actions::make_action(
+        2_000_000,
+        1,
+        "GA_Cang_UltraSkill",
+        "GE_Player_Cang_UltraSkill2_Damage",
+        120,
+        20_000_000,
+    ));
+    let on_field = super::edgar_full::run(&req);
+    assert!(birds(&on_field).len() > 3);
+
+    req.actions.push(super::reactions::switch(5_000_000, 0));
+    let off_field = super::edgar_full::run(&req);
+    let ticks = off_field["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| {
+            hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage"
+                && hit["time_us"].as_u64().unwrap() > 5_000_000
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(ticks.len(), 18); // Six packets across three dummies.
+    assert!(ticks.iter().all(|hit| hit["actor_index"] == 1));
+    assert_eq!(birds(&off_field).len(), 3); // Only the direct Burst impact.
 }
 
 #[test]
 fn blackbird_bird_stops_new_requests_when_the_source_dies() {
-    let mut req = request(&[1_100_000, 3_000_000]);
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
+    let mut req = request(&[2_000_000, 4_000_000]);
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
-            timestamp_us: 2_000_000,
+            timestamp_us: 3_000_000,
             actor_index: 0,
             delivered_damage: u64::MAX / 2,
         });
@@ -248,10 +242,13 @@ fn blackbird_bird_stops_new_requests_when_the_source_dies() {
 #[test]
 fn blackbird_bird_uses_skill_investment_without_the_ordinary_a2_main_multiplier() {
     for (level, expected) in [(1, 1000), (8, 1714), (9, 1851)] {
-        let mut req = request(&[1_000_000]);
+        let mut req = request(&[2_000_000]);
         req.actors[0].talent_levels = Some([1, level, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
-        for hit in birds(&run(&req)) {
+        let report = super::edgar_full::run(&req);
+        let hits = birds(&report);
+        assert_eq!(hits.len(), 3);
+        for hit in hits {
             assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", expected, 1)));
         }
     }
@@ -259,20 +256,7 @@ fn blackbird_bird_uses_skill_investment_without_the_ordinary_a2_main_multiplier(
 
 #[test]
 fn blackbird_bird_accepts_only_one_request_from_an_ally_aoe_packet() {
-    let mut req = request(&[1_000_000]);
-    let id = crate::HypothesisId::BaicangPowerWordsV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
-    req.actors[1].character_id = "character:1023".into();
-    if let GameActionCommand::InvokeAbility {
-        ability_id,
-        damage_effect_id,
-        ..
-    } = &mut req.actions[2]
-    {
-        *ability_id = "GA_Cang_Melee".into();
-        *damage_effect_id = "GE_Player_Cang_Melee1_Damage".into();
-    }
+    let req = request(&[2_000_000]);
     let report = run(&req);
     assert_eq!(
         report["execution_completed"], true,
@@ -298,7 +282,7 @@ fn blackbird_bird_accepts_only_one_request_from_an_ally_aoe_packet() {
 
 #[test]
 fn blackbird_coordinated_origin_requires_both_actual_parents_and_positive_settlement() {
-    let req = request(&[1_000_000]);
+    let req = request(&[2_000_000]);
     let report = run(&req);
     let event: crate::simulation::GameAutonomousEventReceipt =
         serde_json::from_value(report["autonomous_events"][0].clone()).unwrap();

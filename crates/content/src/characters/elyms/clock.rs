@@ -12,8 +12,6 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod cancel;
 pub(crate) mod profile;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ElymsOrdinaryClockV1;
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
     pub(super) tracker: HitlagTracker,
@@ -62,19 +60,11 @@ impl Kind {
     }
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(crate) fn initialize(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if accepted(request) {
+    {
         actor.character.elyms_mut()?.clock = Some(Clock::default());
     }
     Ok(())
@@ -193,9 +183,6 @@ fn project(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let mut offsets = Vec::new();
     let (landing, recovery) = match kind {
         Kind::Normal(stage) if stage < 5 => {
@@ -258,7 +245,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), Strin
         Kind::Dodge { .. } => return Err("Elyms dodge uses secondary input clock".into()),
         _ => return Err("Elyms normal clock stage out of range".into()),
     };
-    ctx.record_hypothesis(MODEL)?;
     let groups = packet_anchors(ctx, &offsets)?;
     let mut clock = ctx
         .actor
@@ -341,7 +327,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let Some((delay, duration, rate)) = profile::pause(ctx.damage_effect_id) else {
         return Ok(());
     };
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 {
+    if ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let Some(id) = ctx.packet_group_id else {

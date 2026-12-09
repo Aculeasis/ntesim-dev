@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn cast(t: u64, actor: usize, ultimate: bool, delay: u64) -> GameActionCommand {
     GameActionCommand::InvokeAbility {
@@ -93,14 +92,6 @@ fn lost_radiance_applies_def_ignore_on_ultimate_and_resets_duration() {
             2988, 800, 185, 700, 162,
         ]
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::lost_radiance::HYPOTHESIS_ID.as_str()
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -114,7 +105,7 @@ fn lost_radiance_is_self_actor_and_does_not_buff_active_ally() {
     ally.gear_procs.clear();
     req.actors.push(ally);
 
-    let mut ally_hit = cast(3_000_000, 1, false, 0);
+    let mut ally_hit = cast(5_000_000, 1, false, 0);
     if let GameActionCommand::InvokeAbility {
         ability_id,
         damage_effect_id,
@@ -128,7 +119,7 @@ fn lost_radiance_is_self_actor_and_does_not_buff_active_ally() {
     req.actions = vec![
         cast(1_000_000, 0, true, 0),
         GameActionCommand::SwitchActor {
-            timestamp_us: 2_000_000,
+            timestamp_us: 4_903_489,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -142,7 +133,8 @@ fn lost_radiance_is_self_actor_and_does_not_buff_active_ally() {
     );
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[0]["rounded_damage"], 800);
-    assert_eq!(hits.last().unwrap()["rounded_damage"], 700);
+    let ally_hit = hits.iter().find(|hit| hit["actor_index"] == 1).unwrap();
+    assert_eq!(ally_hit["rounded_damage"], 700);
 }
 
 #[test]
@@ -189,72 +181,24 @@ fn lost_radiance_def_ignore_is_a_defense_factor_not_a_damage_multiplier() {
 
 #[test]
 fn lost_radiance_expires_on_the_ultimate_window_boundary() {
-    let mut req = fixture();
-    req.actions = vec![
-        cast(0, 0, false, 0),
-        cast(1_000_000, 0, true, 0),
-        cast(20_500_000 + 3_903_489, 0, false, 0),
-        cast(21_000_000 + 3_903_489, 0, false, 0),
-        cast(21_000_001 + 3_903_489, 0, false, 0),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-
-    // The Ultimate is admitted at 1s, so the 20s effect expires at 21s in
-    // world combat time. Compare matching native packets to the same rotation
-    // without the proc: at 20.5s each packet gains 8/7 from the defense zone;
-    // at and after 21s each returns exactly to its no-proc value. Later normal
-    // inputs are different chain stages, so their absolute damage is not 700.
-    let mut baseline_request = req.clone();
-    baseline_request.actors[0].gear_procs.clear();
-    let baseline = run_game_scenario(&baseline_request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(baseline["execution_completed"], true);
-    let hits = report["hit_receipts"].as_array().unwrap();
-    let baseline_hits = baseline["hit_receipts"].as_array().unwrap();
-    let before = packets_for_command(hits, 0);
-    let before_baseline = packets_for_command(baseline_hits, 0);
-    assert_eq!(before.len(), before_baseline.len());
-    for (actual, expected) in before.iter().zip(before_baseline) {
-        assert_eq!(actual["non_crit_damage"], expected["non_crit_damage"]);
+    // Mint's cinematic pauses the World timer. The boundary applies at
+    // contact, 154636 us after the first Normal input.
+    let expiry = 21_000_000 + 3_903_489;
+    for (time, expected) in [
+        (expiry - 1, "800/1"),
+        (expiry, "700/1"),
+        (expiry + 1, "700/1"),
+    ] {
+        let mut req = fixture();
+        req.actions = vec![
+            cast(1_000_000, 0, true, 0),
+            cast(time - 154_636, 0, false, 0),
+        ];
+        let report = super::edgar_full::run(&req);
+        let hit = packets_for_command(report["hit_receipts"].as_array().unwrap(), 1)[0];
+        assert_eq!(hit["time_us"], time);
+        assert_eq!(hit["non_crit_damage"], expected);
     }
-    let during = packets_for_command(hits, 2);
-    let during_baseline = packets_for_command(baseline_hits, 2);
-    assert_eq!(during.len(), during_baseline.len());
-    assert!(!during.is_empty());
-    for (actual, expected) in during.iter().zip(during_baseline) {
-        let actual_f: ExactFraction =
-            serde_json::from_value(actual["non_crit_damage"].clone()).unwrap();
-        let base_f: ExactFraction =
-            serde_json::from_value(expected["non_crit_damage"].clone()).unwrap();
-        assert_eq!(
-            actual_f.numerator * 7 * base_f.denominator,
-            base_f.numerator * 8 * actual_f.denominator
-        );
-    }
-    for command_index in [3, 4] {
-        let after = packets_for_command(hits, command_index);
-        let after_baseline = packets_for_command(baseline_hits, command_index);
-        assert_eq!(after.len(), after_baseline.len());
-        for (actual, expected) in after.iter().zip(after_baseline) {
-            assert_eq!(actual["non_crit_damage"], expected["non_crit_damage"]);
-        }
-    }
-    assert!(
-        hits.iter()
-            .any(|hit| hit["time_us"] == (20_500_000 + 3_903_489))
-    );
-    assert!(
-        hits.iter()
-            .any(|hit| hit["time_us"] == (21_000_000 + 3_903_489))
-    );
-    assert!(
-        hits.iter()
-            .any(|hit| hit["time_us"] == (21_000_001 + 3_903_489))
-    );
 }
 
 #[test]

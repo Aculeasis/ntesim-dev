@@ -10,8 +10,6 @@ const SUPPORT: SupportEntry = SupportEntry {
     damage_effect_id: SUPPORT_PACKET,
     hit_delay_us: 739424,
     recovery_us: 1366703,
-    dispatch_model: super::MODEL,
-    packet_model: Some(super::MODEL),
     extra_damage_effects: &[],
 };
 const SUPPORT_HITS: &[Hit] = &[(SUPPORT_PACKET, 739424)];
@@ -19,15 +17,11 @@ const RIPOSTE_HITS: &[Hit] = &[(super::super::riposte::PACKET, 227216)];
 const PLUNGE_HITS: &[Hit] = &[(super::super::plunge::PACKET, 64514)];
 pub(super) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     for &command in &req.approach_inputs {
-        if !super::accepted(req)
-            || !matches!(req.actions.get(command),Some(GameActionCommand::InvokeAbility { actor_index, ability_id, damage_effect_id, .. }) if req.actors.get(*actor_index).is_some_and(|a|a.character_id == "character:1019") && ability_id == "GA_Mint019_Melee" && damage_effect_id == "GE_Player_Mint_Melee1_Damage_New")
+        if !matches!(req.actions.get(command),Some(GameActionCommand::InvokeAbility { actor_index, ability_id, damage_effect_id, .. }) if req.actors.get(*actor_index).is_some_and(|a|a.character_id == "character:1019") && ability_id == "GA_Mint019_Melee" && damage_effect_id == "GE_Player_Mint_Melee1_Damage_New")
             || req.plunge_inputs.contains_key(&command)
         {
-            return Err("approach_inputs requires a canonical Mint Normal without plunge under ordinary_clock_v1".into());
+            return Err("approach_inputs requires a canonical Mint Normal without plunge".into());
         }
-    }
-    if !super::accepted(req) {
-        return Ok(());
     }
     for action in &req.actions {
         if let GameActionCommand::PlayerInput {
@@ -46,9 +40,6 @@ pub(crate) fn admission(
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
 ) -> Option<crate::simulation::rejection::AdmissionFailure> {
-    if !super::accepted(req) {
-        return None;
-    }
     let crate::characters::RuntimeState::Mint(state) = &actor.character else {
         return None;
     };
@@ -76,11 +67,10 @@ pub(super) const APPROACH_HITS: &[Hit] = &[
     ("GE_Player_Mint_Melee2_Damage_New", 360205),
 ];
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
-    if !super::accepted(ctx.request)
-        || ctx.metadata.action.ability_id != "GA_Mint019_Melee"
+    if ctx.metadata.action.ability_id != "GA_Mint019_Melee"
         || ctx.metadata.packet.damage_effect_id != super::super::plunge::PACKET
     {
-        return Err("Mint plunge requires ordinary_clock_v1 and its native landing packet".into());
+        return Err("Mint plunge requires its native landing packet".into());
     }
     ctx.timestamp_us
         .checked_add(ctx.input.landing_delay_us)
@@ -91,9 +81,9 @@ pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String
 pub(crate) fn validate_input(
     req: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if input == PlayerInput::Arc || !super::accepted(req) {
-        return Ok(None);
+) -> Result<bool, String> {
+    if input == PlayerInput::Arc {
+        return Ok(false);
     }
     if !matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
         return Err("Mint native controls support Dodge and Jump".into());
@@ -101,18 +91,15 @@ pub(crate) fn validate_input(
     if input == PlayerInput::Dash && req.combat_stamina.is_none() {
         return Err("Mint Dodge requires explicit combat stamina".into());
     }
-    Ok(Some(super::MODEL))
+    Ok(true)
 }
 pub(crate) fn select_support(
-    req: &GameScenarioRequest,
+    _req: &GameScenarioRequest,
     state: &GameSimulatorState,
     new: usize,
     qualified_support: bool,
 ) -> Result<Option<&'static SupportEntry>, String> {
-    if !super::accepted(req)
-        || state.actors[new].locked_until_us > state.current_time_us
-        || !qualified_support
-    {
+    if state.actors[new].locked_until_us > state.current_time_us || !qualified_support {
         return Ok(None);
     }
     Ok(Some(&SUPPORT))
@@ -136,7 +123,6 @@ pub(super) fn selection(
                     "Mint plunge requires a new admitted Jump and subsequent landing".into(),
                 );
             }
-            ctx.record_hypothesis(super::super::plunge::HYPOTHESIS_ID)?;
             ctx.scale_primary_coefficient(
                 effect,
                 ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(input.height_bonus)?)?,
@@ -147,7 +133,6 @@ pub(super) fn selection(
             if super::super::riposte::replacement(ctx.actor).is_none() {
                 return Err("Mint Riposte requires a paid successful Critical Dodge".into());
             }
-            ctx.record_hypothesis(super::super::riposte::HYPOTHESIS_ID)?;
             Some((Kind::Riposte, RIPOSTE_HITS, 0))
         }
         SUPPORT_PACKET => {

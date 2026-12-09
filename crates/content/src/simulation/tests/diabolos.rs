@@ -1,7 +1,6 @@
 use super::*;
 use crate::formula::Ratio;
 use crate::simulation::GameActionCommand;
-use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use serde_json::json;
 
@@ -23,11 +22,11 @@ fn chaos_fixture() -> GameScenarioRequest {
 fn run(req: &GameScenarioRequest) -> Value {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(req, &limits).unwrap();
-    let (mut execution, assumptions) = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
     execution
         .process_events(req, &limits, &packets, &[], &[])
         .unwrap();
-    serde_json::to_value(execution.into_report(req, req.seed, assumptions).unwrap()).unwrap()
+    serde_json::to_value(execution.into_report(req, req.seed).unwrap()).unwrap()
 }
 
 fn participation_fixture(
@@ -57,7 +56,7 @@ fn participation_fixture(
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: refresh_at.unwrap_or(1_400_000),
+            timestamp_us: refresh_at.unwrap_or(1_500_000),
             target_actor_index: 0,
             cooldown_us: 0,
         },
@@ -259,7 +258,7 @@ fn diabolos_grants_both_participants_but_not_a_third_equipped_actor_or_blossom()
         assert_eq!(window["stacks"], 1);
         assert_eq!(window["duration"]["expires_at_us"], 20_000_000);
     }
-    let mut blossom = participation_fixture("character:1019", &[2_000_000], None);
+    let mut blossom = participation_fixture("character:1019", &[2_350_000], Some(1_750_000));
     blossom.actors[0].character_id = "character:1046".into();
     let report = run(&blossom);
     assert_eq!(
@@ -293,7 +292,6 @@ fn diabolos_participation_failure_publishes_no_partial_buff_or_receipt() {
     // The private dispatcher also prepares both recipients transactionally.
     let mut state = GameSimulatorState::new(&req);
     state.advance_unpaused_test_clock(1);
-    let before = state.execution_model_assumptions.clone();
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
     let mut trace = Vec::new();
@@ -310,7 +308,6 @@ fn diabolos_participation_failure_publishes_no_partial_buff_or_receipt() {
     );
     assert!(result.is_err());
     assert!(state.buffs.instances().is_empty());
-    assert_eq!(state.execution_model_assumptions, before);
     assert!(trace.is_empty());
     assert!(queue.is_empty());
 }
@@ -354,10 +351,6 @@ fn diabolos_four_piece_ignores_chaos_resistance_only_for_chaos_packets() {
             .collect::<Vec<_>>(),
         [460, 460, 460, 460, 460, 460].map(|n| json!(format!("{}/{}", n, 1)))
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::diabolos::HYPOTHESIS_ID.as_str()
-    ));
     // A non-Chaos packet from the same wearer keeps the untouched resistance.
     let mut req = chaos_fixture();
     req.action_metadata.get_mut(&3).unwrap().damage_type_ex =
@@ -372,7 +365,7 @@ fn diabolos_ignore_joins_target_resistance_statuses_additively_until_expiry() {
     let req = chaos_fixture();
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(&req, &limits).unwrap();
-    let (mut execution, assumptions) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
     crate::simulation::state::apply_target_status(
         &mut execution.state.buffs,
         crate::simulation::state::TargetStatusDeclaration {
@@ -392,8 +385,7 @@ fn diabolos_ignore_joins_target_resistance_statuses_additively_until_expiry() {
     execution
         .process_events(&req, &limits, &packets, &[], &[])
         .unwrap();
-    let report =
-        serde_json::to_value(execution.into_report(&req, req.seed, assumptions).unwrap()).unwrap();
+    let report = serde_json::to_value(execution.into_report(&req, req.seed).unwrap()).unwrap();
     // Shared reduction zone: 0.20 - 0.12 (wearer ignore) - 0.05 (status) = 0.03,
     // so 500 * 97/100 = 485 until the status expires at t=30, then 460 again.
     assert_eq!(

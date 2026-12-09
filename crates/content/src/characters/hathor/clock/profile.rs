@@ -8,14 +8,10 @@ pub(super) fn select(
     wraps_chain: bool,
     cyclone: Option<u8>,
 ) -> Result<Plan, String> {
-    if super::super::air::accepted(ctx.request)
-        && let Some(plan) = super::super::air::select(ctx)?
-    {
+    if let Some(plan) = super::super::air::select(ctx)? {
         return Ok(plan);
     }
-    if super::super::secondary::accepted(ctx.request)
-        && let Some(plan) = super::super::secondary::select(ctx)?
-    {
+    if let Some(plan) = super::super::secondary::select(ctx)? {
         return Ok(plan);
     }
     if let Some(n) = cyclone {

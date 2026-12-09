@@ -1,6 +1,5 @@
 use super::hathor_actions::{make_action, request};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -51,18 +50,6 @@ fn hathor_branch_and_airattack_are_bounded_direct_packets() {
                 hit["non_crit_damage"], expected,
                 "{damage_effect_id} Lv{level}"
             );
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::characters::hathor::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
-            ));
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
-            ));
-            assert!(!has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID.as_str()
-            ));
             let expected_energy = if damage_effect_id.ends_with("Branch_Damage") {
                 12
             } else {
@@ -77,11 +64,16 @@ fn hathor_branch_and_airattack_are_bounded_direct_packets() {
                     json!("3/10")
                 }
             );
+            let grant_kind = if damage_effect_id.ends_with("Branch_Damage") {
+                "hathor_direct_packet_energy_grant"
+            } else {
+                "hathor_airattack_energy"
+            };
             let grants: Vec<_> = report["trace"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|event| event["event_kind"] == "hathor_direct_packet_energy_grant")
+                .filter(|event| event["event_kind"] == grant_kind)
                 .collect();
             assert_eq!(grants.len(), 1);
             assert_eq!(grants[0]["energy_change"]["source"], "hathor_hit");
@@ -98,6 +90,7 @@ fn hathor_direct_packets_leave_the_normal_chain_unchanged() {
         "GE_Player_Hathor_AirAttack_Damage",
     ] {
         let mut req = request();
+        let next_normal = super::hathor_clock::CONNECTED[0];
         req.actions = vec![
             make_action(
                 0,
@@ -107,9 +100,9 @@ fn hathor_direct_packets_leave_the_normal_chain_unchanged() {
                 0,
                 0,
             ),
-            make_action(100_000, 0, "GA_Hathor_Melee", direct_packet, 0, 0),
+            make_action(next_normal, 0, "GA_Hathor_Melee", direct_packet, 0, 0),
             make_action(
-                200_000,
+                next_normal,
                 0,
                 "GA_Hathor_Melee",
                 "GE_Player_Hathor_Melee1_Damage",
@@ -140,7 +133,7 @@ fn hathor_direct_packets_leave_the_normal_chain_unchanged() {
 }
 
 #[test]
-fn hathor_direct_packet_inputs_require_their_strict_hypothesis() {
+fn hathor_direct_packet_inputs_settle_one_hit() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
@@ -152,24 +145,6 @@ fn hathor_direct_packet_inputs_require_their_strict_hypothesis() {
         0,
         0,
     )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hathor::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.into(),
-        crate::characters::hathor::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HATHOR_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -206,10 +181,6 @@ fn hathor_direct_packet_unbal_uses_only_the_explicit_shared_target_profile() {
             report["final_target_states"][0]["break_state"]["gauge"],
             expected_gauge
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::simulation::break_state::HYPOTHESIS_ID.as_str()
-        ));
     }
 }
 
@@ -226,7 +197,7 @@ fn hathor_direct_packet_boundary_rejects_other_packets_and_abilities() {
     )];
     let error = run_game_scenario(&unsupported_packet, &ExecutionLimits::default()).unwrap_err();
     assert!(
-        error.contains("requires the modeled first packet as its admitted input"),
+        error.contains("requires a canonical action packet"),
         "{error}"
     );
 

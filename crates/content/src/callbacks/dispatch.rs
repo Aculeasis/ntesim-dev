@@ -47,9 +47,6 @@ fn apply_iroi(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Result<(), 
             a5_atk_add,
             duration_us,
         ),
-        ContentEvent::IroiA2Assist { actor_index } => {
-            crate::characters::iroi::callback::apply_a2_assist(ctx, actor_index)
-        }
         ContentEvent::IroiA6ReviveGrant { actor_index } => {
             crate::characters::iroi::callback::apply_a6_revive(ctx, actor_index)
         }
@@ -180,8 +177,7 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         | ContentEvent::WhaleHeal { .. }
         | ContentEvent::IroiSkillHeal { .. }
         | ContentEvent::IroiBurstHeal { .. }
-        | ContentEvent::NakupedaProc { .. }
-        | ContentEvent::AdlerBlessingShield { .. }) => apply_vitals_callback(event, ctx),
+        | ContentEvent::NakupedaProc { .. }) => apply_vitals_callback(event, ctx),
         event @ (ContentEvent::EdgarHealTick { .. }
         | ContentEvent::BaicangDomainTick { .. }
         | ContentEvent::AdlerSkillTick(_)) => apply_periodic_callback(event, ctx),
@@ -224,7 +220,6 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
             duration_us,
         ),
         ContentEvent::IroiSkillBuffGrant { .. }
-        | ContentEvent::IroiA2Assist { .. }
         | ContentEvent::IroiA6ReviveGrant { .. }
         | ContentEvent::IroiDreamRelease { .. }
         | ContentEvent::IroiDreamTick { .. }

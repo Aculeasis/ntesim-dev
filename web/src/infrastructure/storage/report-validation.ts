@@ -290,7 +290,9 @@ export function validateReportBundle(
   if (
     report.schema_version !== 1 ||
     request.schema_version !== 1 ||
-    typeof report.engine_source_sha256 !== 'string'
+    typeof report.engine_source_sha256 !== 'string' ||
+    typeof report.combat_setup_sha256 !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(report.combat_setup_sha256)
   )
     throw invalid();
   validateObservations(request as unknown as ScenarioRequest, report as unknown as ScenarioReport);

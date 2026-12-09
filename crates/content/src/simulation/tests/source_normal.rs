@@ -244,7 +244,6 @@ fn source_next_normal_reads_owner_boundaries_and_modes_without_advancing_them() 
     }
     let mut fadia = RuntimeState::new("character:1039");
     let state = fadia.fadia_mut().unwrap();
-    state.full_kit = true;
     state.normal_stage = 1;
     state.lilith_until_us = Some(2_000_000);
     state.lilith_stage = 4;

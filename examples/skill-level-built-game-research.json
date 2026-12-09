@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "projection_policy": "known_static_additive_v1",
-  "hypothesis": "Use the partial known static additive build constants for every hit, with native character element plus general bonus; passive application and game eligibility remain unresolved.",
   "scenario": {
     "schema_version": 1,
     "content_id": "ntesim-current",
@@ -98,7 +97,6 @@
       }
     ],
     "stochastic_crit": {
-      "hypothesis": "Research hypothesis: independent crit rolls for each listed delivered effect; shared-roll and eligibility rules are not validated game evidence.",
       "actor_sequences": {
         "character:1019": 54
       },
@@ -162,7 +160,6 @@
     }
   ],
   "action_projection": {
-    "policy": "native_mint_skill_level_v1",
-    "hypothesis": "Initial purchased level 1; upgrade coordinate L buys level L+1; effective level selects damage-array coordinate level-1; Mint resonance_3 grants +1 at awakening 3. ATK-only single-hit partial execution and caller timing/cost policies remain explicit."
+    "policy": "native_mint_skill_level_v1"
   }
 }

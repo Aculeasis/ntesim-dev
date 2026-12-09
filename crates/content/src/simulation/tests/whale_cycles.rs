@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/whale-break-defeat-cycles.nte");
@@ -129,10 +128,6 @@ fn whale_native_broken_defeat_cycles_preserve_zones_and_exact_thirty_second_heal
         assert_eq!(req.actors[0].initial_hp, 1599);
         assert_eq!(report["final_actor_states"][0]["hp"], 11197); //1599+2*round(15998*.30).
         assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::weapons::whale::HYPOTHESIS_ID.as_str()
-        ));
         let replay: GameScenarioRequest =
             serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
         assert_eq!(

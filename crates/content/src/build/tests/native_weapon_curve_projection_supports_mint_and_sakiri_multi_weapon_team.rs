@@ -18,7 +18,6 @@ fn native_weapon_curve_projection_supports_mint_and_sakiri_multi_weapon_team() {
 
     request.gear_projection = Some(GearProjection {
         policy: GearProjectionPolicy::NativeWeaponCurveV1,
-        hypothesis: "Equipped native weapon parameters select exact refinement values: Mind Royale grants energy on Skill; Good Boy grants team ATK percentage on Ultimate.".into(),
     });
 
     let compiled = compile(&tables, &coverage, &request, &ExecutionLimits::default()).unwrap();
@@ -49,13 +48,6 @@ fn native_weapon_curve_projection_supports_mint_and_sakiri_multi_weapon_team() {
             "team_atk_bonus": "1/10",
             "duration_us": 20_000_000
         })
-    );
-
-    assert!(
-        compiled
-            .scenario
-            .model_assumptions
-            .contains_key("weapons.native_curve_v1")
     );
 
     let execution = run_game_scenario(&compiled.scenario, &ExecutionLimits::default()).unwrap();

@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_fons};
 pub(crate) mod projection;
@@ -6,7 +5,6 @@ use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, PacketMetadata};
 use crate::simulation::{ExactFraction, GearProcConfig};
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsContemplativeCatV1;
 pub(crate) const WEAPON_ID: &str = "weapon:fork_mamen";
 
 pub(crate) fn damage_bonus(

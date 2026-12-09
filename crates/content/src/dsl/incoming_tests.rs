@@ -24,11 +24,6 @@ fn incoming_source_keeps_exact_constants_stable_event_order_and_locations() {
             .collect::<Vec<_>>(),
         [4, 5, 3]
     );
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    assert_eq!(
-        compiled.request.model_assumptions[id.as_str()],
-        id.description()
-    );
 }
 
 #[test]

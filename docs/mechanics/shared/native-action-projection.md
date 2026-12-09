@@ -1,12 +1,12 @@
 # Native damage-coordinate projection into research execution
 
-This service extends [research build-to-run binding](native-build-projection.md) with the optional `action_projection` in `examples/native-built-game-research.json`. The policy is `native_atk_coordinate_v1`, with a required nonempty hypothesis. Omitting it preserves caller action coefficients. Enabling it additionally binds the consumed damage/action tables. Typed constants are bound through the engine identity, rather than retired source-file hashes. The same `run-game-built` command audits selected inputs and binds the combined request and engine identity.
+The optional `action_projection` in `examples/native-built-game-research.json` extends [research build-to-run binding](native-build-projection.md). The policy `native_atk_coordinate_v1` binds consumed damage and action tables. Omitting the projection preserves caller action coefficients. `run-game-built` binds the combined request and engine identity.
 
 For every ability invocation, the existing native damage-values compiler checks character configured-action membership, effect GAName ownership and the explicit zero-based array coordinate. The projection replaces the manual ATK rate with the exact selected `AtkRateBaseArray` receipt, without display-float conversion. Ability/effect IDs become canonical. Per-command receipts preserve the old rate, new rate and full source-bound damage report. Switch/wait commands retain their caller data. At least one invocation is required when the projection is enabled. Scenario action count is checked against the execution budget before compiling builds.
 
 The shared projector preserves native ATK/DEF scaling and the explicitly supported Fadia Burst HP packets. A single nonzero term keeps its scalar stat/rate representation. Multiple nonzero terms compile to exact `mixed` ATK/DEF/HP weights and a whole-base rate of one; `compiled_atk_rate` retains the ATK component. Other HP owners still diagnose. A selected literal zero remains executable with its selected stat; an empty array remains `declared_empty`/null in source receipts and cannot establish a zero coefficient. If another term is nonzero, explicit zeros do not mask it. A row with no selected supported scaling coordinate diagnoses. Fixed-crit overrides require the declared probability model; packet damage channels retain their native identity independently from the actor's element. Unknown IDs and invalid coordinates fail before execution. These capability limits do not assert game rules.
 
-Mixed weights survive preview profiling, action-list compilation, scenario export and native replay without reducing the packet to ATK or splitting it into extra hits. Source-overlay counterexamples at coordinates 0/7/12 independently produce bases 350/750/1050 with ATK1000 and DEF500. These tests validate selected coefficient consumption; they do not declare new baseline kit packets or native reachability.
+Mixed weights survive preview profiling, action-list compilation, scenario export and native replay. Source-overlay counterexamples at coordinates 0/7/12 produce bases 380/780/1080. The fixture has 1000 ATK and 500 base DEF, and Mint's 20% entry bonus brings live DEF to 600. The selected DEF weight is 0.3 at each coordinate.
 
 Native CLI integration tests reconcile two continuing mixed inputs across two
 dummy recipients: four target packets consume four continuing critical draws,
@@ -29,9 +29,7 @@ Action-list projection is transactional. A late packet, skill selection or stric
 This binds serialized coefficients, not gameplay reachability. Purchased skill level to array coordinate, passive/awakening modifications, dispatch/geometry/hit count, percentage/unit interpretation, costs/resource recipients and timings remain unresolved. Unconsumed source cost observations are omitted; caller energy costs remain explicit and are never inferred from absence. ChargeAdd, UnbalValue and FixedCritRate remain exact; executable application belongs to their owner policies. HeterochromeAdd is retained only for reached owner Cycle consumers and their explicit overlay checks; unbound values and StroyBlanceGERate stay cache-only. The all-hit element hypothesis and research crit/proc hypotheses remain separate explicit choices. This scalar projection does not establish gameplay completion; pending A/B/C/R/E work is scenario-specific.
 
 Native build and runtime talent projection use the same typed coordinate and
-resonance hypothesis descriptions. Applying runtime talent selection to an
-already compiled build must preserve those identities; a caller-provided
-conflicting description still rejects. Native ability identity stays separate
+resonance rules. Native ability identity stays separate
 from effective talent coordinate: Baicang's triggered Words retain the configured
 Burst slot, tags and evidence while their coefficient captures the effective
 Burst talent. Their binding records an owner child rather than a new cast.
@@ -74,7 +72,7 @@ documents the .2 s threshold and release clock. Source `attack[hold=0.2,moving=t
 lowers to this input. Native export and replay preserve the input map. Short
 holds retain ordinary tap or Riposte selection.
 
-The optional owner cancel-window model changes the native recovery gate for
+The owner's cancel window changes the native recovery gate for
 the requested input only. Baicang's Normal→Skill and `player_input`/`jump`
 windows require the Word clock. Jump is an explicit native cancellation input,
 with no supplied coefficient, implicit airborne profile or stamina refund.
@@ -87,8 +85,8 @@ pairs. They are explicit scenario assumptions, independent of damage amounts,
 stagger inference or player input. Baicang's separate forced-interruption model
 checks native producer emission before cancelling pending deliveries, retains
 committed costs and exposes typed `interrupt_receipts` with event and original
-command identities. Equal-time hits/procs settle first; ordinary action admission
-still precedes interruption. Unbound owners/models reject before execution.
+command identities. Equal-time hits and procs settle first, followed by ordinary
+action admission and then interruption. Unsupported owners reject before execution.
 The events and receipts survive native build/batch/replay and WASM transport;
 their public source syntax and final Worker presentation remain phase work.
 
@@ -120,12 +118,11 @@ in `characters/action_packet_bindings.rs` to coefficient selection as well as
 metadata. `damage_values::compile_owner_packet` still validates the configured
 initiating action, but checks the selected row against its declared native
 child GAName. It does not add that child as a configured proactive action or
-infer relationships from suffixes. Unbound mismatches keep the ordinary error;
-strict execution still requires the owner's exact accepted model provenance.
+infer relationships from suffixes. Unbound mismatches fail packet resolution.
 
 Owner-edge and HP-eligibility checks use source-resolved canonical action and
 packet identities. ASCII case aliases therefore preserve the same coefficient,
-causal parent, receipts and strict hypothesis requirements, including Nanally
+causal parent and receipts, including Nanally
 Support children and Fadia's supported HP Burst packets.
 
 Nanally's Underboss consumes this path with the actual initiating Normal,
@@ -149,4 +146,4 @@ Resonance bonuses use typed `resonance_levels`: 66 consumed skill identities pre
 
 `native_weapon_curve_v1` projects equipped native parameters from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`. Item-specific values, trigger/recipients and lifetime rules are owned by [Mind Royale](../weapons/mind-royale/passive.md) and [Good Boy's Grand Adventure](../weapons/good-boy/passive.md); this card owns the compilation interface and provenance, not another passive specification.
 
-`examples/universal-weapon-curve-built-game-research.json` exercises the multi-actor projection. `tools/verify_universal_weapon_curves.py` checks selected refinements, invalid requests, replay and complete compiled-scenario WASM parity. [owning Rust checks](../../../crates/content/src/simulation/tests) retains its original inputs/model boundaries.
+`examples/universal-weapon-curve-built-game-research.json` exercises the multi-actor projection. The [owning Rust checks](../../../crates/content/src/simulation/tests) cover selected refinements, invalid requests and replay.

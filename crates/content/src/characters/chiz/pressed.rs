@@ -17,7 +17,6 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod held;
 mod profile;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizPressedSkillV1;
 const ABILITY: &str = "GA_Chiichan073_Skill";
 const COIN: &str = "GE_Player_Chiichan073_Skill1_CoinDamage";
 const REFILL_US: u64 = 3_000_000;
@@ -87,17 +86,7 @@ enum Kind {
     HeldFull,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
-pub(crate) fn fixed_crit_encoding(
-    effect: &str,
-) -> Option<(ExactFraction, ExactFraction, crate::HypothesisId)> {
+pub(crate) fn fixed_crit_encoding(effect: &str) -> Option<(ExactFraction, ExactFraction)> {
     matches!(effect, COIN | held::COIN).then_some((
         ExactFraction {
             numerator: 1,
@@ -107,7 +96,6 @@ pub(crate) fn fixed_crit_encoding(
             numerator: 0,
             denominator: 1,
         },
-        if effect == COIN { MODEL } else { held::MODEL },
     ))
 }
 
@@ -125,16 +113,10 @@ pub(crate) fn initial_stocks(initial: Option<crate::formula::Ratio>) -> Result<u
 }
 
 pub(crate) fn initialize(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if !accepted(request) {
-        return Ok(());
-    }
-    if !super::clock::accepted(request) || !super::finance::accepted(request) {
-        return Err("Chiz pressed Skill requires ordinary clock and exact finance models".into());
-    }
     let stocks = initial_stocks(config.initial_resources.stocks)?;
     actor.character.chiz_mut()?.pressed = Some(Box::new(State {
         stocks: Pool::new(stocks, 3).map_err(|error| format!("Chiz stocks: {error:?}"))?,
@@ -149,9 +131,6 @@ pub(crate) fn initialize(
 }
 
 pub(crate) fn initialize_combat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let state = ctx.state.actors[owner].character.chiz_mut()?;
     let Some(pressed) = state.pressed.as_mut() else {
         return Ok(());
@@ -407,16 +386,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     let hold = held::capture(ctx)?;
-    if hold.is_some() {
-        ctx.record_hypothesis(held::MODEL)?;
-    }
-    if hold
-        .as_ref()
-        .is_some_and(|hold| held::reserved_stocks(hold) == 3)
-    {
-        ctx.record_hypothesis(held::finish::MODEL)?;
-    }
-    ctx.record_hypothesis(MODEL)?;
     super::clock::stop(ctx.actor, ctx.queue, ctx.time_us)?;
     ctx.actor.character.chiz_mut()?.normal_stage = 0;
     ctx.actor.character.chiz_mut()?.normal_started_us = None;
@@ -451,7 +420,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let stage = state.stage;
     state.stage = (stage + 1) % 3;
     let inherited = super::cancel::inherited_windows(ctx.request, ctx.actor, ctx.time_us);
-    if super::cancel::accepted(ctx.request) {
+    {
         cancel_active_montage(ctx.actor, ctx.queue);
     }
     let state = ctx.actor.character.chiz_mut()?.pressed.as_mut().unwrap();
@@ -589,12 +558,7 @@ pub(crate) fn settle(
     action.coin_force = market.is_some_and(|(_, force, _)| force);
     if action.coin_force {
         let coin_group = &action.coin_group;
-        let provenance = Some(
-            crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-                id: super::market::MODEL.into(),
-                description: super::market::MODEL.description().into(),
-            },
-        );
+        let provenance = Some(crate::simulation::metadata::MetadataProvenance::Modeled);
         let one = ExactFraction::new(1, 1)?;
         ctx.queue.update_events_in_place(
             |event| {
@@ -751,9 +715,6 @@ pub(crate) fn damage(
 }
 
 pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     reset(&mut ctx.state.actors[owner])?;
     if ctx.state.actors[owner].hp != 0 {
         return Ok(());

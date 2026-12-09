@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -9,7 +8,6 @@ use crate::simulation::{ExactFraction, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsCrowbarV1;
 pub(crate) const BUFF_ID: &str = "crowbar.break_intensity";
 pub(crate) const SOURCE: &str = "weapon:fork_Crowbar";
 
@@ -25,7 +23,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         let bonus = ExactFraction::from_ratio(*break_intensity_bonus)?;
         let declaration = TimedBuffDeclaration {
             id: BUFF_ID.into(),

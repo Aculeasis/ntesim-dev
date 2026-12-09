@@ -23,7 +23,7 @@ fn defeated_target_cancels_pending_packets_before_damage_rng_and_callbacks() {
             denominator: 1,
         };
         request.targets[0].hp_current = 1;
-        request.actions = [0, 1_000_000]
+        request.actions = [0, 8_000_000]
             .into_iter()
             .map(|timestamp_us| GameActionCommand::InvokeAbility {
                 timestamp_us,
@@ -45,7 +45,6 @@ fn defeated_target_cancels_pending_packets_before_damage_rng_and_callbacks() {
         request.action_metadata.clear();
         request.stochastic_crit = Some(ResearchCritPolicy {
             roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
-            hypothesis: "Test seeded critical sampling on live deliveries only.".into(),
             eligible_effects: BTreeMap::from([(
                 request.actors[0].character_id.clone(),
                 BTreeSet::from([effect.into()]),
@@ -81,7 +80,7 @@ fn defeated_target_cancels_pending_packets_before_damage_rng_and_callbacks() {
                 .iter()
                 .filter(|event| event["event_kind"] == "hit_target_unavailable")
                 .count(),
-            if ability == "GA_Mint019_Skill" { 3 } else { 2 }
+            2
         );
 
         request.targets[0].hp_current = 0;

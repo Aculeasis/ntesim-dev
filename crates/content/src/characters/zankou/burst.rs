@@ -141,7 +141,6 @@ fn schedule(ctx: &mut CastContext<'_>, delay: u64, event: Event) -> Result<(), S
     Ok(())
 }
 pub(crate) fn handle_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(super::forms::MODEL)?;
     let cost = match ctx.request.actions.get(ctx.command_index) {
         Some(GameActionCommand::InvokeAbility { energy_cost, .. }) => *energy_cost,
         _ => return Err("Zankou Ultimate requires its canonical input".into()),

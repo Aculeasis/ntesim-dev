@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture(tier: u32) -> GameScenarioRequest {
     let ratios = [
@@ -126,10 +125,6 @@ fn bopu_buffs_only_support_skill_and_uses_separate_buff_and_cooldown_boundaries(
             .collect::<Vec<_>>(),
         vec![100, 20_000_100]
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::bopu::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

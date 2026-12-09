@@ -1,7 +1,6 @@
 use super::adler_actions::{def_action, make_action, request};
 use super::adler_shields::{settle_adler_callback, settle_incoming_event};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
@@ -9,7 +8,7 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
     a4.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(4);
     a4.actors[0].static_stats.base_def = Some(1000);
     a4.actors[0].static_stats.def = 1000;
-    a4.relative_duration_us = 2_000;
+    a4.relative_duration_us = 1_000_000;
     a4.actions = vec![def_action(
         0,
         "GA_Adler_Skill",
@@ -20,16 +19,10 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
         },
     )];
     a4.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
-        timestamp_us: 1_000,
+        timestamp_us: 700_000,
         actor_index: 0,
-        delivered_damage: 2_728,
+        delivered_damage: 2_934,
     }];
-    a4.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&a4, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         run_game_scenario(&a4, &ExecutionLimits::default()).unwrap(),
@@ -37,22 +30,18 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
     );
     assert_eq!(
         report["incoming_damage_receipts"][0]["absorbed_by_shields"][0]["amount"],
-        2328
+        2534
     );
     assert_eq!(
         report["incoming_damage_receipts"][0]["absorbed_by_effects"][0]["amount"],
         400
     );
     assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.as_str()
-    ));
     let mut followup = a4.clone();
     followup
         .incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
-            timestamp_us: 1_100,
+            timestamp_us: 710_000,
             actor_index: 0,
             delivered_damage: 100,
         });
@@ -68,11 +57,11 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
     );
 
     let mut hp_loss = a4.clone();
-    hp_loss.incoming_damage_events[0].delivered_damage = 3_000;
+    hp_loss.incoming_damage_events[0].delivered_damage = 3_306;
     let hp_report = run_game_scenario(&hp_loss, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         hp_report["incoming_damage_receipts"][0]["absorbed_by_effects"][0]["amount"],
-        500
+        600
     );
     assert_eq!(
         hp_report["incoming_damage_receipts"][0]["actual_hp_loss"],
@@ -82,15 +71,15 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
     let mut rounded_cap = a4.clone();
     rounded_cap.actors[0].static_stats.base_def = Some(1003);
     rounded_cap.actors[0].static_stats.def = 1003;
-    rounded_cap.incoming_damage_events[0].delivered_damage = 2833;
+    rounded_cap.incoming_damage_events[0].delivered_damage = 3200;
     let rounded_report = run_game_scenario(&rounded_cap, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         rounded_report["incoming_damage_receipts"][0]["absorbed_by_effects"][0]["amount"],
-        502
+        602
     );
 
     let mut exact = a4.clone();
-    exact.incoming_damage_events[0].delivered_damage = 2328;
+    exact.incoming_damage_events[0].delivered_damage = 2534;
     let exact_report = run_game_scenario(&exact, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         exact_report["incoming_damage_receipts"][0]["absorbed_by_effects"][0]["amount"],
@@ -105,7 +94,7 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
     expired_a4.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(4);
     expired_a4.actors[0].static_stats.base_def = Some(1000);
     expired_a4.actors[0].static_stats.def = 1000;
-    expired_a4.relative_duration_us = 8_000_001;
+    expired_a4.relative_duration_us = 8_574_704;
     expired_a4.actions = vec![def_action(
         0,
         "GA_Adler_Skill",
@@ -116,16 +105,10 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
         },
     )];
     expired_a4.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
-        timestamp_us: 8_000_000,
+        timestamp_us: 8_574_703,
         actor_index: 0,
         delivered_damage: 1_000_000,
     }];
-    expired_a4.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let expired_report = run_game_scenario(&expired_a4, &ExecutionLimits::default()).unwrap();
     assert_eq!(expired_report["final_actor_states"][0]["hp"], 0);
     assert!(
@@ -134,10 +117,6 @@ fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {
             .and_then(serde_json::Value::as_array)
             .is_none_or(Vec::is_empty)
     );
-    assert!(!has_assumption_id(
-        &expired_report["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::A4_OVERFLOW_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -462,7 +441,7 @@ fn snowman_no_longer_sees_blessing_after_a4_prevents_hp_loss() {
             },
         ),
         make_action(
-            2_000,
+            900_000,
             0,
             "GA_Adler_Melee",
             "GE_Player_Adler_Melee1_Damage",
@@ -471,29 +450,29 @@ fn snowman_no_longer_sees_blessing_after_a4_prevents_hp_loss() {
         ),
     ];
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
-        timestamp_us: 1_000,
+        timestamp_us: 700_000,
         actor_index: 0,
-        delivered_damage: 2_828,
+        delivered_damage: 3_134,
     }];
-    req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.relative_duration_us = 3_000;
+    req.relative_duration_us = 1_100_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
     assert_eq!(
         report["incoming_damage_receipts"][0]["absorbed_by_effects"][0]["amount"],
-        500
+        600
     );
     let mut baseline = req.clone();
     baseline.actors[0].weapon_id.clear();
     baseline.actors[0].gear_procs.clear();
     let baseline_report = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["hit_receipts"][1]["non_crit_damage"],
-        baseline_report["hit_receipts"][1]["non_crit_damage"]
-    );
+    for report in [report, baseline_report] {
+        let normal = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+            .unwrap();
+        // A4's R3 gives the .217 Normal coefficient, using 2000 ATK after Blessing breaks.
+        assert_eq!(normal["non_crit_damage"], "434/1");
+    }
 }

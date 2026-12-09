@@ -1,13 +1,9 @@
 //! Charged Cannon and finite zero-travel ricochet instances on authored dummies.
 use super::owned_packet::Source;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
-use crate::simulation::{
-    GameScenarioRequest,
-    events::{GameEventData, ScheduledGameEvent},
-};
+use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HanielCannonRicochetV1;
 pub(crate) const PACKET: &str = "GE_Player_Haniel_Branch_Damage1";
 #[derive(Clone, Debug, Default)]
 pub(super) struct Charge {
@@ -42,29 +38,13 @@ impl Event {
         }
     }
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    super::secondary::accepted(req)
-        || req
-            .model_assumptions
-            .get(MODEL.as_str())
-            .map(String::as_str)
-            == Some(MODEL.description())
-}
 pub(super) fn input(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     let Some(hold) = ctx.request.hold_inputs.get(&ctx.command_index) else {
         return Ok(false);
     };
-    if !accepted(ctx.request)
-        || ctx.ability_id != "GA_Haniel_Melee"
-        || hold.moving
-        || hold.reserved_stocks.is_some()
-    {
-        return Err(
-            "Haniel Cannon requires cannon_ricochet_v1 and a stationary unreserved Normal hold"
-                .into(),
-        );
+    if ctx.ability_id != "GA_Haniel_Melee" || hold.moving || hold.reserved_stocks.is_some() {
+        return Err("Haniel Cannon requires a stationary unreserved Normal hold".into());
     }
-    ctx.record_hypothesis(MODEL)?;
     Ok(hold.duration_us >= 200_000)
 }
 fn push(
@@ -257,7 +237,7 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
     }
 }
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.damage_effect_id != PACKET || ctx.applied_hp_loss == 0 {
+    if ctx.damage_effect_id != PACKET || ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let Some(group) = ctx.packet_group_id else {

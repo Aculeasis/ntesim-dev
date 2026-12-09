@@ -4,7 +4,6 @@ use crate::runtime_api::{
 };
 use crate::simulation::{ExactFraction, GameScenarioRequest, PlayerInput, state::ActorRuntime};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ElymsSecondaryAndAimV1;
 pub(crate) const PLUNGE: &str = "GE_Player_Elyms_AirAttack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Elyms_PerfectEvadeAttack_Damage";
 pub(crate) const AIM: &str = "GE_Player_Elyms_Aim_Damage";
@@ -28,35 +27,10 @@ pub(crate) fn public_plunge() -> crate::build::PublicAction {
             hit_delay_us: super::clock::profile::PLUNGE_HIT,
         },
         advance_us: super::clock::profile::PLUNGE_RECOVERY,
-        model_assumptions: [MODEL, super::clock::MODEL]
-            .into_iter()
-            .map(|id| (id.into(), id.description().into()))
-            .collect(),
     }
-}
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
-fn require(request: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(request) || !super::clock::accepted(request) {
-        return Err(
-            "Elyms secondary and Aim actions require elyms.secondary_and_aim_v1 and elyms.ordinary_clock_v1"
-                .into(),
-        );
-    }
-    Ok(())
 }
 
 pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(request) {
-        require(request)?;
-    }
     for (index, command) in request.actions.iter().enumerate() {
         let crate::simulation::GameActionCommand::InvokeAbility {
             actor_index,
@@ -115,19 +89,17 @@ pub(crate) fn validate_hold(
 pub(crate) fn validate_input(
     request: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if input != PlayerInput::Dash || !accepted(request) {
-        return Ok(None);
+) -> Result<bool, String> {
+    if input != PlayerInput::Dash {
+        return Ok(false);
     }
-    require(request)?;
     if request.combat_stamina.is_none() {
         return Err("Elyms Evade requires an explicit combat stamina profile".into());
     }
-    Ok(Some(MODEL))
+    Ok(true)
 }
 
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
-    require(ctx.request)?;
     if ctx.metadata.action.ability_id != "GA_Elyms_Melee"
         || ctx.metadata.packet.damage_effect_id != PLUNGE
     {
@@ -145,7 +117,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         .then_some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: MODEL,
             timing: Some((
                 super::clock::profile::RIPOSTE_RECOVERY,
                 super::clock::profile::RIPOSTE_HIT,
@@ -154,7 +125,7 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
 }
 
 pub(crate) fn held_replacement(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: crate::simulation::GameHoldInput,
 ) -> Result<Option<NormalActionOverride>, String> {
@@ -168,11 +139,9 @@ pub(crate) fn held_replacement(
     {
         return Ok(None);
     }
-    require(request)?;
     Ok(Some(NormalActionOverride {
         packet: BRANCH1,
         role: None,
-        model: MODEL,
         timing: Some((
             super::clock::profile::BRANCH_RECOVERY,
             super::clock::profile::BRANCH_HITS[0].1,
@@ -192,20 +161,18 @@ pub(crate) fn validate_packet(
 }
 
 pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    require(ctx.request)?;
-    ctx.record_hypothesis(MODEL)?;
     ctx.actor.character.elyms_mut()?.riposte_ready = true;
     Ok(())
 }
 
 pub(crate) fn on_input(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
     input: PlayerInput,
 ) -> Result<(), String> {
     let state = actor.character.elyms_mut()?;
     state.riposte_ready = false;
-    if input == PlayerInput::Dash && accepted(request) {
+    if input == PlayerInput::Dash {
         state.entry_normal_ready = false;
         actor.locked_until_us = actor
             .last_action_start_us
@@ -225,7 +192,7 @@ pub(crate) fn committed_input(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if input == PlayerInput::Dash && accepted(ctx.request) {
+    if input == PlayerInput::Dash {
         super::clock::dodge(ctx, owner, command)
     } else if input == PlayerInput::Jump {
         super::clock::cancel::on_jump(ctx, owner)
@@ -246,16 +213,11 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::
         BRANCH1 => super::clock::Kind::Branch,
         _ => return Ok(None),
     };
-    require(ctx.request)?;
     if ctx.ability_id != "GA_Elyms_Melee" {
         return Err("Elyms secondary/Aim action requires GA_Elyms_Melee initiator".into());
     }
-    ctx.record_hypothesis(MODEL)?;
     match kind {
         super::clock::Kind::Plunge => {
-            if ctx.targets.len() > 1 {
-                ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
-            }
             let input = ctx
                 .request
                 .plunge_inputs
@@ -268,18 +230,12 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::
             ctx.scope_primary_aoe_group(PLUNGE)?;
         }
         super::clock::Kind::Riposte => {
-            if ctx.targets.len() > 1 {
-                ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
-            }
             ctx.scope_primary_aoe_group(RIPOSTE)?;
         }
         super::clock::Kind::Aim => {
             ctx.scope_primary_target_group(AIM)?;
         }
         super::clock::Kind::Branch => {
-            if ctx.targets.len() > 1 {
-                ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
-            }
             ctx.scope_primary_aoe_group(BRANCH1)?;
             ctx.schedule_native_aoe_group(BRANCH2, ctx.hit_time_us)?;
             ctx.schedule_native_aoe_group(BRANCH1, ctx.hit_time_us)?;
@@ -300,7 +256,6 @@ pub(crate) fn energy(ability: &str, packet: &str) -> Option<DirectPacketEnergyPo
         ("GA_Elyms_PerfectEvade", RIPOSTE)
         | ("GA_Elyms_Melee", RIPOSTE | PLUNGE)
         | ("GA_Elyms_QTE", "GE_Player_Elyms_QTE_Damage") => Some(DirectPacketEnergyPolicy {
-            hypothesis_id: crate::HypothesisId::ElymsOrdinaryHitEnergyV1,
             event_kind: "elyms_direct_packet_energy_grant",
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
         }),

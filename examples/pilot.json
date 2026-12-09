@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "content_id": "ntesim-current",
-  "hypothesis": "Stage F representative pilot profiling across published teams, supported 120s real-time scenarios, dilated timings (+10%, +20%), and deterministic stop-and-resume checkpointing.",
   "teams": [
     "mint+sakiri+zero+iroi",
     "blackbird+daffodil+haniel+sakiri",

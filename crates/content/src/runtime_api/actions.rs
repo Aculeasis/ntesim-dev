@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use crate::simulation::{GameScenarioRequest, events::GameEventData};
@@ -20,7 +19,6 @@ pub(crate) fn next_packet_group(
 pub(crate) struct NormalActionOverride {
     pub(crate) packet: &'static str,
     pub(crate) role: Option<crate::simulation::metadata::InputActionRole>,
-    pub(crate) model: HypothesisId,
     /// Conservative recovery and primary impact delay in real microseconds.
     pub(crate) timing: Option<(u64, u64)>,
 }
@@ -30,7 +28,6 @@ pub(crate) struct NormalActionOverride {
 pub(crate) struct BlossomEmissionProfile {
     pub(crate) count: u32,
     pub(crate) interval_us: u64,
-    pub(crate) model: HypothesisId,
 }
 
 /// A non-damaging replacement of an authored ability input. Its own gate
@@ -40,17 +37,9 @@ pub(crate) struct UtilityInvocation {
     pub(crate) ability_id: &'static str,
     pub(crate) ready_at_us: u64,
     pub(crate) recovery_us: u64,
-    pub(crate) model: HypothesisId,
-}
-
-impl UtilityInvocation {
-    pub(crate) fn validate(self, request: &GameScenarioRequest) -> Result<(), String> {
-        super::record_hypothesis_id(request, &mut Default::default(), self.model)
-    }
 }
 
 pub(crate) struct PlungeInputContext<'a> {
-    pub(crate) request: &'a GameScenarioRequest,
     pub(crate) metadata: &'a crate::simulation::metadata::ActionPacketMetadata,
     pub(crate) input: &'a crate::simulation::GamePlungeInput,
     pub(crate) timestamp_us: u64,
@@ -115,8 +104,6 @@ pub(crate) struct SupportEntry {
     pub damage_effect_id: &'static str,
     pub hit_delay_us: u64,
     pub recovery_us: u64,
-    pub dispatch_model: HypothesisId,
-    pub packet_model: Option<HypothesisId>,
     pub extra_damage_effects: &'static [&'static str],
 }
 
@@ -141,8 +128,6 @@ impl SinglePacketSupport {
                 damage_effect_id: effect,
                 hit_delay_us: impact_us,
                 recovery_us,
-                dispatch_model: HypothesisId::CombatSinglePacketSupportV1,
-                packet_model: None,
                 extra_damage_effects: &[],
             },
             switch_gate_us,
@@ -157,7 +142,6 @@ pub(crate) struct OwnerEntryAttack {
     pub(crate) coordinate: usize,
     pub(crate) hit_delay_us: u64,
     pub(crate) recovery_us: u64,
-    pub(crate) model: HypothesisId,
 }
 
 pub(crate) fn increment_sequence(sequence: &mut u64) -> Result<(), String> {

@@ -46,27 +46,8 @@ fn baicang_multi_target_all_in_range_skill_and_burst() {
     let report_burst = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_burst["hits_settled"], 2);
 
-    // Strict mode requires ALL_IN_RANGE hypothesis
     req_burst.actors[0].talent_levels = None;
     req_burst.actors[0].purchased_skill_level = 8;
-    req_burst.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.into(),
-        crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::baicang::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::baicang::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_strict["hits_settled"], 2);
 }

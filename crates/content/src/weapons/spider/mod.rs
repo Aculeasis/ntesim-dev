@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -11,8 +10,6 @@ use crate::simulation::{ExactFraction, GameEventReceipt, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsSpiderV1;
 
 pub(crate) const BUFF_KNOWLEDGE_ID: &str = "spider.knowledge";
 pub(crate) const BUFF_TEAM_ATK_ID: &str = "buff_fork_spider_team_atk";
@@ -32,45 +29,43 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             atk_bonus_max_stack,
             duration_us,
         } = proc
+            && ctx.action_metadata.input_role == Some(InputActionRole::Ultimate)
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
-            if ctx.action_metadata.input_role == Some(InputActionRole::Ultimate) {
-                let stacks = ctx
-                    .buffs
-                    .instances()
-                    .iter()
-                    .filter(|buff| {
-                        buff.id == BUFF_KNOWLEDGE_ID
-                            && buff.source == SOURCE
-                            && buff.owner_actor == ctx.actor_index
-                    })
-                    .map(|buff| buff.stacks)
-                    .sum::<u32>();
-                ctx.buffs
-                    .remove_owned_buff(BUFF_KNOWLEDGE_ID, SOURCE, ctx.actor_index);
+            let stacks = ctx
+                .buffs
+                .instances()
+                .iter()
+                .filter(|buff| {
+                    buff.id == BUFF_KNOWLEDGE_ID
+                        && buff.source == SOURCE
+                        && buff.owner_actor == ctx.actor_index
+                })
+                .map(|buff| buff.stacks)
+                .sum::<u32>();
+            ctx.buffs
+                .remove_owned_buff(BUFF_KNOWLEDGE_ID, SOURCE, ctx.actor_index);
 
-                if stacks > 0 {
-                    let per_stack_frac = ExactFraction::from_ratio(*atk_bonus_per_stack)?;
-                    let mut team_bonus_frac =
-                        per_stack_frac.mul(ExactFraction::new(u128::from(stacks), 1)?)?;
-                    if stacks == 8 {
-                        let max_bonus_frac = ExactFraction::from_ratio(*atk_bonus_max_stack)?;
-                        team_bonus_frac = team_bonus_frac.add(max_bonus_frac)?;
-                    }
-                    let team_atk_bonus = crate::build::ratio(team_bonus_frac)?;
-
-                    crate::runtime_api::increment_sequence(ctx.sequence)?;
-                    ctx.queue.push(ScheduledGameEvent {
-                        time_us: ctx.time_us,
-                        priority: CausalPriority::BuffTickOrExpiry,
-                        seq: *ctx.sequence,
-                        data: GameEventData::Content(ContentEvent::SpiderTeamAtkGrant {
-                            actor_index: ctx.actor_index,
-                            team_atk_bonus,
-                            duration_us: *duration_us,
-                        }),
-                    });
+            if stacks > 0 {
+                let per_stack_frac = ExactFraction::from_ratio(*atk_bonus_per_stack)?;
+                let mut team_bonus_frac =
+                    per_stack_frac.mul(ExactFraction::new(u128::from(stacks), 1)?)?;
+                if stacks == 8 {
+                    let max_bonus_frac = ExactFraction::from_ratio(*atk_bonus_max_stack)?;
+                    team_bonus_frac = team_bonus_frac.add(max_bonus_frac)?;
                 }
+                let team_atk_bonus = crate::build::ratio(team_bonus_frac)?;
+
+                crate::runtime_api::increment_sequence(ctx.sequence)?;
+                ctx.queue.push(ScheduledGameEvent {
+                    time_us: ctx.time_us,
+                    priority: CausalPriority::BuffTickOrExpiry,
+                    seq: *ctx.sequence,
+                    data: GameEventData::Content(ContentEvent::SpiderTeamAtkGrant {
+                        actor_index: ctx.actor_index,
+                        team_atk_bonus,
+                        duration_us: *duration_us,
+                    }),
+                });
             }
         }
     }

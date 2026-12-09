@@ -6,7 +6,6 @@ use crate::execution::CausalPriority;
 use crate::runtime_api::{CallbackContext, CastContext, OwnedAction};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ElymsUltraAndOnTheLineV1;
 pub(crate) const XIETONG_A: &str = "GE_Player_Elyms_XieTongSkillA1_Damage";
 pub(crate) const XIETONG_B: &str = "GE_Player_Elyms_XieTongSkillB1_Damage";
 
@@ -197,10 +196,6 @@ pub(crate) fn on_tick(
         (XIETONG_A, super::clock::profile::XIETONGA_FIRST_HIT)
     };
     source.with_cast(ctx, owner, primary_target, |cast| {
-        cast.record_hypothesis(MODEL)?;
-        if !is_st && cast.targets.len() > 1 {
-            cast.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         for hit_idx in 0..u64::from(PARAMETERS.on_the_line_hit_count) {
             let offset = first_delay
                 .checked_add(

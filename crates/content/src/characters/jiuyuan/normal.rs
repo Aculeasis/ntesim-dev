@@ -2,13 +2,12 @@
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::{
-    GameActorInterruptReceipt, GameScenarioRequest,
+    GameActorInterruptReceipt,
     events::{GameEventData, ScheduledGameEvent},
     state::ActorRuntime,
     timer_queue::EventQueue,
 };
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::JiuyuanNormalClockV1;
 const MELEE: &str = "GA_Kuhara_Melee";
 const HITSTOP_DELAY_US: u64 = 16_666;
 
@@ -78,24 +77,11 @@ pub(crate) struct Action {
     move_at: u64,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(super) fn schedule(ctx: &mut CastContext<'_>, stage: usize, entry: bool) -> Result<(), String> {
     let profile = &STAGES[stage];
-    let source_clock = accepted(ctx.request);
-    ctx.record_hypothesis(if source_clock {
-        MODEL
-    } else {
-        super::skill::CHAIN_HYPOTHESIS_ID
-    })?;
     let (primary, impact) = profile.hits[0];
-    if source_clock {
+    let source_timing = ctx.request.uses_source_timing();
+    if source_timing {
         ctx.set_primary_timing(
             if stage == 0 && entry { 150_018 } else { impact },
             profile.next_us,
@@ -110,7 +96,7 @@ pub(super) fn schedule(ctx: &mut CastContext<'_>, stage: usize, entry: bool) -> 
         ctx.replace_native_primary_packet(primary)?;
     }
     for &(effect, progress) in &profile.hits[1..] {
-        let time_us = if source_clock {
+        let time_us = if source_timing {
             deadline(ctx.time_us, progress)?
         } else {
             ctx.hit_time_us
@@ -118,20 +104,16 @@ pub(super) fn schedule(ctx: &mut CastContext<'_>, stage: usize, entry: bool) -> 
         ctx.schedule_native_child_packet(effect, ctx.target_index, time_us)?;
     }
     if let Some(progress) = profile.bullet_us {
-        if source_clock {
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue.push(ScheduledGameEvent {
-                time_us: deadline(ctx.time_us, progress)?,
-                priority: crate::execution::CausalPriority::ProcCallback,
-                seq: *ctx.sequence,
-                data: GameEventData::Content(ContentEvent::JiuyuanNormalBullet {
-                    actor_index: ctx.actor_index,
-                    command_index: ctx.command_index,
-                }),
-            });
-        } else {
-            super::resource::add(ctx.actor, 1)?;
-        }
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        ctx.queue.push(ScheduledGameEvent {
+            time_us: deadline(ctx.time_us, progress)?,
+            priority: crate::execution::CausalPriority::ProcCallback,
+            seq: *ctx.sequence,
+            data: GameEventData::Content(ContentEvent::JiuyuanNormalBullet {
+                actor_index: ctx.actor_index,
+                command_index: ctx.command_index,
+            }),
+        });
     }
     Ok(())
 }
@@ -210,7 +192,7 @@ impl Action {
     }
 }
 
-pub(crate) fn recovery(actor: &ActorRuntime, input: &str) -> Option<(u64, crate::HypothesisId)> {
+pub(crate) fn recovery(actor: &ActorRuntime, input: &str) -> Option<u64> {
     let crate::characters::RuntimeState::Jiuyuan(state) = &actor.character else {
         return None;
     };
@@ -221,7 +203,7 @@ pub(crate) fn recovery(actor: &ActorRuntime, input: &str) -> Option<(u64, crate:
         MELEE => actor.locked_until_us,
         _ => return None,
     };
-    Some((deadline, MODEL))
+    Some(deadline)
 }
 
 pub(crate) fn stop(

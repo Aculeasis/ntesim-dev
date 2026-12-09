@@ -296,7 +296,7 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
     req.actors[2].talent_levels = Some([8, 1, 1]); // Normal Lv8 -> ReactionAOE 685.5%
     req.active_actor_index = 0;
     // Remora entry commits Shinku's QTE. Its direct switch prohibition outlasts the hit and ability gate.
-    req.actions = vec![switch(0, 2), switch(1_353_038, 1), switch(1_800_000, 2)];
+    req.actions = vec![switch(0, 2), switch(1_353_038, 1), switch(3_006_277, 2)];
     req.relative_duration_us = 10_000_000;
     let locked = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(locked["execution_completed"], false);
@@ -341,10 +341,11 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
         .filter(|e| e["event_kind"] == "shinku_passive1_back_charge")
         .count();
     assert_eq!(back_charge_count, 2);
-    // Skia & Mint each got 3 (Shinku QTE 0.6*5) + 10 (BackChargeMul) + 6 (ReactionAOE 0.6*10) = 19 energy!
-    assert_eq!(report["final_actor_states"][0]["energy"], 19);
-    assert_eq!(report["final_actor_states"][1]["energy"], 19);
-    // Shinku receives 5.3 from QTE and 10 from her own ReactionAOE, once across both dummies.
+    // Skia and Mint get 3 from Shinku's Support, 10 from Back Charge and
+    // 6 from ReactionAOE. Mint's Support adds 8.4 to herself and 5.04 to peers.
+    assert_eq!(report["final_actor_states"][0]["energy"], 24);
+    assert_eq!(report["final_actor_states"][1]["energy"], 27);
+    // Shinku receives 5.3 from her Support and 10 from ReactionAOE.
     assert_eq!(report["final_actor_states"][2]["energy"], 15);
     assert_eq!(report["final_actor_states"][2]["charge_remainder"], "3/10");
 
@@ -361,8 +362,8 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
         .filter(|h| h["damage_effect_id"] == "GE_Player_Shinku_ReactionAOE_Damage")
         .count();
     assert_eq!(low_aoe, 0);
-    assert_eq!(low_report["final_actor_states"][0]["energy"], 3);
-    assert_eq!(low_report["final_actor_states"][1]["energy"], 3);
+    assert_eq!(low_report["final_actor_states"][0]["energy"], 8);
+    assert_eq!(low_report["final_actor_states"][1]["energy"], 11);
     assert_eq!(low_report["final_actor_states"][2]["energy"], 5);
 }
 
@@ -421,12 +422,6 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
             denominator: 1,
         },
     });
-    a0_req.model_assumptions.insert(
-        crate::simulation::inputs::CRITICAL_DODGE_ID.into(),
-        crate::simulation::inputs::CRITICAL_DODGE_ID
-            .description()
-            .into(),
-    );
     let mut ally = a0_req.actors[0].clone();
     ally.slot = 1;
     ally.character_id = "character:1019".into();

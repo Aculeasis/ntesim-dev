@@ -2,9 +2,6 @@
 use crate::runtime_api::{CastContext, NormalActionOverride, PlungeInputContext};
 use crate::simulation::{ExactFraction, GameScenarioRequest, PlayerInput, state::ActorRuntime};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdOrdinarySecondaryV1;
-pub(crate) const EVOLVED_MODEL: crate::HypothesisId =
-    crate::HypothesisId::BlackbirdEvolvedSecondaryV1;
 pub(crate) const PLUNGE: &str = "GE_Player_BlackBird_AirAttack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_BlackBird_PerfectEvade_Damage";
 pub(crate) const EVOLVE_PLUNGE: &str = "GE_Player_BlackBird_Evolve_AirAttack_Damage";
@@ -26,48 +23,16 @@ pub(crate) fn on_exit(actor: &mut ActorRuntime) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-pub(crate) fn evolved_accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(EVOLVED_MODEL.as_str())
-        .map(String::as_str)
-        == Some(EVOLVED_MODEL.description())
-}
-fn require(request: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(request) || !super::clock::accepted(request) || !super::malice::accepted(request) {
-        return Err("Blackbird secondary actions require ordinary_secondary_v1, ordinary_clock_v1 and ordinary_malice_v1".into());
-    }
-    Ok(())
-}
-fn require_evolved(request: &GameScenarioRequest) -> Result<(), String> {
-    if !evolved_accepted(request)
-        || !super::skill::evolve_accepted(request)
-        || !super::clock::accepted(request)
-        || !super::malice::accepted(request)
-    {
-        return Err("Blackbird evolved secondary actions require evolved_secondary_v1, evolve_actions_v1, ordinary_clock_v1 and ordinary_malice_v1".into());
-    }
-    Ok(())
-}
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
     let packet = ctx.metadata.packet.damage_effect_id.as_str();
     match (packet, ctx.metadata.action.ability_id.as_str()) {
         (PLUNGE, "GA_BlackBird_Melee") => {
-            require(ctx.request)?;
             ctx.timestamp_us
                 .checked_add(ctx.input.landing_delay_us)
                 .and_then(|time| time.checked_add(409_949))
                 .ok_or("Blackbird plunge deadline overflow")?;
         }
         (EVOLVE_PLUNGE, "GA_BlackBird_Evolve_Melee") => {
-            require_evolved(ctx.request)?;
             ctx.timestamp_us
                 .checked_add(ctx.input.landing_delay_us)
                 .and_then(|time| time.checked_add(409_949))
@@ -105,14 +70,12 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         Some(NormalActionOverride {
             packet: EVOLVE_RIPOSTE,
             role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: EVOLVED_MODEL,
             timing: Some((839_275, 225_959)),
         })
     } else {
         Some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: MODEL,
             timing: Some((903_675, 282_278)),
         })
     }
@@ -120,18 +83,17 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
 pub(crate) fn validate_input(
     request: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if input == PlayerInput::Dash && accepted(request) {
-        require(request)?;
+) -> Result<bool, String> {
+    if input == PlayerInput::Dash {
         if request.combat_stamina.is_none() {
             return Err("Blackbird dodge requires an explicit combat stamina profile".into());
         }
-        return Ok(Some(MODEL));
+        return Ok(true);
     }
-    Ok(None)
+    Ok(false)
 }
 pub(crate) fn on_input(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
     input: PlayerInput,
 ) -> Result<(), String> {
@@ -141,7 +103,7 @@ pub(crate) fn on_input(
     state.normal_started_us = None;
     state.evolve_melee_stage = 0;
     state.evolve_melee_started_us = None;
-    if input == PlayerInput::Dash && accepted(request) {
+    if input == PlayerInput::Dash {
         actor.locked_until_us = actor
             .last_action_start_us
             .checked_add(1_004_760)
@@ -180,16 +142,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         return Ok(false);
     }
     let expected = if evolved {
-        require_evolved(ctx.request)?;
         if !super::form::active(ctx.actor) {
             return Err("Blackbird evolved secondary requires active transformation form".into());
         }
         "GA_BlackBird_Evolve_Melee"
     } else {
-        require(ctx.request)?;
         "GA_BlackBird_Melee"
     };
-    ctx.record_hypothesis(if evolved { EVOLVED_MODEL } else { MODEL })?;
     if ctx.ability_id != expected {
         return Err("Blackbird secondary action requires its Normal input family".into());
     }
@@ -219,14 +178,12 @@ pub(crate) fn energy(
     if ability == "GA_BlackBird_Melee" && matches!(packet, PLUNGE | RIPOSTE) {
         return Some(crate::runtime_api::DirectPacketEnergyPolicy {
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            hypothesis_id: MODEL,
             event_kind: "blackbird_secondary_energy_grant",
         });
     }
     (ability == "GA_BlackBird_Evolve_Melee" && matches!(packet, EVOLVE_PLUNGE | EVOLVE_RIPOSTE))
         .then_some(crate::runtime_api::DirectPacketEnergyPolicy {
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            hypothesis_id: EVOLVED_MODEL,
             event_kind: "blackbird_evolved_secondary_energy_grant",
         })
 }

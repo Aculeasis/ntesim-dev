@@ -42,7 +42,7 @@ fn burst(timestamp_us: u64, level: u32) -> GameActionCommand {
             denominator,
         },
         scaling_stat: crate::simulation::NativeScalingStat::Hp,
-        energy_cost: 0,
+        energy_cost: 120,
         recovery_us: 0,
         cooldown_us: 0,
         hit_delay_us: 100,
@@ -67,6 +67,8 @@ fn request() -> GameScenarioRequest {
     req.actors[0].static_stats.elemental_bonuses.clear();
     req.actors[0].initial_hp = 10_000;
     req.actors[0].initial_hp_max = 10_000;
+    req.actors[0].initial_energy = 120;
+    req.actors[0].energy_capacity = 120;
     req.targets[0].resistance = Ratio::zero();
     req.actions = vec![action(0)];
     req
@@ -100,7 +102,7 @@ fn fadia_normal_chain_uses_native_published_coefficients_and_loops() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6).map(|index| action(index * 300_000)).collect();
+        req.actions = (0..6).map(|index| action(index * 1_950_000)).collect();
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -187,84 +189,39 @@ fn fadia_normal_chain_damage_ignores_hp_current_hp_and_character_defense() {
 }
 
 #[test]
-fn fadia_normal_chain_strict_mode_and_off_field_packet_horizon() {
+fn fadia_normal_chain_delivers_at_native_contacts_and_blocks_early_switch() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::FADIA_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::FADIA_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::fadia::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::fadia::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors.push(req.actors[0].clone());
-    req.actions = vec![action(0), action(10)];
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 50,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 99;
+    req.actions = vec![action(0)];
+    req.relative_duration_us = 316_666;
     let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(pending["hits_settled"], 0);
-    assert_eq!(pending["pending_events"], 3);
-    req.relative_duration_us = 110;
+    assert!(pending["pending_events"].as_u64().unwrap() > 0);
+    req.actions.push(action(1_212_790));
+    req.relative_duration_us = 3_000_000;
     let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(delivered["hits_settled"], 3);
-    assert_eq!(delivered["pending_events"], 0);
-    assert_eq!(delivered["final_buff_state"]["active_actor_index"], 1);
     let receipts = delivered["hit_receipts"].as_array().unwrap();
-    assert_eq!(receipts[0]["time_us"], 100);
-    assert_eq!(
-        receipts[0]["damage_effect_id"],
-        "GE_Player_Fadia_Melee1_Damage"
-    );
-    for (receipt, (time, effect)) in receipts[1..].iter().zip([
-        (110, "GE_Player_Fadia_Melee2_Damage"),
-        (110, "GE_Player_Fadia_Melee3_Damage"),
+    for (receipt, (time, effect)) in receipts.iter().zip([
+        (316_667, "GE_Player_Fadia_Melee1_Damage"),
+        (1_562_790, "GE_Player_Fadia_Melee2_Damage"),
+        (2_062_790, "GE_Player_Fadia_Melee3_Damage"),
     ]) {
         assert_eq!(receipt["actor_index"], 0);
         assert_eq!(receipt["time_us"], time);
         assert_eq!(receipt["damage_effect_id"], effect);
     }
-    let mut mismatched = req.clone();
-    mismatched.model_assumptions.insert(
-        crate::characters::fadia::skill::CHAIN_HYPOTHESIS_ID.into(),
-        "incorrect packet description".into(),
-    );
-    let mismatch = run_game_scenario(&mismatched, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        mismatch.contains("conflicting reached model hypothesis"),
-        "unexpected mismatch error: {mismatch}"
-    );
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 120,
-        target_actor_index: 0,
+    req.actions[1] = GameActionCommand::SwitchActor {
+        timestamp_us: 1_212_789,
+        target_actor_index: 1,
         cooldown_us: 0,
-    });
-    req.actions.push(action(130));
-    req.relative_duration_us = 130;
-    let queued_after_return = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(queued_after_return["hits_settled"], 3);
-    assert_eq!(queued_after_return["pending_events"], 1);
-    req.relative_duration_us = 230;
-    let returned = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(returned["hits_settled"], 4);
+    };
+    let blocked = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
-        returned["hit_receipts"][3]["damage_effect_id"],
-        "GE_Player_Fadia_Melee1_Damage"
+        blocked["rejected_action"]["reason"],
+        json!({"kind":"recovery","until_us":1_212_790})
     );
 }
 
@@ -272,7 +229,7 @@ fn fadia_normal_chain_strict_mode_and_off_field_packet_horizon() {
 fn fadia_normal_chain_drops_later_packets_after_target_defeat() {
     let mut req = request();
     req.targets[0].hp_current = 300;
-    req.actions = vec![action(0), action(10)];
+    req.actions = vec![action(0), action(1_212_790)];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(report["pending_events"], 0);
@@ -292,7 +249,7 @@ fn fadia_normal_chain_drops_later_packets_after_target_defeat() {
 #[test]
 fn fadia_normal_chain_gap_boundary_resets_only_after_two_seconds() {
     let mut req = request();
-    req.actions = vec![action(0), action(2_000_000), action(4_000_001)];
+    req.actions = vec![action(0), action(3_212_790), action(7_084_038)];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let effects = report["hit_receipts"]
         .as_array()
@@ -313,7 +270,8 @@ fn fadia_normal_chain_gap_boundary_resets_only_after_two_seconds() {
 
 #[test]
 fn fadia_full_hp_initial_burst_uses_hp_coefficients_and_enters_lilith_window() {
-    for (level, expected) in [(1, 1500), (8, 2590)] {
+    // Breakthrough 4 increases live MaxHP from 10,000 to 11,000.
+    for (level, expected) in [(1, 1650), (8, 2849)] {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, level, level]);
         req.actors[0].static_stats.hp = 10_000;
@@ -364,11 +322,8 @@ fn fadia_full_hp_initial_burst_uses_hp_coefficients_and_enters_lilith_window() {
         with_weapon.actors[0].initial_hp = 12_000;
         with_weapon.actors[0].initial_hp_max = 12_000;
         let weapon_report = run_game_scenario(&with_weapon, &ExecutionLimits::default()).unwrap();
-        let weapon_expected = if level == 1 {
-            json!("1980/1")
-        } else {
-            json!("17094/5")
-        };
+        let weapon_expected =
+            serde_json::to_value(ExactFraction::new(expected * 33, 25).unwrap()).unwrap();
         assert_eq!(
             serde_json::json!(formula_damage_total(&weapon_report)),
             weapon_expected
@@ -413,52 +368,28 @@ fn fadia_full_hp_initial_burst_uses_hp_coefficients_and_enters_lilith_window() {
         let r5_report = run_game_scenario(&r5, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             serde_json::json!(formula_damage_total(&r5_report)),
-            json!("11682/5")
+            json!("64251/25")
         );
     }
 }
 
 #[test]
-fn fadia_burst_rejects_wounds_and_awakening_and_lilith_controls_followups() {
-    let mut wounded = request();
-    wounded.actions = vec![burst(0, 1)];
-    wounded.actors[0].initial_hp -= 1;
-    assert!(
-        run_game_scenario(&wounded, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("exactly full runtime HP")
-    );
-
-    let mut awakened = request();
-    awakened.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    awakened.actions = vec![burst(0, 1)];
-    assert!(
-        run_game_scenario(&awakened, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("awakening 0 only")
-    );
-
-    let mut active = request();
-    active.actions = vec![burst(0, 1), action(4_999_999)];
-    assert!(
-        run_game_scenario(&active, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("Lilith form window")
-    );
-
-    let mut expired = request();
-    expired.actions = vec![burst(0, 1), action(9_417_366)];
-    let report = run_game_scenario(&expired, &ExecutionLimits::default()).unwrap();
+fn fadia_burst_admits_while_wounded_and_spends_native_energy() {
+    let mut req = request();
+    req.actions = vec![burst(0, 1)];
+    req.actors[0].initial_hp -= 1;
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
+        "{:?}",
+        report["halt_diagnostic"]
     );
-    assert_eq!(report["hits_settled"], 7);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
+    assert_eq!(report["hits_settled"], 6);
 }
 
 #[test]
-fn fadia_burst_native_projection_uses_max_hp_and_requires_strict_hypothesis() {
+fn fadia_burst_native_projection_uses_max_hp() {
     let mut req = request();
     req.actors[0].talent_levels = Some([1; 3]);
     req.actors[0].initial_hp = 10_000;
@@ -479,7 +410,7 @@ fn fadia_burst_native_projection_uses_max_hp_and_requires_strict_hypothesis() {
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
-        json!("1500/1")
+        json!("1650/1")
     );
     let mut changed = req.clone();
     changed.actors[0].static_stats.atk = Ratio {
@@ -498,16 +429,10 @@ fn fadia_burst_native_projection_uses_max_hp_and_requires_strict_hypothesis() {
     let doubled = run_game_scenario(&changed, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         serde_json::json!(formula_damage_total(&doubled)),
-        json!("3000/1")
+        json!("3300/1")
     );
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     if let GameActionCommand::InvokeAbility {
         atk_rate,
         scaling_stat,
@@ -520,12 +445,6 @@ fn fadia_burst_native_projection_uses_max_hp_and_requires_strict_hypothesis() {
         };
         *scaling_stat = crate::simulation::NativeScalingStat::Hp;
     }
-    req.model_assumptions.insert(
-        crate::characters::fadia::skill::BURST_HYPOTHESIS_ID.into(),
-        crate::characters::fadia::skill::BURST_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let strict = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(strict["hits_settled"], 6);
 }
@@ -611,11 +530,14 @@ fn fadia_burst_multi_target_all_in_range() {
     );
     assert_eq!(report["hits_settled"], 12);
     let receipts = report["hit_receipts"].as_array().unwrap();
-    for receipt in &receipts[..6] {
-        assert_eq!(receipt["target_index"], 0);
-    }
-    for receipt in &receipts[6..12] {
-        assert_eq!(receipt["target_index"], 1);
+    for contacts in receipts.as_chunks::<2>().0 {
+        assert_eq!(contacts[0]["time_us"], contacts[1]["time_us"]);
+        assert_eq!(
+            contacts[0]["damage_effect_id"],
+            contacts[1]["damage_effect_id"]
+        );
+        assert_eq!(contacts[0]["target_index"], 0);
+        assert_eq!(contacts[1]["target_index"], 1);
     }
 }
 
@@ -629,32 +551,8 @@ fn fadia_burst_multi_target_strict_acceptance() {
     req.actors[0].purchased_skill_level = 1;
     req.actors[0].initial_hp = 10_000;
     req.actors[0].initial_hp_max = 10_000;
-    req.model_assumptions.insert(
-        crate::simulation::energy::FADIA_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::FADIA_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::fadia::skill::BURST_HYPOTHESIS_ID.into(),
-        crate::characters::fadia::skill::BURST_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![burst(0, 1)];
 
-    req.model_assumptions.insert(
-        crate::characters::fadia::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::fadia::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

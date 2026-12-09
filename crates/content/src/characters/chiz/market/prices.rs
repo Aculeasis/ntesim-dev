@@ -1,7 +1,6 @@
 //! Checked finite generator; signed hundredths preserve the source support.
 use ntesim_core::kernel::rng::{Rng, WORD_RANGE};
 
-pub(super) const RECORDED: [i16; 14] = [25, -8, 38, 50, 14, -29, 19, 6, -28, 32, 25, -8, -32, 23];
 const RISE: [i16; 9] = [25, 38, 50, 14, 19, 6, 32, 25, 23];
 const FALL: [i16; 5] = [-8, -29, -28, -8, -32];
 const STREAM: &str = "chiz.market";
@@ -10,16 +9,14 @@ pub(super) fn new(seed: u64, owner: usize) -> Result<Rng, String> {
     Rng::new(seed, [(STREAM.into(), 1073 + owner as u64)].into())
 }
 
-pub(super) fn generate(rng: &mut Rng, a3: bool, recorded: bool) -> Result<[i16; 14], String> {
-    let mut result = RECORDED;
+pub(super) fn generate(rng: &mut Rng, a3: bool) -> Result<[i16; 14], String> {
+    let mut result = [0; 14];
     for price in &mut result {
         let sign = u64::from(rng.draw(STREAM)?.value);
         let index = u64::from(rng.draw(STREAM)?.value);
         // Exactly two draws per price: compare/multiply rather than rejection
         // sampling, following the selected floor(u*n) generator.
-        if !recorded {
-            *price = select(sign, index, a3);
-        }
+        *price = select(sign, index, a3);
     }
     Ok(result)
 }
@@ -50,20 +47,22 @@ mod tests {
         }
     }
     #[test]
-    fn recorded_trace_advances_twenty_eight_draws_and_continues_independently() {
+    fn seeded_chart_advances_twenty_eight_draws_and_continues_independently() {
         let mut rng = new(42, 0).unwrap();
         let mut reference = rng.clone();
-        assert_eq!(generate(&mut rng, false, true).unwrap(), RECORDED);
+        assert_eq!(
+            generate(&mut rng, false).unwrap(),
+            [19, 50, 25, 38, 25, -32, 6, -8, 19, -32, 50, -29, -28, -32]
+        );
         for _ in 0..28 {
             reference.draw(STREAM).unwrap();
         }
         assert_eq!(rng, reference);
-        let next = generate(&mut rng, true, false).unwrap();
-        assert_eq!(next, generate(&mut reference, true, false).unwrap());
-        assert!(next.iter().all(|value| RECORDED.contains(value)));
-        assert_ne!(
+        let next = generate(&mut rng, true).unwrap();
+        assert_eq!(next, generate(&mut reference, true).unwrap());
+        assert_eq!(
             next,
-            generate(&mut new(42, 0).unwrap(), true, false).unwrap()
+            [25, 23, 25, 50, -32, 38, 23, -32, -32, 50, 23, 25, 19, 6]
         );
     }
 }

@@ -4,8 +4,6 @@ use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest, sta
 use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdOrdinaryMaliceV1;
-
 #[derive(Clone, Debug)]
 pub(crate) struct PendingExtra {
     command_index: usize,
@@ -15,20 +13,12 @@ pub(crate) struct PendingExtra {
     recipients: std::collections::BTreeSet<usize>,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(crate) fn initialize(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if accepted(request) {
+    {
         let mut pool = initial_pool(config.initial_resources.malice)?;
         if actor.hp > 0 {
             pool.grant(ExactFraction::new(20, 1)?)?;
@@ -46,17 +36,6 @@ pub(crate) fn initial_pool(initial: Option<crate::formula::Ratio>) -> Result<Exa
             .transpose()?
             .unwrap_or(ExactFraction::new(0, 1)?),
     )
-}
-
-pub(crate) fn record_initial(
-    config: &GameActorConfig,
-    request: &GameScenarioRequest,
-    assumptions: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    if config.character_id == "character:1042" && accepted(request) {
-        crate::runtime_api::record_hypothesis(request, assumptions, MODEL, MODEL.description())?;
-    }
-    Ok(())
 }
 
 pub(crate) fn summary(
@@ -142,7 +121,7 @@ pub(crate) fn connected(
     event: &crate::simulation::hit_history::ConnectedHit<'_>,
 ) -> Result<(), String> {
     let hit = event.hit;
-    if hit.applied_hp_loss == 0 || !super::skill::evolve_accepted(ctx.request) {
+    if hit.applied_hp_loss == 0 {
         return Ok(());
     }
     let owner = hit.actor_index;
@@ -249,7 +228,6 @@ pub(crate) fn connected(
         extra_ability,
         extra_effect,
         None,
-        &ctx.request.model_assumptions,
     )?;
     metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
         owner,

@@ -67,7 +67,6 @@ pub(crate) fn project(
                 "key": description["Description"]["Key"],
                 "localized": description["Description"]["LocalizedString"],
             },
-            "scope": crate::weapons::bit_game::HYPOTHESIS_ID.description(),
         }),
     )
 }

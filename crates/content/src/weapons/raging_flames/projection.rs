@@ -86,7 +86,6 @@ pub(crate) fn project(
         native,
         json!({"runtime_execution_validated":true,
         "runtime_evidence":"T1 and T5 source-based Hathor runs compare native packets against a passive-free control across two paid Bursts, two Skill stacks per window, switches and expiry. Runtime checks cover overlapping Ultimates, exact expiry, delayed delivery and Linko's charged Branch.",
-        "known_gaps":"The native stack effect triggers on successful Skill finish. The simulator uses successful Skill admission until wearer finish events are bound. Native callback ordering and Linko A4 field pulse tag overlap remain unverified.",
-        "scope":crate::weapons::raging_flames::HYPOTHESIS_ID.description()}),
+        "known_gaps":"The native stack effect triggers on successful Skill finish. The simulator uses successful Skill admission until wearer finish events are bound. Native callback ordering and Linko A4 field pulse tag overlap remain unverified."}),
     )
 }

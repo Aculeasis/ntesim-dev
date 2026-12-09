@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 /// Live target HP selects one source-bound damage bonus before each hit.
 mod config;
 pub(crate) use config::validate_config;
@@ -6,17 +5,7 @@ pub(crate) mod projection;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::{ExactFraction, GearProcConfig};
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsBoxingCandyV1;
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::BoxingCandyDamage { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

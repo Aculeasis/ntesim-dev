@@ -24,7 +24,7 @@ pub(crate) fn observe_team_admission(
     else {
         return Ok(());
     };
-    if !super::accepted(request) || !request.actors[iroi_idx].awakening.has_effect(2) {
+    if !request.actors[iroi_idx].awakening.has_effect(2) {
         return Ok(());
     }
     if state.actors[iroi_idx].hp == 0 || state.actors[actor_index].hp == 0 {
@@ -169,15 +169,29 @@ pub(super) fn creation(
         _ => ("GE_Damage_sheep_trumpet_awaken2", 1, 0),
     };
 
-    let metadata = crate::simulation::metadata::resolve_requested_action_packet(
-        &ctx.request.content_id,
-        ntesim_data::skill_levels::frozen::tables(),
-        &ctx.request.actors[iroi_idx].character_id,
-        "GA_Oneiroi_Skill",
-        effect,
-        None,
-        &ctx.state.execution_model_assumptions,
+    let tables = ntesim_data::skill_levels::frozen::tables();
+    let character_id = &ctx.request.actors[iroi_idx].character_id;
+    let coefficient = crate::build::resolve_native_packet_coefficient(
+        tables,
+        &crate::build::PacketCoefficientRequest {
+            content_id: &ctx.request.content_id,
+            character_id,
+            ability_id: "GA_Oneiroi_Skill",
+            damage_effect_id: effect,
+            array_index: 0,
+            research_metadata: None,
+        },
     )?;
+    let metadata = std::sync::Arc::new(
+        crate::simulation::metadata::resolve_requested_action_packet(
+            &ctx.request.content_id,
+            tables,
+            character_id,
+            "GA_Oneiroi_Skill",
+            effect,
+            None,
+        )?,
+    );
 
     for i in 0..count {
         let hit_time = now
@@ -198,9 +212,9 @@ pub(super) fn creation(
                     target_index,
                     ability_id: "GA_Oneiroi_Skill".into(),
                     damage_effect_id: effect.into(),
-                    atk_rate: ntesim_core::formula::Ratio::one(),
-                    scaling_stat: crate::simulation::NativeScalingStat::Atk,
-                    metadata: std::sync::Arc::new(metadata.clone()),
+                    atk_rate: coefficient.atk_rate,
+                    scaling_stat: coefficient.scaling_stat,
+                    metadata: metadata.clone(),
                 },
             });
         }

@@ -44,9 +44,6 @@ fn blackbird_normal(time: u64, skill: bool) -> GameActionCommand {
 
 fn blackbird_request() -> GameScenarioRequest {
     let mut req = super::blackbird_evolved_secondary::request();
-    let id = crate::HypothesisId::BlackbirdCancelGatesV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.relative_duration_us = 30_000_000;
     stamina(&mut req, 100);
     req
@@ -81,11 +78,6 @@ fn chaos_back_dash_pays_stamina_and_keeps_two_real_critical_riposte_cycles() {
         report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]["current"],
         json!("200/1")
     );
-    assert!(support::has_reported_receipt_assumption(
-        &report,
-        &report["player_input_receipts"][0],
-        "inputs.dash_directions_v1"
-    ));
     let replay = serde_json::from_slice(&serde_json::to_vec(&req).unwrap()).unwrap();
     assert_eq!(report, run(&replay));
 }
@@ -215,7 +207,7 @@ fn dash_direction_rejects_wrong_command_unknown_values_and_unbound_owners() {
             .contains("stamina")
     );
     stamina(&mut req, 100);
-    req.actors[0].character_id = "character:1019".into();
+    req.actors[0].character_id = "character:1033".into();
     assert!(
         run_game_scenario(&req, &ExecutionLimits::default())
             .unwrap_err()

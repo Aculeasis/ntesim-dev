@@ -27,8 +27,6 @@ pub struct Request {
     pub healing_target: Option<HealingTarget>,
     #[serde(default)]
     pub shields: Vec<ShieldSpec>,
-    #[serde(default)]
-    pub negative_resistance_model: NegativeResistanceModel,
     #[serde(default = "default_rounding")]
     pub rounding: Rounding,
 }
@@ -65,7 +63,6 @@ pub fn evaluate_request(request: &Request) -> Result<Value, String> {
             hit,
             crit_mode: EvaluationCritMode::Expected,
             rounding: request.rounding,
-            negative_res_model: request.negative_resistance_model,
         };
         let breakdown =
             evaluate_direct_damage(&eval_req).map_err(|e| format!("direct hit: {e}"))?;

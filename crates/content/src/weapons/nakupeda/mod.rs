@@ -1,10 +1,8 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::simulation::{ExactFraction, GearProcConfig};
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsNakupedaV1;
 pub(crate) const GROUP_ID: &str = "ECharacterGroupType::CHARACTER_GROUP_TYPE_ONE";
 const SHIELD_ID: &str = "weapon:fork_Nakupeda:shield";
 
@@ -84,7 +82,6 @@ pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(
     else {
         return Ok(());
     };
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let runtime = ctx
         .actor
         .equipment

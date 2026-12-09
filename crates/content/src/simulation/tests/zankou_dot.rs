@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::declare_reported_assumptions;
 use serde_json::json;
 
 fn ultra_action(timestamp_us: u64) -> GameActionCommand {
@@ -33,9 +32,6 @@ fn request() -> GameScenarioRequest {
     req.actors[0].initial_energy = 1000;
     req.actors[0].energy_capacity = 1000;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4]).unwrap();
-    let model = crate::characters::zankou::forms::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].static_stats.atk = Ratio {
         numerator: 1000,
@@ -49,20 +45,6 @@ fn request() -> GameScenarioRequest {
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].hp_max = 10_000_000;
     req.targets[0].hp_current = 10_000_000;
-    req.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::packet_semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID.into(),
-        crate::characters::packet_semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req
 }
 
@@ -374,9 +356,6 @@ fn vile_ash_application_uses_living_recipients_at_impact() {
 #[test]
 fn defeated_wearer_stops_future_dot_and_equipment_refresh() {
     let mut req = equipped_request(1);
-    let hypothesis = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(hypothesis.into(), hypothesis.description().into());
     req.relative_duration_us = 51_000_000;
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 6_500_000,
@@ -394,23 +373,4 @@ fn defeated_wearer_stops_future_dot_and_equipment_refresh() {
     assert_eq!(ticks.last().unwrap()["time_us"], 11_697_196);
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
     assert!(gaze_marks(&report).is_empty());
-}
-
-#[test]
-fn strict_scheduling_replay_requires_the_new_policy() {
-    let mut req = request();
-    req.actions = vec![ultra_action(0)];
-    req.relative_duration_us = 40_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    let assumptions: std::collections::BTreeMap<String, String> =
-        declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
-    req.model_assumptions.extend(assumptions);
-    for actor in &mut req.actors {
-        actor.talent_levels = None;
-        actor.purchased_skill_level = 1;
-    }
-    assert_eq!(
-        run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["execution_completed"],
-        true
-    );
 }

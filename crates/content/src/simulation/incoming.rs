@@ -65,18 +65,13 @@ fn absorb_broken_shield_overflow(
         if !seen_sources.insert(overflow.owner) {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut state.execution_model_assumptions,
-            overflow.model,
-        )?;
         let Some(cap) = overflow.cap(request, state)? else {
             continue;
         };
         let amount = (*residual).min(cap);
         *residual -= amount;
         absorbed_by_effects.push(super::GameIncomingEffectAbsorptionReceipt {
-            effect_id: overflow.model.into(),
+            effect_id: overflow.effect_id.into(),
             source_actor_index: overflow.owner,
             broken_shield: broken_shield.clone(),
             amount,
@@ -257,11 +252,6 @@ fn settle_share(
             ..Default::default()
         }),
     });
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        super::events::INCOMING_DAMAGE_HYPOTHESIS_ID,
-    )?;
     if settled.actual_hp_loss > 0 {
         crate::gear::on_damage_received(ctx, actor_index, settled.actual_hp_loss)?;
     }

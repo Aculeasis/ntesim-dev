@@ -19,7 +19,9 @@ fn continuing_request(case: &Case, owner: &str) -> GameScenarioRequest {
     req.targets[0].resistance = Ratio::zero();
     let skill = case.skill.expect("continuing owner has a modeled Skill");
     let (
-        pre_normal_inputs,
+        chain_starts,
+        chain_us,
+        pre_chains,
         skill_times,
         burst_time,
         continuation_time,
@@ -28,7 +30,9 @@ fn continuing_request(case: &Case, owner: &str) -> GameScenarioRequest {
         burst_effect,
     ) = match owner {
         "shinku" => (
-            30,
+            [0, 800_000, 1_600_000, 2_400_000, 3_200_000],
+            4_000_000,
+            6,
             [24_000_000, 30_000_000],
             31_200_000,
             44_450_242,
@@ -37,92 +41,65 @@ fn continuing_request(case: &Case, owner: &str) -> GameScenarioRequest {
             "GE_Player_Shinku_UltraSkill1_Damage",
         ),
         "hathor" => (
-            20,
-            [16_000_000, 22_000_000],
-            23_200_000,
-            35_718_597,
-            36_000_000,
+            [0, 1_134_310, 2_651_646, 3_968_856, 5_836_270],
+            8_224_615,
+            4,
+            [33_000_000, 50_000_000],
+            52_000_000,
+            62_000_000,
+            72_000_000,
             "GA_Hathor_UltraSkill",
             "GE_Player_Hathor_UltraSkill1_Damage",
         ),
         "skia" => (
-            25,
-            [20_000_000, 26_000_000],
-            27_200_000,
-            35_200_000,
-            40_000_000,
+            [0, 299_696, 965_193, 1_811_588, 2_679_445],
+            3_677_931,
+            5,
+            [20_000_000, 36_000_000],
+            37_350_000,
+            42_500_000,
+            48_000_000,
             "GA_Skia_UltraSkill",
             "GE_Player_Skia_UltraSkill1_Damage",
         ),
         _ => unreachable!("owner fixture is Shinku, Hathor, or Skia"),
     };
     req.relative_duration_us = horizon;
-
-    let mut actions = Vec::new();
-    for input in 0..pre_normal_inputs {
-        actions.push(mint_timed_action(
-            input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
+    let legacy_timing = owner == "shinku";
+    let normal_chain = |start: u64| {
+        chain_starts.map(|offset| {
+            mint_timed_action(
+                start + offset,
+                case.melee.0,
+                case.melee.1,
+                0,
+                if legacy_timing { 800_000 } else { 0 },
+                0,
+            )
+        })
+    };
+    let mut actions: Vec<_> = (0..pre_chains)
+        .flat_map(|cycle| normal_chain(cycle * chain_us))
+        .collect();
     for timestamp in skill_times {
         actions.push(mint_timed_action(
-            timestamp, skill.0, skill.1, 0, 1_200_000, 6_000_000,
+            timestamp,
+            skill.0,
+            skill.1,
+            0,
+            if legacy_timing { 1_200_000 } else { 0 },
+            if legacy_timing { 6_000_000 } else { 0 },
         ));
     }
     actions.push(mint_timed_action(
         burst_time,
         burst,
         burst_effect,
-        if owner == "shinku" { 60 } else { 100 },
-        if owner == "shinku" {
-            7_253_918
-        } else {
-            2_000_000
-        },
+        if legacy_timing { 60 } else { 100 },
+        if legacy_timing { 7_253_918 } else { 0 },
         20_000_000,
     ));
-    for input in 0..5 {
-        actions.push(mint_timed_action(
-            continuation_time + input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
-    let timestamps = actions
-        .iter()
-        .map(|action| match action {
-            GameActionCommand::InvokeAbility { timestamp_us, .. } => *timestamp_us,
-            _ => unreachable!("owner rotation only contains ability inputs"),
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(timestamps.len(), pre_normal_inputs as usize + 8);
-    assert_eq!(
-        &timestamps[..pre_normal_inputs as usize],
-        &(0_u64..pre_normal_inputs)
-            .map(|i| i * 800_000)
-            .collect::<Vec<_>>()
-    );
-    assert_eq!(
-        &timestamps[pre_normal_inputs as usize..],
-        &[
-            skill_times[0],
-            skill_times[1],
-            burst_time,
-            continuation_time,
-            continuation_time + 800_000,
-            continuation_time + 1_600_000,
-            continuation_time + 2_400_000,
-            continuation_time + 3_200_000,
-        ]
-    );
+    actions.extend(normal_chain(continuation_time));
     req.actions = actions;
     req
 }
@@ -223,9 +200,9 @@ fn hathor_empty_energy_rotation_spends_burst_and_continues() {
         &mut expected_hits,
         "GA_Hathor_UltraSkill",
         &[
-            ("GE_Player_Hathor_UltraSkill1_Damage", 37_927, 40),
-            ("GE_Player_Hathor_UltraSkill1_Damage", 37_927, 40),
-            ("GE_Player_Hathor_UltraSkill2_Damage", 200_077, 40),
+            ("GE_Player_Hathor_UltraSkill1_Damage", 6596, 5),
+            ("GE_Player_Hathor_UltraSkill1_Damage", 6596, 5),
+            ("GE_Player_Hathor_UltraSkill2_Damage", 34796, 5),
         ],
     );
     push_packets(&mut expected_hits, "GA_Hathor_Melee", &NORMAL);
@@ -240,11 +217,21 @@ fn hathor_empty_energy_rotation_spends_burst_and_continues() {
     charge.extend(NORMAL_CHARGE);
     assert_eq!(charge.len(), 71);
     let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((58, 100, 100)));
-    assert_hit_oracle(&report, &expected_hits, (1_244_411, 40));
-    assert_one_burst_spend(&report, 23_200_000, 100);
+    assert_hit_oracle(&report, &expected_hits, (169_048, 5));
+    let power = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "hathor_power_gain")
+        .collect::<Vec<_>>();
+    assert_eq!(power.len(), 2);
+    for grant in power {
+        assert_eq!(grant["energy_change"]["gross"], 10);
+    }
+    assert_one_burst_spend(&report, 52_000_000, 100);
     assert_eq!(report["final_actor_states"][0]["energy"], 22);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 128);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 6);
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 148);
+    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 26);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     assert_eq!(
         report["final_actor_states"][0]["charge_remainder"],
@@ -291,9 +278,13 @@ fn skia_empty_energy_rotation_spends_burst_and_continues() {
     for _ in 0..5 {
         push_packets(&mut expected_hits, "GA_Skia_Melee", &NORMAL);
     }
-    for _ in 0..2 {
-        push_packets(&mut expected_hits, "GA_Skia_Skill", &SKILL);
-    }
+    push_packets(&mut expected_hits, "GA_Skia_Skill", &SKILL);
+    push_packets(
+        &mut expected_hits,
+        "GA_Skia_Skill",
+        &[("GE_Player_Skia_SkillShadowAtk_Damage", 943, 2); 14],
+    );
+    push_packets(&mut expected_hits, "GA_Skia_Skill", &SKILL);
     push_packets(
         &mut expected_hits,
         "GA_Skia_UltraSkill",
@@ -305,32 +296,33 @@ fn skia_empty_energy_rotation_spends_burst_and_continues() {
         ],
     );
     push_packets(&mut expected_hits, "GA_Skia_Melee", &NORMAL);
-    assert_eq!(expected_hits.len(), 70);
+    assert_eq!(expected_hits.len(), 84);
 
     let mut charge = Vec::new();
     for _ in 0..5 {
         charge.extend(NORMAL_CHARGE);
     }
     charge.extend(SKILL_CHARGE);
+    charge.extend([1814; 14]);
     charge.extend(SKILL_CHARGE);
     charge.extend(NORMAL_CHARGE);
-    assert_eq!(charge.len(), 66);
-    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((57, 100, 100)));
-    assert_hit_oracle(&report, &expected_hits, (20_147, 1));
-    assert_one_burst_spend(&report, 27_200_000, 100);
-    assert_eq!(report["final_actor_states"][0]["energy"], 21);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 139);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 18);
+    assert_eq!(charge.len(), 80);
+    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((71, 100, 100)));
+    assert_hit_oracle(&report, &expected_hits, (26_748, 1));
+    assert_one_burst_spend(&report, 37_350_000, 100);
+    assert_eq!(report["final_actor_states"][0]["energy"], 22);
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 165);
+    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 43);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     assert_eq!(
         report["final_actor_states"][0]["charge_remainder"],
-        fraction(4, 5)
+        fraction(49, 250)
     );
     for recipient in 1..3 {
-        assert_eq!(report["final_actor_states"][recipient]["energy"], 83);
+        assert_eq!(report["final_actor_states"][recipient]["energy"], 99);
         assert_eq!(
             report["final_actor_states"][recipient]["charge_remainder"],
-            fraction(22, 25)
+            fraction(147, 1250)
         );
     }
 }
@@ -562,20 +554,6 @@ fn lacrimosa_rose_continuing_request(case: &Case) -> GameScenarioRequest {
     req.targets[0].defense = 1080;
     req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 56_000_000;
-    req.model_assumptions.insert(
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID.into(),
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
 
     let (normal_ability, normal_effect, _) = case.melee;
     let (skill_ability, skill_effect, _) = case.skill.unwrap();
@@ -636,8 +614,8 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
         ("GE_Player_Lacrimosa_Melee4_Damage", 15447, 100),
         ("GE_Player_Lacrimosa_Melee4_Damage", 15447, 100),
         ("GE_Player_Lacrimosa_Melee4_Damage", 15447, 100),
-        ("GE_Player_Lacrimosa_Melee6_Damage", 9462, 5),
         ("GE_Player_Lacrimosa_Melee5_Damage", 121011, 100),
+        ("GE_Player_Lacrimosa_Melee6_Damage", 9462, 5),
     ];
     const BURST: [(&str, u64, u64); 5] = [
         ("GE_Player_Lacrimosa_UltraSkill1_Damage", 45999, 50),
@@ -646,29 +624,46 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
         ("GE_Player_Lacrimosa_UltraSkill1_Damage", 45999, 50),
         ("GE_Player_Lacrimosa_UltraSkill2_Damage", 304437, 50),
     ];
-    const NORMAL_CHARGE: [u64; 10] = [1428, 614, 614, 614, 4386, 607, 607, 607, 7454, 4767];
     let case = CASES
         .iter()
         .find(|case| case.owner == "character:1004")
         .unwrap();
     let req = lacrimosa_rose_continuing_request(case);
 
-    let mut charge = Vec::new();
-    for _ in 0..6 {
-        charge.extend(NORMAL_CHARGE);
-    }
-    charge.push(6400);
-    charge.extend(NORMAL_CHARGE);
-    assert_eq!(charge.len(), 71);
-    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((61, 120, 120)));
+    let report = super::super::edgar_full::run(&req);
 
     let receipts = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(receipts.len(), 107);
-    let direct = receipts
+    assert_eq!(receipts.len(), 132);
+    let mut direct = receipts
         .iter()
         .filter(|hit| hit["damage_effect_id"] != "GE_Player_Lacrimosa_Blood_Damage")
         .collect::<Vec<_>>();
     assert_eq!(direct.len(), 76);
+    let charge: Vec<_> = direct
+        .iter()
+        .filter_map(|hit| {
+            Some(match hit["damage_effect_id"].as_str().unwrap() {
+                "GE_Player_Lacrimosa_Melee1_Damage" => 1428,
+                "GE_Player_Lacrimosa_Melee2_Damage" => 614,
+                "GE_Player_Lacrimosa_Melee3_Damage" => 4386,
+                "GE_Player_Lacrimosa_Melee4_Damage" => 607,
+                "GE_Player_Lacrimosa_Melee5_Damage" => 4767,
+                "GE_Player_Lacrimosa_Melee6_Damage" => 7454,
+                "GE_Player_Lacrimosa_Skill1_Damage" => 6400,
+                _ => return None,
+            })
+        })
+        .collect();
+    assert_eq!(charge.len(), 71);
+    assert_flow_with_spend(
+        case,
+        &req,
+        &report,
+        &charge,
+        &[(1, 1); 3],
+        Some((61, 120, 120)),
+    );
+
     let mut expected_direct = Vec::new();
     for _ in 0..6 {
         push_packets(&mut expected_direct, "GA_Lacrimosa_Melee", &NORMAL);
@@ -680,6 +675,8 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
     );
     push_packets(&mut expected_direct, "GA_Lacrimosa_UltraSkill", &BURST);
     push_packets(&mut expected_direct, "GA_Lacrimosa_Melee", &NORMAL);
+    direct.sort_by_key(|hit| hit["damage_effect_id"].as_str().unwrap());
+    expected_direct.sort_by_key(|(_, effect, _, _)| *effect);
     for (hit, (ability, effect, numerator, denominator)) in direct.iter().zip(&expected_direct) {
         assert_eq!(hit["ability_id"], *ability);
         assert_eq!(hit["damage_effect_id"], *effect);
@@ -695,16 +692,15 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
         .iter()
         .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
         .collect::<Vec<_>>();
-    assert_eq!(ticks.len(), 31);
+    assert_eq!(ticks.len(), 56);
     for (index, tick) in ticks.iter().enumerate() {
-        let time_us =
-            25_000_000 + index as u64 * 1_000_000 + if index == 0 { 0 } else { 2_000_000 };
-        let stacks = if index == 0 {
-            5
-        } else if index <= 3 {
-            10
-        } else {
-            9 - ((index - 4) / 3) as u64
+        let time_us = (index as u64 + 1) * 1_000_000 + if index >= 25 { 2_000_000 } else { 0 };
+        let stacks = match index {
+            0 => 4,
+            1 => 5,
+            2 => 9,
+            3..=30 => 10,
+            _ => 9 - ((index - 31) / 3) as u64,
         };
         assert_eq!(tick["actor_index"], 0);
         assert_eq!(tick["time_us"], time_us);
@@ -725,7 +721,7 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
     }
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
-        fraction(6_124_707, 100)
+        fraction(7_657_038, 100)
     );
 
     let costs = report["trace"]
@@ -763,7 +759,7 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
         .filter(|buff| {
             buff["id"] == crate::weapons::rose::THORN_BUFF_ID
                 && buff["owner_actor"] == 0
-                && buff["duration"]["expires_at_us"] == 58_000_000
+                && buff["duration"]["expires_at_us"] == 59_000_000
         })
         .collect::<Vec<_>>();
     assert_eq!(

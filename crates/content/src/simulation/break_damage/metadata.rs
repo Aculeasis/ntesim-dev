@@ -10,10 +10,7 @@ pub(super) fn packet(element: &str) -> Result<ActionPacketMetadata, String> {
         "PSYCHE" => DamageElement::Psyche,
         _ => return Err("unsupported Break contribution element".into()),
     };
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: super::HYPOTHESIS_ID.as_str().into(),
-        description: super::HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     Ok(ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),

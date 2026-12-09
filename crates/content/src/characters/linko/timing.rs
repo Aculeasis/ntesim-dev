@@ -1,6 +1,4 @@
-use super::skill::{
-    BURST, BURST_RELEASE_US, CHAIN_HYPOTHESIS_ID, FINISHER, FINISHER_A2, NORMAL, SKILL,
-};
+use super::skill::{BURST, BURST_RELEASE_US, FINISHER, FINISHER_A2, NORMAL, SKILL};
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::{
     GameScenarioRequest, PlayerInput, events::GameEventData, state::ActorRuntime,
@@ -121,7 +119,7 @@ pub(crate) fn recovery(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     let state = actor.character.linko().ok()?;
     if input == "jump" && state.airborne {
         return None;
@@ -136,7 +134,6 @@ pub(crate) fn recovery(
         None
     };
     gate.or_else(|| (input == "jump").then_some(actor.locked_until_us))
-        .map(|deadline| (deadline, CHAIN_HYPOTHESIS_ID))
 }
 
 pub(crate) fn held_normal_recovery(
@@ -144,12 +141,12 @@ pub(crate) fn held_normal_recovery(
     actor: &ActorRuntime,
     input: &str,
     hold: crate::simulation::GameHoldInput,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     (request.uses_source_timing()
         && input == NORMAL
         && hold.duration_us > 0
         && !actor.character.linko().ok()?.riposte_ready)
-        .then_some((actor.locked_until_us, CHAIN_HYPOTHESIS_ID))
+        .then_some(actor.locked_until_us)
 }
 
 fn deadline(action: &Action, input: &str) -> Option<u64> {

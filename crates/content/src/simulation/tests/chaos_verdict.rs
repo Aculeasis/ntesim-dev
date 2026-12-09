@@ -3,17 +3,12 @@ use super::*;
 use crate::simulation::{GameActorDamageEvent, GameActorInterruptEvent, GameHoldInput};
 use serde_json::{Value, json};
 
-fn model(req: &mut GameScenarioRequest, id: crate::HypothesisId) {
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
-}
 pub(super) fn request(targets: usize, form: bool) -> GameScenarioRequest {
     let mut req = if form {
         super::chaos_form::request(targets)
     } else {
         super::chaos_clock::request(targets)
     };
-    model(&mut req, crate::HypothesisId::ChaosNeutralVerdictV1);
     req.relative_duration_us = 25_000_000;
     req
 }
@@ -123,7 +118,7 @@ fn chaos_full_verdict_spends_once_across_targets_and_cannot_repeat_without_new_c
             super::chaos_crime::chain(&mut req, &mut time);
         }
         hold(&mut req, 17_000_000);
-        hold(&mut req, 19_902_033);
+        hold(&mut req, 20_328_841);
         let report = run(&req);
         assert_eq!(
             report["execution_completed"], true,
@@ -240,7 +235,6 @@ fn chaos_interrupted_verdict_cancels_pending_spend_but_never_refunds_committed_f
         (11_668_340, 1000, 3),
     ] {
         let mut req = request(3, true);
-        model(&mut req, crate::HypothesisId::ChaosForcedInterruptV1);
         hold(&mut req, 9_703_042);
         req.interrupt_events = vec![GameActorInterruptEvent {
             timestamp_us: time,
@@ -261,7 +255,6 @@ fn chaos_interrupted_verdict_cancels_pending_spend_but_never_refunds_committed_f
 fn chaos_full_verdict_immunity_ends_at_actual_recovery_or_interruption_and_misses_do_not_refund() {
     let mut req = request(1, true);
     hold(&mut req, 9_703_042);
-    model(&mut req, crate::HypothesisId::CombatIncomingDamageFixtureV1);
     req.incoming_damage_events = [7_803_698, 7_803_699]
         .map(|timestamp_us| GameActorDamageEvent {
             timestamp_us,
@@ -284,7 +277,6 @@ fn chaos_full_verdict_immunity_ends_at_actual_recovery_or_interruption_and_misse
     assert_eq!(crime(&report)["spent"], json!("1000/1"));
     assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
     assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 100);
-    model(&mut req, crate::HypothesisId::ChaosForcedInterruptV1);
     req.interrupt_events = vec![GameActorInterruptEvent {
         timestamp_us: 11_683_605,
         actor_index: 0,
@@ -306,11 +298,9 @@ fn chaos_neutral_verdict_rejects_unbound_short_combo_and_caller_selected_branch(
     let mut req = request(1, false);
     hold(&mut req, 0);
     req.hold_inputs.get_mut(&0).unwrap().duration_us = 999_999;
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("combo holds")
-    );
+    let report = run(&req);
+    assert_eq!(report["execution_completed"], false);
+    assert!(branch_hits(&report).is_empty());
     req.hold_inputs.get_mut(&0).unwrap().duration_us = 1_000_000;
     if let GameActionCommand::InvokeAbility {
         damage_effect_id, ..
@@ -329,7 +319,6 @@ fn chaos_neutral_verdict_rejects_unbound_short_combo_and_caller_selected_branch(
 fn chaos_verdict_completion_settles_same_time_lethal_hp_before_spend_and_ordinary_admission() {
     let mut req = request(1, true);
     hold(&mut req, 9_703_042);
-    model(&mut req, crate::HypothesisId::CombatIncomingDamageFixtureV1);
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 6_800_000,
         actor_index: 0,

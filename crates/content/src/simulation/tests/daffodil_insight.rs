@@ -1,7 +1,6 @@
 use super::daffodil_actions::{make_action, request};
 use super::*;
 use crate::characters::daffodil::insight;
-use crate::simulation::tests::support::declare_reported_assumptions;
 use crate::simulation::{
     break_damage::{self, BreakPacket},
     state::GameSimulatorState,
@@ -134,7 +133,9 @@ fn daffodil_insight_is_per_source_target_and_expiry_not_self_eyes() {
 
 #[test]
 fn daffodil_a3_does_not_extend_self_eyes_to_target_insight_lifetime() {
-    for (time, expected) in [(35_098_905, (1837, 20)), (35_098_906, (167, 2))] {
+    // Self Eyes expires 30 World seconds after Finale starts. The Normal's
+    // damage samples it at contact, 185308 us after the input.
+    for (time, expected) in [(34_913_697, (1837, 20)), (34_913_698, (167, 2))] {
         let mut req = request();
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([3]).unwrap();
         req.relative_duration_us = 31_000_000;
@@ -202,25 +203,9 @@ fn daffodil_insight_clears_on_direct_or_break_defeat_and_pending_repeats_cancel(
             numerator: 3,
             denominator: 1,
         };
-        req.relative_duration_us = 5_000_000;
-        req.actions = vec![make_action(
-            0,
-            0,
-            "GA_Daffodill_UltraSkill",
-            "GE_Player_Daffodill_UltraSkill1_Damage",
-            120,
-            20_000_000,
-        )];
-        for second in 1..5 {
-            req.actions.push(make_action(
-                second * 1_000_000,
-                0,
-                "GA_Daffodill_Melee",
-                "GE_Player_Daffodill_Melee1_Damage",
-                0,
-                0,
-            ));
-        }
+        req.relative_duration_us = 12_000_000;
+        req.actions = vec![super::daffodil_clock::burst(0)];
+        super::daffodil_clock::chain(&mut req, 5_099_006);
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -248,31 +233,4 @@ fn daffodil_insight_clears_on_direct_or_break_defeat_and_pending_repeats_cancel(
             .count();
         assert_eq!(breaks, if hp == 1 { 0 } else { 1 });
     }
-}
-
-#[test]
-fn daffodil_insight_strict_execution_requires_the_reached_owner_model() {
-    let mut req = setup(&[4, 5]);
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 1;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Daffodill_UltraSkill",
-        "GE_Player_Daffodill_UltraSkill1_Damage",
-        120,
-        20_000_000,
-    )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    req.model_assumptions = declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
-    req.model_assumptions.insert(
-        insight::HYPOTHESIS.into(),
-        insight::HYPOTHESIS.description().into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
 }

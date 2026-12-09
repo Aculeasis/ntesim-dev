@@ -1,7 +1,4 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangHoldBranchesV1;
 
 pub(crate) const BRANCH1_PACKET: &str = "GE_Player_Cang_Branch1_Damage";
 pub(crate) const BRANCH1_1_PACKET: &str = "GE_Player_Cang_Branch1_1_Damage";
@@ -21,8 +18,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         return Ok(false);
     }
 
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
-
     let explosion_packet = if is_branch1 {
         BRANCH1_1_PACKET
     } else {
@@ -40,24 +35,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             .checked_add(if is_branch1 { 416_667 } else { 251_127 })
             .ok_or("Baicang held impact overflow")?,
         hold_us
-            .checked_add(if is_branch1 && super::clock::accepted(ctx.request) {
-                1_341_224
-            } else if is_branch1 {
-                1_481_224
-            } else {
-                1_329_568
-            })
+            .checked_add(if is_branch1 { 1_341_224 } else { 1_329_568 })
             .ok_or("Baicang held recovery overflow")?,
     )?;
     ctx.scope_primary_capped_aoe_group(packet_id, super::timing::MELEE_TARGET_CAP)?;
 
     // Schedule 3 explosions
     for offset in if is_branch1 {
-        [if super::clock::accepted(ctx.request) {
-            666_667
-        } else {
-            736_667
-        }; 3]
+        [{ 666_667 }; 3]
     } else {
         [600_174, 617_079, 633_235]
     } {

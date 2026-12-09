@@ -21,7 +21,6 @@ pub(crate) fn observe_admission(
     command_index: usize,
     ability: &str,
     metadata: &crate::simulation::metadata::ActionMetadata,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
     trace: &mut Vec<crate::simulation::GameEventReceipt>,
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
@@ -31,7 +30,6 @@ pub(crate) fn observe_admission(
         state,
         actor_index,
         metadata,
-        assumptions,
         trace,
     )?;
     crate::characters::edgar::observe_admission(
@@ -40,7 +38,6 @@ pub(crate) fn observe_admission(
         actor_index,
         ability,
         metadata,
-        assumptions,
         trace,
     )?;
     crate::characters::iroi::clock::a2::observe_team_admission(

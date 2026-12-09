@@ -1,5 +1,4 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::simulation::{
     ExactFraction as F, GameActorConfig, GameScenarioRequest, state::ActorRuntime,
 };
@@ -9,7 +8,6 @@ use ntesim_core::buffs::dispatch::{
 };
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CharacterZankouCrimsonReverieV1;
 pub(crate) const KINDLING_CAP: u32 = 1;
 
 pub(crate) fn initial_kindling(initial: Option<crate::formula::Ratio>) -> Result<u32, String> {
@@ -32,15 +30,10 @@ pub(crate) fn initialize_team(
     config: &GameActorConfig,
     actor_index: usize,
     buffs: &mut BuffManager,
-    request: &GameScenarioRequest,
-    assumptions: &mut BTreeMap<String, String>,
+    _request: &GameScenarioRequest,
 ) -> Result<(), String> {
     if config.character_id != "character:1036" {
         return Ok(());
-    }
-    crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
-    if config.awakening.has_effect(1) {
-        crate::runtime_api::record_hypothesis_id(request, assumptions, super::modifiers::MODEL)?;
     }
     buffs
         .apply_buff(

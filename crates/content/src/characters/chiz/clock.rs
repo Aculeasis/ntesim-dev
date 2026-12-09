@@ -12,8 +12,6 @@ mod profile;
 #[cfg(test)]
 mod tests;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizOrdinaryClockV1;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Normal(usize),
@@ -43,14 +41,6 @@ struct Action {
     groups: BTreeMap<String, (u64, u64)>,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(super) fn jump_gate(actor: &ActorRuntime) -> Option<u64> {
     let crate::characters::RuntimeState::Chiz(state) = &actor.character else {
         return None;
@@ -64,10 +54,10 @@ pub(super) fn has_active(actor: &ActorRuntime) -> bool {
 }
 
 pub(crate) fn initialize(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if accepted(request) {
+    {
         actor.character.chiz_mut()?.clock = Some(Box::default());
     }
     Ok(())
@@ -193,9 +183,6 @@ pub(crate) fn stop(
 }
 
 pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let now = ctx.state.current_time_us;
     if ctx.state.actors[owner].hp == 0 {
         ctx.queue.retain(|event| !matches!(&event.data,
@@ -203,9 +190,7 @@ pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), St
             && !matches!(&event.data,GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::events::Event::HitPause {owner:source,..})) if *source==owner));
     }
     stop(&mut ctx.state.actors[owner], ctx.queue, now)?;
-    if super::secondary::accepted(ctx.request)
-        && let Some(clock) = &mut ctx.state.actors[owner].character.chiz_mut()?.clock
-    {
+    if let Some(clock) = &mut ctx.state.actors[owner].character.chiz_mut()?.clock {
         clock.tracker = HitlagTracker::default();
     }
     Ok(())
@@ -219,9 +204,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Chiz ordinary clock requires the canonical Normal input".into());
     }
-    ctx.record_hypothesis(MODEL)?;
-    ctx.record_hypothesis(super::skill::CHAIN_HYPOTHESIS_ID)?;
-    ctx.record_hypothesis(crate::HypothesisId::ChizNormalGrainV1)?;
     stop(ctx.actor, ctx.queue, ctx.time_us)?;
     let state = ctx.actor.character.chiz_mut()?;
     state.normal_stage = crate::characters::normal::after_gap(
@@ -364,7 +346,7 @@ pub(crate) fn dodge(
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let (duration_us, rate) = profile::pause(ctx.damage_effect_id);
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 || duration_us == 0 {
+    if ctx.applied_hp_loss == 0 || duration_us == 0 {
         return Ok(());
     }
     let group = ctx

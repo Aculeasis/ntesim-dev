@@ -2,8 +2,6 @@ use super::*;
 
 pub const VERSION: &str = "native-pilot-profiling-v1";
 
-pub const DEFAULT_PILOT_HYPOTHESIS: &str = "Stage F representative pilot profiling across published teams, 120s real/mode scenarios, dilated timings (+10%, +20%), and deterministic stop-and-resume checkpointing.";
-
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct PilotBudget {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -147,10 +145,10 @@ pub struct PilotReport {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct PilotRequest {
     pub schema_version: u32,
     pub content_id: String,
-    pub hypothesis: String,
     pub teams: Vec<String>,
     pub scenarios: Vec<AcceptanceScenarioKind>,
     pub timing_multipliers: Vec<Ratio>,

@@ -379,26 +379,10 @@ fn zankou_normal_chain_strict_mode_and_off_field_packet_horizon() {
     assert!(result.report.execution_completed);
     super::assert_native_replay(&result);
     let mut req = result.request;
-    req.model_assumptions.extend(
-        result
-            .report
-            .resolved_model_assumption_ids
-            .into_iter()
-            .filter_map(|id| {
-                let description = ntesim_contracts::get_hypothesis_description(&id)?;
-                Some((id, description.into()))
-            }),
-    );
     for actor in &mut req.actors {
         actor.talent_levels = None;
         actor.purchased_skill_level = 1;
     }
-    req.model_assumptions.retain(|id, description| {
-        ntesim_contracts::get_hypothesis_description(id).is_some_and(|known| known == description)
-    });
-    let id = crate::characters::zankou::forms::MODEL;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     let report = run_game_scenario(&req, &Default::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -408,13 +392,6 @@ fn zankou_normal_chain_strict_mode_and_off_field_packet_horizon() {
     assert_eq!(report["hit_receipts"][0]["time_us"], 124456);
     assert_eq!(report["hit_receipts"][1]["time_us"], 342267);
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
-    req.model_assumptions
-        .insert(id.into(), "incorrect description".into());
-    assert!(
-        run_game_scenario(&req, &Default::default())
-            .unwrap_err()
-            .contains("conflicting reached model hypothesis")
-    );
 }
 
 #[test]

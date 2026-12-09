@@ -9,11 +9,11 @@ fn default_tabular_battery_passes_all_cases() {
     assert_eq!(report.status, "INCOMPLETE");
     assert!(!report.game_dps_computed);
     assert!(!report.acceptance_ready);
-    assert_eq!(report.total_cases, 6);
+    assert_eq!(report.total_cases, 5);
     assert_eq!(report.failed_cases, 0);
-    assert_eq!(report.passed_cases, 6);
+    assert_eq!(report.passed_cases, 5);
     assert!(report.exact_matches >= 2);
-    assert_eq!(report.documented_discrepancies.len(), 3);
+    assert_eq!(report.documented_discrepancies.len(), 2);
 
     for cr in &report.case_results {
         assert!(cr.passed, "Case {} did not pass", cr.case.case_id);
@@ -29,31 +29,6 @@ fn default_tabular_battery_passes_all_cases() {
             serde_json::to_value(saved).unwrap()
         );
     }
-}
-
-#[test]
-fn negative_resistance_discrepancy_is_accurately_isolated() {
-    let cases = default_tabular_cases();
-    let standard_case = cases
-        .iter()
-        .find(|c| c.case_id == "drive_calc_negative_res_standard")
-        .unwrap();
-    let community_case = cases
-        .iter()
-        .find(|c| c.case_id == "drive_calc_negative_res_conflict")
-        .unwrap();
-
-    let standard_res = evaluate_case(standard_case).unwrap();
-    let community_res = evaluate_case(community_case).unwrap();
-
-    assert!(standard_res.passed);
-    assert!(community_res.passed);
-
-    // Community model is ~1.30% higher at R = -0.20 (1.2987%)
-    let delta_pct = ((community_res.engine_non_crit - standard_res.engine_non_crit)
-        / standard_res.engine_non_crit)
-        * 100.0;
-    assert!((delta_pct - 1.2987).abs() < 1e-3);
 }
 
 #[test]

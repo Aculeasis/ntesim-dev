@@ -1,18 +1,9 @@
 //! Actual combat HP loss drives threshold fills and independently budgeted marks.
 use crate::runtime_api::{ActorHitContext, CallbackContext, DamageContext, HitModifiers};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-use crate::simulation::{
-    ExactFraction as F, GameCausalTrigger, GameEventReceipt, GameScenarioRequest,
-};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::FadiaFullKitV1;
+use crate::simulation::{ExactFraction as F, GameCausalTrigger, GameEventReceipt};
 const PACKET: &str = "GE_Player_Fadia_ZhouYin_Damage";
 const ABILITY: &str = "GA_Fadia_Transfer";
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 #[derive(Clone, Debug)]
 pub(crate) struct Mark {
     generation: u64,
@@ -72,9 +63,6 @@ pub(crate) fn changed(
     changes: &[crate::simulation::vitals::HpChange],
     trigger: GameCausalTrigger,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let Some(change) = changes.iter().find(|c| c.actor_index == owner) else {
         return Ok(());
     };
@@ -83,11 +71,6 @@ pub(crate) fn changed(
         return Ok(());
     }
     for loss in &change.combat_losses {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         let limit = threshold(ctx.request.actors[owner].character_level);
         if loss.max_hp - loss.hp_before < limit && loss.max_hp - loss.hp_after >= limit {
             let actor = &mut ctx.state.actors[owner];
@@ -295,7 +278,6 @@ fn transfer(
         "GA_Fadia_Skill",
         PACKET,
         None,
-        &ctx.request.model_assumptions,
     )?;
     let action = metadata.action_mut();
     action.ability_id = ABILITY.into();
@@ -515,7 +497,7 @@ pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<F, String> {
     let active = matches!(
         &ctx.actor.character,
         crate::characters::RuntimeState::Fadia(state)
-            if state.full_kit && state.lilith_until_us.is_some_and(|until| ctx.time_us < until)
+            if state.lilith_until_us.is_some_and(|until| ctx.time_us < until)
     );
     let captured = super::clock::flags(ctx.actor, ctx.command_index).1;
     F::new(

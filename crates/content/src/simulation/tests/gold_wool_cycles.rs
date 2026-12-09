@@ -31,7 +31,7 @@ fn gold_wool_native_lakshana_packets_keep_one_refreshed_crit_window_through_swit
             config,
             Default::default(),
             &ExecutionLimits::default(),
-            &script.options[0].loc,
+            &script,
         )
         .unwrap()
         .run(42)

@@ -127,7 +127,7 @@ pub fn eligible(execution: &SourceScenarioReport) -> bool {
 /// Studio retains it; comparison and search still require `eligible` rates.
 pub fn completed(execution: &SourceScenarioReport) -> bool {
     let report = &execution.report;
-    report.quality == Quality::BoundedHypothesis
+    report.quality == Quality::Modeled
         && super::eligibility::validate_completed(report).is_ok()
         && report.validate_clocks().is_ok()
         && execution.diagnostic.is_none()
@@ -228,8 +228,7 @@ pub fn batch(source: &str, request: &Request) -> Result<Batch, String> {
     Ok(result)
 }
 
-/// Compare only common dummy/clock/incoming assumptions. Owner-specific build
-/// models remain attached to each execution and may differ with legal gear.
+/// Compare common dummy, clock, and incoming damage settings.
 pub(super) fn context(program: &PreparedSourceScenario) -> Result<Value, String> {
     let mut value = serde_json::to_value(program.export().request).map_err(|e| e.to_string())?;
     let object = value
@@ -238,9 +237,9 @@ pub(super) fn context(program: &PreparedSourceScenario) -> Result<Value, String>
     for key in [
         "actors",
         "active_actor_index",
-        "model_assumptions",
         "seed",
         "incoming_damage_events",
+        "source_replay_binding",
         "incoming_dummy_sources",
         "incoming_damage_basis",
     ] {

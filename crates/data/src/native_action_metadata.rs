@@ -7,7 +7,6 @@
 //! manifest or prove that tables and package ID belong together. Baseline action
 //! tags default to consumed typed constants when no explicit tag overlay is
 //! supplied. Injected test tables must use an explicit hypothetical package ID.
-use ntesim_contracts::hypotheses::HypothesisId;
 use ntesim_contracts::sha256;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -45,14 +44,6 @@ fn row_hash(table: &str, row: &str, value: &Value) -> Result<String, String> {
     }
     Ok(hash)
 }
-
-/// Accepted model mapping from the native skill-level coordinate to action role.
-/// It is not a GameplayTag interpretation or evidence of a native trigger.
-pub const PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::AbilityIndexPrimaryActionRoleV1;
-pub const PRIMARY_ROLE_MAPPING_HYPOTHESIS: &str = PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.as_str();
-pub const PRIMARY_ROLE_MAPPING_HYPOTHESIS_DESCRIPTION: &str =
-    PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.description();
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -496,7 +487,7 @@ mod tests {
         );
         assert!(
             resolve_ability(
-                "hypothesis:fixture",
+                "test:fixture",
                 &tables,
                 "character:1019",
                 "GA_Mint019_Skill"
@@ -516,7 +507,7 @@ mod tests {
         tables.get_mut("DT_CharacterAbilityEffectConfig").unwrap()["rows"] =
             json!({"GA_Mint019_Skill":{"AbilityGameplayTag":{"TagName":""}}});
         let empty = resolve_ability(
-            "hypothesis:fixture",
+            "test:fixture",
             &tables,
             "character:1019",
             "GA_Mint019_Skill",
@@ -605,7 +596,7 @@ mod tests {
             .unwrap()
             .remove("GA_Mint019_Melee");
         let ability = resolve_ability(
-            "hypothesis:test-fixture",
+            "test:metadata-fixture",
             &tables,
             "character:1019",
             "GA_Mint019_Melee",
@@ -618,7 +609,7 @@ mod tests {
         let effect = &mut damage_table["rows"]["GE_Player_Mint_UtraSkill1_Damage_New"];
         effect.as_object_mut().unwrap().remove("DamageTypeEX");
         let damage = resolve_damage_effect(
-            "hypothesis:test-fixture",
+            "test:metadata-fixture",
             &tables,
             "GE_Player_Mint_UtraSkill1_Damage_New",
         )
@@ -627,10 +618,7 @@ mod tests {
         assert_eq!(damage.damage_type_ex, None);
         assert_eq!(damage.raw_damage_type_ex, None);
         assert!(damage.evidence.is_some());
-        assert_eq!(
-            damage.evidence.unwrap().content_id,
-            "hypothesis:test-fixture"
-        );
+        assert_eq!(damage.evidence.unwrap().content_id, "test:metadata-fixture");
     }
 
     #[test]

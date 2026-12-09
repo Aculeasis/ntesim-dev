@@ -235,18 +235,6 @@ fn source_direction_roundtrip_and_scheduled_export_preserve_explicit_front_and_b
                 .collect::<Vec<_>>(),
             vec![GameDashDirection::Back, GameDashDirection::Front]
         );
-        for (id, value) in crate::characters::source_choices::assumptions(
-            &scheduled.actors[1].character_id,
-            "dash",
-            false,
-            scheduled.combat_stamina.is_some(),
-        ) {
-            assert_eq!(
-                scheduled.model_assumptions.get(&id),
-                Some(&value),
-                "{owner}: {id}"
-            );
-        }
     }
 }
 

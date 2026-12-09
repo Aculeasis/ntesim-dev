@@ -30,11 +30,9 @@ fn noros_native_build_projects_a_legal_jiuyuan_skill() {
         Some(BTreeMap::from([("GA_Kuhara_Skill".into(), 8)]));
     request.action_projection = Some(ActionProjection {
         policy: ActionProjectionPolicy::NativeSkillLevelV1,
-        hypothesis: "Project Jiuyuan's purchased Skill coordinate from frozen native data.".into(),
     });
     request.gear_projection = Some(GearProjection {
         policy: GearProjectionPolicy::NativeWeaponCurveV1,
-        hypothesis: crate::weapons::noros::HYPOTHESIS_ID.description().into(),
     });
     let limits = ExecutionLimits::default();
     let native_build = equipment::compile(&tables, &request.builds[0].build).unwrap();
@@ -52,7 +50,22 @@ fn noros_native_build_projects_a_legal_jiuyuan_skill() {
     );
     let report = run_game_scenario(&compiled.scenario, &limits).unwrap();
     assert_eq!(report["execution_completed"], true);
-    assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 6);
+    let skill_packets = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| {
+            matches!(
+                hit["damage_effect_id"].as_str(),
+                Some(
+                    "GE_Player_Kuhara_Skill1_Damage"
+                        | "GE_Player_Kuhara_Skill2_Damage"
+                        | "GE_Player_Kuhara_Skill3_Damage"
+                )
+            )
+        })
+        .count();
+    assert_eq!(skill_packets, 6);
     let mut bare = compiled.scenario;
     bare.actors[0].gear_procs.clear();
     let baseline = run_game_scenario(&bare, &limits).unwrap();

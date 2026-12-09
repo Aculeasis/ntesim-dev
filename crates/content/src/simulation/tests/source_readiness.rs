@@ -243,7 +243,6 @@ fn readiness_keeps_native_packet_mode_guards_without_recovery_or_field_mutation(
     let initial = run(source);
     let mut state = crate::simulation::state::GameSimulatorState::new(&initial.request);
     // Internal settled-state fixture; source combat transitions remain Q4-L5.
-    state.actors[0].character.fadia_mut().unwrap().full_kit = true;
     state.actors[0].locked_until_us = 1_000_000;
     let inspect = |state: &crate::simulation::state::GameSimulatorState| {
         crate::simulation::availability::ability(
@@ -271,10 +270,7 @@ fn readiness_keeps_native_packet_mode_guards_without_recovery_or_field_mutation(
 
 #[test]
 fn source_fadia_skill_and_chiz_burst_initialize_their_existing_owner_dependencies() {
-    for (name, action, model) in [
-        ("fadia", "skill", crate::characters::fadia::effects::MODEL),
-        ("chiz", "burst", crate::characters::chiz::market::MODEL),
-    ] {
+    for (name, action) in [("fadia", "skill"), ("chiz", "burst")] {
         let result = run(&format!(
             "options duration=30 crit=fixed;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -287,12 +283,6 @@ fn source_fadia_skill_and_chiz_burst_initialize_their_existing_owner_dependencie
             result.diagnostic
         );
         assert!(result.report.hits_settled > 0);
-        assert!(
-            result
-                .report
-                .resolved_model_assumption_ids
-                .contains(model.as_str())
-        );
         let replay =
             crate::simulation::run_game_scenario_report(&result.request, &Default::default())
                 .unwrap();

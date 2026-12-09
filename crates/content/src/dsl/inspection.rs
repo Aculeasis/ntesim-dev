@@ -32,7 +32,6 @@ pub struct PartyInspection {
     pub content_id: String,
     pub active_actor_index: usize,
     pub actors: Vec<ActorInspection>,
-    pub model_assumption_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -84,7 +83,6 @@ impl PartyInspection {
             schema_version: 1,
             content_id: "ntesim-current".into(),
             active_actor_index: config.active_actor_index,
-            model_assumption_ids: config.model_assumptions.keys().cloned().collect(),
             actors: config
                 .actors
                 .iter()

@@ -3,7 +3,6 @@ use crate::simulation::{ExactFraction, GameScenarioRequest};
 use ntesim_core::buffs::dispatch::{BuffManager, BuffRecipient, BuffStackingScope};
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::AdlerTemperanceV1;
 pub(crate) const RNG_STREAM: &str = "adler.temperance";
 pub(crate) const DURATION_US: u64 = 15_000_000;
 const SOURCE: &str = "character:1033";

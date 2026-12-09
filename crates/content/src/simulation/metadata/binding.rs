@@ -42,10 +42,7 @@ pub(crate) fn resolve_action_metadata_with_owner(
                 primary_slot,
                 source_evidence: native.evidence.clone(),
                 identity_evidence: Some(native.config_evidence.clone()),
-                provenance: MetadataProvenance::AcceptedModelHypothesis {
-                    id: owner_role.hypothesis_id.into(),
-                    description: owner_role.description.into(),
-                },
+                provenance: MetadataProvenance::Modeled,
             })
         }
     }
@@ -53,35 +50,13 @@ pub(crate) fn resolve_action_metadata_with_owner(
 
 pub(super) fn owner_packet_semantics(
     effect_id: &str,
-    accepted_assumptions: &BTreeMap<String, String>,
-) -> Result<(BTreeSet<String>, Option<MetadataProvenance>), String> {
-    let mut tracked = super::TrackedAssumptions::new(accepted_assumptions);
-    owner_packet_semantics_tracked(effect_id, &mut tracked)
-}
-
-pub(super) fn owner_packet_semantics_tracked(
-    effect_id: &str,
-    accepted_assumptions: &mut super::TrackedAssumptions<'_>,
 ) -> Result<(BTreeSet<String>, Option<MetadataProvenance>), String> {
     let Some(semantics) = crate::characters::packet_semantics::resolve(effect_id) else {
         return Ok((BTreeSet::new(), None));
     };
-    if accepted_assumptions
-        .get(semantics.hypothesis_id.as_str())
-        .map(String::as_str)
-        != Some(semantics.hypothesis_id.description())
-    {
-        return Err(format!(
-            "packet {} requires exact accepted model assumption {}",
-            effect_id, semantics.hypothesis_id
-        ));
-    }
     Ok((
         semantics.tags.iter().map(|tag| (*tag).to_owned()).collect(),
-        Some(MetadataProvenance::AcceptedModelHypothesis {
-            id: semantics.hypothesis_id.as_str().into(),
-            description: semantics.hypothesis_id.description().into(),
-        }),
+        Some(MetadataProvenance::Modeled),
     ))
 }
 
@@ -90,7 +65,7 @@ pub(super) fn resolve_action_packet_binding(
     initiating_ability_id: &str,
     damage_effect_id: &str,
     native_packet: &NativeDamageEffectMetadata,
-    research: Option<(&crate::simulation::ResearchActionMetadata, &str)>,
+    research: Option<&crate::simulation::ResearchActionMetadata>,
 ) -> Result<ActionPacketBinding, String> {
     let native_ga_name = native_packet.ga_name.as_deref();
     let make = |kind, provenance| ActionPacketBinding {
@@ -102,7 +77,7 @@ pub(super) fn resolve_action_packet_binding(
     };
 
     if native_packet.row_state == RowState::MissingNativeRow {
-        let Some((metadata, description)) = research else {
+        let Some(metadata) = research else {
             return Err(format!(
                 "packet relationship for {initiating_ability_id} → {damage_effect_id} has no native row or explicit research declaration"
             ));
@@ -114,17 +89,14 @@ pub(super) fn resolve_action_packet_binding(
         }
         return Ok(make(
             ActionPacketBindingKind::ResearchDeclared,
-            Some(MetadataProvenance::AcceptedModelHypothesis {
-                id: metadata.hypothesis_id.clone(),
-                description: description.to_owned(),
-            }),
+            Some(MetadataProvenance::Modeled),
         ));
     }
 
     if let Some(native_ga_name) = native_ga_name
         && native_ga_name.eq_ignore_ascii_case(initiating_ability_id)
     {
-        if research.is_some_and(|(metadata, _)| metadata.packet_ga_name_binding.is_some()) {
+        if research.is_some_and(|metadata| metadata.packet_ga_name_binding.is_some()) {
             return Err(format!(
                 "research packet GAName binding for {damage_effect_id} is unused because its native GAName directly matches the initiating action"
             ));
@@ -149,19 +121,16 @@ pub(super) fn resolve_action_packet_binding(
                 owner_binding.packet_ga_name
             ));
         }
-        if research.is_some_and(|(metadata, _)| metadata.packet_ga_name_binding.is_some()) {
+        if research.is_some_and(|metadata| metadata.packet_ga_name_binding.is_some()) {
             return Err(format!(
                 "research packet GAName binding cannot override the owner-declared relationship for {damage_effect_id}"
             ));
         }
-        let provenance = MetadataProvenance::AcceptedModelHypothesis {
-            id: owner_binding.hypothesis_id.as_str().into(),
-            description: owner_binding.hypothesis_id.description().into(),
-        };
+        let provenance = MetadataProvenance::Modeled;
         return Ok(make(ActionPacketBindingKind::OwnerChild, Some(provenance)));
     }
 
-    let Some((metadata, description)) = research else {
+    let Some(metadata) = research else {
         let detail = native_ga_name.map_or_else(
             || "native row has no GAName".to_owned(),
             |name| format!("native GAName {name} does not match the initiating action"),
@@ -172,7 +141,7 @@ pub(super) fn resolve_action_packet_binding(
     };
     let declared_ga_name = metadata.packet_ga_name_binding.as_deref().ok_or_else(|| {
         format!(
-            "research packet relationship for {initiating_ability_id} → {damage_effect_id} requires packet_ga_name_binding and its exact accepted hypothesis"
+            "research packet relationship for {initiating_ability_id} → {damage_effect_id} requires packet_ga_name_binding"
         )
     })?;
     let Some(native_ga_name) = native_ga_name else {
@@ -187,9 +156,6 @@ pub(super) fn resolve_action_packet_binding(
     }
     Ok(make(
         ActionPacketBindingKind::ResearchDeclared,
-        Some(MetadataProvenance::AcceptedModelHypothesis {
-            id: metadata.hypothesis_id.clone(),
-            description: description.to_owned(),
-        }),
+        Some(MetadataProvenance::Modeled),
     ))
 }

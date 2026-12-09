@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "content_id": "ntesim-current",
-  "hypothesis": "Finalist evaluation under explicit research crit hypothesis, 1000-seed Monte Carlo trials, resource sustainability, and worsened timing checks (+10%, +20%).",
   "composition": "blackbird+daffodil+haniel+sakiri",
   "scenario_kind": "dps_1_real120",
   "seeds": [42, 43, 44, 45, 46],

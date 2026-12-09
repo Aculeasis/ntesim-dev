@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "content_id": "ntesim-current",
-  "hypothesis": "Hypothetical projection of audited legal equipment builds into variant simulation, preserving source receipts and incomplete quality.",
   "variants_csv": "archetype,tier,slot1,slot2,slot3,slot4\nTeam Loadout,T0,sakiri,lacrimosa,skia,nanally\n",
   "builds": {
     "sakiri": {

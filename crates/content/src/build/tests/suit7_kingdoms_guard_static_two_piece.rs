@@ -256,11 +256,6 @@ fn studio_quantizes_completed_hp_and_def_once_after_additions() {
         let report = studio_project(tables, &request).unwrap();
         assert_eq!(report.static_stats.hp, expected);
         assert_eq!(report.static_stats.def, expected);
-        assert_eq!(
-            report.model_assumptions
-                [crate::build::assumptions::STAT_QUANTIZATION_HYPOTHESIS_ID.as_str()],
-            crate::build::assumptions::STAT_QUANTIZATION_HYPOTHESIS_ID.description()
-        );
     }
 }
 

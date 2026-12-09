@@ -22,17 +22,9 @@ fn wide_resource_transport_preserves_native_decimal_components_in_json_and_binar
     );
     assert_eq!(inspected, serde_json::to_value(native_inspection).unwrap());
     assert_eq!(inspected["party"]["actors"][0]["weapon"]["fons"], 0);
-    let mut request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
+    let request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for model in [
-        ntesim_contracts::hypotheses::HypothesisId::ChizOrdinaryClockV1,
-        ntesim_contracts::hypotheses::HypothesisId::ChizExactFinanceV1,
-    ] {
-        request
-            .model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     let native = ntesim_content::simulation::run_game_scenario(
         &request,
         &ntesim_core::execution::ExecutionLimits::default(),
@@ -56,10 +48,6 @@ fn combat_resource_deposits_preserve_decimal_components_in_json_and_binary() {
     )
     .unwrap()
     .request;
-    let model = ntesim_contracts::hypotheses::HypothesisId::ChizBattleEntryV1;
-    request
-        .model_assumptions
-        .insert(model.into(), model.description().into());
     for (timestamp_us, leaving) in [(1_000_000, true), (2_000_000, false)] {
         request
             .combat_transition_events
@@ -117,17 +105,9 @@ assert.deepEqual(decodeWire(Uint8Array.from(binary)),native);
 #[test]
 fn hathor_power_energy_and_pool_receipts_preserve_json_and_binary_transport() {
     let source = "options duration=3; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; hathor add weapon=fork_wushoutieyu refine=1; hathor add cartridge=streetboxer count=4; target hp=1000000 def=0 resist%=0; active hathor; hathor skill;";
-    let mut request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
+    let request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for model in [
-        ntesim_contracts::hypotheses::HypothesisId::HathorOrdinaryClockV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorTapPowerV1,
-    ] {
-        request
-            .model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     let report = simulation::run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true);
     assert!(
@@ -146,14 +126,6 @@ fn hathor_gaze_dummy_observations_preserve_native_json_binary_and_replay() {
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for model in [
-        ntesim_contracts::hypotheses::HypothesisId::HathorOrdinaryClockV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorTapPowerV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorGazeV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req.dummy_combat_events = vec![
         simulation::GameDummyCombatEvent::Proximity {
             timestamp_us: 0,
@@ -181,16 +153,6 @@ fn hathor_held_and_dummy_incoming_provenance_preserve_json_binary_transport() {
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for model in [
-        ntesim_contracts::hypotheses::HypothesisId::HathorOrdinaryClockV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorTapPowerV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorGazeV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorHeldSkillV1,
-        ntesim_contracts::hypotheses::HypothesisId::CombatIncomingDamageFixtureV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req.hold_inputs.insert(
         0,
         simulation::GameHoldInput {
@@ -231,21 +193,19 @@ fn incoming_defense_basis_and_sampled_exact_def_preserve_json_binary_transport()
     req.actors[0].static_stats.def_percent = ntesim_core::formula::Ratio::zero();
     req.actors[0].static_stats.def_flat = ntesim_core::formula::Ratio::zero();
     req.targets[0].level = 80;
-    let model = ntesim_contracts::hypotheses::HypothesisId::CombatIncomingDefenseV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.incoming_dummy_sources.insert(0, 0);
     req.incoming_damage_basis
         .insert(0, simulation::GameIncomingDamageBasis::BeforeDefense);
     let report = simulation::run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true);
+    // Mint has 1200 DEF on field. Round 1000 * 1080 / (1080 + 1200).
     assert_eq!(
         report["incoming_damage_receipts"][0]["delivered_damage"],
-        519
+        474
     );
     assert_eq!(
         report["incoming_damage_receipts"][0]["defense_mitigation"]["recipient_defense"],
-        serde_json::json!("1000/1")
+        serde_json::json!("1200/1")
     );
     assert_game_transport(&req, &report);
 }
@@ -253,17 +213,9 @@ fn incoming_defense_basis_and_sampled_exact_def_preserve_json_binary_transport()
 #[test]
 fn hathor_burst_snapshot_and_expiry_preserve_json_binary_transport() {
     let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=0 resist%=0; active hathor; hathor burst;";
-    let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
+    let req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for model in [
-        ntesim_contracts::hypotheses::HypothesisId::HathorOrdinaryClockV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorTapPowerV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorBurstEmergencyV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     let report = simulation::run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true);
     assert_eq!(report["hits_settled"], 3);
@@ -278,15 +230,6 @@ fn hathor_paid_cyclone_and_restored_cooldown_preserve_json_binary_transport() {
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for model in [
-        ntesim_contracts::hypotheses::HypothesisId::HathorOrdinaryClockV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorTapPowerV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorBurstEmergencyV1,
-        ntesim_contracts::hypotheses::HypothesisId::HathorCycloneV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     let mut tap = req.actions[0].clone();
     if let GameActionCommand::InvokeAbility {
         ability_id,
@@ -320,21 +263,10 @@ fn hathor_paid_cyclone_and_restored_cooldown_preserve_json_binary_transport() {
 #[test]
 fn hathor_combat_reentry_and_future_gaze_deadline_preserve_json_binary_transport() {
     use ntesim_content::simulation::{GameActionCommand, GameActorCombatTransitionEvent};
-    use ntesim_contracts::hypotheses::HypothesisId;
     let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=1080 resist%=0; active hathor; hathor skill;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for m in [
-        HypothesisId::HathorOrdinaryClockV1,
-        HypothesisId::HathorTapPowerV1,
-        HypothesisId::HathorGazeV1,
-        HypothesisId::HathorBurstEmergencyV1,
-        HypothesisId::HathorCombatLifecycleV1,
-    ] {
-        req.model_assumptions
-            .insert(m.into(), m.description().into());
-    }
     let mut next = req.actions[0].clone();
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut next {
         *timestamp_us = 3_100_000;
@@ -376,7 +308,6 @@ fn hathor_combat_reentry_and_future_gaze_deadline_preserve_json_binary_transport
 #[test]
 fn hathor_paid_response_and_qualified_support_preserve_json_binary_transport() {
     use ntesim_content::simulation::{GameActionCommand, PlayerInput};
-    use ntesim_contracts::hypotheses::HypothesisId;
     let source =
         "options duration=5; haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         haniel add weapon=fork_bitgame refine=1;
@@ -386,18 +317,6 @@ fn hathor_paid_response_and_qualified_support_preserve_json_binary_transport() {
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for m in [
-        HypothesisId::HathorOrdinaryClockV1,
-        HypothesisId::HathorTapPowerV1,
-        HypothesisId::HathorGazeV1,
-        HypothesisId::HathorBurstEmergencyV1,
-        HypothesisId::HathorCycloneV1,
-        HypothesisId::HathorCombatLifecycleV1,
-        HypothesisId::HathorSecondaryActionsV1,
-    ] {
-        req.model_assumptions
-            .insert(m.into(), m.description().into());
-    }
     req.active_actor_index = 0;
     let mut normal = req.actions.remove(0);
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut normal {
@@ -438,7 +357,6 @@ fn hathor_paid_response_and_qualified_support_preserve_json_binary_transport() {
 
 #[test]
 fn hathor_airattack_exact_stamina_and_early_landing_preserve_json_binary_transport() {
-    use ntesim_contracts::hypotheses::HypothesisId;
     let source="options duration=5 stamina_capacity=100 initial_stamina=35 stamina_recovery_rate=0 stamina_use_efficiency%=1;
         hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         hathor add weapon=fork_wushoutieyu refine=1;
@@ -446,19 +364,6 @@ fn hathor_airattack_exact_stamina_and_early_landing_preserve_json_binary_transpo
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for m in [
-        HypothesisId::HathorOrdinaryClockV1,
-        HypothesisId::HathorTapPowerV1,
-        HypothesisId::HathorGazeV1,
-        HypothesisId::HathorBurstEmergencyV1,
-        HypothesisId::HathorCycloneV1,
-        HypothesisId::HathorCombatLifecycleV1,
-        HypothesisId::HathorSecondaryActionsV1,
-        HypothesisId::HathorAirattackV1,
-    ] {
-        req.model_assumptions
-            .insert(m.into(), m.description().into());
-    }
     if let simulation::GameActionCommand::InvokeAbility {
         damage_effect_id, ..
     } = &mut req.actions[0]
@@ -488,7 +393,6 @@ fn hathor_airattack_exact_stamina_and_early_landing_preserve_json_binary_transpo
 
 #[test]
 fn hathor_branch_fallback_preserves_exact_stamina_and_packets_in_json_binary_transport() {
-    use ntesim_contracts::hypotheses::HypothesisId;
     let source = "options duration=6 stamina_capacity=100 initial_stamina=100 stamina_recovery_rate=0 stamina_use_efficiency%=1;
         hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         hathor add weapon=fork_wushoutieyu refine=1;
@@ -496,20 +400,6 @@ fn hathor_branch_fallback_preserves_exact_stamina_and_packets_in_json_binary_tra
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for m in [
-        HypothesisId::HathorOrdinaryClockV1,
-        HypothesisId::HathorTapPowerV1,
-        HypothesisId::HathorGazeV1,
-        HypothesisId::HathorBurstEmergencyV1,
-        HypothesisId::HathorCycloneV1,
-        HypothesisId::HathorCombatLifecycleV1,
-        HypothesisId::HathorSecondaryActionsV1,
-        HypothesisId::HathorAirattackV1,
-        HypothesisId::HathorBranchV1,
-    ] {
-        req.model_assumptions
-            .insert(m.into(), m.description().into());
-    }
     req.hold_inputs.insert(
         0,
         simulation::GameHoldInput {
@@ -564,10 +454,6 @@ fn atk_transfer_receipts_and_optional_dummy_attack_preserve_json_and_binary_tran
     let mut request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    let model = ntesim_contracts::hypotheses::HypothesisId::HanielNovaExtractionV1;
-    request
-        .model_assumptions
-        .insert(model.into(), model.description().into());
     request.actors[1].initial_cycle = 100;
     request
         .actions
@@ -774,9 +660,6 @@ fn prepared_game_cache_preserves_seeded_reports_and_invalidates_all_input_change
     compare(&request);
     request.relative_duration_us = 1;
     compare(&request);
-    request
-        .model_assumptions
-        .insert("test.cache_v1".into(), "Changed hypothesis".into());
     compare(&request);
     request.active_actor_index = usize::MAX;
     compare(&request);
@@ -857,10 +740,10 @@ fn tabular_verification_dispatch_passes_all_cases() {
     let req = WasmTabularRequest { cases: None };
     let input = serde_json::to_vec(&req).unwrap();
     let report = dispatch_verify_tabular(&input).unwrap();
-    assert_eq!(report.total_cases, 6);
-    assert_eq!(report.passed_cases, 6);
+    assert_eq!(report.total_cases, 5);
+    assert_eq!(report.passed_cases, 5);
     assert_eq!(report.failed_cases, 0);
-    assert_eq!(report.documented_discrepancies.len(), 3);
+    assert_eq!(report.documented_discrepancies.len(), 2);
 }
 
 #[test]

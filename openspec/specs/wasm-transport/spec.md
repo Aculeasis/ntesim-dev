@@ -89,3 +89,21 @@ Native CLI, WASM and Worker execution SHALL agree on relative limits, absolute t
 - **WHEN** the user changes the Results time basis
 - **THEN** presentation selects the corresponding delivered values without a simulation, replay or sample regeneration request
 - **AND** damage, resource totals, canonical comparison eligibility and absolute timeline data remain unchanged
+
+### Requirement: Structured trial reports retain their combat setup identity
+
+Detailed combat reports SHALL identify the initial actors, equipment, stats, targets, active slot, stamina profile, critical-roll policy, and declared incoming damage. Structured trial aggregation SHALL reject reports from a different setup than the declared request.
+
+#### Scenario: Another loadout has the same seed interval
+- **GIVEN** reports use the same engine, character slots, clock, and seed interval
+- **WHEN** a report from another loadout enters structured trial aggregation
+- **THEN** aggregation rejects the setup mismatch before adding that report to statistics
+
+#### Scenario: Another incoming damage policy has the same loadout and seed interval
+- **GIVEN** reports use the same engine, party, clock, and seed interval
+- **WHEN** a report with a different incoming damage schedule or stochastic hurt policy enters structured trial aggregation
+- **THEN** aggregation rejects the setup mismatch before adding that report to statistics
+
+#### Scenario: A setup executes across multiple seeds
+- **WHEN** a setup runs across multiple seeds, including different events sampled from the same hurt policy, or a detailed source report is replayed natively
+- **THEN** its setup identity remains stable across those executions

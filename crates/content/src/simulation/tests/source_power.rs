@@ -75,7 +75,7 @@ fn source_power_preload_is_not_generation_and_tap_pays_only_accepted_delta() {
 }
 
 #[test]
-fn source_power_requires_owner_integral_capacity_and_native_models() {
+fn source_power_requires_owner_and_integral_capacity() {
     for initial in ["start_power=-1", "start_power=6.000001", "start_power=0.5"] {
         assert!(
             PreparedSourceScenario::new(
@@ -99,15 +99,11 @@ fn source_power_requires_owner_integral_capacity_and_native_models() {
         "if .hathor.res.power!=0 {let assertion_failure=1/0;}",
     ));
     assert!(result.report.success && result.report.execution_completed);
-    let mut request = result.request;
     assert_eq!(
-        serde_json::to_value(&request).unwrap()["actors"][0]["initial_resources"]["power"],
+        serde_json::to_value(&result.request).unwrap()["actors"][0]["initial_resources"]["power"],
         json!("0/1")
     );
-    request
-        .model_assumptions
-        .remove(crate::characters::hathor::power::MODEL.as_str());
-    assert!(crate::simulation::PreparedGameScenario::new(&request, &Default::default()).is_err());
+    super::assert_native_replay(&result);
 }
 
 #[test]

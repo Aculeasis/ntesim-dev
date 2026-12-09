@@ -290,10 +290,11 @@ export interface ScenarioRequest {
   actors: Actor[];
   targets: Target[];
   incoming_damage_events?: ActorDamageEvent[];
+  source_replay_binding?: { program_sha256: string; inputs_sha256: string; replay_seed?: number };
   hp_cost_events?: HpCostEvent[];
   actions: Action[];
   stochastic_crit?: StochasticCrit;
-  model_assumptions?: Record<string, string>;
+
   action_metadata?: Record<string, ActionMetadata>;
 }
 export type LiveBranchCondition =

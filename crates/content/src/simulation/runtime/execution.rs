@@ -53,7 +53,7 @@ impl PreparedExecution {
         seed: u64,
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
-    ) -> Result<(Self, BTreeMap<String, String>), String> {
+    ) -> Result<Self, String> {
         Self::new_with_timeline_option(request, seed, branches, energy_waits, true)
     }
 
@@ -63,7 +63,7 @@ impl PreparedExecution {
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
         record_timeline: bool,
-    ) -> Result<(Self, BTreeMap<String, String>), String> {
+    ) -> Result<Self, String> {
         let rng = request
             .stochastic_crit
             .as_ref()
@@ -79,28 +79,22 @@ impl PreparedExecution {
                 actor_index,
                 &mut state.buffs,
                 request,
-                &mut state.execution_model_assumptions,
             )?;
         }
         state.record_detail = record_timeline;
         state.mode_clock = ntesim_core::kernel::timing::RuntimeModeClock::new(record_timeline);
-        let policy = ntesim_contracts::HypothesisId::CombatRelativeClockPolicyV1;
-        state
-            .execution_model_assumptions
-            .insert(policy.as_str().into(), policy.description().into());
         state.verify_invariants()?;
 
         let (mut queue, mut seq, parked_energy_actions) =
             crate::simulation::queue::initial_queue(request, branches, energy_waits);
         let mut trace = Vec::new();
-        let lifecycle_assumptions =
-            crate::gear::initialize(&mut crate::runtime_api::CallbackContext {
-                state: &mut state,
-                request,
-                queue: &mut queue,
-                sequence: &mut seq,
-                trace: &mut trace,
-            })?;
+        crate::gear::initialize(&mut crate::runtime_api::CallbackContext {
+            state: &mut state,
+            request,
+            queue: &mut queue,
+            sequence: &mut seq,
+            trace: &mut trace,
+        })?;
         {
             let active_index = state.active_actor_index;
             let mut context = crate::runtime_api::CallbackContext {
@@ -164,7 +158,7 @@ impl PreparedExecution {
             accumulated_shield_hp_us: 0,
             accumulated_relative_shield_hp_us: 0,
         };
-        Ok((execution, lifecycle_assumptions))
+        Ok(execution)
     }
 
     pub(crate) fn all_targets_defeated(&self) -> bool {
@@ -864,20 +858,15 @@ impl PreparedExecution {
             });
             return Ok(true);
         }
-        let recovery_override = crate::registry::input_recovery(
+        let (recovery_override, continue_redirect) = crate::registry::switch_recovery(
             request,
             &request.actors[old_actor],
             &self.state.actors[old_actor],
-            &crate::runtime_api::RecoveryInput {
-                ability: "switch_actor",
-                ..Default::default()
-            },
             self.state.current_time_us,
-            crate::runtime_api::RecoveryPhase::Admission,
         )?;
         let timing = match self
             .state
-            .prepare_switch_admission(cooldown_us, recovery_override.map(|(time, _)| time))
+            .prepare_switch_admission(cooldown_us, recovery_override)
         {
             Ok(timing) => timing,
             Err(error) => {
@@ -924,13 +913,6 @@ impl PreparedExecution {
         ) {
             return Ok(false);
         }
-        if let Some((_, model)) = recovery_override {
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                &mut self.state.execution_model_assumptions,
-                model,
-            )?;
-        }
         self.state.actors[old_actor].switch_cooldown_until_us = timing.ready_at_us;
         self.state.actors[old_actor].last_action_start_us = self.state.current_time_us;
         crate::simulation::pause::cancel_cinematic(
@@ -961,8 +943,6 @@ impl PreparedExecution {
                 sequence: &mut self.seq,
                 trace: &mut self.trace,
             };
-            let continue_redirect = recovery_override
-                .is_some_and(|(_, model)| model == crate::characters::redirect_swap::MODEL);
             crate::registry::on_field_exit(&mut context, old_actor, continue_redirect)?;
             crate::registry::on_field_entry(
                 &mut context,
@@ -1149,7 +1129,6 @@ impl PreparedExecution {
             "GA_Oneiroi_Skill",
             effect,
             None,
-            &self.state.execution_model_assumptions,
         )?;
         let index = crate::characters::resonance::skill_coordinate(
             &request.actors[old_actor],
@@ -1213,12 +1192,6 @@ impl PreparedExecution {
             old_actor,
             target_actor_index,
             reaction_result,
-        )?;
-
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut self.state.execution_model_assumptions,
-            crate::characters::iroi::regression::HYPOTHESIS_ID,
         )?;
 
         self.trace.push(GameEventReceipt {
@@ -1526,25 +1499,16 @@ impl PreparedExecution {
         mut self,
         request: &GameScenarioRequest,
         seed: u64,
-        lifecycle_assumptions: BTreeMap<String, String>,
     ) -> Result<Option<super::batch::CompletedSourceTrial>, String> {
         if let Some(stamina) = &mut self.state.combat_stamina {
             stamina.advance(self.state.current_time_us)?;
         }
-        let mut assumptions = BTreeMap::new();
-        merge_model_assumptions(
-            &mut assumptions,
-            lifecycle_assumptions
-                .into_iter()
-                .chain(std::mem::take(&mut self.state.receipt_model_assumptions))
-                .chain(std::mem::take(&mut self.state.execution_model_assumptions)),
-        )?;
-        let quality = source_quality(request, &assumptions);
+        let quality = source_quality(request);
         if !self.success
             || !self.execution_completed
             || self.halt_diagnostic.is_some()
             || self.state.verify_invariants().is_err()
-            || quality != Quality::BoundedHypothesis
+            || quality != Quality::Modeled
         {
             return Ok(None);
         }
@@ -1556,33 +1520,30 @@ impl PreparedExecution {
             .map(Some)
     }
 
+    #[cfg(test)]
     pub(crate) fn into_report(
+        self,
+        request: &GameScenarioRequest,
+        seed: u64,
+    ) -> Result<GameScenarioReport, String> {
+        let identity = request.combat_setup_identity()?;
+        self.into_report_with_identity(request, seed, identity.for_seed(seed).into())
+    }
+
+    pub(crate) fn into_report_with_identity(
         mut self,
         request: &GameScenarioRequest,
         seed: u64,
-        lifecycle_assumptions: BTreeMap<String, String>,
+        combat_setup_sha256: String,
     ) -> Result<GameScenarioReport, String> {
         if let Some(stamina) = &mut self.state.combat_stamina {
             stamina.advance(self.state.current_time_us)?;
         }
-        let mut resolved_model_assumptions = BTreeMap::new();
-        let receipt_model_assumptions = std::mem::take(&mut self.state.receipt_model_assumptions);
-        let callback_model_assumptions =
-            std::mem::take(&mut self.state.execution_model_assumptions);
-        merge_model_assumptions(
-            &mut resolved_model_assumptions,
-            lifecycle_assumptions
-                .into_iter()
-                .chain(receipt_model_assumptions)
-                .chain(callback_model_assumptions.clone()),
-        )?;
         let mut action_metadata_ledger: Vec<crate::simulation::ActionMetadataOccurrence> =
             Vec::new();
         for entry in self.action_metadata_ledger.drain(..) {
             if let Some(existing) = action_metadata_ledger.iter_mut().find(|existing| {
                 existing.switch_origin == entry.switch_origin
-                    && existing.execution_model_assumption_ids
-                        == entry.execution_model_assumption_ids
                     && existing.actor_index == entry.actor_index
                     && existing.ability_id == entry.ability_id
                     && existing.damage_effect_id == entry.damage_effect_id
@@ -1605,8 +1566,8 @@ impl PreparedExecution {
         let proc_selection_receipts = crate::gear::proc_selection_receipts(&self.state.actors);
         let invariants_passed = self.state.verify_invariants().is_ok();
         self.input_time.finish();
-        let quality = source_quality(request, &resolved_model_assumptions);
-        let game_dps_computed = quality == Quality::BoundedHypothesis
+        let quality = source_quality(request);
+        let game_dps_computed = quality == Quality::Modeled
             && self.success
             && self.execution_completed
             && invariants_passed
@@ -1649,9 +1610,6 @@ impl PreparedExecution {
             status: if self.success { "ok" } else { "failed" }.into(),
             quality,
             game_dps_computed,
-            declared_model_assumption_ids: request.model_assumptions.keys().cloned().collect(),
-            resolved_model_assumption_ids: resolved_model_assumptions.into_keys().collect(),
-            callback_model_assumption_ids: callback_model_assumptions.into_keys().collect(),
             evidence_catalog: std::sync::Arc::unwrap_or_clone(std::mem::take(
                 &mut self.state.evidence_catalog,
             )),
@@ -1707,6 +1665,7 @@ impl PreparedExecution {
             field_times,
             engine_version: ENGINE_VERSION.into(),
             engine_source_sha256: ENGINE_SOURCE_SHA256.into(),
+            combat_setup_sha256,
         };
         report.validate_damage_parentage()?;
         report.validate_state_timeline()?;

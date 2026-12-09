@@ -4,7 +4,6 @@ pub fn default_acceptance_request() -> AcceptanceRunRequest {
     AcceptanceRunRequest {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: DEFAULT_ACCEPTANCE_HYPOTHESIS.into(),
         scenarios: vec![
             AcceptanceScenarioKind::SingleTargetReal120,
             AcceptanceScenarioKind::FourTargetReal120,

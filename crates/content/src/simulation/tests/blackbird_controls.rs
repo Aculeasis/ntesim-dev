@@ -5,15 +5,6 @@ use serde_json::{Value, json};
 
 fn request() -> GameScenarioRequest {
     let mut req = base_request();
-    for id in [
-        crate::HypothesisId::BlackbirdBranchesV1,
-        crate::HypothesisId::BlackbirdCancelGatesV1,
-        crate::HypothesisId::BlackbirdExplicitParryV1,
-        crate::HypothesisId::BlackbirdCombatTransitionsV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     req.targets[0].hp_current = 100_000_000;
     req.targets[0].hp_max = 100_000_000;
     req
@@ -196,21 +187,11 @@ fn blackbird_evolved_branches_replace_the_montage_and_keep_captured_extras() {
 }
 
 #[test]
-fn blackbird_hold_rejects_wrong_stage_and_missing_model_without_mutation() {
+fn blackbird_hold_rejects_without_a_preceding_stage() {
     let mut req = request();
     req.actions = vec![ordinary(0)];
     hold(&mut req, 0);
     assert_eq!(run(&req)["execution_completed"], false);
-    req.actions = vec![ordinary(0), ordinary(214_249)];
-    req.hold_inputs.clear();
-    hold(&mut req, 1);
-    req.model_assumptions
-        .remove(crate::HypothesisId::BlackbirdBranchesV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("branches_v1")
-    );
 }
 
 #[test]

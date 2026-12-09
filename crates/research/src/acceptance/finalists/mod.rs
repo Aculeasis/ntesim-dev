@@ -14,8 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod model;
 pub use model::{
-    DEFAULT_FINALIST_HYPOTHESIS, FinalistClassification, FinalistEvaluationReport,
-    FinalistTimingSummary, FinalistValidationRequest,
+    FinalistClassification, FinalistEvaluationReport, FinalistTimingSummary,
+    FinalistValidationRequest,
 };
 mod defaults;
 pub(crate) use defaults::{default_scenario_kind, default_timing_multipliers};

@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "projection_policy": "known_static_additive_v1",
-  "hypothesis": "Use the partial known static additive build constants for every hit, with native character element plus general bonus; passive application and game eligibility remain unresolved.",
   "scenario": {
     "schema_version": 1,
     "content_id": "ntesim-current",
@@ -98,7 +97,6 @@
       }
     ],
     "stochastic_crit": {
-      "hypothesis": "Research hypothesis: independent crit rolls for each listed delivered effect; shared-roll and eligibility rules are not validated game evidence.",
       "actor_sequences": {
         "character:1019": 54
       },
@@ -157,11 +155,9 @@
     }
   ],
   "action_projection": {
-    "policy": "native_atk_coordinate_v1",
-    "hypothesis": "Use each explicit native array coordinate as an ATK-only coefficient with one delivered hit. This does not bind purchased skill level, dispatch, hit count, costs, resources or timing."
+    "policy": "native_atk_coordinate_v1"
   },
   "gear_projection": {
-    "policy": "native_mind_royale_curve_v1",
-    "hypothesis": "Treat serialized Mind Royale curve coordinate T as integer Ultimate Energy and cooldown seconds; use the existing Mint Redirect Skill, self-recipient and once-per-cooldown research policy. Runtime curve consumer, triggers and clocks remain unresolved."
+    "policy": "native_mind_royale_curve_v1"
   }
 }

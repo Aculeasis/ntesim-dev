@@ -4,7 +4,6 @@ use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::{ExactFraction as F, GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::*;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ZankouCombatPassivesV1;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     Heal { owner: usize },
@@ -61,7 +60,6 @@ pub(crate) fn arm_heal(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Ok(());
     }
-    ctx.record_hypothesis(MODEL)?;
     let at = ctx
         .time_us
         .checked_add(1_000_000)
@@ -78,11 +76,6 @@ pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
             continue;
         }
         if config.awakening.has_effect(5) {
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                MODEL,
-            )?;
             ctx.state
                 .buffs
                 .apply_buff(
@@ -115,11 +108,6 @@ pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
             && delusion(&ctx.state.actors[owner], 0)
             && ctx.request.absolute_limit_us >= 1_000_000
         {
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                MODEL,
-            )?;
             ctx.state.actors[owner]
                 .character
                 .zankou_mut()?
@@ -201,11 +189,6 @@ pub(crate) fn armor_pressure(
     owner: usize,
     pressure: crate::formula::Ratio,
 ) -> Result<bool, String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     if actor.hp == 0 {
@@ -259,25 +242,8 @@ pub(crate) fn impulse(
     {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
-    let story = ctx
-        .request
-        .model_assumptions
-        .contains_key(crate::HypothesisId::ZankouStoryModeV1.as_str());
-    if story {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            crate::HypothesisId::ZankouStoryModeV1,
-        )?;
-    }
     for target in 0..ctx.state.targets.len() {
         if ctx.state.targets[target].hp_current == 0
-            || (story && ctx.request.targets[target].is_boss)
             || !ctx.state.actors[owner]
                 .character
                 .zankou_mut()?

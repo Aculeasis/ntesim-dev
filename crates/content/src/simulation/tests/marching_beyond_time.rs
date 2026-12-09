@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -60,7 +59,6 @@ fn fixture() -> GameScenarioRequest {
     req.active_actor_index = 0;
     req.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Test guaranteed hit criticals for Marching Beyond Time.".into(),
         eligible_effects: req
             .actors
             .iter()
@@ -236,10 +234,6 @@ fn marching_beyond_time_stack_counts_have_independent_exact_crit_oracles() {
                 serde_json::json!("3/25")
             );
         }
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::weapons::marching_beyond_time::HYPOTHESIS_ID.as_str()
-        ));
     }
 }
 
@@ -269,19 +263,11 @@ fn marching_beyond_time_native_hotori_burst_train_keeps_crit_and_samples_def_ign
     req.targets[0].defense = 300;
     req.targets[0].resistance = Ratio::zero();
     req.actors[0].talent_levels = Some([8, 8, 8]);
-    // 11s of passive Timepiece (>60) funds Present Replay; the wearer's Skill
-    // opens Wastelab and the rewind permits the Mint QTE trio that stacks it.
-    append_hotori_action(&mut req, 11_000_000, false, 0);
+    // Open Wastelab with a Redirect probe, then fill it with three teammate Redirects.
+    append_action(&mut req, 0, 11_000_000, InputActionRole::RedirectSkill, 0);
     switch(&mut req, 11_500_000, 1);
     for time in [12_000_000, 12_500_000, 13_000_000] {
-        append_native_action(
-            &mut req,
-            1,
-            time,
-            "GA_Mint019_QTE",
-            "GE_Player_Mint_QTE1_Damage",
-            0,
-        );
+        append_action(&mut req, 1, time, InputActionRole::RedirectSkill, 0);
     }
     switch(&mut req, 16_200_000, 0);
     // Passive recovery reaches exactly 120 Timepiece at 35.167475s.
@@ -361,17 +347,10 @@ fn marching_beyond_time_wastetime_crit_covers_the_katana_family_until_mode_end()
     let mut req = fixture();
     req.relative_duration_us = 55_000_000;
     req.actors[0].talent_levels = Some([8, 8, 8]);
-    append_hotori_action(&mut req, 11_000_000, false, 0);
+    append_action(&mut req, 0, 11_000_000, InputActionRole::RedirectSkill, 0);
     switch(&mut req, 11_500_000, 1);
     for time in [12_000_000, 12_500_000, 13_000_000] {
-        append_native_action(
-            &mut req,
-            1,
-            time,
-            "GA_Mint019_QTE",
-            "GE_Player_Mint_QTE1_Damage",
-            0,
-        );
+        append_action(&mut req, 1, time, InputActionRole::RedirectSkill, 0);
     }
     switch(&mut req, 16_200_000, 0);
     append_hotori_action(&mut req, 36_000_000, true, 0);
@@ -498,8 +477,9 @@ fn marching_beyond_time_def_ignore_applies_to_wearer_ultimate_packets_until_exac
     };
     ultimate_packet(&mut req, 1, resume_us + 20);
     switch(&mut req, resume_us + 30, 0);
-    ultimate_packet(&mut req, 0, resume_us + 70_000_000 - 1);
-    ultimate_packet(&mut req, 0, resume_us + 70_000_000);
+    let expiry = 110 + 70_000_000;
+    ultimate_packet(&mut req, 0, expiry - 1);
+    ultimate_packet(&mut req, 0, expiry);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(

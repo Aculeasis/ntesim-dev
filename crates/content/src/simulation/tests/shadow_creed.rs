@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn shadow_creed_uses_profiled_skill_finish_without_an_admission_grant() {
@@ -97,34 +96,24 @@ fn fixture() -> GameScenarioRequest {
 
 #[test]
 fn shadow_creed_uses_self_base_atk_refresh_and_exact_expiry_before_hits() {
-    let mut req = fixture();
-    req.actions = vec![
-        cast(0, 0, false, 0),
-        cast(1_000_000, 0, true, 0),
-        cast(5_000_000, 0, true, 0),
-        cast(11_000_000, 0, false, 0),
-        cast(14_999_999, 0, false, 0),
-        cast(15_000_000, 0, false, 0),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    // 2000 * 1/2 mitigation; active: (2000 + 1000 * 1/4) * 1/2.
-    let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        hits.iter()
-            .map(|hit| hit["rounded_damage"].as_u64().unwrap())
-            .collect::<Vec<_>>(),
-        // Child uses native .9; manually configured primary uses1.0.
-        vec![1000, 231, 1125, 1013, 1125, 1013, 1125, 260, 1125, 260, 170]
-    );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::shadow_creed::HYPOTHESIS_ID.as_str()
-    ));
+    for (time, expected) in [(18_999_999, "1125/1"), (19_000_000, "1000/1")] {
+        let mut req = fixture();
+        req.actions = vec![
+            cast(1_000_000, 0, true, 0),
+            cast(9_000_000, 0, true, 0),
+            cast(time - 154_636, 0, false, 0),
+        ];
+        let report = super::edgar_full::run(&req);
+        let hit = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|hit| hit["command_index"] == 2)
+            .unwrap();
+        assert_eq!(hit["time_us"], time);
+        // 2000 ATK + 1000 base ATK × 25%, followed by half damage from DEF.
+        assert_eq!(hit["non_crit_damage"], expected);
+    }
 }
 
 #[test]
@@ -136,32 +125,29 @@ fn shadow_creed_preserves_off_field_delivery_without_buffing_the_active_ally() {
     ally.weapon_id = String::new();
     ally.gear_procs.clear();
     req.actors.push(ally);
-    let mut ally_hit = cast(2_000_000, 1, false, 0);
-    if let GameActionCommand::InvokeAbility {
-        ability_id,
-        damage_effect_id,
-        ..
-    } = &mut ally_hit
-    {
-        *ability_id = "GA_Sagiri_Melee".into();
-        *damage_effect_id = "GE_Player_Sagiri_Melee1_Damage".into();
+    use crate::simulation::metadata::InputActionRole::Other;
+    req.actions = vec![cast(0, 0, true, 0)];
+    req.action_metadata
+        .insert(0, research_request().action_metadata[&0].clone());
+    super::support::append_synthetic_cast(&mut req, 1_500_000, Other, 1_000_000, None);
+    req.actions.push(super::reactions::switch(1_600_000, 1));
+    super::support::append_synthetic_cast(&mut req, 2_000_000, Other, 0, None);
+    if let GameActionCommand::InvokeAbility { actor_index, .. } = &mut req.actions[3] {
+        *actor_index = 1;
     }
-    req.actions = vec![
-        cast(0, 0, true, 3_000_000),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        ally_hit,
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    super::support::assert_non_support_damage_prefix(&report, &[1000, 1125]);
+    req.action_metadata.remove(&0);
+    let report = super::edgar_full::run(&req);
+    let hits: Vec<_> = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .collect();
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0]["non_crit_damage"], "1000/1");
+    assert_eq!(hits[1]["active_actor_index"], 1);
+    assert_eq!(hits[1]["actor_index"], 0);
+    assert_eq!(hits[1]["non_crit_damage"], "1125/1");
 }
 
 #[test]

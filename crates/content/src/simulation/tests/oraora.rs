@@ -1,23 +1,8 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
-
-const HYPOTHESIS_ID: &str = crate::weapons::oraora::HYPOTHESIS_ID.as_str();
-const HYPOTHESIS: &str = crate::weapons::oraora::HYPOTHESIS_ID.description();
 
 fn request() -> GameScenarioRequest {
     let mut request = sample_s1_request();
-    request
-        .model_assumptions
-        .insert(HYPOTHESIS_ID.into(), HYPOTHESIS.into());
-    request.model_assumptions.insert(
-        crate::simulation::metadata::NORMAL_PHYSICAL_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::NORMAL_PHYSICAL_ID
-            .description()
-            .into(),
-    );
     request.relative_duration_us = 25_000_000;
     request.actions.clear();
     request.action_metadata.clear();
@@ -72,7 +57,6 @@ fn append_for(
     request.action_metadata.insert(
         index,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: "test.oraora_packet_v1".into(),
             ability_id,
             damage_effect_id,
             action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
@@ -85,10 +69,6 @@ fn append_for(
             unbal_value: None,
             packet_ga_name_binding: None,
         },
-    );
-    request.model_assumptions.insert(
-        "test.oraora_packet_v1".into(),
-        "The synthetic packet isolates native delivery category, timestamps, and connected damage for weapon lifecycle checks.".into(),
     );
 }
 
@@ -104,30 +84,6 @@ fn run(request: &GameScenarioRequest) -> Value {
         report["halt_diagnostic"]
     );
     report
-}
-
-#[test]
-fn oraora_hypothesis_records_and_validates_conflicts() {
-    let mut request = sample_s1_request();
-    request.model_assumptions.clear();
-    let mut resolved = Default::default();
-    crate::runtime_api::record_hypothesis(&request, &mut resolved, HYPOTHESIS_ID, HYPOTHESIS)
-        .unwrap();
-    assert_eq!(resolved[HYPOTHESIS_ID], HYPOTHESIS);
-
-    request
-        .model_assumptions
-        .insert(HYPOTHESIS_ID.into(), HYPOTHESIS.into());
-    assert!(
-        crate::runtime_api::record_hypothesis(
-            &request,
-            &mut resolved,
-            HYPOTHESIS_ID,
-            "changed lifecycle"
-        )
-        .unwrap_err()
-        .contains("conflicting reached model hypothesis")
-    );
 }
 
 #[test]
@@ -177,10 +133,6 @@ fn oraora_requires_delivered_category_a_and_expire_independently() {
         .filter(|entry| entry["event_kind"] == "oraora_basic_attack_stack")
         .count();
     assert_eq!(callbacks, 4);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        HYPOTHESIS_ID
-    ));
 }
 
 #[test]

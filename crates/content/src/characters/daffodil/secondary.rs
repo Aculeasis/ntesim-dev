@@ -7,7 +7,6 @@ use crate::simulation::{
     ExactFraction, GameActionCommand, GameScenarioRequest, PlayerInput,
     state::{ActorRuntime, GameSimulatorState},
 };
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::DaffodilSecondaryActionsV1;
 pub(crate) const PLUNGE: &str = "GE_Player_Daffodill_AirAttack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Daffodill_PerfectEvadeAttack_Damage";
 pub(crate) const QTE: &str = "GE_Player_Daffodill_QTE_Damage";
@@ -17,23 +16,9 @@ const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: QTE,
     hit_delay_us: 745_033,
     recovery_us: 900_691,
-    dispatch_model: MODEL,
-    packet_model: Some(MODEL),
     extra_damage_effects: &[],
 };
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(req) {
-        return Ok(());
-    }
-    if !super::clock::cancel::accepted(req) {
-        return Err("Daffodil secondary actions require action_cancels_v1".into());
-    }
     for (index, action) in req.actions.iter().enumerate() {
         if let GameActionCommand::InvokeAbility {
             actor_index,
@@ -55,13 +40,8 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request)
-        || ctx.metadata.action.ability_id != MELEE
-        || ctx.metadata.packet.damage_effect_id != PLUNGE
-    {
-        return Err(
-            "Daffodil plunge requires secondary_actions_v1 and its native Normal row".into(),
-        );
+    if ctx.metadata.action.ability_id != MELEE || ctx.metadata.packet.damage_effect_id != PLUNGE {
+        return Err("Daffodil plunge requires its native Normal action and landing packet".into());
     }
     if ctx.input.height_bonus.numerator > ctx.input.height_bonus.denominator {
         return Err("Daffodil plunge height must be in0..1".into());
@@ -77,26 +57,24 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         .then_some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: MODEL,
             timing: Some((874_201, 229_761)),
         })
 }
 pub(crate) fn critical(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
     ctx.actor.character.daffodil_mut()?.riposte_ready = true;
     Ok(())
 }
 pub(crate) fn validate_input(
     req: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if input != PlayerInput::Dash || !accepted(req) {
-        return Ok(None);
+) -> Result<bool, String> {
+    if input != PlayerInput::Dash {
+        return Ok(false);
     }
     if req.combat_stamina.is_none() {
         return Err("Daffodil paid Dodge requires explicit combat stamina".into());
     }
-    Ok(Some(MODEL))
+    Ok(true)
 }
 pub(crate) fn committed(
     ctx: &mut CallbackContext<'_>,
@@ -104,7 +82,7 @@ pub(crate) fn committed(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if accepted(ctx.request) && input == PlayerInput::Dash {
+    if input == PlayerInput::Dash {
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
         let critical = matches!(
@@ -119,15 +97,12 @@ pub(crate) fn committed(
     Ok(())
 }
 pub(crate) fn select(
-    req: &GameScenarioRequest,
+    _req: &GameScenarioRequest,
     state: &GameSimulatorState,
     new: usize,
     qualified_support: bool,
 ) -> Result<Option<&'static SupportEntry>, String> {
-    if !accepted(req)
-        || state.actors[new].locked_until_us > state.current_time_us
-        || !qualified_support
-    {
+    if state.actors[new].locked_until_us > state.current_time_us || !qualified_support {
         return Ok(None);
     }
     Ok(Some(&ENTRY))
@@ -135,9 +110,6 @@ pub(crate) fn select(
 pub(crate) fn select_cast(
     ctx: &mut CastContext<'_>,
 ) -> Result<Option<(Kind, &'static [Hit], u64)>, String> {
-    if !accepted(ctx.request) {
-        return Ok(None);
-    }
     let effect = ctx
         .packet_metadata
         .map(|p| p.damage_effect_id.as_str())
@@ -177,7 +149,6 @@ pub(crate) fn select_cast(
             return Ok(None);
         }
     };
-    ctx.record_hypothesis(MODEL)?;
     ctx.actor.character.daffodil_mut()?.riposte_ready = false;
     Ok(Some(selected))
 }
@@ -188,7 +159,6 @@ pub(crate) fn energy(
     (ability == ENTRY.ability_id && packet == QTE).then_some(
         crate::runtime_api::DirectPacketEnergyPolicy {
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            hypothesis_id: MODEL,
             event_kind: "daffodil_support_energy",
         },
     )

@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -41,8 +40,8 @@ pub(super) fn request() -> GameScenarioRequest {
         denominator: 1,
     };
     req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].initial_energy = 100;
-    req.actors[0].energy_capacity = 100;
+    req.actors[0].initial_energy = 120;
+    req.actors[0].energy_capacity = 120;
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].level = 80;
     req.actions = vec![make_action(
@@ -56,38 +55,36 @@ pub(super) fn request() -> GameScenarioRequest {
     req
 }
 
+fn source_request(rotation: &str) -> GameScenarioRequest {
+    super::support::live_source_request(&format!(
+        "options duration=30 crit=fixed;
+        aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=120;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=1080 resist%=0; active aurelia;
+        {rotation}"
+    ))
+}
+
+fn with_source_rotation(mut request: GameScenarioRequest, rotation: &str) -> GameScenarioRequest {
+    let source = source_request(rotation);
+    request.action_timing = source.action_timing;
+    request.action_admission_order = source.action_admission_order;
+    request.input_time_contexts = source.input_time_contexts;
+    request.actions = source.actions;
+    request
+}
+
 #[test]
 fn aurelia_normal_chain_damage_multiplicity_loop_and_resonance() {
-    for (level, awakening, coefficients, total) in [
-        (1, 0, [347, 630, 300, 300, 300, 99, 99, 99, 99, 347], 1310),
-        (
-            8,
-            0,
-            [595, 1080, 514, 514, 514, 170, 170, 170, 170, 595],
-            2246,
-        ),
-        (
-            8,
-            3,
-            [642, 1166, 555, 555, 555, 183, 183, 183, 183, 642],
-            4847,
-        ),
+    let fixture = with_source_rotation(request(), "aurelia attack:5;");
+    for (level, awakening, coefficients) in [
+        (1, 0, [347, 630, 300, 300, 300, 99, 99, 99, 99, 347]),
+        (8, 0, [595, 1080, 514, 514, 514, 170, 170, 170, 170, 595]),
+        (8, 3, [642, 1166, 555, 555, 555, 183, 183, 183, 183, 642]),
     ] {
-        let mut req = request();
+        let mut req = fixture.clone();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..5)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_Mitsuki_Melee",
-                    "GE_Player_Mitsuki_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
-            .collect();
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -95,22 +92,21 @@ fn aurelia_normal_chain_damage_multiplicity_loop_and_resonance() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], 10);
-        for (hit, coefficient) in report["hit_receipts"]
+        // The three Legato 3 bullets each add one percent of 1000 base ATK.
+        let atk_pct = [100, 100, 100, 101, 102, 103, 103, 103, 103, 103];
+        let mut total = ExactFraction::new(0, 1).unwrap();
+        for ((hit, coefficient), atk_pct) in report["hit_receipts"]
             .as_array()
             .unwrap()
             .iter()
             .zip(coefficients)
+            .zip(atk_pct)
         {
-            let divisor = if coefficient % 2 == 0 { 1 } else { 2 };
-            assert_eq!(
-                hit["non_crit_damage"],
-                json!(format!("{}/{}", coefficient / (2 / divisor), divisor))
-            );
+            let expected = ExactFraction::new(coefficient * atk_pct, 200).unwrap();
+            assert_eq!(hit["non_crit_damage"], json!(expected));
+            total = total.add(expected).unwrap();
         }
-        assert_eq!(
-            serde_json::json!(formula_damage_total(&report)),
-            json!(format!("{}/{}", total, if awakening == 3 { 2 } else { 1 }))
-        );
+        assert_eq!(formula_damage_total(&report), total);
         let stages = [1, 2, 3, 3, 3, 4, 4, 4, 4, 1];
         for (hit, stage) in report["hit_receipts"]
             .as_array()
@@ -128,114 +124,38 @@ fn aurelia_normal_chain_damage_multiplicity_loop_and_resonance() {
 
 #[test]
 fn aurelia_normal_chain_reset_and_noop_boundaries() {
-    for boundary in 0..5 {
-        let mut req = request();
-        req.relative_duration_us = 4_000_000;
-        let timestamp = match boundary {
-            0 => 2_000_001,
-            1 => 2_000_000,
-            _ => 3000,
-        };
-        match boundary {
-            2 => req.actions.push(make_action(
-                1000,
-                0,
-                "GA_Mitsuki_Skill",
-                "GE_Player_Mitsuki_Skill_Damage",
-                0,
-                0,
-            )),
-            3 => {
-                req.actors.push(req.actors[0].clone());
-                req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 1000,
-                    target_actor_index: 1,
-                    cooldown_us: 0,
-                });
-                req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 2000,
-                    target_actor_index: 0,
-                    cooldown_us: 0,
-                });
-            }
-            4 => req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: 1000,
-                target_actor_index: 0,
-                cooldown_us: 0,
-            }),
-            _ => {}
-        }
-        req.actions.push(make_action(
-            timestamp,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ));
+    for (between, next_stage) in [
+        ("wait(2000001us);", 1),
+        ("wait(2);", 2),
+        ("aurelia skill;", 1),
+        ("mint swap; aurelia swap;", 1),
+        ("aurelia swap;", 2),
+    ] {
+        let req = source_request(&format!("aurelia attack; {between} aurelia attack;"));
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        let expected = if boundary == 1 || boundary == 4 {
-            "GE_Player_Mitsuki_Melee2_Damage"
-        } else {
-            "GE_Player_Mitsuki_Melee1_Damage"
-        };
         assert_eq!(
             report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
-            expected
+            format!("GE_Player_Mitsuki_Melee{next_stage}_Damage"),
+            "{between}"
         );
     }
 }
 
 #[test]
-fn aurelia_normal_chain_strict_hypothesis_and_off_field_four_hit_delivery() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
+fn aurelia_fourth_normal_delivers_the_full_train_through_the_last_contact() {
+    let mut req = with_source_rotation(request(), "aurelia attack:4;");
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::aurelia::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors.push(req.actors[0].clone());
-    req.actions = (0..4)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_Mitsuki_Melee",
-                "GE_Player_Mitsuki_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 3050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 3099;
+    let fourth_start = req.actions[3].timestamp_us();
+    req.relative_duration_us = fourth_start + 588_609;
     let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(pending["hits_settled"], 5);
-    req.relative_duration_us = 3100;
+    assert_eq!(pending["hits_settled"], 8);
+    req.relative_duration_us += 1;
     let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(delivered["hits_settled"], 9);
     for hit in &delivered["hit_receipts"].as_array().unwrap()[5..] {
@@ -246,46 +166,32 @@ fn aurelia_normal_chain_strict_hypothesis_and_off_field_four_hit_delivery() {
 
 #[test]
 fn aurelia_normal_chain_samples_cadenza_crit_at_delivery_expiry() {
-    let mut req = request();
-    req.relative_duration_us = 15_000_000;
+    let mut req = with_source_rotation(
+        request(),
+        "aurelia skill; wait_until(11.73); aurelia attack:3;",
+    );
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
     req.actors[0].static_stats.crit_rate = Ratio {
         numerator: 1,
         denominator: 20,
     };
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Mitsuki_Skill",
-        "GE_Player_Mitsuki_Skill_Damage",
-        0,
-        0,
-    )];
-    for timestamp in [10_000_000, 11_000_000, 11_999_899, 12_000_000] {
-        req.actions.push(make_action(
-            timestamp,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ));
-    }
+    // Cadenza expires at 12.828678s, between the first and second Legato 3 contacts.
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 10);
+    assert_eq!(report["hits_settled"], 6);
     let hits = report["hit_receipts"].as_array().unwrap();
-    for hit in &hits[3..6] {
-        assert_eq!(hit["crit_rate"], json!("1/5"));
-        assert_eq!(hit["non_crit_damage"], json!("150/1"));
-    }
-    for hit in &hits[6..] {
-        assert_eq!(hit["crit_rate"], json!("1/20"));
-        assert_eq!(hit["non_crit_damage"], json!("99/2"));
+    for (bullet, (effect, rate, damage)) in hits[3..].iter().zip([
+        ("GE_Player_Mitsuki_Melee3_Power_Damage", "1/5", "255/1"),
+        ("GE_Player_Mitsuki_Melee3_Damage", "1/20", "303/2"),
+        ("GE_Player_Mitsuki_Melee3_Damage", "1/20", "153/1"),
+    ]) {
+        assert_eq!(bullet["damage_effect_id"], effect);
+        assert_eq!(bullet["crit_rate"], rate);
+        assert_eq!(bullet["non_crit_damage"], damage);
     }
 }
 
@@ -495,27 +401,29 @@ fn aurelia_a1_and_a5_crit_rate_modifiers() {
 }
 
 #[test]
-fn aurelia_off_field_delivery_and_target_boundary_checks() {
+fn aurelia_explicit_skill_uses_the_authored_hit_time() {
     let mut req = request();
-    let mut ally = req.actors[0].clone();
-    ally.character_id = "character:1019".into();
-    ally.slot = 1;
-    req.actors.push(ally);
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Mitsuki_Skill",
-            "GE_Player_Mitsuki_Skill_Damage",
-            0,
-            11_000_000,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 10,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-    ];
+    req.relative_duration_us = 1_000_000;
+    let mut skill = make_action(
+        0,
+        0,
+        "GA_Mitsuki_Skill",
+        "GE_Player_Mitsuki_Skill_Damage",
+        0,
+        0,
+    );
+    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut skill {
+        *hit_delay_us = 200_000;
+    }
+    req.actions = vec![skill];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], true);
+    assert_eq!(report["hit_receipts"][0]["time_us"], 200_000);
+}
+
+#[test]
+fn aurelia_skill_settles_before_switch_and_skips_a_defeated_target() {
+    let req = source_request("aurelia skill; mint swap;");
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -525,6 +433,15 @@ fn aurelia_off_field_delivery_and_target_boundary_checks() {
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(report["hit_receipts"][0]["actor_index"], 0);
 
+    let mut early = req.clone();
+    early.actions[1].set_timestamp_us(1_128_080);
+    early.input_time_contexts.clear();
+    let denied = run_game_scenario(&early, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        denied["rejected_action"]["reason"],
+        json!({"kind":"recovery","until_us":1_128_081})
+    );
+
     let mut req_dead = request();
     req_dead.targets[0].hp_current = 0;
     let report_dead = run_game_scenario(&req_dead, &ExecutionLimits::default()).unwrap();
@@ -533,72 +450,8 @@ fn aurelia_off_field_delivery_and_target_boundary_checks() {
 }
 
 #[test]
-fn aurelia_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Mitsuki_UltraSkill",
-        "GE_Player_Mitsuki_UltraSkill_Damage",
-        100,
-        20_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::aurelia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 6);
-}
-
-#[test]
 fn aurelia_two_skill_one_burst_rotation_hit_count_and_energy() {
-    let mut req = request();
-    req.actors[0].talent_levels = Some([1, 8, 8]);
-    req.actors[0].initial_energy = 100;
-    req.actors[0].energy_capacity = 100;
-    req.relative_duration_us = 25_000_000;
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Mitsuki_Skill",
-            "GE_Player_Mitsuki_Skill_Damage",
-            0,
-            11_000_000,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Mitsuki_UltraSkill",
-            "GE_Player_Mitsuki_UltraSkill_Damage",
-            100,
-            20_000_000,
-        ),
-        make_action(
-            13_000_000,
-            0,
-            "GA_Mitsuki_Skill",
-            "GE_Player_Mitsuki_Skill_Damage",
-            0,
-            11_000_000,
-        ),
-    ];
+    let req = source_request("aurelia skill; aurelia burst; wait_until(21); aurelia skill;");
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -606,11 +459,11 @@ fn aurelia_two_skill_one_burst_rotation_hit_count_and_energy() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hits_settled"], 8);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
 }
 
 #[test]
-fn aurelia_direct_air_evade_packets_preserve_rates_chain_and_energy_boundary() {
+fn aurelia_air_and_evade_packets_match_rates_energy_and_plunge_resets_legato() {
     let packets: [(&str, [u16; 9], &str); 2] = [
         (
             "GE_Player_Mitsuki_AirAttack_Damage",
@@ -631,78 +484,45 @@ fn aurelia_direct_air_evade_packets_preserve_rates_chain_and_energy_boundary() {
             req.actors[0].initial_energy = 0;
             req.actions = vec![make_action(0, 0, "GA_Mitsuki_Melee", packet_id, 0, 0)];
             let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            let expected = if rate % 2 == 0 {
-                json!(format!("{}/{}", rate / 2, 1))
-            } else {
-                json!(format!("{}/{}", rate, 2))
-            };
+            let (contacts, expected_energy, expected_remainder) =
+                if packet_id == "GE_Player_Mitsuki_AirAttack_Damage" {
+                    (1, 6, "1/2")
+                } else {
+                    (4, 5, "1/5")
+                };
             assert_eq!(
                 report["execution_completed"], true,
                 "{} {}",
                 report["halt_diagnostic"], report["rejected_action"]
             );
-            assert_eq!(report["hits_settled"], 1);
-            assert_eq!(report["hit_receipts"][0]["ability_id"], "GA_Mitsuki_Melee");
-            assert_eq!(report["hit_receipts"][0]["damage_effect_id"], packet_id);
-            assert_eq!(report["hit_receipts"][0]["non_crit_damage"], expected);
-            assert_eq!(
-                super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-                category
-            );
-            let (expected_energy, expected_remainder) =
-                if packet_id == "GE_Player_Mitsuki_AirAttack_Damage" {
-                    (6, json!("1/2"))
-                } else {
-                    (1, json!("3/10"))
-                };
+            assert_eq!(report["hits_settled"], contacts);
+            for (index, hit) in report["hit_receipts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .enumerate()
+            {
+                assert_eq!(hit["ability_id"], "GA_Mitsuki_Melee");
+                assert_eq!(hit["damage_effect_id"], packet_id);
+                let expected =
+                    ExactFraction::new(u128::from(rate) * (100 + index as u128), 200).unwrap();
+                assert_eq!(hit["non_crit_damage"], json!(expected));
+                assert_eq!(
+                    super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
+                    category
+                );
+            }
             assert_eq!(report["final_actor_states"][0]["energy"], expected_energy);
             assert_eq!(
                 report["final_actor_states"][0]["charge_remainder"],
                 expected_remainder
             );
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
-            ));
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
-            ));
-            assert!(!has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID.as_str()
-            ));
         }
     }
 
-    let mut chain = request();
-    chain.actors[0].initial_energy = 0;
-    chain.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            300_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_AirAttack_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            600_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
+    let chain = source_request(
+        "aurelia attack; aurelia plunge[airtime=0.5,height_bonus%=0.5]; aurelia attack;",
+    );
     let report = run_game_scenario(&chain, &ExecutionLimits::default()).unwrap();
     let effects: Vec<_> = report["hit_receipts"]
         .as_array()
@@ -715,7 +535,7 @@ fn aurelia_direct_air_evade_packets_preserve_rates_chain_and_energy_boundary() {
         [
             "GE_Player_Mitsuki_Melee1_Damage",
             "GE_Player_Mitsuki_AirAttack_Damage",
-            "GE_Player_Mitsuki_Melee2_Damage"
+            "GE_Player_Mitsuki_Melee1_Damage"
         ]
     );
 }
@@ -732,24 +552,6 @@ fn aurelia_direct_packet_input_requires_exact_strict_acceptance() {
         0,
         0,
     )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.into(),
-        crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -803,27 +605,8 @@ fn aurelia_multi_target_all_in_range_skill_and_burst() {
     assert_eq!(report_burst["execution_completed"], true);
     assert_eq!(report_burst["hits_settled"], 12);
 
-    // Strict mode requires ALL_IN_RANGE hypothesis
     req_burst.actors[0].talent_levels = None;
     req_burst.actors[0].purchased_skill_level = 8;
-    req_burst.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::aurelia::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::aurelia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::aurelia::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::aurelia::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_strict["execution_completed"], true);
     assert_eq!(report_strict["hits_settled"], 12);
@@ -844,14 +627,6 @@ fn aurelia_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
         recovery_rate: Ratio::zero(),
         use_efficiency: Ratio::one(),
     });
-    req.model_assumptions.insert(
-        crate::characters::aurelia::riposte::HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::riposte::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].talent_levels = Some([8, 1, 1]);
     req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].static_stats.atk = Ratio {
@@ -919,14 +694,6 @@ fn aurelia_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
 #[test]
 fn aurelia_plunge_damage_and_energy() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::aurelia::plunge::HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::plunge::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].talent_levels = Some([8, 1, 1]);
     req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].static_stats.atk = Ratio {
@@ -972,7 +739,7 @@ fn aurelia_plunge_damage_and_energy() {
 
 #[test]
 fn aurelia_stage_3_power_selection_and_all_target_aoe() {
-    let mut req = request();
+    let mut req = with_source_rotation(request(), "aurelia attack:3;");
     let mut target2 = req.targets[0].clone();
     target2.target_index = 1;
     req.targets.push(target2);
@@ -986,95 +753,31 @@ fn aurelia_stage_3_power_selection_and_all_target_aoe() {
         numerator: 1000,
         denominator: 1,
     };
-    req.model_assumptions.insert(
-        crate::HypothesisId::AureliaCadenzaPowerSelectV1
-            .as_str()
-            .into(),
-        crate::HypothesisId::AureliaCadenzaPowerSelectV1
-            .description()
-            .into(),
-    );
 
     // Part 1: Without Cadenza, Stage 3 is ordinary GE_Player_Mitsuki_Melee3_Damage to target 0 only (3 hits).
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            500_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    // Stage 1: 1 hit, Stage 2: 1 hit, Stage 3: 3 hits = 5 hits total
-    assert_eq!(report["hits_settled"], 5);
+    // Legato 1 and 2 each hit both targets. Ordinary Legato 3 hits the aimed target three times.
+    assert_eq!(report["hits_settled"], 7);
     let hits = report["hit_receipts"].as_array().unwrap();
-    for hit in &hits[2..5] {
+    for (hit, (numerator, denominator)) in
+        hits[4..].iter().zip([(514, 1), (25957, 50), (13107, 25)])
+    {
         assert_eq!(hit["damage_effect_id"], "GE_Player_Mitsuki_Melee3_Damage");
         assert_eq!(hit["target_index"], 0);
-        // Lv8 coefficient 0.514 * 1000 = 514
-        assert_eq!(hit["non_crit_damage"], json!("514/1"));
+        assert_eq!(
+            hit["non_crit_damage"],
+            json!(ExactFraction::new(numerator, denominator).unwrap())
+        );
     }
 
     // Part 2: With Cadenza (from Skill), Stage 3 replaces with GE_Player_Mitsuki_Melee3_Power_Damage
     // and hits ALL living targets (3 hits to target 0 + 3 hits to target 1 = 6 hits for Stage 3).
-    let mut req2 = req.clone();
-    req2.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Mitsuki_Skill",
-            "GE_Player_Mitsuki_Skill_Damage",
-            0,
-            15_000_000,
-        ),
-        make_action(
-            1_500_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_000_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_500_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
+    let req2 = with_source_rotation(req, "aurelia skill; aurelia attack:3;");
     let report2 = run_game_scenario(&req2, &ExecutionLimits::default()).unwrap();
     assert_eq!(report2["execution_completed"], true);
     let hits2 = report2["hit_receipts"].as_array().unwrap();
@@ -1096,79 +799,44 @@ fn aurelia_stage_3_power_selection_and_all_target_aoe() {
 }
 
 #[test]
-fn aurelia_crescendo_b4_stack_accrual_and_refresh() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .description()
-            .into(),
+fn aurelia_crescendo_b4_stacks_increase_later_bullet_damage() {
+    let mut request = super::support::live_source_request(
+        "options duration=5 crit=fixed;
+        aurelia char lvl=80/80 awakening=[] talent=8,8,8 qte=1;
+        target hp=100000000 def=0 resist%=0; active aurelia;
+        aurelia attack:3;",
     );
-    req.actors[0].talent_levels = Some([8, 8, 8]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
+    let stats = &mut request.actors[0].static_stats;
+    stats.base_atk = 1000;
+    stats.atk = Ratio {
         numerator: 1000,
         denominator: 1,
     };
-    req.targets[0].defense = 0;
-    req.targets[0].resistance = Ratio::zero();
 
-    // 3 Normal actions -> stage 0 (1 hit), stage 1 (1 hit), stage 2 (3 bullet hits).
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            500_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
+    let report =
+        crate::simulation::run_game_scenario_report(&request, &ExecutionLimits::default()).unwrap();
+    assert!(
+        report.success && report.execution_completed,
+        "{:?}",
+        report.halt_diagnostic
     );
-    let hits = report["hit_receipts"].as_array().unwrap();
-    // Hits 2, 3, 4 are Melee3 (bullets).
-    // Hit 2: 0 stacks -> ATK 1000 * 0.514 = 514
-    // Hit 3: 1 stack (+1% base ATK = +10 ATK) -> ATK 1010 * 0.514 = 519.14 (25957 / 50)
-    // Hit 4: 2 stacks (+2% base ATK = +20 ATK) -> ATK 1020 * 0.514 = 524.28 (13107 / 25)
-    assert_eq!(hits[2]["non_crit_damage"], json!("514/1"));
-    assert_eq!(hits[3]["non_crit_damage"], json!("25957/50"));
-    assert_eq!(hits[4]["non_crit_damage"], json!("13107/25"));
+    assert_eq!(report.hit_receipts.len(), 5);
+    let bullets = &report.hit_receipts[2..];
+    for (bullet, (numerator, denominator)) in
+        bullets.iter().zip([(514, 1), (25957, 50), (13107, 25)])
+    {
+        assert_eq!(bullet.damage_effect_id, "GE_Player_Mitsuki_Melee3_Damage");
+        // The level 8 coefficient is .514. The three bullets use 1000, 1010 and 1020 ATK.
+        assert_eq!(
+            bullet.non_crit_damage,
+            ExactFraction::new(numerator, denominator).unwrap()
+        );
+    }
 }
 
 #[test]
 fn aurelia_harmonics_b2_triggers_on_nova_removal() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::characters::aurelia::harmonics::HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::harmonics::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     // Add chaos partner to trigger Nova
     let mut chaos = req.actors[0].clone();
     chaos.slot = 1;
@@ -1236,63 +904,6 @@ fn aurelia_two_continuing_cycles_preserve_resources_and_state() {
     req.actors[0].initial_energy = 0;
     req.actors[0].initial_cycle = 0;
     req.relative_duration_us = 125_000_000;
-
-    req.model_assumptions.insert(
-        crate::HypothesisId::AureliaCadenzaPowerSelectV1
-            .as_str()
-            .into(),
-        crate::HypothesisId::AureliaCadenzaPowerSelectV1
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::staccato::STACCATO_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::staccato::STACCATO_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::staccato::PERFECT_DODGE_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::staccato::PERFECT_DODGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::cadenza::A2_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::cadenza::A2_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::skill::PACKETS_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::aurelia::skill::CHAIN_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
     let stage_durations_us = [
         1_006_006, // .9160057 + .09
@@ -1393,15 +1004,7 @@ fn aurelia_two_continuing_cycles_preserve_resources_and_state() {
 #[test]
 fn aurelia_crescendo_requires_b4_and_resets_7s_extension_after_expiry() {
     // Before B4 (level 40), Bullet hits must not grant Crescendo stacks.
-    let mut pre_b4 = request();
-    pre_b4.model_assumptions.insert(
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
+    let mut pre_b4 = with_source_rotation(request(), "aurelia attack:3;");
     pre_b4.actors[0].character_level = 40;
     pre_b4.actors[0].character_max_level = Some(40);
     pre_b4.actors[0].purchased_skill_level = 1;
@@ -1414,33 +1017,8 @@ fn aurelia_crescendo_requires_b4_and_resets_7s_extension_after_expiry() {
     };
     pre_b4.targets[0].defense = 0;
     pre_b4.targets[0].resistance = Ratio::zero();
-    pre_b4.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            500_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
     let pre_report = run_game_scenario(&pre_b4, &ExecutionLimits::default()).unwrap();
+    assert_eq!(pre_report["execution_completed"], true);
     let pre_hits = pre_report["hit_receipts"].as_array().unwrap();
     // Lv1 Melee3_Damage coefficient is 0.300 * 1000 = 300; without Crescendo all 3 hits stay 300.
     assert_eq!(pre_hits[2]["non_crit_damage"], json!("300/1"));
@@ -1449,22 +1027,6 @@ fn aurelia_crescendo_requires_b4_and_resets_7s_extension_after_expiry() {
 
     // After B4, reaching 10 stacks grants 7s; after full expiry, reaching 10 again grants 7s again.
     let mut b4 = request();
-    b4.model_assumptions.insert(
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::characters::aurelia::crescendo::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    b4.model_assumptions.insert(
-        crate::HypothesisId::AureliaDirectPacketInputsV1
-            .as_str()
-            .into(),
-        crate::HypothesisId::AureliaDirectPacketInputsV1
-            .description()
-            .into(),
-    );
     b4.actors[0].static_stats.base_atk = 1000;
     b4.actors[0].static_stats.atk = Ratio {
         numerator: 1000,
@@ -1472,55 +1034,50 @@ fn aurelia_crescendo_requires_b4_and_resets_7s_extension_after_expiry() {
     };
     b4.targets[0].defense = 0;
     b4.targets[0].resistance = Ratio::zero();
-    b4.relative_duration_us = 20_000_000;
     b4.actions.clear();
-    for i in 0..10u64 {
+    let mut start = 0;
+    for cycle in 0..2 {
+        // Two Legato 3 trains supply six bullets. Four Staccato blasts finish the stack.
+        let mut next = start;
+        for recovery in [
+            1_006_006, 599_307, 1_815_171, 820_717, 1_006_006, 599_307, 1_815_171,
+        ] {
+            b4.actions.push(make_action(
+                next,
+                0,
+                "GA_Mitsuki_Melee",
+                "GE_Player_Mitsuki_Melee1_Damage",
+                0,
+                0,
+            ));
+            next += recovery;
+        }
         b4.actions.push(make_action(
-            i * 100_000,
+            next,
             0,
             "GA_Mitsuki_Melee",
             "GE_Player_Mitsuki_EvadeBranch_Damage",
             0,
             0,
         ));
+        let tenth_contact = next + 1_861_706;
+        let probe = |time| {
+            make_action(
+                time - 100,
+                0,
+                "GA_Mitsuki_Melee",
+                "GE_Player_Mitsuki_AirAttack_Damage",
+                0,
+                0,
+            )
+        };
+        b4.actions.push(probe(tenth_contact + 6_500_000));
+        if cycle == 0 {
+            b4.actions.push(probe(tenth_contact + 7_000_000));
+        }
+        start = tenth_contact + 7_100_000;
     }
-    // 10th bullet at 900_000us extends Crescendo to 7_900_000us (7s). Probe at 7_500_000us (still active: 1100 ATK)
-    // and at 8_000_000us (expired: 1000 ATK).
-    b4.actions.push(make_action(
-        7_500_000,
-        0,
-        "GA_Mitsuki_Melee",
-        "GE_Player_Mitsuki_AirAttack_Damage",
-        0,
-        0,
-    ));
-    b4.actions.push(make_action(
-        8_000_000,
-        0,
-        "GA_Mitsuki_Melee",
-        "GE_Player_Mitsuki_AirAttack_Damage",
-        0,
-        0,
-    ));
-    for i in 0..10u64 {
-        b4.actions.push(make_action(
-            8_100_000 + i * 100_000,
-            0,
-            "GA_Mitsuki_Melee",
-            "GE_Player_Mitsuki_EvadeBranch_Damage",
-            0,
-            0,
-        ));
-    }
-    // Second 10th bullet at 9_000_000us must also extend for 7s (to 16_000_000us); probe at 15_500_000us.
-    b4.actions.push(make_action(
-        15_500_000,
-        0,
-        "GA_Mitsuki_Melee",
-        "GE_Player_Mitsuki_AirAttack_Damage",
-        0,
-        0,
-    ));
+    b4.relative_duration_us = start;
     let b4_report = run_game_scenario(&b4, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         b4_report["execution_completed"], true,

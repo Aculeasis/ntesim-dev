@@ -52,12 +52,10 @@ fn haniel_harmony_icd_multitarget_live_stats_and_owned_ensemble() {
     let report = run(
         vec![
             skill(0),
-            normal(100_000, 0),
-            normal(500_000, 0),
-            normal(500_100, 0),
-            normal(1_000_100, 0),
-            normal(1_500_100, 0),
-            normal(2_000_100, 0),
+            normal(1_309_354, 0),
+            normal(2_196_864, 0),
+            normal(2_919_131, 0),
+            normal(3_336_737, 0),
         ],
         0,
         4,
@@ -67,7 +65,7 @@ fn haniel_harmony_icd_multitarget_live_stats_and_owned_ensemble() {
     for (target, hit) in ensemble.iter().enumerate() {
         assert_eq!(hit["target_index"], target);
         assert_eq!(hit["command_index"], 0);
-        assert_eq!(hit["time_us"], 2_000_200);
+        assert_eq!(hit["time_us"], 3_669_374);
         // Native .20 * 1000 ATK * .5 DEF, no fabricated raw energy.
         assert_eq!(hit["non_crit_damage"], json!("100/1"));
         assert_eq!(
@@ -83,15 +81,15 @@ fn haniel_ace_symphony_single_use_token_a4_coefficient_and_no_recursion() {
         let mut actions = vec![
             skill(0),
             make_action(
-                600_000,
+                1_309_354,
                 0,
                 "GA_Haniel_UltraSkill",
                 "GE_Player_Haniel_Ultraskill1_Damage",
-                0,
+                120,
                 0,
             ),
         ];
-        actions.extend((1..=5).map(|second| normal(second * 1_000_000, 0)));
+        actions.extend((6..=9).map(|second| normal(second * 1_000_000, 0)));
         let report = run(actions, awakening, 3);
         let ensemble = packets(&report, crate::characters::haniel::hootie::ENSEMBLE);
         let symphony = packets(&report, crate::characters::haniel::hootie::SYMPHONY);
@@ -122,24 +120,23 @@ fn haniel_a4_extra_damage_bonus_stays_with_her_own_attack_after_a_switch() {
     req.actions = vec![
         skill(0),
         make_action(
-            600_000,
+            1_309_354,
             0,
             "GA_Haniel_UltraSkill",
             "GE_Player_Haniel_Ultraskill1_Damage",
-            0,
+            120,
             0,
         ),
-        normal(1_000_000, 0),
-        normal(2_000_000, 0),
-        normal(3_000_000, 0),
-        normal(4_000_000, 0),
+        normal(6_000_000, 0),
+        normal(7_000_000, 0),
+        normal(8_000_000, 0),
         GameActionCommand::SwitchActor {
-            timestamp_us: 4_500_000,
+            timestamp_us: 9_000_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         make_action(
-            5_000_000,
+            9_000_001,
             1,
             "GA_Mint019_Melee",
             "GE_Player_Mint_Melee1_Damage_New",
@@ -154,31 +151,25 @@ fn haniel_a4_extra_damage_bonus_stays_with_her_own_attack_after_a_switch() {
 }
 
 #[test]
-fn haniel_harmony_recast_preserves_gate_and_expiry_resets() {
-    let mut actions = vec![
+fn haniel_harmony_expires_and_a_new_hootie_builds_its_own_stacks() {
+    let actions = vec![
         skill(0),
-        normal(1_000_000, 0),
-        normal(2_000_000, 0),
-        skill(2_100_000),
-        normal(3_000_000, 0),
-        normal(4_000_000, 0),
+        normal(1_400_000, 0),
+        normal(2_400_000, 0),
+        normal(3_400_000, 0),
+        skill(21_000_000),
+        normal(22_400_000, 0),
+        normal(23_400_000, 0),
+        normal(24_400_000, 0),
     ];
-    // The recast does not reset the three accumulated gates or .5s ICD.
-    let report = run(actions.clone(), 0, 1);
-    assert_eq!(
-        packets(&report, crate::characters::haniel::hootie::ENSEMBLE).len(),
-        1
-    );
-    // A new speaker after natural expiry cannot inherit those gates.
-    actions.extend([
-        skill(12_000_000),
-        normal(13_000_000, 0),
-        normal(14_000_000, 0),
-    ]);
     let report = run(actions, 0, 1);
     assert_eq!(
         packets(&report, crate::characters::haniel::hootie::ENSEMBLE).len(),
-        1
+        0
+    );
+    assert_eq!(
+        report["final_actor_states"][0]["resources"]["haniel.harmony"]["current"],
+        3
     );
 }
 
@@ -192,10 +183,10 @@ fn haniel_owned_packets_use_captured_effective_skill_and_burst_coordinates() {
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = vec![
             skill(0),
-            normal(1_000_000, 0),
-            normal(2_000_000, 0),
-            normal(3_000_000, 0),
-            normal(3_600_000, 0),
+            normal(1_309_354, 0),
+            normal(2_196_864, 0),
+            normal(2_919_131, 0),
+            normal(3_336_737, 0),
         ];
         req.relative_duration_us = 4_000_000;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -233,22 +224,4 @@ fn haniel_ace_shareable_source_emits_all_three_owned_native_packets() {
     ] {
         assert!(!packets(&report, effect).is_empty(), "{effect}");
     }
-}
-
-#[test]
-fn haniel_recast_trigger_keeps_the_previous_speakers_admitted_parent() {
-    let report = run(
-        vec![
-            skill(0),
-            normal(1_000_000, 0),
-            normal(2_000_000, 0),
-            normal(3_000_000, 0),
-            skill(4_000_000),
-        ],
-        0,
-        1,
-    );
-    let hits = packets(&report, crate::characters::haniel::hootie::ENSEMBLE);
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0]["command_index"], 0);
 }

@@ -2,20 +2,12 @@ use super::blackbird_secondary::dash;
 use super::hathor_burst::skill;
 use super::hathor_clock::normal;
 use super::*;
-use crate::characters::hathor::secondary::{MODEL, QTE, QTE2, RIPOSTE, RIPOSTE2};
+use crate::characters::hathor::secondary::{QTE, QTE2, RIPOSTE, RIPOSTE2};
 use serde_json::{Value, json};
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut r = super::hathor_burst::request(targets);
     r.actors[0].initial_energy = 0;
     r.relative_duration_us = 15_000_000;
-    for m in [
-        crate::HypothesisId::HathorCombatLifecycleV1,
-        crate::HypothesisId::HathorCycloneV1,
-        crate::HypothesisId::HathorB2RemoraV1,
-        MODEL,
-    ] {
-        r.model_assumptions.insert(m.into(), m.description().into());
-    }
     super::blackbird_secondary::stamina(&mut r, 100);
     r
 }

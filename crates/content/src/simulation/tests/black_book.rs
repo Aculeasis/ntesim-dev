@@ -1,9 +1,8 @@
 use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
-use ntesim_core::combat::{BreakDamageRequest, NegativeResistanceModel, break_damage};
+use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
-use std::collections::BTreeMap;
 
 fn t1_proc() -> GearProcConfig {
     GearProcConfig::BlackBookBreak {
@@ -203,7 +202,6 @@ fn black_book_break_intensity_joins_break_damage_zone_additively() {
         shred: 0.0,
         ignore: 0.0,
         special: 1.0,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let plain = break_damage(&base).unwrap();
     let staged = break_damage(&BreakDamageRequest {
@@ -214,35 +212,6 @@ fn black_book_break_intensity_joins_break_damage_zone_additively() {
     let expected_zone_ratio = (1.0 + 360.0 / 300.0) / (1.0 + 300.0 / 300.0);
     assert!((staged / plain - expected_zone_ratio).abs() < 1e-12);
     assert!((expected_zone_ratio - 1.10).abs() < 1e-12);
-}
-
-#[test]
-fn runtime_recorder_records_and_validates_the_black_book_hypothesis() {
-    let mut req = damage_request();
-    let mut reached = BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::black_book::HYPOTHESIS_ID,
-        crate::weapons::black_book::HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        reached[crate::weapons::black_book::HYPOTHESIS_ID.as_str()],
-        crate::weapons::black_book::HYPOTHESIS_ID.description()
-    );
-    req.model_assumptions.insert(
-        crate::weapons::black_book::HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let rejected = crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::black_book::HYPOTHESIS_ID,
-        crate::weapons::black_book::HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(rejected.contains("conflicting reached model hypothesis"));
 }
 
 fn break_damage_baseline() -> BreakDamageRequest {
@@ -257,7 +226,6 @@ fn break_damage_baseline() -> BreakDamageRequest {
         shred: 0.0,
         ignore: 0.0,
         special: 1.0,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     }
 }
 

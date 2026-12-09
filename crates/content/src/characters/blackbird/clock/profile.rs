@@ -203,9 +203,7 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Profile>, Strin
                 RECOVERY[stage],
                 None,
             )
-        } else if ctx.ability_id == "GA_BlackBird_UltraSkill"
-            && super::super::form::accepted(ctx.request)
-        {
+        } else if ctx.ability_id == "GA_BlackBird_UltraSkill" {
             (Kind::Burst, BURST_OFFSETS.to_vec(), 5_118_154, None)
         } else if ctx.ability_id == "GA_BlackBird_Evolve_Skill" {
             (
@@ -218,18 +216,14 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Profile>, Strin
             (Kind::Finisher, FINISHER_OFFSETS.to_vec(), 4_083_334, None)
         } else if ctx.ability_id == "GA_BlackBird_Skill" {
             (Kind::Skill, SKILL_OFFSETS.to_vec(), 1_332_691, None)
-        } else if ctx.ability_id == super::super::support::ABILITY
-            && super::super::support::accepted(ctx.request)
-        {
+        } else if ctx.ability_id == super::super::support::ABILITY {
             (
                 Kind::Support,
                 vec![super::super::support::ENTRY.hit_delay_us],
                 super::super::support::ENTRY.recovery_us,
                 Some(1_344_509),
             )
-        } else if ctx.ability_id == super::super::support::EVOLVED_ABILITY
-            && super::super::support::evolved_accepted(ctx.request)
-        {
+        } else if ctx.ability_id == super::super::support::EVOLVED_ABILITY {
             (
                 Kind::EvolvedSupport,
                 vec![super::super::support::EVOLVED_ENTRY.hit_delay_us],

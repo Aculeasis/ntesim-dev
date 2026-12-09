@@ -5,9 +5,6 @@ use crate::simulation::{
     events::{GameEventData, ScheduledGameEvent},
     state::{ActorRuntime, GameSimulatorState},
 };
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdQualifiedSupportV1;
-pub(crate) const EVOLVED_MODEL: crate::HypothesisId =
-    crate::HypothesisId::BlackbirdEvolvedSupportV1;
 pub(crate) const ABILITY: &str = "GA_BlackBird_QTE";
 pub(crate) const PACKET: &str = "GE_Player_BlackBird_QTE_Damage";
 pub(crate) const EVOLVED_ABILITY: &str = "GA_BlackBird_Evolve_QTE";
@@ -19,8 +16,6 @@ pub(crate) const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: PACKET,
     hit_delay_us: 1_000_222,
     recovery_us: 1_333_181,
-    dispatch_model: MODEL,
-    packet_model: Some(MODEL),
     extra_damage_effects: &[],
 };
 pub(crate) const EVOLVED_ENTRY: SupportEntry = SupportEntry {
@@ -28,49 +23,19 @@ pub(crate) const EVOLVED_ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: EVOLVED_PACKET,
     hit_delay_us: 878_181,
     recovery_us: 1_167_929,
-    dispatch_model: EVOLVED_MODEL,
-    packet_model: Some(EVOLVED_MODEL),
     extra_damage_effects: &[],
 };
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-pub(crate) fn evolved_accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(EVOLVED_MODEL.as_str())
-        .map(String::as_str)
-        == Some(EVOLVED_MODEL.description())
-}
 pub(crate) fn select(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     state: &GameSimulatorState,
     new: usize,
     qualified_support: bool,
 ) -> Result<Option<&'static SupportEntry>, String> {
-    if !accepted(request) {
-        return Ok(None);
-    }
     if state.actors[new].locked_until_us > state.current_time_us || !qualified_support {
         return Ok(None);
     }
-    if !super::clock::accepted(request) || !super::malice::accepted(request) {
-        return Err(
-            "Blackbird qualified Support requires ordinary clock and exact Malice models".into(),
-        );
-    }
     if super::form::active(&state.actors[new]) {
-        if !evolved_accepted(request) {
-            return Err("UNSUPPORTED_BLACKBIRD_EVOLVED_SUPPORT: qualified entry requires the transformed QTE binding".into());
-        }
         return Ok(Some(&EVOLVED_ENTRY));
-    }
-    if !accepted(request) {
-        return Ok(None);
     }
     Ok(Some(&ENTRY))
 }
@@ -79,14 +44,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.ability_id != ABILITY && !evolved {
         return Ok(());
     }
-    let (model, packet, accepted) = if evolved {
-        (EVOLVED_MODEL, EVOLVED_PACKET, evolved_accepted(ctx.request))
-    } else {
-        (MODEL, PACKET, accepted(ctx.request))
-    };
-    if !accepted {
-        return Ok(());
-    }
+    let packet = if evolved { EVOLVED_PACKET } else { PACKET };
     if !matches!(
         ctx.request.actions.get(ctx.command_index),
         Some(crate::simulation::GameActionCommand::SwitchActor { .. })
@@ -99,7 +57,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if evolved && !super::form::active(ctx.actor) {
         return Err("Blackbird evolved QTE requires active transformation form".into());
     }
-    ctx.record_hypothesis(model)?;
     ctx.scope_primary_aoe(packet)?;
     if evolved {
         return Ok(());
@@ -130,26 +87,19 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn switch_lock(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     if ability != "switch_actor" {
         return None;
     }
-    let model = if accepted(request) {
-        MODEL
-    } else if evolved_accepted(request) {
-        EVOLVED_MODEL
-    } else {
-        return None;
-    };
     let crate::characters::RuntimeState::Blackbird(state) = &actor.character else {
         return None;
     };
     (state.qte_switch_until_us > now)
-        .then_some((actor.locked_until_us.max(state.qte_switch_until_us), model))
+        .then_some(actor.locked_until_us.max(state.qte_switch_until_us))
 }
 pub(crate) fn energy(
     ability: &str,
@@ -158,14 +108,12 @@ pub(crate) fn energy(
     if ability == ABILITY && packet == PACKET {
         return Some(crate::runtime_api::DirectPacketEnergyPolicy {
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            hypothesis_id: MODEL,
             event_kind: "blackbird_support_energy_grant",
         });
     }
     (ability == EVOLVED_ABILITY && packet == EVOLVED_PACKET).then_some(
         crate::runtime_api::DirectPacketEnergyPolicy {
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            hypothesis_id: EVOLVED_MODEL,
             event_kind: "blackbird_evolved_support_energy_grant",
         },
     )

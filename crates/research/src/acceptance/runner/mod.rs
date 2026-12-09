@@ -20,7 +20,7 @@ mod model;
 pub use model::{
     AcceptanceCheckpoint, AcceptancePhase, AcceptanceRunReport, AcceptanceRunRequest,
     AcceptanceWorkerConfig, CompositionScreeningFailure, CompositionScreeningSummary,
-    DEFAULT_ACCEPTANCE_HYPOTHESIS, TopCandidateEntry, VERSION,
+    TopCandidateEntry, VERSION,
 };
 mod defaults;
 pub use defaults::default_acceptance_request;

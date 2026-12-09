@@ -46,7 +46,6 @@ pub(crate) fn project(
         positions,
         proc,
         native,
-        json!({"runtime_execution_validated":false,
-        "scope":crate::weapons::demon_blade::HYPOTHESIS_ID.description()}),
+        json!({"runtime_execution_validated":false}),
     )
 }

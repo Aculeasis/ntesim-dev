@@ -7,7 +7,6 @@ type PacketByIdCoords<'a> = (&'a str, &'a str);
 struct PacketByIdKey {
     content_id: String,
     damage_effect_id: String,
-    assumptions: AssumptionDeps,
 }
 
 #[derive(Default)]
@@ -21,12 +20,9 @@ impl PacketByIdCache {
         &self,
         hash: u64,
         coords: PacketByIdCoords<'_>,
-        assumptions: &BTreeMap<String, String>,
     ) -> Option<&(PacketMetadata, Option<String>)> {
         self.entries.get(&hash)?.iter().find_map(|(k, v)| {
-            ((k.content_id.as_str(), k.damage_effect_id.as_str()) == coords
-                && k.assumptions.matches(assumptions))
-            .then_some(v)
+            ((k.content_id.as_str(), k.damage_effect_id.as_str()) == coords).then_some(v)
         })
     }
 }
@@ -40,7 +36,6 @@ struct PacketForActionKey {
     character_id: String,
     ability_id: String,
     damage_effect_id: String,
-    assumptions: AssumptionDeps,
 }
 
 type BoundPacket = (Arc<PacketMetadata>, ActionPacketBinding);
@@ -52,21 +47,15 @@ struct PacketForActionCache {
 }
 
 impl PacketForActionCache {
-    fn get(
-        &self,
-        hash: u64,
-        coords: PacketForActionCoords<'_>,
-        assumptions: &BTreeMap<String, String>,
-    ) -> Option<(&BoundPacket, &AssumptionDeps)> {
+    fn get(&self, hash: u64, coords: PacketForActionCoords<'_>) -> Option<&BoundPacket> {
         self.entries.get(&hash)?.iter().find_map(|(k, v)| {
             ((
                 k.content_id.as_str(),
                 k.character_id.as_str(),
                 k.ability_id.as_str(),
                 k.damage_effect_id.as_str(),
-            ) == coords
-                && k.assumptions.matches(assumptions))
-            .then_some((v, &k.assumptions))
+            ) == coords)
+                .then_some(v)
         })
     }
 }
@@ -100,16 +89,7 @@ pub(crate) fn native_input_role(
         }
         ntesim_data::native_action_metadata::NativePrimaryRole::Qte => (InputActionRole::Qte, None),
     };
-    Ok((
-        input_role,
-        primary_slot,
-        MetadataProvenance::AcceptedModelHypothesis {
-            id: ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-            description:
-                ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_DESCRIPTION
-                    .into(),
-        },
-    ))
+    Ok((input_role, primary_slot, MetadataProvenance::Modeled))
 }
 
 pub fn resolve_action_metadata(native: &NativeAbilityMetadata) -> Result<ActionMetadata, String> {
@@ -169,15 +149,6 @@ pub fn resolve_action_metadata(native: &NativeAbilityMetadata) -> Result<ActionM
 
 pub(crate) fn resolve_packet_metadata(
     native: &NativeDamageEffectMetadata,
-    accepted_assumptions: &BTreeMap<String, String>,
-) -> Result<PacketMetadata, String> {
-    let mut tracked = TrackedAssumptions::new(accepted_assumptions);
-    resolve_packet_metadata_tracked(native, &mut tracked)
-}
-
-pub(crate) fn resolve_packet_metadata_tracked(
-    native: &NativeDamageEffectMetadata,
-    accepted_assumptions: &mut TrackedAssumptions<'_>,
 ) -> Result<PacketMetadata, String> {
     if native.row_state != RowState::Present {
         return Err(format!(
@@ -191,8 +162,7 @@ pub(crate) fn resolve_packet_metadata_tracked(
             native.effect_id
         )
     })?;
-    let (fixed_crit_rate, fixed_crit_rate_provenance) =
-        native_fixed_crit_rate_tracked(native, accepted_assumptions)?;
+    let (fixed_crit_rate, fixed_crit_rate_provenance) = native_fixed_crit_rate(native)?;
     let (unbal_value, unbal_value_provenance) = native_unbal_value(native)?;
     let (damage_kind, element, provenance) = match raw {
         "EExecutionDamageTypeEX::DAMAGE_TYPE_COSMOS" => (
@@ -231,25 +201,11 @@ pub(crate) fn resolve_packet_metadata_tracked(
         "EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE" => {
             (DamageKind::True, None, native_provenance(native)?)
         }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_NORMAL" => {
-            let description = accepted_assumptions
-                .get(NORMAL_PHYSICAL_HYPOTHESIS)
-                .filter(|value| *value == NORMAL_PHYSICAL_DESCRIPTION)
-                .ok_or_else(|| {
-                    format!(
-                        "unsupported packet metadata: {} uses DAMAGE_TYPE_NORMAL; accept model assumption {NORMAL_PHYSICAL_HYPOTHESIS} to model it as physical",
-                        native.effect_id
-                    )
-                })?;
-            (
-                DamageKind::Elemental,
-                Some(DamageElement::Physical),
-                MetadataProvenance::AcceptedModelHypothesis {
-                    id: NORMAL_PHYSICAL_HYPOTHESIS.into(),
-                    description: description.clone(),
-                },
-            )
-        }
+        "EExecutionDamageTypeEX::DAMAGE_TYPE_NORMAL" => (
+            DamageKind::Elemental,
+            Some(DamageElement::Physical),
+            MetadataProvenance::Modeled,
+        ),
         unsupported => {
             return Err(format!(
                 "unsupported packet metadata: {} has unmodeled DamageTypeEX {unsupported}",
@@ -265,7 +221,7 @@ pub(crate) fn resolve_packet_metadata_tracked(
             Some(MetadataProvenance::Native { evidence }),
         )
     } else {
-        owner_packet_semantics_tracked(&native.effect_id, accepted_assumptions)?
+        owner_packet_semantics(&native.effect_id)?
     };
     Ok(PacketMetadata {
         damage_effect_id: native.effect_id.clone(),
@@ -306,9 +262,8 @@ pub(super) fn native_unbal_value(
     Ok((Some(value), Some(native_provenance(native)?)))
 }
 
-pub(super) fn native_fixed_crit_rate_tracked(
+pub(super) fn native_fixed_crit_rate(
     native: &NativeDamageEffectMetadata,
-    accepted_assumptions: &mut TrackedAssumptions<'_>,
 ) -> Result<(Option<ExactFraction>, Option<MetadataProvenance>), String> {
     let row = native
         .raw_row
@@ -338,35 +293,12 @@ pub(super) fn native_fixed_crit_rate_tracked(
     if value.numerator == 0 {
         return Ok((None, None));
     }
-    if let Some((sentinel, rate, model)) = crate::registry::fixed_crit_encoding(&native.effect_id)
+    if let Some((sentinel, rate)) = crate::registry::fixed_crit_encoding(&native.effect_id)
         && value == sentinel
-        && accepted_assumptions.get(model.as_str()).map(String::as_str) == Some(model.description())
     {
-        return Ok((
-            Some(rate),
-            Some(MetadataProvenance::AcceptedModelHypothesis {
-                id: model.into(),
-                description: model.description().into(),
-            }),
-        ));
+        return Ok((Some(rate), Some(MetadataProvenance::Modeled)));
     }
-    if accepted_assumptions
-        .get(FIXED_CRIT_PROBABILITY_HYPOTHESIS)
-        .map(String::as_str)
-        != Some(FIXED_CRIT_PROBABILITY_DESCRIPTION)
-    {
-        return Err(format!(
-            "native packet {} has nonzero FixedCritRate; accept model assumption {FIXED_CRIT_PROBABILITY_HYPOTHESIS}",
-            native.effect_id
-        ));
-    }
-    Ok((
-        Some(value),
-        Some(MetadataProvenance::AcceptedModelHypothesis {
-            id: FIXED_CRIT_PROBABILITY_HYPOTHESIS.into(),
-            description: FIXED_CRIT_PROBABILITY_DESCRIPTION.into(),
-        }),
-    ))
+    Ok((Some(value), Some(MetadataProvenance::Modeled)))
 }
 
 fn native_provenance(native: &NativeDamageEffectMetadata) -> Result<MetadataProvenance, String> {
@@ -385,7 +317,6 @@ pub(crate) fn resolve_native_action_packet(
     character_id: &str,
     ability_id: &str,
     damage_effect_id: &str,
-    accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<ActionPacketMetadata, String> {
     let ability = ntesim_data::native_action_metadata::resolve_ability(
         content_id,
@@ -399,7 +330,7 @@ pub(crate) fn resolve_native_action_packet(
         damage_effect_id,
     )?;
     let action = resolve_action_metadata(&ability)?;
-    let packet = resolve_packet_metadata(&effect, accepted_assumptions)?;
+    let packet = resolve_packet_metadata(&effect)?;
     let binding = resolve_action_packet_binding(
         character_id,
         &action.ability_id,
@@ -418,7 +349,6 @@ pub(crate) fn cached_packet_by_id(
     content_id: &str,
     tables: &BTreeMap<String, serde_json::Value>,
     damage_effect_id: &str,
-    accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<(PacketMetadata, Option<String>), String> {
     if std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables()) {
         let coords = (content_id, damage_effect_id);
@@ -426,7 +356,7 @@ pub(crate) fn cached_packet_by_id(
         if let Some(cached) = PACKET_BY_ID_CACHE
             .read()
             .ok()
-            .and_then(|cache| cache.get(hash, coords, accepted_assumptions).cloned())
+            .and_then(|cache| cache.get(hash, coords).cloned())
         {
             return Ok(cached);
         }
@@ -435,12 +365,10 @@ pub(crate) fn cached_packet_by_id(
             tables,
             damage_effect_id,
         )?;
-        let mut tracked = TrackedAssumptions::new(accepted_assumptions);
-        let packet = resolve_packet_metadata_tracked(&native, &mut tracked)?;
-        let deps = tracked.into_deps();
+        let packet = resolve_packet_metadata(&native)?;
         let computed = (packet, native.ga_name);
         if let Ok(mut cache) = PACKET_BY_ID_CACHE.write() {
-            if let Some(existing) = cache.get(hash, coords, accepted_assumptions) {
+            if let Some(existing) = cache.get(hash, coords) {
                 return Ok(existing.clone());
             }
             if cache.count < MAX_PACKET_CACHE_ENTRIES {
@@ -448,7 +376,6 @@ pub(crate) fn cached_packet_by_id(
                     PacketByIdKey {
                         content_id: content_id.to_owned(),
                         damage_effect_id: damage_effect_id.to_owned(),
-                        assumptions: deps,
                     },
                     computed.clone(),
                 ));
@@ -462,7 +389,7 @@ pub(crate) fn cached_packet_by_id(
         tables,
         damage_effect_id,
     )?;
-    let packet = resolve_packet_metadata(&native, accepted_assumptions)?;
+    let packet = resolve_packet_metadata(&native)?;
     Ok((packet, native.ga_name))
 }
 
@@ -472,28 +399,7 @@ pub(crate) fn resolve_packet_for_action(
     character_id: &str,
     action: &Arc<ActionMetadata>,
     damage_effect_id: &str,
-    accepted_assumptions: &BTreeMap<String, String>,
 ) -> Result<ActionPacketMetadata, String> {
-    let mut tracked = TrackedAssumptions::new(accepted_assumptions);
-    resolve_packet_for_action_tracked(
-        content_id,
-        tables,
-        character_id,
-        action,
-        damage_effect_id,
-        &mut tracked,
-    )
-}
-
-pub(crate) fn resolve_packet_for_action_tracked(
-    content_id: &str,
-    tables: &BTreeMap<String, serde_json::Value>,
-    character_id: &str,
-    action: &Arc<ActionMetadata>,
-    damage_effect_id: &str,
-    tracked: &mut TrackedAssumptions<'_>,
-) -> Result<ActionPacketMetadata, String> {
-    let accepted_assumptions = tracked.map();
     if std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables()) {
         let coords = (
             content_id,
@@ -502,14 +408,11 @@ pub(crate) fn resolve_packet_for_action_tracked(
             damage_effect_id,
         );
         let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
-        if let Some(((packet, binding), deps)) =
-            PACKET_FOR_ACTION_CACHE.read().ok().and_then(|cache| {
-                cache
-                    .get(hash, coords, accepted_assumptions)
-                    .map(|(entry, deps)| (entry.clone(), deps.clone()))
-            })
+        if let Some((packet, binding)) = PACKET_FOR_ACTION_CACHE
+            .read()
+            .ok()
+            .and_then(|cache| cache.get(hash, coords).cloned())
         {
-            tracked.record_deps(&deps);
             return Ok(ActionPacketMetadata {
                 action: action.clone(),
                 packet,
@@ -521,13 +424,7 @@ pub(crate) fn resolve_packet_for_action_tracked(
             tables,
             damage_effect_id,
         )?;
-        let mut local_tracked = TrackedAssumptions::new(accepted_assumptions);
-        let packet = Arc::new(resolve_packet_metadata_tracked(
-            &native,
-            &mut local_tracked,
-        )?);
-        let deps = local_tracked.into_deps();
-        tracked.record_deps(&deps);
+        let packet = Arc::new(resolve_packet_metadata(&native)?);
         let binding = resolve_action_packet_binding(
             character_id,
             &action.ability_id,
@@ -536,10 +433,7 @@ pub(crate) fn resolve_packet_for_action_tracked(
             None,
         )?;
         if let Ok(mut cache) = PACKET_FOR_ACTION_CACHE.write() {
-            if let Some(((existing_packet, existing_binding), existing_deps)) =
-                cache.get(hash, coords, accepted_assumptions)
-            {
-                tracked.record_deps(existing_deps);
+            if let Some((existing_packet, existing_binding)) = cache.get(hash, coords) {
                 return Ok(ActionPacketMetadata {
                     action: action.clone(),
                     packet: existing_packet.clone(),
@@ -553,7 +447,6 @@ pub(crate) fn resolve_packet_for_action_tracked(
                         character_id: character_id.to_owned(),
                         ability_id: action.ability_id.clone(),
                         damage_effect_id: damage_effect_id.to_owned(),
-                        assumptions: deps,
                     },
                     (packet.clone(), binding.clone()),
                 ));
@@ -571,7 +464,7 @@ pub(crate) fn resolve_packet_for_action_tracked(
         tables,
         damage_effect_id,
     )?;
-    let packet = resolve_packet_metadata_tracked(&native, tracked)?;
+    let packet = resolve_packet_metadata(&native)?;
     let binding = resolve_action_packet_binding(
         character_id,
         &action.ability_id,

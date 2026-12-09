@@ -25,12 +25,6 @@ pub(super) fn after_hit(
         .state
         .origins
         .identify(ctx.request, parent.identity.command_index)?;
-    let id = finish.hypothesis;
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        id,
-    )?;
     let remaining = ctx.state.targets[target].hp_current;
     let damage = ExactFraction::new(u128::from(remaining), 1)?;
     let zero = ExactFraction::new(0, 1)?;
@@ -41,9 +35,6 @@ pub(super) fn after_hit(
         .hits_settled
         .checked_add(1)
         .ok_or("execute hit count overflow")?;
-    let execution_model_assumption_ids = ctx
-        .state
-        .record_receipt_assumption_pairs([(id.as_str(), id.description())])?;
     let metadata = finish.metadata.into();
     let metadata_id = ctx.state.intern_action_packet_metadata(&metadata)?;
     let hit_index = ctx.hits.len();
@@ -66,7 +57,6 @@ pub(super) fn after_hit(
             damage_base_override: None,
             control_applications: Vec::new(),
             break_contribution: None,
-            execution_model_assumption_ids,
             scaling_stat: crate::simulation::NativeScalingStat::Atk,
             scaling_rate: crate::formula::Ratio::zero(),
             static_general_damage_bonus: zero,

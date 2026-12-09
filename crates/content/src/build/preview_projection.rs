@@ -1,12 +1,5 @@
 use super::*;
 
-use ntesim_contracts::hypotheses::HypothesisId;
-
-pub const PREVIEW_SINGLE_PACKET_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ResearchPreviewSinglePacketV1;
-pub const PREVIEW_SINGLE_PACKET_HYPOTHESIS_DESCRIPTION: &str =
-    PREVIEW_SINGLE_PACKET_HYPOTHESIS_ID.description();
-
 #[derive(Clone)]
 pub struct PreviewActionRequest<'a> {
     pub content_id: &'a str,
@@ -15,7 +8,6 @@ pub struct PreviewActionRequest<'a> {
     pub damage_effect_id: &'a str,
     pub purchased_skill_level: u32,
     pub awakening: ntesim_data::AwakeningSelection,
-    pub model_assumptions: &'a BTreeMap<String, String>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -116,8 +108,7 @@ pub(crate) fn effective_skill_level(
         "resonance": resonance,
         "purchased_level": purchased_level,
         "effective_level": effective_level,
-        "array_index": array_index,
-        "model_assumption": "Native damage array coordinate equals effective skill level minus one."
+        "array_index": array_index
     }))
 }
 
@@ -133,7 +124,6 @@ pub fn project_preview_action(
         damage_effect_id,
         purchased_skill_level,
         awakening,
-        model_assumptions,
     } = request.clone();
     if content_id != "ntesim-current" {
         return Err(format!(
@@ -161,17 +151,6 @@ pub fn project_preview_action(
     let array_index: u32 = array_index
         .try_into()
         .map_err(|_| "native damage coordinate exceeds u32")?;
-    let exe_assumptions = if character_id == crate::characters::exe::ID {
-        crate::characters::exe::source_assumptions()
-    } else {
-        BTreeMap::new()
-    };
-    let mut accepted = model_assumptions.clone();
-    for (id, description) in &exe_assumptions {
-        accepted
-            .entry(id.clone())
-            .or_insert_with(|| description.clone());
-    }
     let packet_projection = super::actions::project_native_packet_coefficient(
         tables,
         &super::actions::PacketCoefficientRequest {
@@ -181,7 +160,6 @@ pub fn project_preview_action(
             damage_effect_id,
             array_index,
             research_metadata: None,
-            model_assumptions: &accepted,
         },
     )?;
     let report = &packet_projection["native_damage_report"];
@@ -200,23 +178,13 @@ pub fn project_preview_action(
         "damage_effect_id": effect["effect_id"],
         "compiled_rate": compiled_rate,
         "compiled_scaling_stat": compiled_scaling_stat,
-        "packet_model_assumptions": if character_id == "character:1033" && ability_id == "GA_Adler_Skill" {
-            BTreeMap::from([
-                (crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS, crate::simulation::metadata::FIXED_CRIT_PROBABILITY_DESCRIPTION),
-                (crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.as_str(), crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.description()),
-            ])
-        } else {
-            exe_assumptions.iter().map(|(id, description)| (id.as_str(), description.as_str())).collect()
-        },
         "array_index": packet_projection["array_index"],
         "purchased_skill_level": purchased_skill_level,
         "effective_skill_level": effective_level,
         "skill_level_receipt": skill_level,
         "native_damage_report": report,
         "packet_metadata": packet_projection["packet_metadata"],
-        "binding": packet_projection["binding"],
-        "model_assumption_id": PREVIEW_SINGLE_PACKET_HYPOTHESIS_ID.as_str(),
-        "model_assumption": PREVIEW_SINGLE_PACKET_HYPOTHESIS_DESCRIPTION
+        "binding": packet_projection["binding"]
     }))
 }
 
@@ -225,14 +193,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preview_coefficients_are_source_projected_and_non_atk_profiles_fail_explicitly() {
+    fn preview_coefficients_use_each_supported_native_scaling_stat() {
         let tables = ntesim_data::skill_levels::frozen::tables();
-        let assumptions = BTreeMap::from([(
-            PREVIEW_SINGLE_PACKET_HYPOTHESIS_ID.into(),
-            PREVIEW_SINGLE_PACKET_HYPOTHESIS_DESCRIPTION.into(),
-        )]);
-        let mut projected = 0;
-        let mut unsupported = BTreeSet::new();
 
         for descriptor in crate::registry::character_descriptors().unwrap() {
             let profile = crate::registry::get_character_profile(descriptor.slug).unwrap();
@@ -245,63 +207,39 @@ mod tests {
                     damage_effect_id: profile.damage_effect_id,
                     purchased_skill_level: 8,
                     awakening: profile.awakening,
-                    model_assumptions: &assumptions,
                 },
+            )
+            .unwrap_or_else(|error| panic!("{}: {error}", descriptor.slug));
+            let effect = &result["native_damage_report"]["effects"][0];
+            assert_eq!(result["ability_id"], profile.ability_id);
+            assert_eq!(result["damage_effect_id"], profile.damage_effect_id);
+            let scaling_stat = result["compiled_scaling_stat"].as_str().unwrap();
+            let selected_rate = &effect["arrays"][match scaling_stat {
+                "atk" => "AtkRateBaseArray",
+                "def" => "DefRateBaseArray",
+                "hp" => "HPRateBaseArray",
+                other => panic!("unexpected preview scaling stat: {other}"),
+            }]["selected_value"];
+            let numerator = selected_rate["numerator"]
+                .as_str()
+                .expect("exact native numerator");
+            let denominator = selected_rate["denominator"]
+                .as_str()
+                .expect("exact native denominator");
+            assert_eq!(
+                result["compiled_rate"],
+                format!("{numerator}/{denominator}")
             );
-            match result {
-                Ok(receipt) => {
-                    assert_ne!(descriptor.slug, "fadia");
-                    let effect = &receipt["native_damage_report"]["effects"][0];
-                    assert_eq!(receipt["ability_id"], profile.ability_id);
-                    assert_eq!(receipt["damage_effect_id"], profile.damage_effect_id);
-                    let scaling_stat = receipt["compiled_scaling_stat"].as_str().unwrap();
-                    let selected_rate = &effect["arrays"][match scaling_stat {
-                        "atk" => "AtkRateBaseArray",
-                        "def" => "DefRateBaseArray",
-                        other => panic!("unexpected preview scaling stat: {other}"),
-                    }]["selected_value"];
-                    let selected_numerator: u64 = selected_rate["numerator"]
-                        .as_str()
-                        .expect("exact native rate numerator")
-                        .parse()
-                        .unwrap();
-                    let selected_denominator: u64 = selected_rate["denominator"]
-                        .as_str()
-                        .expect("exact native rate denominator")
-                        .parse()
-                        .unwrap();
-                    assert_eq!(
-                        receipt["compiled_rate"],
-                        format!("{selected_numerator}/{selected_denominator}")
-                    );
-                    assert_eq!(
-                        receipt["packet_metadata"]["source_evidence"]["table"],
-                        ntesim_data::native_damage::TABLE_NAME
-                    );
-                    projected += 1;
-                }
-                Err(error) => {
-                    assert_eq!(descriptor.slug, "fadia");
-                    assert_eq!(
-                        error,
-                        "native action HP scaling is unsupported for this owner/action/packet"
-                    );
-                    unsupported.insert(descriptor.slug);
-                }
-            }
+            assert_eq!(
+                result["packet_metadata"]["source_evidence"]["table"],
+                ntesim_data::native_damage::TABLE_NAME
+            );
         }
-
-        assert_eq!(projected, 25);
-        assert_eq!(unsupported, BTreeSet::from(["fadia"]));
     }
 
     #[test]
     fn preview_boundaries_reject_selected_effects_for_unknown_owners() {
         let tables = ntesim_data::skill_levels::frozen::tables();
-        let assumptions = BTreeMap::from([(
-            PREVIEW_SINGLE_PACKET_HYPOTHESIS_ID.into(),
-            PREVIEW_SINGLE_PACKET_HYPOTHESIS_DESCRIPTION.into(),
-        )]);
         let awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
         let error = project_preview_action(
             tables,
@@ -312,7 +250,6 @@ mod tests {
                 damage_effect_id: "GE_Player_Mint_Skill_Damage",
                 purchased_skill_level: 1,
                 awakening: awakening.clone(),
-                model_assumptions: &assumptions,
             },
         )
         .unwrap_err();

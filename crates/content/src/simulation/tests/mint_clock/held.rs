@@ -196,9 +196,6 @@ fn mint_held_interruption_and_death_release_recovery_gate_and_never_revive_packe
         let mut req = held(100, 20);
         // Recovery is suppressed at1.9817s; two paid opportunities precede2.2s.
         if death {
-            let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
             req.incoming_damage_events.push(GameActorDamageEvent {
                 timestamp_us: 2200000,
                 actor_index: 0,
@@ -364,7 +361,7 @@ fn mint_tenacity_release_and_interrupt_cancel_timer_without_cancelling_unexpired
 }
 
 #[test]
-fn mint_tenacity_validates_owner_and_order_and_roundtrips_the_native_assumption() {
+fn mint_tenacity_validates_owner_and_order_and_roundtrips() {
     let mut req = held(200, 0);
     req.tenacity_events = vec![GameActorTenacityEvent {
         timestamp_us: 3_000_000,

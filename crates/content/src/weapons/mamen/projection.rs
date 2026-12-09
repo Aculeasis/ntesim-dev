@@ -71,8 +71,6 @@ pub(crate) fn project(
         proc,
         native,
         json!({"runtime_execution_validated":true,
-        "hypothesis_id":crate::weapons::mamen::HYPOTHESIS_ID,
-        "scope":crate::weapons::mamen::HYPOTHESIS_ID.description(),
         "fons_input":"The passive uses the equipped weapon's explicit Fons input.",
         "passive_description":{"key":"buff_fork_mamen_effect","localized":EXPECTED_DESCRIPTION}}),
     )

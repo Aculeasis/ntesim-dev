@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::metadata::InputActionRole;
@@ -8,8 +7,6 @@ use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, RefreshPoli
 use ntesim_core::formula::Ratio;
 
 pub(crate) mod projection;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsHpSuitV1;
 
 pub(crate) const BUFF_ID: &str = "hp_suit.max_hp";
 pub(crate) const MAX_HP_BONUS_KEY: &str = "max_hp_bonus";
@@ -30,20 +27,18 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
             max_stacks,
         } = proc
+            && ctx.action_metadata.input_role == Some(InputActionRole::Ultimate)
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
-            if ctx.action_metadata.input_role == Some(InputActionRole::Ultimate) {
-                crate::gear::schedule_cast_buff(
-                    ctx,
-                    ContentEvent::HpSuitMaxHpStack(StackGrant {
-                        actor_index: ctx.actor_index,
-                        max_hp_bonus_per_stack: *max_hp_bonus_per_stack,
-                        duration_us: *duration_us,
-                        max_stacks: *max_stacks,
-                        stack_count: *max_stacks,
-                    }),
-                )?;
-            }
+            crate::gear::schedule_cast_buff(
+                ctx,
+                ContentEvent::HpSuitMaxHpStack(StackGrant {
+                    actor_index: ctx.actor_index,
+                    max_hp_bonus_per_stack: *max_hp_bonus_per_stack,
+                    duration_us: *duration_us,
+                    max_stacks: *max_stacks,
+                    stack_count: *max_stacks,
+                }),
+            )?;
         }
     }
     Ok(())
@@ -87,11 +82,6 @@ fn apply_damage_stack(
     duration_us: u64,
     max_stacks: u32,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     apply(
         ctx,
         StackGrant {

@@ -163,9 +163,6 @@ fn nanally_cycle_skill_aim_riposte_and_zero_channels_keep_their_own_native_amoun
 fn nanally_cycle_interrupted_before_contact_grants_nothing() {
     let mut req = chains(1, 1);
     req.actions.truncate(1);
-    let model = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.interrupt_events.push(GameActorInterruptEvent {
         timestamp_us: 100_000,
         actor_index: 0,

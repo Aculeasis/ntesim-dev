@@ -5,11 +5,7 @@ pub(super) fn select(
     charged: bool,
     stage: usize,
 ) -> Result<Plan, String> {
-    let secondary = if super::super::secondary::accepted(ctx.request) {
-        super::super::secondary::select(ctx)?
-    } else {
-        None
-    };
+    let secondary = { super::super::secondary::select(ctx)? };
     Ok(if let Some(plan) = secondary {
         plan
     } else {

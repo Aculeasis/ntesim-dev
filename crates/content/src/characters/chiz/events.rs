@@ -53,7 +53,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
             rate,
         } => {
             super::pressed::pause(ctx, owner, command, duration, rate)?;
-            if super::secondary::accepted(ctx.request) && ctx.state.active_actor_index == owner {
+            if ctx.state.active_actor_index == owner {
                 super::clock::pause(ctx, owner, duration, rate)?;
                 super::pressed::pause_avatar(ctx, owner, Some(command), duration, rate)?;
             }
@@ -65,11 +65,11 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
             duration_us,
             rate,
         } => {
-            if super::secondary::accepted(ctx.request) && ctx.state.active_actor_index != owner {
+            if ctx.state.active_actor_index != owner {
                 return Ok(());
             }
             super::clock::pause(ctx, owner, duration_us, rate)?;
-            if super::secondary::accepted(ctx.request) && ctx.state.active_actor_index == owner {
+            if ctx.state.active_actor_index == owner {
                 super::pressed::pause_avatar(ctx, owner, None, duration_us, rate)?;
             }
             Ok(())

@@ -3,7 +3,6 @@ use super::events::Event;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{ExactFraction, GameScenarioRequest, state::ActorRuntime};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChaosPrimaryFormV1;
 const ENTRY_US: u64 = 2_718_888;
 const INTERVAL_US: u64 = 200_000;
 const TICKS: u8 = 60;
@@ -15,25 +14,11 @@ pub(crate) struct Form {
     started_us: u64,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(super) fn active(actor: &ActorRuntime) -> bool {
     matches!(&actor.character, crate::characters::RuntimeState::Chaos(state) if state.form.is_some())
 }
 
 pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(request) {
-        return Ok(());
-    }
-    if !super::clock::accepted(request) || !super::resources::accepted(request) {
-        return Err("Chaos primary form requires ordinary_clock_v1 and ordinary_crime_v1".into());
-    }
     if request
         .actors
         .iter()
@@ -64,10 +49,9 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
 }
 
 pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.ability_id != "GA_Chaos071_UltraSkill" || !accepted(ctx.request) {
+    if ctx.ability_id != "GA_Chaos071_UltraSkill" {
         return Ok(());
     }
-    ctx.record_hypothesis(MODEL)?;
     let state = ctx.actor.character.chaos_mut()?;
     let generation = state
         .form_generation
@@ -238,18 +222,12 @@ fn trace(
     });
 }
 
-pub(crate) fn switch_lock(
-    actor: &ActorRuntime,
-    ability: &str,
-    now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+pub(crate) fn switch_lock(actor: &ActorRuntime, ability: &str, now: u64) -> Option<u64> {
     let crate::characters::RuntimeState::Chaos(state) = &actor.character else {
         return None;
     };
-    (ability == "switch_actor" && state.burst_switch_until_us > now).then_some((
-        actor.locked_until_us.max(state.burst_switch_until_us),
-        MODEL,
-    ))
+    (ability == "switch_actor" && state.burst_switch_until_us > now)
+        .then_some(actor.locked_until_us.max(state.burst_switch_until_us))
 }
 
 pub(crate) fn immune(actor: &ActorRuntime, now: u64) -> bool {

@@ -1,16 +1,8 @@
 use super::{cadenza, timing};
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaNormalChainV1;
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaSkillBurstPacketsV1;
-pub(crate) const DIRECT_PACKET_INPUTS_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::AureliaDirectPacketInputsV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::AureliaAoeAllInRangeDummyV1;
 
 const NORMAL_PACKETS: [&str; 4] = [
     "GE_Player_Mitsuki_Melee1_Damage",
@@ -47,44 +39,27 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), Str
         packet_id,
         Some("GE_Player_Mitsuki_AirAttack_Damage" | "GE_Player_Mitsuki_EvadeBranch_Damage")
     ) {
-        return ctx.record_hypothesis(DIRECT_PACKET_INPUTS_HYPOTHESIS_ID);
+        return Ok(());
     }
     if packet_id != Some(NORMAL_PACKETS[0]) {
         return Err("Aurelia normal chain requires its first packet as the admitted input".into());
     }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
-    let timed = timing::selected(ctx);
     let time_us = ctx.time_us;
     let cadenza_until = {
         let state = ctx.actor.character.aurelia_mut()?;
         state.normal_stage = (stage + 1) % NORMAL_PACKETS.len();
-        state.normal_started_us = Some(if timed {
+        state.normal_started_us = Some({
             time_us
                 .checked_add(timing::NORMAL_RECOVERY[stage])
                 .ok_or("Aurelia Normal recovery overflow")?
-        } else {
-            time_us
         });
         state.cadenza_until_us
     };
-    let contacts = if !timed && stage == 2 {
-        // Explicit research inputs retain their authored delivery time.
-        &[151_628, 270_998, 421_645][..]
-    } else {
-        timing::NORMAL_CONTACTS[stage]
-    };
-    if timed {
-        ctx.record_hypothesis(timing::MODEL)?;
-        ctx.set_primary_timing(contacts[0], timing::NORMAL_RECOVERY[stage])?;
-    }
-    let can_power = stage == 2
-        && ctx
-            .request
-            .model_assumptions
-            .contains_key(HypothesisId::AureliaCadenzaPowerSelectV1.as_str());
-    if can_power {
-        ctx.record_hypothesis(HypothesisId::AureliaCadenzaPowerSelectV1)?;
-    }
+    let contacts = timing::NORMAL_CONTACTS[stage];
+
+    ctx.set_primary_timing(contacts[0], timing::NORMAL_RECOVERY[stage])?;
+
+    let can_power = stage == 2;
     for (index, &offset) in contacts.iter().enumerate() {
         let slot_us = timing::at(ctx, offset)?;
         let packet = if can_power && cadenza_until > slot_us {
@@ -92,7 +67,7 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), Str
         } else {
             NORMAL_PACKETS[stage]
         };
-        let aoe = packet == POWERED_NORMAL || (timed && stage != 2);
+        let aoe = packet == POWERED_NORMAL || (stage != 2);
         if index == 0 {
             if packet != NORMAL_PACKETS[0] {
                 ctx.replace_native_primary_packet(packet)?;
@@ -101,7 +76,7 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), Str
                 ctx.scope_primary_aoe(packet)?;
             }
         } else {
-            let time = if timed { slot_us } else { ctx.hit_time_us };
+            let time = slot_us;
             if aoe {
                 ctx.schedule_native_aoe_packet(packet, time)?;
             } else {
@@ -113,8 +88,7 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), Str
 }
 
 fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if timing::selected(ctx) {
-        ctx.record_hypothesis(timing::MODEL)?;
+    if ctx.request.uses_source_timing() {
         ctx.set_primary_timing(timing::SKILL_CONTACT, timing::SKILL_RECOVERY)?;
         ctx.actor.switch_action_locked_until_us = timing::at(ctx, timing::SKILL_RECOVERY)?;
         schedule_skill_callback(
@@ -129,6 +103,7 @@ fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.character.aurelia_mut()?.cadenza_until_us = cadenza::skill_deadline(ctx.time_us)?;
         cadenza::trigger_r6_if_eligible(ctx)?;
     }
+
     scope_aoe(ctx, SKILL_PACKET)?;
     schedule_skill_callback(
         ctx,
@@ -164,13 +139,13 @@ fn handle_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Aurelia Burst requires its first packet as the admitted input".into());
     }
-    ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
-    let timed = timing::selected(ctx);
-    if timed {
-        ctx.record_hypothesis(timing::MODEL)?;
+
+    let source_timing = ctx.request.uses_source_timing();
+    if source_timing {
         ctx.set_primary_timing(timing::BURST_CONTACTS[0], timing::BURST_RECOVERY)?;
         ctx.actor.switch_action_locked_until_us = timing::at(ctx, timing::BURST_SWAP)?;
     }
+
     scope_aoe(ctx, BURST_PACKET)?;
     for (index, &offset) in timing::BURST_CONTACTS.iter().enumerate().skip(1) {
         let packet = if index == timing::BURST_CONTACTS.len() - 1 {
@@ -178,7 +153,7 @@ fn handle_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
         } else {
             BURST_PACKET
         };
-        let time = if timed {
+        let time = if source_timing {
             timing::at(ctx, offset)?
         } else {
             ctx.hit_time_us
@@ -194,7 +169,6 @@ fn handle_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
 fn scope_aoe(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
     if ctx.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
         ctx.scope_primary_aoe(packet)?;
     }
     Ok(())

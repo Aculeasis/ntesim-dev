@@ -10,7 +10,6 @@ use ntesim_core::kernel::timing::{HitlagCurveWindow, HitlagTracker, HitlagWindow
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod controls;
 pub(super) mod profile;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::FadiaOrdinaryClockV1;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
     lag: HitlagTracker,
@@ -32,29 +31,21 @@ struct Action {
     groups: BTreeMap<String, u64>,
     contacts: BTreeSet<String>,
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    super::effects::accepted(req)
-        || req
-            .model_assumptions
-            .get(MODEL.as_str())
-            .map(String::as_str)
-            == Some(MODEL.description())
-}
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(req) {
-        return Ok(());
-    }
-    if super::effects::accepted(req) {
+pub(crate) fn validate(
+    req: &GameScenarioRequest,
+    packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+) -> Result<(), String> {
+    {
         for config in req
             .actors
             .iter()
             .filter(|a| a.character_id == "character:1039")
         {
-            if config.energy_capacity != 120 {
+            if req.uses_source_timing() && config.energy_capacity != 120 {
                 return Err("Fadia full-kit Ultimate capacity must be120".into());
             }
         }
-        for action in &req.actions {
+        for (_, action) in crate::registry::native_action_inputs(req, packets) {
             if let GameActionCommand::InvokeAbility {
                 actor_index,
                 ability_id,
@@ -79,27 +70,8 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
             }
         }
     }
-    if super::effects::accepted(req) {
+    {
         super::secondary::validate(req)?;
-    }
-    for action in &req.actions {
-        if let GameActionCommand::InvokeAbility {
-            actor_index,
-            ability_id,
-            damage_effect_id,
-            energy_cost,
-            ..
-        } = action
-            && req.actors[*actor_index].character_id == "character:1039"
-            && !super::effects::accepted(req)
-            && (ability_id != "GA_Fadia_Melee"
-                || damage_effect_id != "GE_Player_Fadia_Melee1_Damage"
-                || *energy_cost != 0)
-        {
-            return Err(
-                "Fadia ordinary_clock_v1 currently binds canonical zero-cost Normal only".into(),
-            );
-        }
     }
     Ok(())
 }
@@ -163,11 +135,9 @@ pub(crate) fn stop(actor: &mut ActorRuntime, queue: &mut BinaryHeap) -> Result<(
     Ok(())
 }
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let full = super::effects::accepted(ctx.request);
     if ctx.packet_metadata.map(|p| p.damage_effect_id.as_str())
         != super::primary_packet(ctx.ability_id)
-        && !(full
-            && ctx.ability_id == "GA_Fadia_Melee"
+        && !(ctx.ability_id == "GA_Fadia_Melee"
             && matches!(
                 ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()),
                 Some(super::secondary::PLUNGE | super::secondary::RIPOSTE)
@@ -175,7 +145,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Fadia clock requires a canonical primary packet".into());
     }
-    ctx.record_hypothesis(if full { super::effects::MODEL } else { MODEL })?;
     stop(ctx.actor, ctx.queue)?;
     let profile::Plan {
         next_normal,
@@ -187,7 +156,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         jump,
         skill_gate,
         landing,
-    } = profile::select(ctx, full)?;
+    } = profile::select(ctx)?;
     if ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()) != Some(hits[0].0) {
         ctx.replace_native_primary_packet(hits[0].0)?;
     }
@@ -347,7 +316,7 @@ pub(crate) fn flags(actor: &ActorRuntime, command: usize) -> (bool, bool) {
         .unwrap_or((false, false))
 }
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 {
+    if ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let Some(pause) = profile::pause(ctx.damage_effect_id) else {

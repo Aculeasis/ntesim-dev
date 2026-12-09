@@ -180,9 +180,6 @@ fn jiuyuan_pact_immune_contacts_keep_the_train_and_source_death_removes_it() {
         actor_index: 0,
         delivered_damage: req.actors[0].initial_hp,
     }];
-    let hypothesis = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(hypothesis.into(), hypothesis.description().into());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

@@ -1,12 +1,10 @@
 //! A3 source-native Normal coefficient and live Authority damage trigger.
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
 
 pub(crate) const PACKET: &str = "GE_Nanally010_Lv3_Damage";
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::NanallyAuthorityA3FollowUpV1;
 
 fn callbacks(ctx: &mut CastContext<'_>) -> Result<(), String> {
     super::callback::schedule_awakenings(
@@ -26,7 +24,6 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     };
     if packet.damage_effect_id == PACKET {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         return callbacks(ctx);
     }
     if !matches!(
@@ -49,7 +46,6 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .time_us
         .checked_add(PARAMETERS.a3_interval_us)
         .ok_or("Nanally A3 deadline overflow")?;
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let coordinate = crate::simulation::inputs::normal_coordinate(ctx.config, "GA_Nanally_Melee")?;
     let coeff = crate::build::resolve_native_packet_coefficient(
         ntesim_data::skill_levels::frozen::tables(),
@@ -62,7 +58,6 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .try_into()
                 .map_err(|_| "Nanally A3 coordinate exceeds u32")?,
             research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
     let metadata = ctx.child_packet_metadata(PACKET)?;

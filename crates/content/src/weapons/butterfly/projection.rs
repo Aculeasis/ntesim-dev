@@ -82,7 +82,6 @@ pub(crate) fn project(
         positions,
         proc,
         native,
-        json!({"runtime_execution_validated":true,
-        "scope":crate::weapons::butterfly::HYPOTHESIS_ID.description()}),
+        json!({"runtime_execution_validated":true}),
     )
 }

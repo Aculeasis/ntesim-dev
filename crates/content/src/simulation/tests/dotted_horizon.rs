@@ -66,7 +66,7 @@ fn dotted_horizon_counts_each_recipient_refreshes_at_cap_and_buffs_only_owner_su
         .semantic_tags
         .insert(SUMMON_DAMAGE_TAG.into());
 
-    let (mut run, _) = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
+    let mut run = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
     run.queue.clear();
     run.state.active_actor_index = 1;
     let mut schedule =

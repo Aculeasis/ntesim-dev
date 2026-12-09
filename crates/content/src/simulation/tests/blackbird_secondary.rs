@@ -7,14 +7,6 @@ fn request(targets: usize) -> GameScenarioRequest {
     req.actors[0].initial_energy = 0;
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.relative_duration_us = 20_000_000;
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryClockV1,
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdOrdinarySecondaryV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     for target_index in 1..targets {
         let mut target = req.targets[0].clone();
         target.target_index = target_index;
@@ -268,9 +260,6 @@ fn blackbird_riposte_permission_clears_on_exit_and_pending_counter_cancels_on_de
             .all(|h| h["damage_effect_id"] != RIPOSTE)
     );
     req.actions = vec![dash(0, true), normal(1_004_760)];
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 1_100_000,

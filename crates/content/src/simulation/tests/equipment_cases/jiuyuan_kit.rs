@@ -2,128 +2,51 @@ use super::*;
 
 #[test]
 fn jiuyuan_rose_pact_a1_a5_and_resonance_6() {
-    let limits = ExecutionLimits::default();
-    let mut req = research_request();
-    req.stochastic_crit = None;
-    req.actors[0].character_id = "character:1055".into();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.actors[0].static_stats.crit_damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-
-    req.action_metadata.clear();
-    req.actions = vec![
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 0,
-            actor_index: 0,
-            ability_id: "GA_Kuhara_QTE".into(),
-            damage_effect_id: "GE_Player_Kuhara_QTE_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 500_000,
-            cooldown_us: 15_000_000,
-            hit_delay_us: 100_000,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 1_000_000,
-            actor_index: 0,
-            ability_id: "GA_Kuhara_Skill".into(),
-            damage_effect_id: "GE_Player_Kuhara_Skill1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 500_000,
-            cooldown_us: 16_000_000,
-            hit_delay_us: 100_000,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 2_000_000,
-            actor_index: 0,
-            ability_id: "GA_Kuhara_UltraSkill".into(),
-            damage_effect_id: "GE_Player_Kuhara_UltraSkill1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 100,
-            recovery_us: 500_000,
-            cooldown_us: 15_000_000,
-            hit_delay_us: 100_000,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 32_599_441,
-            actor_index: 0,
-            ability_id: "GA_Kuhara_QTE".into(),
-            damage_effect_id: "GE_Player_Kuhara_QTE_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 500_000,
-            cooldown_us: 0,
-            hit_delay_us: 100_000,
-        },
-    ];
-    req.relative_duration_us = 30_000_000;
-
-    let report_a6 = run_game_scenario(&req, &limits).unwrap();
-    assert_eq!(report_a6["success"], true);
-    assert_eq!(report_a6["invariants_passed"], true);
-    assert_eq!(report_a6["execution_completed"], true);
-    assert_eq!(report_a6["hits_settled"], 20);
-
-    let damages_a6: Vec<u64> = report_a6["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|h| h["rounded_damage"].as_u64().unwrap())
-        .collect();
-    let primary_damages_a6 = [damages_a6[0], damages_a6[1], damages_a6[7], damages_a6[19]];
-    assert_eq!(primary_damages_a6, [400, 510, 510, 400]);
-
-    let mut req_a0 = req.clone();
-    req_a0.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
-    let report_a0 = run_game_scenario(&req_a0, &limits).unwrap();
-    assert_eq!(report_a0["hits_settled"], 20);
-    let damages_a0: Vec<u64> = report_a0["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|h| h["rounded_damage"].as_u64().unwrap())
-        .collect();
-    let primary_damages_a0 = [damages_a0[0], damages_a0[1], damages_a0[7], damages_a0[19]];
-    assert_eq!(primary_damages_a0, [400, 400, 400, 400]);
-
-    let mut req_a1 = req.clone();
-    req_a1.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    let report_a1 = run_game_scenario(&req_a1, &limits).unwrap();
-    assert_eq!(report_a1["hits_settled"], 20);
-    let damages_a1: Vec<u64> = report_a1["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|h| h["rounded_damage"].as_u64().unwrap())
-        .collect();
-    let primary_damages_a1 = [damages_a1[0], damages_a1[1], damages_a1[7], damages_a1[19]];
-    assert_eq!(primary_damages_a1, [400, 420, 420, 400]);
-
-    let mut req_a5 = req.clone();
-    req_a5.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(5);
-    let report_a5 = run_game_scenario(&req_a5, &limits).unwrap();
-    assert_eq!(report_a5["hits_settled"], 20);
-    let damages_a5: Vec<u64> = report_a5["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|h| h["rounded_damage"].as_u64().unwrap())
-        .collect();
-    let primary_damages_a5 = [damages_a5[0], damages_a5[1], damages_a5[7], damages_a5[19]];
-    assert_eq!(primary_damages_a5, [400, 454, 454, 400]);
+    let source = "
+        options duration=12 crit=fixed;
+        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        target hp=100000000 def=1080 resist%=0; active jiuyuan;
+        jiuyuan skill; wait_until(2); jiuyuan burst; wait_until(9); jiuyuan attack;";
+    // Skill and Burst use Lv1 before resonance and Lv2 after it. The Pact
+    // adds 50 ATK at A1, ×1.08 at A5, and ×12/11 through RES at A6.
+    for (awakening, skill, burst, normal) in [
+        (0, "180/1", "309/1", "109/1"),
+        (1, "189/1", "6489/20", "109/1"),
+        (5, "220563/1000", "378189/1000", "235/2"),
+        (6, "661689/2750", "1134567/2750", "235/2"),
+    ] {
+        let source = source.replace("awakening=0", &format!("awakening={awakening}"));
+        let mut req = super::super::support::live_source_request(&source);
+        let actor = &mut req.actors[0];
+        actor.static_stats.base_atk = 1000;
+        actor.static_stats.atk = Ratio {
+            numerator: 1000,
+            denominator: 1,
+        };
+        actor.static_stats.damage_bonus = Ratio::zero();
+        actor.static_stats.elemental_bonus = Ratio::zero();
+        actor.static_stats.elemental_bonuses.clear();
+        let report = super::super::edgar_full::run(&req);
+        let hits = report["hit_receipts"].as_array().unwrap();
+        for (effect, expected) in [
+            ("GE_Player_Kuhara_Skill1_Damage", skill),
+            ("GE_Player_Kuhara_UltraSkill1_Damage", burst),
+            ("GE_Player_Kuhara_Melee1_Damage", normal),
+        ] {
+            let hit = hits
+                .iter()
+                .find(|hit| hit["damage_effect_id"] == effect)
+                .unwrap();
+            assert_eq!(
+                hit["non_crit_damage"], expected,
+                "awakening={awakening} {effect}"
+            );
+        }
+        assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+        assert!(
+            super::super::support::final_buffs(&report)
+                .iter()
+                .all(|buff| buff["id"] != "jiuyuan.rose_pact")
+        );
+    }
 }

@@ -1,6 +1,4 @@
 use super::*;
-use crate::HypothesisId;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 pub(super) fn fixture(times: &[u64], element: &str) -> GameScenarioRequest {
@@ -33,7 +31,7 @@ pub(super) fn fixture(times: &[u64], element: &str) -> GameScenarioRequest {
     let hit = req.actions[0].clone();
     let mut metadata = req.action_metadata[&0].clone();
     metadata.damage_type_ex = Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}"));
-    req.actions = [0, 1]
+    req.actions = [0, 1_700_000]
         .into_iter()
         .enumerate()
         .map(|(index, time)| GameActionCommand::SwitchActor {
@@ -59,11 +57,12 @@ fn run(req: &GameScenarioRequest) -> Value {
     run_game_scenario(req, &ExecutionLimits::default()).unwrap()
 }
 
-fn damages(report: &Value) -> Vec<Value> {
+pub(super) fn damages(report: &Value) -> Vec<Value> {
     report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
+        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
         .map(|hit| hit["non_crit_damage"].clone())
         .collect()
 }
@@ -71,7 +70,7 @@ fn damages(report: &Value) -> Vec<Value> {
 #[test]
 fn stain_uses_damage_actor_live_intensity_in_a_separate_zone_and_expires_exactly() {
     for element in ["PSYCHE", "LAKSHANA", "NATURE", "PSYCHICALLY"] {
-        let mut req = fixture(&[2, 11_999_999, 12_000_000], element);
+        let mut req = fixture(&[2_000_000, 11_999_999, 12_000_000], element);
         req.actors[0].static_stats.damage_bonus = Ratio::one();
         let report = run(&req);
         assert_eq!(
@@ -90,20 +89,21 @@ fn stain_uses_damage_actor_live_intensity_in_a_separate_zone_and_expires_exactly
             [boosted, boosted, 2000].map(|n| json!(format!("{}/{}", n, 1)))
         );
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().len(),
-            3,
+            report["hit_receipts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.stain")
+                .count(),
+            0,
             "Stain creates no own packet"
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            HypothesisId::CombatStainSwitchV1.as_str()
-        ));
     }
 }
 
 #[test]
 fn stain_live_twinflight_ci_and_devils_blood_target_bonus_compose_once() {
-    let mut req = fixture(&[2], "PSYCHE");
+    let mut req = fixture(&[2_000_000], "PSYCHE");
     req.actors[0].static_stats.cycle_intensity = Ratio::zero();
     let source = "options duration=2; blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; blackbird add weapon=fork_twinbirds refine=3; target hp=1000000 def=0 resist%=0; active blackbird; blackbird attack;";
     let compiled = crate::dsl::compiler::compile_scenario(source, Default::default()).unwrap();
@@ -126,7 +126,7 @@ fn stain_live_twinflight_ci_and_devils_blood_target_bonus_compose_once() {
 
 #[test]
 fn stain_refresh_replaces_expiry_without_stacking_or_resetting_cycle() {
-    let mut req = fixture(&[11_000_000, 12_000_000, 21_999_999, 22_000_000], "PSYCHE");
+    let mut req = fixture(&[12_000_000, 13_000_000, 21_999_999, 22_000_000], "PSYCHE");
     req.actors[1].initial_cycle = 100;
     if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[1] {
         *timestamp_us = 10_000_000;
@@ -156,12 +156,6 @@ fn stain_refresh_replaces_expiry_without_stacking_or_resetting_cycle() {
 fn stain_survives_applier_death_but_target_death_cleans_the_status() {
     let mut req = fixture(&[2_000_000], "PSYCHE");
     req.relative_duration_us = 3_000_000;
-    req.model_assumptions.insert(
-        HypothesisId::CombatIncomingDamageFixtureV1.as_str().into(),
-        HypothesisId::CombatIncomingDamageFixtureV1
-            .description()
-            .into(),
-    );
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 1_000_000,

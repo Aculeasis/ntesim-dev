@@ -123,10 +123,6 @@ export function equipmentScenarios(engine) {
       let source = template.replace('refine=1', `refine=${tier}`);
       if (!qualified) source = source.replace('zero char', 'sakiri char');
       const { request } = engine.compileScript(source);
-      request.model_assumptions['combat.incoming_damage_fixture_v1'] = engine.invoke(
-        'model_assumption',
-        'combat.incoming_damage_fixture_v1',
-      ).data;
       request.incoming_damage_events = [
         { timestamp_us: 1000000, actor_index: 0, delivered_damage: 3000 },
         { timestamp_us: 21000000, actor_index: 0, delivered_damage: 3000 },

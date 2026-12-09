@@ -181,9 +181,6 @@ pub fn compile(
     if request.schema_version != 1 {
         return Err("build projection requires schema 1".into());
     }
-    if request.hypothesis.trim().is_empty() {
-        return Err("static build projection requires an explicit hypothesis".into());
-    }
     if request.scenario.actions.len() as u64 > limits.max_events {
         return Err("build scenario action count exceeds execution event budget".into());
     }
@@ -205,7 +202,6 @@ pub fn compile(
     for actor in &scenario.actors {
         crate::registry::validate_awakening_selection(&actor.character_id, &actor.awakening)?;
     }
-    assumptions::attach(&mut scenario, request)?;
     let slots = scenario
         .actors
         .iter()
@@ -439,7 +435,7 @@ pub fn compile(
         "kind": "compiled-game-research-v1", "schema_version": 1,
         "content_id": scenario.content_id, "status": "INCOMPLETE", "quality": "incomplete",
         "game_dps_computed": false, "acceptance_ready": false,
-        "projection_policy": request.projection_policy, "hypothesis": request.hypothesis,
+        "projection_policy": request.projection_policy,
         "actor_build_receipts": receipts, "compiled_scenario": scenario,
         "action_projection": request.action_projection, "action_receipts": action_receipts,
         "skill_level_receipts": skill_receipts,

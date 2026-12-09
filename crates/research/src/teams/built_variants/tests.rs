@@ -24,12 +24,11 @@ fn sample_mint_build() -> equipment::Request {
 }
 
 #[test]
-fn run_rejects_invalid_schema_or_empty_hypothesis() {
+fn run_rejects_invalid_schema_and_missing_builds() {
     let (tables, coverage) = load_fixture_data();
     let mut request = Request {
         schema_version: 2,
         content_id: "ntesim-current".into(),
-        hypothesis: "Test hypothesis".into(),
         variants_csv: Some(SAMPLE_CSV.into()),
         builds: BTreeMap::new(),
     };
@@ -45,7 +44,6 @@ fn run_rejects_invalid_schema_or_empty_hypothesis() {
     );
 
     request.schema_version = 1;
-    request.hypothesis = "   ".into();
     assert!(
         run(
             &tables,
@@ -57,7 +55,6 @@ fn run_rejects_invalid_schema_or_empty_hypothesis() {
         .is_err()
     );
 
-    request.hypothesis = "Valid hypothesis".into();
     request.builds.clear();
     assert!(
         run(
@@ -80,7 +77,6 @@ fn run_rejects_missing_variant_character_override() {
     let request = Request {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: "Test hypothesis".into(),
         variants_csv: Some(SAMPLE_CSV.into()),
         builds,
     };
@@ -108,7 +104,6 @@ fn run_rejects_character_id_mismatch() {
     let request = Request {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: "Test hypothesis".into(),
         variants_csv: Some(SAMPLE_CSV.into()),
         builds,
     };
@@ -149,7 +144,6 @@ fn run_executes_variant_with_audited_builds_and_retains_receipts() {
     let request = Request {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: "Audited static build projection hypothesis for team loadout variant".into(),
         variants_csv: Some(custom_csv.into()),
         builds,
     };

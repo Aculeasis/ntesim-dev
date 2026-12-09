@@ -111,19 +111,9 @@ fn source_malice_crime_caps_owners_and_required_native_models_validate() {
             "{name} {parameter}"
         );
     }
-    for (name, parameter, field, model) in [
-        (
-            "blackbird",
-            "start_malice=60",
-            "malice",
-            crate::characters::blackbird::malice::MODEL,
-        ),
-        (
-            "chaos",
-            "start_crime=1000",
-            "crime",
-            crate::characters::chaos::resources::MODEL,
-        ),
+    for (name, parameter) in [
+        ("blackbird", "start_malice=60"),
+        ("chaos", "start_crime=1000"),
     ] {
         let result = run(&format!(
             "options duration=1; {name} char lvl=80/80 awakening=0
@@ -137,12 +127,7 @@ fn source_malice_crime_caps_owners_and_required_native_models_validate() {
                 serde_json::json!("20/1")
             );
         }
-        let mut request = result.request;
-        request.model_assumptions.remove(model.as_str());
-        assert!(
-            crate::simulation::PreparedGameScenario::new(&request, &Default::default()).is_err(),
-            "{field}"
-        );
+        replay(&result);
     }
 }
 

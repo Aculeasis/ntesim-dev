@@ -128,7 +128,6 @@ fn damage_kinds_match_their_own_bonus_channel() {
             hit: &hit,
             crit_mode: EvaluationCritMode::Expected,
             rounding: Rounding::NearestTiesEven,
-            negative_res_model: NegativeResistanceModel::StandardRational,
         })
         .unwrap();
         assert!((result.raw_damage - expected).abs() < 1e-12);

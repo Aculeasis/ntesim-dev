@@ -13,8 +13,6 @@ mod profile;
 pub(super) mod secondary;
 pub(super) mod verdict;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChaosOrdinaryClockV1;
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
     tracker: HitlagTracker,
@@ -53,24 +51,10 @@ pub(super) enum Kind {
     VerdictFull(bool),
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(crate) fn initialize(
     request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if !accepted(request) {
-        return Ok(());
-    }
-    if !super::resources::accepted(request) {
-        return Err("Chaos ordinary clock requires ordinary_crime_v1".into());
-    }
     let config = request
         .actors
         .iter()
@@ -110,7 +94,9 @@ fn packet_anchors(ctx: &CastContext<'_>, offsets: &[u64]) -> Result<BTreeMap<Str
     }
     let mut groups: Vec<_> = first_sequences.into_iter().collect();
     groups.sort_by_key(|(_, seq)| *seq);
-    if groups.len() != offsets.len() {
+    // The primary remains queued for causal ordering, even without living targets.
+    let only_primary = groups.len() == 1 && ctx.targets.iter().all(|target| target.hp_current == 0);
+    if groups.len() != offsets.len() && !only_primary {
         return Err("Chaos source clock packet count mismatch".into());
     }
     Ok(groups
@@ -200,13 +186,9 @@ fn project(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let normal = ctx.ability_id == "GA_Chaos071_Melee";
     let burst = ctx.ability_id == "GA_Chaos071_UltraSkill";
-    let support =
-        ctx.ability_id == super::support::ABILITY && super::support::accepted(ctx.request);
+    let support = ctx.ability_id == super::support::ABILITY;
     let appear = normal && ctx.actor.character.chaos_mut()?.entry_normal_ready;
     let (offsets, recovery) = if normal {
         let stage = (ctx.actor.character.chaos_mut()?.normal_stage + 4) % 5;
@@ -219,7 +201,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
     } else if ctx.ability_id == "GA_Chaos071_Skill" {
         (profile::SKILL_HITS, profile::SKILL_RECOVERY)
-    } else if burst && super::form::accepted(ctx.request) {
+    } else if burst {
         (profile::BURST_HITS, profile::BURST_RECOVERY)
     } else if support {
         (profile::SUPPORT_HITS, super::support::RECOVERY)
@@ -229,7 +211,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .into(),
         );
     };
-    ctx.record_hypothesis(MODEL)?;
     let groups = packet_anchors(ctx, offsets)?;
     ctx.actor.character.chaos_mut()?.verdict = None;
     let mut clock = ctx
@@ -310,7 +291,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let pause = profile::pause(ctx.damage_effect_id);
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 || pause == 0 {
+    if ctx.applied_hp_loss == 0 || pause == 0 {
         return Ok(());
     }
     let id = ctx
@@ -363,12 +344,6 @@ pub(crate) fn interrupt(
     owner: usize,
     event_index: usize,
 ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-    let model = crate::HypothesisId::ChaosForcedInterruptV1;
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        model,
-    )?;
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     let mut receipt = crate::simulation::GameActorInterruptReceipt {
@@ -390,18 +365,14 @@ pub(crate) fn interrupt(
     let Some(action) = state.clock.as_ref().and_then(|clock| clock.action.as_ref()) else {
         return Ok(receipt);
     };
-    let live_continuation = if super::cancel::full_lifetime(ctx.request) {
-        cancel::continuation_end(
-            state
-                .clock
-                .as_ref()
-                .ok_or("Chaos continuation clock missing")?,
-            action,
-        )?
-        .is_some_and(|end| now < end)
-    } else {
-        false
-    };
+    let live_continuation = cancel::continuation_end(
+        state
+            .clock
+            .as_ref()
+            .ok_or("Chaos continuation clock missing")?,
+        action,
+    )?
+    .is_some_and(|end| now < end);
     if now >= actor.locked_until_us && !live_continuation {
         return Ok(receipt);
     }
@@ -454,19 +425,7 @@ pub(crate) fn interrupt(
     Ok(receipt)
 }
 
-pub(crate) fn validate_interrupt(request: &GameScenarioRequest) -> Result<(), String> {
-    let model = crate::HypothesisId::ChaosForcedInterruptV1;
-    if !accepted(request)
-        || request
-            .model_assumptions
-            .get(model.as_str())
-            .map(String::as_str)
-            != Some(model.description())
-    {
-        return Err(
-            "Chaos interrupt_events require ordinary_clock_v1 and forced_interrupt_v1".into(),
-        );
-    }
+pub(crate) fn validate_interrupt(_request: &GameScenarioRequest) -> Result<(), String> {
     Ok(())
 }
 

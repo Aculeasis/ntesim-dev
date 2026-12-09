@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn request() -> GameScenarioRequest {
     let mut request = research_request();
@@ -63,10 +62,6 @@ fn forgotten_def_percent_is_strictly_below_half_and_requires_base_provenance() {
             .as_u64()
             .unwrap();
         assert_eq!(hit, baseline_hit + expected * 200);
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::weapons::forgotten::HYPOTHESIS_ID.as_str()
-        ));
     }
     let mut missing = request();
     missing.actors[0].initial_hp = 999;
@@ -191,18 +186,7 @@ fn forgotten_def_oracle_composes_static_live_flat_and_weapon_base_percent() {
 }
 
 #[test]
-fn forgotten_hypothesis_requires_an_exact_description_and_matching_weapon() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::weapons::forgotten::HYPOTHESIS_ID.into(),
-        "HP behavior is different".into(),
-    );
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("conflicting reached model hypothesis")
-    );
-
+fn forgotten_proc_requires_matching_weapon() {
     let mut mismatched = request();
     mismatched.actors[0].weapon_id = "weapon:fork_moon".into();
     assert!(

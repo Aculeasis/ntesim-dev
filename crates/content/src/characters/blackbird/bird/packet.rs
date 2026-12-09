@@ -16,7 +16,6 @@ pub(super) fn enqueue(
         ABILITY,
         PACKET,
         None,
-        &ctx.request.model_assumptions,
     )?;
     metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
         owner,

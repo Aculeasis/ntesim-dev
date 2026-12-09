@@ -1,7 +1,6 @@
 use crate::runtime_api::{CastContext, DirectPacketEnergyPolicy, NormalActionOverride};
 use crate::simulation::{metadata::InputActionRole, state::ActorRuntime};
 
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::NanallyRiposteV1;
 pub(crate) const PACKET: &str = "GE_Player_Nanally_PerfectEvadeAttack_Damage";
 pub(crate) const CAT_PACKET: &str = "GE_Player_Nanally_Cat_PerfectEvadeAttack_Damage";
 
@@ -14,7 +13,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         .then_some(NormalActionOverride {
             packet: PACKET,
             role: Some(InputActionRole::CriticalRiposte),
-            model: HYPOTHESIS_ID,
             // Contact pause is projected only after positive actual HP loss.
             timing: Some((841_593, 267_562)),
         })
@@ -37,7 +35,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     {
         return Ok(false);
     }
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let state = ctx.actor.character.nanally_mut()?;
     state.riposte_ready = false;
     state.normal_stage = 0;
@@ -54,7 +51,6 @@ pub(crate) fn direct_packet_energy(
 ) -> Option<DirectPacketEnergyPolicy> {
     (ability == "GA_Nanally_Melee" && packet == PACKET).then_some(DirectPacketEnergyPolicy {
         trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-        hypothesis_id: HYPOTHESIS_ID,
         event_kind: "nanally_riposte_energy_grant",
     })
 }

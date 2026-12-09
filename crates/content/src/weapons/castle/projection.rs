@@ -43,7 +43,6 @@ pub(crate) fn project(
                 "curve": EFFECT_DURATION_CURVE,
                 "selected": selected_duration,
             },
-            "scope": crate::weapons::castle::HYPOTHESIS_ID.description(),
         }),
     )
 }

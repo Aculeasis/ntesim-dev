@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
@@ -10,8 +9,6 @@ use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
 pub(crate) mod projection;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsQuietManorV1;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct StackGrant {
@@ -41,7 +38,6 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .quiet_manor_attacks
                 .insert(ctx.command_index)
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us: ctx.time_us,

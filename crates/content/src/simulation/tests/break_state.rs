@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::{GameActionCommand, GameTargetBreakProfileConfig, run_game_scenario};
 use serde_json::json;
 
@@ -278,10 +277,6 @@ fn positive_damage_unbal_transitions_target_and_restores_gauge_at_expiry() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::simulation::break_state::HYPOTHESIS_ID.as_str()
-    ));
     assert_eq!(
         report["final_target_states"][0]["break_state"]["gauge"],
         json!("2/3"),
@@ -400,10 +395,6 @@ fn missing_profile_and_explicit_zero_unbal_do_not_change_gauge() {
                     && event["event_kind"] != "target_broken"
             })
     );
-    assert!(!has_assumption_id(
-        &no_profile_report["resolved_model_assumption_ids"],
-        crate::simulation::break_state::HYPOTHESIS_ID.as_str()
-    ));
 
     let mut zero = unbal_request(Ratio::zero());
     zero.relative_duration_us = 1;
@@ -427,56 +418,6 @@ fn missing_profile_and_explicit_zero_unbal_do_not_change_gauge() {
 }
 
 #[test]
-fn break_gauge_hypothesis_records_and_validates_acceptance() {
-    let mut request = unbal_request(Ratio {
-        numerator: 1,
-        denominator: 3,
-    });
-    let mut state = crate::simulation::state::GameSimulatorState::new(&request);
-    let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    let mut sequence = 0;
-    let mut trace = Vec::new();
-    crate::simulation::break_state::apply_unbalance(
-        &request,
-        &mut state,
-        &mut queue,
-        &mut sequence,
-        &mut trace,
-        0,
-        0,
-        crate::simulation::ExactFraction::new(1, 3).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(
-        state.execution_model_assumptions[crate::simulation::break_state::HYPOTHESIS_ID.as_str()],
-        crate::simulation::break_state::HYPOTHESIS_ID.description(),
-    );
-
-    assert_eq!(
-        state.targets[0].break_state.as_ref().unwrap().gauge,
-        crate::simulation::ExactFraction::new(1, 6).unwrap()
-    );
-
-    request.model_assumptions.insert(
-        crate::simulation::break_state::HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let mut conflicting_state = crate::simulation::state::GameSimulatorState::new(&request);
-    let error = crate::simulation::break_state::apply_unbalance(
-        &request,
-        &mut conflicting_state,
-        &mut queue,
-        &mut sequence,
-        &mut trace,
-        0,
-        0,
-        crate::simulation::ExactFraction::new(1, 3).unwrap(),
-    )
-    .unwrap_err();
-    assert!(error.contains("conflicting reached model hypothesis"));
-}
-
-#[test]
 fn rose_extends_an_existing_break_once_and_invalidates_the_old_recovery() {
     let request = rose_unbal_request(2_000_200);
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
@@ -485,10 +426,6 @@ fn rose_extends_an_existing_break_once_and_invalidates_the_old_recovery() {
         report["final_target_states"][0]["break_state"]["broken_until_us"], 5_000_100,
         "t=1_000_000 extension adds 3_000_000 to the original 2_000_100 deadline"
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()
-    ));
     let trace = report["trace"].as_array().unwrap();
     let extensions = trace
         .iter()
@@ -511,11 +448,6 @@ fn rose_extends_an_existing_break_once_and_invalidates_the_old_recovery() {
             .all(|event| event["event_kind"] != "target_break_recovered"),
         "the queued recovery at the original deadline must be stale: {report}"
     );
-    assert!(support::has_reported_receipt_assumption(
-        &report,
-        ordinary_hit(&report, 2),
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -542,35 +474,6 @@ fn rose_recovery_runs_at_the_extended_deadline() {
 }
 
 #[test]
-fn rose_extension_hypothesis_records_and_validates() {
-    let mut request = rose_unbal_request(2_000_200);
-    let mut assumptions = std::collections::BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &request,
-        &mut assumptions,
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID,
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        assumptions[crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()],
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.description(),
-    );
-    request.model_assumptions.insert(
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let rejected = crate::runtime_api::record_hypothesis(
-        &request,
-        &mut assumptions,
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID,
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(rejected.contains("conflicting reached model hypothesis"));
-}
-
-#[test]
 fn rose_extension_is_inert_without_an_explicit_break_profile() {
     let mut request = rose_unbal_request(1);
     request.targets[0].break_profile = None;
@@ -578,10 +481,6 @@ fn rose_extension_is_inert_without_an_explicit_break_profile() {
     request.action_metadata.retain(|index, _| *index == 0);
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert!(report["final_target_states"][0]["break_state"].is_null());
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::rose::BREAK_EXTENSION_HYPOTHESIS_ID.as_str()
-    ));
     assert!(
         report["trace"]
             .as_array()

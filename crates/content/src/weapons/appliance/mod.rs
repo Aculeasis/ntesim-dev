@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -6,17 +5,7 @@ use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::metadata::PacketMetadata;
 use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsApplianceV1;
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::ApplianceDamage { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

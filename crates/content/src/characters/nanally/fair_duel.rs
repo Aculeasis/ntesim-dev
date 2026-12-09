@@ -11,7 +11,6 @@ use crate::simulation::{GameAutonomousEventReceipt, GameCausalTrigger};
 use ntesim_core::execution::CausalPriority;
 use std::collections::BTreeSet;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::NanallyCycleFollowUpsV1;
 pub(crate) const PACKET: &str = "GE_Nanally010_Lv1_Damage";
 const ABILITY: &str = "passive:nanally.fair_duel";
 const A3_ABILITY: &str = "passive:nanally.authority_a3";
@@ -52,7 +51,6 @@ pub(crate) fn observe_cycle(
             && (ctx.request.actors[owner].awakening.has_effect(1)
                 || ctx.request.actors[owner].awakening.has_effect(5))
         {
-            record(ctx, MODEL)?;
             super::callback::schedule_awakenings(
                 &ctx.request.actors[owner],
                 owner,
@@ -74,7 +72,7 @@ pub(crate) fn observe_cycle(
     let deadline = now
         .checked_add(PARAMETERS.fair_duel_interval_us)
         .ok_or("Nanally Fair Duel guard overflow")?;
-    if emit(ctx, owner, index, hits, PACKET, ABILITY, MODEL)? {
+    if emit(ctx, owner, index, hits, PACKET, ABILITY)? {
         ctx.state.actors[owner]
             .character
             .nanally_mut()?
@@ -127,7 +125,6 @@ fn a3(
     let deadline = now
         .checked_add(PARAMETERS.a3_interval_us)
         .ok_or("Nanally reaction A3 guard overflow")?;
-    record(ctx, MODEL)?;
     if emit(
         ctx,
         owner,
@@ -135,19 +132,10 @@ fn a3(
         hits,
         super::authority::PACKET,
         A3_ABILITY,
-        super::authority::HYPOTHESIS_ID,
     )? {
         ctx.state.actors[owner].character.nanally_mut()?.a3_ready_us = deadline;
     }
     Ok(())
-}
-
-fn record(ctx: &mut CallbackContext<'_>, model: crate::HypothesisId) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        model,
-    )
 }
 
 fn emit(
@@ -157,7 +145,6 @@ fn emit(
     hits: &[SettledHit],
     effect: &str,
     ability: &str,
-    model: crate::HypothesisId,
 ) -> Result<bool, String> {
     let hit = &hits[index];
     let target = if ctx.state.targets[hit.target_index].hp_current > 0 {
@@ -189,20 +176,14 @@ fn emit(
                 .try_into()
                 .map_err(|_| "Nanally Normal coordinate exceeds u32")?,
             research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
     let (packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         effect,
-        &ctx.request.model_assumptions,
     )?;
-    record(ctx, model)?;
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: model.as_str().into(),
-        description: model.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let metadata = ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),

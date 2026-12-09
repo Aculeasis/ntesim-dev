@@ -3,7 +3,6 @@ use super::*;
 #[test]
 fn owner_packet_coefficients_keep_support_parent_and_native_burst_child_separate() {
     let tables = ntesim_data::skill_levels::frozen::tables();
-    let assumptions = BTreeMap::new();
     for (coordinate, numerator, denominator) in [(0, 3, 2), (7, 2571, 1000)] {
         let request = crate::build::PacketCoefficientRequest {
             content_id: "ntesim-current",
@@ -12,7 +11,6 @@ fn owner_packet_coefficients_keep_support_parent_and_native_burst_child_separate
             damage_effect_id: "GE_Player_Nanally_Cat_QTE_Damage",
             array_index: coordinate,
             research_metadata: None,
-            model_assumptions: &assumptions,
         };
         let projected = crate::build::project_native_packet_coefficient(tables, &request).unwrap();
         assert_eq!(
@@ -56,7 +54,6 @@ fn owner_packet_aliases_preserve_canonical_parents_hp_scaling_and_strict_provena
             "GE_Player_Fadia_UltraSkill1_Damage",
         ),
     ] {
-        let assumptions = BTreeMap::new();
         let request = PacketCoefficientRequest {
             content_id: "ntesim-current",
             character_id: character,
@@ -64,7 +61,6 @@ fn owner_packet_aliases_preserve_canonical_parents_hp_scaling_and_strict_provena
             damage_effect_id: effect,
             array_index: 7,
             research_metadata: None,
-            model_assumptions: &assumptions,
         };
         let canonical = project_native_packet_coefficient(tables, &request).unwrap();
         let lower_ability = ability.to_ascii_lowercase();

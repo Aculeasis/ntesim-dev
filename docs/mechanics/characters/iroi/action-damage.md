@@ -320,7 +320,7 @@ R3 grants +1 Normal, Skill and Burst talent and an alive-source +30% team base D
 
 `[5]` enables the team ATK effect without A2 assist. `[6]` enables 100% Max HP, 50 Cycle and 50 Ultimate Energy on a valid Ivory Dream revival. R6 team Crit DMG requires six selected awakenings.
 
-Scenario initialization records enabled R3 DEF, R6 CRIT DMG and Effect3 outgoing-healing IDs in `resolved_model_assumption_ids`, including runs with no actions. Strict mode requires explicit acceptance of each enabled declaration before grants are initialized; unselected effects add no hypothesis. The registry initializes the same owner grants tested directly in [awakening checks](../../../../crates/content/src/simulation/tests/iroi_awakenings.rs). This provenance binding does not change buff amounts, recipients or source lifetimes.
+Scenario initialization grants the selected R3 DEF, R6 CRIT DMG and Effect3 outgoing-healing effects, including runs with zero authored actions. The [awakening checks](../../../../crates/content/src/simulation/tests/iroi_awakenings.rs) exercise amounts, recipients and source lifetimes.
 
 ## Provenance
 

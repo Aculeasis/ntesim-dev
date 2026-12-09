@@ -94,14 +94,6 @@ fn only_mental_uses_its_static_bonus_while_true_damage_bypasses_general_bonus() 
         req.stochastic_crit = None;
         req.actions.truncate(1);
         req.action_metadata.retain(|index, _| *index == 0);
-        req.model_assumptions.insert(
-            crate::simulation::metadata::NORMAL_PHYSICAL_HYPOTHESIS_ID
-                .as_str()
-                .into(),
-            crate::simulation::metadata::NORMAL_PHYSICAL_ID
-                .description()
-                .into(),
-        );
         req.action_metadata.get_mut(&0).unwrap().damage_type_ex =
             Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{kind}"));
         req.actors[0].static_stats.damage_bonus = Ratio {

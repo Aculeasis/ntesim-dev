@@ -1,18 +1,10 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::HotoriNormalChainV1;
-
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::HotoriSkillBurstPacketsV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::HotoriAoeAllInRangeDummyV1;
 
 pub(crate) fn normal_followup(
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, HypothesisId)> {
+) -> Option<u64> {
     let crate::characters::RuntimeState::Hotori(state) = &actor.character else {
         return None;
     };
@@ -31,7 +23,7 @@ pub(crate) fn normal_followup(
         "GA_Jin_Skill" => [396_259 + 59_400, 1_025_954 + 74_250, 850_609].get(stage)?,
         _ => return None,
     };
-    Some((start.checked_add(*offset)?, CHAIN_HYPOTHESIS_ID))
+    start.checked_add(*offset)
 }
 
 const SKILL_HITS: &[(&str, u64)] = &[
@@ -87,7 +79,6 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Hotori normal chain requires the modeled first packet as its admitted input".into(),
         );
     }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.hotori_mut()?;
     state.normal_stage = crate::characters::normal::after_gap(
         state.normal_stage,
@@ -100,7 +91,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     // Melee1's sole request precedes the Jump notify. The other stages either
     // open Jump during later damage requests or still depend on spawned-actor timing.
     if stage == 0 {
-        super::timing::set_jump_gate(ctx, 262_790 + 59_400, CHAIN_HYPOTHESIS_ID)?;
+        super::timing::set_jump_gate(ctx, 262_790 + 59_400)?;
     }
     match stage {
         0 => {}
@@ -158,11 +149,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-fn schedule_train(
-    ctx: &mut CastContext<'_>,
-    hits: &[(&str, u64)],
-    hypothesis: HypothesisId,
-) -> Result<(), String> {
+fn schedule_train(ctx: &mut CastContext<'_>, hits: &[(&str, u64)]) -> Result<(), String> {
     if ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str())
@@ -171,10 +158,6 @@ fn schedule_train(
         return Err(
             "Hotori packet train requires the modeled first packet as its admitted primary".into(),
         );
-    }
-    ctx.record_hypothesis(hypothesis)?;
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
     }
     ctx.cancel_primary_delivery()?;
     for (effect, offset_us) in hits {
@@ -224,14 +207,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     match ability_id {
         "GA_Jin_Skill" => {
             super::timepiece::commit_skill(ctx)?;
-            super::timing::set_jump_gate(ctx, SKILL_JUMP_US, PACKETS_HYPOTHESIS_ID)?;
-            schedule_train(ctx, SKILL_HITS, PACKETS_HYPOTHESIS_ID)
+            super::timing::set_jump_gate(ctx, SKILL_JUMP_US)?;
+            schedule_train(ctx, SKILL_HITS)
         }
         "GA_Jin_UltraSkill" => {
             super::timepiece::commit_burst(ctx)?;
             // Jin_UltraSkill shares this notify for Jump, AnySkill and Move.
-            super::timing::set_jump_gate(ctx, BURST_RECOVERY_US, PACKETS_HYPOTHESIS_ID)?;
-            schedule_train(ctx, BURST_HITS, PACKETS_HYPOTHESIS_ID)
+            super::timing::set_jump_gate(ctx, BURST_RECOVERY_US)?;
+            schedule_train(ctx, BURST_HITS)
         }
         _ => Ok(()),
     }

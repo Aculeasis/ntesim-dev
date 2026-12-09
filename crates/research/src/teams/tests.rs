@@ -64,18 +64,6 @@ fn parse_published_variants_works() {
 #[test]
 fn sample_variants_execute_and_conserve_energy() {
     let limits = ExecutionLimits::default();
-    let first_variant = parse_published_variants_csv(SAMPLE_CSV).unwrap().remove(0);
-    let scenario = compile_variant_scenario(&first_variant).unwrap();
-    assert!(
-        scenario
-            .model_assumptions
-            .contains_key("published.preview_inputs_v1")
-    );
-    assert!(
-        scenario
-            .model_assumptions
-            .contains_key("crit.fixed_noncrit_preview_v1")
-    );
     let report = run_published_batch(SAMPLE_CSV, &limits).unwrap();
     assert_eq!(report.total_variants, 3);
     assert_eq!(report.passed_variants + report.failed_variants, 3);
@@ -174,17 +162,14 @@ fn published_variants_preserve_results_and_visible_gaps() {
         .iter()
         .filter_map(|variant| variant.failure_reason.as_deref())
         .collect();
-    for expected in [
-        "native action HP scaling is unsupported",
-        "Zankou canonical Skill requires zero energy and its real five-second cooldown",
-    ] {
-        assert!(
-            failure_reasons
-                .iter()
-                .any(|reason| reason.contains(expected)),
-            "published variants no longer exercise unsupported case: {expected}"
-        );
-    }
+    assert!(
+        report.variants.iter().any(|variant| {
+            variant.success && variant.slots.iter().any(|actor| actor == "fadia")
+        })
+    );
+    assert!(failure_reasons.iter().any(|reason| reason.contains(
+        "Zankou canonical Skill requires zero energy and its real five-second cooldown"
+    )));
     let encoded = serde_json::to_value(&report).unwrap();
     assert_eq!(encoded["status"], "INCOMPLETE");
     assert_eq!(encoded["quality"], "incomplete");
@@ -239,11 +224,6 @@ fn published_shinku_skill_uses_native_three_packet_train_and_research_rules() {
         );
 
         assert!(scenario.stochastic_crit.is_none());
-        assert!(
-            scenario
-                .model_assumptions
-                .contains_key("crit.fixed_noncrit_preview_v1")
-        );
 
         let report = serde_json::from_value::<GameScenarioReport>(
             run_game_scenario(&scenario, &ExecutionLimits::default()).unwrap(),

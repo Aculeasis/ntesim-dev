@@ -1,5 +1,5 @@
 # Mint A0 continuing rotation: build from empty energy, pay Burst, and continue.
-# Native packet timing is modeled by the compiled inputs; energy eligibility remains an owner hypothesis.
+# Mint's action clock and packet rules determine timing and energy eligibility.
 options iteration=1 duration=55 crit=fixed;
 mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
 sakiri char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;

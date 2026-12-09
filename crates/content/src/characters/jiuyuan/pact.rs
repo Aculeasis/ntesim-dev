@@ -1,5 +1,4 @@
 //! Natural Rose Pact attachment train; active settlement remains a separate owner branch.
-use crate::HypothesisId;
 use crate::formula::Ratio;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::ExactFraction;
@@ -8,7 +7,6 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::{ActionMetadata, ActionPacketMetadata};
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::JiuyuanNaturalPactV1;
 pub(crate) const NATURAL_DURATION_US: u64 = 30_000_000;
 pub(crate) const STATUS: &str = "jiuyuan.rose_pact";
 const PERIOD_US: u64 = 1_000_000;
@@ -18,14 +16,6 @@ const SEED: &str = "GE_Player_Kuhara_Seed_Damage";
 const END: &str = "GE_Player_Kuhara_BudEnd_Damage";
 const BOOM: &str = "GE_Player_Kuhara_BudBoom_Damage";
 const PISTIL_FOLLOWUP: &str = "GE_Player_Kuhara_SeedReaction_Damage";
-
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Packet {
@@ -63,16 +53,6 @@ pub(crate) struct Pact {
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .request
-        .model_assumptions
-        .contains_key(HYPOTHESIS_ID.as_str())
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let packet = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
@@ -84,7 +64,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if !planting {
         return Ok(());
     }
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let coordinate = normal_coordinate(ctx.config)?;
     let seed = project(
         ctx.request,
@@ -169,7 +148,6 @@ fn project(
             damage_effect_id: effect,
             array_index: coordinate,
             research_metadata: None,
-            model_assumptions: &request.model_assumptions,
         },
     )?;
     let mut ratio = coeff.rate;
@@ -187,7 +165,6 @@ fn project(
             &config.character_id,
             action,
             effect,
-            &request.model_assumptions,
         )?
     } else {
         crate::simulation::metadata::resolve_requested_action_packet(
@@ -197,7 +174,6 @@ fn project(
             "GA_Kuhara_Melee",
             effect,
             None,
-            &request.model_assumptions,
         )?
     });
     Ok(Packet {
@@ -213,7 +189,7 @@ pub(crate) fn on_pistil_hit(
     hit_index: usize,
     target_index: usize,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.state.targets[target_index].hp_current == 0 {
+    if ctx.state.targets[target_index].hp_current == 0 {
         return Ok(());
     }
     for actor_index in 0..ctx.state.actors.len() {
@@ -471,7 +447,6 @@ pub(crate) fn consume_bud(
         ability_id,
         BOOM,
         None,
-        &request.model_assumptions,
     )?;
     let boom_meta = std::sync::Arc::make_mut(&mut bud_boom.metadata);
     *boom_meta = metadata;
@@ -720,7 +695,7 @@ pub(crate) fn is_packet(effect: &str) -> bool {
 }
 
 pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    if ctx.request.actors[owner].character_id == "character:1055" && accepted(ctx.request) {
+    if ctx.request.actors[owner].character_id == "character:1055" {
         ctx.state.actors[owner]
             .character
             .jiuyuan_mut()?

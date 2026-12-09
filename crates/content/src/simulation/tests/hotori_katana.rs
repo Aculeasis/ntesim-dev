@@ -217,9 +217,6 @@ fn hotori_katana_finisher_releases_paused_enemy_schedules_at_its_hit() {
             delivered_damage: 100,
         },
     ];
-    let id = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -386,26 +383,10 @@ fn hotori_katana_direct_packet_requires_an_active_time_stop() {
 }
 
 #[test]
-fn hotori_katana_strict_mode_accepts_the_chain_hypothesis() {
+fn hotori_katana_delivers_the_normal_chain() {
     let mut req = super::hotori_actions::request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    for model in [
-        crate::characters::hotori::timepiece::MODEL,
-        crate::characters::hotori::timepiece::CLOCK_MODEL,
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID,
-        crate::simulation::energy::HOTORI_HIT_ENERGY_HYPOTHESIS_ID,
-        crate::characters::hotori::katana::MODEL,
-    ] {
-        req.model_assumptions
-            .insert(model.as_str().into(), model.description().into());
-    }
     req.relative_duration_us = 55_000_000;
     req.actions = chain_actions();
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();

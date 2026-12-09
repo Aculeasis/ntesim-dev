@@ -4,8 +4,6 @@ use crate::runtime_api::CastContext;
 use crate::simulation::state::{TargetStatusDeclaration, apply_target_tagged_status};
 use ntesim_core::buffs::dispatch::{DecayPolicy, RefreshPolicy};
 
-pub(crate) const HYPOTHESIS: crate::HypothesisId =
-    crate::HypothesisId::DaffodilInsightBreakCaptureV1;
 const STATUS: &str = "ntesim.daffodil.insight";
 pub(super) const SOURCE: &str = "character:1054.burst";
 
@@ -18,7 +16,6 @@ fn tag(source_actor: usize) -> String {
 }
 
 pub(crate) fn on_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(HYPOTHESIS)?;
     let awakened = ctx.config.awakening.has_effect(3);
     for (index, target) in ctx.targets.iter().enumerate() {
         if target.hp_current == 0 {

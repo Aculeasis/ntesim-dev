@@ -215,7 +215,6 @@ export async function verifySwitchReactionParity({ engine, simulate, input, cli 
     if (kind === 'partial-policy') {
       request.stochastic_crit = {
         roll_policy: 'independent_per_target_hit_v1',
-        hypothesis: 'Transport fixture: ordinary crit eligibility for incoming actor only.',
         eligible_effects: { [request.actors[1].character_id]: ['*'] },
         actor_sequences: { [request.actors[1].character_id]: 999 },
       };

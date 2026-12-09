@@ -5,7 +5,6 @@ use crate::simulation::{
     ExactFraction, GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
 };
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorAirattackV1;
 pub(crate) const PACKET: &str = "GE_Player_Hathor_AirAttack_Damage";
 #[derive(Clone, Debug)]
 pub(crate) struct State {
@@ -27,24 +26,20 @@ pub(crate) struct Event {
     pub(super) command: usize,
     boundary: Boundary,
 }
-pub(crate) fn accepted(r: &GameScenarioRequest) -> bool {
-    r.model_assumptions.get(MODEL.as_str()).map(String::as_str) == Some(MODEL.description())
-}
 pub(crate) fn validate(r: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(r) && (!super::secondary::accepted(r) || r.combat_stamina.is_none()) {
-        return Err(
-            "Hathor airattack_v1 requires secondary_actions_v1 and explicit stamina".into(),
-        );
+    let uses_air_attack = r.plunge_inputs.keys().any(|&index| {
+        matches!(r.actions.get(index), Some(crate::simulation::GameActionCommand::InvokeAbility { damage_effect_id, .. }) if damage_effect_id == PACKET)
+    });
+    if r.combat_stamina.is_none() && (uses_air_attack || !r.branch_inputs.is_empty()) {
+        return Err("Hathor AirAttack and Branch require configured combat stamina".into());
     }
     Ok(())
 }
 pub(crate) fn validate_plunge(
     c: &crate::runtime_api::PlungeInputContext<'_>,
 ) -> Result<(), String> {
-    if !accepted(c.request) || c.metadata.packet.damage_effect_id != PACKET {
-        return Err(
-            "Hathor falling Normal requires airattack_v1 and its native AirAttack packet".into(),
-        );
+    if c.metadata.packet.damage_effect_id != PACKET {
+        return Err("Hathor falling Normal requires its native AirAttack packet".into());
     }
     c.timestamp_us
         .checked_add(c.input.landing_delay_us)
@@ -57,7 +52,7 @@ pub(crate) fn admission(
     command: usize,
     stamina: Option<&crate::simulation::CombatStaminaReport>,
 ) -> Option<crate::simulation::rejection::AdmissionFailure> {
-    if !accepted(r) || !r.plunge_inputs.contains_key(&command) {
+    if !r.plunge_inputs.contains_key(&command) {
         return None;
     }
     if stamina.is_some_and(|s| !s.current.is_zero()) {
@@ -76,15 +71,11 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
     if ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()) != Some(PACKET) {
         return Ok(None);
     }
-    if !accepted(ctx.request) {
-        return Err("Hathor AirAttack requires airattack_v1".into());
-    }
     let input = ctx
         .request
         .plunge_inputs
         .get(&ctx.command_index)
         .ok_or("Hathor AirAttack needs declared landing/height")?;
-    ctx.record_hypothesis(MODEL)?;
     ctx.scale_primary_coefficient(
         PACKET,
         ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(input.height_bonus)?)?,

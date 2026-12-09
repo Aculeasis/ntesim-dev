@@ -26,6 +26,7 @@ fn coins(report: &Value) -> Vec<&Value> {
 #[test]
 fn chiz_market_negative_return_captures_input_price_and_residual_debt_bounds_next_hold_credit() {
     let mut req = request(1);
+    req.seed = 44;
     req.actions = vec![burst(0), press(4_000_000 + MARKET_PAUSE_US)];
     let report = run(&req);
     assert_eq!(coins(&report)[0]["damage_base_override"], json!("13800/1"));
@@ -49,8 +50,8 @@ fn chiz_market_expiry_closes_inputs_but_completes_reserved_settlement_before_rep
     let mut req = request(1);
     req.actions = vec![burst(0), press(10_300_000 + MARKET_PAUSE_US)];
     let report = run(&req);
-    assert_eq!(current(&report, "chiz.grain"), json!("3450/1"));
-    assert_eq!(coins(&report)[0]["damage_base_override"], json!("18450/1"));
+    assert_eq!(current(&report, "chiz.grain"), json!("3750/1"));
+    assert_eq!(coins(&report)[0]["damage_base_override"], json!("18750/1"));
     assert_eq!(
         support::hit_metadata(&report, coins(&report)[0])["packet"]["fixed_crit_rate"],
         json!("1/1")
@@ -125,9 +126,6 @@ fn chiz_market_empty_first_settlement_retains_token_and_market_acquisition_is_fo
 #[test]
 fn chiz_burst_jump_waits_for_cinematic_release() {
     let mut req = request(1);
-    let model = crate::characters::chiz::cancel::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actions = vec![
         burst(0),
         GameActionCommand::PlayerInput {
@@ -156,9 +154,6 @@ fn chiz_market_defeat_cancels_unreached_burst_entry_and_unsettled_financial_tran
         if death > 0 {
             req.actions.push(press(10_300_000 + MARKET_PAUSE_US));
         }
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.incoming_damage_events.push(GameActorDamageEvent {
             timestamp_us: death,
             actor_index: 0,

@@ -4,8 +4,6 @@ use crate::simulation::metadata::InputActionRole;
 use crate::simulation::state::{ActorRuntime, GameSimulatorState};
 use crate::simulation::{ExactFraction as F, GameEventReceipt, GameScenarioRequest};
 
-pub(crate) const HYPOTHESIS: crate::HypothesisId =
-    crate::HypothesisId::DaffodilResonanceSkillCaptureV1;
 pub(crate) const CAPACITY: u8 = 2;
 
 pub(crate) fn initial_value(initial: Option<crate::formula::Ratio>) -> Result<u8, String> {
@@ -30,7 +28,6 @@ pub(crate) fn observe_admission(
     state: &mut GameSimulatorState,
     actor_index: usize,
     metadata: &crate::simulation::metadata::ActionMetadata,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
     trace: &mut Vec<GameEventReceipt>,
 ) -> Result<(), String> {
     if metadata.input_role != Some(InputActionRole::Qte)
@@ -43,7 +40,6 @@ pub(crate) fn observe_admission(
         if config.character_id != "character:1054" || state.actors[index].hp == 0 {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS)?;
         let owner = state.actors[index].character.daffodil_mut()?;
         let before = owner.resonance_stacks;
         owner.resonance_stacks = before.saturating_add(1).min(CAPACITY);
@@ -69,7 +65,6 @@ pub(crate) fn observe_admission(
 }
 
 pub(crate) fn capture(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<u8, String> {
-    ctx.record_hypothesis(HYPOTHESIS)?;
     let owner = ctx.actor.character.daffodil_mut()?;
     let stacks = std::mem::take(&mut owner.resonance_stacks);
     owner.skill_captures.insert(ctx.command_index, stacks);

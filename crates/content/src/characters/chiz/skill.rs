@@ -1,9 +1,4 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::ChizNormalChainV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::ChizAoeAllInRangeDummyV1;
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
@@ -20,92 +15,17 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
 
-    if super::pressed::accepted(ctx.request) {
-        if ability_id == "GA_Chiichan073_Skill" {
-            return super::pressed::on_cast(ctx);
-        }
-        super::pressed::reset(ctx.actor)?;
+    if ability_id == "GA_Chiichan073_Skill" {
+        return super::pressed::on_cast(ctx);
     }
-
-    if super::clock::accepted(ctx.request) {
-        if ability_id == "GA_Chiichan073_Melee" {
-            return super::clock::on_cast(ctx);
-        }
-        super::clock::stop(ctx.actor, ctx.queue, ctx.time_us)?;
-    }
-
+    super::pressed::reset(ctx.actor)?;
     if ability_id == "GA_Chiichan073_Melee" {
-        if ctx
-            .packet_metadata
-            .map(|packet| packet.damage_effect_id.as_str())
-            == super::primary_packet(ability_id)
-        {
-            ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
-            let state = ctx.actor.character.chiz_mut()?;
-            state.normal_stage = crate::characters::normal::after_gap(
-                state.normal_stage,
-                state.normal_started_us,
-                ctx.time_us,
-            );
-            let stage = state.normal_stage;
-            state.normal_stage = (stage + 1) % 5;
-            state.normal_started_us = Some(ctx.time_us);
-            match stage {
-                0 => {}
-                1 => {
-                    ctx.replace_native_primary_packet("GE_Player_Chiichan073_Melee2_Damage")?;
-                    for _ in 0..2 {
-                        ctx.schedule_native_child_packet(
-                            "GE_Player_Chiichan073_Melee2_Damage",
-                            ctx.target_index,
-                            ctx.hit_time_us,
-                        )?;
-                    }
-                }
-                2 => {
-                    ctx.replace_native_primary_packet("GE_Player_Chiichan073_Melee3_Damage")?;
-                }
-                3 => {
-                    ctx.replace_native_primary_packet("GE_Player_Chiichan073_Melee4_Damage")?;
-                    for _ in 0..4 {
-                        ctx.schedule_native_child_packet(
-                            "GE_Player_Chiichan073_Melee4_Damage",
-                            ctx.target_index,
-                            ctx.hit_time_us,
-                        )?;
-                    }
-                }
-                4 => {
-                    ctx.replace_native_primary_packet("GE_Player_Chiichan073_Melee5_Damage")?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Chiichan073_Melee5_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                _ => unreachable!(),
-            }
-        }
-        ctx.record_hypothesis(HypothesisId::ChizNormalGrainV1)?;
-    } else {
-        let state = ctx.actor.character.chiz_mut()?;
-        state.normal_stage = 0;
-        state.normal_started_us = None;
+        return super::clock::on_cast(ctx);
     }
-
-    if ctx.request.targets.len() > 1 && ability_id == "GA_Chiichan073_Skill" {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Chiichan073_Skill1_1Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-    }
+    super::clock::stop(ctx.actor, ctx.queue, ctx.time_us)?;
+    let state = ctx.actor.character.chiz_mut()?;
+    state.normal_stage = 0;
+    state.normal_started_us = None;
 
     // per DT_ChiichanEffectFigure.json UltraSkill_Dur_Show = 7.0
     if ability_id == "GA_Chiichan073_UltraSkill" {

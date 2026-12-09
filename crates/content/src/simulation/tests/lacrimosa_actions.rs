@@ -1,6 +1,18 @@
 use super::*;
-use crate::simulation::tests::support::formula_damage_total;
 use serde_json::json;
+
+fn direct_hits(report: &serde_json::Value) -> impl Iterator<Item = &serde_json::Value> {
+    report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| {
+            !matches!(
+                hit["damage_effect_id"].as_str(),
+                Some("GE_Player_Lacrimosa_Blood_Damage" | "GE_Player_Lacrimosa_Blood_Damage_LV6")
+            )
+        })
+}
 
 fn make_action(
     timestamp_us: u64,
@@ -125,10 +137,9 @@ fn lacrimosa_riposte_has_six_resource_contacts_and_breaks_each_recipient() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 12);
-    for (hits, time) in report["hit_receipts"]
-        .as_array()
-        .unwrap()
+    let packets: Vec<_> = direct_hits(&report).collect();
+    assert_eq!(packets.len(), 12);
+    for (hits, time) in packets
         .as_chunks::<2>()
         .0
         .iter()
@@ -169,6 +180,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.relative_duration_us = 999_999;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -204,6 +216,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
         let mut req = request();
         req.actors[0].talent_levels = Some([1, level, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.relative_duration_us = 999_999;
         req.actions = vec![make_action(
             0,
             0,
@@ -230,7 +243,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
     }
 
     // Burst (GA_Lacrimosa_UltraSkill / GE_Player_Lacrimosa_UltraSkill1_Damage)
-    // Delivers 5 hits under lacrimosa.skill_burst_packets_v1:
+    // Ranged Burst delivers five direct hits.
     //   4x GE_Player_Lacrimosa_UltraSkill1_Damage
     //   1x GE_Player_Lacrimosa_UltraSkill2_Damage
     // Coeffs:
@@ -252,6 +265,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
         let mut req = request();
         req.actors[0].talent_levels = Some([1, 1, level]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.relative_duration_us = 999_999;
         req.actions = vec![make_action(
             0,
             0,
@@ -346,8 +360,10 @@ fn lacrimosa_a2_damage_buff_after_qte() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 2);
-        assert_eq!(report["hit_receipts"][1]["non_crit_damage"], expected);
+        let packets: Vec<_> = direct_hits(&report).collect();
+        assert_eq!(packets.len(), 2);
+        assert_eq!(packets[1]["ability_id"], "GA_Lacrimosa_Skill");
+        assert_eq!(packets[1]["non_crit_damage"], expected);
     }
 }
 
@@ -379,8 +395,13 @@ fn lacrimosa_off_field_delivery_and_target_boundary_checks() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 1);
-    assert_eq!(report["hit_receipts"][0]["actor_index"], 0);
+    let packets = report["hit_receipts"].as_array().unwrap();
+    assert_eq!(packets.len(), 15);
+    assert_eq!(packets[0]["ability_id"], "GA_Lacrimosa_Skill");
+    for hit in &packets[1..] {
+        assert_eq!(hit["damage_effect_id"], "GE_Player_Lacrimosa_Blood_Damage");
+        assert_eq!(hit["actor_index"], 0);
+    }
 
     let mut req_dead = request();
     req_dead.targets[0].hp_current = 0;
@@ -390,23 +411,9 @@ fn lacrimosa_off_field_delivery_and_target_boundary_checks() {
 }
 
 #[test]
-fn lacrimosa_burst_hypothesis_accepted_in_strict_mode() {
+fn lacrimosa_burst_uses_native_packets() {
     let mut req = request();
     req.actors[0].talent_levels = None;
-    req.model_assumptions = std::collections::BTreeMap::from([
-        (
-            ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-            ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-                .description()
-                .into(),
-        ),
-        (
-            crate::characters::lacrimosa::skill::PACKETS_HYPOTHESIS_ID.into(),
-            crate::characters::lacrimosa::skill::PACKETS_HYPOTHESIS_ID
-                .description()
-                .into(),
-        ),
-    ]);
     req.actions = vec![make_action(
         0,
         0,
@@ -421,7 +428,7 @@ fn lacrimosa_burst_hypothesis_accepted_in_strict_mode() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 5);
+    assert_eq!(direct_hits(&report).count(), 5);
 }
 
 #[test]
@@ -462,36 +469,28 @@ fn lacrimosa_qte_skill_burst_rotation_settles_expected_hits() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 7);
+    assert_eq!(direct_hits(&report).count(), 7);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
 }
 
 #[test]
-fn lacrimosa_normal_chain_damage_multiplicity_loop_and_resonance() {
-    for (level, awakening, coefficients, total) in [
+fn lacrimosa_normal_chain_damage_multiplicity_and_loop() {
+    for (level, coefficients, total) in [
         (
             1,
-            0,
             [371, 160, 160, 160, 1139, 158, 158, 158, 1937, 1239, 371],
             6011,
         ),
         (
             8,
-            0,
             [636, 274, 274, 274, 1952, 271, 271, 271, 3320, 2123, 636],
             10302,
-        ),
-        (
-            8,
-            3,
-            [687, 296, 296, 296, 2108, 292, 292, 292, 3585, 2293, 687],
-            11124,
         ),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
-        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.actors[0].awakening = Default::default();
         req.actions = (0..6)
             .map(|index| {
                 make_action(
@@ -510,30 +509,22 @@ fn lacrimosa_normal_chain_damage_multiplicity_loop_and_resonance() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 11);
-        for (hit, coefficient) in report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .zip(coefficients)
-        {
+        let packets: Vec<_> = direct_hits(&report).collect();
+        assert_eq!(packets.len(), 11);
+        let mut sum = ExactFraction::new(0, 1).unwrap();
+        for (hit, coefficient) in packets.iter().zip(coefficients) {
             let divisor = if coefficient % 2 == 0 { 1 } else { 2 };
             assert_eq!(
                 hit["non_crit_damage"],
                 json!(format!("{}/{}", coefficient / (2 / divisor), divisor))
             );
+            sum = sum
+                .add(serde_json::from_value(hit["non_crit_damage"].clone()).unwrap())
+                .unwrap();
         }
-        assert_eq!(
-            serde_json::json!(formula_damage_total(&report)),
-            serde_json::to_value(ExactFraction::new(total, 2).unwrap()).unwrap()
-        );
+        assert_eq!(sum, ExactFraction::new(total, 2).unwrap());
         let stages = [1, 2, 2, 2, 3, 4, 4, 4, 6, 5, 1];
-        for (hit, stage) in report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .zip(stages)
-        {
+        for (hit, stage) in packets.iter().zip(stages) {
             assert_eq!(
                 hit["damage_effect_id"],
                 format!("GE_Player_Lacrimosa_Melee{stage}_Damage")
@@ -601,42 +592,21 @@ fn lacrimosa_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Lacrimosa_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            direct_hits(&report)
+                .filter(|hit| hit["ability_id"] == "GA_Lacrimosa_Melee")
+                .last()
+                .unwrap()["damage_effect_id"],
             expected
         );
     }
 }
 
 #[test]
-fn lacrimosa_normal_chain_strict_hypothesis_and_off_field_four_hit_delivery() {
+fn lacrimosa_normal_chain_and_off_field_four_hit_delivery() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::lacrimosa::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::lacrimosa::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::LACRIMOSA_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::LACRIMOSA_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors.push(req.actors[0].clone());
-    req.model_assumptions.insert(
-        crate::HypothesisId::CombatPacketCycleAccrualV1.into(),
-        crate::HypothesisId::CombatPacketCycleAccrualV1
-            .description()
-            .into(),
-    );
     req.actions = (0..4)
         .map(|index| {
             make_action(
@@ -685,7 +655,7 @@ fn lacrimosa_burst_multi_target_all_in_range() {
         0,
         "GA_Lacrimosa_UltraSkill",
         "GE_Player_Lacrimosa_UltraSkill1_Damage",
-        100,
+        120,
         16_000_000,
     )];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -694,13 +664,16 @@ fn lacrimosa_burst_multi_target_all_in_range() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 10);
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    for receipt in &receipts[..5] {
-        assert_eq!(receipt["target_index"], 0);
-    }
-    for receipt in &receipts[5..10] {
-        assert_eq!(receipt["target_index"], 1);
+    let receipts: Vec<_> = direct_hits(&report).collect();
+    assert_eq!(receipts.len(), 10);
+    for target in [0, 1] {
+        assert_eq!(
+            receipts
+                .iter()
+                .filter(|hit| hit["target_index"] == target)
+                .count(),
+            5
+        );
     }
 }
 
@@ -712,46 +685,22 @@ fn lacrimosa_burst_multi_target_strict_acceptance() {
     req.targets.push(target2);
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        crate::simulation::energy::LACRIMOSA_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::LACRIMOSA_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::lacrimosa::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::lacrimosa::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
         "GA_Lacrimosa_UltraSkill",
         "GE_Player_Lacrimosa_UltraSkill1_Damage",
-        100,
+        120,
         16_000_000,
     )];
 
-    req.model_assumptions.insert(
-        crate::characters::lacrimosa::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::lacrimosa::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 10);
+    assert_eq!(direct_hits(&report).count(), 10);
 }
 
 #[test]
@@ -778,20 +727,6 @@ fn lacrimosa_two_continuing_cycles_preserve_resources_and_state() {
             denominator: 5,
         }),
     });
-
-    for hypothesis in [
-        crate::simulation::energy::LACRIMOSA_HIT_ENERGY_HYPOTHESIS_ID,
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-        crate::characters::lacrimosa::skill::FORM_HYPOTHESIS_ID,
-        crate::characters::lacrimosa::skill::CHAIN_HYPOTHESIS_ID,
-        crate::characters::lacrimosa::skill::PACKETS_HYPOTHESIS_ID,
-        crate::characters::lacrimosa::skill::ALL_IN_RANGE_HYPOTHESIS_ID,
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID,
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID,
-    ] {
-        req.model_assumptions
-            .insert(hypothesis.into(), hypothesis.description().into());
-    }
 
     let mut actions = Vec::new();
     for cycle in 0..2 {

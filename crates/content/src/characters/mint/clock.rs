@@ -15,7 +15,6 @@ mod profile;
 pub(crate) mod secondary;
 pub(crate) mod source;
 pub(crate) mod tenacity;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::MintOrdinaryClockV1;
 const SKILL: &str = "GA_Mint019_Skill";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DodgeKind {
@@ -120,16 +119,10 @@ fn push(
     });
     Ok(())
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     tenacity::validate(req)?;
     secondary::validate(req)?;
-    if !accepted(req) {
+    if !req.uses_source_timing() {
         return Ok(());
     }
     for (command, action) in req.actions.iter().enumerate() {
@@ -182,21 +175,18 @@ pub(crate) fn input_lock(
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
-    if !accepted(req) {
-        return None;
-    }
+) -> Option<u64> {
     let crate::characters::RuntimeState::Mint(state) = &actor.character else {
         return None;
     };
     if ability == "GA_Mint019_Melee" && state.riposte_ready {
-        return Some((now, MODEL));
+        return Some(now);
     }
     let Some(clock) = state.clock.as_ref() else {
-        return (ability == "jump").then_some((now, MODEL));
+        return (ability == "jump").then_some(now);
     };
     let Some(action) = clock.active.as_ref() else {
-        return (ability == "jump").then_some((now, MODEL));
+        return (ability == "jump").then_some(now);
     };
     let gate = secondary::gate(action.kind, ability)?;
     let progress = if ability == "GA_Mint019_Melee" && !req.uses_source_timing() {
@@ -207,7 +197,7 @@ pub(crate) fn input_lock(
     } else {
         gate
     };
-    Some((due(clock, action, progress).ok()?, MODEL))
+    due(clock, action, progress).ok()
 }
 fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
     match &event.data {
@@ -306,7 +296,18 @@ pub(crate) fn stop(
     Ok(())
 }
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
+    if !ctx.request.uses_source_timing()
+        && ctx.packet_metadata.is_some_and(|packet| {
+            Some(packet.damage_effect_id.as_str()) != super::primary_packet(ctx.ability_id)
+                && !matches!(
+                    packet.damage_effect_id.as_str(),
+                    super::riposte::PACKET | secondary::SUPPORT_PACKET
+                )
+        })
+        && !ctx.request.plunge_inputs.contains_key(&ctx.command_index)
+    {
+        return Ok(());
+    }
     stop(
         ctx.actor,
         ctx.queue,
@@ -377,9 +378,6 @@ fn start(
     continuation: bool,
     delay: u64,
 ) -> Result<(), String> {
-    if ctx.targets.len() > 1 {
-        ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
-    }
     if !continuation && ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()) != Some(hits[0].0)
     {
         ctx.replace_native_primary_packet(hits[0].0)?;
@@ -477,7 +475,7 @@ fn inherit(clock: &mut Clock, now: u64) -> Result<(), String> {
 }
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let (pause, rate, delay) = profile::pause(ctx.damage_effect_id);
-    if !accepted(ctx.request) || pause == 0 || ctx.applied_hp_loss == 0 {
+    if pause == 0 || ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let Some(mut clock) = ctx.actor.character.mint_mut()?.clock.take() else {
@@ -557,11 +555,6 @@ pub(crate) fn interrupt(
     owner: usize,
     event: usize,
 ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     let cooldown = actor.ability_cooldowns.get(SKILL).copied();

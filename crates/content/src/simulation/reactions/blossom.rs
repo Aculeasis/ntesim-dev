@@ -24,11 +24,6 @@ pub(in crate::simulation) fn create_blossom(
 ) -> Result<(), String> {
     let profile = crate::registry::blossom_emission_profile(ctx.request, ctx.state);
     let (count, interval_us) = if let Some(profile) = profile {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            profile.model,
-        )?;
         (profile.count, profile.interval_us)
     } else {
         (BLOSSOM_PISTIL_COUNT, BLOSSOM_PISTIL_INTERVAL_US)

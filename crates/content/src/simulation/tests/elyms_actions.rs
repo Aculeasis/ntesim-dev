@@ -384,12 +384,6 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
     );
 
     // Check weapon:fork_elyms (`Echoes on Hold`) activated from Remembrance Follow-up packets!
-    assert!(
-        st.report
-            .resolved_model_assumption_ids
-            .contains(crate::weapons::echoes_on_hold::HYPOTHESIS_ID.as_str()),
-        "XieTongSkillB1 must satisfy State.Damage.Followup on weapon:fork_elyms"
-    );
 
     // Opening Skill1 grants 100 direct Cycle plus 9 packet Cycle; Remembrance adds 16, capped at 100 with 199/1000 carry.
     assert!(st.report.final_actor_states[0].granted_energy >= 23); // Skill1 (5.1) + Skill2 (8.3) + 24*0.425 (10.2) = 23.6

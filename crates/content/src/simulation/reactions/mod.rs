@@ -9,18 +9,15 @@ use super::metadata::{
     ActionPacketMetadata, DamageElement, InputActionRole, MetadataProvenance, PacketMetadata,
 };
 use super::{GameEventPayload, GameEventReceipt, GameSwitchOrigin};
-use crate::HypothesisId;
 use crate::execution::CausalPriority;
 use ntesim_core::buffs::dispatch::{
     BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
+use ntesim_core::combat::DamageKind;
 use ntesim_core::combat::exact::{ExactFraction, defense_factor, resistance_factor};
-use ntesim_core::combat::{DamageKind, NegativeResistanceModel};
 use ntesim_data::reaction_values::{ReactionDamage, ReactionResult};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(super) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatEsperCycleReactionsV1;
-pub(crate) const STAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatStainSwitchV1;
 const REACTION_DAMAGE_TAG: &str = "State.Damage.Reaction";
 
 #[derive(
@@ -247,11 +244,6 @@ pub(super) fn try_discord_pair(
 
     ctx.state.reactions.record_reaction(ReactionKind::Discord);
 
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        crate::HypothesisId::CombatDiscordBreakGaugeV1,
-    )?;
     ctx.trace.push(GameEventReceipt {
         time_us: now_us,
         phase: "ReactionOrBreak".into(),
@@ -497,27 +489,19 @@ fn record_switch_models(
     state: &super::state::GameSimulatorState,
     reaction: ntesim_data::reaction_values::ReactionResult,
     target_index: usize,
-    assumptions: &mut BTreeMap<String, String>,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
     if reaction == ntesim_data::reaction_values::ReactionResult::Scorch {
-        crate::registry::scorch_enhancement(request, state, assumptions)?;
+        crate::registry::scorch_enhancement(request, state)?;
     }
     if reaction == ntesim_data::reaction_values::ReactionResult::Nova {
-        crate::registry::validate_nova_extensions(request, state, target_index, assumptions)?;
+        crate::registry::validate_nova_extensions(request, state, target_index)?;
     }
     if reaction == ntesim_data::reaction_values::ReactionResult::Stain {
-        crate::runtime_api::record_hypothesis_id(request, assumptions, STAIN_HYPOTHESIS_ID)?;
-        crate::registry::stain_enhancement(request, state, assumptions)?;
+        crate::registry::stain_enhancement(request, state)?;
     }
     if reaction == ntesim_data::reaction_values::ReactionResult::Remora {
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            assumptions,
-            HypothesisId::CombatRemoraChargeV1,
-        )?;
-        crate::registry::remora_enhancement(request, state, assumptions)?;
-        crate::registry::validate_remora_extensions(request, state, assumptions)?;
+        crate::registry::remora_enhancement(request, state)?;
+        crate::registry::validate_remora_extensions(request, state)?;
     }
     Ok(())
 }
@@ -532,7 +516,7 @@ pub(super) fn validate_on_switch(
     let reaction = qualifying_switch_reaction(request, state, old_actor, new_actor, target_index)?;
     if let Some(qualified) = reaction {
         let result = qualified.kind;
-        record_switch_models(request, state, result, target_index, &mut BTreeMap::new())?;
+        record_switch_models(request, state, result, target_index)?;
         validate_discord_pair_admission(request, state, result, target_index)?;
         let duration = match result {
             ntesim_data::reaction_values::ReactionResult::Blossom => {
@@ -541,23 +525,18 @@ pub(super) fn validate_on_switch(
             ntesim_data::reaction_values::ReactionResult::Hexed => hexed::DURATION_US,
             ntesim_data::reaction_values::ReactionResult::Scorch => scorch::SCORCH_DURATION_US,
             ntesim_data::reaction_values::ReactionResult::Nova => {
-                if crate::registry::validate_nova_extensions(
-                    request,
-                    state,
-                    target_index,
-                    &mut BTreeMap::new(),
-                )? {
+                if crate::registry::validate_nova_extensions(request, state, target_index)? {
                     2 * NOVA_STATUS_US
                 } else {
                     NOVA_STATUS_US
                 }
             }
             ntesim_data::reaction_values::ReactionResult::Stain => {
-                crate::registry::stain_enhancement(request, state, &mut BTreeMap::new())?
+                crate::registry::stain_enhancement(request, state)?
                     .map_or(stain::DURATION_US, |policy| policy.duration_us)
             }
             ntesim_data::reaction_values::ReactionResult::Remora => {
-                crate::registry::remora_enhancement(request, state, &mut BTreeMap::new())?
+                crate::registry::remora_enhancement(request, state)?
                     .map_or(remora::DURATION_US, |policy| policy.duration_us)
             }
         };
@@ -604,12 +583,6 @@ fn validate_discord_pair_admission(
         return Ok(());
     }
 
-    let mut assumptions = BTreeMap::new();
-    crate::runtime_api::record_hypothesis_id(
-        request,
-        &mut assumptions,
-        crate::HypothesisId::CombatDiscordBreakGaugeV1,
-    )?;
     if target.break_state.is_some() {
         if request.targets[target_index]
             .break_profile
@@ -621,7 +594,7 @@ fn validate_discord_pair_admission(
                 "Discord on breakable target {target_index} requires explicit discord_fraction in its break_profile"
             ));
         }
-        crate::registry::validate_discord_extensions(request, state, &mut assumptions)?;
+        crate::registry::validate_discord_extensions(request, state)?;
     }
     Ok(())
 }
@@ -660,13 +633,11 @@ pub(super) fn admit_on_switch(
     };
     let result = qualified.kind;
     let request = ctx.request;
-    let mut assumptions = BTreeMap::new();
     record_switch_models(
         request,
         ctx.state,
         result,
         request.aim_target(command_index),
-        &mut assumptions,
     )?;
     let old_ci = cycle_intensity(ctx, old_actor)?;
     let new_ci = cycle_intensity(ctx, new_actor)?;
@@ -749,7 +720,6 @@ pub(super) fn admit_on_switch(
             .cycle_ledger
             .spend(SWITCH_CYCLE_COST)?;
     }
-    ctx.state.execution_model_assumptions.extend(assumptions);
     let now_us = ctx.state.current_time_us;
     record_esper_cycle(ctx, result)?;
     match result {
@@ -816,13 +786,11 @@ fn direct_anima_reaction(
     result: ntesim_data::reaction_values::ReactionResult,
 ) -> Result<(), String> {
     let request = ctx.request;
-    let mut assumptions = BTreeMap::new();
     record_switch_models(
         request,
         ctx.state,
         result,
         ctx.state.origins.aim_target(request, command_index),
-        &mut assumptions,
     )?;
     let old_ci = cycle_intensity(ctx, old_actor)?;
     let snapshot = ReactionSnapshot {
@@ -837,7 +805,6 @@ fn direct_anima_reaction(
         )?
         .add(buff_stat(ctx, old_actor, "crit_damage_bonus")?)?,
     };
-    ctx.state.execution_model_assumptions.extend(assumptions);
     let now_us = ctx.state.current_time_us;
     record_esper_cycle(ctx, result)?;
     match result {

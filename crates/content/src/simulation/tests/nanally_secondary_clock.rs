@@ -17,9 +17,6 @@ fn request(active: &str, source: &str) -> GameScenarioRequest {
         denominator: 1,
     };
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    let model = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn normal(at: u64) -> GameActionCommand {

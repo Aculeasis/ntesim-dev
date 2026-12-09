@@ -26,6 +26,11 @@ instead of falling back to legacy receipts.
 Checkpoint runs this cheap producer before parity, even when prior checks are
 reused. Preparing inputs is not a domain verification receipt; parity itself
 requires completed runs and exact native/WASM reports.
+The structured S3 and S5 inputs are native replays of the corresponding Studio
+scripts with a 20-second horizon and seed zero. Preserve the checked-in UTF-8
+encoding and line endings so the UTF-16 source positions match. After changing
+those inputs, run `python tools/check.py -- node tools/build_studio_scenarios.mjs`
+to regenerate the bundled scenario data from the validated JSON fixtures.
 
 ## Native source trial
 
@@ -94,14 +99,14 @@ On Windows use target/debug/ntesim.exe; other hosts use target/debug/ntesim.
 
 Native source workflows require no scenario JSON. `run-script SOURCE.nte`
 retains the executed source, exact build/scenario request, source occurrences,
-native causal trace, model assumptions and replayable report. `batch-script
+native causal trace, initial combat setup identity and replayable report. `batch-script
 SOURCE.nte examples/native-source-experiment.json` runs the explicit distinct
 seeds with fresh lexical/combat/RNG state. `compare-scripts BASE.nte CANDIDATE.nte
 examples/native-source-experiment.json` pairs those seeds, checks common dummy,
 stop, incoming, initial-party-resource and critical-policy assumptions, and
 returns exact candidate-minus-baseline damage and real-duration DPS deltas.
 Signed fractions use decimal strings; means require every requested run to
-qualify. Unknown model assumptions, failed admissions, event/work limits and
+qualify. Unsupported reached mechanics, failed admissions, event/work limits and
 failed victory horizons retain their receipts and never contribute a mean.
 If the exact comparison deltas exceed the rational representation, the report
 retains both series and the available deltas, sets `complete=false`, and gives a
@@ -167,7 +172,7 @@ target/debug/ntesim compositions
 target/debug/ntesim acceptance-spec
 ```
 
-These commands consume current typed content and maintained research inputs; some compile partial static inputs or execute incomplete research models. compositions enumerates teams; it does not search executable optimal rotations. pilot, search-builds, acceptance-run and validate-finalist are research scaffolding; successful output cannot satisfy strict acceptance. Their optional inputs are request JSON/checkpoints, not an arbitrary output directory. Full current syntax is in crates/cli/src/commands/ and each task-specific contract.
+These commands consume current typed content and maintained research inputs. Some compile partial static inputs or execute incomplete research models. `compositions` enumerates teams. `pilot`, `search-builds`, `acceptance-run` and `validate-finalist` produce research results. Their optional inputs are request JSON and checkpoints. Full syntax is in `crates/cli/src/commands/` and each task-specific contract.
 
 ## Browser and WASM
 

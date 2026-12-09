@@ -71,7 +71,6 @@ pub(crate) fn project(
                 "key": description["Description"]["Key"],
                 "localized": description["Description"]["LocalizedString"],
             },
-            "scope": crate::weapons::koinobori::HYPOTHESIS_ID.description(),
         }),
     )
 }

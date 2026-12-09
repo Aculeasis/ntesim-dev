@@ -1,5 +1,4 @@
 //! Recording of allied Support/Redirect actions and their off-field playback.
-use crate::HypothesisId;
 use crate::characters::RuntimeState;
 use crate::characters::hotori::timepiece::Record;
 use crate::runtime_api::{CallbackContext, CastContext};
@@ -9,8 +8,6 @@ use crate::simulation::metadata::InputActionRole;
 use crate::simulation::state::GameSimulatorState;
 use crate::simulation::{GameEventReceipt, GameScenarioRequest};
 use ntesim_core::execution::CausalPriority;
-
-pub(crate) const MODEL: HypothesisId = HypothesisId::HotoriRecordedReplayV1;
 
 /// The recording event opens 0.16747499s after Present Replay commits; the
 /// rewind deadline is Skill+5.16747499, so the window is exactly five seconds.
@@ -181,11 +178,6 @@ pub(crate) fn observe_admission(
             );
             position
         };
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut state.execution_model_assumptions,
-            MODEL,
-        )?;
         trace.push(GameEventReceipt {
             time_us: now_us,
             phase: "ActionAdmission".into(),
@@ -238,11 +230,6 @@ pub(crate) fn playback(
     if records.is_empty() {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     crate::characters::hotori::timepiece::record_trace(
         ctx,
         "ModePause",
@@ -317,14 +304,12 @@ fn dispatch_finite(
         },
     });
     let control = ReplayControl::suspend(&mut ctx.state.actors[owner]);
-    let mut assumptions = std::collections::BTreeMap::new();
     let cast_result = (|| -> Result<(), String> {
         let state = &mut *ctx.state;
         let mut cast = CastContext {
             origins: &mut state.origins,
             command_index: record.command_index,
             native_array_index: Some(record.array_index),
-            execution_assumptions: &mut assumptions,
             config: &ctx.request.actors[owner],
             request: ctx.request,
             actor_index: owner,
@@ -354,7 +339,6 @@ fn dispatch_finite(
     };
     finish_callback(ctx.state, ctx.queue, context, control);
     cast_result?;
-    ctx.state.execution_model_assumptions.extend(assumptions);
     crate::characters::hotori::timepiece::record_trace(
         ctx,
         "ModePause",

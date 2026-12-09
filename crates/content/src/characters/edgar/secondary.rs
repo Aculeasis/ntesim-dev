@@ -10,15 +10,13 @@ pub(crate) const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: QTE,
     hit_delay_us: 716_894,
     recovery_us: 1_393_653,
-    dispatch_model: clock::MODEL,
-    packet_model: Some(clock::MODEL),
     extra_damage_effects: &[],
 };
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if !clock::accepted(req) {
-        return Ok(());
-    }
-    for (index, action) in req.actions.iter().enumerate() {
+pub(crate) fn validate(
+    req: &GameScenarioRequest,
+    packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+) -> Result<(), String> {
+    for (index, action) in crate::registry::native_action_inputs(req, packets) {
         if let GameActionCommand::InvokeAbility {
             actor_index,
             ability_id,
@@ -51,7 +49,6 @@ pub(crate) fn replacement(actor: &ActorRuntime, now: u64) -> Option<NormalAction
     Some(NormalActionOverride {
         packet: RIPOSTE,
         role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-        model: clock::MODEL,
         timing: Some((901_881, 517_731)),
     })
 }

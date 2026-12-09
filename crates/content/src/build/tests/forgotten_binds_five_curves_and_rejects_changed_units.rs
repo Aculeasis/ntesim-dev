@@ -30,7 +30,7 @@ fn forgotten_binds_five_curves_and_rejects_changed_units() {
         // The ATK/DEF threshold modifiers reach damage through the live gear
         // hit-modifier dispatch (gear.rs) in real scenario runs, so the
         // projection honestly claims validated execution. The per-hit live-HP
-        // sampling itself is a tested hypothesis.
+        // The fixture uses the selected curve sample.
         assert_eq!(report["runtime_execution_validated"], true);
     }
     tables.get_mut("DT_ForkUpgradeStarDataTable").unwrap()["rows"]["upgradestar_pack_fork_wuhuakuang_5"]

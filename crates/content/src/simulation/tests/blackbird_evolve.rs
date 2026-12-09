@@ -3,20 +3,6 @@ use serde_json::{Value, json};
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryClockV1,
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdCoordinatedBirdV1,
-        crate::HypothesisId::BlackbirdOrdinarySecondaryV1,
-        crate::HypothesisId::BlackbirdQualifiedSupportV1,
-        crate::HypothesisId::BlackbirdPrimaryFormV1,
-        crate::HypothesisId::BlackbirdSkillBurstPacketsV1,
-        crate::HypothesisId::BlackbirdNormalChainV1,
-        crate::HypothesisId::BlackbirdEvolveActionsV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
     req.actors[0].purchased_skill_level = 8;
@@ -506,7 +492,7 @@ fn blackbird_malice_extra_shares_captured_partial_spend_across_all_connected_rec
 }
 
 #[test]
-fn blackbird_evolve_rejects_unadmitted_or_unaccepted_actions() {
+fn blackbird_evolve_rejects_unadmitted_actions() {
     // 1. Evolve melee outside of form is rejected
     let mut req_no_form = request(1);
     req_no_form.actions = vec![evolve_melee(0)];
@@ -538,19 +524,7 @@ fn blackbird_evolve_rejects_unadmitted_or_unaccepted_actions() {
         "Evolve ultraskill without form rejected: {err}"
     );
 
-    // 4. Hypothesis not in model assumptions rejects evolved actions
-    let mut req_unaccepted = request(1);
-    req_unaccepted
-        .model_assumptions
-        .remove(crate::HypothesisId::BlackbirdEvolveActionsV1.as_str());
-    req_unaccepted.actions = vec![evolve_melee(0)];
-    let err = run_game_scenario(&req_unaccepted, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        err.contains("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT"),
-        "Unaccepted evolve hypothesis rejected: {err}"
-    );
-
-    // 5. Ordinary melee while form is active is rejected
+    // Ordinary melee while form is active is rejected.
     let mut req_ordinary_in_form = request(1);
     let mut ordinary_action = super::blackbird_actions::request().actions.remove(0);
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut ordinary_action {

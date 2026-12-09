@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture(tier: u32) -> GameScenarioRequest {
     let atk_ratios = [
@@ -130,7 +129,6 @@ fn enable_guaranteed_crit(req: &mut GameScenarioRequest) {
     req.actors[0].static_stats.crit_rate = Ratio::one();
     req.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Test guaranteed crits for Voice of the Voyager verification.".into(),
         eligible_effects: std::collections::BTreeMap::from([(
             req.actors[0].character_id.clone(),
             std::collections::BTreeSet::from(["*".into()]),
@@ -152,10 +150,6 @@ fn gold_record_passive_atk_applies_unconditionally() {
         .unwrap();
     // 1000 base_atk * (1 + 24% atk_percent) = 1240
     assert_eq!(hit, 1240);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::gold_record::HYPOTHESIS_ID.as_str()
-    ));
 
     let mut baseline = req.clone();
     baseline.actors[0].gear_procs.clear();
@@ -209,8 +203,7 @@ fn gold_record_adds_support_crit_damage_to_linkos_tagged_synced_strikes() {
         ("GE_Player_Radio072_Skill1_ThrowXiaozhen_Damage2", (33, 50)),
         ("GE_Xiaozhen_Skill1_Damage", (0, 1)),
     ] {
-        let (packet, ability) =
-            cached_packet_by_id(&req.content_id, tables, effect, &req.model_assumptions).unwrap();
+        let (packet, ability) = cached_packet_by_id(&req.content_id, tables, effect).unwrap();
         let ability = ability.as_deref().unwrap();
         let mut action_metadata = declared_test_action(ability, ActionCategory::Other);
         action_metadata.input_role = Some(InputActionRole::Other);

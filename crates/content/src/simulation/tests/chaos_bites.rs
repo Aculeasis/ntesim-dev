@@ -1,29 +1,10 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
 fn chaos_bite_timing_requires_explicit_acceptance_in_strict() {
     let mut req = request();
     req.actors[0].talent_levels = None;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::chaos::skill::SKILL_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::chaos::skill::SKILL_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::CHAOS_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::CHAOS_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     assert_eq!(
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
         2
@@ -73,7 +54,7 @@ fn chaos_two_bites_use_frozen_talent_coefficients_and_one_admission() {
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 2);
         for (index, hit) in hits.iter().enumerate() {
-            assert_eq!(hit["time_us"], 100);
+            assert_eq!(hit["time_us"], [298_280, 685_895][index]);
             assert_eq!(hit["command_index"], 0);
             assert_eq!(hit["non_crit_damage"], json!(damages[index]));
             assert_eq!(
@@ -92,10 +73,6 @@ fn chaos_two_bites_use_frozen_talent_coefficients_and_one_admission() {
                 .count(),
             1
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::chaos::skill::SKILL_PACKETS_HYPOTHESIS_ID.as_str()
-        ));
     }
 }
 
@@ -121,18 +98,19 @@ fn chaos_child_inherits_effective_resonance_coordinate() {
 }
 
 #[test]
-fn chaos_bites_keep_pending_delivery_and_off_field_owner_and_skip_dead_target() {
+fn chaos_bites_settle_before_the_switch_and_skip_a_defeated_target() {
     let mut req = request();
     let mut ally = req.actors[0].clone();
     ally.slot = 1;
     ally.character_id = "character:1019".into();
     req.actors.push(ally);
     req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 50,
+        timestamp_us: 1_054_994,
         target_actor_index: 1,
         cooldown_us: 0,
     });
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], true);
     assert_eq!(report["hits_settled"], 2);
     assert!(
         report["hit_receipts"]
@@ -141,12 +119,13 @@ fn chaos_bites_keep_pending_delivery_and_off_field_owner_and_skip_dead_target() 
             .iter()
             .all(|hit| hit["actor_index"] == 0)
     );
-    req.relative_duration_us = 99;
+    req.relative_duration_us = 298_279;
     let short = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(short["execution_completed"], true);
-    assert_eq!(short["pending_events"], 2);
+    assert!(short["pending_events"].as_u64().unwrap() >= 2);
     assert_eq!(short["hits_settled"], 0);
-    req.relative_duration_us = 100;
+    req.actions.truncate(1);
+    req.relative_duration_us = 2_000_000;
     req.targets[0].hp_current = 1;
     let lethal = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(lethal["hits_settled"], 1);
@@ -181,19 +160,9 @@ fn chaos_failed_admission_adds_no_bite_and_bad_coordinates_or_primary_fail() {
     {
         *damage_effect_id = "GE_Player_Chaos_Skill2_Damage".into();
     }
+    let invalid = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
     assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("modeled first bite")
-    );
-    req = request();
-    req.model_assumptions.insert(
-        crate::characters::chaos::skill::SKILL_PACKETS_HYPOTHESIS_ID.into(),
-        "conflict".into(),
-    );
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("conflicting")
+        invalid.contains("packet") || invalid.contains("primary"),
+        "{invalid}"
     );
 }

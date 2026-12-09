@@ -60,10 +60,6 @@ pub(crate) fn public_action() -> crate::build::PublicAction {
             hit_delay_us: 50_170,
         },
         advance_us: 255_141,
-        model_assumptions: [super::clock::MODEL]
-            .into_iter()
-            .map(|id| (id.into(), id.description().into()))
-            .collect(),
     }
 }
 

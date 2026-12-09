@@ -96,11 +96,14 @@ pub use runtime::{
     SourceTrialOutcome, run_compiled_source, run_game_program_report, run_game_scenario,
     run_game_scenario_report, run_source,
 };
+pub use validation::validate_game_request;
 pub(crate) use validation::validate_target_break_profile;
-pub use validation::{validate_game_request, validate_model_assumptions};
 pub(crate) use validation::{validate_party_size, validate_target_count};
 
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub use model::{GameDpsUnavailableReason, GameIncomingDamageBasis, GameIncomingDefenseReceipt};
+pub use model::{
+    GameDpsUnavailableReason, GameIncomingDamageBasis, GameIncomingDefenseReceipt,
+    GameSourceReplayBinding,
+};

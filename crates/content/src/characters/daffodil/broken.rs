@@ -3,8 +3,6 @@ use super::parameters::PARAMETERS;
 use crate::simulation::state::{GameSimulatorState, TargetStatusDeclaration, apply_target_status};
 use crate::simulation::{GameEventReceipt, GameScenarioRequest};
 
-pub(crate) const HYPOTHESIS: crate::HypothesisId =
-    crate::HypothesisId::DaffodilBrokenChaosResistanceV1;
 const SOURCE: &str = "character:1054.r6";
 const ELEMENT: &str = "ECharacterElementType::CHARACTER_ELEMENT_TYPE_CHAOS";
 
@@ -88,11 +86,6 @@ pub(crate) fn start(
         {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut state.execution_model_assumptions,
-            HYPOTHESIS,
-        )?;
         apply(state, target, owner, end)?;
         trace.push(receipt(
             state,

@@ -82,14 +82,6 @@ fn shinku_a2_gate_applies_only_from_prefix_two() {
                 index += 1;
             }
         }
-        assert_eq!(
-            crate::simulation::tests::support::has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::characters::shinku::skill::PRE_DAWN_REFRESH_HYPOTHESIS_ID.as_str(),
-            ),
-            reduced,
-            "awakening {awakening}"
-        );
     }
 }
 
@@ -451,15 +443,15 @@ fn shinku_a2_pre_dawn_applies_only_to_cosmos_hits() {
             index += 1;
         }
     }
-    for (i, (packet_id, expected)) in [
-        ("GE_Player_Mint_Melee1_Damage_New", json!("52/1")),
-        ("GE_Player_Mint_Melee2_Damage_New", json!("231/2")),
+    for (i, (time, packet_id, expected)) in [
+        (399_890, "GE_Player_Mint_Melee1_Damage_New", json!("52/1")),
+        (566_642, "GE_Player_Mint_Melee2_Damage_New", json!("231/2")),
     ]
     .into_iter()
     .enumerate()
     {
         let receipt = &receipts[9 + i];
-        assert_eq!(receipt["time_us"], 200_100, "mint hit {i}");
+        assert_eq!(receipt["time_us"], time, "mint hit {i}");
         assert_eq!(receipt["actor_index"], 1, "mint hit {i}");
         assert_eq!(receipt["damage_effect_id"], packet_id, "mint hit {i}");
         assert_eq!(

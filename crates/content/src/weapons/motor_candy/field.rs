@@ -1,25 +1,18 @@
 use super::*;
 
-pub(crate) fn initialize(
-    ctx: &mut CallbackContext<'_>,
-) -> Result<BTreeMap<String, String>, String> {
-    let mut assumptions = BTreeMap::new();
+pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     if ctx
         .request
         .actors
         .iter()
         .any(|config| parameters(config).is_some())
     {
-        record_hypothesis_id(ctx.request, &mut assumptions, HYPOTHESIS_ID)?;
         enter(ctx, ctx.state.active_actor_index)?;
     }
-    Ok(assumptions)
+    Ok(())
 }
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if parameters(ctx.config).is_some() {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

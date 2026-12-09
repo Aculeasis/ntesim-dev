@@ -1,5 +1,4 @@
 //! InputID2 selects the non-damaging RemoveSkill while Authority is live.
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::NanallyAuthorityRemovalV1;
 // Real cooldown duration from the reached owner-clock notification.
 pub(crate) const SKILL_COOLDOWN_US: u64 = 16_000_000;
 
@@ -18,6 +17,5 @@ pub(crate) fn select(
         ability_id: "GA_Nanally_RemoveSkill",
         ready_at_us: state.authority_recast_unlock_us,
         recovery_us: 0,
-        model: MODEL,
     })
 }

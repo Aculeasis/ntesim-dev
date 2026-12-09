@@ -53,7 +53,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "scope": "Explicit coordinate T -> integer energy and seconds -> microseconds hypothesis, using the existing Mint Redirect Skill/self/once-per-cooldown research policy."
+            "scope": "Native refinement selects the energy amount and cooldown. Mint's Redirect Skill grants energy to the wearer once per cooldown."
         }),
     )
 }

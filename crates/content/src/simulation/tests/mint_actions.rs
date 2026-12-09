@@ -1,7 +1,22 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
+
+const NORMAL_STARTS: [u64; 6] = [0, 848_860, 1_544_304, 2_777_262, 3_552_663, 4_598_213];
+const BURST_CONTACTS: [u64; 7] = [
+    1_615_911, 1_754_891, 1_937_954, 2_143_918, 2_260_660, 2_427_269, 3_499_036,
+];
+
+fn normal(at: u64) -> GameActionCommand {
+    make_action(
+        at,
+        0,
+        "GA_Mint019_Melee",
+        "GE_Player_Mint_Melee1_Damage_New",
+        0,
+        0,
+    )
+}
 
 fn make_action(
     timestamp_us: u64,
@@ -79,18 +94,7 @@ fn mint_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_Mint019_Melee",
-                    "GE_Player_Mint_Melee1_Damage_New",
-                    0,
-                    0,
-                )
-            })
-            .collect();
+        req.actions = NORMAL_STARTS.into_iter().map(normal).collect();
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -137,11 +141,13 @@ fn mint_normal_chain_reset_and_noop_boundaries() {
         let timestamp = match boundary {
             0 => 2_000_001,
             1 => 2_000_000,
-            _ => 3000,
+            2 => 2_100_000,
+            3 => 2_500_001,
+            _ => NORMAL_STARTS[1],
         };
         match boundary {
             2 => req.actions.push(make_action(
-                1000,
+                1_000_000,
                 0,
                 "GA_Mint019_Skill",
                 "GE_Player_Mint_Skill1_Damage_New",
@@ -151,18 +157,18 @@ fn mint_normal_chain_reset_and_noop_boundaries() {
             3 => {
                 req.actors.push(req.actors[0].clone());
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 1000,
+                    timestamp_us: 1_000_000,
                     target_actor_index: 1,
                     cooldown_us: 0,
                 });
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 2000,
+                    timestamp_us: 2_500_000,
                     target_actor_index: 0,
                     cooldown_us: 0,
                 });
             }
             4 => req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: 1000,
+                timestamp_us: NORMAL_STARTS[1],
                 target_actor_index: 0,
                 cooldown_us: 0,
             }),
@@ -202,50 +208,15 @@ fn mint_normal_chain_reset_and_noop_boundaries() {
 }
 
 #[test]
-fn mint_normal_chain_strict_hypothesis_and_off_field_two_hit_delivery() {
+fn mint_final_normal_delivers_its_second_contact_at_the_native_boundary() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::mint::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::mint::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::MINT_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::MINT_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors.push(req.actors[0].clone());
-    req.actions = (0..5)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_Mint019_Melee",
-                "GE_Player_Mint_Melee1_Damage_New",
-                0,
-                0,
-            )
-        })
-        .collect();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 4050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 4099;
+    req.actions = NORMAL_STARTS[..5].iter().copied().map(normal).collect();
+    req.relative_duration_us = 4_152_739;
     let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(pending["hits_settled"], 6);
-    req.relative_duration_us = 4100;
+    assert_eq!(pending["hits_settled"], 7);
+    req.relative_duration_us += 1;
     let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(delivered["hits_settled"], 8);
     for hit in &delivered["hit_receipts"].as_array().unwrap()[6..] {
@@ -401,7 +372,7 @@ fn mint_skill_and_burst_packet_totals_follow_independent_source_ratios() {
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 7);
         for (index, hit) in hits.iter().enumerate() {
-            assert_eq!(hit["time_us"], 100);
+            assert_eq!(hit["time_us"], BURST_CONTACTS[index]);
             assert_eq!(hit["command_index"], 0);
             assert_eq!(
                 hit["damage_effect_id"],
@@ -455,19 +426,21 @@ fn mint_skill_and_burst_packet_totals_follow_independent_source_ratios() {
 }
 
 #[test]
-fn mint_packet_trains_preserve_pending_ownership_and_atomic_admission() {
-    for (ability, primary, count, last_hit_us) in [
+fn mint_packet_trains_wait_for_native_contacts_and_rejected_casts_emit_none() {
+    for (ability, primary, cost, count, last_hit_us) in [
         (
             "GA_Mint019_Skill",
             "GE_Player_Mint_Skill1_Damage_New",
+            0,
             2,
-            365_346,
+            565_424,
         ),
         (
             "GA_Mint019_UltraSkill",
             "GE_Player_Mint_UtraSkill1_Damage_New",
-            7,
             100,
+            7,
+            3_499_036,
         ),
     ] {
         let mut req = request();
@@ -475,32 +448,13 @@ fn mint_packet_trains_preserve_pending_ownership_and_atomic_admission() {
         ally.slot = 1;
         ally.character_id = "character:1052".into();
         req.actors.push(ally);
-        req.actions = vec![
-            make_action(0, 0, ability, primary, 0, 0),
-            GameActionCommand::SwitchActor {
-                timestamp_us: 50,
-                target_actor_index: 1,
-                cooldown_us: 0,
-            },
-        ];
-        req.relative_duration_us = if ability == "GA_Mint019_UltraSkill" {
-            49
-        } else {
-            99
-        };
+        req.actions = vec![make_action(0, 0, ability, primary, cost, 0)];
+        req.absolute_limit_us = last_hit_us - 1;
         let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(pending["pending_events"], count);
-        assert_eq!(pending["execution_completed"], true);
-        req.relative_duration_us = 100;
-        let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        if ability == "GA_Mint019_Skill" {
-            assert_eq!(delivered["hits_settled"], 1);
-            assert_eq!(delivered["pending_events"], 1);
-        }
-        req.relative_duration_us = last_hit_us;
+        assert_eq!(pending["hits_settled"], count - 1);
+        req.absolute_limit_us = last_hit_us;
         let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(delivered["hits_settled"], count);
-        assert!(delivered["pending_events"].as_u64().unwrap() == 0);
         assert!(
             delivered["hit_receipts"]
                 .as_array()
@@ -516,8 +470,11 @@ fn mint_packet_trains_preserve_pending_ownership_and_atomic_admission() {
             run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
             0
         );
-        if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut req.actions[0] {
-            *energy_cost = 101;
+        req.targets[0].hp_current = req.targets[0].hp_max;
+        if cost > 0 {
+            req.actors[0].initial_energy = cost - 1;
+        } else {
+            req.active_actor_index = 1;
         }
         let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(rejected["execution_completed"], false);
@@ -527,29 +484,18 @@ fn mint_packet_trains_preserve_pending_ownership_and_atomic_admission() {
 }
 
 #[test]
-fn mint_packet_hypothesis_and_alternate_primary_are_guarded() {
+fn mint_alternate_primary_packet_is_guarded() {
     let mut req = request();
+    req.action_timing = GameActionTiming::Source;
     req.actions = vec![make_action(
         0,
         0,
         "GA_Mint019_UltraSkill",
         "GE_Player_Mint_UtraSkill1_Damage_New",
-        0,
+        100,
         0,
     )];
     req.actors[0].talent_levels = None;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::mint::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::mint::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     assert_eq!(
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
         7
@@ -563,7 +509,7 @@ fn mint_packet_hypothesis_and_alternate_primary_are_guarded() {
     assert!(
         run_game_scenario(&req, &ExecutionLimits::default())
             .unwrap_err()
-            .contains("modeled first packet")
+            .contains("Mint clock requires canonical")
     );
 }
 
@@ -629,7 +575,7 @@ fn mint_a6_low_hp_damage_bonus() {
 }
 
 #[test]
-fn mint_off_field_delivery_and_dead_target_boundary() {
+fn mint_normal_admits_switch_after_recovery_and_respects_defeated_targets() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
     req.actors[0].talent_levels = Some([1, 1, 1]);
@@ -648,14 +594,14 @@ fn mint_off_field_delivery_and_dead_target_boundary() {
             0,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 50,
+            timestamp_us: NORMAL_STARTS[1],
             target_actor_index: 1,
             cooldown_us: 0,
         },
     ];
-    req.relative_duration_us = 200;
+    req.relative_duration_us = 1_000_000;
 
-    let off_field = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    let off_field = super::edgar_full::run(&req);
     assert_eq!(off_field["hits_settled"], 2);
     assert_eq!(off_field["hit_receipts"][0]["actor_index"], 0);
     assert_eq!(
@@ -669,7 +615,7 @@ fn mint_off_field_delivery_and_dead_target_boundary() {
     assert_eq!(dead["hits_settled"], 0);
 
     let mut req_pending = request();
-    req_pending.relative_duration_us = 99;
+    req_pending.relative_duration_us = 154_635;
     let pending = run_game_scenario(&req_pending, &ExecutionLimits::default()).unwrap();
     assert_eq!(pending["execution_completed"], true);
     assert_eq!(pending["hits_settled"], 0);
@@ -700,19 +646,15 @@ fn mint_skill_and_burst_all_in_range_dummy_multi_target() {
         report["halt_diagnostic"]
     );
     assert_eq!(report["hits_settled"], 4);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::mint::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[0]["target_index"], 0);
     assert_eq!(hits[1]["target_index"], 1);
     assert_eq!(hits[2]["target_index"], 0);
     assert_eq!(hits[3]["target_index"], 1);
-    assert_eq!(hits[0]["time_us"], 100);
-    assert_eq!(hits[1]["time_us"], 100);
-    assert_eq!(hits[2]["time_us"], 365_346);
-    assert_eq!(hits[3]["time_us"], 365_346);
+    assert_eq!(hits[0]["time_us"], 200_178);
+    assert_eq!(hits[1]["time_us"], 200_178);
+    assert_eq!(hits[2]["time_us"], 565_424);
+    assert_eq!(hits[3]["time_us"], 565_424);
 
     // Burst across 2 targets: 7 hits on target 0 + 7 hits on target 1 = 14 hits.
     req.actions = vec![make_action(
@@ -768,17 +710,7 @@ fn mint_a4_crit_rate_single_vs_multi_target() {
 
 #[test]
 fn mint_a3_attendance_bonus_buff_application_and_damage() {
-    use crate::characters::mint::awakenings::{
-        A3_REACTION_TRIGGER_HYPOTHESIS_ID, apply_a3_attendance_bonus,
-    };
-    assert_eq!(
-        A3_REACTION_TRIGGER_HYPOTHESIS_ID,
-        "mint.a3_reaction_trigger_v1"
-    );
-    assert!(
-        crate::characters::mint::awakenings::A3_REACTION_TRIGGER_HYPOTHESIS
-            .contains("Attendance Bonus")
-    );
+    use crate::characters::mint::awakenings::apply_a3_attendance_bonus;
 
     let mut buffs = ntesim_core::buffs::dispatch::BuffManager::default();
     apply_a3_attendance_bonus(&mut buffs, 0, 0).unwrap();
@@ -810,54 +742,40 @@ fn mint_a5_two_casts_preserve_exact_expiry_and_replay() {
         numerator: 1,
         denominator: 2,
     };
-    req.relative_duration_us = 16_000_001;
-    req.actions.clear();
-    for start in [0, 10_000_000] {
-        req.actions.push(make_action(
-            start,
-            0,
-            "GA_Mint019_Skill",
-            "GE_Player_Mint_Skill1_Damage_New",
-            0,
-            6_000_000,
-        ));
-        // Damage is evaluated at delivery: the first Normal lands 1us before
-        // expiry, the next exactly at expiry. The second cast uses live state.
-        for offset in [5_999_899, 5_999_900] {
+    req.relative_duration_us = 17_000_000;
+    for before_expiry in [1, 0] {
+        req.actions.clear();
+        for start in [0, 10_000_000] {
             req.actions.push(make_action(
-                start + offset,
+                start,
                 0,
-                "GA_Mint019_Melee",
-                "GE_Player_Mint_Melee1_Damage_New",
+                "GA_Mint019_Skill",
+                "GE_Player_Mint_Skill1_Damage_New",
                 0,
-                0,
+                6_000_000,
             ));
+            // Display.1 applies A5 at .199568s. Normal 1's second contact is at .326256s.
+            req.actions
+                .push(normal(start + 6_199_568 - 326_256 - before_expiry));
         }
+        let report = super::edgar_full::run(&req);
+        assert_eq!(report["hits_settled"], 8);
+        assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);
+        for hit in report["hit_receipts"].as_array().unwrap() {
+            let after_expiry =
+                hit["damage_effect_id"] == "GE_Player_Mint_Melee2_Damage_New" && before_expiry == 0;
+            let multiplier = if after_expiry {
+                ExactFraction::new(3, 2).unwrap()
+            } else {
+                ExactFraction::new(7, 4).unwrap()
+            };
+            let non_crit: ExactFraction =
+                serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
+            let crit: ExactFraction = serde_json::from_value(hit["crit_damage"].clone()).unwrap();
+            assert_eq!(crit, non_crit.mul(multiplier).unwrap());
+        }
+        assert_eq!(super::edgar_full::run(&req), report);
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-    assert_eq!(report["hits_settled"], 10);
-    assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);
-    for hit in report["hit_receipts"].as_array().unwrap() {
-        let command = hit["command_index"].as_u64().unwrap();
-        let multiplier = if command == 2 || command == 5 {
-            ExactFraction::new(3, 2).unwrap()
-        } else {
-            ExactFraction::new(7, 4).unwrap()
-        };
-        let non_crit: ExactFraction =
-            serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
-        let crit: ExactFraction = serde_json::from_value(hit["crit_damage"].clone()).unwrap();
-        assert_eq!(crit, non_crit.mul(multiplier).unwrap());
-    }
-    assert_eq!(
-        run_game_scenario(&req, &ExecutionLimits::default()).unwrap(),
-        report
-    );
 }
 
 fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_json::Value> {
@@ -979,16 +897,29 @@ fn mint_plunge_damage_and_charge() {
 }
 
 #[test]
-fn mint_hold_opener_delivers_four_hits() {
+fn mint_hold_opener_delivers_four_hits_before_the_first_spin() {
     let mut req = request();
-    req.actions = vec![make_action(
+    req.relative_duration_us = 1_990_000;
+    req.combat_stamina = Some(CombatStaminaProfile {
+        capacity: Ratio {
+            numerator: 100,
+            denominator: 1,
+        },
+        initial: Ratio {
+            numerator: 100,
+            denominator: 1,
+        },
+        use_efficiency: Ratio::one(),
+        recovery_rate: Ratio::zero(),
+    });
+    req.hold_inputs.insert(
         0,
-        0,
-        "GA_Mint019_Melee",
-        "GE_Player_Mint_Evade1_Damage",
-        0,
-        0,
-    )];
+        GameHoldInput {
+            duration_us: 3_000_000,
+            reserved_stocks: None,
+            moving: false,
+        },
+    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -997,6 +928,7 @@ fn mint_hold_opener_delivers_four_hits() {
     );
     assert_eq!(packets(&report, "GE_Player_Mint_Evade1_Damage").len(), 3);
     assert_eq!(packets(&report, "GE_Player_Mint_Evade4_Damage").len(), 1);
+    assert!(packets(&report, "GE_Player_Mint_Evade5_Damage").is_empty());
 }
 
 #[test]

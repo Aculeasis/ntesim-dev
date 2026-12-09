@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -11,8 +10,6 @@ use ntesim_core::buffs::dispatch::{
     RefreshPolicy,
 };
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsTwinbirdsV2;
-
 pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     for (actor_index, config) in ctx.request.actors.iter().enumerate() {
         for proc in &config.gear_procs {
@@ -23,11 +20,6 @@ pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
             else {
                 continue;
             };
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                HYPOTHESIS_ID,
-            )?;
             ctx.state
                 .buffs
                 .apply_buff(
@@ -66,41 +58,39 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
             ..
         } = proc
+            && ctx.action_metadata.input_role == Some(InputActionRole::Ultimate)
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
-            if ctx.action_metadata.input_role == Some(InputActionRole::Ultimate) {
-                let team_crit = ExactFraction::from_ratio(*team_crit_damage_bonus)?;
-                let self_crit = ExactFraction::from_ratio(*self_crit_damage_bonus)?;
-                let self_decl = TimedBuffDeclaration::reset(
-                    "twinbirds.self_crit_damage",
-                    "weapon:fork_twinbirds",
-                    BuffRecipient::SelfActor,
-                    *duration_us,
-                    BuffStackingScope::PerSource,
-                    std::collections::BTreeMap::from([("crit_damage_bonus".into(), self_crit)]),
-                );
-                let grant = crate::modifiers::BuffGrantBuilder::new(
-                    ctx.actor_index,
-                    "twinbirds.team_crit_damage",
-                    "weapon:fork_twinbirds",
-                )
-                .recipient(BuffRecipient::TeamAll)
-                .stacking_scope(BuffStackingScope::Shared)
-                .duration_us(*duration_us)
-                .stat("crit_damage_bonus", team_crit)
-                .add_declaration(self_decl)
-                .receipt(
-                    "twinbirds_crit_damage",
-                    GameEventPayload {
-                        crit_damage_bonus: Some(team_crit),
-                        exact_amount: Some(self_crit),
-                        duration_us: Some(*duration_us),
-                        ..Default::default()
-                    },
-                )
-                .into_event();
-                crate::gear::schedule_cast_buff(ctx, grant)?;
-            }
+            let team_crit = ExactFraction::from_ratio(*team_crit_damage_bonus)?;
+            let self_crit = ExactFraction::from_ratio(*self_crit_damage_bonus)?;
+            let self_decl = TimedBuffDeclaration::reset(
+                "twinbirds.self_crit_damage",
+                "weapon:fork_twinbirds",
+                BuffRecipient::SelfActor,
+                *duration_us,
+                BuffStackingScope::PerSource,
+                std::collections::BTreeMap::from([("crit_damage_bonus".into(), self_crit)]),
+            );
+            let grant = crate::modifiers::BuffGrantBuilder::new(
+                ctx.actor_index,
+                "twinbirds.team_crit_damage",
+                "weapon:fork_twinbirds",
+            )
+            .recipient(BuffRecipient::TeamAll)
+            .stacking_scope(BuffStackingScope::Shared)
+            .duration_us(*duration_us)
+            .stat("crit_damage_bonus", team_crit)
+            .add_declaration(self_decl)
+            .receipt(
+                "twinbirds_crit_damage",
+                GameEventPayload {
+                    crit_damage_bonus: Some(team_crit),
+                    exact_amount: Some(self_crit),
+                    duration_us: Some(*duration_us),
+                    ..Default::default()
+                },
+            )
+            .into_event();
+            crate::gear::schedule_cast_buff(ctx, grant)?;
         }
     }
     Ok(())

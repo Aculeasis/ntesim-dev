@@ -6,7 +6,7 @@ Detailed interface and model reference for this [capability](spec.md). Requireme
 
 ## Inputs and arithmetic
 
-Cases provide attacker level, base/percentage/flat ATK, CR/CD, damage bonus, hit ratio/flat term, target DEF/RES, separate DEF-shred/ignore, the negative-resistance model, expected noncritical/optional critical damage, tolerance and optional discrepancy note. Each also requires a nonempty reference, applicability limits and tolerance rationale. IDs must be nonempty and unique within a battery. Actual field names and serialization are owned by the Rust types, not a copied pseudocode schema.
+Cases provide attacker level, base/percentage/flat ATK, CR/CD, damage bonus, hit ratio/flat term, target DEF/RES, separate DEF-shred/ignore, expected noncritical/optional critical damage, tolerance and optional discrepancy note. Each also requires a nonempty reference, applicability limits and tolerance rationale. IDs must be nonempty and unique within a battery. The Rust types define the field names and serialization.
 
 The evaluator uses the shared direct-damage formula with an ordinary physical packet, noncritical and optional guaranteed-critical branches. It compares `raw_damage`, before packet quantization, even though the evaluation request also specifies floor rounding. It does not execute native actions, healing, shields, reactions or rotations. [Combat formulas](../../../docs/mechanics/shared/damage-and-stat-zones.md) own zones and unresolved game interpretations.
 
@@ -31,6 +31,6 @@ JSON parsing enables `float_roundtrip` so saved floating point reference and res
 
 ## Evidence limits
 
-The report includes descriptive discrepancy records for negative RES, Nightmare expiry and Scorch triggers. These strings do not execute the mechanics and must not be read as native adapter certification. The negative branch remains unresolved between `standard_rational` and `linear_scaled`. Nightmare and Scorch now have executable selected lifecycle/activation models and independent Rust owner checks; their bounded rules do not establish native game behavior. See the [Lacrimosa specification](../characters/lacrimosa/spec.md), [selected Scorch model](../../../docs/mechanics/shared/cycles-and-break.md#selected-adler-scorch-dependency), [Drive Calculator findings](../../../docs/DRIVE_CALCULATOR_RESEARCH.md) and [formula contract](../../../docs/mechanics/shared/damage-and-stat-zones.md).
+The formula checks use the same rational negative-resistance rule as combat. The [formula contract](../../../docs/mechanics/shared/damage-and-stat-zones.md#resistance) records the still-unresolved difference with the Drive Calculator. Nightmare expiry and Scorch triggers have independent Rust checks for their implemented owner rules. See the [Lacrimosa specification](../characters/lacrimosa/spec.md) and [Scorch mechanics](../../../docs/mechanics/shared/cycles-and-break.md#selected-adler-scorch-dependency).
 
 Use compatible spreadsheets and independent causal/numerical checks for each supported DPS model under [working rules](../../../docs/DEVELOPMENT.md). Passing this arithmetic harness does not complete plan E or validate a team's DPS.

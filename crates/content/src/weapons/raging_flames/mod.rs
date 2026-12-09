@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -11,8 +10,6 @@ use ntesim_core::buffs::dispatch::{
     BuffDuration, BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
 use ntesim_core::formula::Ratio;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsRagingFlamesV1;
 
 const WINDOW_ID: &str = "raging_flames.redirect_ultimate_window";
 const STACK_ID: &str = "raging_flames.redirect_skill_stacks";
@@ -43,7 +40,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ..
         } = proc
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             match ctx.action_metadata.input_role {
                 Some(InputActionRole::Ultimate) => crate::gear::schedule_cast_buff(
                     ctx,
@@ -57,7 +53,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     if active_window_expiry(ctx.buffs, ctx.actor_index, ctx.world_time_us)
                         .is_some() =>
                 {
-                    ctx.record_hypothesis(crate::gear::SKILL_CAST_BUFF_HYPOTHESIS_ID)?;
                     crate::runtime_api::increment_sequence(ctx.sequence)?;
                     ctx.queue
                         .push(crate::simulation::events::ScheduledGameEvent {

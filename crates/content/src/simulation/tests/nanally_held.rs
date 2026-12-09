@@ -31,9 +31,6 @@ fn request(duration_us: u64) -> GameScenarioRequest {
     req.relative_duration_us = 9_000_000;
     req.actions = vec![normal(0)];
     req.hold_inputs.insert(0, hold(duration_us));
-    let model = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn run(req: &GameScenarioRequest) -> GameScenarioReport {

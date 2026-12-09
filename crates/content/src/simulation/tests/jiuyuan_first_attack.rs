@@ -69,126 +69,58 @@ fn jiuyuan_first_attack_uses_normal_talent_without_applying_pact_or_awakening_bo
     }
 }
 
-#[test]
-fn jiuyuan_earlier_and_other_melee_packets_do_not_create_or_refresh_pact() {
-    let excluded = [
-        "GE_Player_Kuhara_Melee1_Damage",
-        "GE_Player_Kuhara_Melee2_Damage",
-        "GE_Player_Kuhara_Melee2_1_Damage",
-        "GE_Player_Kuhara_Melee3_Damage",
-        "GE_Player_Kuhara_Melee3_1_Damage",
-        "GE_Player_Kuhara_Melee3_2_Damage",
-        "GE_Player_Kuhara_Melee4_Damage",
-        "GE_Player_Kuhara_Melee4_1_Damage",
-        "GE_Player_Kuhara_Melee4_2_Damage",
-        "GE_Player_Kuhara_Melee4_3_Damage",
-        "GE_Player_Kuhara_Branch_Damage",
-        "GE_Player_Kuhara_BranchPower_Damage",
-        "GE_Player_Kuhara_AimAttack_Damage",
-        "GE_Player_Kuhara_AirAttack_Damage",
-        "GE_Player_Kuhara_SeedReaction_Damage",
-        "GE_Player_Kuhara_BudBoom_Damage",
-        "GE_Player_Kuhara_TargetActivateSkill_Damage",
-    ];
-    for packet in excluded {
-        let mut req = request();
-        req.actors[0].talent_levels = None;
-        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-        let modeled_attachment = matches!(
-            packet,
-            "GE_Player_Kuhara_SeedReaction_Damage" | "GE_Player_Kuhara_BudBoom_Damage"
-        );
-        if modeled_attachment {
-            let model = crate::characters::jiuyuan::pact::HYPOTHESIS_ID;
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
-        }
-        if packet == "GE_Player_Kuhara_BranchPower_Damage" {
-            req.actors[0].initial_resources.bullets = Some(Ratio::one());
-        }
-        req.relative_duration_us = 100;
-        req.actions = vec![attack(0, packet)];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert!(
-            crate::simulation::tests::support::final_buffs(&report).is_empty(),
-            "{packet}"
-        );
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!("500/1"),
-            "{packet}"
-        );
-
-        // A later packet must preserve the expiry of the fifth-hit Pact.
-        req.actions
-            .insert(0, attack(0, "GE_Player_Kuhara_Melee5_Damage"));
-        req.actions[1] = attack(10_000_000, packet);
-        req.relative_duration_us = if modeled_attachment {
-            30_200_100
-        } else {
-            25_000_100
-        };
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(report["execution_completed"], true, "{packet}");
-        assert_eq!(
-            report["hits_settled"],
-            if modeled_attachment { 33 } else { 2 }
-        );
-        assert!(
-            crate::simulation::tests::support::final_buffs(&report).is_empty(),
-            "{packet} refreshed Pact"
-        );
-    }
+fn ordinary_chain(req: &mut GameScenarioRequest) {
+    req.action_timing = crate::simulation::GameActionTiming::Source;
+    req.actions = [0, 299_995, 833_330, 1_699_999, 2_666_617]
+        .map(|time| attack(time, "GE_Player_Kuhara_Melee1_Damage"))
+        .into();
 }
 
 #[test]
-fn jiuyuan_fifth_packet_pact_requires_connected_living_target_and_off_field_first_attack_keeps_owner()
- {
+fn jiuyuan_earlier_normal_packets_do_not_create_or_refresh_pact() {
     let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    req.actions = vec![attack(0, "GE_Player_Kuhara_Melee5_Damage")];
-    req.relative_duration_us = 100;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    // Existing Pact bonuses:1050 ATK * .5 DEF *1.08 damage. The shared
-    // negative-RES model at-.1 is1 + .1/1.1 =12/11 (not linear1.1).
-    assert_eq!(
-        report["hit_receipts"][0]["non_crit_damage"],
-        json!("6804/11")
-    );
-    assert_eq!(
-        crate::simulation::tests::support::final_buffs(&report).len(),
-        1
-    );
-    if let GameActionCommand::InvokeAbility { atk_rate, .. } = &mut req.actions[0] {
-        *atk_rate = Ratio::zero();
-    }
-    let zero = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert!(crate::simulation::tests::support::final_buffs(&zero).is_empty());
-    req.targets[0].hp_current = 0;
-    let dead = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(dead["hits_settled"], 0);
-    assert!(crate::simulation::tests::support::final_buffs(&dead).is_empty());
+    ordinary_chain(&mut req);
+    let mut before_final = req.clone();
+    before_final.actions.pop();
+    let report = super::edgar_full::run(&before_final);
+    assert_eq!(report["hits_settled"], 10);
+    assert!(super::support::final_buffs(&report).is_empty());
 
-    req = request();
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    req.actors.push(ally);
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 50,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    let off_field = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(off_field["hit_receipts"][0]["actor_index"], 0);
-    assert_eq!(
-        off_field["hit_receipts"][0]["non_crit_damage"],
-        json!("109/1")
-    );
-    req.relative_duration_us = 99;
-    let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(pending["execution_completed"], true);
-    assert_eq!(pending["hits_settled"], 0);
-    assert_eq!(pending["pending_events"], 1);
+    req.actions
+        .push(attack(10_000_000, "GE_Player_Kuhara_Melee1_Damage"));
+    req.relative_duration_us = 34_000_000;
+    let report = super::edgar_full::run(&req);
+    let packets = report["hit_receipts"].as_array().unwrap();
+    let settlements: Vec<_> = packets
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Kuhara_BudEnd_Damage")
+        .collect();
+    assert_eq!(settlements.len(), 1);
+    assert_eq!(settlements[0]["time_us"], 32_999_979);
+    assert!(super::support::final_buffs(&report).is_empty());
+}
+
+#[test]
+fn jiuyuan_fifth_normal_applies_pact_to_living_targets_even_when_damage_is_immune() {
+    let mut req = request();
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
+    ordinary_chain(&mut req);
+    req.relative_duration_us = 4_000_000;
+    let report = super::edgar_full::run(&req);
+    let fifth = &report["hit_receipts"][10];
+    assert_eq!(fifth["damage_effect_id"], "GE_Player_Kuhara_Melee5_Damage");
+    // Effective talent 2 (.821), 1050 ATK, half DEF factor, +8% A5 and
+    // negative RES from A6 (×12/11).
+    assert_eq!(fifth["non_crit_damage"], "1396521/2750");
+    assert_eq!(super::support::final_buffs(&report).len(), 1);
+    req.targets[0].resistance = Ratio::one();
+    req.actors[0].awakening = Default::default();
+    let immune = super::edgar_full::run(&req);
+    assert_eq!(immune["hit_receipts"][10]["applied_hp_loss"], 0);
+    assert_eq!(super::support::final_buffs(&immune).len(), 1);
+
+    req.targets[0].hp_current = 0;
+    let dead = super::edgar_full::run(&req);
+    assert_eq!(dead["hits_settled"], 0);
+    assert!(super::support::final_buffs(&dead).is_empty());
 }

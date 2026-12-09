@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn actor(req: &mut GameScenarioRequest, slot: usize, character_id: &str, cycle: u64, ci: u64) {
@@ -34,6 +33,7 @@ pub(super) fn request(pairs: &[(usize, &str, u64, u64)]) -> GameScenarioRequest 
     req.stochastic_crit = None;
     req.actions.clear();
     req.action_metadata.clear();
+    req.targets[0].original_atk = Some(1000);
     for (slot, character_id, cycle, ci) in pairs {
         actor(&mut req, *slot, character_id, *cycle, *ci);
     }
@@ -200,10 +200,6 @@ fn blossom_pistils_explode_with_captured_owner_intensity() {
         assert_eq!(hit["non_crit_damage"], json!("7200/1"));
         assert_eq!(hit["critical"], false);
     }
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "combat.esper_cycle_reactions_v1"
-    ));
 }
 
 #[test]
@@ -320,8 +316,13 @@ fn blossom_uses_owner_resistance_without_triggering_hexed_followups() {
 #[test]
 fn qualified_switches_spend_outgoing_cycle_once() {
     let mut req = request(&[(0, "character:1046", 100, 0), (1, "character:1019", 100, 0)]);
-    req.actions = vec![switch(0, 1), switch(1_000_000, 0), switch(2_000_000, 1)];
+    req.actions = vec![switch(0, 1), switch(1_800_000, 0), switch(4_000_000, 1)];
     let report = run(&req);
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["rejected_action"]
+    );
     // Two qualified switches spend both pools; the third finds an empty
     // outgoing pool and stays ordinary.
     assert_eq!(trace_count(&report, "reaction_blossom_created"), 2);
@@ -371,7 +372,6 @@ fn scorch_ticks_sample_fixed_fifty_crit_and_keep_phase_on_refresh() {
     );
     req.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Test reaction crit policy".into(),
         eligible_effects: BTreeMap::from([
             ("character:1003".into(), BTreeSet::from(["*".into()])),
             ("character:1004".into(), BTreeSet::from(["*".into()])),
@@ -459,7 +459,6 @@ fn scorch_reapplication_after_expiry_anchors_a_fresh_phase() {
     let mut req = request(&[(0, "character:1003", 100, 0), (1, "character:1004", 100, 0)]);
     req.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Test reaction crit policy".into(),
         eligible_effects: BTreeMap::from([
             ("character:1003".into(), BTreeSet::from(["*".into()])),
             ("character:1004".into(), BTreeSet::from(["*".into()])),
@@ -527,9 +526,9 @@ fn nova_status_tag_feeds_devils_blood_conditional_bonus() {
         req.actors[2].gear_procs = vec![proc];
         // NATURE+PSYCHE is nonadjacent, so the second switch is ordinary and
         // leaves the Devil's Blood wearer active before the Nova tag expires.
-        req.actions = vec![switch(0, 1), switch(500_000, 2)];
+        req.actions = vec![switch(0, 1), switch(2_000_000, 2)];
         req.actions.push(GameActionCommand::InvokeAbility {
-            timestamp_us: 1_000_000,
+            timestamp_us: 2_500_000,
             actor_index: 2,
             ability_id: "caller-test".into(),
             array_index: 0,
@@ -544,14 +543,9 @@ fn nova_status_tag_feeds_devils_blood_conditional_bonus() {
             cooldown_us: 0,
             hit_delay_us: 0,
         });
-        req.model_assumptions.insert(
-            "test.synthetic_action".into(),
-            "Test-only explicit metadata for a synthetic action.".into(),
-        );
         req.action_metadata.insert(
             2,
             crate::simulation::ResearchActionMetadata {
-                hypothesis_id: "test.synthetic_action".into(),
                 ability_id: "caller-test".into(),
                 damage_effect_id: "caller-effect".into(),
                 action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
@@ -594,10 +588,6 @@ fn dead_outgoing_actor_cannot_admit_a_new_reaction() {
     assert_eq!(trace_count(&report, "switch_actor"), 1);
     assert_eq!(trace_count(&report, "reaction_blossom_created"), 0);
     assert!(report["hit_receipts"].as_array().unwrap().is_empty());
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "combat.esper_cycle_reactions_v1"
-    ));
 }
 
 #[test]
@@ -623,7 +613,6 @@ fn scorch_rng_is_seeded_persistent_and_independent_of_ordinary_crit_policy() {
     assert!(report.get("rng").is_none());
     req.stochastic_crit = Some(ResearchCritPolicy {
         roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Only the incoming actor has ordinary crit eligibility".into(),
         eligible_effects: BTreeMap::from([("character:1004".into(), BTreeSet::from(["*".into()]))]),
         actor_sequences: BTreeMap::from([("character:1004".into(), 999)]),
     });
@@ -809,14 +798,9 @@ fn hexed_followup_damage_matches_independent_ci_oracle() {
                 hit_delay_us: 0,
             },
         ];
-        req.model_assumptions.insert(
-            "test.hexed_action".into(),
-            "Explicit metadata for Hexed test action.".into(),
-        );
         req.action_metadata.insert(
             1,
             crate::simulation::ResearchActionMetadata {
-                hypothesis_id: "test.hexed_action".into(),
                 ability_id: "test-incantation-hit".into(),
                 damage_effect_id: "test-incantation-effect".into(),
                 action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
@@ -879,14 +863,9 @@ fn hexed_followup_ignores_unrelated_elements_and_does_not_recurse() {
             hit_delay_us: 0,
         },
     ];
-    req.model_assumptions.insert(
-        "test.chaos_action".into(),
-        "Explicit metadata for test Chaos action.".into(),
-    );
     req.action_metadata.insert(
         1,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: "test.chaos_action".into(),
             ability_id: "test-chaos-hit".into(),
             damage_effect_id: "test-chaos-effect".into(),
             action_gameplay_tags: Some(vec!["Ability.Skill".into()]),

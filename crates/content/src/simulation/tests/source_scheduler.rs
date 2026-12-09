@@ -13,10 +13,6 @@ fn source_clock_relative_horizon_observes_twenty_seconds_of_actual_pause_without
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    let incoming = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    request
-        .model_assumptions
-        .insert(incoming.into(), incoming.description().into());
     request
         .incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
@@ -28,7 +24,7 @@ fn source_clock_relative_horizon_observes_twenty_seconds_of_actual_pause_without
     request.action_admission_order =
         crate::simulation::GameActionAdmissionOrder::AfterSettledEvents;
     let limits = ExecutionLimits::default();
-    let (mut execution, lifecycle) = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
     execution.state.actors[0].locked_until_us = 20_000_000;
     crate::simulation::pause::committed(
         &mut execution.state,
@@ -45,7 +41,7 @@ fn source_clock_relative_horizon_observes_twenty_seconds_of_actual_pause_without
     execution
         .process_events(&request, &limits, &[], &[], &[])
         .unwrap();
-    let report = execution.into_report(&request, 42, lifecycle).unwrap();
+    let report = execution.into_report(&request, 42).unwrap();
     assert!(report.success && report.execution_completed);
     assert_eq!(report.relative_elapsed_us, 120_000_000);
     assert_eq!(report.absolute_elapsed_us, 140_000_000);
@@ -276,7 +272,7 @@ fn source_clock_world_buff_cooldown_and_proc_icd_retain_independent_remainders()
     use ntesim_core::kernel::timing::{ModePauseKind, PauseOwner};
     let mut request = crate::simulation::tests::research_request();
     request.actions.clear();
-    let (mut execution, _) = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
     let declaration = || {
         crate::simulation::state::TimedBuffDeclaration::reset(
             "test.world",
@@ -421,7 +417,7 @@ fn source_clock_object_expires_during_active_stop_without_a_healing_backlog() {
     let mut request = crate::simulation::tests::research_request();
     request.actions.clear();
     request.actors[0].character_id = "character:1021".into();
-    let (mut execution, _) = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
     execution.state.actors[0]
         .character
         .edgar_mut()
@@ -514,7 +510,7 @@ fn source_clock_hotori_defeat_clips_setup_and_retires_stale_entry_and_deadline()
         Default::default()).unwrap().request;
     let packets =
         crate::simulation::validation::validate_and_resolve(&request, &Default::default()).unwrap();
-    let (mut execution, _) = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
     execution
         .advance_to(&request, &Default::default(), &packets, 1_000_000)
         .unwrap();
@@ -579,7 +575,7 @@ fn source_clock_ordinary_defeat_clips_notify_and_completion_cinematics() {
         let packets =
             crate::simulation::validation::validate_and_resolve(&request, &Default::default())
                 .unwrap();
-        let (mut execution, _) = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
+        let mut execution = PreparedExecution::new(&request, 42, &[], &[]).unwrap();
         execution
             .advance_to(&request, &Default::default(), &packets, 1_000_000)
             .unwrap();

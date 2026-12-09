@@ -1,6 +1,5 @@
 //! Preserved partial cast behavior; no additional game applicability is inferred.
 use super::parameters::{HealKind, heal_ratio};
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
 use crate::simulation::{
@@ -9,14 +8,7 @@ use crate::simulation::{
 };
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const SKILL_TRAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiSkillNinePacketTrainV1;
-pub(crate) const SKILL_HEAL_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiLiveAtkHealingV1;
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiNormalChainV1;
-pub(crate) const BURST_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiBurstPrimaryPacketV1;
 pub(crate) const BURST_COOLDOWN_US: u64 = 16_000_000;
-pub(crate) const BURST_HEAL_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiLiveAtkHealingV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiAoeAllInRangeDummyV1;
 
 pub(super) fn heal_coordinate(ctx: &CastContext<'_>, action_name: &str) -> Result<u32, String> {
     let array_index = ctx.native_array_index.ok_or_else(|| {
@@ -74,7 +66,6 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Iroi normal chain requires the modeled first packet as its admitted input".into(),
         );
     }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.iroi_mut()?;
     state.normal_stage = crate::characters::normal::after_gap(
         state.normal_stage,
@@ -108,8 +99,6 @@ fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Iroi Skill requires the modeled Gun packet as its admitted input".into());
     }
-    ctx.record_hypothesis(SKILL_TRAIN_HYPOTHESIS_ID)?;
-    ctx.record_hypothesis(SKILL_HEAL_HYPOTHESIS_ID)?;
     let coordinate = heal_coordinate(ctx, "Skill")?;
     let atk_ratio = heal_ratio(HealKind::Skill, coordinate)?;
     schedule_team_heal(ctx, atk_ratio, ctx.time_us, false)?;
@@ -147,28 +136,8 @@ fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.target_index,
         hit_time_us,
     )?;
-    if ctx.config.awakening.has_effect(2) {
-        ctx.schedule_native_child_packet(
-            "GE_Damage_sheep_gun_awaken2",
-            ctx.target_index,
-            hit_time_us,
-        )?;
-    }
     let queue = &mut *ctx.queue;
     let seq = &mut *ctx.sequence;
-
-    // per 1075AwakenEffect.json / GE_Damage_sheep_gun_awaken2
-    if ctx.config.awakening.has_effect(2) {
-        crate::runtime_api::increment_sequence(seq)?;
-        queue.push(ScheduledGameEvent {
-            time_us: ctx.time_us,
-            priority: CausalPriority::ProcCallback,
-            seq: *seq,
-            data: GameEventData::Content(ContentEvent::IroiA2Assist {
-                actor_index: ctx.actor_index,
-            }),
-        });
-    }
 
     let base_atk = ctx.config.static_stats.base_atk as u128;
     let uncapped_grant = ExactFraction::new(base_atk, 5)?;
@@ -211,7 +180,6 @@ fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
 /// Reached native Skill.1 application: live healing and one Moon grant,
 /// independent of integer damage, recipient count and overheal.
 pub(super) fn native_skill_heal(ctx: &mut CastContext<'_>) -> Result<ExactFraction, String> {
-    ctx.record_hypothesis(SKILL_HEAL_HYPOTHESIS_ID)?;
     let coordinate = heal_coordinate(ctx, "Skill")?;
     schedule_team_heal(
         ctx,
@@ -251,7 +219,6 @@ pub(super) fn burst_entry(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(super) fn native_burst_heal(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(BURST_HEAL_HYPOTHESIS_ID)?;
     let coordinate = heal_coordinate(ctx, "Burst")?;
     schedule_team_heal(
         ctx,
@@ -270,19 +237,16 @@ fn handle_ultra_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Iroi Burst requires its modeled direct UltraSkill packet as input".into());
     }
-    ctx.record_hypothesis(BURST_HYPOTHESIS_ID)?;
-    ctx.record_hypothesis(BURST_HEAL_HYPOTHESIS_ID)?;
     let coordinate = heal_coordinate(ctx, "Burst")?;
     let atk_ratio = heal_ratio(HealKind::Burst, coordinate)?;
     schedule_team_heal(ctx, atk_ratio, ctx.hit_time_us, true)?;
 
-    if super::dream::accepted(ctx.request) {
+    {
         let is_ivory = super::dream::start_dream(ctx, coordinate)?;
 
         if !is_ivory {
             ctx.cancel_primary_delivery()?;
         } else if ctx.request.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
             let max_targets = ctx.request.targets.len().min(20);
             for target_index in (0..ctx.targets.len())
                 .filter(|&index| index != ctx.target_index)
@@ -295,18 +259,6 @@ fn handle_ultra_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     ctx.hit_time_us,
                 )?;
             }
-        }
-    } else if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Oneiroi_UltraSkill_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
         }
     }
 
@@ -423,7 +375,7 @@ pub(crate) fn on_hp_loss_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if is_ai_moon_effect(&packet.damage_effect_id)
         || (packet.damage_effect_id == super::clock::QTE_PACKET
             && super::clock::active_support(ctx.actor, ctx.command_index)?)
-        || (super::clock::accepted(ctx.request)
+        || (ctx.request.uses_source_timing()
             && super::clock::normal_effect(&packet.damage_effect_id))
         || ctx.target_index != ctx.request.aim_target(ctx.command_index)
         || ctx.actor.character.iroi_mut()?.dream_active

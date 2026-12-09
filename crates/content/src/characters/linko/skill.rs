@@ -1,6 +1,5 @@
 use super::awakenings::State;
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::DamageElement;
@@ -9,11 +8,6 @@ use crate::simulation::{ExactFraction, GameActionCommand, GameScenarioRequest};
 use ntesim_core::buffs::dispatch::BuffRecipient;
 use ntesim_core::execution::CausalPriority;
 use std::collections::BTreeMap;
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::LinkoNormalChainV1;
-pub(crate) const SKILL_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::LinkoSkillFourHitsV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::LinkoAoeAllInRangeDummyV1;
-pub(crate) const PET_HYPOTHESIS_ID: HypothesisId = HypothesisId::LinkoXiaozhenPetV1;
 
 pub(crate) const SKILL: &str = "GA_Radio072_Skill";
 pub(crate) const BURST: &str = "GA_Radio072_UltraSkill";
@@ -116,7 +110,6 @@ pub(crate) fn on_defeat(actor: &mut crate::simulation::state::ActorRuntime) {
 }
 
 fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     if ctx
         .packet_metadata
         .is_none_or(|packet| packet.damage_effect_id != "GE_Player_Radio072_Melee1_Damage")
@@ -236,7 +229,6 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Linko Skill requires its first barrage packet.".into());
     }
-    ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
     let selected = ctx
         .request
         .linko_sync_inputs
@@ -271,9 +263,6 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
     super::timing::bind(ctx, super::timing::Kind::Burst(selection_end))?;
     ctx.set_primary_timing(BURST_START_US, selection_end + BURST_RECOVERY_US)?;
     ctx.cancel_primary_delivery()?;
-    if ctx.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-    }
     let duration = super::buff_duration(&ctx.config.awakening, BURST).unwrap();
     let array_index = ctx.native_array_index.ok_or("Linko Burst talent missing")?;
     let owner = ctx.actor.character.linko_mut()?;

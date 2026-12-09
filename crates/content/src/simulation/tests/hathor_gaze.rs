@@ -1,15 +1,10 @@
 use super::*;
-use crate::HypothesisId;
 use serde_json::{Value, json};
 
 fn request(targets: usize, horizon: u64) -> GameScenarioRequest {
     let mut req = super::hathor_clock::request(targets);
     req.relative_duration_us = horizon;
     req.actions.clear();
-    for model in [HypothesisId::HathorTapPowerV1, HypothesisId::HathorGazeV1] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req
 }
 fn attack(time: u64, target: usize, actor: usize) -> GameDummyCombatEvent {
@@ -135,12 +130,6 @@ fn hathor_gaze_tracks_each_dummy_and_accepts_attack_on_a_living_off_field_teamma
 fn hathor_gaze_source_death_clears_marks_without_a2_award_and_dead_recipient_cannot_consume() {
     let mut req = request(1, 15_000_000);
     req.actors[0].awakening = serde_json::from_value(json!([2])).unwrap();
-    req.model_assumptions.insert(
-        HypothesisId::CombatIncomingDamageFixtureV1.into(),
-        HypothesisId::CombatIncomingDamageFixtureV1
-            .description()
-            .into(),
-    );
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 6_000_000,
         actor_index: 0,
@@ -215,21 +204,12 @@ fn hathor_gaze_dummy_declarations_reject_invalid_and_unsupported_inputs() {
             .unwrap_err()
             .contains("event work limit")
     );
-    let mut bad = req.clone();
-    bad.model_assumptions
-        .remove(HypothesisId::HathorTapPowerV1.as_str());
-    assert!(
-        validate_game_request(&bad, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("tap_power_v1")
-    );
     let mut bad = req;
-    bad.model_assumptions
-        .remove(HypothesisId::HathorGazeV1.as_str());
+    bad.actors[0].character_id = "character:1019".into();
     bad.dummy_combat_events = vec![attack(1, 0, 0)];
     assert!(
         validate_game_request(&bad, &ExecutionLimits::default())
             .unwrap_err()
-            .contains("content observer")
+            .contains("require Hathor in the party")
     );
 }

@@ -13,9 +13,7 @@ fn lunarphase_native_shinku_cycles_separate_base_atk_cosmos_and_defense_zones() 
         let source = include_str!("../../../../../examples/blushing-mirage-cosmos-cycles.nte")
             .replace("duration=100", "duration=120")
             .replace("refine=1", &format!("refine={tier}"));
-        let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
-            .unwrap()
-            .request;
+        let mut req = super::support::live_source_request(&source);
         let stats = &mut req.actors[0].static_stats;
         stats.base_atk = 1000;
         stats.atk = Ratio {

@@ -1,3 +1,5 @@
+use super::chiz_clock::{chain, normal};
+use super::chiz_pressed::press;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::json;
@@ -66,18 +68,9 @@ fn chiz_typed_multipliers_preserve_exact_fractional_capacity_and_acquisition() {
     );
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4]).unwrap();
     // Native acquisition21 *1.20 =25.2 stays exact through two five-input chains.
-    req.actions = (0..10)
-        .map(|index| {
-            make_action(
-                index * 200_000,
-                0,
-                "GA_Chiichan073_Melee",
-                "GE_Player_Chiichan073_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
+    req.actions.clear();
+    let next = chain(&mut req, 0);
+    chain(&mut req, next);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let grain = &report["final_actor_states"][0]["fractional_resources"]["chiz.grain"];
     assert_eq!(grain["current"], json!("252/1"));
@@ -90,18 +83,13 @@ fn chiz_fractional_grain_preserves_the_last_partial_deposit_and_exact_overflow()
     let mut req = request();
     req.actors[0].character_level = 3;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([1, 4]).unwrap();
-    req.actions = (0..23)
-        .map(|index| {
-            make_action(
-                index * 200_000,
-                0,
-                "GA_Chiichan073_Melee",
-                "GE_Player_Chiichan073_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
+    req.relative_duration_us = 25_000_000;
+    req.actions.clear();
+    let mut time = 0;
+    for _ in 0..5 {
+        time = chain(&mut req, time);
+    }
+    req.actions.truncate(23);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -157,18 +145,8 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening =
             ntesim_data::AwakeningSelection::selected(awakening.iter().copied()).unwrap();
-        req.actions = (0..5)
-            .map(|index| {
-                make_action(
-                    index * 200_000,
-                    0,
-                    "GA_Chiichan073_Melee",
-                    "GE_Player_Chiichan073_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
-            .collect();
+        req.actions.clear();
+        let next = chain(&mut req, 0);
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -215,14 +193,7 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
             "GE_Player_Chiichan073_Melee5_Damage"
         );
 
-        req.actions.push(make_action(
-            1_000_000,
-            0,
-            "GA_Chiichan073_Melee",
-            "GE_Player_Chiichan073_Melee1_Damage",
-            0,
-            0,
-        ));
+        req.actions.push(normal(next));
         let loop_report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(loop_report["execution_completed"], true);
         assert_eq!(loop_report["hits_settled"], 13);
@@ -243,145 +214,53 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
 
 #[test]
 fn chiz_normal_chain_resets_on_ability_gap_and_field_exit() {
-    let mut req = request();
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chiichan073_Melee",
-            "GE_Player_Chiichan073_Melee1_Damage",
-            0,
-            0,
+    let switch = super::reactions::switch;
+    let first = "GE_Player_Chiichan073_Melee1_Damage";
+    let second = "GE_Player_Chiichan073_Melee2_Damage";
+    let cases = [
+        (
+            vec![normal(0), press(600_000), normal(1_900_000)],
+            vec![first, first],
         ),
-        make_action(
-            200_000,
-            0,
-            "GA_Chiichan073_Skill",
-            "GE_Player_Chiichan073_Skill1_1Damage",
-            0,
-            0,
+        (vec![normal(0), normal(2_590_610)], vec![first, first]),
+        (
+            vec![normal(0), switch(590_609, 0), normal(590_609)],
+            vec![first, second, second, second],
         ),
-        make_action(
-            400_000,
-            0,
-            "GA_Chiichan073_Melee",
-            "GE_Player_Chiichan073_Melee1_Damage",
-            0,
-            0,
+        (
+            vec![
+                normal(0),
+                switch(590_609, 1),
+                switch(700_000, 0),
+                normal(700_000),
+            ],
+            vec![first, first],
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 3);
-    assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
-        "GE_Player_Chiichan073_Melee1_Damage"
-    );
-    assert_eq!(
-        report["hit_receipts"][1]["damage_effect_id"],
-        "GE_Player_Chiichan073_Skill1_1Damage"
-    );
-    assert_eq!(
-        report["hit_receipts"][2]["damage_effect_id"],
-        "GE_Player_Chiichan073_Melee1_Damage"
-    );
-
-    let mut gap_req = request();
-    gap_req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chiichan073_Melee",
-            "GE_Player_Chiichan073_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_100_000,
-            0,
-            "GA_Chiichan073_Melee",
-            "GE_Player_Chiichan073_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let gap_report = run_game_scenario(&gap_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(gap_report["hits_settled"], 2);
-    assert_eq!(
-        gap_report["hit_receipts"][0]["damage_effect_id"],
-        "GE_Player_Chiichan073_Melee1_Damage"
-    );
-    assert_eq!(
-        gap_report["hit_receipts"][1]["damage_effect_id"],
-        "GE_Player_Chiichan073_Melee1_Damage"
-    );
-
-    let mut switch_req = request();
-    switch_req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chiichan073_Melee",
-            "GE_Player_Chiichan073_Melee1_Damage",
-            0,
-            0,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 100_000,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            200_000,
-            0,
-            "GA_Chiichan073_Melee",
-            "GE_Player_Chiichan073_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let switch_report = run_game_scenario(&switch_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(switch_report["hits_settled"], 4);
-    assert_eq!(
-        switch_report["hit_receipts"][1]["damage_effect_id"],
-        "GE_Player_Chiichan073_Melee2_Damage"
-    );
+    for (actions, expected) in cases {
+        let mut req = request();
+        let mut ally = req.actors[0].clone();
+        ally.slot = 1;
+        ally.character_id = "character:1019".into();
+        req.actors.push(ally);
+        req.actions = actions;
+        let report = super::edgar_full::run(&req);
+        let packets = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["ability_id"] == "GA_Chiichan073_Melee")
+            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(packets, expected);
+    }
 }
 
 #[test]
 fn chiz_normal_chain_strict_mode_acceptance() {
     let mut strict_req = request();
-    let passive = crate::characters::chiz::passives::MODEL;
-    strict_req
-        .model_assumptions
-        .insert(passive.into(), passive.description().into());
-    let model = crate::characters::chiz::resource::MODEL;
-    strict_req
-        .model_assumptions
-        .insert(model.into(), model.description().into());
-    strict_req.model_assumptions.insert(
-        crate::simulation::energy::CHIZ_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::CHIZ_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     strict_req.actors[0].talent_levels = None;
     strict_req.actors[0].purchased_skill_level = 1;
-    strict_req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    strict_req.model_assumptions.insert(
-        crate::characters::chiz::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::chiz::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    strict_req.model_assumptions.insert(
-        crate::HypothesisId::ChizNormalGrainV1.into(),
-        crate::HypothesisId::ChizNormalGrainV1.description().into(),
-    );
     let report = run_game_scenario(&strict_req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -392,84 +271,31 @@ fn chiz_normal_chain_strict_mode_acceptance() {
 }
 
 #[test]
-fn chiz_skill_multi_target_hits_all_dummies() {
-    let mut req = request();
-    req.targets.push(req.targets[0].clone());
-    req.targets[1].target_index = 1;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Chiichan073_Skill",
-        "GE_Player_Chiichan073_Skill1_1Damage",
-        0,
-        0,
-    )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 2);
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(receipts[0]["target_index"], 0);
-    assert_eq!(
-        receipts[0]["damage_effect_id"],
-        "GE_Player_Chiichan073_Skill1_1Damage"
-    );
-    assert_eq!(receipts[1]["target_index"], 1);
-    assert_eq!(
-        receipts[1]["damage_effect_id"],
-        "GE_Player_Chiichan073_Skill1_1Damage"
-    );
-}
-
-#[test]
-fn chiz_skill_multi_target_strict_acceptance() {
-    let mut req = request();
-    let passive = crate::characters::chiz::passives::MODEL;
-    req.model_assumptions
-        .insert(passive.into(), passive.description().into());
-    let model = crate::characters::chiz::resource::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    req.targets.push(req.targets[0].clone());
-    req.targets[1].target_index = 1;
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        crate::simulation::energy::CHIZ_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::CHIZ_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Chiichan073_Skill",
-        "GE_Player_Chiichan073_Skill1_1Damage",
-        0,
-        0,
-    )];
-    req.model_assumptions.insert(
-        crate::characters::chiz::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::chiz::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 2);
+fn chiz_pressed_skill_delivers_both_native_packets_to_each_dummy() {
+    for strict in [false, true] {
+        let mut req = request();
+        let mut target = req.targets[0].clone();
+        target.target_index = 1;
+        req.targets.push(target);
+        if strict {
+            req.actors[0].talent_levels = None;
+            req.actors[0].purchased_skill_level = 1;
+        }
+        req.actions = vec![press(0)];
+        let report = super::edgar_full::run(&req);
+        assert_eq!(report["hits_settled"], 4);
+        let hits = report["hit_receipts"].as_array().unwrap();
+        for (pair, (effect, time)) in hits.as_chunks::<2>().0.iter().zip([
+            ("GE_Player_Chiichan073_Skill1_1Damage", 183_298),
+            ("GE_Player_Chiichan073_Skill1_Damage", 779_558),
+        ]) {
+            for (target_index, hit) in pair.iter().enumerate() {
+                assert_eq!(hit["damage_effect_id"], effect);
+                assert_eq!(hit["time_us"], time);
+                assert_eq!(hit["target_index"], target_index);
+            }
+        }
+    }
 }
 
 #[test]

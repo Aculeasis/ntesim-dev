@@ -3,9 +3,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_held::request(targets);
-    let model = crate::characters::chiz::pressed::held::finish::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.relative_duration_us = 12_000_000;
     req
 }
@@ -267,9 +264,6 @@ fn chiz_defeat_cancels_reserved_or_buffered_full_damage_without_refunding_stocks
         } else {
             req.actions.push(super::chiz_pressed::press(954_108));
         }
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.incoming_damage_events
             .push(crate::simulation::GameActorDamageEvent {
                 timestamp_us: death,

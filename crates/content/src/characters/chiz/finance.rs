@@ -13,8 +13,6 @@ mod loans;
 #[cfg(test)]
 mod tests;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizExactFinanceV1;
-
 #[derive(Clone, Debug)]
 pub(crate) struct State {
     pub(crate) wallet: WidePool,
@@ -31,40 +29,14 @@ pub(super) struct Interest {
     pub(super) source_alive: bool,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
-pub(crate) fn enabled(request: &GameScenarioRequest, config: &GameActorConfig) -> bool {
-    // A2 and R3 are live from entry, even without any authored financial action.
-    config.awakening.has_effect(2) || config.awakening.has_resonance_3() || accepted(request)
-}
-
-pub(crate) fn observes(request: &GameScenarioRequest, config: &GameActorConfig) -> bool {
-    config.awakening.has_effect(2)
-        || accepted(request)
-            && (super::market::accepted(request) || super::secondary::accepted(request))
-}
-
-pub(crate) fn initialize(
-    request: &GameScenarioRequest,
-    config: &GameActorConfig,
-    actor: &mut ActorRuntime,
-) -> Result<(), String> {
-    if !enabled(request, config) {
-        return Ok(());
-    }
+pub(crate) fn initialize(config: &GameActorConfig, actor: &mut ActorRuntime) -> Result<(), String> {
     let state = actor.character.chiz_mut()?;
     let grain = state
         .grain
         .take()
         .ok_or("Chiz exact finance requires initialized Grain")?;
     let wallet = WidePool::from_exact(&grain)?;
-    let debt = if super::pressed::held::accepted(request) || super::market::accepted(request) {
+    let debt = {
         let cap = grain.summary()?.capacity;
         Some(WidePool::from_exact(
             &ntesim_core::kernel::state::ExactPool::new(
@@ -77,8 +49,6 @@ pub(crate) fn initialize(
                 )?,
             )?,
         )?)
-    } else {
-        None
     };
     state.finance = Some(Box::new(State {
         wallet,

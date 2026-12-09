@@ -5,8 +5,6 @@ mod control;
 pub(crate) mod projection;
 pub(crate) use control::on_control;
 
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::WeaponsGoodBoyV3;
-
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct State {
     command_index: Option<usize>,

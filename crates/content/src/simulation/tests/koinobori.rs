@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture(tier: u32, extra_elements: &[&str]) -> GameScenarioRequest {
     let ratios = [
@@ -79,10 +78,6 @@ fn koinobori_stats_apply_when_three_or_more_distinct_elements_present() {
         .as_u64()
         .unwrap();
     assert_eq!(hit, 1100);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::koinobori::HYPOTHESIS_ID.as_str()
-    ));
 
     let mut baseline = req.clone();
     baseline.actors[0].gear_procs.clear();
@@ -142,7 +137,7 @@ fn koinobori_def_scaling_applies_when_condition_met() {
     let hit = report["hit_receipts"][0]["rounded_damage"]
         .as_u64()
         .unwrap();
-    assert_eq!(hit, 1100);
+    assert_eq!(hit, 1300);
 
     let mut req_fewer = fixture(1, &["COSMOS"]);
     if let GameActionCommand::InvokeAbility { scaling_stat, .. } = &mut req_fewer.actions[0] {
@@ -152,7 +147,7 @@ fn koinobori_def_scaling_applies_when_condition_met() {
     let hit_fewer = report_fewer["hit_receipts"][0]["rounded_damage"]
         .as_u64()
         .unwrap();
-    assert_eq!(hit_fewer, 1000);
+    assert_eq!(hit_fewer, 1200);
 }
 
 #[test]

@@ -7,7 +7,6 @@ use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use crate::simulation::{GameActionCommand, GameActorInterruptReceipt};
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ZankouFormsV1;
 pub(crate) const SKILL: &str = "GA_Zankou_Skill";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Variant {
@@ -150,7 +149,6 @@ pub(crate) fn admission(
     })
 }
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
     let variant = ctx.actor.character.zankou_mut()?.skill_variant(ctx.time_us);
     let kind = if matches!(variant, Variant::Entry(_)) {
         super::modifiers::Kind::Hunt

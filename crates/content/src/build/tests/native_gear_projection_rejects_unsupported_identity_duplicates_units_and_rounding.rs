@@ -19,9 +19,6 @@ fn native_gear_projection_rejects_unsupported_identity_duplicates_units_and_roun
     for mut scenario in [wrong_weapon, wrong_character, duplicate] {
         assert!(project_gear(&tables, &mut scenario, projection).is_err());
     }
-    let mut no_hypothesis = projection.clone();
-    no_hypothesis.hypothesis.clear();
-    assert!(project_gear(&tables, &mut request.scenario.clone(), &no_hypothesis).is_err());
     for (table, pointer, value) in [
         (
             "CT_ForkBuff",

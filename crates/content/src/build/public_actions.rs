@@ -1,63 +1,14 @@
 //! Existing bounded authoring policy, shared by native projection and WASM.
 //! These values are research inputs, not recovered native action timing.
 use super::*;
-use crate::HypothesisId;
-
-pub(crate) const TIMING_ID: HypothesisId = HypothesisId::ActionsCallerTimingV1;
-
-/// These owners observe state before their first explicit source input,
-/// including when they begin off field.
-pub(super) fn initial_assumptions(character: &str) -> BTreeMap<String, String> {
-    let models: &[HypothesisId] = match character {
-        "character:1023" => &[
-            crate::characters::baicang::scorch::HYPOTHESIS_ID,
-            crate::characters::baicang::fadia_assist::HYPOTHESIS_ID,
-        ],
-        "character:1033" => &[crate::characters::adler::righteous_heart::HYPOTHESIS_ID],
-        "character:1055" => &[crate::characters::jiuyuan::pact::HYPOTHESIS_ID],
-        "character:1070" => &[
-            crate::characters::aurelia::harmonics::HYPOTHESIS_ID,
-            crate::characters::aurelia::cadenza::A2_HYPOTHESIS_ID,
-            crate::characters::aurelia::cadenza::R6_HYPOTHESIS_ID,
-        ],
-        _ => &[],
-    };
-    let mut assumptions = match character {
-        "character:1004" => BTreeMap::from([(
-            crate::characters::lacrimosa::sleep_in::MODEL.into(),
-            crate::characters::lacrimosa::sleep_in::MODEL
-                .description()
-                .into(),
-        )]),
-        "character:1025" => crate::characters::hathor::source_assumptions(),
-        "character:1042" => crate::characters::blackbird::source::assumptions(),
-        "character:1054" => crate::characters::daffodil::source_assumptions(),
-        "character:1036" => crate::characters::zankou::source_assumptions(),
-        "character:1003" => crate::characters::sakiri::source_assumptions(),
-        "character:1020" => crate::characters::haniel::source_assumptions(),
-        "character:1057" => crate::characters::akane::source_assumptions(),
-        "character:1090" => crate::characters::elyms::source_assumptions(),
-        crate::characters::exe::ID => crate::characters::exe::source_assumptions(),
-        "character:1071" => crate::characters::chaos::source_assumptions(),
-        "character:1075" => crate::characters::iroi::source_assumptions(),
-        _ => BTreeMap::new(),
-    };
-    assumptions.extend(
-        models
-            .iter()
-            .map(|&id| (id.into(), id.description().into())),
-    );
-    assumptions
-}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PublicAction {
     pub command: GameActionCommand,
     pub advance_us: u64,
-    pub model_assumptions: BTreeMap<String, String>,
 }
 
-pub(super) fn arc(id: HypothesisId) -> PublicAction {
+pub(super) fn arc() -> PublicAction {
     PublicAction {
         command: GameActionCommand::PlayerInput {
             timestamp_us: 0,
@@ -66,194 +17,7 @@ pub(super) fn arc(id: HypothesisId) -> PublicAction {
             critical_success: false,
         },
         advance_us: 0,
-        model_assumptions: BTreeMap::from([(id.into(), id.description().into())]),
     }
-}
-
-fn entry_assumptions(character: &str) -> BTreeMap<String, String> {
-    use crate::characters::{baicang, chiz};
-    let models: &[HypothesisId] = match character {
-        "character:1023" => &[
-            baicang::etd::HYPOTHESIS_ID,
-            baicang::support::HYPOTHESIS_ID,
-            baicang::words::HYPOTHESIS_ID,
-        ],
-        "character:1073" => &[
-            chiz::clock::MODEL,
-            chiz::pressed::MODEL,
-            chiz::finance::MODEL,
-            chiz::cancel::MODEL,
-            chiz::secondary::MODEL,
-        ],
-        _ => &[],
-    };
-    models
-        .iter()
-        .copied()
-        .map(|id| (id.into(), id.description().into()))
-        .collect()
-}
-
-fn assumptions(character: &str, kind: &str) -> BTreeMap<String, String> {
-    use crate::characters::packet_semantics as semantics;
-    let mut values = BTreeMap::from([
-        (TIMING_ID.as_str().into(), TIMING_ID.description().into()),
-        (
-            HypothesisId::ActionsPrimaryPacketV1.as_str().into(),
-            HypothesisId::ActionsPrimaryPacketV1.description().into(),
-        ),
-    ]);
-    let extra: &[(HypothesisId, &str)] = match (character, kind) {
-        ("character:1073", "skill") => &[
-            (
-                crate::characters::chiz::pressed::held::MODEL,
-                crate::characters::chiz::pressed::held::MODEL.description(),
-            ),
-            (
-                crate::characters::chiz::pressed::held::finish::MODEL,
-                crate::characters::chiz::pressed::held::finish::MODEL.description(),
-            ),
-        ],
-        ("character:1008", "skill") => &[(
-            crate::characters::skia::entry_state::HYPOTHESIS_ID,
-            crate::characters::skia::entry_state::HYPOTHESIS_ID.description(),
-        )],
-        ("character:1072", "attack") => &[(
-            HypothesisId::LinkoNormalChainV1,
-            HypothesisId::LinkoNormalChainV1.description(),
-        )],
-        ("character:1072", "skill") => &[(
-            HypothesisId::LinkoSkillFourHitsV1,
-            HypothesisId::LinkoSkillFourHitsV1.description(),
-        )],
-        ("character:1072", "burst") => &[(
-            HypothesisId::LinkoAoeAllInRangeDummyV1,
-            HypothesisId::LinkoAoeAllInRangeDummyV1.description(),
-        )],
-        ("character:1070", "attack") => &[
-            (
-                HypothesisId::AureliaCadenzaPowerSelectV1,
-                HypothesisId::AureliaCadenzaPowerSelectV1.description(),
-            ),
-            (
-                crate::characters::aurelia::crescendo::HYPOTHESIS_ID,
-                crate::characters::aurelia::crescendo::HYPOTHESIS_ID.description(),
-            ),
-        ],
-        ("character:1010", "attack" | "burst") => &[(
-            crate::characters::nanally::clock::MODEL,
-            crate::characters::nanally::clock::MODEL.description(),
-        )],
-        ("character:1010", "skill") => &[
-            (
-                crate::characters::nanally::removal::MODEL,
-                crate::characters::nanally::removal::MODEL.description(),
-            ),
-            (
-                crate::characters::nanally::clock::MODEL,
-                crate::characters::nanally::clock::MODEL.description(),
-            ),
-        ],
-        ("character:1075", "attack" | "skill") => &[(
-            crate::characters::iroi::clock::MODEL,
-            crate::characters::iroi::clock::MODEL.description(),
-        )],
-        ("character:1075", "burst") => &[
-            (
-                crate::characters::iroi::clock::MODEL,
-                crate::characters::iroi::clock::MODEL.description(),
-            ),
-            (
-                crate::characters::iroi::dream::HYPOTHESIS_ID,
-                crate::characters::iroi::dream::HYPOTHESIS_ID.description(),
-            ),
-        ],
-        ("character:1039", "skill") => &[(
-            crate::characters::fadia::effects::MODEL,
-            crate::characters::fadia::effects::MODEL.description(),
-        )],
-        ("character:1055", "attack" | "skill") => &[(
-            crate::characters::jiuyuan::pact::HYPOTHESIS_ID,
-            crate::characters::jiuyuan::pact::HYPOTHESIS_ID.description(),
-        )],
-        ("character:1004", "attack" | "special" | "skill" | "burst") => &[
-            (
-                crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID,
-                crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID.description(),
-            ),
-            (
-                crate::characters::lacrimosa::dot::ALL_TARGETS_HYPOTHESIS_ID,
-                crate::characters::lacrimosa::dot::ALL_TARGETS_HYPOTHESIS_ID.description(),
-            ),
-        ],
-        ("character:1033", "skill") => &[
-            (
-                crate::characters::adler::timing::MODEL,
-                crate::characters::adler::timing::MODEL.description(),
-            ),
-            (
-                semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID,
-                semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.description(),
-            ),
-            (
-                HypothesisId::AdlerBlessingPartyInterceptionV1,
-                HypothesisId::AdlerBlessingPartyInterceptionV1.description(),
-            ),
-        ],
-        ("character:1033", "attack" | "burst") => &[(
-            crate::characters::adler::timing::MODEL,
-            crate::characters::adler::timing::MODEL.description(),
-        )],
-        ("character:1036", "skill" | "attack") => &[
-            (
-                semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID,
-                semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID.description(),
-            ),
-            (
-                crate::characters::zankou::skill::HEARTWRENCH_HYPOTHESIS_ID,
-                crate::characters::zankou::skill::HEARTWRENCH_HYPOTHESIS_ID.description(),
-            ),
-        ],
-        ("character:1036", "burst") => &[(
-            semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID,
-            semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID.description(),
-        )],
-        ("character:1023", "burst") => &[
-            (
-                semantics::BAICANG_DOT_PACKET_HYPOTHESIS_ID,
-                semantics::BAICANG_DOT_PACKET_HYPOTHESIS_ID.description(),
-            ),
-            (
-                crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID,
-                crate::characters::baicang::skill::DOMAIN_HYPOTHESIS_ID.description(),
-            ),
-            (
-                crate::characters::baicang::skill::EXECUTE_HYPOTHESIS_ID,
-                crate::characters::baicang::skill::EXECUTE_HYPOTHESIS_ID.description(),
-            ),
-        ],
-        _ => &[],
-    };
-    let financial = character == "character:1073" && matches!(kind, "skill" | "burst");
-    if !extra.is_empty() || financial {
-        values.insert(
-            crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS.into(),
-            crate::simulation::metadata::FIXED_CRIT_PROBABILITY_DESCRIPTION.into(),
-        );
-    }
-    values.extend(
-        extra
-            .iter()
-            .map(|(id, text)| ((*id).into(), (*text).into())),
-    );
-    if financial {
-        values.extend(crate::characters::chiz::financial_source_assumptions());
-    }
-    if character == "character:1070" {
-        let model = crate::characters::aurelia::timing::MODEL;
-        values.insert(model.into(), model.description().into());
-    }
-    values
 }
 
 pub(super) fn critical_policy(
@@ -261,9 +25,13 @@ pub(super) fn critical_policy(
     slot: usize,
 ) -> Result<crate::simulation::ResearchCritPolicy, String> {
     Ok(crate::simulation::ResearchCritPolicy {
-        hypothesis: "Explicit script hypothesis: independent critical rolls per target hit; native eligibility and shared-roll rules are unresolved.".into(),
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        actor_sequences: BTreeMap::from([(character.into(), (slot as u64).checked_add(54).ok_or("critical stream identity overflow")?)]),
+        actor_sequences: BTreeMap::from([(
+            character.into(),
+            (slot as u64)
+                .checked_add(54)
+                .ok_or("critical stream identity overflow")?,
+        )]),
         eligible_effects: BTreeMap::from([(character.into(), BTreeSet::from(["*".into()]))]),
     })
 }
@@ -476,7 +244,6 @@ pub(super) fn project(
                     }
                     _ => recovery_us,
                 },
-                model_assumptions: assumptions(character, kind),
             },
         );
     }
@@ -543,20 +310,6 @@ pub(super) fn project(
                         critical_success: false,
                     },
                     advance_us,
-                    model_assumptions: if character == "character:1004" && kind == "dash" {
-                        [
-                            crate::characters::lacrimosa::bat_exit::HYPOTHESIS_ID,
-                            crate::characters::baicang::entry_jump::HYPOTHESIS_ID,
-                            crate::characters::baicang::support::HYPOTHESIS_ID,
-                        ]
-                        .into_iter()
-                        .map(|id| (id.into(), id.description().into()))
-                        .collect()
-                    } else if character == "character:1004" && kind == "special" {
-                        assumptions(character, kind)
-                    } else {
-                        BTreeMap::new()
-                    },
                 },
             );
         }
@@ -570,7 +323,6 @@ pub(super) fn project(
                 cooldown_us: 250_000,
             },
             advance_us: 250_000,
-            model_assumptions: entry_assumptions(character),
         },
     );
     Ok(actions)
@@ -611,10 +363,6 @@ mod tests {
             (851_610, 0, 0, 683_512)
         );
         assert_eq!(skill.advance_us, 851_610);
-        assert_eq!(
-            skill.model_assumptions[TIMING_ID.as_str()],
-            TIMING_ID.description()
-        );
         assert!(projection.public_actions.contains_key("special"));
         let mut mint = request;
         mint.character_id = "character:1019".into();

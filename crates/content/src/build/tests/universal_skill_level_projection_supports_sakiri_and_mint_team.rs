@@ -37,8 +37,6 @@ fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
     .unwrap();
     request.action_projection = Some(ActionProjection {
         policy: ActionProjectionPolicy::NativeSkillLevelV1,
-        hypothesis: "Universal skill-level coordinate projection across released characters."
-            .into(),
     });
 
     let sakiri_build_req: equipment::Request = serde_json::from_slice(include_bytes!(concat!(
@@ -120,7 +118,7 @@ fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
         .scenario
         .actions
         .push(GameActionCommand::SwitchActor {
-            timestamp_us: 4_600_000,
+            timestamp_us: 8_000_000,
             target_actor_index: 1,
             cooldown_us: 1_000_000,
         });
@@ -129,7 +127,7 @@ fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
         .scenario
         .actions
         .push(GameActionCommand::InvokeAbility {
-            timestamp_us: 5_200_000,
+            timestamp_us: 10_000_000,
             actor_index: 1,
             ability_id: "GA_Sagiri_UltraSkill".into(),
             damage_effect_id: "GE_Player_Sagiri_UltraSkill1_Damage".into(),
@@ -149,19 +147,6 @@ fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
     assert_eq!(
         sakiri_action_receipt["skill_level"]["resonance"]["applied_bonus"],
         1
-    );
-
-    assert!(
-        compiled
-            .scenario
-            .model_assumptions
-            .contains_key("skill_levels.coordinates_v1")
-    );
-    assert!(
-        compiled
-            .scenario
-            .model_assumptions
-            .contains_key("skill_levels.resonance_3_v1")
     );
 
     let execution = run_game_scenario(&compiled.scenario, &ExecutionLimits::default()).unwrap();

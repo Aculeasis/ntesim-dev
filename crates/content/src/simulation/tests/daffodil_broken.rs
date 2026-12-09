@@ -1,7 +1,5 @@
 use super::daffodil_actions::{make_action, request};
 use super::*;
-use crate::characters::daffodil::broken;
-use crate::simulation::tests::support::declare_reported_assumptions;
 use crate::simulation::{
     break_state,
     state::{GameSimulatorState, target_resistance_reduction},
@@ -64,19 +62,29 @@ fn swap(time: u64, actor: usize) -> GameActionCommand {
 }
 
 #[test]
-fn daffodil_r6_off_field_aura_is_post_trigger_target_scoped_and_expires_at_recovery() {
+fn daffodil_r6_aura_is_post_trigger_and_expires_at_target_recovery() {
     let mut req = scenario();
+    req.relative_duration_us = 6_000_000;
+    req.targets[0]
+        .break_profile
+        .as_mut()
+        .unwrap()
+        .broken_duration_us = 4_000_000;
     req.actions = vec![
         normal(0),
-        swap(1, 1),
-        swap(200, 0),
-        normal(300),
-        swap(1200, 1),
-        swap(1300, 0),
-        normal(2000),
+        swap(1_003_012, 1),
+        swap(1_200_000, 0),
+        normal(1_200_000),
+        swap(2_203_012, 1),
+        swap(4_300_000, 0),
+        normal(4_300_000),
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["execution_completed"], true, "{report}");
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
     let hits = report["hit_receipts"].as_array().unwrap();
     // Source A6 DEF factor20/37, talent9 first Normal .309.
     // .8 RES factor on causal/recovered hit; .95 on the live Broken hit.
@@ -202,9 +210,19 @@ fn daffodil_r6_existing_snapshot_follows_rose_extension_after_source_death() {
 fn daffodil_r6_is_removed_by_direct_and_break_defeat_before_its_deadline() {
     for (hp, expected_break_hits) in [(30_000, 2), (54_000, 3)] {
         let mut req = scenario();
-        req.relative_duration_us = 500;
+        req.relative_duration_us = 3_000_000;
         req.targets[0].hp_current = hp;
-        req.actions = vec![normal(0), swap(1, 1), swap(200, 0), normal(300)];
+        req.targets[0]
+            .break_profile
+            .as_mut()
+            .unwrap()
+            .broken_duration_us = 4_000_000;
+        req.actions = vec![
+            normal(0),
+            swap(1_003_012, 1),
+            swap(1_200_000, 0),
+            normal(1_200_000),
+        ];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -275,30 +293,5 @@ fn daffodil_r6_has_no_fresh_dead_provider_no_bar_or_zero_efficiency_fallback() {
             target_resistance_reduction(&state.buffs, 0, CHAOS).unwrap(),
             ExactFraction::new(0, 1).unwrap()
         );
-        assert!(
-            !state
-                .execution_model_assumptions
-                .contains_key(broken::HYPOTHESIS.as_str())
-        );
     }
-}
-
-#[test]
-fn daffodil_r6_strict_execution_requires_its_reached_target_model() {
-    let mut req = scenario();
-    for actor in &mut req.actors {
-        actor.talent_levels = None;
-        actor.purchased_skill_level = 8;
-    }
-    req.actions = vec![normal(0)];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    req.model_assumptions = declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
-    req.model_assumptions.insert(
-        broken::HYPOTHESIS.into(),
-        broken::HYPOTHESIS.description().into(),
-    );
-    assert_eq!(
-        run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["execution_completed"],
-        true
-    );
 }

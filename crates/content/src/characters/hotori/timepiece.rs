@@ -1,5 +1,4 @@
 //! World's Tide Timepiece account, rewind lease and Time Stop clock.
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::ExactFraction as F;
@@ -7,10 +6,6 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::state::ActorRuntime;
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
-
-pub(crate) const MODEL: HypothesisId = HypothesisId::HotoriTimepieceV1;
-
-pub(crate) const CLOCK_MODEL: HypothesisId = HypothesisId::HotoriTimeStopClockV1;
 
 pub(crate) const PASSIVE_PER_SEC: u128 = 6;
 pub(crate) const CAPACITY: u64 = 120;
@@ -292,11 +287,6 @@ pub(crate) fn grant_charge(
     raw: u64,
     bud_id: Option<u64>,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let now = ctx.state.current_time_us;
     let timepiece = &mut ctx.state.actors[recipient]
         .character
@@ -413,11 +403,7 @@ pub(crate) fn resource_admission_failure(
 }
 
 /// World's Tide forbids leaving the field until the active mode ends.
-pub(crate) fn switch_lock(
-    actor: &ActorRuntime,
-    ability_id: &str,
-    now_us: u64,
-) -> Option<(u64, HypothesisId)> {
+pub(crate) fn switch_lock(actor: &ActorRuntime, ability_id: &str, now_us: u64) -> Option<u64> {
     if ability_id != "switch_actor" {
         return None;
     }
@@ -429,10 +415,9 @@ pub(crate) fn switch_lock(
     if let Some(mode) = &timepiece.mode
         && now_us < mode.end_us
     {
-        return Some((mode.end_us, CLOCK_MODEL));
+        return Some(mode.end_us);
     }
-    (now_us < timepiece.switch_locked_until_us)
-        .then_some((timepiece.switch_locked_until_us, CLOCK_MODEL))
+    (now_us < timepiece.switch_locked_until_us).then_some(timepiece.switch_locked_until_us)
 }
 
 pub(crate) fn commit_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -472,7 +457,6 @@ pub(crate) fn commit_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         CausalPriority::ModePause,
         Event::RewindSettled { owner, generation },
     )?;
-    ctx.execution_assumptions.record_known(ctx.request, MODEL)?;
     Ok(())
 }
 
@@ -545,7 +529,6 @@ pub(crate) fn commit_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
         CausalPriority::ModePause,
         Event::Playback { owner, generation },
     )?;
-    ctx.execution_assumptions.record_known(ctx.request, MODEL)?;
     Ok(())
 }
 
@@ -608,11 +591,6 @@ fn rewind_settled(
         }
         (started, timepiece.pool.current())
     };
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     record_trace(
         ctx,
         "ModePause",
@@ -714,11 +692,6 @@ fn mode_entry(ctx: &mut CallbackContext<'_>, owner: usize, generation: u64) -> R
             now_us,
         )
         .map_err(|e| e.to_string())?;
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        CLOCK_MODEL,
-    )?;
     record_trace(
         ctx,
         "ModePause",
@@ -773,11 +746,6 @@ fn end_mode(
             )
             .map_err(|e| e.to_string())?;
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        CLOCK_MODEL,
-    )?;
     record_trace(
         ctx,
         "ModePause",
@@ -994,11 +962,6 @@ pub(crate) fn on_team_target_defeated(
         timepiece.settle_to(now_us)?;
         timepiece.kills = timepiece.kills.saturating_add(1);
         let (applied, excess) = timepiece.pool.grant(A4_GAIN)?;
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut state.execution_model_assumptions,
-            MODEL,
-        )?;
         trace.push(crate::simulation::GameEventReceipt {
             time_us: now_us,
             phase: "ProcCallback".into(),

@@ -1,5 +1,4 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 
 #[derive(Clone, Debug, Default)]
@@ -15,8 +14,6 @@ pub(crate) struct State {
     last_lock_command: Option<usize>,
 }
 
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaNormalChainV1;
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::SkiaSkillBurstPacketsV1;
 pub(super) const GNAW_PACKET: &str = "GE_Player_Skia_SkillShadowAtk_Damage";
 pub(super) const FANG_LOCK: &str = "skia.fang_thrust";
 const BURST_IMPACTS_US: [u64; 4] = [2_482_032, 3_232_915, 3_336_980, 3_501_793];
@@ -43,7 +40,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 "Skia normal chain requires the modeled first packet as its admitted input".into(),
             );
         }
-        ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
         let state = ctx.actor.character.skia_mut()?;
         let stage = super::timing::next_normal(state, ctx.time_us);
         state.normal_stage = (stage + 1) % 5;
@@ -107,7 +103,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
         if ability_id == "GA_Skia_UltraSkill" {
             // The spread slash reaches all living dummies before the three
             // converge bites; those bites retain their primary-only recipient.
@@ -287,7 +282,6 @@ fn shadow_packet(
         "GA_Skia_Skill",
         GNAW_PACKET,
         None,
-        &request.model_assumptions,
     )?;
     Ok(crate::simulation::events::HitPacket {
         command_index,

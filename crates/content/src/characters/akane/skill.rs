@@ -1,5 +1,4 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::events::GameEventData;
@@ -100,12 +99,6 @@ impl State {
         self.string_energy >= PARAMETERS.max_string_energy && self.mode_active(now_us)
     }
 }
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::AkaneNormalChainV1;
-pub(crate) const STRING_ENERGY_HYPOTHESIS_ID: HypothesisId = HypothesisId::AkaneStringEnergyV1;
-pub(crate) const RHYTHM_WAVE_HYPOTHESIS_ID: HypothesisId = HypothesisId::AkaneRhythmWaveV1;
-pub(crate) const SONIC_BOOM_HYPOTHESIS_ID: HypothesisId = HypothesisId::AkaneSonicBoomV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::AkaneAoeAllInRangeDummyV1;
 
 pub(crate) fn parse_initial_string_energy(value: crate::formula::Ratio) -> Result<u8, String> {
     if value.denominator == 0 || !value.numerator.is_multiple_of(value.denominator) {
@@ -401,11 +394,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .unwrap_or_default();
 
     if ability_id == "GA_Akane_QTE" {
-        ctx.record_hypothesis(super::secondary::MODEL)?;
-        ctx.record_hypothesis(STRING_ENERGY_HYPOTHESIS_ID)?;
-        if ctx.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         let is_switch_entry = matches!(
             ctx.request.actions.get(ctx.command_index),
             Some(GameActionCommand::SwitchActor { .. })
@@ -428,8 +416,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if packet != "GE_Player_Akane_Melee1_Damage" {
             return Err("Akane Melee requires GE_Player_Akane_Melee1_Damage primary packet".into());
         }
-        ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
-        ctx.record_hypothesis(STRING_ENERGY_HYPOTHESIS_ID)?;
 
         let (stage, appear, pre, overtone_target, reverb_active) = {
             let state = ctx.actor.character.akane_mut()?;
@@ -476,9 +462,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                         ctx.hit_time_us,
                     )?;
                 } else if reverb_active {
-                    if ctx.targets.len() > 1 {
-                        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                    }
                     ctx.scope_primary_aoe_group("GE_Player_Akane_Melee1_Damage")?;
                     ctx.schedule_native_aoe_group(
                         "GE_Player_Akane_Melee1_Damage",
@@ -494,17 +477,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 }
             }
             1 => {
-                if ctx.targets.len() > 1 {
-                    ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                }
                 ctx.replace_native_primary_packet("GE_Player_Akane_Melee2_Damage")?;
                 ctx.scope_primary_aoe_group("GE_Player_Akane_Melee2_Damage")?;
                 ctx.schedule_native_aoe_group("GE_Player_Akane_Melee2_Damage", ctx.hit_time_us)?;
             }
             2 => {
-                if ctx.targets.len() > 1 {
-                    ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                }
                 ctx.replace_native_primary_packet("GE_Player_Akane_Melee3_Damage")?;
                 ctx.scope_primary_aoe_group("GE_Player_Akane_Melee3_Damage")?;
                 for _ in 0..2 {
@@ -521,9 +498,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 }
             }
             3 => {
-                if ctx.targets.len() > 1 {
-                    ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                }
                 ctx.replace_native_primary_packet("GE_Player_Akane_Melee4_Damage")?;
                 ctx.scope_primary_aoe_group("GE_Player_Akane_Melee4_Damage")?;
             }
@@ -533,8 +507,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     if ability_id == "GA_Akane_Skill" {
-        ctx.record_hypothesis(RHYTHM_WAVE_HYPOTHESIS_ID)?;
-        ctx.record_hypothesis(STRING_ENERGY_HYPOTHESIS_ID)?;
         let kind = if packet == "GE_Player_Akane_UpgradeSkill_Damage" {
             let overtone_target = {
                 let state = ctx.actor.character.akane()?;
@@ -553,11 +525,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 if target != ctx.target_index {
                     redirect_primary_target(ctx, target);
                 }
-                let progress = if super::clock::accepted(ctx.request) {
-                    super::clock::profile::PROSKILL_1_BUFF_PROGRESS
-                } else {
-                    0
-                };
+                let progress = { super::clock::profile::PROSKILL_1_BUFF_PROGRESS };
                 push_event(
                     ctx,
                     progress,
@@ -569,15 +537,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 )?;
                 super::clock::Kind::SyncedOvertone
             } else {
-                if ctx.targets.len() > 1 {
-                    ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                }
                 ctx.scope_primary_aoe_group("GE_Player_Akane_UpgradeSkill_Damage")?;
-                let progress = if super::clock::accepted(ctx.request) {
-                    super::clock::profile::PROSKILL_2_BUFF_PROGRESS
-                } else {
-                    0
-                };
+                let progress = { super::clock::profile::PROSKILL_2_BUFF_PROGRESS };
                 push_event(
                     ctx,
                     progress,
@@ -607,17 +568,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .ok_or("Akane Rhythm Wave cooldown overflow")?;
             ctx.actor.character.akane_mut()?.rhythm_wave_ready_at_us = ready_at;
             if held_us >= PARAMETERS.hold_threshold_us {
-                if ctx.targets.len() > 1 {
-                    ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-                }
                 ctx.replace_native_primary_packet("GE_Player_Akane_Skill2_Damage")?;
                 ctx.scope_primary_aoe_group("GE_Player_Akane_Skill2_Damage")?;
                 ctx.schedule_native_aoe_group("GE_Player_Akane_Skill2_Damage", ctx.hit_time_us)?;
-                let progress = if super::clock::accepted(ctx.request) {
-                    super::clock::profile::SKILL_HOLD_MODE_PROGRESS
-                } else {
-                    0
-                };
+                let progress = { super::clock::profile::SKILL_HOLD_MODE_PROGRESS };
                 push_event(
                     ctx,
                     progress,
@@ -630,11 +584,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 super::clock::Kind::SkillHold
             } else {
                 ctx.scope_primary_target_group("GE_Player_Akane_Skill_Damage")?;
-                let progress = if super::clock::accepted(ctx.request) {
-                    super::clock::profile::SKILL_PRESS_MODE_PROGRESS
-                } else {
-                    0
-                };
+                let progress = { super::clock::profile::SKILL_PRESS_MODE_PROGRESS };
                 push_event(
                     ctx,
                     progress,
@@ -658,10 +608,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     if ability_id == "GA_Akane_UltraSkill" {
-        ctx.record_hypothesis(SONIC_BOOM_HYPOTHESIS_ID)?;
-        if ctx.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         let kind = if packet == "GE_Player_Akane_UltraSkill2_Damage" {
             ctx.scope_primary_aoe_group("GE_Player_Akane_UltraSkill2_Damage")?;
             let ready_at = ctx
@@ -729,7 +675,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         "GE_Player_Akane_Skill2_Damage" => 6,
         "GE_Player_Akane_UpgradeSkill_Damage" => {
             let config = ctx.config;
-            let req = ctx.request;
+            let _req = ctx.request;
             let cmd = ctx.command_index;
             let r6 = config.awakening.has_resonance_6();
             let state = ctx.actor.character.akane_mut()?;
@@ -738,11 +684,6 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
                     .string_energy
                     .saturating_sub(PARAMETERS.max_string_energy);
                 if r6 {
-                    crate::runtime_api::record_hypothesis_id(
-                        req,
-                        ctx.execution_assumptions,
-                        super::awakenings::MODEL,
-                    )?;
                     state.string_energy = state
                         .string_energy
                         .saturating_add(PARAMETERS.r6_string_refund)

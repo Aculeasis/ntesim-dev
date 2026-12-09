@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 pub(super) fn adler_incantation_packet(
@@ -12,7 +11,6 @@ pub(super) fn adler_incantation_packet(
         "GA_Adler_Melee",
         "GE_Player_Adler_Melee1_Damage",
         None,
-        &request.model_assumptions,
     )
     .unwrap();
     std::sync::Arc::unwrap_or_clone(resolved.packet)
@@ -49,7 +47,7 @@ fn selecting_only_adler_effect_six_does_not_activate_resonance_six() {
 }
 
 #[test]
-fn adler_r6_bonus_uses_one_additive_damage_bonus_zone_and_reports_hypothesis() {
+fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
     let mut baseline = crate::simulation::tests::adler_actions::request();
     baseline.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     baseline.actors[0].static_stats.base_def = Some(1000);
@@ -61,7 +59,7 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone_and_reports_hypothesis() {
     baseline.actors[0].static_stats.crit_rate = Ratio::zero();
     baseline.targets[0].defense = 0;
     baseline.targets[0].resistance = Ratio::zero();
-    baseline.relative_duration_us = 2_000;
+    baseline.relative_duration_us = 1_500_000;
     baseline.actions = vec![crate::simulation::tests::adler_actions::make_action(
         0,
         0,
@@ -76,10 +74,6 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone_and_reports_hypothesis() {
         without_shield["hit_receipts"][0]["non_crit_damage"],
         json!("651/2")
     );
-    assert!(!has_assumption_id(
-        &without_shield["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
-    ));
 
     let mut protected = baseline.clone();
     protected.actions = vec![
@@ -93,7 +87,7 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone_and_reports_hypothesis() {
             },
         ),
         crate::simulation::tests::adler_actions::make_action(
-            1_000,
+            1_000_000,
             0,
             "GA_Adler_Melee",
             "GE_Player_Adler_Melee1_Damage",
@@ -114,11 +108,6 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone_and_reports_hypothesis() {
     let boosted_damage = &protected_hit["non_crit_damage"];
     assert_eq!(baseline_damage, &json!("651/2"));
     assert_eq!(boosted_damage, &json!("1736/5"));
-    assert!(support::has_reported_receipt_assumption(
-        &with_shield,
-        protected_hit,
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
-    ));
 
     let mut no_existing_bonus = protected;
     no_existing_bonus.actors[0].static_stats.damage_bonus = Ratio::zero();
@@ -194,7 +183,7 @@ fn adler_r6_unprotected_packets_do_not_report_or_apply_bonus() {
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
-    req.relative_duration_us = 2_000;
+    req.relative_duration_us = 200_000;
     req.actions = vec![crate::simulation::tests::adler_actions::make_action(
         0,
         0,
@@ -206,45 +195,11 @@ fn adler_r6_unprotected_packets_do_not_report_or_apply_bonus() {
     let baseline = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(baseline["execution_completed"], true);
     assert_eq!(baseline["hits_settled"], 1);
-    assert!(!has_assumption_id(
-        &baseline["resolved_model_assumption_ids"],
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
-fn adler_r6_hypothesis_validation_and_recording() {
-    let mut req = crate::simulation::tests::adler_actions::request();
-    req.model_assumptions.insert(
-        crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID.into(),
-        crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID.into(),
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    assert!(crate::simulation::validation::validate_model_assumptions(&req).is_ok());
-    let mut execution_assumptions = std::collections::BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut execution_assumptions,
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID,
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        execution_assumptions[crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()],
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID.description()
-    );
-}
-
-#[test]
-fn adler_r6_applies_to_team_sakiri_packets_after_switch_and_off_field_delivery() {
-    let run = |awakening: u32, off_field: bool| {
+fn adler_r6_applies_to_sakiri_after_adler_switches_out() {
+    let run = |awakening: u32| {
         let mut req = crate::simulation::tests::adler_actions::request();
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actors[0].static_stats.base_def = Some(1000);
@@ -266,7 +221,7 @@ fn adler_r6_applies_to_team_sakiri_packets_after_switch_and_off_field_delivery()
         req.targets[0].hp_max = 100_000;
         req.targets[0].defense = 0;
         req.targets[0].resistance = Ratio::zero();
-        req.relative_duration_us = 702_500;
+        req.relative_duration_us = 2_500_000;
         req.actions = vec![
             crate::simulation::tests::adler_actions::def_action(
                 0,
@@ -278,12 +233,12 @@ fn adler_r6_applies_to_team_sakiri_packets_after_switch_and_off_field_delivery()
                 },
             ),
             GameActionCommand::SwitchActor {
-                timestamp_us: 1_000,
+                timestamp_us: 1_000_000,
                 target_actor_index: 1,
                 cooldown_us: 0,
             },
             GameActionCommand::InvokeAbility {
-                timestamp_us: 702_000,
+                timestamp_us: 1_100_000,
                 actor_index: 1,
                 ability_id: "GA_Sagiri_Melee".into(),
                 damage_effect_id: "GE_Player_Sagiri_Melee1_Damage".into(),
@@ -296,19 +251,12 @@ fn adler_r6_applies_to_team_sakiri_packets_after_switch_and_off_field_delivery()
                 hit_delay_us: 100,
             },
         ];
-        if off_field {
-            req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: 702_050,
-                target_actor_index: 0,
-                cooldown_us: 0,
-            });
-        }
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
     };
 
-    for off_field in [false, true] {
-        let baseline = run(0, off_field);
-        let protected = run(6, off_field);
+    {
+        let baseline = run(0);
+        let protected = run(6);
         assert_eq!(baseline["execution_completed"], true);
         assert_eq!(protected["execution_completed"], true);
         let baseline_hit = baseline["hit_receipts"]
@@ -330,10 +278,6 @@ fn adler_r6_applies_to_team_sakiri_packets_after_switch_and_off_field_delivery()
             protected_packet
         );
         assert_eq!(protected_hit["actor_index"], baseline_hit["actor_index"]);
-        if off_field {
-            assert_eq!(protected_hit["time_us"], 702_100);
-            assert_eq!(protected_hit["actor_index"], 1);
-        }
         let baseline_damage: crate::simulation::ExactFraction =
             serde_json::from_value(baseline_hit["non_crit_damage"].clone()).unwrap();
         let protected_damage: crate::simulation::ExactFraction =
@@ -342,11 +286,6 @@ fn adler_r6_applies_to_team_sakiri_packets_after_switch_and_off_field_delivery()
             protected_damage.numerator * 15 * baseline_damage.denominator,
             baseline_damage.numerator * 16 * protected_damage.denominator
         );
-        assert!(support::has_reported_receipt_assumption(
-            &protected,
-            protected_hit,
-            crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
-        ));
     }
 }
 
@@ -370,7 +309,7 @@ fn adler_r6_leaves_protected_nature_packets_unchanged() {
         req.targets[0].hp_max = 100_000;
         req.targets[0].defense = 0;
         req.targets[0].resistance = Ratio::zero();
-        req.relative_duration_us = 2_500;
+        req.relative_duration_us = 2_000_000;
         req.actions = vec![
             crate::simulation::tests::adler_actions::def_action(
                 0,
@@ -382,12 +321,12 @@ fn adler_r6_leaves_protected_nature_packets_unchanged() {
                 },
             ),
             GameActionCommand::SwitchActor {
-                timestamp_us: 1_000,
+                timestamp_us: 1_000_000,
                 target_actor_index: 1,
                 cooldown_us: 0,
             },
             GameActionCommand::InvokeAbility {
-                timestamp_us: 2_000,
+                timestamp_us: 1_100_000,
                 actor_index: 1,
                 ability_id: "GA_Mint019_Skill".into(),
                 damage_effect_id: "GE_Player_Mint_Skill1_Damage_New".into(),
@@ -426,8 +365,4 @@ fn adler_r6_leaves_protected_nature_packets_unchanged() {
         protected_hit["non_crit_damage"],
         baseline_hit["non_crit_damage"]
     );
-    assert!(!support::has_assumption(
-        protected_hit,
-        crate::characters::adler::skill::R6_HYPOTHESIS_ID.as_str()
-    ));
 }

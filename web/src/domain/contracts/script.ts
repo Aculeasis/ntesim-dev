@@ -75,7 +75,6 @@ export interface PartyInspection {
   content_id: string;
   active_actor_index: number;
   actors: ActorInspection[];
-  model_assumption_ids: string[];
 }
 export interface CompiledOptions {
   trials: number;

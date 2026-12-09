@@ -3,7 +3,7 @@ use crate::runtime_api::{
     HitContext, HitModifiers, RecipientContext,
 };
 use crate::simulation::metadata::{ActionPacketMetadata, PacketMetadata};
-use crate::simulation::state::{ActorRuntime, TargetRuntime};
+use crate::simulation::state::ActorRuntime;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 use ntesim_data::reaction_values::ReactionResult;
 use std::sync::Arc;
@@ -98,7 +98,7 @@ pub(crate) trait CharacterKit: Sync {
         actor: &ActorRuntime,
         input: &crate::runtime_api::RecoveryInput<'_>,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         self.recovery_lock_override(request, actor, input.ability, now)
     }
     fn action_stop_policy(
@@ -153,10 +153,6 @@ pub(crate) trait CharacterKit: Sync {
     }
     fn input_mode(&self, _actor: &ActorRuntime) -> Option<&'static str> {
         None
-    }
-    fn input_mode_hypothesis(&self) -> Option<crate::HypothesisId> {
-        self.aim_packet()
-            .map(|_| crate::characters::player_inputs::AIM_HYPOTHESIS_ID)
     }
     fn commit_input_mode(
         &self,
@@ -308,12 +304,12 @@ pub(crate) trait CharacterKit: Sync {
     ) -> Result<(), String> {
         Ok(())
     }
-    fn shield_break_overflow_model(
+    fn shield_break_overflow_effect(
         &self,
         _config: &GameActorConfig,
         _owner: usize,
         _shield: &str,
-    ) -> Option<crate::HypothesisId> {
+    ) -> Option<&'static str> {
         None
     }
     fn shield_break_overflow_cap(
@@ -366,7 +362,7 @@ pub(crate) trait CharacterKit: Sync {
         _actor: &ActorRuntime,
         _ability_id: &str,
         _now_us: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         None
     }
     fn packet_cycle_grant(
@@ -381,8 +377,8 @@ pub(crate) trait CharacterKit: Sync {
         &self,
         _request: &GameScenarioRequest,
         _input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        Ok(None)
+    ) -> Result<bool, String> {
+        Ok(false)
     }
     fn on_defeat(&self, _actor: &mut ActorRuntime) {}
     fn incoming_damage_immune(&self, _actor: &ActorRuntime, _now_us: u64) -> bool {
@@ -408,11 +404,8 @@ pub(crate) trait CharacterKit: Sync {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         None
     }
-    fn critical_dodge_model(
-        &self,
-        _request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        None
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        false
     }
     fn on_critical_dodge(&self, _ctx: &mut CastContext<'_>) -> Result<(), String> {
         Ok(())
@@ -492,16 +485,6 @@ pub(crate) trait CharacterKit: Sync {
         Ok(())
     }
     fn on_hp_loss_hit(&self, _ctx: &mut CastContext<'_>) -> Result<(), String> {
-        Ok(())
-    }
-    fn validate_hit_target(
-        &self,
-        _request: &GameScenarioRequest,
-        _config: &GameActorConfig,
-        _ability_id: &str,
-        _packet: &PacketMetadata,
-        _target: &TargetRuntime,
-    ) -> Result<(), String> {
         Ok(())
     }
     fn has_before_hit(&self) -> bool {

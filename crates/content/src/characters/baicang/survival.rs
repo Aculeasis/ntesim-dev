@@ -24,12 +24,7 @@ pub(crate) fn execute_owner(
             && field.domain_start_us <= state.current_time_us
             && field.domain_until_us > state.current_time_us
             && ((index == parent_actor && state.active_actor_index == index)
-                || request.actors[index].awakening.has_resonance_6())
-            && request
-                .model_assumptions
-                .get(super::skill::EXECUTE_HYPOTHESIS_ID.as_str())
-                .map(String::as_str)
-                == Some(super::skill::EXECUTE_HYPOTHESIS_ID.description()))
+                || request.actors[index].awakening.has_resonance_6()))
         .then_some(index)
     })
 }
@@ -45,13 +40,6 @@ pub(crate) fn intercept_fatal_hit(
     if !matches!(&ctx.state.actors[ctx.actor_index].character, crate::characters::RuntimeState::Baicang(field) if field.domain_start_us <= ctx.state.current_time_us && field.domain_until_us > ctx.state.current_time_us)
     {
         return Ok(false);
-    }
-    if !ctx
-        .request
-        .model_assumptions
-        .contains_key("baicang.execute_and_fatal_hit_debt_v1")
-    {
-        return Err("UNSUPPORTED_BAICANG_FATAL_IMMUNITY: residual HP damage reached the unmodeled fatal-immunity branch during Judgment of Autumn".into());
     }
     let now_us = ctx.state.current_time_us;
     let actor_index = ctx.actor_index;
@@ -72,11 +60,6 @@ pub(crate) fn intercept_fatal_hit(
         }
     };
     if was_armed {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            crate::characters::baicang::skill::EXECUTE_HYPOTHESIS_ID,
-        )?;
         let shortened_end = now_us.saturating_add(3_000_000);
         vitals
             .settle_hp_damage(hp_before.saturating_sub(1))
@@ -159,13 +142,9 @@ pub(crate) fn finishing_damage(
     {
         return Ok(None);
     }
-    let id = super::skill::EXECUTE_HYPOTHESIS_ID;
     let zero = crate::simulation::ExactFraction::new(0, 1)?;
     let mut metadata = ctx.metadata.clone();
-    let provenance = crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-        id: id.as_str().into(),
-        description: id.description().into(),
-    };
+    let provenance = crate::simulation::metadata::MetadataProvenance::Modeled;
     let action = metadata.action_mut();
     action.ability_id = "GA_Cang_UltraSkill".into();
     action.categories =
@@ -201,9 +180,5 @@ pub(crate) fn finishing_damage(
         provenance: Some(provenance),
     };
 
-    Ok(Some(crate::runtime_api::FinishDamage {
-        owner,
-        hypothesis: id,
-        metadata,
-    }))
+    Ok(Some(crate::runtime_api::FinishDamage { owner, metadata }))
 }

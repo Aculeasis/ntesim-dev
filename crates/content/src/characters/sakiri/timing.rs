@@ -1,5 +1,4 @@
 //! Rate-one follow-up gates for Sakiri's reached montage sections.
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::{GameScenarioRequest, events::GameEventData, state::ActorRuntime};
 
@@ -26,18 +25,18 @@ struct Profile {
     next_normal: Option<(u64, u64)>,
     swap_us: Option<u64>,
     redirect_swap_us: Option<u64>,
-    model: HypothesisId,
+    riposte: bool,
 }
 
 impl Profile {
-    const fn new(completion_us: u64, any_skill_us: u64, model: HypothesisId) -> Self {
+    const fn new(completion_us: u64, any_skill_us: u64) -> Self {
         Self {
             completion_us,
             any_skill_us,
             next_normal: None,
             swap_us: None,
             redirect_swap_us: None,
-            model,
+            riposte: false,
         }
     }
 
@@ -49,11 +48,7 @@ impl Profile {
     ) -> Self {
         Self {
             next_normal: Some((normal_gate_us, section_window_end_us)),
-            ..Self::new(
-                completion_us,
-                any_skill_us,
-                super::skill::CHAIN_HYPOTHESIS_ID,
-            )
+            ..Self::new(completion_us, any_skill_us)
         }
     }
 }
@@ -72,29 +67,26 @@ const LOOP_OPENING: Profile = Profile::normal(983_105, 964_525, 549_715, 1_015_6
 
 const GROUND_SKILL: Profile = Profile {
     redirect_swap_us: Some(1_320_486),
-    ..Profile::new(2_086_268, 1_666_573, super::skill::PACKETS_HYPOTHESIS_ID)
+    ..Profile::new(2_086_268, 1_666_573)
 };
 const AIR_SKILL: Profile = Profile {
     redirect_swap_us: Some(2_082_660),
-    ..Profile::new(2_501_917, 2_082_660, super::skill::PACKETS_HYPOTHESIS_ID)
+    ..Profile::new(2_501_917, 2_082_660)
 };
 const BURST: Profile = Profile {
     swap_us: Some(BURST_SWITCH_US),
-    ..Profile::new(3_627_557, 3_533_663, super::skill::PACKETS_HYPOTHESIS_ID)
+    ..Profile::new(3_627_557, 3_533_663)
 };
 const QTE: Profile = Profile {
     swap_us: Some(QTE_SWITCH_US),
-    ..Profile::new(QTE_RECOVERY_US, 1_776_119, super::support::HYPOTHESIS_ID)
+    ..Profile::new(QTE_RECOVERY_US, 1_776_119)
 };
 pub(super) const RIPOSTE_CONTACT_US: u64 = 499_897;
 pub(super) const RIPOSTE_RECOVERY_US: u64 = 1_276_153;
 const RIPOSTE: Profile = Profile {
     next_normal: Some((678_049, 1_293_460)),
-    ..Profile::new(
-        RIPOSTE_RECOVERY_US,
-        RIPOSTE_RECOVERY_US,
-        super::riposte::HYPOTHESIS_ID,
-    )
+    riposte: true,
+    ..Profile::new(RIPOSTE_RECOVERY_US, RIPOSTE_RECOVERY_US)
 };
 
 pub(crate) fn skill_swap_deadline(actor: &ActorRuntime) -> Option<u64> {
@@ -114,7 +106,7 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, HypothesisId)> {
+) -> Option<u64> {
     if !request.uses_source_timing() {
         return None;
     }
@@ -139,14 +131,11 @@ pub(crate) fn recovery(
                 profile.any_skill_us
             }
         }
-        "GA_Sagiri_Skill" if profile.model == super::riposte::HYPOTHESIS_ID => 0,
+        "GA_Sagiri_Skill" if profile.riposte => 0,
         "GA_Sagiri_Skill" | "GA_Sagiri_UltraSkill" => profile.any_skill_us,
         _ => return None,
     };
-    action
-        .started_us
-        .checked_add(offset)
-        .map(|deadline| (deadline, profile.model))
+    action.started_us.checked_add(offset)
 }
 
 fn bind(ctx: &mut CastContext<'_>, profile: Profile) -> Result<(), String> {
@@ -190,7 +179,7 @@ pub(super) fn skill(ctx: &mut CastContext<'_>, airborne: bool) -> Result<(), Str
     let outgoing = ctx.actor.character.sakiri_mut()?.follow_up;
     bind(ctx, if airborne { AIR_SKILL } else { GROUND_SKILL })?;
     if let Some(action) = outgoing
-        && action.profile.model == super::riposte::HYPOTHESIS_ID
+        && action.profile.riposte
     {
         // The voluntary Skill transition may preempt the direct montage damage
         // request. Delivered contacts and unrelated producers keep their owner.
@@ -225,7 +214,7 @@ pub(crate) fn clear(actor: &mut ActorRuntime) -> Result<(), String> {
 
 pub(crate) fn normal_stage(state: &super::awakenings::State, now: u64) -> usize {
     if let Some(action) = state.follow_up
-        && action.profile.model == super::riposte::HYPOTHESIS_ID
+        && action.profile.riposte
         && now.saturating_sub(action.started_us) < RIPOSTE_RECOVERY_US
     {
         return 3;

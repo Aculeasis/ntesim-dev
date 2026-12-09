@@ -32,7 +32,7 @@ fn forgotten_native_hp_thresholds_and_team_healing_keep_live_atk_through_continu
             config,
             Default::default(),
             &ExecutionLimits::default(),
-            &script.options[0].loc,
+            &script,
         )
         .unwrap()
         .run(42)

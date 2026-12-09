@@ -1,7 +1,6 @@
 use crate::runtime_api::{CastContext, NormalActionOverride, PlungeInputContext};
 use crate::simulation::{ExactFraction, GamePlungeInput, state::ActorRuntime};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HotoriPlungeV1;
 pub(crate) const NORMAL: &str = "GE_Player_Jin_AirAttack_Damage";
 pub(crate) const TIME_STOP: &str = "GE_Player_Jin_UltraAirAttack_Damage";
 const LANDING_HIT_US: u64 = 32_851;
@@ -48,7 +47,6 @@ pub(crate) fn replacement(
     Ok(NormalActionOverride {
         packet,
         role: None,
-        model: MODEL,
         timing: Some((after_landing(recovery)?, after_landing(LANDING_HIT_US)?)),
     })
 }
@@ -60,10 +58,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String
         .get(&ctx.command_index)
         .copied()
         .ok_or("Hotori plunge requires airtime and height_bonus%")?;
-    ctx.record_hypothesis(MODEL)?;
-    if ctx.targets.len() > 1 {
-        ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
-    }
     ctx.scale_primary_coefficient(
         packet,
         ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(input.height_bonus)?)?,
@@ -77,7 +71,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String
             NORMAL_JUMP_US
         })
         .ok_or("Hotori plunge Jump gate overflow")?;
-    super::timing::set_jump_gate(ctx, jump_us, MODEL)?;
+    super::timing::set_jump_gate(ctx, jump_us)?;
     let state = ctx.actor.character.hotori_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;

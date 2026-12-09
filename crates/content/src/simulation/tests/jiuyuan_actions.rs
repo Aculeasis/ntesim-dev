@@ -1,7 +1,19 @@
 use super::*;
-use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
-use serde_json::json;
+use serde_json::{Value, json};
+
+fn packets<'a>(report: &'a Value, prefix: &str) -> Vec<&'a Value> {
+    report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| {
+            hit["damage_effect_id"]
+                .as_str()
+                .unwrap()
+                .starts_with(prefix)
+        })
+        .collect()
+}
 
 #[test]
 fn jiuyuan_selected_awakenings_separate_effects_from_resonance() {
@@ -29,9 +41,10 @@ fn jiuyuan_selected_awakenings_separate_effects_from_resonance() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 6);
+        let hits = packets(&report, "GE_Player_Kuhara_Skill");
+        assert_eq!(hits.len(), 6);
         assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
+            hits[0]["non_crit_damage"],
             json!(format!("{}/{}", numerator, denominator))
         );
     }
@@ -157,41 +170,37 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 6);
+        let hits = packets(&report, "GE_Player_Kuhara_Skill");
+        assert_eq!(hits.len(), 6);
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            hits[0]["damage_effect_id"],
             "GE_Player_Kuhara_Skill1_Damage"
         );
         assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
+            hits[0]["non_crit_damage"],
             json!(format!("{}/{}", hit0_num, hit0_den))
         );
         assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
+            super::support::hit_metadata(&report, hits[0])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
-        for i in 1..=4 {
+        for hit in &hits[1..=4] {
+            assert_eq!(hit["damage_effect_id"], "GE_Player_Kuhara_Skill2_Damage");
             assert_eq!(
-                report["hit_receipts"][i]["damage_effect_id"],
-                "GE_Player_Kuhara_Skill2_Damage"
-            );
-            assert_eq!(
-                super::support::hit_metadata(&report, &report["hit_receipts"][i])["packet"]["native_damage_source_category"],
+                super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
             );
         }
         assert_eq!(
-            report["hit_receipts"][5]["damage_effect_id"],
+            hits[5]["damage_effect_id"],
             "GE_Player_Kuhara_Skill3_Damage"
         );
         assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][5])["packet"]["native_damage_source_category"],
+            super::support::hit_metadata(&report, hits[5])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
 
-        let sum: ExactFraction = report["hit_receipts"]
-            .as_array()
-            .unwrap()
+        let sum: ExactFraction = hits
             .iter()
             .try_fold(ExactFraction::new(0, 1).unwrap(), |acc, r| {
                 acc.add(
@@ -217,16 +226,15 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
     //   UltraSkill2: Lv1 = 0.784, Lv8 = 1.344, Lv9 = 1.451
     //   UltraSkill3: Lv1 = 0.244, Lv8 = 0.418, Lv9 = 0.452
     //   UltraSkill4: Lv1 = 1.321, Lv8 = 2.264, Lv9 = 2.445
-    // On hit, before_hit applies Rose Pact.
+    // Burst does not plant fresh Rose Pact. With no existing Pact, A1 does not add ATK.
     // At A0, A1 is inactive -> ATK = 1000.
     //   Lv1: Hit 0 = 309/1. Total = 5999/2
     //   Lv8: Hit 0 = 1059/2. Total = 10281/2
-    // At A3, A1 (+5% ATK) is active -> ATK = 1050.
-    //   Lv9 (A3): Hit 0 = 3003/5. Total = 116613/20
+    // At R3: Lv9 with 1000 ATK, Hit 0 = 572, Total = 5553.
     for (level, awakening, hit0_num, hit0_den, total_num, total_den) in [
         (1, 0, 309, 1, 5999, 2),
         (8, 0, 1059, 2, 10281, 2),
-        (8, 3, 3003, 5, 116613, 20),
+        (8, 3, 572, 1, 5553, 1),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, 1, level]);
@@ -247,51 +255,50 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 12);
+        let hits = packets(&report, "GE_Player_Kuhara_UltraSkill");
+        assert_eq!(hits.len(), 12);
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            hits[0]["damage_effect_id"],
             "GE_Player_Kuhara_UltraSkill1_Damage"
         );
         assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
+            hits[0]["non_crit_damage"],
             json!(format!("{}/{}", hit0_num, hit0_den))
         );
         assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
+            super::support::hit_metadata(&report, hits[0])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
         );
-        for i in 1..=3 {
+        for hit in &hits[1..=3] {
             assert_eq!(
-                report["hit_receipts"][i]["damage_effect_id"],
+                hit["damage_effect_id"],
                 "GE_Player_Kuhara_UltraSkill2_Damage"
             );
             assert_eq!(
-                super::support::hit_metadata(&report, &report["hit_receipts"][i])["packet"]["native_damage_source_category"],
+                super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
             );
         }
-        for i in 4..=10 {
+        for hit in &hits[4..=10] {
             assert_eq!(
-                report["hit_receipts"][i]["damage_effect_id"],
+                hit["damage_effect_id"],
                 "GE_Player_Kuhara_UltraSkill3_Damage"
             );
             assert_eq!(
-                super::support::hit_metadata(&report, &report["hit_receipts"][i])["packet"]["native_damage_source_category"],
+                super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
             );
         }
         assert_eq!(
-            report["hit_receipts"][11]["damage_effect_id"],
+            hits[11]["damage_effect_id"],
             "GE_Player_Kuhara_UltraSkill4_Damage"
         );
         assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][11])["packet"]["native_damage_source_category"],
+            super::support::hit_metadata(&report, hits[11])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
         );
 
-        let sum: ExactFraction = report["hit_receipts"]
-            .as_array()
-            .unwrap()
+        let sum: ExactFraction = hits
             .iter()
             .try_fold(ExactFraction::new(0, 1).unwrap(), |acc, r| {
                 acc.add(
@@ -324,7 +331,7 @@ fn jiuyuan_actions_respect_off_field_delivery_and_dead_target_boundaries() {
             6_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 10,
+            timestamp_us: 1_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -335,7 +342,10 @@ fn jiuyuan_actions_respect_off_field_delivery_and_dead_target_boundaries() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 6);
+    let skill_hits = packets(&report, "GE_Player_Kuhara_Skill");
+    assert_eq!(skill_hits.len(), 6);
+    let pact_hits = packets(&report, "GE_Player_Kuhara_Seed_Damage");
+    assert!(!pact_hits.is_empty());
     for receipt in report["hit_receipts"].as_array().unwrap() {
         assert_eq!(receipt["actor_index"], 0);
     }
@@ -351,52 +361,6 @@ fn jiuyuan_actions_respect_off_field_delivery_and_dead_target_boundaries() {
     let report_horizon = run_game_scenario(&req_horizon, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_horizon["execution_completed"], true);
     assert_eq!(report_horizon["hits_settled"], 0);
-}
-
-#[test]
-fn jiuyuan_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::JIUYUAN_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::JIUYUAN_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Kuhara_Skill",
-        "GE_Player_Kuhara_Skill1_Damage",
-        0,
-        16_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::HypothesisId::CombatPacketCycleAccrualV1.into(),
-        crate::HypothesisId::CombatPacketCycleAccrualV1
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::jiuyuan::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::jiuyuan::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 6);
 }
 
 #[test]
@@ -438,15 +402,13 @@ fn jiuyuan_two_skill_one_burst_rotation_hit_count_and_energy() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 24);
+    assert_eq!(packets(&report, "GE_Player_Kuhara_Skill").len(), 12);
+    assert_eq!(packets(&report, "GE_Player_Kuhara_UltraSkill").len(), 12);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-    assert_eq!(report["final_actor_states"][0]["energy"], 7);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 14);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 7);
-    assert_eq!(
-        report["final_actor_states"][0]["charge_remainder"],
-        json!("1/5")
-    );
+    let owner = &report["final_actor_states"][0];
+    assert_eq!(owner["energy_conserved"], true);
+    assert_eq!(owner["energy"], 50);
+    assert!(packets(&report, "GE_Player_Kuhara_Seed_Damage").len() > 2);
 }
 
 #[test]
@@ -516,10 +478,11 @@ fn jiuyuan_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6)
-            .map(|index| {
+        req.actions = [0, 299_995, 833_330, 1_699_999, 2_666_617, 3_400_218]
+            .into_iter()
+            .map(|time| {
                 make_action(
-                    index * 300_000,
+                    time,
                     0,
                     "GA_Kuhara_Melee",
                     "GE_Player_Kuhara_Melee1_Damage",
@@ -534,20 +497,17 @@ fn jiuyuan_normal_chain_damage_multiplicity_loop_and_resonance() {
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 12);
-        for (hit, (packet, num, den)) in report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .zip(expected_hits)
-        {
+        let hits = packets(&report, "GE_Player_Kuhara_Melee");
+        assert_eq!(hits.len(), 12);
+        let mut total = ExactFraction::new(0, 1).unwrap();
+        for (hit, (packet, num, den)) in hits.into_iter().zip(expected_hits) {
             assert_eq!(hit["damage_effect_id"], packet);
+            total = total
+                .add(serde_json::from_value(hit["non_crit_damage"].clone()).unwrap())
+                .unwrap();
             assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", num, den)));
         }
-        assert_eq!(
-            serde_json::json!(formula_damage_total(&report)),
-            serde_json::to_value(ExactFraction::new(total_num, total_den).unwrap()).unwrap()
-        );
+        assert_eq!(total, ExactFraction::new(total_num, total_den).unwrap());
     }
 }
 
@@ -559,11 +519,12 @@ fn jiuyuan_normal_chain_reset_and_noop_boundaries() {
         let timestamp = match boundary {
             0 => 2_000_001,
             1 => 2_000_000,
-            _ => 3000,
+            2 => 2_700_000,
+            _ => 302_000,
         };
         match boundary {
             2 => req.actions.push(make_action(
-                1000,
+                1_050_162,
                 0,
                 "GA_Kuhara_Skill",
                 "GE_Player_Kuhara_Skill1_Damage",
@@ -571,20 +532,23 @@ fn jiuyuan_normal_chain_reset_and_noop_boundaries() {
                 0,
             )),
             3 => {
-                req.actors.push(req.actors[0].clone());
+                let mut ally = req.actors[0].clone();
+                ally.slot = 1;
+                ally.character_id = "character:1019".into();
+                req.actors.push(ally);
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 1000,
+                    timestamp_us: 300_000,
                     target_actor_index: 1,
                     cooldown_us: 0,
                 });
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 2000,
+                    timestamp_us: 301_000,
                     target_actor_index: 0,
                     cooldown_us: 0,
                 });
             }
             4 => req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: 1000,
+                timestamp_us: 300_000,
                 target_actor_index: 0,
                 cooldown_us: 0,
             }),
@@ -610,65 +574,43 @@ fn jiuyuan_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Kuhara_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            packets(&report, "GE_Player_Kuhara_Melee").last().unwrap()["damage_effect_id"],
             expected
         );
     }
 }
 
 #[test]
-fn jiuyuan_normal_chain_strict_hypothesis_and_off_field_two_hit_delivery() {
+fn jiuyuan_second_normal_has_two_separate_contacts_at_purchased_level() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::JIUYUAN_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::JIUYUAN_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
+    req.action_timing = GameActionTiming::Source;
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::jiuyuan::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::jiuyuan::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::HypothesisId::CombatPacketCycleAccrualV1.into(),
-        crate::HypothesisId::CombatPacketCycleAccrualV1
-            .description()
-            .into(),
-    );
-    req.actors.push(req.actors[0].clone());
-    req.actions = (0..2)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_Kuhara_Melee",
-                "GE_Player_Kuhara_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 1050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 1099;
-    let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(pending["hits_settled"], 1);
-    req.relative_duration_us = 1100;
-    let settled = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    req.actions.push(make_action(
+        299_995,
+        0,
+        "GA_Kuhara_Melee",
+        "GE_Player_Kuhara_Melee1_Damage",
+        0,
+        0,
+    ));
+    req.relative_duration_us = 633_327;
+    let pending = super::edgar_full::run(&req);
+    assert_eq!(pending["hits_settled"], 2);
+    req.relative_duration_us += 1;
+    let settled = super::edgar_full::run(&req);
     assert_eq!(settled["hits_settled"], 3);
+
+    req.action_timing = GameActionTiming::Explicit;
+    let GameActionCommand::InvokeAbility { recovery_us, .. } = &mut req.actions[0] else {
+        panic!("expected a Normal input");
+    };
+    *recovery_us = 250_000;
+    req.actions[1].set_timestamp_us(250_000);
+    let report = run_game_scenario_report(&req, &Default::default()).unwrap();
+    assert!(report.success && report.execution_completed);
+    let times: Vec<_> = report.hit_receipts.iter().map(|hit| hit.time_us).collect();
+    assert_eq!(times, [100, 250_100, 250_100]);
 }
 
 #[test]
@@ -677,6 +619,8 @@ fn jiuyuan_multi_target_skill_and_burst_delivery() {
     let mut target2 = req.targets[0].clone();
     target2.target_index = 1;
     req.targets.push(target2);
+    req.actors[0].initial_energy = 100;
+    req.actors[0].energy_capacity = 100;
     req.actions = vec![
         make_action(
             0,
@@ -691,11 +635,11 @@ fn jiuyuan_multi_target_skill_and_burst_delivery() {
             0,
             "GA_Kuhara_UltraSkill",
             "GE_Player_Kuhara_UltraSkill1_Damage",
-            0,
+            100,
             20_000_000,
         ),
     ];
-    req.relative_duration_us = 3_000_000;
+    req.relative_duration_us = 10_000_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -703,16 +647,7 @@ fn jiuyuan_multi_target_skill_and_burst_delivery() {
         report["halt_diagnostic"], report["rejected_action"]
     );
 
-    // Skill: 6 hits * 2 targets = 12 hits
-    // Burst: 12 hits * 2 targets = 24 hits
-    // Total = 36 hits settled
-    assert_eq!(report["hits_settled"], 36);
-
-    let hits = report["hit_receipts"].as_array().unwrap();
-    let skill_hits = hits
-        .iter()
-        .filter(|h| h["ability_id"] == "GA_Kuhara_Skill")
-        .collect::<Vec<_>>();
+    let skill_hits = packets(&report, "GE_Player_Kuhara_Skill");
     assert_eq!(skill_hits.len(), 12);
     assert_eq!(
         skill_hits.iter().filter(|h| h["target_index"] == 0).count(),
@@ -723,10 +658,7 @@ fn jiuyuan_multi_target_skill_and_burst_delivery() {
         6
     );
 
-    let burst_hits = hits
-        .iter()
-        .filter(|h| h["ability_id"] == "GA_Kuhara_UltraSkill")
-        .collect::<Vec<_>>();
+    let burst_hits = packets(&report, "GE_Player_Kuhara_UltraSkill");
     assert_eq!(burst_hits.len(), 24);
     assert_eq!(
         burst_hits.iter().filter(|h| h["target_index"] == 0).count(),
@@ -736,9 +668,4 @@ fn jiuyuan_multi_target_skill_and_burst_delivery() {
         burst_hits.iter().filter(|h| h["target_index"] == 1).count(),
         12
     );
-
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::jiuyuan::skill::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
 }

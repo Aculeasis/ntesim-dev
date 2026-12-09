@@ -69,8 +69,7 @@ fn apply_to_target(
     command_index: usize,
     allow_elyms_retrigger: bool,
 ) -> Result<(), String> {
-    let mut assumptions = Default::default();
-    let policy = crate::registry::remora_enhancement(ctx.request, ctx.state, &mut assumptions)?;
+    let policy = crate::registry::remora_enhancement(ctx.request, ctx.state)?;
     let duration_us = policy
         .as_ref()
         .map_or(DURATION_US, |policy| policy.duration_us);
@@ -131,7 +130,6 @@ fn apply_to_target(
             ctx.state.mode_clock.relative_us(),
         )
         .map_err(|error| format!("Remora application failed: {error:?}"))?;
-    ctx.state.execution_model_assumptions.extend(assumptions);
     let armed = crate::registry::on_remora_created(
         ctx,
         owner_index,
@@ -300,10 +298,9 @@ pub(super) fn charge(
     {
         return Ok(());
     }
-    let mut assumptions = Default::default();
-    let bonus = crate::registry::charge_reaction_bonus(ctx.request, &mut assumptions)?;
-    let raw = crate::registry::charge_reaction_override(ctx.request, ctx.state, &mut assumptions)?
-        .unwrap_or(10 + bonus);
+    let bonus = crate::registry::charge_reaction_bonus(ctx.request)?;
+    let raw =
+        crate::registry::charge_reaction_override(ctx.request, ctx.state)?.unwrap_or(10 + bonus);
     let is_shinku = ctx.request.actors[recipient].character_id == "character:1076";
     let ready = world_now
         .checked_add(CHARGE_COOLDOWN_US)
@@ -315,7 +312,6 @@ pub(super) fn charge(
     ctx.state
         .reactions
         .record_reaction(super::ReactionKind::Charge);
-    ctx.state.execution_model_assumptions.extend(assumptions);
     let mut cb = crate::runtime_api::CallbackContext {
         request: ctx.request,
         state: ctx.state,

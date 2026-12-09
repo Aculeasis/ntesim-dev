@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -6,9 +5,6 @@ use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};
 use crate::simulation::{ExactFraction, GameActorConfig, GameEventPayload, GearProcConfig};
 use ntesim_core::buffs::dispatch::BuffRecipient;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsGoldWoolV1;
-pub(crate) const FINISH_MODEL: HypothesisId = HypothesisId::WeaponsGoldWoolChaosRealfinishV1;
 
 fn grant(
     owner: usize,
@@ -57,11 +53,6 @@ pub(crate) fn on_skill_finish(
         })
         .collect();
     for (bonus, duration) in grants {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            FINISH_MODEL,
-        )?;
         grant(owner, bonus, duration)?.apply(ctx)?;
     }
     Ok(())
@@ -75,11 +66,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ..
         } = proc
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             let realfinish = crate::registry::skill_gear_trigger_on_finish(ctx.request, ctx.config);
-            if realfinish {
-                ctx.record_hypothesis(FINISH_MODEL)?;
-            }
             if realfinish && ctx.action_metadata.input_role == Some(InputActionRole::RedirectSkill)
             {
                 continue;

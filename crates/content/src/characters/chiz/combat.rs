@@ -2,23 +2,10 @@
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{
     ExactFraction, GameActorCombatTransitionReceipt, GameResourceDepositReceipt,
-    GameScenarioRequest,
 };
 use ntesim_core::kernel::state::wide_fraction;
 use num_rational::BigRational;
 use num_traits::Zero;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizBattleEntryV1;
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        != Some(MODEL.description())
-    {
-        return Err("Chiz combat transitions require battle_entry_v1".into());
-    }
-    Ok(())
-}
 fn receipt(
     input: BigRational,
     repaid: BigRational,
@@ -91,11 +78,6 @@ pub(crate) fn transition(
             "Chiz combat transition requires a living actor and alternating combat state".into(),
         );
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let mut deposits = std::collections::BTreeMap::new();
     if !leaving {
         let result = deposit(&ctx.request.actors[owner], actor, entry)?;
@@ -132,13 +114,6 @@ mod tests {
         .unwrap()
         .request;
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4, 5, 6]).unwrap();
-        for model in [
-            crate::HypothesisId::ChizExactFinanceV1,
-            crate::HypothesisId::ChizHeldSkillV1,
-        ] {
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
-        }
         let mut state = crate::simulation::state::GameSimulatorState::new(&req);
         let actor = &mut state.actors[0];
         crate::registry::initialize_actor(&req.actors[0], actor, &req).unwrap();

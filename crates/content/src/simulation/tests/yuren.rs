@@ -98,10 +98,6 @@ fn yuren_projection_binds_five_tiers_with_description_placeholder_mapping() {
                 "Increases HP by <lv>{0}</>.\r\nStrengthens shields by <lv>{1}</> while the wearer's HP is above 50%."
             )
         );
-        assert_eq!(
-            report["scope"],
-            crate::weapons::yuren::HYPOTHESIS_ID.description()
-        );
         assert!(report["runtime_execution_validated"].as_bool() == Some(true));
         assert_eq!(actor.gear_procs.len(), 1);
     }

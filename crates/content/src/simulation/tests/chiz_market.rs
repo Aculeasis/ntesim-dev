@@ -8,13 +8,6 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_held::request(targets);
     req.relative_duration_us = 20_000_000;
     req.actors[0].initial_energy = 100;
-    for model in [
-        crate::HypothesisId::ChizMarketV1,
-        crate::HypothesisId::ChizRecordedMarketTraceV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req
 }
 pub(super) fn burst(time: u64) -> GameActionCommand {
@@ -51,6 +44,7 @@ fn current(report: &Value, resource: &str) -> Value {
 fn chiz_market_input_prices_settle_once_cap_proceeds_and_repay_with_recipient_shared_first_crit() {
     for targets in [1, 3] {
         let mut req = request(targets);
+        req.seed = 42;
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
         req.actions = vec![
             burst(0),
@@ -60,8 +54,9 @@ fn chiz_market_input_prices_settle_once_cap_proceeds_and_repay_with_recipient_sh
         ];
         let report = run(&req);
         // Entry: savings15000+unused loans15000. Input prices indexes2/5/7:
-        // +.38 caps30000, then -.29 ->21300, +.06 ->22578. Repay15000.
-        assert_eq!(current(&report, "chiz.grain"), json!("7578/1"));
+        // Seed 42 yields +25%, -32%, -8% at those inputs. The wallet goes
+        // from the 30000 cap to 20400 to 18768 before repaying 15000.
+        assert_eq!(current(&report, "chiz.grain"), json!("3768/1"));
         assert_eq!(current(&report, "chiz.loan_debt"), json!("0/1"));
         assert_eq!(current(&report, "chiz.market"), json!("0/1"));
         assert_eq!(report["hits_settled"], 17 * targets);
@@ -85,18 +80,24 @@ fn chiz_market_input_prices_settle_once_cap_proceeds_and_repay_with_recipient_sh
             .unwrap()
             .iter()
             .filter(|event| event["event_kind"] == "chiz_market_settlement")
-            .map(|event| event["time_us"].as_u64().unwrap())
+            .map(|event| {
+                (
+                    event["time_us"].as_u64().unwrap(),
+                    event["data"]["price_pct"].as_i64().unwrap(),
+                    event["data"]["exact_amount"].as_str().unwrap(),
+                )
+            })
             .collect();
         assert_eq!(
             settlements,
             [
-                4_700_000 + MARKET_PAUSE_US,
-                6_200_000 + MARKET_PAUSE_US,
-                7_400_000 + MARKET_PAUSE_US
+                (4_700_000 + MARKET_PAUSE_US, 25, "30000/1"),
+                (6_200_000 + MARKET_PAUSE_US, -32, "20400/1"),
+                (7_400_000 + MARKET_PAUSE_US, -8, "18768/1"),
             ]
         );
         let pools = &report["final_actor_states"][0]["fractional_resources"];
-        assert_eq!(pools["chiz.market"]["overflow"], json!("11400/1"));
+        assert_eq!(pools["chiz.market"]["overflow"], json!("7500/1"));
         for key in ["chiz.market", "chiz.grain", "chiz.loan_debt"] {
             assert_eq!(pools[key]["conserved"], true);
         }

@@ -1,52 +1,10 @@
 //! Iroi awakening auras granted as scenario-start team buffs
 //! (resonance_6 Crit DMG, Effect3 healing outgoing, resonance_3 DEF).
 //!
-//! Check direct grants and native initialization's hypothesis provenance.
+//! Check direct grants and native initialization.
 use super::*;
 use crate::runtime_api::DamageContext;
 use crate::simulation::state::GameSimulatorState;
-use crate::simulation::tests::support::has_assumption_id;
-
-#[test]
-fn native_initialization_records_selected_iroi_aura_hypotheses_and_requires_strict_acceptance() {
-    use crate::characters::iroi::awakenings::*;
-    let mut req = request_pair(ntesim_data::AwakeningSelection::prefix(6));
-    req.actions.clear();
-    let hypotheses = [
-        (
-            R6_TEAM_CRIT_AURA_HYPOTHESIS_ID,
-            R6_TEAM_CRIT_AURA_HYPOTHESIS,
-        ),
-        (R3_TEAM_DEF_AURA_HYPOTHESIS_ID, R3_TEAM_DEF_AURA_HYPOTHESIS),
-        (
-            EFFECT3_HEALING_OUTGOING_HYPOTHESIS_ID,
-            EFFECT3_HEALING_OUTGOING_HYPOTHESIS,
-        ),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    for (id, _) in hypotheses {
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            id.as_str()
-        ));
-    }
-    for (id, description) in hypotheses {
-        req.model_assumptions.insert(id.into(), description.into());
-    }
-    assert_eq!(
-        run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["execution_completed"],
-        true
-    );
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
-    req.model_assumptions.clear();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    for (id, _) in hypotheses {
-        assert!(!has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            id.as_str()
-        ));
-    }
-}
 
 fn request_pair(awakening: ntesim_data::AwakeningSelection) -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -166,10 +124,6 @@ fn run_skill_heal(
 
 #[test]
 fn iroi_r6_crit_aura_grants_team_crit_damage_while_iroi_lives() {
-    assert_eq!(
-        crate::characters::iroi::awakenings::R6_TEAM_CRIT_AURA_HYPOTHESIS_ID,
-        "iroi.r6_team_crit_aura_v1"
-    );
     let req = request_pair(ntesim_data::AwakeningSelection::prefix(6));
     let state = initialize(&req);
     let expected = Ratio {
@@ -224,10 +178,6 @@ fn iroi_r6_crit_aura_drops_when_iroi_is_defeated() {
 
 #[test]
 fn iroi_effect3_amplifies_skill_heal_gross_through_outgoing_zone() {
-    assert_eq!(
-        crate::characters::iroi::awakenings::EFFECT3_HEALING_OUTGOING_HYPOTHESIS_ID,
-        "iroi.effect3_healing_outgoing_v1"
-    );
     // Independent oracle: 1000 ATK * .943 * (1 + .36) = 1282.48 -> 1282.
     // MaxHP20000 is deliberately unrelated to healing magnitude.
     for (awakening, expected_gross) in [
@@ -291,10 +241,6 @@ fn iroi_effect3_composes_additively_with_static_healing_bonus() {
 
 #[test]
 fn iroi_r3_def_aura_scales_teammate_base_def_while_iroi_lives() {
-    assert_eq!(
-        crate::characters::iroi::awakenings::R3_TEAM_DEF_AURA_HYPOTHESIS_ID,
-        "iroi.r3_team_def_aura_v1"
-    );
     let mut req = request_pair(ntesim_data::AwakeningSelection::prefix(3));
     for actor in &mut req.actors {
         actor.static_stats.base_def = Some(1_000);

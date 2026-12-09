@@ -1,25 +1,15 @@
 //! Exact ordinary Crime is independent from Ultimate charge and Esper Cycle.
+use crate::runtime_api::ActorHitContext;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest, state::ActorRuntime};
-use crate::{HypothesisId, runtime_api::ActorHitContext};
 use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
 use std::collections::BTreeMap;
-
-pub(crate) const MODEL: HypothesisId = HypothesisId::ChaosOrdinaryCrimeV1;
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 
 pub(crate) fn initialize(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if accepted(request) {
+    {
         actor.character.chaos_mut()?.crime = Some(initial_pool(config.initial_resources.crime)?);
     }
     super::clock::initialize(request, actor)
@@ -33,17 +23,6 @@ pub(crate) fn initial_pool(initial: Option<crate::formula::Ratio>) -> Result<Exa
             .transpose()?
             .unwrap_or(ExactFraction::new(0, 1)?),
     )
-}
-
-pub(crate) fn record_initial(
-    config: &GameActorConfig,
-    request: &GameScenarioRequest,
-    assumptions: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    if config.character_id == "character:1071" && accepted(request) {
-        crate::runtime_api::record_hypothesis_id(request, assumptions, MODEL)?;
-    }
-    Ok(())
 }
 
 pub(crate) fn summary(
@@ -81,7 +60,7 @@ fn amount(effect: &str) -> u128 {
 }
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if ctx.applied_hp_loss == 0 || ctx.actor.hp == 0 || !accepted(ctx.request) {
+    if ctx.applied_hp_loss == 0 || ctx.actor.hp == 0 {
         return Ok(());
     }
     let mapped = amount(ctx.damage_effect_id);
@@ -144,17 +123,16 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn cycle(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     effect: &str,
 ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    if !accepted(request) || !effect.starts_with("GE_Player_Chaos_") {
+    if !effect.starts_with("GE_Player_Chaos_") {
         return Ok(None);
     }
     ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
         .map(|raw| {
             Ok(crate::runtime_api::PacketCycleGrant {
                 raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                hypothesis: HypothesisId::CombatPacketCycleAccrualV1,
             })
         })
         .transpose()

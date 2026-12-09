@@ -1,5 +1,4 @@
 use super::*;
-use crate::HypothesisId;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::{Value, json};
 fn skill(time: u64) -> GameActionCommand {
@@ -21,14 +20,6 @@ fn hold(duration_us: u64) -> GameHoldInput {
 }
 fn request(targets: usize, duration: u64) -> GameScenarioRequest {
     let mut req = super::hathor_clock::request(targets);
-    for model in [
-        HypothesisId::HathorTapPowerV1,
-        HypothesisId::HathorGazeV1,
-        HypothesisId::HathorHeldSkillV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req.actions = vec![skill(0)];
     req.hold_inputs.insert(0, hold(duration));
     req
@@ -40,9 +31,6 @@ fn power(report: &Value) -> &Value {
     &report["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
 }
 fn incoming(req: &mut GameScenarioRequest, time: u64, damage: u64, source: bool) {
-    let model = HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let index = req.incoming_damage_events.len();
     req.incoming_damage_events.push(GameActorDamageEvent {
         timestamp_us: time,
@@ -380,9 +368,6 @@ fn hathor_held_incoming_shield_contact_consumes_exactly_once() {
 #[test]
 fn hathor_held_hp_cost_does_not_consume_a_mark() {
     let mut req = request(1, 5_000_000);
-    let model = HypothesisId::CombatHpCostFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.hp_cost_events = vec![GameActorHpCostEvent {
         timestamp_us: 1_000_000,
         actor_index: 0,
@@ -427,14 +412,8 @@ fn hathor_held_validates_hold_and_incoming_provenance_before_execution() {
         bad.incoming_dummy_sources.insert(event, target);
         assert!(validate_game_request(&bad, &ExecutionLimits::default()).is_err());
     }
-    let mut bad = req;
-    incoming(&mut bad, 1, 1, true);
-    bad.model_assumptions
-        .remove(HypothesisId::HathorHeldSkillV1.as_str());
-    bad.hold_inputs.clear();
-    assert!(
-        validate_game_request(&bad, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("contact observer")
-    );
+    let mut bare_skill = req;
+    incoming(&mut bare_skill, 1, 1, true);
+    bare_skill.hold_inputs.clear();
+    validate_game_request(&bare_skill, &ExecutionLimits::default()).unwrap();
 }

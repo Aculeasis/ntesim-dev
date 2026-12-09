@@ -1,14 +1,12 @@
 //! Ordinary caster progress; packet contact delays only this owner's montage.
 use crate::runtime_api::{ActorHitContext, CastContext};
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
-use crate::simulation::{GameScenarioRequest, events::GameEventData, state::ActorRuntime};
+use crate::simulation::{events::GameEventData, state::ActorRuntime};
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::{BTreeMap, BTreeSet};
 mod profile;
 use profile::Gate;
 pub(crate) use profile::Kind;
-
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdOrdinaryClockV1;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -49,22 +47,10 @@ struct SpawnPulses {
     spawned: bool,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let Some(selected) = profile::select(ctx)? else {
         return Ok(());
     };
-    ctx.record_hypothesis(MODEL)?;
     let (montage, spawn) = capture(ctx, &selected)?;
     let mut clock = std::mem::take(&mut ctx.actor.character.blackbird_mut()?.clock);
     if let Some(previous) = clock.action.take() {
@@ -418,11 +404,8 @@ pub(crate) fn on_input(
     command: usize,
     input: crate::simulation::PlayerInput,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     cancel_pending(ctx, owner)?;
-    if input == crate::simulation::PlayerInput::Dash && super::secondary::accepted(ctx.request) {
+    if input == crate::simulation::PlayerInput::Dash {
         let actor = &mut ctx.state.actors[owner];
         let back = ctx.request.dash_directions.get(&command)
             == Some(&crate::simulation::GameDashDirection::Back);
@@ -483,21 +466,8 @@ pub(crate) fn on_input(
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let burst = ctx.damage_effect_id == "GE_Player_BlackBird_UltraSkill_Damage";
-    if burst && !super::form::accepted(ctx.request) {
-        return Ok(());
-    }
 
-    if ctx.damage_effect_id == super::support::PACKET && !super::support::accepted(ctx.request) {
-        return Ok(());
-    }
-    if ctx.damage_effect_id == super::support::EVOLVED_PACKET
-        && !super::support::evolved_accepted(ctx.request)
-    {
-        return Ok(());
-    }
-
-    if !accepted(ctx.request)
-        || ctx.applied_hp_loss == 0
+    if ctx.applied_hp_loss == 0
         || !matches!(
             ctx.damage_effect_id,
             "GE_Player_BlackBird_Melee1_Damage"

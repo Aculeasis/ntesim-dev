@@ -35,12 +35,6 @@ fn native_build_replaces_manual_efficiency_and_preserves_fractional_energy() {
     };
     assert_eq!(compiled.scenario.actors[0].gear_procs.len(), 1);
     assert!(
-        compiled
-            .scenario
-            .model_assumptions
-            .contains_key("weapons.good_boy_v3")
-    );
-    assert!(
         matches!(compiled.scenario.actors[0].gear_procs[0], GearProcConfig::ChargeEfficiency { multiplier: value } if value == multiplier)
     );
     let mut state = crate::simulation::state::GameSimulatorState::new(&compiled.scenario);

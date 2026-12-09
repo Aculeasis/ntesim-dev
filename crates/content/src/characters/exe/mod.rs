@@ -8,7 +8,6 @@ pub(crate) mod preview;
 pub(crate) mod timing;
 
 pub(crate) const ID: &str = "character:1074";
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ExeCombatV1;
 pub(crate) const MELEE: &str = "GA_Exe_Melee";
 pub(crate) const SKILL: &str = "GA_Exe_Skill";
 pub(crate) const BURST: &str = "GA_Exe_UltraSkill";
@@ -175,10 +174,6 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
         SUPPORT_ABILITY => QTE,
         _ => return None,
     })
-}
-
-pub(crate) fn source_assumptions() -> BTreeMap<String, String> {
-    BTreeMap::from([(MODEL.into(), MODEL.description().into())])
 }
 
 pub(super) fn passive_unlocked(config: &GameActorConfig, stage: usize) -> bool {

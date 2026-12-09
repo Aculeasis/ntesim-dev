@@ -30,10 +30,7 @@ pub(crate) use actions::project_actions_with_levels;
 #[cfg(test)]
 pub(crate) use actions::project_native_packet_coefficient;
 pub(crate) use actions::supports_hp_packet;
-pub(crate) use actions::{
-    PacketCoefficientRequest, resolve_native_packet_coefficient,
-    resolve_native_packet_coefficient_tracked,
-};
+pub(crate) use actions::{PacketCoefficientRequest, resolve_native_packet_coefficient};
 mod gear;
 mod weapon_projection;
 pub(crate) use gear::project_gear;
@@ -42,7 +39,6 @@ pub(crate) use weapon_projection::{
     add_base_hp_ratio, compile_weapon_values, finish_weapon_projection, weapon_seconds_to_us,
     weapon_wearer_item,
 };
-mod assumptions;
 mod compiler;
 pub mod preview_projection;
 mod public_actions;

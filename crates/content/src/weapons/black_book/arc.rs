@@ -1,7 +1,6 @@
-use super::HYPOTHESIS_ID;
 use crate::execution::CausalPriority;
 use crate::formula::Ratio;
-use crate::runtime_api::{CallbackContext, increment_sequence, record_hypothesis_id};
+use crate::runtime_api::{CallbackContext, increment_sequence};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::{
     ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
@@ -118,11 +117,6 @@ pub(crate) fn activate(
     parameters: Parameters,
     cooldown_until_us: u64,
 ) -> Result<(), String> {
-    record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let now_us = ctx.state.current_time_us;
     let completes_at_us = now_us
         .checked_add(parameters.startup_us)
@@ -455,10 +449,7 @@ pub(crate) fn on_target_break_damage(
 }
 
 fn metadata(effect: &str) -> ActionPacketMetadata {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: HYPOTHESIS_ID.as_str().into(),
-        description: HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),

@@ -3,9 +3,6 @@ use serde_json::Value;
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
-    let id = crate::HypothesisId::BlackbirdOrdinaryClockV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.actors[0].initial_energy = 0;
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.relative_duration_us = 30_000_000;
@@ -141,28 +138,8 @@ fn blackbird_clock_first_living_contact_and_native_bird_lifecycle_share_real_tim
     let mut req = super::blackbird_bird::request(&[
         1_750_000, 3_750_000, 5_750_000, 7_750_000, 9_750_000, 11_750_000,
     ]);
-    let id = crate::HypothesisId::BlackbirdOrdinaryClockV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.actions[1] = super::reactions::switch(1_500_000, 1);
     req.targets[0].hp_current = 0;
-    // Lacrimosa's historical ranged Normal targets dummy0. Use the real Cang
-    // AoE producer so a living marked recipient actually receives the trigger.
-    req.actors[1].character_id = "character:1023".into();
-    let id = crate::HypothesisId::BaicangPowerWordsV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
-    for action in &mut req.actions[2..] {
-        if let GameActionCommand::InvokeAbility {
-            ability_id,
-            damage_effect_id,
-            ..
-        } = action
-        {
-            *ability_id = "GA_Cang_Melee".into();
-            *damage_effect_id = "GE_Player_Cang_Melee1_Damage".into();
-        }
-    }
     let report = run(&req);
     assert_eq!(
         report["execution_completed"], true,

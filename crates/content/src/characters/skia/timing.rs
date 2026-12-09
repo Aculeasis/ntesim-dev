@@ -1,7 +1,7 @@
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, state::ActorRuntime};
 
-use super::skill::{CHAIN_HYPOTHESIS_ID, State};
+use super::skill::State;
 
 struct NormalTiming {
     combo: Option<(u64, u64)>,
@@ -63,20 +63,19 @@ pub(crate) fn next_normal(state: &State, now: u64) -> usize {
 }
 
 pub(crate) fn recovery(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     let crate::characters::RuntimeState::Skia(state) = &actor.character else {
         return None;
     };
     if ability == "GA_Skia_Skill"
-        && super::entry_state::accepted(request)
         && let Some(start) = state.ordinary_dash_started_us
         && start == actor.last_action_start_us
     {
-        return Some((start, super::entry_state::HYPOTHESIS_ID));
+        return Some(start);
     }
     let start = state.normal_started_us?;
     let fallback = state.normal_unbound_input_deadline_us?;
@@ -91,12 +90,10 @@ pub(crate) fn recovery(
             .map_or(normal.any_skill_us, |(open, _)| open),
         "GA_Skia_Skill" | "GA_Skia_UltraSkill" => normal.any_skill_us,
         // These inputs have no independent gate established for these sections.
-        "switch_actor" | "dash" => return Some((fallback, CHAIN_HYPOTHESIS_ID)),
+        "switch_actor" | "dash" => return Some(fallback),
         _ => return None,
     };
-    start
-        .checked_add(accepted)
-        .map(|time| (time, CHAIN_HYPOTHESIS_ID))
+    start.checked_add(accepted)
 }
 
 pub(crate) fn committed_dash(

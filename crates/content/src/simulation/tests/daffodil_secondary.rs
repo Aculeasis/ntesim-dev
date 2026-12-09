@@ -1,12 +1,10 @@
 use super::blackbird_secondary::{dash, stamina};
 use super::daffodil_clock::{action, normal, run, skill};
 use super::*;
-use crate::characters::daffodil::secondary::{MODEL, PLUNGE, QTE, RIPOSTE};
+use crate::characters::daffodil::secondary::{PLUNGE, QTE, RIPOSTE};
 use serde_json::json;
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::daffodil_cancel::request(targets);
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
     stamina(&mut req, 100);
     req
 }
@@ -110,11 +108,8 @@ fn daffodil_dodge_requires_the_declared_paid_profile_and_non_normal_action_consu
 }
 #[test]
 fn daffodil_dodge_immunity_keeps_its_world_deadline_after_starting_skill() {
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
     for (critical, skill_us, expires_us) in [(false, 0, 350_000), (true, 333_754, 800_000)] {
         let mut req = request(1);
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.actions = vec![dash(0, critical), skill(skill_us)];
         req.incoming_damage_events = vec![
             GameActorDamageEvent {

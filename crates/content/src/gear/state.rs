@@ -161,75 +161,13 @@ pub(crate) fn proc_selection_receipts(
     receipts
 }
 
-pub(crate) fn initialize(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-) -> Result<std::collections::BTreeMap<String, String>, String> {
-    let mut assumptions = crate::weapons::motor_candy::initialize(ctx)?;
-    assumptions.extend(crate::weapons::bit_game::initialize(ctx)?);
+pub(crate) fn initialize(ctx: &mut crate::runtime_api::CallbackContext<'_>) -> Result<(), String> {
+    crate::weapons::motor_candy::initialize(ctx)?;
+    crate::weapons::bit_game::initialize(ctx)?;
     crate::weapons::whale::initialize(ctx)?;
     crate::weapons::twinbirds::initialize(ctx)?;
     crate::weapons::echoes_on_hold::initialize(ctx)?;
-    for actor in &ctx.request.actors {
-        for proc in &actor.gear_procs {
-            let hypothesis_id = match proc {
-                GearProcConfig::DevilsBloodDamage { .. } => {
-                    Some(crate::sets::devils_blood::HYPOTHESIS_ID)
-                }
-                GearProcConfig::DiabolosChaosIgnore { .. } => {
-                    Some(crate::sets::diabolos::HYPOTHESIS_ID)
-                }
-                GearProcConfig::StreetBoxerCrit { .. } => {
-                    Some(crate::sets::street_boxer::HYPOTHESIS_ID)
-                }
-                GearProcConfig::JiaojuanBreak { .. } => {
-                    Some(crate::weapons::jiaojuan::HYPOTHESIS_ID)
-                }
-                GearProcConfig::SnowmanShieldAtk { .. } => {
-                    Some(crate::weapons::snowman::HYPOTHESIS_ID)
-                }
-                GearProcConfig::YurenHp { .. } => Some(crate::weapons::yuren::HYPOTHESIS_ID),
-                GearProcConfig::TuansanlangTeam { .. } => {
-                    Some(crate::weapons::tuansanlang::HYPOTHESIS_ID)
-                }
-                GearProcConfig::YaodaoParry { .. } => Some(crate::weapons::yaodao::HYPOTHESIS_ID),
-                GearProcConfig::ThiefCandyDodge { .. } => {
-                    Some(crate::weapons::thief_candy::HYPOTHESIS_ID)
-                }
-                GearProcConfig::DustbinBreak { .. } => Some(crate::weapons::dustbin::HYPOTHESIS_ID),
-                GearProcConfig::PoliceRatBoss { .. } => {
-                    Some(crate::weapons::police_rat::HYPOTHESIS_ID)
-                }
-                GearProcConfig::RoseThorn { .. } => Some(crate::weapons::rose::HYPOTHESIS_ID),
-                GearProcConfig::TigerTallyAtk { .. } => {
-                    Some(crate::weapons::tiger_tally::HYPOTHESIS_ID)
-                }
-                GearProcConfig::Nakupeda { .. } => Some(crate::weapons::nakupeda::HYPOTHESIS_ID),
-                GearProcConfig::BlackBookBreak { .. } => {
-                    Some(crate::weapons::black_book::HYPOTHESIS_ID)
-                }
-                GearProcConfig::JingmotingyuanCrit { .. } => {
-                    Some(crate::weapons::jingmotingyuan::HYPOTHESIS_ID)
-                }
-                GearProcConfig::RishiAtk { .. } => Some(crate::weapons::rishi::HYPOTHESIS_ID),
-                GearProcConfig::MamenFons { .. } => Some(crate::weapons::mamen::HYPOTHESIS_ID),
-                GearProcConfig::EchoesOnHold { .. } => {
-                    Some(crate::weapons::echoes_on_hold::HYPOTHESIS_ID)
-                }
-                GearProcConfig::DottedHorizon { .. } => {
-                    Some(crate::weapons::dotted_horizon::HYPOTHESIS_ID)
-                }
-                _ => None,
-            };
-            if let Some(id) = hypothesis_id {
-                crate::runtime_api::record_hypothesis_id(
-                    ctx.request,
-                    &mut ctx.state.execution_model_assumptions,
-                    id,
-                )?;
-            }
-        }
-    }
-    Ok(assumptions)
+    Ok(())
 }
 
 impl RuntimeState {

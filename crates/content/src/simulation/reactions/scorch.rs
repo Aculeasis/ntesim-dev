@@ -61,13 +61,7 @@ pub(super) fn apply_scorch_with_application(
     let existing_discord_generation = refresh.as_ref().map(|existing| existing.discord_generation);
     let enhancement = match &refresh {
         Some(existing) => existing.enhancement.clone(),
-        None => {
-            let mut assumptions = BTreeMap::new();
-            let policy =
-                crate::registry::scorch_enhancement(ctx.request, ctx.state, &mut assumptions)?;
-            ctx.state.execution_model_assumptions.extend(assumptions);
-            policy
-        }
+        None => crate::registry::scorch_enhancement(ctx.request, ctx.state)?,
     };
     let stack_cap = enhancement.as_ref().map_or(1, |policy| policy.stack_cap);
     let resonance_refresh = application == Application::ResonanceRefresh;
@@ -169,11 +163,6 @@ pub(super) fn apply_scorch_with_application(
     );
     use crate::characters::adler::temperance;
     if !resonance_refresh && let Some(adler) = temperance::owner(ctx.request, &ctx.state.actors)? {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            temperance::MODEL,
-        )?;
         let outcome = ctx
             .state
             .reactions

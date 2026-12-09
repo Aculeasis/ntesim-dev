@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "content_id": "ntesim-current",
-  "hypothesis": "Stage G automated large-scale calculation and research pipeline covering composition screening, finalist validation, multi-cycle sustainability, and acceptance deliverables compilation.",
   "scenarios": [
     "dps_1_real120",
     "dps_4_real120"

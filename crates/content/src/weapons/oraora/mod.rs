@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -12,23 +11,13 @@ use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsOraoraV1;
-
 const BUFF_ID: &str = "oraora.basic_attack_damage";
 const SOURCE: &str = "weapon:fork_oulaquantao";
 const CATEGORY_A: &str = "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A";
 // Buff_Fork_JieTi_1_3.StackLimitCount
 const MAX_STACKS: u32 = 10;
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::OraoraBasicAttackDamage { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

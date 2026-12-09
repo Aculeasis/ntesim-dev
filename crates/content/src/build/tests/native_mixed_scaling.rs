@@ -2,16 +2,16 @@ use super::*;
 
 #[test]
 fn source_mixed_curves_survive_projection_native_execution_and_replay() {
-    let (mut tables, original, mut projection) = action_fixture();
-    projection.hypothesis = "Use exact selected native stat terms within one packet base".into();
+    let (mut tables, original, projection) = action_fixture();
     let packet = "GE_Player_Mint_AirAttack1_Damage";
     let row = &mut tables.get_mut("DT_SkillDamageData").unwrap()["rows"][packet];
     row["AtkRateBaseArray"] = json!(vec![0.2; 13]);
     row["AtkRateBaseArray"][7] = json!(0.6);
     row["AtkRateBaseArray"][12] = json!(0.9);
     row["DefRateBaseArray"] = json!(vec![0.3; 13]);
+    // Mint's 20% entry DEF bonus raises live DEF to 600. The DEF term adds 180.
     for (index, numerator, denominator, expected) in
-        [(0, 1, 5, 350), (7, 3, 5, 750), (12, 9, 10, 1050)]
+        [(0, 1, 5, 380), (7, 3, 5, 780), (12, 9, 10, 1080)]
     {
         let mut scenario = original.clone();
         let actor = &mut scenario.actors[0];
@@ -99,7 +99,6 @@ fn supported_hp_mixed_projection_preserves_all_three_native_coefficients() {
             damage_effect_id: packet,
             array_index: 0,
             research_metadata: None,
-            model_assumptions: &BTreeMap::new(),
         },
     )
     .unwrap();
@@ -132,7 +131,6 @@ fn preview_and_purchased_level_projection_keep_mixed_weights_instead_of_an_atk_s
             damage_effect_id: packet,
             purchased_skill_level: 8,
             awakening: ntesim_data::AwakeningSelection::prefix(3),
-            model_assumptions: &BTreeMap::new(),
         },
     )
     .unwrap();

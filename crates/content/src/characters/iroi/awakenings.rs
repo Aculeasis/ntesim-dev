@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::runtime_api::DamageContext;
 use crate::simulation::ExactFraction;
 
@@ -27,44 +26,6 @@ pub(crate) struct State {
     pub(crate) moon_packets: std::collections::BTreeSet<String>,
     pub(crate) lamb_cooldowns: std::collections::BTreeMap<(usize, u8), u64>,
     pub(crate) bud_copy_ids: std::collections::VecDeque<u64>,
-}
-
-pub(crate) const R6_TEAM_CRIT_AURA_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiR6TeamCritAuraV1;
-pub(crate) const R3_TEAM_DEF_AURA_HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiR3TeamDefAuraV1;
-pub(crate) const EFFECT3_HEALING_OUTGOING_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::IroiEffect3HealingOutgoingV1;
-#[cfg(test)]
-pub(crate) const R6_TEAM_CRIT_AURA_HYPOTHESIS: &str = R6_TEAM_CRIT_AURA_HYPOTHESIS_ID.description();
-#[cfg(test)]
-pub(crate) const R3_TEAM_DEF_AURA_HYPOTHESIS: &str = R3_TEAM_DEF_AURA_HYPOTHESIS_ID.description();
-#[cfg(test)]
-pub(crate) const EFFECT3_HEALING_OUTGOING_HYPOTHESIS: &str =
-    EFFECT3_HEALING_OUTGOING_HYPOTHESIS_ID.description();
-
-pub(crate) fn record_initial_hypotheses(
-    config: &crate::simulation::GameActorConfig,
-    request: &crate::simulation::GameScenarioRequest,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
-) -> Result<(), String> {
-    if config.character_id != "character:1075" {
-        return Ok(());
-    }
-    for (enabled, id) in [
-        config.awakening.has_resonance_6(),
-        config.awakening.has_resonance_3(),
-        config.awakening.has_effect(3),
-    ]
-    .into_iter()
-    .zip([
-        R6_TEAM_CRIT_AURA_HYPOTHESIS_ID,
-        R3_TEAM_DEF_AURA_HYPOTHESIS_ID,
-        EFFECT3_HEALING_OUTGOING_HYPOTHESIS_ID,
-    ]) {
-        if enabled {
-            crate::runtime_api::record_hypothesis_id(request, assumptions, id)?;
-        }
-    }
-    Ok(())
 }
 
 pub(crate) fn initialize_team_effect(

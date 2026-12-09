@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -8,7 +7,6 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::{ExactFraction, GameEventReceipt, GearProcConfig};
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsRishiV2;
 pub(crate) const ARC_ABILITY: &str = "weapon:fork_rishi:arc";
 pub(crate) const CANCEL_ABILITY: &str = "weapon:fork_rishi:arc:cancel";
 // GE_Fork_rishi_RemoveSkillCD and GA_ForkTrigger_rishi_RemoveSkill share the press tag.
@@ -49,11 +47,6 @@ pub(crate) fn activate_arc(
     actor_index: usize,
     duration_us: u64,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let time_us = ctx.state.current_time_us;
     let field_until_us = time_us
         .checked_add(duration_us)

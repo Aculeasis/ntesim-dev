@@ -83,9 +83,6 @@ fn nova_removal_listeners_follow_settled_damage_and_dead_targets_have_no_end_dam
     req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 7_000_000;
     req.actions = vec![switch(0, 1)];
-    let model = crate::HypothesisId::AureliaHarmonicsB2V1;
-    req.model_assumptions
-        .insert(model.as_str().into(), model.description().into());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let times: Vec<_> = report["hit_receipts"]
         .as_array()

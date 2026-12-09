@@ -4,7 +4,6 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::ActionPacketMetadata;
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const HYPOTHESIS: crate::HypothesisId = crate::HypothesisId::HanielHarmonyEnsembleV1;
 pub(crate) const ENSEMBLE: &str = "GE_Player_Haniel_Skill2_Damage";
 pub(crate) const SYMPHONY: &str = "GE_Player_Haniel_Ultraskill2_Damage";
 pub(crate) const EXTRA: &str = "GE_Player_Haniel_UltraSkill_Extra_Damage";
@@ -199,13 +198,12 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
             }
             let now = ctx.state.current_time_us;
             let config = &ctx.request.actors[owner];
-            let bond = !super::secondary::accepted(ctx.request)
-                || ntesim_data::skill_levels::breakthrough_stage(
-                    &config.character_id,
-                    config.character_level,
-                    config.character_max_level,
-                )?
-                .0 >= 4;
+            let bond = ntesim_data::skill_levels::breakthrough_stage(
+                &config.character_id,
+                config.character_level,
+                config.character_max_level,
+            )?
+            .0 >= 4;
             let state = ctx.state.actors[owner].character.haniel_mut()?;
             let ace = state
                 .paranormal_ace_until_us
@@ -237,7 +235,7 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
 pub(crate) fn capture_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let source = Source::capture(ctx)?;
     ctx.actor.character.haniel_mut()?.ace_source = Some(Box::new(source));
-    ctx.record_hypothesis(HYPOTHESIS)
+    Ok(())
 }
 
 pub(crate) fn schedule_expiry(ctx: &mut CastContext<'_>) -> Result<(), String> {

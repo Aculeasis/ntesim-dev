@@ -1,20 +1,6 @@
 //! Explicit combat state selects the next Authority duration, never a refresh.
 use crate::runtime_api::CallbackContext;
-use crate::simulation::{ExactFraction, GameActorCombatTransitionReceipt, GameScenarioRequest};
-
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::NanallyCombatLifecycleV1;
-
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        != Some(MODEL.description())
-    {
-        return Err("Nanally combat transitions require combat_lifecycle_v1".into());
-    }
-    Ok(())
-}
+use crate::simulation::{ExactFraction, GameActorCombatTransitionReceipt};
 
 pub(crate) fn transition(
     ctx: &mut CallbackContext<'_>,
@@ -28,11 +14,6 @@ pub(crate) fn transition(
             "Nanally combat transition requires a living actor and alternating state".into(),
         );
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let state = actor.character.nanally_mut()?;
     state.out_of_combat = leaving;
     if leaving {

@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 pub(crate) mod projection;
 use crate::runtime_api::DamageContext;
 use crate::simulation::{ExactFraction, GameScenarioRequest, GearProcConfig};
@@ -6,7 +5,6 @@ use ntesim_core::buffs::dispatch::{BuffManager, BuffRecipient, BuffStackingScope
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsStreetBoxerV2;
 const POWERED_MODIFIER: &str = "street_boxer.crit_rate";
 
 pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
@@ -35,7 +33,6 @@ pub(crate) fn on_team_reaction(
     time_us: u64,
     reaction: &ntesim_data::reaction_values::ReactionResult,
     buffs: &mut Cow<'_, BuffManager>,
-    assumptions: &mut Cow<'_, BTreeMap<String, String>>,
 ) -> Result<bool, String> {
     use ntesim_data::reaction_values::ReactionResult;
     if !matches!(reaction, ReactionResult::Stain | ReactionResult::Remora) {
@@ -51,7 +48,6 @@ pub(crate) fn on_team_reaction(
         else {
             continue;
         };
-        crate::runtime_api::record_hypothesis_id(request, assumptions.to_mut(), HYPOTHESIS_ID)?;
         crate::simulation::state::apply_timed_buff(
             buffs.to_mut(),
             crate::simulation::state::TimedBuffDeclaration::reset(

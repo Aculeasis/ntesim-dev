@@ -167,10 +167,7 @@ pub(crate) fn finish(
     }
     let mut metadata = ctx.metadata.clone();
     let zero = ExactFraction::new(0, 1)?;
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: MODEL.as_str().into(),
-        description: MODEL.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let action = metadata.action_mut();
     action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
     action.gameplay_tags.clear();
@@ -203,9 +200,5 @@ pub(crate) fn finish(
         packet_ga_name: None,
         provenance: Some(provenance),
     };
-    Ok(Some(FinishDamage {
-        owner,
-        hypothesis: MODEL,
-        metadata,
-    }))
+    Ok(Some(FinishDamage { owner, metadata }))
 }

@@ -27,8 +27,6 @@ pub(crate) use execution::PreparedExecution;
 use execution::PreparedExecution;
 use program::validate_live_program;
 pub use report::BorrowedGameScenarioReport;
-#[cfg(test)]
-pub(crate) use report::merge_model_assumptions;
 pub fn run_game_scenario(
     request: &GameScenarioRequest,
     limits: &ExecutionLimits,
@@ -49,6 +47,7 @@ pub fn run_game_scenario_report(
 /// No combat state, event queue or RNG survives a call to `run`.
 pub struct PreparedGameScenario {
     request: GameScenarioRequest,
+    setup_identity: super::model::CombatSetupIdentity,
     talent_receipts: Vec<Value>,
     serialized_talents: Box<RawValue>,
     packets: Vec<Option<crate::simulation::metadata::SharedPacketMetadata>>,
@@ -59,20 +58,13 @@ impl PreparedGameScenario {
     pub fn new(request: &GameScenarioRequest, limits: &ExecutionLimits) -> Result<Self, String> {
         #[cfg(feature = "performance-diagnostics")]
         let _span = crate::performance::Span::new("scenario.prepare");
-        let packets = crate::simulation::validation::validate_and_resolve(request, limits)?;
-        let projected = crate::simulation::talents::project(request)?;
-        let (request, talent_receipts, packets) = match projected {
-            Some((request, receipts)) => {
-                let packets =
-                    crate::simulation::validation::validate_and_resolve(&request, limits)?;
-                (request, receipts, packets)
-            }
-            None => (request.clone(), Vec::new(), packets),
-        };
+        let setup_identity = request.combat_setup_identity()?;
+        let (request, talent_receipts, packets) = prepare_actions(request, limits)?;
         let serialized_talents =
             serde_json::value::to_raw_value(&talent_receipts).map_err(|error| error.to_string())?;
         Ok(Self {
             request,
+            setup_identity,
             talent_receipts,
             serialized_talents,
             packets,
@@ -103,6 +95,7 @@ impl PreparedGameScenario {
             &self.packets,
             branches,
             energy_waits,
+            self.setup_identity.for_seed(seed).into(),
         )?;
         Ok(BorrowedGameScenarioReport {
             report,
@@ -110,6 +103,24 @@ impl PreparedGameScenario {
             serialized_talents: &self.serialized_talents,
         })
     }
+}
+
+type PreparedActions = (
+    GameScenarioRequest,
+    Vec<Value>,
+    Vec<Option<crate::simulation::metadata::SharedPacketMetadata>>,
+);
+
+fn prepare_actions(
+    request: &GameScenarioRequest,
+    limits: &ExecutionLimits,
+) -> Result<PreparedActions, String> {
+    let packets = crate::simulation::validation::validate_and_resolve(request, limits)?;
+    if let Some((projected, receipts)) = crate::simulation::talents::project(request)? {
+        let packets = crate::simulation::validation::validate_and_resolve(&projected, limits)?;
+        return Ok((projected, receipts, packets));
+    }
+    Ok((request.clone(), Vec::new(), packets))
 }
 
 /// Prepared live NTE program. The immutable scenario and packet metadata are
@@ -155,9 +166,9 @@ fn run_prepared(
     prepared_packets: &[Option<crate::simulation::metadata::SharedPacketMetadata>],
     branches: &[crate::simulation::GameLiveBranch],
     energy_waits: &[crate::simulation::GameLiveEnergyWait],
+    setup_identity: String,
 ) -> Result<GameScenarioReport, String> {
-    let (mut execution, lifecycle_assumptions) =
-        PreparedExecution::new(request, seed, branches, energy_waits)?;
+    let mut execution = PreparedExecution::new(request, seed, branches, energy_waits)?;
     if let Some(halt) = &request.source_halt {
         if seed != request.seed {
             return Err("Source halt replay requires its executed seed.".into());
@@ -188,7 +199,7 @@ fn run_prepared(
     } else {
         execution.process_events(request, limits, prepared_packets, branches, energy_waits)?;
     }
-    execution.into_report(request, seed, lifecycle_assumptions)
+    execution.into_report_with_identity(request, seed, setup_identity)
 }
 
 #[cfg(test)]
@@ -225,37 +236,3 @@ mod zankou_passive_tests;
 #[cfg(test)]
 #[path = "../tests/street_boxer.rs"]
 mod street_boxer_tests;
-
-#[cfg(test)]
-mod assumption_merge_tests {
-    use super::merge_model_assumptions;
-
-    #[test]
-    fn callback_healing_hypothesis_reaches_resolved_report_assumptions() {
-        let mut resolved = std::collections::BTreeMap::new();
-        merge_model_assumptions(
-            &mut resolved,
-            [(
-                crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.into(),
-                crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID
-                    .description()
-                    .into(),
-            )],
-        )
-        .unwrap();
-        assert_eq!(
-            resolved[crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()],
-            crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
-        );
-        assert!(
-            merge_model_assumptions(
-                &mut resolved,
-                [(
-                    crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.into(),
-                    "conflicting".into()
-                )]
-            )
-            .is_err()
-        );
-    }
-}

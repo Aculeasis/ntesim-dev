@@ -21,7 +21,7 @@ fn crowbar_native_redirect_cycles_capture_live_self_bi_without_refresh_or_break_
             config,
             Default::default(),
             &ExecutionLimits::default(),
-            &script.options[0].loc,
+            &script,
         )
         .unwrap()
         .run(42)

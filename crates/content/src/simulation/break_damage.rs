@@ -6,12 +6,10 @@ use super::{
 };
 use crate::simulation::hit_history::{HitDetails, SettledHit};
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
-use crate::{HypothesisId, execution::CausalPriority, formula::Ratio};
-use std::collections::BTreeMap;
+use crate::{execution::CausalPriority, formula::Ratio};
 
 mod metadata;
 mod values;
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatLiveBreakDamageV1;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct BreakPacket {
@@ -31,11 +29,6 @@ pub(crate) fn schedule(
     command_index: usize,
     target_index: usize,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        request,
-        &mut state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let bar = state.targets[target_index]
         .break_state
         .as_ref()
@@ -48,7 +41,6 @@ pub(crate) fn schedule(
         .enumerate()
         .filter_map(|(i, a)| (a.hp > 0).then_some(i))
         .collect();
-    let mut assumptions = BTreeMap::new();
     let mut packets = Vec::new();
     let mut repeats = Vec::new();
     let mut consumed_statuses = Vec::new();
@@ -72,7 +64,6 @@ pub(crate) fn schedule(
                 request,
                 state,
                 actor_index,
-                &mut assumptions,
             )?)?;
         let kit = crate::registry::break_modifiers(&crate::runtime_api::BreakContext {
             world_time_us: state.mode_clock.relative_us(),
@@ -156,7 +147,6 @@ pub(crate) fn schedule(
     sequence
         .checked_add(count)
         .ok_or("Break event sequence overflow")?;
-    state.execution_model_assumptions.extend(assumptions);
     for (owner, id, source) in consumed_statuses {
         state.buffs.remove_owned_buff(&id, source, owner);
     }
@@ -210,9 +200,6 @@ pub(super) fn settle(
         .state
         .origins
         .identify(ctx.request, packet.command_index)?;
-    let execution_model_assumption_ids = ctx
-        .state
-        .record_receipt_assumption_pairs([(HYPOTHESIS_ID.as_str(), HYPOTHESIS_ID.description())])?;
     let metadata_id = ctx.state.intern_action_packet_metadata(&packet.metadata)?;
     let hit_index = ctx.hits.len();
     let zero = F::new(0, 1)?;
@@ -235,7 +222,6 @@ pub(super) fn settle(
             damage_base_override: None,
             control_applications: Vec::new(),
             break_contribution: Some(packet.contribution),
-            execution_model_assumption_ids,
             scaling_stat: super::NativeScalingStat::Atk,
             scaling_rate: Ratio::zero(),
             static_general_damage_bonus: zero,

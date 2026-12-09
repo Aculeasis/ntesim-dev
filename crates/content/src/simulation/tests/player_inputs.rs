@@ -76,28 +76,32 @@ fn player_inputs_lacrimosa_both_forms_switch_damage_and_truck() {
     }
     let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
     assert!(report.execution_completed);
-    assert_eq!(report.hit_receipts.len(), 38);
+    let direct = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.damage_effect_id != "GE_Player_Lacrimosa_Blood_Damage")
+        .collect::<Vec<_>>();
+    assert_eq!(direct.len(), 38);
     assert_eq!(
-        report.total_damage_exact,
+        direct
+            .iter()
+            .fold(ExactFraction::new(0, 1).unwrap(), |total, hit| {
+                total.add(hit.damage).unwrap()
+            }),
         ExactFraction::new(22_297, 1).unwrap()
     );
     assert_eq!(report.final_actor_states[0].attack_mode, "ranged");
     assert_eq!(
-        report.hit_receipts[0].damage_effect_id,
+        direct[0].damage_effect_id,
         "GE_Player_Lacrimosa_SwitchModB_Damage"
     );
     assert_eq!(
-        report.hit_receipts[1].damage_effect_id,
+        direct[1].damage_effect_id,
         "GE_Player_Lacrimosa_B_Melee1_Damage"
     );
     assert_eq!(
-        report.hit_receipts[16].damage_effect_id,
+        direct[16].damage_effect_id,
         "GE_Player_Lacrimosa_UltraSkillModB_Damage"
-    );
-    assert!(
-        report
-            .resolved_model_assumption_ids
-            .contains(crate::characters::lacrimosa::skill::FORM_HYPOTHESIS_ID.as_str())
     );
 }
 
@@ -120,14 +124,21 @@ fn player_inputs_dash_resets_chain_without_resetting_lacrimosa_form() {
     ];
     let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report.final_actor_states[0].attack_mode, "melee");
+    let direct = |command| {
+        report.hit_receipts.iter().filter(move |hit| {
+            hit.command_index == Some(command)
+                && hit.damage_effect_id != "GE_Player_Lacrimosa_Blood_Damage"
+        })
+    };
+    let first = direct(1);
+    let after_dash = direct(3);
+    let packets = |hit: &crate::simulation::GameHitReceipt| {
+        (hit.damage_effect_id.clone(), hit.non_crit_damage)
+    };
+    assert_eq!(first.clone().count(), 2);
     assert_eq!(
-        report.total_damage_exact,
-        ExactFraction::new(2_538, 1).unwrap()
-    );
-    assert_eq!(report.hit_receipts.len(), 5);
-    assert_eq!(
-        report.hit_receipts[3].damage_effect_id,
-        "GE_Player_Lacrimosa_B_Melee1_Damage"
+        first.map(packets).collect::<Vec<_>>(),
+        after_dash.map(packets).collect::<Vec<_>>()
     );
 }
 
@@ -195,7 +206,7 @@ fn player_inputs_failed_admission_preserves_aim_and_reports_input_index() {
 }
 
 #[test]
-fn player_inputs_only_non_damage_inputs_keep_reached_assumptions() {
+fn player_inputs_allow_non_damage_commands() {
     let mut req = request("character:1033");
     req.actions = vec![
         input(0, PlayerInput::Special),
@@ -204,16 +215,6 @@ fn player_inputs_only_non_damage_inputs_keep_reached_assumptions() {
     let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
     assert!(report.hit_receipts.is_empty());
     assert_eq!(report.final_actor_states[0].attack_mode, "normal");
-    assert!(
-        report
-            .resolved_model_assumption_ids
-            .contains(super::super::inputs::TIMING_ID.as_str())
-    );
-    assert!(
-        report
-            .resolved_model_assumption_ids
-            .contains(crate::characters::player_inputs::AIM_HYPOTHESIS_ID.as_str())
-    );
     req.actors[0].character_id = "character:1019".into();
     assert!(
         validate_game_request(&req, &ExecutionLimits::default())
@@ -279,14 +280,24 @@ fn player_inputs_form_change_preserves_already_scheduled_packet() {
         ),
     ];
     let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
+    let delayed = report
+        .hit_receipts
+        .iter()
+        .find(|hit| hit.command_index == Some(0))
+        .unwrap();
     assert_eq!(
-        report.hit_receipts.last().unwrap().damage_effect_id,
+        delayed.damage_effect_id,
         "GE_Player_Lacrimosa_Melee1_Damage"
     );
-    assert_eq!(report.hit_receipts.last().unwrap().time_us, 2_000_000);
+    assert_eq!(delayed.time_us, 2_000_000);
+    let after_switch = report
+        .hit_receipts
+        .iter()
+        .find(|hit| hit.command_index == Some(2))
+        .unwrap();
     assert_eq!(
-        report.total_damage_exact,
-        ExactFraction::new(2035, 1).unwrap()
+        after_switch.damage_effect_id,
+        "GE_Player_Lacrimosa_B_Melee1_Damage"
     );
     assert_eq!(report.final_actor_states[0].attack_mode, "melee");
 }
@@ -300,29 +311,28 @@ fn player_inputs_special_uses_normal_talent_and_resonance() {
         req.actions = vec![input(0, PlayerInput::Special)];
         let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
-            report.total_damage_exact,
+            report.hit_receipts[0].non_crit_damage,
             ExactFraction::new(damage, 1).unwrap()
         );
     }
 }
 
 #[test]
-fn player_input_report_receipt_defaults_critical_success_for_legacy_json() {
+fn player_input_report_receipt_defaults_missing_critical_success() {
     let report =
         run_game_scenario_report(&request("character:1004"), &ExecutionLimits::default()).unwrap();
-    let mut legacy = serde_json::to_value(report).unwrap();
-    legacy["player_input_receipts"] = serde_json::json!([{
+    let mut report_json = serde_json::to_value(report).unwrap();
+    report_json["player_input_receipts"] = serde_json::json!([{
         "command_index": 0,
         "actor_index": 0,
         "time_us": 0,
         "input": "dash",
         "attack_mode_before": "normal",
-        "attack_mode_after": "normal",
-        "execution_model_assumption_ids": []
+        "attack_mode_after": "normal"
     }]);
 
-    let legacy_report: GameScenarioReport = serde_json::from_value(legacy).unwrap();
-    let receipt = &legacy_report.player_input_receipts[0];
+    let report: GameScenarioReport = serde_json::from_value(report_json).unwrap();
+    let receipt = &report.player_input_receipts[0];
     assert_eq!(receipt.input, PlayerInput::Dash);
     assert!(!receipt.critical_success);
 }

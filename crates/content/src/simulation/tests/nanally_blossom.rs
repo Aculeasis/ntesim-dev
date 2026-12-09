@@ -50,11 +50,6 @@ fn nanally_blossom_off_field_b2_enhances_two_continuing_generations_without_taki
         assert_eq!(hit.non_crit_damage, ExactFraction::new(7200, 1).unwrap());
         assert!(!hit.critical);
     }
-    assert!(
-        report
-            .resolved_model_assumption_ids
-            .contains(crate::characters::nanally::blossom::MODEL.as_str())
-    );
     let replay = serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
     assert_eq!(
         serde_json::to_value(report).unwrap(),
@@ -80,11 +75,6 @@ fn nanally_blossom_locked_or_defeated_provider_keeps_the_base_schedule() {
             hits.iter().map(|hit| hit.time_us).collect::<Vec<_>>(),
             [2, 4, 6, 8, 10].map(|s| s * 1_000_000)
         );
-        assert!(
-            !report
-                .resolved_model_assumption_ids
-                .contains(crate::characters::nanally::blossom::MODEL.as_str())
-        );
     }
 }
 
@@ -97,9 +87,6 @@ fn nanally_blossom_provider_defeat_preserves_existing_buds_and_rechecks_new_birt
         actor_index: 2,
         delivered_damage: req.actors[2].initial_hp,
     });
-    let model = super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let report = run(&req);
     assert_eq!(
         pistils(&report)
@@ -168,9 +155,6 @@ fn jiuyuan_second_blossom_passive_plants_once_then_adds_own_attachment_damage() 
     jiuyuan.talent_levels = Some([1; 3]);
     jiuyuan.awakening = ntesim_data::AwakeningSelection::prefix(0);
     req.actors.push(jiuyuan);
-    let model = crate::characters::jiuyuan::pact::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let report = run(&req);
     assert!(report.hit_receipts.iter().all(|hit| hit.actor_index != 3));
 

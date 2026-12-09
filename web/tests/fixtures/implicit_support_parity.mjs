@@ -8,11 +8,11 @@ import { createReplay } from '../../src/domain/replay/model.ts';
 export async function verifyImplicitSupportParity({ engine, simulate, input, cli }) {
   for (const owner of ['sakiri', 'zero']) {
     for (const action of ['attack', 'dash']) {
-      const { request } = engine.compileScript(`options duration=2 crit=fixed;
+      const { request } = engine.compileScript(`options duration=4 crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         ${owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;
-        active mint; mint attack; ${owner} ${action};`);
+        active mint; mint attack; wait(1); ${owner} ${action};`);
       writeFileSync(input, `[${stringifyWasmInput(request)}]`);
       const native = spawnSync(cli, ['run-game-suite', input], {
         encoding: 'utf8',

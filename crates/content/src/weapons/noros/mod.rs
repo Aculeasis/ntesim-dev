@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -12,8 +11,6 @@ pub(crate) struct State {
     pub(crate) ready_at_us: u64,
 }
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsNorosV1;
-
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.action_metadata.input_role != Some(InputActionRole::RedirectSkill) {
         return Ok(());
@@ -25,7 +22,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             cooldown_us,
         } = proc
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             if ctx.time_us < ctx.actor.equipment.noros.ready_at_us {
                 continue;
             }

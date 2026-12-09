@@ -9,12 +9,7 @@ pub(crate) enum Family {
     Normal,
 }
 
-pub(crate) fn gate(
-    actor: &ActorRuntime,
-    now: u64,
-    continuation: bool,
-    family: Family,
-) -> Result<Option<u64>, String> {
+pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Option<u64>, String> {
     let crate::characters::RuntimeState::Chaos(state) = &actor.character else {
         return Ok(None);
     };
@@ -24,11 +19,7 @@ pub(crate) fn gate(
     let Some(action) = &clock.action else {
         return Ok(None);
     };
-    let end_progress = if continuation {
-        continuation_progress(action).unwrap_or(action.recovery)
-    } else {
-        action.recovery
-    };
+    let end_progress = continuation_progress(action).unwrap_or(action.recovery);
     let end = deadline(clock, action, end_progress)?;
     // Both montages open Jump and AnySkill on the same notify. Let the input
     // use that exact boundary while the source action is still current.
@@ -172,13 +163,7 @@ fn deadline(clock: &Clock, action: &Action, progress: u64) -> Result<u64, String
 
 /// A combo reads the preceding admitted Normal's captured form and progress.
 /// Hold duration overlaps that montage on the real axis, never a new idle lead-in.
-pub(crate) fn combo(
-    actor: &ActorRuntime,
-    now: u64,
-    hold: u64,
-    normal: bool,
-    continuation: bool,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+pub(crate) fn combo(actor: &ActorRuntime, now: u64, hold: u64) -> Result<Option<u64>, String> {
     let crate::characters::RuntimeState::Chaos(state) = &actor.character else {
         return Ok(None);
     };
@@ -189,9 +174,7 @@ pub(crate) fn combo(
         return Ok(None);
     };
     let minimum_hold = minimum_hold(action.kind);
-    if let Kind::VerdictFull(_) = action.kind
-        && continuation
-    {
+    if let Kind::VerdictFull(_) = action.kind {
         // The reached EndAbilitySkill marker bounds the live branch after its
         // earlier AnySkill admission gate. Unused pose-tail length is not retained.
         let end = continuation_end(clock, action)?.ok_or("Chaos continuation endpoint missing")?;
@@ -213,9 +196,9 @@ pub(crate) fn combo(
         if gate >= end {
             return Err("Chaos continuation hold cannot fit before EndAbilitySkill".into());
         }
-        return Ok(Some((gate, super::super::cancel::CONTINUATION)));
+        return Ok(Some(gate));
     }
-    if !normal || now >= deadline(clock, action, action.recovery)? {
+    if now >= deadline(clock, action, action.recovery)? {
         return Ok(None);
     }
     let progress = match action.kind {
@@ -248,10 +231,7 @@ pub(crate) fn combo(
     if held >= deadline(clock, action, action.recovery)? {
         return Err("Chaos combo hold cannot fit inside its preceding montage".into());
     }
-    Ok(Some((
-        deadline(clock, action, progress + 1)?.max(held),
-        super::super::cancel::COMBO,
-    )))
+    Ok(Some(deadline(clock, action, progress + 1)?.max(held)))
 }
 
 fn normal_progress(stage: usize, transformed: bool) -> Result<u64, String> {
@@ -277,12 +257,7 @@ fn normal_progress(stage: usize, transformed: bool) -> Result<u64, String> {
     })
 }
 
-pub(crate) fn input_window(
-    actor: &ActorRuntime,
-    now: u64,
-    normal: bool,
-    continuation: bool,
-) -> Result<u64, String> {
+pub(crate) fn input_window(actor: &ActorRuntime, now: u64) -> Result<u64, String> {
     let crate::characters::RuntimeState::Chaos(state) = &actor.character else {
         return Err("Chaos hold window requires its native state.".into());
     };
@@ -291,10 +266,7 @@ pub(crate) fn input_window(
     };
     // A plain stage can still commit a funded full stage at its boundary.
     // Advance through native events and re-evaluate instead of predicting Crime.
-    Ok(
-        combo(actor, now, minimum_hold(action.kind), normal, continuation)?
-            .map_or(actor.locked_until_us, |(deadline, _)| deadline),
-    )
+    Ok(combo(actor, now, minimum_hold(action.kind))?.unwrap_or(actor.locked_until_us))
 }
 
 fn minimum_hold(kind: Kind) -> u64 {

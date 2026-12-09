@@ -14,22 +14,6 @@ pub(crate) mod support;
 pub(crate) mod verdict;
 pub(crate) mod warrant;
 
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [
-        clock::MODEL,
-        resources::MODEL,
-        form::MODEL,
-        verdict::MODEL,
-        secondary::MODEL,
-        support::MODEL,
-        warrant::TRANSFER,
-        remora::MODEL,
-    ]
-    .into_iter()
-    .map(|id| (id.into(), id.description().into()))
-    .collect()
-}
-
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
         "GA_Chaos071_Melee" => Some("GE_Player_Chaos_Melee1_Damage"),

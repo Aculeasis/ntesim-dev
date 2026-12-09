@@ -5,7 +5,6 @@ pub mod dsl;
 pub mod performance;
 pub mod registry;
 pub mod simulation;
-pub use ntesim_contracts::{HypothesisDescription, HypothesisId};
 use ntesim_core::{execution, formula, rng};
 use ntesim_data::{damage_values, equipment};
 

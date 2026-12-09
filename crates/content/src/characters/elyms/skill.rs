@@ -8,12 +8,6 @@ use crate::simulation::state::ActorRuntime;
 use crate::simulation::{GameActionCommand, GameAdmissionReason, GameScenarioRequest};
 use std::collections::BTreeMap;
 
-pub(crate) const CHAIN_HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::ElymsNormalChainV1;
-pub(crate) const SKILL_REDIRECT_HYPOTHESIS_ID: crate::HypothesisId =
-    crate::HypothesisId::ElymsSkillRedirectV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: crate::HypothesisId =
-    crate::HypothesisId::ElymsAoeAllInRangeDummyV1;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Connection {
     #[default]
@@ -550,9 +544,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .unwrap_or_default();
 
     if ability_id == "GA_Elyms_QTE" {
-        if ctx.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         let is_switch_entry = matches!(
             ctx.request.actions.get(ctx.command_index),
             Some(GameActionCommand::SwitchActor { .. })
@@ -588,7 +579,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if packet != "GE_Player_Elyms_Melee1_Damage" {
             return Err("Elyms Melee requires GE_Player_Elyms_Melee1_Damage primary packet".into());
         }
-        ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
         let (is_crosstalk, stage) = {
             let state = ctx.actor.character.elyms_mut()?;
             let appear = state.entry_normal_ready;
@@ -609,9 +599,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             state.normal_started_us = Some(ctx.time_us);
             (crosstalk, raw_stage)
         };
-        if ctx.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         let kind = if is_crosstalk {
             match stage {
                 0 => {
@@ -653,11 +640,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                         "GE_Player_Elyms_MeleeB3_1_Damage",
                         ctx.hit_time_us,
                     )?;
-                    let progress = if super::clock::accepted(ctx.request) {
-                        super::clock::profile::MELEEB3_ADDE_PROGRESS
-                    } else {
-                        0
-                    };
+                    let progress = { super::clock::profile::MELEEB3_ADDE_PROGRESS };
                     push_event(
                         ctx,
                         progress,
@@ -725,11 +708,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 4 => {
                     ctx.replace_native_primary_packet("GE_Player_Elyms_Melee5_Damage")?;
                     ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee5_Damage")?;
-                    let progress = if super::clock::accepted(ctx.request) {
-                        super::clock::profile::MELEE5_ADDE_PROGRESS
-                    } else {
-                        0
-                    };
+                    let progress = { super::clock::profile::MELEE5_ADDE_PROGRESS };
                     push_event(
                         ctx,
                         progress,
@@ -750,10 +729,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     if ability_id == "GA_Elyms_Skill" {
-        ctx.record_hypothesis(SKILL_REDIRECT_HYPOTHESIS_ID)?;
-        if ctx.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         {
             let state = ctx.actor.character.elyms_mut()?;
             state.riposte_ready = false;
@@ -773,11 +748,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill2_Damage", ctx.hit_time_us)?;
             }
             ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill2_1_Damage", ctx.hit_time_us)?;
-            let progress = if super::clock::accepted(ctx.request) {
-                super::clock::profile::SKILL2_MANAGE_PROGRESS
-            } else {
-                0
-            };
+            let progress = { super::clock::profile::SKILL2_MANAGE_PROGRESS };
             push_event(
                 ctx,
                 progress,
@@ -831,7 +802,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill3_1_Damage", ctx.hit_time_us)?;
             let extra = r6 && consumed > 0;
             if extra {
-                ctx.record_hypothesis(super::awakenings::MODEL)?;
                 ctx.schedule_native_aoe_group(
                     "GE_Player_Elyms_Skill3Extra_Damage",
                     ctx.hit_time_us,
@@ -852,11 +822,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill1_1_Damage", ctx.hit_time_us)?;
             }
             ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill1_2_Damage", ctx.hit_time_us)?;
-            let progress = if super::clock::accepted(ctx.request) {
-                super::clock::profile::SKILL1_ADDE_PROGRESS
-            } else {
-                0
-            };
+            let progress = { super::clock::profile::SKILL1_ADDE_PROGRESS };
             push_event(
                 ctx,
                 progress,
@@ -874,7 +840,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     if ability_id == "GA_Elyms_UltraSkill" {
-        ctx.record_hypothesis(super::on_the_line::MODEL)?;
         let (snap_conn, consumed_before_q, is_st) = {
             let owner = ctx.actor_index;
             let queue = &mut *ctx.queue;
@@ -916,9 +881,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             )?;
             super::clock::Kind::BurstB
         } else {
-            if ctx.targets.len() > 1 {
-                ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-            }
             ctx.scope_primary_aoe_group("GE_Player_Elyms_UltraSkillA1_Damage")?;
             for _ in 0..2 {
                 ctx.schedule_native_aoe_group(

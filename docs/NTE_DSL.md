@@ -226,7 +226,7 @@ nanally special, attack:4, dash, attack:3;
 lacrimosa special, attack:5, burst, special, attack:5;
 ```
 
-The research adapter schedules `special` with 800ms recovery and `dash` with 500ms recovery. Without the explicit stamina profile above, both retain zero energy cost and no cooldown under `inputs.special_dodge_timing_v1`; this historical partial model supplies no stamina-dependent owner permission. Configured dash uses the shared stamina cost/cooldown model. Animation cancellation, invulnerability and dash damage remain unmodeled. Player-input commands carry no caller timings, coefficients or desired mode. A failed admission preserves the mode and reports the blocked input. There is no `attack[mode=ranged]` override.
+The generic input timing uses 800ms recovery for `special` and 500ms for `dash` where an owner supplies no timing override. An authored stamina profile gives Dodge its shared stamina cost and cooldown. Sakiri's assumed Critical Dodge can trigger Thief's Candy without a stamina profile. Her Riposte requires a paid Critical Dodge. Player-input commands carry no caller timings, coefficients or desired mode. A failed admission preserves the mode and reports the blocked input. There is no `attack[mode=ranged]` override.
 
 Action parameters (owner support is required):
 
@@ -527,9 +527,8 @@ absolute time within the independent execution ceiling; `damage` is a nonnegativ
 safe integer (including zero). Events sort by time, preserving declaration
 order at equal times. Named recipients remain fixed after switching. The
 compiled `incomingDamageLocations` array follows the sorted event indices,
-which are retained by report/replay receipts. The existing explicit incoming
-settlement hypothesis is included in the compiled request. No damage is
-inserted as an ordinary action or inferred from a dummy's behavior.
+which are retained by report/replay receipts. The compiled request carries
+these events as delivered damage on its independent incoming schedule.
 
 Periodic `hurt every` declarations are executable through the same incoming schedule:
 all declared events are pre-sampled and merged with fixed `incoming` declarations

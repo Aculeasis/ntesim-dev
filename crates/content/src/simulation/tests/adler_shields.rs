@@ -13,23 +13,21 @@ pub(super) fn settle_adler_callback(
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
     let mut trace = Vec::new();
-    crate::callbacks::apply(
-        crate::callbacks::ContentEvent::AdlerBlessingShield {
-            granter_index,
-            recipient_index,
-            amount: ExactFraction::new(amount.into(), 1).unwrap(),
-            duration_us: if request.actors[granter_index].awakening.has_effect(6) {
-                12_000_000
-            } else {
-                8_000_000
-            },
-        },
+    crate::characters::adler::skill::apply_blessing_shield(
         &mut crate::runtime_api::CallbackContext {
             state,
             request,
             queue: &mut queue,
             sequence: &mut sequence,
             trace: &mut trace,
+        },
+        granter_index,
+        recipient_index,
+        ExactFraction::new(amount.into(), 1).unwrap(),
+        if request.actors[granter_index].awakening.has_effect(6) {
+            12_000_000
+        } else {
+            8_000_000
         },
     )
     .unwrap();
@@ -66,9 +64,43 @@ pub(super) fn settle_incoming_event(
 }
 
 #[test]
+fn adler_explicit_skill_uses_the_authored_hit_and_grants_blessing_at_cast() {
+    let mut req = request();
+    req.action_timing = crate::simulation::GameActionTiming::Explicit;
+    req.actors[0].static_stats.base_def = Some(1000);
+    req.actors[0].static_stats.def = 1000;
+    req.relative_duration_us = 1_000_000;
+    let mut skill = def_action(
+        0,
+        "GA_Adler_Skill",
+        "GE_Player_Adler_Skill2_Damage",
+        Ratio::one(),
+    );
+    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut skill {
+        *hit_delay_us = 200_000;
+    }
+    req.actions = vec![skill];
+    req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
+        timestamp_us: 250_000,
+        actor_index: 0,
+        delivered_damage: 1000,
+    }];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], true);
+    let hits = report["hit_receipts"].as_array().unwrap();
+    assert_eq!(hits.len(), 3);
+    assert!(hits.iter().all(|hit| hit["time_us"] == 200_000));
+    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
+    assert_eq!(
+        report["incoming_damage_receipts"][0]["absorbed_by_shields"][0]["amount"],
+        1000
+    );
+}
+
+#[test]
 fn adler_blessing_shield_uses_native_level_def_and_additive_efficiency() {
     for (awakening, skill_level, static_bonus, expected) in [
-        (0, 1, Ratio::zero(), 1800),
+        (0, 1, Ratio::zero(), 1960),
         (
             0,
             1,
@@ -76,7 +108,7 @@ fn adler_blessing_shield_uses_native_level_def_and_additive_efficiency() {
                 numerator: 1,
                 denominator: 5,
             },
-            2160,
+            2352,
         ),
         (
             3,
@@ -85,10 +117,10 @@ fn adler_blessing_shield_uses_native_level_def_and_additive_efficiency() {
                 numerator: 1,
                 denominator: 5,
             },
-            2716,
+            2957,
         ),
-        (0, 8, Ratio::zero(), 3084),
-        (3, 8, Ratio::zero(), 3997),
+        (0, 8, Ratio::zero(), 3358),
+        (3, 8, Ratio::zero(), 4352),
     ] {
         let mut req = request();
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
@@ -112,84 +144,13 @@ fn adler_blessing_shield_uses_native_level_def_and_additive_efficiency() {
             report["final_actor_states"][0]["active_shields"][0]["max_hp"],
             expected
         );
-        assert!(support::has_reported_receipt_assumption(
-            &report,
-            &report["action_metadata_ledger"][0],
-            crate::characters::adler::skill::BLESSING_HYPOTHESIS_ID.as_str()
-        ));
-    }
-
-    let mut a6 = request();
-    a6.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    a6.actors[0].static_stats.base_def = Some(1000);
-    a6.actors[0].static_stats.def = 1000;
-    a6.actions = vec![def_action(
-        0,
-        "GA_Adler_Skill",
-        "GE_Player_Adler_Skill2_Damage",
-        Ratio {
-            numerator: 1,
-            denominator: 5,
-        },
-    )];
-    let metadata = crate::simulation::metadata::resolve_requested_action_packet(
-        &a6.content_id,
-        ntesim_data::skill_levels::frozen::tables(),
-        "character:1033",
-        "GA_Adler_Skill",
-        "GE_Player_Adler_Skill2_Damage",
-        None,
-        &a6.model_assumptions,
-    )
-    .unwrap();
-    let mut state = crate::simulation::state::GameSimulatorState::new(&a6);
-    let team_hp_snapshot = state
-        .actors
-        .iter()
-        .map(|actor| (actor.hp, actor.hp_max))
-        .collect::<Vec<_>>();
-    let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    let mut sequence = 0;
-    {
-        let mut assumptions = std::collections::BTreeMap::new();
-        crate::characters::adler::skill::on_blessing_cast(&mut crate::runtime_api::CastContext {
-            origins: &mut state.origins,
-            command_index: 0,
-            native_array_index: Some(0),
-            execution_assumptions: &mut assumptions,
-            config: &a6.actors[0],
-            request: &a6,
-            actor_index: 0,
-            active_actor_index: 0,
-            target_index: 0,
-            ability_id: "GA_Adler_Skill",
-            action_metadata: &metadata.action,
-            packet_metadata: Some(&metadata.packet),
-            hit_time_us: 100,
-            world_time_us: 0,
-            time_us: 0,
-            buffs: &mut state.buffs,
-            actor: &mut state.actors[0],
-            stamina: state.combat_stamina.as_mut(),
-            team_hp_snapshot: &team_hp_snapshot,
-            targets: &state.targets,
-            queue: &mut queue,
-            sequence: &mut sequence,
-        })
-        .unwrap();
-    }
-    match queue.pop().unwrap().data {
-        crate::simulation::events::GameEventData::Content(
-            crate::callbacks::ContentEvent::AdlerBlessingShield { duration_us, .. },
-        ) => assert_eq!(duration_us, 12_000_000),
-        _ => panic!("Adler Skill did not schedule its Blessing callback"),
     }
 }
 
 #[test]
 fn selected_a3_and_a6_effects_apply_without_implying_resonance_count() {
     for (effect, expected_capacity, expected_expiry) in
-        [(3, 2160, 8_000_000), (6, 1800, 12_000_000)]
+        [(3, 2352, 8_574_703), (6, 1960, 12_574_703)]
     {
         let mut req = request();
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([effect]).unwrap();
@@ -211,7 +172,7 @@ fn selected_a3_and_a6_effects_apply_without_implying_resonance_count() {
 }
 
 #[test]
-fn adler_blessing_def_is_snapshotted_at_successful_skill_admission() {
+fn adler_blessing_snapshots_live_def_at_its_native_marker() {
     let mut req = request();
     req.actors[0].static_stats.base_def = Some(1000);
     req.actors[0].static_stats.def = 1000;
@@ -224,16 +185,6 @@ fn adler_blessing_def_is_snapshotted_at_successful_skill_admission() {
             denominator: 5,
         },
     )];
-    let metadata = crate::simulation::metadata::resolve_requested_action_packet(
-        &req.content_id,
-        ntesim_data::skill_levels::frozen::tables(),
-        "character:1033",
-        "GA_Adler_Skill",
-        "GE_Player_Adler_Skill2_Damage",
-        None,
-        &req.model_assumptions,
-    )
-    .unwrap();
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     state
         .apply_buff(
@@ -259,12 +210,19 @@ fn adler_blessing_def_is_snapshotted_at_successful_skill_admission() {
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
     {
-        let mut assumptions = std::collections::BTreeMap::new();
+        let metadata = crate::simulation::metadata::resolve_requested_action_packet(
+            &req.content_id,
+            ntesim_data::skill_levels::frozen::tables(),
+            "character:1033",
+            "GA_Adler_Skill",
+            "GE_Player_Adler_Skill2_Damage",
+            None,
+        )
+        .unwrap();
         crate::characters::adler::skill::on_blessing_cast(&mut crate::runtime_api::CastContext {
             origins: &mut state.origins,
             command_index: 0,
             native_array_index: Some(0),
-            execution_assumptions: &mut assumptions,
             config: &req.actors[0],
             request: &req,
             actor_index: 0,
@@ -287,12 +245,14 @@ fn adler_blessing_def_is_snapshotted_at_successful_skill_admission() {
         .unwrap();
     }
     let event = queue.pop().unwrap();
-    let captured_amount = match event.data {
+    let marker = match event.data {
         crate::simulation::events::GameEventData::Content(
-            crate::callbacks::ContentEvent::AdlerBlessingShield { amount, .. },
-        ) => amount,
+            event @ crate::callbacks::ContentEvent::AdlerSkillMarker(_),
+        ) => event,
         _ => panic!("Adler Skill did not schedule its Blessing callback"),
     };
+    assert_eq!(event.time_us, 574_703);
+    assert!(state.actors[0].shields.is_empty());
     state.advance_unpaused_test_clock(2);
     state.buffs.advance_time(2);
     state
@@ -302,7 +262,7 @@ fn adler_blessing_def_is_snapshotted_at_successful_skill_admission() {
                 "test.after_admission_def",
                 "test",
                 ntesim_core::buffs::dispatch::BuffRecipient::SpecificActor(0),
-                100,
+                1_000_000,
                 ntesim_core::buffs::dispatch::BuffStackingScope::PerSource,
                 std::collections::BTreeMap::from([
                     ("def_percent".into(), ExactFraction::new(1, 2).unwrap()),
@@ -311,9 +271,24 @@ fn adler_blessing_def_is_snapshotted_at_successful_skill_admission() {
             ),
         )
         .unwrap();
-    assert_eq!(captured_amount, ExactFraction::new(2000, 1).unwrap());
-    settle_adler_callback(&req, &mut state, 0, 0, captured_amount.round_u64().unwrap());
-    assert_eq!(state.actors[0].shields[0].max_hp, 2000);
+    state.advance_unpaused_test_clock(event.time_us);
+    crate::callbacks::apply(
+        marker,
+        &mut crate::runtime_api::CallbackContext {
+            state: &mut state,
+            request: &req,
+            queue: &mut queue,
+            sequence: &mut sequence,
+            trace: &mut Vec::new(),
+        },
+    )
+    .unwrap();
+    // At Blessing the live DEF is 1000 × (1 + .2 B4 + .5 buff) + 100.
+    // Expiring the DEF buff preserves the captured shield capacity.
+    assert_eq!(state.actors[0].shields[0].max_hp, 2280);
+    state.advance_unpaused_test_clock(2_000_000);
+    state.expire_buffs(&mut Vec::new());
+    assert_eq!(state.actors[0].shields[0].max_hp, 2280);
 }
 
 #[test]
@@ -391,7 +366,7 @@ fn adler_blessing_shield_rounds_only_after_flat_coefficient_and_efficiency() {
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["final_actor_states"][0]["active_shields"][0]["max_hp"],
-        1334
+        1335
     );
 }
 
@@ -661,17 +636,17 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
             },
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 1_000,
+            timestamp_us: 900_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 2_000,
+            timestamp_us: 2_000_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
         make_action(
-            3_000,
+            2_000_001,
             0,
             "GA_Adler_Melee",
             "GE_Player_Adler_Melee1_Damage",
@@ -679,7 +654,7 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
             0,
         ),
         make_action(
-            8_004_000,
+            8_400_000,
             0,
             "GA_Adler_Melee",
             "GE_Player_Adler_Melee1_Damage",
@@ -688,16 +663,10 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
         ),
     ];
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
-        timestamp_us: 4_000,
+        timestamp_us: 2_200_000,
         actor_index: 0,
-        delivered_damage: 1800,
+        delivered_damage: 1960,
     }];
-    req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let hits = report["hit_receipts"].as_array().unwrap();
     let normal_hits = hits
@@ -709,7 +678,7 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
     assert_eq!(normal_hits[1]["non_crit_damage"], json!("402/1"));
     assert_eq!(
         report["incoming_damage_receipts"][0]["absorbed_by_shields"][0]["amount"],
-        1800
+        1960
     );
     assert!(
         report["final_actor_states"][0]
@@ -742,7 +711,7 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
     expiry.actors[0].static_stats.crit_rate = Ratio::zero();
     expiry.targets[0].defense = 0;
     expiry.targets[0].resistance = Ratio::zero();
-    expiry.relative_duration_us = 8_000_200;
+    expiry.relative_duration_us = 8_574_703;
     expiry.actions = vec![
         def_action(
             0,
@@ -754,7 +723,7 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
             },
         ),
         make_action(
-            8_000_000,
+            8_417_680,
             0,
             "GA_Adler_Melee",
             "GE_Player_Adler_Melee1_Damage",

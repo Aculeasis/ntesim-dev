@@ -6,4 +6,5 @@ export const CATALOG: {
   weapons: Record<string, string>;
   sets: Record<string, string>;
 } = catalog;
-export const CANONICAL_SCENARIO_PAYLOADS = scenarios as Record<string, ScenarioRequest>;
+// The generator validates each request with the native engine. JSON imports widen tuples.
+export const CANONICAL_SCENARIO_PAYLOADS = scenarios as unknown as Record<string, ScenarioRequest>;

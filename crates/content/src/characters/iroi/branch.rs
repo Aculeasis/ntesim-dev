@@ -1,22 +1,10 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiDaydreamBranchV1;
 
 pub(crate) const BRANCH1: &str = "GE_Player_Oneiroi_Branch1_Damage";
 pub(crate) const BRANCH2: &str = "GE_Player_Oneiroi_Branch2_Damage";
 pub(crate) const BRANCH3: &str = "GE_Player_Oneiroi_Branch3_Damage";
 pub(crate) const BRANCH5: &str = "GE_Player_Oneiroi_Branch5_Damage";
-
-#[allow(dead_code)]
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
 
 pub(crate) fn is_branch_packet(packet: &str) -> bool {
     matches!(packet, BRANCH1 | BRANCH2 | BRANCH3 | BRANCH5)
@@ -48,8 +36,6 @@ pub(crate) fn handle_branch(ctx: &mut CastContext<'_>, packet: &str) -> Result<b
         state.normal_started_us = Some(ctx.time_us);
         return Ok(true);
     }
-
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
 
     {
         let state = ctx.actor.character.iroi_mut()?;

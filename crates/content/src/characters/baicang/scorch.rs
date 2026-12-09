@@ -1,9 +1,6 @@
 //! B2 listens to Word creation, never to the refreshed reaction's ticks.
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangModerateMischiefV1;
 
 pub(crate) fn on_word(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let breakthrough = ntesim_data::skill_levels::breakthrough(
@@ -26,7 +23,6 @@ pub(crate) fn on_word(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Ok(());
     }
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let word_generation = ctx.actor.character.baicang_mut()?.word_generation_counter;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {

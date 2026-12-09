@@ -305,32 +305,16 @@ fn rose_redirect_grant_affects_its_hit_and_expires_before_equal_time_damage() {
 fn rose_dot_delivery_grants_one_stack_with_a_shared_icd() {
     let request = scenario_request();
     let mut state = GameSimulatorState::new(&request);
-    let packet = crate::simulation::metadata::resolve_packet_metadata(
-        &ntesim_data::native_action_metadata::resolve_damage_effect(
-            "ntesim-current",
-            ntesim_data::skill_levels::frozen::tables(),
-            "GE_Player_Zankou_DotDamage",
-        )
-        .unwrap(),
-        &BTreeMap::from([
-            (
-                crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-                    .as_str()
-                    .into(),
-                crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-                    .description()
-                    .into(),
-            ),
-            (
-                crate::characters::packet_semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID.into(),
-                crate::characters::packet_semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID
-                    .description()
-                    .into(),
-            ),
-        ]),
-    )
-    .unwrap();
     for (time_us, expected) in [(0, 1), (100_000, 1), (300_000, 2)] {
+        let packet = crate::simulation::metadata::resolve_packet_metadata(
+            &ntesim_data::native_action_metadata::resolve_damage_effect(
+                "ntesim-current",
+                ntesim_data::skill_levels::frozen::tables(),
+                "GE_Player_Zankou_DotDamage",
+            )
+            .unwrap(),
+        )
+        .unwrap();
         super::support::invoke_gear_hook(
             &request,
             &mut state,
@@ -351,30 +335,13 @@ fn rose_dot_delivery_grants_one_stack_with_a_shared_icd() {
 fn rose_recognizes_adler_skill_train_dot_packet() {
     let request = scenario_request();
     let mut state = GameSimulatorState::new(&request);
-    let assumptions = BTreeMap::from([
-        (
-            crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-                .as_str()
-                .into(),
-            crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-                .description()
-                .into(),
-        ),
-        (
-            crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.into(),
-            crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID
-                .description()
-                .into(),
-        ),
-    ]);
     let native = ntesim_data::native_action_metadata::resolve_damage_effect(
         "ntesim-current",
         ntesim_data::skill_levels::frozen::tables(),
         "GE_Player_Adler_Skill_Damage",
     )
     .unwrap();
-    let packet =
-        crate::simulation::metadata::resolve_packet_metadata(&native, &assumptions).unwrap();
+    let packet = crate::simulation::metadata::resolve_packet_metadata(&native).unwrap();
     assert!(
         packet
             .semantic_tags
@@ -400,26 +367,6 @@ fn rose_thorn_crit_damage_scales_with_stacks() {
         "caller-test",
         crate::simulation::metadata::ActionCategory::Skill,
     );
-    let packet = crate::simulation::metadata::PacketMetadata {
-        damage_effect_id: "caller-effect".into(),
-        native_ga_name: None,
-        native_damage_type_ex: "EExecutionDamageTypeEX::DAMAGE_TYPE_PHYSICAL".into(),
-        native_damage_source_category: None,
-        damage_kind: ntesim_core::combat::DamageKind::Elemental,
-        element: None,
-        fixed_crit_rate: None,
-        unbal_value: None,
-        fixed_crit_rate_provenance: None,
-        unbal_value_provenance: None,
-        semantic_tags: Default::default(),
-        semantic_provenance: None,
-        source_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.rose_packet".into(),
-            description: "Test-owned synthetic packet metadata.".into(),
-        },
-        packet_kind: Default::default(),
-    };
     let buff_stats = BTreeMap::new();
     let owned_status_counts = BTreeMap::new();
     let ctx = crate::runtime_api::DamageContext {
@@ -442,6 +389,23 @@ fn rose_thorn_crit_damage_scales_with_stacks() {
         buff_stats: (&buff_stats).into(),
         owned_status_counts: &owned_status_counts,
         team_has_three_elements: false,
+    };
+    let packet = crate::simulation::metadata::PacketMetadata {
+        damage_effect_id: "caller-effect".into(),
+        native_ga_name: None,
+        native_damage_type_ex: "EExecutionDamageTypeEX::DAMAGE_TYPE_PHYSICAL".into(),
+        native_damage_source_category: None,
+        damage_kind: ntesim_core::combat::DamageKind::Elemental,
+        element: None,
+        fixed_crit_rate: None,
+        unbal_value: None,
+        fixed_crit_rate_provenance: None,
+        unbal_value_provenance: None,
+        semantic_tags: Default::default(),
+        semantic_provenance: None,
+        source_evidence: None,
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
+        packet_kind: Default::default(),
     };
     let modifiers = crate::gear::damage_bonus(
         &ctx,
@@ -484,20 +448,6 @@ fn live_dot_request() -> GameScenarioRequest {
     req.actors[0].energy_capacity = 120;
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].level = 80;
-    req.model_assumptions.insert(
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID.into(),
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
     let mut ally = req.actors[0].clone();
     ally.character_id = "character:1019".into();
     ally.slot = 1;
@@ -601,9 +551,6 @@ fn all_target_burst_request(tier: u32) -> GameScenarioRequest {
     req.targets[0].hp_current = 10_000_000;
     req.targets.push(req.targets[0].clone());
     req.targets[1].target_index = 1;
-    let id = crate::characters::lacrimosa::dot::ALL_TARGETS_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     if let GameActionCommand::InvokeAbility {
         ability_id,
         damage_effect_id,
@@ -706,13 +653,6 @@ fn rose_multi_target_nightmare_runs_two_legal_continuing_energy_cycles() {
     let req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for id in [
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID,
-        crate::characters::lacrimosa::dot::ALL_TARGETS_HYPOTHESIS_ID,
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID,
-    ] {
-        assert_eq!(req.model_assumptions[id.as_str()], id.description());
-    }
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

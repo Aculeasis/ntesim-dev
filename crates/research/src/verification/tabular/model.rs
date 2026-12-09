@@ -19,6 +19,7 @@ pub enum VerificationCaseStatus {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TabularTestCase {
     pub case_id: String,
     pub source_kind: ReferenceSourceKind,
@@ -39,7 +40,6 @@ pub struct TabularTestCase {
     pub defense_shred: f64,
     pub defense_ignore: f64,
     pub target_resistance: f64,
-    pub negative_res_model: NegativeResistanceModel,
     pub expected_non_crit: f64,
     pub expected_crit: Option<f64>,
     pub tolerance_pct: f64,

@@ -1,11 +1,7 @@
 use super::*;
-use crate::characters::chiz::barren::MODEL;
 use serde_json::{Value, json};
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
-    let mut req = super::chiz_secondary::request(targets);
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
-    req
+    super::chiz_secondary::request(targets)
 }
 pub(super) fn input(req: &mut GameScenarioRequest, time: u64, held: bool) {
     req.hold_inputs.insert(

@@ -1,196 +1,455 @@
 {
-  "schema_version": 1,
-  "content_id": "ntesim-current",
-  "model_assumptions": {
-    "actor.caller_static_stats_v1": "Static actor values are caller-provided scenario inputs, not compiler-generated legal builds.",
-    "gear.caller_supplied_proc_v1": "Gear proc values and eligibility are explicit caller hypotheses; this scenario is not source-bound to an equipment compiler."
-  },
-  "seed": 0,
+  "absolute_limit_us": 3600000000,
+  "action_admission_order": "after_settled_events",
+  "action_timing": "source",
+  "actions": [
+    {
+      "ability_id": "GA_Sagiri_UltraSkill",
+      "actor_index": 1,
+      "array_index": 0,
+      "atk_rate": "1/1",
+      "cooldown_us": 20000000,
+      "damage_effect_id": "GE_Player_Sagiri_UltraSkill1_Damage",
+      "energy_cost": 120,
+      "hit_delay_us": 0,
+      "kind": "invoke_ability",
+      "recovery_us": 2000000,
+      "scaling_stat": "atk",
+      "timestamp_us": 0
+    },
+    {
+      "cooldown_us": 250000,
+      "kind": "switch_actor",
+      "target_actor_index": 2,
+      "timestamp_us": 3533936
+    },
+    {
+      "duration_us": 600000,
+      "kind": "wait",
+      "timestamp_us": 3533936
+    },
+    {
+      "ability_id": "GA_Female046_Skill",
+      "actor_index": 2,
+      "array_index": 0,
+      "atk_rate": "1/1",
+      "cooldown_us": 16000000,
+      "damage_effect_id": "GE_Player_Female046_Skill1_Damage",
+      "energy_cost": 0,
+      "hit_delay_us": 0,
+      "kind": "invoke_ability",
+      "recovery_us": 1200000,
+      "scaling_stat": "atk",
+      "timestamp_us": 4133936
+    },
+    {
+      "cooldown_us": 250000,
+      "kind": "switch_actor",
+      "target_actor_index": 0,
+      "timestamp_us": 4633936
+    },
+    {
+      "ability_id": "GA_Mint019_Melee",
+      "actor_index": 0,
+      "array_index": 0,
+      "atk_rate": "1/1",
+      "cooldown_us": 0,
+      "damage_effect_id": "GE_Player_Mint_Melee1_Damage_New",
+      "energy_cost": 0,
+      "hit_delay_us": 0,
+      "kind": "invoke_ability",
+      "recovery_us": 800000,
+      "scaling_stat": "atk",
+      "timestamp_us": 6320639
+    },
+    {
+      "ability_id": "GA_Mint019_Skill",
+      "actor_index": 0,
+      "array_index": 0,
+      "atk_rate": "1/1",
+      "cooldown_us": 6000000,
+      "damage_effect_id": "GE_Player_Mint_Skill1_Damage_New",
+      "energy_cost": 0,
+      "hit_delay_us": 0,
+      "kind": "invoke_ability",
+      "recovery_us": 1200000,
+      "scaling_stat": "atk",
+      "timestamp_us": 7169499
+    },
+    {
+      "ability_id": "GA_Mint019_UltraSkill",
+      "actor_index": 0,
+      "array_index": 0,
+      "atk_rate": "1/1",
+      "cooldown_us": 15000000,
+      "damage_effect_id": "GE_Player_Mint_UtraSkill1_Damage_New",
+      "energy_cost": 100,
+      "hit_delay_us": 0,
+      "kind": "invoke_ability",
+      "recovery_us": 2000000,
+      "scaling_stat": "atk",
+      "timestamp_us": 8136822
+    }
+  ],
   "active_actor_index": 1,
   "actors": [
     {
-      "slot": 0,
+      "awakening": [],
       "character_id": "character:1019",
       "character_level": 80,
-      "awakening": [],
-      "purchased_skill_level": 8,
-      "purchased_qte_level": 8,
-      "initial_hp": 17720,
-      "initial_hp_max": 17720,
-      "initial_energy": 100,
+      "character_max_level": 80,
       "energy_capacity": 100,
-      "weapon_id": "weapon:fork_lingganzhongjiezhe",
-      "weapon_tier": 5,
-      "set_id": "set:Suit2",
-      "static_stats": {
-        "base_atk": 1151,
-        "atk": "46383/20",
-        "hp": 17720,
-        "def": 727,
-        "crit_rate": "57/100",
-        "crit_damage_bonus": "47/50",
-        "elemental_bonus": "1/10"
-      },
       "gear_procs": [
         {
-          "kind": "mind_royale_energy",
+          "cooldown_us": 20000000,
           "energy_grant": 18,
-          "cooldown_us": 20000000
+          "kind": "mind_royale_energy"
         },
         {
-          "kind": "fireflies_crit_damage",
           "crit_damage_per_stack": "2/25",
-          "max_stacks": 7,
-          "duration_us": 10000000
+          "duration_us": 10000000,
+          "kind": "fireflies_crit_damage",
+          "max_stacks": 7
         }
-      ]
+      ],
+      "initial_energy": 100,
+      "initial_hp": 17720,
+      "initial_hp_max": 17720,
+      "purchased_qte_level": 8,
+      "purchased_skill_level": 8,
+      "set_id": "set:Suit2",
+      "slot": 0,
+      "static_stats": {
+        "atk": "46383/20",
+        "base_atk": 1151,
+        "base_def": 727,
+        "base_hp": 12120,
+        "break_efficiency_multiplier": "1/1",
+        "break_intensity": "60/1",
+        "crit_damage_bonus": "47/50",
+        "crit_rate": "57/100",
+        "damage_bonus": "0/1",
+        "def": 727,
+        "def_flat": "0/1",
+        "def_percent": "0/1",
+        "elemental_bonus": "0/1",
+        "elemental_bonuses": {
+          "CHAOS": "0/1",
+          "COSMOS": "0/1",
+          "INCANTATION": "0/1",
+          "LAKSHANA": "0/1",
+          "NATURE": "1/10",
+          "PSYCHE": "0/1"
+        },
+        "hp": 17720,
+        "hp_flat": "5600/1",
+        "hp_percent": "0/1"
+      },
+      "talent_levels": [
+        8,
+        8,
+        8
+      ],
+      "weapon_id": "weapon:fork_lingganzhongjiezhe",
+      "weapon_tier": 5
     },
     {
-      "slot": 1,
+      "awakening": [
+        1
+      ],
       "character_id": "character:1003",
       "character_level": 80,
-      "awakening": [
-        1
+      "character_max_level": 80,
+      "energy_capacity": 120,
+      "gear_procs": [
+        {
+          "kind": "charge_efficiency",
+          "multiplier": "71/50"
+        },
+        {
+          "control_atk_bonus": "1/10",
+          "duration_us": 20000000,
+          "kind": "good_boy_team_atk",
+          "team_atk_bonus": "4/25"
+        },
+        {
+          "duration_us": 20000000,
+          "kind": "speedy_hedgehog_team_atk",
+          "team_atk_bonus": "3/20"
+        }
       ],
-      "purchased_skill_level": 8,
-      "purchased_qte_level": 8,
+      "initial_energy": 120,
       "initial_hp": 22083,
       "initial_hp_max": 22083,
-      "initial_energy": 100,
-      "energy_capacity": 100,
-      "weapon_id": "weapon:fork_mofeikesi",
-      "weapon_tier": 5,
+      "purchased_qte_level": 8,
+      "purchased_skill_level": 8,
       "set_id": "set:Suit11",
+      "slot": 1,
       "static_stats": {
-        "base_atk": 1094,
         "atk": "48331/20",
-        "hp": 22083,
-        "def": 909,
-        "crit_rate": "5/100",
+        "base_atk": 1094,
+        "base_def": 909,
+        "base_hp": 16483,
+        "break_efficiency_multiplier": "1/1",
+        "break_intensity": "0/1",
         "crit_damage_bonus": "1/2",
-        "elemental_bonus": "0/1"
+        "crit_rate": "1/20",
+        "damage_bonus": "0/1",
+        "def": 909,
+        "def_flat": "0/1",
+        "def_percent": "0/1",
+        "elemental_bonus": "0/1",
+        "elemental_bonuses": {
+          "CHAOS": "0/1",
+          "COSMOS": "0/1",
+          "INCANTATION": "0/1",
+          "LAKSHANA": "0/1",
+          "NATURE": "0/1",
+          "PSYCHE": "0/1"
+        },
+        "hp": 22083,
+        "hp_flat": "5600/1",
+        "hp_percent": "0/1"
       },
-      "gear_procs": []
+      "talent_levels": [
+        8,
+        8,
+        8
+      ],
+      "weapon_id": "weapon:fork_mofeikesi",
+      "weapon_tier": 5
     },
     {
-      "slot": 2,
-      "character_id": "character:1046",
-      "character_level": 80,
       "awakening": [
         1
       ],
-      "purchased_skill_level": 8,
-      "purchased_qte_level": 8,
-      "initial_hp": 15150,
-      "initial_hp_max": 15150,
-      "initial_energy": 100,
+      "character_id": "character:1046",
+      "character_level": 80,
+      "character_max_level": 80,
       "energy_capacity": 100,
-      "weapon_id": "weapon:fork_worldrain",
-      "weapon_tier": 5,
+      "gear_procs": [
+        {
+          "kind": "charge_efficiency",
+          "multiplier": "28/25"
+        },
+        {
+          "duration_us": 20000000,
+          "kind": "speedy_hedgehog_team_atk",
+          "team_atk_bonus": "3/20"
+        }
+      ],
+      "initial_energy": 100,
+      "initial_hp": 30300,
+      "initial_hp_max": 30300,
+      "purchased_qte_level": 8,
+      "purchased_skill_level": 8,
       "set_id": "set:Suit11",
+      "slot": 2,
       "static_stats": {
-        "base_atk": 1188,
-        "atk": "2376/1",
-        "hp": 15150,
-        "def": 909,
-        "crit_rate": "5/100",
-        "crit_damage_bonus": "1/2",
-        "elemental_bonus": "1/10"
+        "atk": "3052/1",
+        "base_atk": 676,
+        "base_def": 909,
+        "base_hp": 15150,
+        "break_efficiency_multiplier": "1/1",
+        "break_intensity": "0/1",
+        "crit_damage_bonus": "1/1",
+        "crit_rate": "1/10",
+        "damage_bonus": "1/10",
+        "def": 1818,
+        "def_flat": "909/1",
+        "def_percent": "0/1",
+        "elemental_bonus": "0/1",
+        "elemental_bonuses": {
+          "CHAOS": "0/1",
+          "COSMOS": "0/1",
+          "INCANTATION": "0/1",
+          "LAKSHANA": "0/1",
+          "NATURE": "0/1",
+          "PSYCHE": "0/1"
+        },
+        "hp": 30300,
+        "hp_flat": "15150/1",
+        "hp_percent": "0/1"
       },
-      "gear_procs": []
+      "talent_levels": [
+        8,
+        8,
+        8
+      ],
+      "weapon_id": "",
+      "weapon_tier": 1
     }
   ],
+  "clock_contract": "relative-combat-v1",
+  "content_id": "ntesim-current",
+  "input_time_contexts": [
+    {
+      "actor_index": 1,
+      "context": {
+        "command_index": 0,
+        "kind": "action"
+      },
+      "end_us": 3533936,
+      "source": {
+        "loc": {
+          "column": 8,
+          "length": 5,
+          "line": 23,
+          "offset": 819
+        },
+        "occurrence_index": 0
+      },
+      "start_us": 0
+    },
+    {
+      "actor_index": 2,
+      "context": {
+        "command_index": 2,
+        "kind": "wait"
+      },
+      "end_us": 4133936,
+      "source": {
+        "loc": {
+          "column": 1,
+          "length": 4,
+          "line": 25,
+          "offset": 837
+        },
+        "occurrence_index": 2
+      },
+      "start_us": 3533936
+    },
+    {
+      "actor_index": 2,
+      "context": {
+        "command_index": 3,
+        "kind": "action"
+      },
+      "end_us": 4633936,
+      "source": {
+        "loc": {
+          "column": 6,
+          "length": 5,
+          "line": 26,
+          "offset": 853
+        },
+        "occurrence_index": 3
+      },
+      "start_us": 4133936
+    },
+    {
+      "actor_index": 0,
+      "context": {
+        "command_index": 4,
+        "kind": "action"
+      },
+      "end_us": 6320639,
+      "source": {
+        "loc": {
+          "column": 6,
+          "length": 4,
+          "line": 27,
+          "offset": 865
+        },
+        "occurrence_index": 4
+      },
+      "start_us": 4633936
+    },
+    {
+      "actor_index": 0,
+      "context": {
+        "command_index": 5,
+        "kind": "action"
+      },
+      "end_us": 7169499,
+      "source": {
+        "loc": {
+          "column": 6,
+          "length": 6,
+          "line": 28,
+          "offset": 876
+        },
+        "occurrence_index": 5
+      },
+      "start_us": 6320639
+    },
+    {
+      "actor_index": 0,
+      "context": {
+        "command_index": 6,
+        "kind": "action"
+      },
+      "end_us": 8136822,
+      "source": {
+        "loc": {
+          "column": 6,
+          "length": 5,
+          "line": 29,
+          "offset": 889
+        },
+        "occurrence_index": 6
+      },
+      "start_us": 7169499
+    },
+    {
+      "actor_index": 0,
+      "context": {
+        "command_index": 7,
+        "kind": "action"
+      },
+      "end_us": 12044814,
+      "source": {
+        "loc": {
+          "column": 6,
+          "length": 5,
+          "line": 30,
+          "offset": 901
+        },
+        "occurrence_index": 7
+      },
+      "start_us": 8136822
+    }
+  ],
+  "relative_duration_us": 20000000,
+  "schema_version": 1,
+  "seed": 0,
+  "source_exhausted": true,
+  "source_replay_binding": {
+    "inputs_sha256": "353644a4222642abff077532fe3968d0804c1ad7a1426c1dc025253329be53e0",
+    "program_sha256": "445bb41fc95168f55d368237a5924a1dc2ac6a9dee7925e5c7494a12f40ebaf6",
+    "replay_seed": 0
+  },
+  "stochastic_crit": {
+    "actor_sequences": {
+      "character:1003": 55,
+      "character:1019": 54,
+      "character:1046": 56
+    },
+    "eligible_effects": {
+      "character:1003": [
+        "*"
+      ],
+      "character:1019": [
+        "*"
+      ],
+      "character:1046": [
+        "*"
+      ]
+    },
+    "roll_policy": "independent_per_target_hit_v1"
+  },
   "targets": [
     {
-      "target_index": 0,
-      "hp_current": 10000000,
-      "hp_max": 10000000,
+      "airborne_until_us": 0,
+      "control_immune": false,
       "defense": 1080,
-      "resistance": "1/5"
+      "hp_current": 3500000,
+      "hp_max": 10000000,
+      "is_boss": false,
+      "level": 80,
+      "resistance": "1/5",
+      "target_index": 0
     }
   ],
-  "actions": [
-    {
-      "kind": "invoke_ability",
-      "timestamp_us": 0,
-      "actor_index": 1,
-      "ability_id": "GA_Sagiri_UltraSkill",
-      "array_index": 7,
-      "damage_effect_id": "GE_Player_Sagiri_UltraSkill1_Damage",
-      "atk_rate": "0/1",
-      "energy_cost": 100,
-      "recovery_us": 0,
-      "cooldown_us": 15000000,
-      "hit_delay_us": 0
-    },
-    {
-      "kind": "switch_actor",
-      "timestamp_us": 500000,
-      "target_actor_index": 2,
-      "cooldown_us": 1000000
-    },
-    {
-      "kind": "invoke_ability",
-      "timestamp_us": 1100000,
-      "actor_index": 2,
-      "ability_id": "GA_Female046_Skill",
-      "array_index": 7,
-      "damage_effect_id": "GE_Player_Female046_Skill1_Damage",
-      "atk_rate": "343/1000",
-      "energy_cost": 0,
-      "recovery_us": 0,
-      "cooldown_us": 16000000,
-      "hit_delay_us": 0
-    },
-    {
-      "kind": "switch_actor",
-      "timestamp_us": 2000000,
-      "target_actor_index": 0,
-      "cooldown_us": 1000000
-    },
-    {
-      "kind": "invoke_ability",
-      "timestamp_us": 2500000,
-      "actor_index": 0,
-      "ability_id": "GA_Mint019_Melee",
-      "array_index": 7,
-      "damage_effect_id": "GE_Player_Mint_Melee1_Damage_New",
-      "atk_rate": "89/500",
-      "energy_cost": 0,
-      "recovery_us": 800000,
-      "cooldown_us": 0,
-      "hit_delay_us": 0
-    },
-    {
-      "kind": "invoke_ability",
-      "timestamp_us": 3500000,
-      "actor_index": 0,
-      "ability_id": "GA_Mint019_Skill",
-      "array_index": 7,
-      "damage_effect_id": "GE_Player_Mint_Skill1_Damage_New",
-      "atk_rate": "771/500",
-      "energy_cost": 0,
-      "recovery_us": 1200000,
-      "cooldown_us": 0,
-      "hit_delay_us": 0
-    },
-    {
-      "kind": "invoke_ability",
-      "timestamp_us": 5000000,
-      "actor_index": 0,
-      "ability_id": "GA_Mint019_UltraSkill",
-      "array_index": 7,
-      "damage_effect_id": "GE_Player_Mint_UtraSkill1_Damage_New",
-      "atk_rate": "2273/1000",
-      "energy_cost": 100,
-      "recovery_us": 2000000,
-      "cooldown_us": 15000000,
-      "hit_delay_us": 0
-    }
-  ],
-  "action_metadata": {},
-  "relative_duration_us": 20000000,
-  "clock_contract": "relative-combat-v1",
-  "timer_policy": "paused-world-v1",
-  "absolute_limit_us": 3600000000
+  "timer_policy": "paused-world-v1"
 }

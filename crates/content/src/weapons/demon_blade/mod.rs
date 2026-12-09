@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -12,23 +11,12 @@ use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsDemonBladeV1;
-
 pub(crate) const BUFF_ID: &str = "demon_blade.crit_damage";
 pub(crate) const SOURCE: &str = "weapon:fork_DemonBlade";
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) ready_at_us: u64,
-}
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    for proc in &ctx.config.gear_procs {
-        if matches!(proc, GearProcConfig::DemonBlade { .. }) {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
-        }
-    }
-    Ok(())
 }
 
 pub(crate) fn crit_rate_bonus(config: &GameActorConfig) -> Result<ExactFraction, String> {

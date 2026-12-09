@@ -1,6 +1,5 @@
 use super::windows::{Continuation, NextAction};
 use super::*;
-use crate::dsl::configuration::merge_assumptions;
 use crate::execution::CausalPriority;
 use crate::simulation::GamePlungeInput;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
@@ -24,20 +23,11 @@ struct ActionContinuation<'r, 'a> {
     next_input: Continuation<'r, 'a>,
 }
 
-/// Owner clocks can depend on a declared model before the first cast. Bind
-/// possible source inputs without evaluating control flow or scheduling them.
-pub(super) fn declare_assumptions<'a>(
-    config: &'a CompiledConfiguration,
-    request: &mut GameScenarioRequest,
-) -> Result<std::collections::BTreeSet<(usize, &'a str)>, Diagnostic> {
+/// Validate possible source inputs without evaluating control flow.
+pub(super) fn validate_actions(
+    config: &CompiledConfiguration,
+) -> Result<std::collections::BTreeSet<(usize, &str)>, Diagnostic> {
     use crate::dsl::StatementKind;
-    for owner in &config.actors {
-        merge_assumptions(
-            &mut request.model_assumptions,
-            &crate::characters::source_choices::initial_assumptions(&owner.actor.character_id),
-        )
-        .map_err(|message| failure(message, &owner.loc))?;
-    }
     let mut required = std::collections::BTreeSet::new();
     let mut blocks = vec![config.rotation.as_slice()];
     while let Some(block) = blocks.pop() {
@@ -80,44 +70,16 @@ pub(super) fn declare_assumptions<'a>(
                             )
                             .map_err(|message| failure(message, &expression.loc))?;
                         }
-                        declare_window(action, &owner.actor.character_id, request)?;
-                        declare_parry(action, &owner.actor.character_id, request)?;
-                        merge_assumptions(
-                            &mut request.model_assumptions,
-                            &crate::characters::source_choices::assumptions(
-                                &owner.actor.character_id,
-                                &action.action,
-                                action.params.iter().any(|(key, _)| key == "hold"),
-                                request.combat_stamina.is_some(),
-                            ),
-                        )
-                        .map_err(|message| failure(message, &action.loc))?;
-                        if owner.actor.character_id == "character:1025"
-                            && action.action != "plunge"
-                            && action.params.iter().any(|(key, _)| {
-                                matches!(key.as_str(), "launchable" | "landing" | "height_bonus%")
-                            })
-                        {
-                            merge_assumptions(
-                                &mut request.model_assumptions,
-                                &crate::characters::hathor::branch::source_assumptions(),
-                            )
-                            .map_err(|message| failure(message, &action.loc))?;
-                        }
+                        validate_window(action, &owner.actor.character_id)?;
+                        validate_parry(action, &owner.actor.character_id)?;
                         for name in [action.action.as_str(), "swap"] {
                             required.insert((actor_index, name));
-                            let descriptor =
-                                owner.projection.public_actions.get(name).ok_or_else(|| {
-                                    failure(
-                                        format!("Unsupported {name} model for {actor}."),
-                                        &action.loc,
-                                    )
-                                })?;
-                            merge_assumptions(
-                                &mut request.model_assumptions,
-                                &descriptor.model_assumptions,
-                            )
-                            .map_err(|message| failure(message, &action.loc))?;
+                            if !owner.projection.public_actions.contains_key(name) {
+                                return Err(failure(
+                                    format!("Unsupported {name} model for {actor}."),
+                                    &action.loc,
+                                ));
+                            }
                         }
                     }
                 }
@@ -143,10 +105,9 @@ pub(super) fn declare_assumptions<'a>(
     Ok(required)
 }
 
-fn declare_window(
+fn validate_window(
     action: &crate::dsl::ActionInvocation,
     character: &str,
-    request: &mut GameScenarioRequest,
 ) -> Result<(), Diagnostic> {
     if let Some((_, expression)) = action.params.iter().find(|(key, _)| key == "window") {
         let window = crate::dsl::action_parameters::window(expression)
@@ -170,9 +131,7 @@ fn declare_window(
                 }
             }
         }
-        let assumptions = crate::characters::source_choices::window_assumptions(character, window)
-            .map_err(|message| failure(message, &expression.loc))?;
-        merge_assumptions(&mut request.model_assumptions, &assumptions)
+        crate::characters::source_choices::validate_window(character, window)
             .map_err(|message| failure(message, &expression.loc))?;
     }
     Ok(())
@@ -365,10 +324,6 @@ impl Trial<'_> {
         let resolved = self
             .program
             .resolve_action(actor, name, descriptor, command, params)?;
-        merge_assumptions(
-            &mut self.request.model_assumptions,
-            &resolved.model_assumptions,
-        )?;
         let index = self.request.actions.len();
         let mut projected_command = resolved.projected_command.clone();
         projected_command.set_timestamp_us(now);
@@ -457,16 +412,13 @@ impl Trial<'_> {
     }
 }
 
-fn declare_parry(
+fn validate_parry(
     action: &crate::dsl::ActionInvocation,
     character: &str,
-    request: &mut GameScenarioRequest,
 ) -> Result<(), Diagnostic> {
     if let Some((_, expression)) = action.params.iter().find(|(name, _)| name == "parry") {
-        let models = crate::characters::parry_inputs::Input::source(&action.action)
-            .and_then(|input| crate::characters::parry_inputs::assumptions(character, input))
-            .map_err(|message| failure(message, &expression.loc))?;
-        merge_assumptions(&mut request.model_assumptions, &models)
+        crate::characters::parry_inputs::Input::source(&action.action)
+            .and_then(|input| crate::characters::parry_inputs::validate(character, input))
             .map_err(|message| failure(message, &expression.loc))?;
     }
     Ok(())

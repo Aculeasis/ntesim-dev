@@ -10,9 +10,6 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.relative_duration_us = 40_000_000;
     req.actions.clear();
-    let id = crate::characters::edgar::clock::MODEL;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     for index in 1..targets {
         let mut t = req.targets[0].clone();
         t.target_index = index;
@@ -111,9 +108,6 @@ fn edgar_full_normal_chain_uses_causal_delayed_hitpause_and_exact_channels() {
 fn edgar_held_skill_emits_seven_single_target_pulses_and_independent_heals() {
     let mut req = request(3);
     req.actors[0].initial_energy = 0;
-    let break_model = crate::HypothesisId::CombatUnbalValueAsTargetGaugeV1;
-    req.model_assumptions
-        .insert(break_model.into(), break_model.description().into());
     let full_gauge = Ratio {
         numerator: 10,
         denominator: 1,

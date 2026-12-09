@@ -73,7 +73,7 @@ impl AcceptanceScenarioKind {
 
         (0..count)
             .map(|idx| GameTargetConfig {
-                original_atk: None,
+                original_atk: Some(1000),
                 base_defense: None,
                 control_immune: false,
                 target_index: idx,

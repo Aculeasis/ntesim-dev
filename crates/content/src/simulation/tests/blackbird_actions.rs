@@ -34,38 +34,32 @@ fn blackbird_energy_basis(charge_milli: u64) -> serde_json::Value {
     json!(format!("{}/{}", charge_milli / left, 1000 / left))
 }
 
-fn blackbird_with_recovery(mut action: GameActionCommand, recovery_us: u64) -> GameActionCommand {
-    if let GameActionCommand::InvokeAbility {
-        recovery_us: action_recovery_us,
-        hit_delay_us,
-        ..
-    } = &mut action
-    {
-        *action_recovery_us = recovery_us;
-        // Match the authored DSL runner, which settles these modeled action
-        // packets at their caller-supplied input timestamps.
-        *hit_delay_us = 0;
-    }
-    action
-}
+pub(super) const CHAIN_STARTS: [u64; 6] = [0, 785_620, 1_578_963, 3_427_968, 4_875_378, 5_940_361];
 
-fn assert_blackbird_continuation_timing(report: &serde_json::Value) {
-    let continuation_hits: Vec<_> = report["hit_receipts"]
-        .as_array()
-        .unwrap()
+pub(super) fn normal(time: u64) -> GameActionCommand {
+    make_action(
+        time,
+        0,
+        "GA_BlackBird_Melee",
+        "GE_Player_BlackBird_Melee1_Damage",
+        0,
+        0,
+    )
+}
+pub(super) fn skill(time: u64) -> GameActionCommand {
+    make_action(
+        time,
+        0,
+        "GA_BlackBird_Skill",
+        "GE_Player_BlackBird_Skill_Damage",
+        0,
+        0,
+    )
+}
+pub(super) fn chain(time: u64) -> impl Iterator<Item = GameActionCommand> {
+    CHAIN_STARTS[..5]
         .iter()
-        .filter(|hit| hit["command_index"].as_u64().unwrap() >= 32)
-        .collect();
-    assert_eq!(continuation_hits.len(), 17);
-    for (command_index, time_us) in
-        (32..37).zip([27_200_000, 28_000_000, 28_800_000, 29_600_000, 30_400_000])
-    {
-        assert!(
-            continuation_hits
-                .iter()
-                .any(|hit| { hit["command_index"] == command_index && hit["time_us"] == time_us })
-        );
-    }
+        .map(move |offset| normal(time + offset))
 }
 
 pub(super) fn request() -> GameScenarioRequest {
@@ -242,7 +236,7 @@ fn blackbird_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
 }
 
 #[test]
-fn blackbird_off_field_delivery_and_target_boundary_checks() {
+fn blackbird_skill_admits_switch_after_recovery_and_respects_defeated_targets() {
     let mut req = request();
     let mut ally = req.actors[0].clone();
     ally.character_id = "character:1019".into();
@@ -258,7 +252,7 @@ fn blackbird_off_field_delivery_and_target_boundary_checks() {
             16_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 10,
+            timestamp_us: 1_451_491,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -279,52 +273,6 @@ fn blackbird_off_field_delivery_and_target_boundary_checks() {
     let report_dead = run_game_scenario(&req_dead, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_dead["execution_completed"], true);
     assert_eq!(report_dead["hits_settled"], 0);
-}
-
-#[test]
-fn blackbird_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    let cycle = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    req.model_assumptions
-        .insert(cycle.into(), cycle.description().into());
-    req.model_assumptions.insert(
-        crate::simulation::energy::BLACKBIRD_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::BLACKBIRD_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_BlackBird_Skill",
-        "GE_Player_BlackBird_Skill_Damage",
-        0,
-        16_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::blackbird::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::blackbird::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let fill = crate::HypothesisId::BlackbirdSkillCycleFillV1;
-    req.model_assumptions
-        .insert(fill.into(), fill.description().into());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 4);
 }
 
 #[test]
@@ -381,57 +329,22 @@ fn blackbird_empty_start_normal_skill_burst_rotation_reconciles_damage_and_energ
     ally.slot = 1;
     ally.character_id = "character:1019".into();
     req.actors.push(ally);
-    req.relative_duration_us = 36_000_000;
-    req.actions = (0..30)
-        .map(|index| {
-            blackbird_with_recovery(
-                make_action(
-                    index * 800_000,
-                    0,
-                    "GA_BlackBird_Melee",
-                    "GE_Player_BlackBird_Melee1_Damage",
-                    0,
-                    0,
-                ),
-                800_000,
-            )
-        })
+    req.relative_duration_us = 73_000_000;
+    req.actions = (0..6)
+        .flat_map(|cycle| chain(cycle * CHAIN_STARTS[5]))
         .collect();
-    req.actions.push(blackbird_with_recovery(
-        make_action(
-            24_000_000,
-            0,
-            "GA_BlackBird_Skill",
-            "GE_Player_BlackBird_Skill_Damage",
-            0,
-            6_000_000,
-        ),
-        1_200_000,
+    req.actions.push(skill(36_000_000));
+    req.actions.push(make_action(
+        38_000_000,
+        0,
+        "GA_BlackBird_UltraSkill",
+        "GE_Player_BlackBird_UltraSkill_Damage",
+        100,
+        0,
     ));
-    req.actions.push(blackbird_with_recovery(
-        make_action(
-            25_200_000,
-            0,
-            "GA_BlackBird_UltraSkill",
-            "GE_Player_BlackBird_UltraSkill_Damage",
-            100,
-            20_000_000,
-        ),
-        2_000_000,
-    ));
-    req.actions.extend((0..5).map(|index| {
-        blackbird_with_recovery(
-            make_action(
-                27_200_000 + index * 800_000,
-                0,
-                "GA_BlackBird_Melee",
-                "GE_Player_BlackBird_Melee1_Damage",
-                0,
-                0,
-            ),
-            800_000,
-        )
-    }));
+    // The ordinary chain resumes at the exact end of the transformation.
+    const CONTINUE_AT: u64 = 38_000_000 + 5_443_867 + 21_500_000;
+    req.actions.extend(chain(CONTINUE_AT));
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -442,7 +355,7 @@ fn blackbird_empty_start_normal_skill_burst_rotation_reconciles_damage_and_energ
     assert_eq!(report["hits_settled"], 132);
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
-        json!("41840/1")
+        json!("40893/1")
     );
 
     let mut expected_effects = Vec::new();
@@ -480,7 +393,7 @@ fn blackbird_empty_start_normal_skill_burst_rotation_reconciles_damage_and_energ
     ] {
         for _ in 0..count {
             expected_effects.push(format!("GE_Player_BlackBird_Melee{stage}_Damage"));
-            expected_damage.push((numerator * 6, denominator * 5));
+            expected_damage.push((numerator, denominator));
         }
     }
     for (hit, (effect, (numerator, denominator))) in report["hit_receipts"]
@@ -495,7 +408,10 @@ fn blackbird_empty_start_normal_skill_burst_rotation_reconciles_damage_and_energ
             serde_json::to_value(ExactFraction::new(numerator, denominator).unwrap()).unwrap()
         );
     }
-    assert_blackbird_continuation_timing(&report);
+    let continuation = &report["hit_receipts"].as_array().unwrap()[115..];
+    assert_eq!(continuation[0]["time_us"], CONTINUE_AT + 149_945);
+    assert_eq!(continuation[0]["command_index"], 32);
+    assert_eq!(continuation.last().unwrap()["command_index"], 36);
 
     // Frozen ChargeAdd values are milli-energy. Seven chains yield 136,948m;
     // Skill adds 7,560m. The owner gets 144 whole energy, caps at 100 with 24
@@ -589,18 +505,7 @@ fn blackbird_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_BlackBird_Melee",
-                    "GE_Player_BlackBird_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
-            .collect();
+        req.actions = CHAIN_STARTS.map(normal).into();
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -645,13 +550,14 @@ fn blackbird_normal_chain_reset_and_noop_boundaries() {
         let mut req = request();
         req.relative_duration_us = 4_000_000;
         let timestamp = match boundary {
-            0 => 2_000_001,
-            1 => 2_000_000,
-            _ => 3000,
+            0 => 2_785_621,
+            1 => 2_785_620,
+            2 => 2_300_000,
+            _ => 785_622,
         };
         match boundary {
             2 => req.actions.push(make_action(
-                1000,
+                800_000,
                 0,
                 "GA_BlackBird_Skill",
                 "GE_Player_BlackBird_Skill_Damage",
@@ -659,20 +565,23 @@ fn blackbird_normal_chain_reset_and_noop_boundaries() {
                 0,
             )),
             3 => {
-                req.actors.push(req.actors[0].clone());
+                let mut ally = req.actors[0].clone();
+                ally.slot = 1;
+                ally.character_id = "character:1019".into();
+                req.actors.push(ally);
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 1000,
+                    timestamp_us: 785_620,
                     target_actor_index: 1,
                     cooldown_us: 0,
                 });
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 2000,
+                    timestamp_us: 785_621,
                     target_actor_index: 0,
                     cooldown_us: 0,
                 });
             }
             4 => req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: 1000,
+                timestamp_us: 785_620,
                 target_actor_index: 0,
                 cooldown_us: 0,
             }),
@@ -705,58 +614,24 @@ fn blackbird_normal_chain_reset_and_noop_boundaries() {
 }
 
 #[test]
-fn blackbird_normal_chain_strict_hypothesis_and_off_field_five_hit_delivery() {
+fn blackbird_fourth_normal_has_five_timed_contacts_at_purchased_level() {
     let mut req = request();
-    let cycle = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    req.model_assumptions
-        .insert(cycle.into(), cycle.description().into());
-    req.model_assumptions.insert(
-        crate::simulation::energy::BLACKBIRD_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::BLACKBIRD_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::blackbird::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::blackbird::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors.push(req.actors[0].clone());
-    req.actions = (0..4)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_BlackBird_Melee",
-                "GE_Player_BlackBird_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 3050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 3099;
-    let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    req.actions = chain(0).take(4).collect();
+    req.relative_duration_us = 3_694_963;
+    let pending = super::edgar_full::run(&req);
     assert_eq!(pending["hits_settled"], 7);
-    req.relative_duration_us = 3100;
-    let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(delivered["hits_settled"], 12);
-    for hit in &delivered["hit_receipts"].as_array().unwrap()[7..] {
-        assert_eq!(hit["actor_index"], 0);
+    req.relative_duration_us += 1;
+    let first = super::edgar_full::run(&req);
+    assert_eq!(first["hits_settled"], 8);
+    req.relative_duration_us = 4_875_378;
+    let delivered = super::edgar_full::run(&req);
+    let hits = delivered["hit_receipts"].as_array().unwrap();
+    assert_eq!(hits.len(), 12);
+    for hit in &hits[7..] {
         assert_eq!(hit["damage_effect_id"], "GE_Player_BlackBird_Melee4_Damage");
+        assert_eq!(hit["command_index"], 3);
     }
 }
 
@@ -816,31 +691,8 @@ fn blackbird_multi_target_all_in_range_skill_and_burst() {
     assert_eq!(report_burst["execution_completed"], true);
     assert_eq!(report_burst["hits_settled"], 18);
 
-    // Strict mode requires ALL_IN_RANGE hypothesis
     req_burst.actors[0].talent_levels = None;
     req_burst.actors[0].purchased_skill_level = 8;
-    req_burst.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::blackbird::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::blackbird::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::blackbird::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::blackbird::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let groups = crate::characters::blackbird::skill::GROUPS_HYPOTHESIS_ID;
-    req_burst
-        .model_assumptions
-        .insert(groups.into(), groups.description().into());
     let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_strict["execution_completed"], true);
     assert_eq!(report_strict["hits_settled"], 18);

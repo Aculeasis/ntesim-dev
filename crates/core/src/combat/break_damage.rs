@@ -35,7 +35,6 @@ pub fn exact_break_damage(req: &ExactBreakDamageRequest) -> Result<exact::ExactF
         .mul(exact::resistance_factor(
             req.resistance,
             req.resistance_reduction,
-            NegativeResistanceModel::StandardRational,
         )?)?
         .mul(req.special)
 }
@@ -80,6 +79,7 @@ mod exact_tests {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BreakDamageRequest {
     pub base_break: f64,
     pub intensity: f64,
@@ -95,8 +95,6 @@ pub struct BreakDamageRequest {
     pub ignore: f64,
     #[serde(default = "default_one")]
     pub special: f64,
-    #[serde(default)]
-    pub negative_res_model: NegativeResistanceModel,
 }
 
 pub fn break_damage(req: &BreakDamageRequest) -> Result<f64, CombatError> {
@@ -122,7 +120,7 @@ pub fn break_damage(req: &BreakDamageRequest) -> Result<f64, CombatError> {
         req.ignore,
         DamageKind::Elemental,
     )?;
-    let res_fac = resistance_factor(req.resistance, req.negative_res_model)?;
+    let res_fac = resistance_factor(req.resistance)?;
     let intensity_mult = 1.0 + req.intensity / 300.0 + req.extra_bonus;
     let cap_mult = req.original_cap / 3.0;
     let damage = req.base_break * intensity_mult * cap_mult * def_fac * res_fac * req.special;

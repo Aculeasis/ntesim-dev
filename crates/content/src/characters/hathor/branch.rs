@@ -5,14 +5,7 @@ use crate::simulation::{
     ExactFraction, GameActionCommand, GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
 };
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorBranchV1;
 pub(crate) const PACKET: &str = "GE_Player_Hathor_Branch_Damage";
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [MODEL, super::air::MODEL]
-        .into_iter()
-        .map(|id| (id.into(), id.description().into()))
-        .collect()
-}
 pub(super) const GATES: [u64; 5] = [1_300_000, 500_000, 500_000, 900_000, 600_000];
 pub(super) const ENTRY_GATE: u64 = 500_000;
 pub(super) const FALLBACK: u64 = 520_000;
@@ -40,16 +33,10 @@ pub(crate) struct Event {
     pub(super) command: usize,
     pub(super) boundary: Boundary,
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 /// Entry Branch holds bind to the owner's automatic attack through the switch
 /// command index rather than an InvokeAbility.
 pub(crate) fn validate_held_entry(req: &GameScenarioRequest, index: usize) -> Result<(), String> {
-    if accepted(req) && req.branch_inputs.contains_key(&index) {
+    if req.branch_inputs.contains_key(&index) {
         Ok(())
     } else {
         Err(format!(
@@ -58,15 +45,6 @@ pub(crate) fn validate_held_entry(req: &GameScenarioRequest, index: usize) -> Re
     }
 }
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if !req.branch_inputs.is_empty() && !accepted(req) {
-        return Err("Hathor Branch inputs require branch_v1".into());
-    }
-    if !accepted(req) {
-        return Ok(());
-    }
-    if !super::clock::accepted(req) || !super::air::accepted(req) {
-        return Err("Hathor branch_v1 requires ordinary_clock_v1 and airattack_v1".into());
-    }
     for (&index, input) in &req.branch_inputs {
         let timestamp_us = match req.actions.get(index) {
             Some(GameActionCommand::InvokeAbility {
@@ -135,9 +113,6 @@ pub(super) fn opened(
     ctx: &mut CastContext<'_>,
     plan: &Plan,
 ) -> Result<Option<(u64, State)>, String> {
-    if !accepted(ctx.request) {
-        return Ok(None);
-    }
     let (Some(hold), Some(input)) = (
         ctx.request.hold_inputs.get(&ctx.command_index),
         ctx.request.branch_inputs.get(&ctx.command_index),
@@ -159,7 +134,6 @@ pub(super) fn opened(
             hold.duration_us
         ));
     }
-    ctx.record_hypothesis(MODEL)?;
     let landing = ctx
         .time_us
         .checked_add(input.landing_delay_us)
@@ -432,7 +406,6 @@ fn deliver(
         "GA_Hathor_Melee",
         packet.effect,
         None,
-        &ctx.request.model_assumptions,
     )?;
     let group = crate::runtime_api::next_packet_group(owner, &mut ctx.state.actors[owner])?;
     metadata.binding.energy_group_id = Some(group.clone());

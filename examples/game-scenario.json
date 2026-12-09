@@ -1,10 +1,6 @@
 {
   "schema_version": 1,
   "content_id": "ntesim-current",
-  "model_assumptions": {
-    "actor.caller_static_stats_v1": "Static actor values are caller-provided scenario inputs, not compiler-generated legal builds.",
-    "gear.caller_supplied_proc_v1": "Gear proc values and eligibility are explicit caller hypotheses; this scenario is not source-bound to an equipment compiler."
-  },
   "seed": 0,
   "active_actor_index": 0,
   "actors": [

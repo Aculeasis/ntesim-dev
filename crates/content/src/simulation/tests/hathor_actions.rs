@@ -155,7 +155,7 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
     //   Lv1: UltraSkill1 = 0.962, UltraSkill2 = 5.076
     //   Lv8: UltraSkill1 = 1.649, UltraSkill2 = 8.699
     //   Lv9 (A3 resonance): UltraSkill1 = 1.781, UltraSkill2 = 9.395
-    // on_cast activates Emergency Delivery (+15% ATK = 23/20).
+    // One preloaded Power gives Emergency Delivery +15% of base ATK.
     // At A0: ATK = 1150, DEF factor = 0.5.
     //   Lv1:
     //     UltraSkill1: 1150 * 0.962 * 0.5 = 11063 / 20
@@ -176,6 +176,7 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, 1, level]);
+        req.actors[0].initial_resources.power = Some(Ratio::one());
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = vec![make_action(
             0,
@@ -294,8 +295,8 @@ fn hathor_a4_waits_for_unmodeled_cyclone_strike() {
 fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state() {
     // Independent rank-one arithmetic, DEF factor 1/2, ATK 1000:
     // Skill at 2/4 stacks: 1000 * 1.000 * 1/2 * 1.02/1.04 = 510/520.
-    // Burst retains 4 stacks: U1 1000*.962*1/2*1.15*1.04=143819/250;
-    // U2 1000*5.076*1/2*1.15*1.04=379431/125. After switch, A6 ends
+    // Burst retains 4 stacks: U1 1000*.962*1/2*1.60*1.04=100048/125;
+    // U2 1000*5.076*1/2*1.60*1.04=527904/125. After switch, A6 ends
     // while A5's 4-stack damage bonus remains on Hathor's next Normal.
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(vec![5, 6]).unwrap();
@@ -311,7 +312,7 @@ fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state()
     ally.character_id = "character:1019".into();
     ally.slot = 1;
     req.actors.push(ally);
-    req.relative_duration_us = 16_000_000;
+    req.relative_duration_us = 28_000_000;
     req.actions = vec![
         make_action(
             0,
@@ -322,7 +323,7 @@ fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state()
             6_000_000,
         ),
         make_action(
-            6_000_000,
+            17_000_000,
             0,
             "GA_Hathor_Skill",
             "GE_Player_Hathor_Skill1_Damage",
@@ -330,7 +331,7 @@ fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state()
             6_000_000,
         ),
         make_action(
-            12_000_000,
+            20_000_000,
             0,
             "GA_Hathor_UltraSkill",
             "GE_Player_Hathor_UltraSkill1_Damage",
@@ -338,17 +339,17 @@ fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state()
             20_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 13_000_000,
+            timestamp_us: 25_000_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 14_000_000,
+            timestamp_us: 26_000_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
         make_action(
-            14_100_000,
+            26_100_000,
             0,
             "GA_Hathor_Melee",
             "GE_Player_Hathor_Melee1_Damage",
@@ -371,40 +372,15 @@ fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state()
     for receipt in &receipts[3..6] {
         assert_eq!(receipt["non_crit_damage"], json!("520/1"));
     }
-    assert_eq!(receipts[6]["non_crit_damage"], json!("143819/250"));
-    assert_eq!(receipts[8]["non_crit_damage"], json!("379431/125"));
-    assert_eq!(receipts[6]["crit_damage"], json!("1294371/1250"));
+    assert_eq!(receipts[6]["non_crit_damage"], json!("100048/125"));
+    assert_eq!(receipts[8]["non_crit_damage"], json!("527904/125"));
+    assert_eq!(receipts[6]["crit_damage"], json!("900432/625"));
     assert_eq!(receipts[9]["crit_damage"], json!("9477/50"));
     assert_eq!(receipts[9]["non_crit_damage"], json!("3159/25"));
-
-    let mut during_delivery = request();
-    during_delivery.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Hathor_UltraSkill",
-            "GE_Player_Hathor_UltraSkill1_Damage",
-            100,
-            20_000_000,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Hathor_Skill",
-            "GE_Player_Hathor_Skill1_Damage",
-            0,
-            6_000_000,
-        ),
-    ];
-    let error = run_game_scenario(&during_delivery, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        error.contains("Hathor Aerial Command is unavailable during Emergency Delivery"),
-        "{error}"
-    );
 }
 
 #[test]
-fn hathor_off_field_delivery_and_target_boundary_checks() {
+fn hathor_skill_switch_after_recovery_and_dead_target_boundary() {
     let mut req = request();
     let mut ally = req.actors[0].clone();
     ally.character_id = "character:1019".into();
@@ -420,7 +396,7 @@ fn hathor_off_field_delivery_and_target_boundary_checks() {
             6_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 10,
+            timestamp_us: 1_577_961,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -444,58 +420,12 @@ fn hathor_off_field_delivery_and_target_boundary_checks() {
 }
 
 #[test]
-fn hathor_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Hathor_Skill",
-        "GE_Player_Hathor_Skill1_Damage",
-        0,
-        6_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hathor::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::hathor::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hathor::skill::POWER_STATE_HYPOTHESIS_ID.into(),
-        crate::characters::hathor::skill::POWER_STATE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 3);
-}
-
-#[test]
 fn hathor_two_skill_one_burst_rotation_hit_count_and_energy() {
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 8]);
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
-    req.relative_duration_us = 20_000_000;
+    req.relative_duration_us = 28_000_000;
     req.actions = vec![
         make_action(
             0,
@@ -506,7 +436,7 @@ fn hathor_two_skill_one_burst_rotation_hit_count_and_energy() {
             6_000_000,
         ),
         make_action(
-            6_000_000,
+            17_000_000,
             0,
             "GA_Hathor_Skill",
             "GE_Player_Hathor_Skill1_Damage",
@@ -514,7 +444,7 @@ fn hathor_two_skill_one_burst_rotation_hit_count_and_energy() {
             6_000_000,
         ),
         make_action(
-            12_000_000,
+            20_000_000,
             0,
             "GA_Hathor_UltraSkill",
             "GE_Player_Hathor_UltraSkill1_Damage",
@@ -605,18 +535,13 @@ fn hathor_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_Hathor_Melee",
-                    "GE_Player_Hathor_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
-            .collect();
+        req.actions.clear();
+        let mut now = 0;
+        for recovery in super::hathor_clock::CONNECTED {
+            req.actions.push(super::hathor_clock::normal(now));
+            now += recovery;
+        }
+        req.actions.push(super::hathor_clock::normal(now));
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -646,13 +571,14 @@ fn hathor_normal_chain_reset_and_noop_boundaries() {
         let mut req = request();
         req.relative_duration_us = 4_000_000;
         let timestamp = match boundary {
-            0 => 2_000_001,
-            1 => 2_000_000,
-            _ => 3000,
+            0 => 1_134_311,
+            1 | 4 => 1_134_310,
+            2 => 2_777_961,
+            _ => 1_134_312,
         };
         match boundary {
             2 => req.actions.push(make_action(
-                1000,
+                1_200_000,
                 0,
                 "GA_Hathor_Skill",
                 "GE_Player_Hathor_Skill1_Damage",
@@ -660,20 +586,23 @@ fn hathor_normal_chain_reset_and_noop_boundaries() {
                 0,
             )),
             3 => {
-                req.actors.push(req.actors[0].clone());
+                let mut ally = req.actors[0].clone();
+                ally.slot = 1;
+                ally.character_id = "character:1019".into();
+                req.actors.push(ally);
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 1000,
+                    timestamp_us: 1_134_310,
                     target_actor_index: 1,
                     cooldown_us: 0,
                 });
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 2000,
+                    timestamp_us: 1_134_311,
                     target_actor_index: 0,
                     cooldown_us: 0,
                 });
             }
             4 => req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: 1000,
+                timestamp_us: 1_134_310,
                 target_actor_index: 0,
                 cooldown_us: 0,
             }),
@@ -706,51 +635,22 @@ fn hathor_normal_chain_reset_and_noop_boundaries() {
 }
 
 #[test]
-fn hathor_normal_chain_strict_hypothesis_and_off_field_five_hit_delivery() {
+fn hathor_second_normal_delivers_five_contacts_at_purchased_level() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hathor::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::hathor::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors.push(req.actors[0].clone());
-    req.actions = (0..2)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_Hathor_Melee",
-                "GE_Player_Hathor_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 1050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 1099;
-    let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    req.actions = vec![
+        super::hathor_clock::normal(0),
+        super::hathor_clock::normal(1_134_310),
+    ];
+    req.relative_duration_us = 1_334_273;
+    let pending = super::edgar_full::run(&req);
     assert_eq!(pending["hits_settled"], 1);
-    req.relative_duration_us = 1100;
-    let settled = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    req.relative_duration_us = 1_334_274;
+    let contacted = super::edgar_full::run(&req);
+    assert_eq!(contacted["hits_settled"], 2);
+    req.relative_duration_us = 2_651_646;
+    let settled = super::edgar_full::run(&req);
     assert_eq!(settled["hits_settled"], 6);
 }
 
@@ -778,12 +678,11 @@ fn hathor_multi_target_all_in_range_skill_and_burst() {
     );
     assert_eq!(report["hits_settled"], 6);
     let receipts = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(receipts[0]["target_index"], 0);
-    assert_eq!(receipts[1]["target_index"], 0);
-    assert_eq!(receipts[2]["target_index"], 0);
-    assert_eq!(receipts[3]["target_index"], 1);
-    assert_eq!(receipts[4]["target_index"], 1);
-    assert_eq!(receipts[5]["target_index"], 1);
+    for contact in receipts.as_chunks::<2>().0 {
+        assert_eq!(contact[0]["target_index"], 0);
+        assert_eq!(contact[1]["target_index"], 1);
+        assert_eq!(contact[0]["time_us"], contact[1]["time_us"]);
+    }
 
     // Test Burst across 2 targets: 3 hits each = 6 hits total
     let mut req_burst = request();
@@ -802,12 +701,11 @@ fn hathor_multi_target_all_in_range_skill_and_burst() {
     assert_eq!(report_burst["execution_completed"], true);
     assert_eq!(report_burst["hits_settled"], 6);
     let receipts_burst = report_burst["hit_receipts"].as_array().unwrap();
-    assert_eq!(receipts_burst[0]["target_index"], 0);
-    assert_eq!(receipts_burst[1]["target_index"], 0);
-    assert_eq!(receipts_burst[2]["target_index"], 0);
-    assert_eq!(receipts_burst[3]["target_index"], 1);
-    assert_eq!(receipts_burst[4]["target_index"], 1);
-    assert_eq!(receipts_burst[5]["target_index"], 1);
+    for contact in receipts_burst.as_chunks::<2>().0 {
+        assert_eq!(contact[0]["target_index"], 0);
+        assert_eq!(contact[1]["target_index"], 1);
+        assert_eq!(contact[0]["time_us"], contact[1]["time_us"]);
+    }
 }
 
 #[test]
@@ -818,30 +716,6 @@ fn hathor_multi_target_strict_acceptance() {
     req.targets.push(target2);
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HATHOR_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hathor::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::hathor::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hathor::skill::POWER_STATE_HYPOTHESIS_ID.into(),
-        crate::characters::hathor::skill::POWER_STATE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -851,12 +725,6 @@ fn hathor_multi_target_strict_acceptance() {
         20_000_000,
     )];
 
-    req.model_assumptions.insert(
-        crate::characters::hathor::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::hathor::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

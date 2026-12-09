@@ -43,12 +43,12 @@ Scenario incoming damage and successful critical-dodge or parry assumptions SHAL
 
 ### Requirement: Normalized report provenance and tables
 
-Combat reports SHALL store unique evidence items, packet metadata templates, buff definitions, and resolved model assumption descriptions in shared report catalogs rather than repeating static prose or identical metadata objects per command or hit.
+Combat reports SHALL store unique evidence items, packet metadata templates, and buff definitions in shared report catalogs rather than repeating static prose or identical metadata objects per command or hit.
 
 #### Scenario: Repeated ability hits and talent projections
 - **GIVEN** a combat scenario executes multiple actions and hits from the same ability and damage effect
 - **WHEN** the native report is serialized
-- **THEN** each unique evidence record, metadata template, and assumption description is stored once in its shared catalog and referenced by identifier or index
+- **THEN** each unique evidence record and metadata template is stored once in its shared catalog and referenced by identifier or index
 - **AND** identical static action ledger and talent projection entries group their matching `command_indices`
 
 ### Requirement: Delta state timeline frames
@@ -100,23 +100,9 @@ Supported packet, equipment and team DEF-ignore contributions SHALL combine addi
 - **WHEN** an individual exact damage-formula request specifies DEF ignore greater than 100%
 - **THEN** formula validation continues to reject that request
 
-### Requirement: Bounded custom model declarations
-
-Canonical engine hypothesis declarations SHALL be admitted independently of the 32-entry allowance for custom declarations. Unknown identities and mismatched canonical descriptions SHALL consume the custom allowance. Existing per-entry size bounds, strict-mode acceptance and conflicting reached-hypothesis diagnostics SHALL remain enforced.
-
-#### Scenario: Four-member party uses many canonical models
-- **GIVEN** automatic content projection for a legal party produces more than 32 canonical hypothesis declarations
-- **WHEN** its request is validated
-- **THEN** the canonical declarations do not cause a metadata count rejection and remain in the execution provenance
-
-#### Scenario: Custom declarations remain bounded
-- **GIVEN** a request contains canonical declarations and 32 custom declarations
-- **WHEN** one more unknown or mismatched declaration is added
-- **THEN** validation rejects the excess custom declaration
-
 ### Requirement: Explicit mode-timer pause lifecycle
 
-All supported Ultimates SHALL pause the mode timer during their cinematic phase, using explicit content-owned start and release transitions with retained provenance and assumptions. Relative time SHALL equal absolute time minus the union of elapsed timer-pause intervals. Pausing enemies or a local actor SHALL NOT by itself declare a mode-timer pause.
+All supported Ultimates SHALL pause the mode timer during their cinematic phase, using explicit content-owned start and release transitions with retained provenance. Relative time SHALL equal absolute time minus the union of elapsed timer-pause intervals. Pausing enemies or a local actor SHALL NOT by itself declare a mode-timer pause.
 
 #### Scenario: Overlapping timer pauses
 - **GIVEN** timer pauses occupy absolute intervals `[1s,4s)` and `[2s,5s)`
@@ -142,7 +128,7 @@ All supported Ultimates SHALL pause the mode timer during their cinematic phase,
 - **WHEN** its setup transitions into Time Stop and then ends through finisher delivery, resource expiry or owner defeat
 - **THEN** the mode timer remains paused from commitment through the actual end and resumes once
 - **AND** interruption before Time Stop entry closes only the actually executed setup pause
-- **AND** the model assumption remains visible independently of the enemy and Vita Bud pause policies
+- **AND** its timer-pause bindings remain visible independently of the enemy and Vita Bud pause policies
 
 #### Scenario: Rejected cast and stale cleanup
 - **WHEN** World's Tide admission fails or an obsolete generation delivers a cleanup callback
@@ -575,3 +561,24 @@ The dummy SHALL remain afflicted while any owner's Nova is active. Only natural 
 - **WHEN** the earlier Nova either detonates early on same-owner replacement or expires with another Nova active
 - **THEN** the target retains the Nova status
 - **AND** eligible status-end effects run only at 7.1 world seconds if the target receives no further Nova
+
+### Requirement: Supported combat uses the implemented model
+
+Combat execution SHALL use the implemented mechanics for supported inputs. Current scenario contracts and reports SHALL omit hypothesis declarations and acceptance fields. A reached unsupported damage dependency SHALL prevent a successful result.
+
+#### Scenario: An action executes supported mechanics
+
+- **GIVEN** a scenario with a legal supported action, build, and targets
+- **WHEN** the action executes
+- **THEN** the engine applies its implemented mechanics and returns combat results without hypothesis metadata
+
+#### Scenario: A reached dependency lacks a supported implementation
+
+- **WHEN** an executed action reaches an unsupported damage dependency
+- **THEN** the engine reports the unsupported dependency and the run is ineligible for a successful comparison
+
+#### Scenario: Effective resistance is negative
+
+- **GIVEN** applicable resistance reduction leaves effective resistance `R < 0`
+- **WHEN** direct damage, reaction damage, Break damage or a formula check evaluates that resistance
+- **THEN** the resistance factor is `1 − R / (1 − R)`

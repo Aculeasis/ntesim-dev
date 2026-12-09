@@ -331,8 +331,8 @@ fn decode_u64_pair(reader: &mut Reader<'_>) -> Result<TimeBasisPair<u64>, String
 fn encode_quality(quality: &Quality) -> u8 {
     match quality {
         Quality::Confirmed => 0,
-        Quality::BoundedHypothesis => 1,
-        Quality::UnboundedHypothesis => 2,
+        Quality::Modeled => 1,
+        Quality::Research => 2,
         Quality::Incomplete => 3,
         Quality::Synthetic => 4,
     }
@@ -341,8 +341,8 @@ fn encode_quality(quality: &Quality) -> u8 {
 fn decode_quality(tag: u8) -> Result<Quality, String> {
     match tag {
         0 => Ok(Quality::Confirmed),
-        1 => Ok(Quality::BoundedHypothesis),
-        2 => Ok(Quality::UnboundedHypothesis),
+        1 => Ok(Quality::Modeled),
+        2 => Ok(Quality::Research),
         3 => Ok(Quality::Incomplete),
         4 => Ok(Quality::Synthetic),
         _ => Err(format!("invalid observation quality tag: {tag}")),

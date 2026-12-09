@@ -95,10 +95,7 @@ fn hexed_factor_with_base(ci: ExactFraction, base: ExactFraction) -> Result<Exac
 pub(crate) fn hexed_metadata(
     element: Option<DamageElement>,
 ) -> Result<ActionPacketMetadata, String> {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: super::HYPOTHESIS_ID.as_str().into(),
-        description: super::HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let zero = ExactFraction::new(0, 1)?;
     Ok(ActionPacketMetadata {
         action: ActionMetadata {
@@ -227,10 +224,6 @@ pub(in crate::simulation) fn on_hp_damage(
         .ok_or("Hexed damage parent receipt missing")?
         .switch_origin
         .clone();
-    let execution_model_assumption_ids = ctx.state.record_receipt_assumption_pairs([(
-        super::HYPOTHESIS_ID.as_str(),
-        super::HYPOTHESIS_ID.description(),
-    )])?;
     let metadata_id = ctx.state.intern_action_packet_metadata(&metadata)?;
     ctx.hits.push(
         SettledHit {
@@ -253,7 +246,6 @@ pub(in crate::simulation) fn on_hp_damage(
             // Follow the damage parent, including Support/Cycle participants;
             // the Hexed status applier does not replace this causal ownership.
             break_contribution: None,
-            execution_model_assumption_ids,
             scaling_stat: super::super::NativeScalingStat::Atk,
             scaling_rate: crate::formula::Ratio::zero(),
             static_general_damage_bonus: zero,

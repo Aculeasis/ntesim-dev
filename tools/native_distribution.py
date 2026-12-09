@@ -143,8 +143,8 @@ PowerShell (PowerShell also accepts `.\\{binary}`):
 
 Export destinations must be new. Stdout is JSON; capture it as UTF-8 when saving
 compiled inputs or reports. Exit 0 means operation success, 1 an argument/IO
-error and 2 a rejected/incomplete operation. Assumptions, strict readiness and
-execution completion are separate fields; failed/incomplete trials never rank.
+error and 2 a rejected/incomplete operation. Reports include result quality and
+execution completion. Failed or incomplete trials never rank.
 All 23 supplied A0 recipes continue for at least two cycles without resets.
 They are legal integration examples, not optimized teams or measured game DPS.
 Use subcommand `--help` for batch-script, compare-scripts, search-scripts and

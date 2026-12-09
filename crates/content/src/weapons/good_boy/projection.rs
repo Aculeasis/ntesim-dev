@@ -34,8 +34,7 @@ pub(crate) fn project(
         proc,
         native,
         json!({
-            "runtime_execution_validated": true,
-            "scope": super::HYPOTHESIS_ID.description()
+            "runtime_execution_validated": true
         }),
     )
 }
@@ -76,7 +75,6 @@ pub(crate) fn static_charge(
     let bonus = params.fraction("buff_mofeikesi_ChargeGetEfficiency")?;
     Ok(Some(
         json!({"weapon_id":weapon_id,"refinement":tier,"charge_efficiency_bonus":ratio(bonus)?,
-        "hypothesis_id":super::HYPOTHESIS_ID,"hypothesis":super::HYPOTHESIS_ID.description(),
         "native_parameter_report":native}),
     ))
 }

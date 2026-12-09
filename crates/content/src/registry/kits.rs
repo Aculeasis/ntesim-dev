@@ -4,19 +4,19 @@ use crate::runtime_api::{
     HitModifiers, RecipientContext,
 };
 use crate::simulation::metadata::{ActionPacketMetadata, PacketMetadata};
-use crate::simulation::state::{ActorRuntime, TargetRuntime};
+use crate::simulation::state::ActorRuntime;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 use ntesim_data::reaction_values::ReactionResult;
 use std::sync::Arc;
 pub(super) struct AdlerKit;
 impl CharacterKit for AdlerKit {
-    fn shield_break_overflow_model(
+    fn shield_break_overflow_effect(
         &self,
         config: &GameActorConfig,
         owner: usize,
         shield: &str,
-    ) -> Option<crate::HypothesisId> {
-        crate::characters::adler::skill::shield_break_overflow_model(config, owner, shield)
+    ) -> Option<&'static str> {
+        crate::characters::adler::skill::shield_break_overflow_effect(config, owner, shield)
     }
     fn shield_break_overflow_cap(
         &self,
@@ -54,7 +54,7 @@ impl CharacterKit for AdlerKit {
         actor: &ActorRuntime,
         ability: &str,
         _now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::adler::timing::continuation(request, actor, ability)
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
@@ -108,16 +108,11 @@ impl CharacterKit for AdlerKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::adler::riposte::replacement(actor)
     }
-    fn critical_dodge_model(
-        &self,
-        request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        crate::characters::adler::riposte::accepted(request)
-            .then_some(crate::characters::adler::riposte::HYPOTHESIS_ID)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        if crate::characters::adler::riposte::accepted(ctx.request) {
-            ctx.record_hypothesis(crate::characters::adler::riposte::HYPOTHESIS_ID)?;
+        {
             ctx.actor.character.adler_mut()?.riposte_ready = true;
         }
         Ok(())
@@ -156,7 +151,6 @@ impl CharacterKit for AdlerKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -175,8 +169,8 @@ impl CharacterKit for AkaneKit {
         // The reached Rhythm Wave action resolves the hold.
         Ok(())
     }
-    fn skill_gear_trigger_on_finish(&self, request: &GameScenarioRequest) -> bool {
-        crate::characters::akane::clock::accepted(request)
+    fn skill_gear_trigger_on_finish(&self, _request: &GameScenarioRequest) -> bool {
+        true
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::akane::SUPPORT)
@@ -215,9 +209,8 @@ impl CharacterKit for AkaneKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::akane::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::akane::secondary::accepted(request)
-            .then_some(crate::characters::akane::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::akane::secondary::critical_dodge(ctx)
@@ -234,11 +227,9 @@ impl CharacterKit for AkaneKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        if input == crate::simulation::PlayerInput::Jump
-            && crate::characters::akane::clock::accepted(request)
-        {
-            return Ok(Some(crate::characters::akane::clock::MODEL));
+    ) -> Result<bool, String> {
+        if input == crate::simulation::PlayerInput::Jump {
+            return Ok(true);
         }
         crate::characters::akane::secondary::validate_input(request, input)
     }
@@ -275,7 +266,6 @@ impl CharacterKit for AkaneKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -313,7 +303,7 @@ impl CharacterKit for AkaneKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::akane::clock::cancel::recovery(request, actor, ability, now)
             .ok()
             .flatten()
@@ -334,8 +324,8 @@ impl CharacterKit for ElymsKit {
     ) -> Result<(), String> {
         crate::characters::elyms::secondary::validate_hold(ctx)
     }
-    fn skill_gear_trigger_on_finish(&self, request: &GameScenarioRequest) -> bool {
-        crate::characters::elyms::clock::accepted(request)
+    fn skill_gear_trigger_on_finish(&self, _request: &GameScenarioRequest) -> bool {
+        true
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&crate::characters::elyms::SUPPORT)
@@ -377,9 +367,8 @@ impl CharacterKit for ElymsKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::elyms::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::elyms::secondary::accepted(request)
-            .then_some(crate::characters::elyms::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::elyms::secondary::critical_dodge(ctx)
@@ -396,11 +385,9 @@ impl CharacterKit for ElymsKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        if input == crate::simulation::PlayerInput::Jump
-            && crate::characters::elyms::clock::accepted(request)
-        {
-            return Ok(Some(crate::characters::elyms::clock::MODEL));
+    ) -> Result<bool, String> {
+        if input == crate::simulation::PlayerInput::Jump {
+            return Ok(true);
         }
         crate::characters::elyms::secondary::validate_input(request, input)
     }
@@ -437,7 +424,6 @@ impl CharacterKit for ElymsKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -496,7 +482,7 @@ impl CharacterKit for ElymsKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::elyms::clock::cancel::recovery(request, actor, ability, now)
             .ok()
             .flatten()
@@ -524,14 +510,11 @@ impl CharacterKit for ExeKit {
 
     fn initialize(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
-        use crate::characters::exe;
-        if request.model_assumptions.contains_key(exe::MODEL.as_str())
-            && config.awakening.has_resonance_3()
-        {
+        if config.awakening.has_resonance_3() {
             let multiplier = ExactFraction::from_ratio(actor.charge_multiplier)?
                 .add(ExactFraction::new(1, 4)?)?;
             actor.charge_multiplier = crate::formula::Ratio {
@@ -559,12 +542,8 @@ impl CharacterKit for ExeKit {
         crate::characters::exe::combat::riposte(actor)
     }
 
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        let model = crate::characters::exe::MODEL;
-        request
-            .model_assumptions
-            .contains_key(model.as_str())
-            .then_some(model)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
 
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -578,13 +557,12 @@ impl CharacterKit for ExeKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         use crate::simulation::PlayerInput;
         if input == PlayerInput::Dash && request.combat_stamina.is_none() {
             return Err("Exe Dodge requires explicit combat stamina".into());
         }
-        Ok(matches!(input, PlayerInput::Jump | PlayerInput::Dash)
-            .then_some(crate::characters::exe::MODEL))
+        Ok(matches!(input, PlayerInput::Jump | PlayerInput::Dash))
     }
 
     fn validate_plunge(
@@ -600,7 +578,7 @@ impl CharacterKit for ExeKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::exe::timing::gate(actor, ability, now)
     }
 
@@ -621,10 +599,8 @@ impl CharacterKit for ExeKit {
         )
     }
 
-    fn observes_vitals(&self, request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
-        request
-            .model_assumptions
-            .contains_key(crate::characters::exe::MODEL.as_str())
+    fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        true
     }
 
     fn on_vitals_changed(
@@ -693,7 +669,6 @@ impl CharacterKit for ExeKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -707,12 +682,8 @@ impl CharacterKit for ExeKit {
         crate::characters::exe::passives::finish(ctx, owner)
     }
 
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut Default::default(),
-            crate::characters::exe::MODEL,
-        )
+    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
 
     fn interrupt(
@@ -742,7 +713,7 @@ impl CharacterKit for AureliaKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         if !request.uses_source_timing() {
             return None;
         }
@@ -781,7 +752,6 @@ impl CharacterKit for AureliaKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -796,19 +766,8 @@ impl CharacterKit for AureliaKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::aurelia::riposte::replacement(actor)
     }
-    fn critical_dodge_model(
-        &self,
-        request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        if crate::characters::aurelia::riposte::accepted(request) {
-            Some(crate::characters::aurelia::riposte::HYPOTHESIS_ID)
-        } else if request.model_assumptions.contains_key(
-            crate::characters::aurelia::staccato::PERFECT_DODGE_HYPOTHESIS_ID.as_str(),
-        ) {
-            Some(crate::characters::aurelia::staccato::PERFECT_DODGE_HYPOTHESIS_ID)
-        } else {
-            None
-        }
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         let in_staccato = {
@@ -970,34 +929,18 @@ impl CharacterKit for BaicangKit {
             && effect == crate::characters::baicang::fadia_assist::PACKET)
             .then_some(crate::runtime_api::DirectPacketEnergyPolicy {
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                hypothesis_id: crate::characters::baicang::fadia_assist::HYPOTHESIS_ID,
                 event_kind: "baicang_fadia_energy_grant",
             })
     }
-    fn initialize(
-        &self,
-        request: &GameScenarioRequest,
-        _config: &GameActorConfig,
-        actor: &mut ActorRuntime,
-    ) -> Result<(), String> {
-        actor.character.baicang_mut()?.power_words_mode =
-            crate::characters::baicang::words::accepted(request);
-        Ok(())
-    }
     fn source_atk_percent(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         config: &GameActorConfig,
         actor: &ActorRuntime,
         now: u64,
         _world: u64,
     ) -> Result<ExactFraction, String> {
-        crate::characters::baicang::awakenings::source_atk_percent(
-            config,
-            actor,
-            now,
-            crate::characters::baicang::words::accepted(request),
-        )
+        crate::characters::baicang::awakenings::source_atk_percent(config, actor, now)
     }
     fn entry_action(
         &self,
@@ -1020,8 +963,8 @@ impl CharacterKit for BaicangKit {
     ) -> Result<(), String> {
         crate::characters::baicang::clock::execute(ctx, owner, target)
     }
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        crate::characters::baicang::interrupt::validate(request)
+    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -1037,23 +980,19 @@ impl CharacterKit for BaicangKit {
         actor: &ActorRuntime,
         ability_id: &str,
         now_us: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::baicang::cancel::recovery_override(request, actor, ability_id, now_us)
     }
     fn packet_cycle_grant(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !crate::characters::baicang::words::accepted(request) {
-            return Ok(None);
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -1062,24 +1001,17 @@ impl CharacterKit for BaicangKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         if input == crate::simulation::PlayerInput::Jump {
-            if !crate::characters::baicang::cancel::accepted(request) {
-                return Err("Baicang jump requires baicang.cancel_windows_v1".into());
-            }
-            return Ok(Some(crate::characters::baicang::cancel::HYPOTHESIS_ID));
+            return Ok(true);
         }
-        if input == crate::simulation::PlayerInput::Dash
-            && (crate::characters::baicang::words::accepted(request)
-                || crate::characters::baicang::riposte::accepted(request)
-                || !request.hold_inputs.is_empty())
-        {
+        if input == crate::simulation::PlayerInput::Dash {
             if request.combat_stamina.is_none() {
                 return Err("Baicang dodge requires an explicit combat stamina profile".into());
             }
-            return Ok(Some(crate::characters::baicang::branches::HYPOTHESIS_ID));
+            return Ok(true);
         }
-        Ok(None)
+        Ok(false)
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let crate::characters::RuntimeState::Baicang(state) = &mut actor.character {
@@ -1112,15 +1044,8 @@ impl CharacterKit for BaicangKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::baicang::riposte::replacement(actor)
     }
-    fn critical_dodge_model(
-        &self,
-        request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        if crate::characters::baicang::riposte::accepted(request) {
-            Some(crate::characters::baicang::riposte::HYPOTHESIS_ID)
-        } else {
-            None
-        }
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.baicang_mut()?;
@@ -1151,16 +1076,6 @@ impl CharacterKit for BaicangKit {
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         crate::characters::baicang::buff_duration(&config.awakening, ability)
-    }
-    fn validate_hit_target(
-        &self,
-        request: &GameScenarioRequest,
-        _config: &GameActorConfig,
-        ability_id: &str,
-        packet: &PacketMetadata,
-        target: &TargetRuntime,
-    ) -> Result<(), String> {
-        crate::characters::baicang::skill::validate_hit_target(request, ability_id, packet, target)
     }
     fn recipient_modifiers(
         &self,
@@ -1214,10 +1129,10 @@ impl CharacterKit for BlackbirdKit {
     }
     fn validate_player_input_state(
         &self,
-        request: &GameScenarioRequest,
-        actor: &ActorRuntime,
+        _request: &GameScenarioRequest,
+        _actor: &ActorRuntime,
     ) -> Result<(), String> {
-        crate::characters::blackbird::skill::validate_player_input(request, actor)
+        Ok(())
     }
     fn on_connected_packet(
         &self,
@@ -1259,7 +1174,7 @@ impl CharacterKit for BlackbirdKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::blackbird::support::switch_lock(request, actor, ability, now)
     }
     fn validate_plunge(
@@ -1284,9 +1199,8 @@ impl CharacterKit for BlackbirdKit {
     ) -> Result<(), String> {
         crate::characters::blackbird::secondary::validate_packet(actor, ability, packet)
     }
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::blackbird::secondary::accepted(request)
-            .then_some(crate::characters::blackbird::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::blackbird::secondary::critical_dodge(ctx)
@@ -1303,7 +1217,7 @@ impl CharacterKit for BlackbirdKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         crate::characters::blackbird::secondary::validate_input(request, input)
     }
     fn direct_packet_energy(
@@ -1346,23 +1260,17 @@ impl CharacterKit for BlackbirdKit {
     }
     fn packet_cycle_grant(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
         if !effect.starts_with("GE_Player_BlackBird_") {
             return Ok(None);
         }
-        if effect.starts_with("GE_Player_BlackBird_Evolve_")
-            && !crate::characters::blackbird::skill::evolve_accepted(request)
-        {
-            return Ok(None);
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -1412,8 +1320,8 @@ impl CharacterKit for ChaosKit {
     fn reads_owned_status_counts(&self) -> bool {
         true
     }
-    fn skill_gear_trigger_on_finish(&self, request: &GameScenarioRequest) -> bool {
-        crate::characters::chaos::clock::accepted(request)
+    fn skill_gear_trigger_on_finish(&self, _request: &GameScenarioRequest) -> bool {
+        true
     }
     fn normal_action_override(
         &self,
@@ -1437,9 +1345,8 @@ impl CharacterKit for ChaosKit {
     ) -> Result<(), String> {
         crate::characters::chaos::secondary::validate_packet(actor, ability, packet)
     }
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::chaos::secondary::accepted(request)
-            .then_some(crate::characters::chaos::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::chaos::secondary::critical_dodge(ctx)
@@ -1487,45 +1394,28 @@ impl CharacterKit for ChaosKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        if crate::characters::chaos::clock::accepted(request)
-            && matches!(
-                input,
-                crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
-            )
-        {
-            if input == crate::simulation::PlayerInput::Jump
-                && crate::characters::chaos::cancel::accepted(
-                    request,
-                    crate::characters::chaos::cancel::JUMP,
-                )
-            {
-                return Ok(Some(crate::characters::chaos::cancel::JUMP));
+    ) -> Result<bool, String> {
+        if matches!(
+            input,
+            crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
+        ) {
+            if input == crate::simulation::PlayerInput::Jump {
+                return Ok(true);
             }
-            if let Some(model) =
-                crate::characters::chaos::secondary::validate_input(request, input)?
-            {
-                return Ok(Some(model));
+            if crate::characters::chaos::secondary::validate_input(request, input)? {
+                return Ok(true);
             }
             return Err("UNSUPPORTED_CHAOS_SECONDARY: ordinary clock dodge/jump requires its owner secondary/cancel binding".into());
         }
-        Ok(None)
+        Ok(false)
     }
     fn validate_ability_admission(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         _config: &GameActorConfig,
         _actor: &ActorRuntime,
-        ability: &str,
+        _ability: &str,
     ) -> Result<(), String> {
-        if crate::characters::chaos::form::accepted(request)
-            && ability == "GA_Chaos071_QTE"
-            && !crate::characters::chaos::support::accepted(request)
-        {
-            return Err(
-                "UNSUPPORTED_CHAOS_SUPPORT: primary form requires the qualified QTE binding".into(),
-            );
-        }
         Ok(())
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
@@ -1540,7 +1430,7 @@ impl CharacterKit for ChaosKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::chaos::form::switch_lock(actor, ability, now)
     }
     fn initialize(
@@ -1590,12 +1480,6 @@ impl CharacterKit for ChaosKit {
     fn cast_buff_duration(&self, _config: &GameActorConfig, ability: &str) -> Option<u64> {
         crate::characters::chaos::buff_duration(ability)
     }
-    fn has_before_hit(&self) -> bool {
-        true
-    }
-    fn before_hit(&self, ctx: &mut HitContext<'_>) -> Result<(), String> {
-        crate::characters::chaos::skill::before_hit(ctx)
-    }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::chaos::primary_packet(ability)
     }
@@ -1624,9 +1508,8 @@ impl CharacterKit for ChizKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::chiz::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::chiz::secondary::accepted(request)
-            .then_some(crate::characters::chiz::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::chiz::secondary::critical_dodge(ctx)
@@ -1671,7 +1554,7 @@ impl CharacterKit for ChizKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::chiz::pressed::held::finish::recovery(request, actor, ability, now)
             .or_else(|| {
                 crate::characters::chiz::pressed::held::switch_recovery(request, actor, ability)
@@ -1710,16 +1593,14 @@ impl CharacterKit for ChizKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        if let Some(model) = crate::characters::chiz::secondary::validate_input(request, input)? {
-            return Ok(Some(model));
+    ) -> Result<bool, String> {
+        if crate::characters::chiz::secondary::validate_input(request, input)? {
+            return Ok(true);
         }
-        Ok((input == crate::simulation::PlayerInput::Jump
-            && crate::characters::chiz::cancel::accepted(request))
-        .then_some(crate::characters::chiz::cancel::MODEL))
+        Ok(input == crate::simulation::PlayerInput::Jump)
     }
-    fn observes_vitals(&self, request: &GameScenarioRequest, config: &GameActorConfig) -> bool {
-        crate::characters::chiz::finance::observes(request, config)
+    fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        true
     }
     fn on_vitals_changed(
         &self,
@@ -1747,23 +1628,14 @@ impl CharacterKit for ChizKit {
     }
     fn packet_cycle_grant(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !crate::characters::chiz::clock::accepted(request) {
-            return Ok(None);
-        }
-        if effect.starts_with("GE_Player_Chiichan073_Skill")
-            && !crate::characters::chiz::pressed::accepted(request)
-        {
-            return Ok(None);
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -1843,7 +1715,7 @@ impl CharacterKit for DaffodilKit {
         actor: &ActorRuntime,
         input: &crate::runtime_api::RecoveryInput<'_>,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         let back =
             (input.direction == Some(crate::simulation::GameDashDirection::Back)).then_some(true);
         crate::characters::daffodil::clock::cancel::recovery_for_input(
@@ -1872,9 +1744,8 @@ impl CharacterKit for DaffodilKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::daffodil::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::daffodil::secondary::accepted(request)
-            .then_some(crate::characters::daffodil::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::daffodil::secondary::critical(ctx)
@@ -1905,7 +1776,14 @@ impl CharacterKit for DaffodilKit {
         ability: &str,
         packet: &str,
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
-        crate::characters::daffodil::secondary::energy(ability, packet)
+        crate::characters::daffodil::secondary::energy(ability, packet).or_else(|| {
+            crate::characters::daffodil::skill::is_direct_packet(ability, packet).then_some(
+                crate::runtime_api::DirectPacketEnergyPolicy {
+                    trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
+                    event_kind: "daffodil_direct_packet_energy_grant",
+                },
+            )
+        })
     }
     fn validate_packet_admission(
         &self,
@@ -1924,11 +1802,11 @@ impl CharacterKit for DaffodilKit {
     }
     fn on_player_input(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &mut ActorRuntime,
         _input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
-        if crate::characters::daffodil::secondary::accepted(request) {
+        {
             actor.character.daffodil_mut()?.riposte_ready = false;
         }
         Ok(())
@@ -1939,28 +1817,21 @@ impl CharacterKit for DaffodilKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::daffodil::clock::cancel::recovery(request, actor, ability, now)
     }
     fn validate_player_input(
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        if let Some(model) = crate::characters::daffodil::secondary::validate_input(request, input)?
-        {
-            return Ok(Some(model));
+    ) -> Result<bool, String> {
+        if crate::characters::daffodil::secondary::validate_input(request, input)? {
+            return Ok(true);
         }
-        Ok((input == crate::simulation::PlayerInput::Jump
-            && crate::characters::daffodil::clock::cancel::accepted(request))
-        .then_some(crate::characters::daffodil::clock::cancel::MODEL))
+        Ok(input == crate::simulation::PlayerInput::Jump)
     }
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::daffodil::clock::cancel::accepted(request) {
-            Ok(())
-        } else {
-            Err("Daffodil interruption requires action_cancels_v1".into())
-        }
+    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -1972,24 +1843,20 @@ impl CharacterKit for DaffodilKit {
     }
     fn packet_cycle_grant(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !crate::characters::daffodil::clock::accepted(request) {
-            return Ok(None);
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
     }
-    fn observes_vitals(&self, request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
-        crate::characters::daffodil::clock::accepted(request)
+    fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        true
     }
     fn on_vitals_changed(
         &self,
@@ -2009,11 +1876,11 @@ impl CharacterKit for DaffodilKit {
     }
     fn initialize(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
-        if crate::characters::daffodil::clock::accepted(request) {
+        {
             actor.character.daffodil_mut()?.clock = Some(Box::default());
         }
         crate::characters::daffodil::resonance::initialize(config, actor)
@@ -2103,11 +1970,11 @@ impl CharacterKit for EdgarKit {
     }
     fn initialize(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         _config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
-        if crate::characters::edgar::clock::accepted(request) {
+        {
             actor.character.edgar_mut()?.clock = Some(Box::default());
             actor.character.edgar_mut()?.pending_charge =
                 Some(ntesim_core::kernel::state::ExactPool::new(
@@ -2123,7 +1990,7 @@ impl CharacterKit for EdgarKit {
         actor: &ActorRuntime,
         input: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::edgar::clock::recovery(request, actor, input, now)
     }
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
@@ -2143,12 +2010,8 @@ impl CharacterKit for EdgarKit {
         }
         Ok(())
     }
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::edgar::clock::accepted(request) {
-            Ok(())
-        } else {
-            Err("Edgar interruption requires full_kit_v1".into())
-        }
+    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -2158,8 +2021,8 @@ impl CharacterKit for EdgarKit {
     ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
         crate::characters::edgar::clock::interrupt(ctx, owner, event)
     }
-    fn observes_vitals(&self, request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
-        crate::characters::edgar::clock::accepted(request)
+    fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        true
     }
     fn on_vitals_changed(
         &self,
@@ -2172,18 +2035,14 @@ impl CharacterKit for EdgarKit {
     }
     fn packet_cycle_grant(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !crate::characters::edgar::clock::accepted(request) {
-            return Ok(None);
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -2202,7 +2061,6 @@ impl CharacterKit for EdgarKit {
             || (ability == "GA_Edgar_QTE" && packet == crate::characters::edgar::secondary::QTE))
             .then_some(crate::runtime_api::DirectPacketEnergyPolicy {
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                hypothesis_id: crate::characters::edgar::clock::MODEL,
                 event_kind: "edgar_secondary_energy",
             })
     }
@@ -2210,11 +2068,12 @@ impl CharacterKit for EdgarKit {
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
     ) -> Result<(), String> {
-        if !crate::characters::edgar::clock::accepted(ctx.request)
-            || ctx.metadata.packet.damage_effect_id != crate::characters::edgar::secondary::PLUNGE
+        if ctx.metadata.packet.damage_effect_id != crate::characters::edgar::secondary::PLUNGE
             || ctx.input.height_bonus.numerator > ctx.input.height_bonus.denominator
         {
-            return Err("Edgar plunge requires full_kit_v1 and normalized height in0..1".into());
+            return Err(
+                "Edgar plunge requires the native landing packet and height in 0..1".into(),
+            );
         }
         ctx.timestamp_us
             .checked_add(ctx.input.landing_delay_us)
@@ -2222,9 +2081,8 @@ impl CharacterKit for EdgarKit {
             .ok_or("Edgar plunge deadline overflow")?;
         Ok(())
     }
-    fn critical_dodge_model(&self, request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::edgar::clock::accepted(request)
-            .then_some(crate::characters::edgar::clock::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::edgar::clock::critical_dodge(ctx)
@@ -2242,30 +2100,27 @@ impl CharacterKit for EdgarKit {
         &self,
         request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        if crate::characters::edgar::clock::accepted(request)
-            && matches!(
-                input,
-                crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
-            )
-        {
+    ) -> Result<bool, String> {
+        if matches!(
+            input,
+            crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
+        ) {
             if request.combat_stamina.is_none() {
                 return Err("Edgar Dodge/Jump requires explicit stamina".into());
             }
-            return Ok(Some(crate::characters::edgar::clock::MODEL));
+            return Ok(true);
         }
-        Ok(None)
+        Ok(false)
     }
     fn entry_action(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         state: &crate::simulation::state::GameSimulatorState,
         _old: usize,
         new: usize,
         qualified_support: bool,
     ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
-        if !crate::characters::edgar::clock::accepted(request)
-            || state.actors[new].locked_until_us > state.current_time_us
+        if state.actors[new].locked_until_us > state.current_time_us
             || matches!(&state.actors[new].character,crate::characters::RuntimeState::Edgar(s) if s.out_of_combat)
         {
             return Ok(None);
@@ -2318,7 +2173,7 @@ impl CharacterKit for FadiaKit {
         actor: &ActorRuntime,
         input: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::fadia::clock::controls::recovery(req, actor, input, now)
     }
     fn validate_player_input_state(
@@ -2335,17 +2190,15 @@ impl CharacterKit for FadiaKit {
         &self,
         req: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         crate::characters::fadia::secondary::validate_input(req, input)
     }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
     ) -> Result<(), String> {
-        if !crate::characters::fadia::effects::accepted(ctx.request)
-            || ctx.metadata.packet.damage_effect_id != crate::characters::fadia::secondary::PLUNGE
-        {
-            return Err("Fadia plunge requires full_kit_v1 and native landing packet".into());
+        if ctx.metadata.packet.damage_effect_id != crate::characters::fadia::secondary::PLUNGE {
+            return Err("Fadia plunge requires the native landing packet".into());
         }
         ctx.timestamp_us
             .checked_add(ctx.input.landing_delay_us)
@@ -2359,9 +2212,8 @@ impl CharacterKit for FadiaKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::fadia::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, req: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::fadia::effects::accepted(req)
-            .then_some(crate::characters::fadia::effects::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.character.fadia_mut()?.riposte_ready = true;
@@ -2386,14 +2238,13 @@ impl CharacterKit for FadiaKit {
     }
     fn entry_action(
         &self,
-        req: &GameScenarioRequest,
+        _req: &GameScenarioRequest,
         state: &crate::simulation::state::GameSimulatorState,
         _old: usize,
         new: usize,
         qualified_support: bool,
     ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
-        if !crate::characters::fadia::effects::accepted(req)
-            || state.actors[new].locked_until_us > state.current_time_us
+        if state.actors[new].locked_until_us > state.current_time_us
             || matches!(&state.actors[new].character,crate::characters::RuntimeState::Fadia(s) if s.out_of_combat)
         {
             return Ok(None);
@@ -2427,13 +2278,12 @@ impl CharacterKit for FadiaKit {
         packet.starts_with("GE_Player_Fadia_").then_some(
             crate::runtime_api::DirectPacketEnergyPolicy {
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                hypothesis_id: crate::characters::fadia::effects::MODEL,
                 event_kind: "fadia_hit_energy",
             },
         )
     }
-    fn observes_vitals(&self, request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
-        crate::characters::fadia::effects::accepted(request)
+    fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        true
     }
     fn on_vitals_changed(
         &self,
@@ -2451,12 +2301,8 @@ impl CharacterKit for FadiaKit {
     ) -> Result<HitModifiers, String> {
         crate::characters::fadia::effects::damage(ctx, modifiers)
     }
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::fadia::clock::accepted(request) {
-            Ok(())
-        } else {
-            Err("Fadia interruption requires ordinary_clock_v1".into())
-        }
+    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -2468,14 +2314,12 @@ impl CharacterKit for FadiaKit {
     }
     fn initialize(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         _config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
-        if crate::characters::fadia::clock::accepted(request) {
+        {
             actor.character.fadia_mut()?.clock = Some(Box::default());
-            actor.character.fadia_mut()?.full_kit =
-                crate::characters::fadia::effects::accepted(request);
         }
         Ok(())
     }
@@ -2506,18 +2350,14 @@ impl CharacterKit for FadiaKit {
     }
     fn packet_cycle_grant(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !crate::characters::fadia::clock::accepted(request) {
-            return Ok(None);
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -2564,7 +2404,7 @@ impl CharacterKit for HanielKit {
         actor: &ActorRuntime,
         input: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::haniel::clock::recovery(req, actor, input, now)
     }
     fn validate_player_input_state(
@@ -2582,18 +2422,19 @@ impl CharacterKit for HanielKit {
         &self,
         req: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         crate::characters::haniel::secondary::validate_input(req, input)
     }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
     ) -> Result<(), String> {
-        if !crate::characters::haniel::secondary::accepted(ctx.request)
-            || ctx.metadata.packet.damage_effect_id != crate::characters::haniel::secondary::PLUNGE
+        if ctx.metadata.packet.damage_effect_id != crate::characters::haniel::secondary::PLUNGE
             || ctx.input.height_bonus.numerator > ctx.input.height_bonus.denominator
         {
-            return Err("Haniel plunge requires full_kit_v1 and normalized height in0..1".into());
+            return Err(
+                "Haniel plunge requires the native landing packet and height in 0..1".into(),
+            );
         }
         ctx.timestamp_us
             .checked_add(ctx.input.landing_delay_us)
@@ -2601,9 +2442,8 @@ impl CharacterKit for HanielKit {
             .ok_or("Haniel plunge deadline overflow")?;
         Ok(())
     }
-    fn critical_dodge_model(&self, req: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::haniel::secondary::accepted(req)
-            .then_some(crate::characters::haniel::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.character.haniel_mut()?.riposte_ready_us = Some(ctx.time_us);
@@ -2642,7 +2482,6 @@ impl CharacterKit for HanielKit {
             || (ability == "GA_Haniel_QTE" && packet == crate::characters::haniel::secondary::QTE))
             .then_some(crate::runtime_api::DirectPacketEnergyPolicy {
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                hypothesis_id: crate::characters::haniel::secondary::MODEL,
                 event_kind: "haniel_secondary_energy",
             })
     }
@@ -2651,11 +2490,11 @@ impl CharacterKit for HanielKit {
     }
     fn initialize(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         _config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
-        if crate::characters::haniel::clock::accepted(request) {
+        {
             actor.character.haniel_mut()?.clock = Some(Box::default());
         }
         Ok(())
@@ -2679,12 +2518,8 @@ impl CharacterKit for HanielKit {
         state.riposte_ready_us = None;
         Ok(())
     }
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::haniel::clock::accepted(request) {
-            Ok(())
-        } else {
-            Err("Haniel interruption requires ordinary_clock_v1".into())
-        }
+    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -2773,7 +2608,7 @@ impl CharacterKit for HathorKit {
         &self,
         req: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         crate::characters::hathor::secondary::validate_input(req, input)
     }
     fn normal_action_override(
@@ -2782,9 +2617,8 @@ impl CharacterKit for HathorKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::hathor::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, req: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        crate::characters::hathor::secondary::accepted(req)
-            .then_some(crate::characters::hathor::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.character.hathor_mut()?.riposte_ready_us = Some(ctx.time_us);
@@ -2832,8 +2666,13 @@ impl CharacterKit for HathorKit {
         if ability == "GA_Hathor_Melee" && packet == crate::characters::hathor::air::PACKET {
             return Some(crate::runtime_api::DirectPacketEnergyPolicy {
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                hypothesis_id: crate::characters::hathor::air::MODEL,
                 event_kind: "hathor_airattack_energy",
+            });
+        }
+        if crate::characters::hathor::skill::is_direct_packet(ability, packet) {
+            return Some(crate::runtime_api::DirectPacketEnergyPolicy {
+                trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
+                event_kind: "hathor_direct_packet_energy_grant",
             });
         }
         ((ability == "GA_Hathor_Melee"
@@ -2850,7 +2689,6 @@ impl CharacterKit for HathorKit {
                 )))
         .then_some(crate::runtime_api::DirectPacketEnergyPolicy {
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            hypothesis_id: crate::characters::hathor::secondary::MODEL,
             event_kind: "hathor_secondary_energy",
         })
     }
@@ -2876,11 +2714,10 @@ impl CharacterKit for HathorKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::hathor::clock::controls::recovery(req, actor, ability, now).or_else(
             || {
-                crate::characters::hathor::cyclone::accepted(req)
-                    .then(|| crate::characters::hathor::cyclone::recovery(actor, ability, now))
+                true.then(|| crate::characters::hathor::cyclone::recovery(actor, ability, now))
                     .flatten()
             },
         )
@@ -2891,29 +2728,25 @@ impl CharacterKit for HathorKit {
         config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
-        if crate::characters::hathor::clock::accepted(req) {
+        {
             actor.character.hathor_mut()?.clock = Some(Box::default());
         }
         crate::characters::hathor::power::initialize(req, config, actor)?;
-        if crate::characters::hathor::burst::accepted(req) {
+        {
             actor.character.hathor_mut()?.burst = Some(Box::default());
         }
         Ok(())
     }
     fn resource_admission_failure(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         _command: usize,
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
     ) -> Option<crate::simulation::rejection::AdmissionFailure> {
-        if ability == "GA_Hathor_Skill" && crate::characters::hathor::burst::accepted(request) {
-            if crate::characters::hathor::cyclone::accepted(request) {
-                crate::characters::hathor::cyclone::failure(actor, now)
-            } else {
-                crate::characters::hathor::burst::skill_failure(actor, now)
-            }
+        if ability == "GA_Hathor_Skill" {
+            crate::characters::hathor::cyclone::failure(actor, now)
         } else {
             None
         }
@@ -2959,12 +2792,8 @@ impl CharacterKit for HathorKit {
         }
         Ok(())
     }
-    fn validate_interrupt(&self, req: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::hathor::clock::accepted(req) {
-            Ok(())
-        } else {
-            Err("Hathor interruption requires ordinary_clock_v1".into())
-        }
+    fn validate_interrupt(&self, _req: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -3104,7 +2933,7 @@ impl CharacterKit for HotoriKit {
         actor: &ActorRuntime,
         ability_id: &str,
         now_us: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::hotori::timepiece::switch_lock(actor, ability_id, now_us)
             .or_else(|| crate::characters::hotori::timing::jump_gate(actor, ability_id))
             .or_else(|| crate::characters::hotori::katana::recovery_lock(actor, ability_id, now_us))
@@ -3152,7 +2981,6 @@ impl CharacterKit for HotoriKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -3166,18 +2994,16 @@ impl CharacterKit for IroiKit {
     }
     fn commit_input_mode(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &mut ActorRuntime,
         input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
         let state = actor.character.iroi_mut()?;
         state.riposte_ready = false;
-        if crate::characters::iroi::clock::accepted(request)
-            && matches!(
-                input,
-                crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
-            )
-        {
+        if matches!(
+            input,
+            crate::simulation::PlayerInput::Dash | crate::simulation::PlayerInput::Jump
+        ) {
             state.normal_stage = 0;
             state.normal_started_us = None;
         }
@@ -3206,13 +3032,13 @@ impl CharacterKit for IroiKit {
     }
     fn resource_admission_failure(
         &self,
-        req: &GameScenarioRequest,
-        command: usize,
+        _req: &GameScenarioRequest,
+        _command: usize,
         _actor: &ActorRuntime,
-        ability: &str,
+        _ability: &str,
         _now: u64,
     ) -> Option<crate::simulation::rejection::AdmissionFailure> {
-        crate::characters::iroi::clock::admission(req, command, ability)
+        None
     }
     fn validate_plunge(
         &self,
@@ -3220,12 +3046,8 @@ impl CharacterKit for IroiKit {
     ) -> Result<(), String> {
         crate::characters::iroi::plunge::validate_plunge(ctx)
     }
-    fn validate_interrupt(&self, req: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::iroi::clock::accepted(req) {
-            Ok(())
-        } else {
-            Err("Iroi interruption requires action_clock_v1".into())
-        }
+    fn validate_interrupt(&self, _req: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -3241,14 +3063,14 @@ impl CharacterKit for IroiKit {
         actor: &ActorRuntime,
         input: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::iroi::clock::input_lock(req, actor, input, now)
     }
     fn on_hit(&self, ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
         crate::characters::iroi::clock::contact(ctx)
     }
-    fn observes_vitals(&self, req: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
-        crate::characters::iroi::clock::accepted(req)
+    fn observes_vitals(&self, _req: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        true
     }
     fn on_vitals_changed(
         &self,
@@ -3308,16 +3130,11 @@ impl CharacterKit for IroiKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::iroi::riposte::replacement(actor)
     }
-    fn critical_dodge_model(
-        &self,
-        request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        crate::characters::iroi::riposte::accepted(request)
-            .then_some(crate::characters::iroi::riposte::HYPOTHESIS_ID)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        if crate::characters::iroi::riposte::accepted(ctx.request) {
-            ctx.record_hypothesis(crate::characters::iroi::riposte::HYPOTHESIS_ID)?;
+        {
             ctx.actor.character.iroi_mut()?.riposte_ready = true;
         }
         Ok(())
@@ -3339,7 +3156,6 @@ impl CharacterKit for IroiKit {
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
         if ability == "GA_Oneiroi_Skill" && packet == "GE_Player_Oneiroi_Skill_Damage" {
             return Some(crate::runtime_api::DirectPacketEnergyPolicy {
-                hypothesis_id: crate::characters::iroi::clock::MODEL,
                 event_kind: "iroi_skill_carrier_energy",
                 trigger: crate::runtime_api::PacketEnergyTrigger::EffectApplication,
             });
@@ -3348,7 +3164,6 @@ impl CharacterKit for IroiKit {
             && packet == crate::characters::iroi::clock::QTE_PACKET
         {
             return Some(crate::runtime_api::DirectPacketEnergyPolicy {
-                hypothesis_id: crate::characters::iroi::clock::MODEL,
                 event_kind: "iroi_support_hit_energy_grant",
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
             });
@@ -3366,7 +3181,6 @@ impl CharacterKit for IroiKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -3415,14 +3229,11 @@ impl CharacterKit for JiuyuanKit {
         actor: &ActorRuntime,
         input: &str,
         _now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         if input == "switch_actor"
             && let Some(gate) = crate::characters::jiuyuan::skill::burst_switch(actor, request)
         {
-            return Some((
-                gate,
-                crate::characters::jiuyuan::skill::PACKETS_HYPOTHESIS_ID,
-            ));
+            return Some(gate);
         }
         crate::characters::jiuyuan::normal::recovery(actor, input)
     }
@@ -3439,12 +3250,8 @@ impl CharacterKit for JiuyuanKit {
         crate::characters::jiuyuan::normal::stop(&mut ctx.state.actors[owner], ctx.queue, owner)?;
         Ok(())
     }
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::jiuyuan::normal::accepted(request) {
-            Ok(())
-        } else {
-            Err("Jiuyuan interruption requires her Normal clock model".into())
-        }
+    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -3465,7 +3272,6 @@ impl CharacterKit for JiuyuanKit {
         let entry = &crate::characters::jiuyuan::SUPPORT.entry;
         (ability == entry.ability_id && packet == entry.damage_effect_id).then_some(
             crate::runtime_api::DirectPacketEnergyPolicy {
-                hypothesis_id: entry.dispatch_model,
                 event_kind: "jiuyuan_support_hit_energy_grant",
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
             },
@@ -3522,9 +3328,6 @@ impl CharacterKit for JiuyuanKit {
         command_index: usize,
         hit: &crate::simulation::hit_history::ConnectedHit<'_>,
     ) -> Result<(), String> {
-        if !crate::characters::jiuyuan::pact::accepted(ctx.request) {
-            return Ok(());
-        }
         let effect = hit.damage_effect_id;
         let hit = hit.hit;
         match effect {
@@ -3550,18 +3353,14 @@ impl CharacterKit for JiuyuanKit {
     }
     fn packet_cycle_grant(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         effect: &str,
         _group: Option<&str>,
     ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !crate::characters::jiuyuan::pact::accepted(request) {
-            return Ok(None);
-        }
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -3609,9 +3408,6 @@ impl CharacterKit for LacrimosaKit {
     fn input_mode(&self, actor: &ActorRuntime) -> Option<&'static str> {
         let state = actor.character.lacrimosa().ok()?;
         Some(if state.melee { "melee" } else { "ranged" })
-    }
-    fn input_mode_hypothesis(&self) -> Option<crate::HypothesisId> {
-        Some(crate::characters::lacrimosa::skill::FORM_HYPOTHESIS_ID)
     }
     fn select_source_command(
         &self,
@@ -3696,7 +3492,6 @@ impl CharacterKit for LacrimosaKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -3708,7 +3503,7 @@ impl CharacterKit for LacrimosaKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::lacrimosa::gift::recovery_override(actor, ability, now)
             .or_else(|| {
                 crate::characters::lacrimosa::bat_exit::recovery_override(
@@ -3828,11 +3623,11 @@ impl CharacterKit for LinkoKit {
         actor: &ActorRuntime,
         ability: &str,
         _now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::linko::timing::recovery(request, actor, ability)
     }
-    fn critical_dodge_model(&self, _request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        Some(crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.character.linko_mut()?.riposte_ready = true;
@@ -3847,7 +3642,6 @@ impl CharacterKit for LinkoKit {
                 packet: crate::characters::linko::skill::RIPOSTE_PACKET,
                 role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
                 timing: Some((1_333_560, 165_839)),
-                model: crate::characters::linko::skill::CHAIN_HYPOTHESIS_ID,
             },
         )
     }
@@ -3908,7 +3702,6 @@ impl CharacterKit for LinkoKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -3990,7 +3783,7 @@ impl CharacterKit for MintKit {
         &self,
         req: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         crate::characters::mint::clock::secondary::validate_input(req, input)
     }
     fn resource_admission_failure(
@@ -4027,7 +3820,6 @@ impl CharacterKit for MintKit {
         trigger: crate::simulation::GameCausalTrigger,
     ) -> Result<(), String> {
         if owner == actor
-            && crate::characters::mint::clock::accepted(ctx.request)
             && matches!(
                 trigger,
                 crate::simulation::GameCausalTrigger::FieldEntry { .. }
@@ -4046,15 +3838,11 @@ impl CharacterKit for MintKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::mint::clock::input_lock(req, actor, ability, now)
     }
-    fn validate_interrupt(&self, req: &GameScenarioRequest) -> Result<(), String> {
-        if crate::characters::mint::clock::accepted(req) {
-            Ok(())
-        } else {
-            Err("Mint interruption requires ordinary_clock_v1".into())
-        }
+    fn validate_interrupt(&self, _req: &GameScenarioRequest) -> Result<(), String> {
+        Ok(())
     }
     fn interrupt(
         &self,
@@ -4064,8 +3852,8 @@ impl CharacterKit for MintKit {
     ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
         crate::characters::mint::clock::interrupt(ctx, owner, event)
     }
-    fn observes_vitals(&self, request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
-        crate::characters::mint::clock::accepted(request)
+    fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
+        true
     }
     fn on_vitals_changed(
         &self,
@@ -4118,14 +3906,10 @@ impl CharacterKit for MintKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::mint::riposte::replacement(actor)
     }
-    fn critical_dodge_model(
-        &self,
-        _request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        Some(crate::characters::mint::riposte::HYPOTHESIS_ID)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.record_hypothesis(crate::characters::mint::riposte::HYPOTHESIS_ID)?;
         ctx.actor.character.mint_mut()?.riposte_ready = true;
         Ok(())
     }
@@ -4149,21 +3933,13 @@ impl CharacterKit for MintKit {
         {
             return Some(crate::runtime_api::DirectPacketEnergyPolicy {
                 trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                hypothesis_id: crate::characters::mint::clock::MODEL,
                 event_kind: "mint_support_energy",
             });
         }
         crate::characters::mint::riposte::direct_packet_energy(ability, packet)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        if crate::characters::mint::clock::accepted(ctx.request) {
-            return crate::characters::mint::clock::cast(ctx);
-        }
-        if crate::characters::mint::riposte::on_cast(ctx)? {
-            return Ok(());
-        }
-        ctx.actor.character.mint_mut()?.riposte_ready = false;
-        crate::characters::mint::skill::on_cast(ctx)
+        crate::characters::mint::clock::cast(ctx)
     }
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         crate::characters::mint::clock::contact(ctx)?;
@@ -4195,7 +3971,6 @@ impl CharacterKit for MintKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -4257,7 +4032,6 @@ impl CharacterKit for NanallyKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -4338,7 +4112,7 @@ impl CharacterKit for NanallyKit {
         actor: &ActorRuntime,
         ability: &str,
         _now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::nanally::clock::recovery(request, actor, ability)
     }
     fn normal_action_override(
@@ -4347,14 +4121,10 @@ impl CharacterKit for NanallyKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::nanally::riposte::replacement(actor)
     }
-    fn critical_dodge_model(
-        &self,
-        _request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        Some(crate::characters::nanally::riposte::HYPOTHESIS_ID)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.record_hypothesis(crate::characters::nanally::riposte::HYPOTHESIS_ID)?;
         ctx.actor.character.nanally_mut()?.riposte_ready = true;
         Ok(())
     }
@@ -4448,7 +4218,7 @@ impl CharacterKit for SakiriKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::sakiri::timing::recovery(request, actor, ability, now)
     }
     fn entry_action(
@@ -4490,13 +4260,6 @@ impl CharacterKit for SakiriKit {
         actor: &ActorRuntime,
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::sakiri::riposte::replacement(actor)
-    }
-    fn critical_dodge_model(
-        &self,
-        request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        crate::characters::sakiri::riposte::accepted(request)
-            .then_some(crate::characters::sakiri::riposte::HYPOTHESIS_ID)
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::sakiri::riposte::arm(ctx)
@@ -4549,7 +4312,6 @@ impl CharacterKit for SakiriKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -4574,7 +4336,7 @@ impl CharacterKit for ShinkuKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         if !request.uses_source_timing() {
             return None;
         }
@@ -4717,11 +4479,8 @@ impl CharacterKit for ShinkuKit {
         }
         None
     }
-    fn critical_dodge_model(
-        &self,
-        _request: &crate::simulation::GameScenarioRequest,
-    ) -> Option<crate::HypothesisId> {
-        Some(crate::characters::shinku::passive::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::shinku::passive::on_critical_dodge(ctx)
@@ -4772,7 +4531,6 @@ impl CharacterKit for ShinkuKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -4821,7 +4579,7 @@ impl CharacterKit for SkiaKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         if !request.uses_source_timing() {
             return None;
         }
@@ -4837,7 +4595,6 @@ impl CharacterKit for SkiaKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -5022,8 +4779,8 @@ impl CharacterKit for ZankouKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::zankou::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, _req: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        Some(crate::characters::zankou::forms::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::zankou::secondary::critical(ctx)
@@ -5032,7 +4789,7 @@ impl CharacterKit for ZankouKit {
         &self,
         req: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
+    ) -> Result<bool, String> {
         crate::characters::zankou::secondary::validate_input(req, input)
     }
     fn resource_admission_failure(
@@ -5077,7 +4834,7 @@ impl CharacterKit for ZankouKit {
         actor: &ActorRuntime,
         input: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::zankou::clock::recovery(request, actor, input, now)
     }
     fn select_source_command(
@@ -5119,7 +4876,6 @@ impl CharacterKit for ZankouKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()
@@ -5196,11 +4952,10 @@ impl CharacterKit for ZeroKit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         crate::characters::zero::secondary::replacement(actor)
     }
-    fn critical_dodge_model(&self, _request: &GameScenarioRequest) -> Option<crate::HypothesisId> {
-        Some(crate::characters::zero::secondary::MODEL)
+    fn requires_stamina_for_critical_dodge(&self) -> bool {
+        true
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.record_hypothesis(crate::characters::zero::secondary::MODEL)?;
         ctx.actor.character.zero_mut()?.riposte_ready = true;
         Ok(())
     }
@@ -5208,9 +4963,8 @@ impl CharacterKit for ZeroKit {
         &self,
         _request: &GameScenarioRequest,
         input: crate::simulation::PlayerInput,
-    ) -> Result<Option<crate::HypothesisId>, String> {
-        Ok((input == crate::simulation::PlayerInput::Jump)
-            .then_some(crate::characters::zero::secondary::MODEL))
+    ) -> Result<bool, String> {
+        Ok(input == crate::simulation::PlayerInput::Jump)
     }
     fn on_player_input(
         &self,
@@ -5226,7 +4980,7 @@ impl CharacterKit for ZeroKit {
         actor: &ActorRuntime,
         ability: &str,
         now: u64,
-    ) -> Option<(u64, crate::HypothesisId)> {
+    ) -> Option<u64> {
         crate::characters::zero::timing::recovery(request, actor, ability, now)
             .or_else(|| crate::characters::zero::secondary::jump_recovery(actor, ability))
     }
@@ -5246,7 +5000,6 @@ impl CharacterKit for ZeroKit {
             .map(|raw| {
                 Ok(crate::runtime_api::PacketCycleGrant {
                     raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                    hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
                 })
             })
             .transpose()

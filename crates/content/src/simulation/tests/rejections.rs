@@ -2,6 +2,55 @@ use super::*;
 use serde_json::json;
 
 #[test]
+fn explicit_burst_timing_controls_hits_and_switch_admission() {
+    for (owner, hits) in [("adler", 10), ("aurelia", 6)] {
+        let mut request = live_source_request(&format!(
+            "options duration=6 crit=fixed;
+            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active {owner};
+            {owner} burst; mint swap;"
+        ));
+        request.action_admission_order = GameActionAdmissionOrder::Scheduled;
+        request.action_timing = GameActionTiming::Explicit;
+        request.source_exhausted = false;
+        request.input_time_contexts.clear();
+        let GameActionCommand::InvokeAbility {
+            hit_delay_us,
+            recovery_us,
+            ..
+        } = &mut request.actions[0]
+        else {
+            panic!("expected a Burst input");
+        };
+        *hit_delay_us = 200_000;
+        *recovery_us = 400_000;
+
+        request.actions[1].set_timestamp_us(400_000);
+        let report = run_game_scenario_report(&request, &Default::default()).unwrap();
+        assert!(
+            report.success && report.execution_completed,
+            "{owner}: {:?}",
+            report.rejected_action
+        );
+        assert_eq!(report.final_buff_state.active_actor_index, 1);
+        assert_eq!(report.hit_receipts.len(), hits);
+        assert!(report.hit_receipts.iter().all(|hit| hit.time_us == 200_000));
+
+        request.actions[1].set_timestamp_us(399_999);
+        let rejected = run_game_scenario_report(&request, &Default::default())
+            .unwrap()
+            .rejected_action
+            .unwrap();
+        assert_eq!(rejected.command_index, 1);
+        assert!(matches!(
+            rejected.reason,
+            GameAdmissionReason::Recovery { .. }
+        ));
+    }
+}
+
+#[test]
 fn rejections_preserve_gate_facts_command_identity_and_accepted_prefix() {
     for (recovery, cooldown, cost, expected) in [
         (100, 0, 0, json!({"kind":"recovery","until_us":100})),

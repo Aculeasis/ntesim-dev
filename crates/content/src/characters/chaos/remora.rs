@@ -3,9 +3,7 @@ use crate::runtime_api::{CallbackContext, DamageContext, HitModifiers};
 use crate::simulation::{
     ExactFraction, GameActorConfig, GameScenarioRequest, state::GameSimulatorState,
 };
-use std::collections::BTreeMap;
 mod packet;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChaosB2RemoraEndV1;
 pub(crate) const PACKET: &str = "GE_Reaction_3_new_1071_Damage";
 pub(crate) const ABILITY: &str = "GA_Chaos_Passive_1";
 
@@ -31,12 +29,9 @@ fn eligible(config: &GameActorConfig, hp: u64) -> Result<bool, String> {
 pub(crate) fn validate(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
-    assumptions: &mut BTreeMap<String, String>,
 ) -> Result<(), String> {
     for (owner, config) in request.actors.iter().enumerate() {
-        if eligible(config, state.actors[owner].hp)? {
-            crate::runtime_api::record_hypothesis_id(request, assumptions, MODEL)?;
-        }
+        if eligible(config, state.actors[owner].hp)? {}
     }
     Ok(())
 }
@@ -47,9 +42,8 @@ pub(crate) fn created(
     generation: u64,
     _existing_remaining_us: Option<u64>,
 ) -> Result<bool, String> {
-    let mut assumptions = BTreeMap::new();
     let mut armed = false;
-    validate(ctx.request, ctx.state, &mut assumptions)?;
+    validate(ctx.request, ctx.state)?;
     for (owner, config) in ctx.request.actors.iter().enumerate() {
         if eligible(config, ctx.state.actors[owner].hp)? {
             let state = ctx.state.actors[owner].character.chaos_mut()?;
@@ -58,7 +52,6 @@ pub(crate) fn created(
             armed = true;
         }
     }
-    ctx.state.execution_model_assumptions.extend(assumptions);
     Ok(armed)
 }
 

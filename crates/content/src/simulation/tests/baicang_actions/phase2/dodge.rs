@@ -39,9 +39,6 @@ fn dodge_immunity_is_half_open_and_does_not_arm_fatal_debt() {
     req.actions.clear();
     dodge(&mut req);
     req.actions = vec![dash(0, false)];
-    let id = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.incoming_damage_events = vec![
         crate::simulation::GameActorDamageEvent {
             timestamp_us: 349999,

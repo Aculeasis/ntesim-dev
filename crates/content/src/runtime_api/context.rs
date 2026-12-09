@@ -1,7 +1,5 @@
 use super::actions::*;
-use super::hypotheses::record_hypothesis_id;
-use super::modifiers::{HEALING_MODIFIERS_HYPOTHESIS_ID, HealingSettlement};
-use crate::HypothesisId;
+use super::modifiers::HealingSettlement;
 use crate::simulation::ExactFraction;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use crate::simulation::{
@@ -33,7 +31,6 @@ pub struct CastContext<'a> {
     /// Effective coordinate of the admitted native action, which may be an
     /// automatic Support owned by a switch rather than the source command.
     pub(crate) native_array_index: Option<usize>,
-    pub(crate) execution_assumptions: &'a mut dyn super::HypothesisRecorder,
     pub(crate) config: &'a GameActorConfig,
     pub(crate) request: &'a crate::simulation::GameScenarioRequest,
     pub(crate) actor_index: usize,
@@ -64,7 +61,6 @@ struct ChildPacketCacheKey {
     ability_id: String,
     damage_effect_id: String,
     array_index: u32,
-    assumptions: crate::simulation::metadata::AssumptionDeps,
 }
 
 impl ChildPacketCacheKey {
@@ -100,12 +96,11 @@ impl ChildPackets {
         &self,
         hash: u64,
         coordinates: ChildPacketCoordinates<'_>,
-        assumptions: &std::collections::BTreeMap<String, String>,
     ) -> Option<&Arc<ChildPacketCacheEntry>> {
-        self.candidates.get(&hash)?.iter().find_map(|(key, value)| {
-            (key.coordinates() == coordinates && key.assumptions.matches(assumptions))
-                .then_some(value)
-        })
+        self.candidates
+            .get(&hash)?
+            .iter()
+            .find_map(|(key, value)| (key.coordinates() == coordinates).then_some(value))
     }
 }
 
@@ -118,7 +113,6 @@ fn resolve_child_packet(
     action_metadata: &Arc<crate::simulation::metadata::ActionMetadata>,
     damage_effect_id: &str,
     array_index: u32,
-    model_assumptions: &std::collections::BTreeMap<String, String>,
 ) -> CachedChild {
     let coordinates = (
         content_id,
@@ -132,15 +126,14 @@ fn resolve_child_packet(
     if let Some(res) = CHILD_PACKET_CACHE
         .read()
         .ok()
-        .and_then(|cache| cache.get(hash, coordinates, model_assumptions).cloned())
+        .and_then(|cache| cache.get(hash, coordinates).cloned())
     {
         return Ok(res);
     }
 
-    let mut tracked = crate::simulation::metadata::TrackedAssumptions::new(model_assumptions);
-    let compute = |tracked: &mut crate::simulation::metadata::TrackedAssumptions<'_>| -> Result<ChildPacketCacheEntry, String> {
+    let compute = || -> Result<ChildPacketCacheEntry, String> {
         let tables = ntesim_data::skill_levels::frozen::tables();
-        let coeff = crate::build::resolve_native_packet_coefficient_tracked(
+        let coeff = crate::build::resolve_native_packet_coefficient(
             tables,
             &crate::build::PacketCoefficientRequest {
                 content_id,
@@ -149,20 +142,17 @@ fn resolve_child_packet(
                 damage_effect_id,
                 array_index,
                 research_metadata: None,
-                model_assumptions,
             },
-            tracked,
         )?;
         let base_atk_rate = coeff.rate;
         let scaling_stat = coeff.scaling_stat;
 
-        let packet_meta = crate::simulation::metadata::resolve_packet_for_action_tracked(
+        let packet_meta = crate::simulation::metadata::resolve_packet_for_action(
             content_id,
             tables,
             character_id,
             action_metadata,
             damage_effect_id,
-            tracked,
         )?;
 
         Ok(ChildPacketCacheEntry {
@@ -173,10 +163,9 @@ fn resolve_child_packet(
         })
     };
 
-    let entry = Arc::new(compute(&mut tracked)?);
-    let deps = tracked.into_deps();
+    let entry = Arc::new(compute()?);
     if let Ok(mut cache) = CHILD_PACKET_CACHE.write() {
-        if let Some(existing) = cache.get(hash, coordinates, model_assumptions) {
+        if let Some(existing) = cache.get(hash, coordinates) {
             return Ok(existing.clone());
         }
         if cache.count < MAX_CACHED_CHILD_PACKETS {
@@ -186,7 +175,6 @@ fn resolve_child_packet(
                 ability_id: action_metadata.ability_id.clone(),
                 damage_effect_id: damage_effect_id.to_owned(),
                 array_index,
-                assumptions: deps,
             };
             cache
                 .candidates
@@ -324,7 +312,6 @@ impl CastContext<'_> {
             self.action_metadata,
             damage_effect_id,
             array_index_u32,
-            &self.request.model_assumptions,
         )?;
         let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
             action: self.action_metadata.clone(),
@@ -421,7 +408,6 @@ impl CastContext<'_> {
             self.action_metadata,
             damage_effect_id,
             array_index_u32,
-            &self.request.model_assumptions,
         )?;
         let mut atk_rate = entry.base_atk_rate;
         if doubled {
@@ -641,14 +627,6 @@ impl CastContext<'_> {
         next_packet_group(self.actor_index, self.actor)
     }
 
-    pub(crate) fn record_hypothesis(
-        &mut self,
-        id: impl super::hypotheses::HypothesisRef,
-    ) -> Result<(), String> {
-        self.execution_assumptions
-            .record_known(self.request, id.resolve_hypothesis()?)
-    }
-
     pub(crate) fn child_packet_metadata(
         &self,
         damage_effect_id: &str,
@@ -659,7 +637,6 @@ impl CastContext<'_> {
             &self.config.character_id,
             self.action_metadata,
             damage_effect_id,
-            &self.request.model_assumptions,
         )
     }
 }
@@ -684,31 +661,6 @@ impl CastContext<'_> {
             ),
             self.actor_index,
             self.world_time_us,
-        )
-        .map_err(|error| format!("buff refresh failed: {error}"))
-    }
-
-    pub(crate) fn refresh_shared_buff_while_alive(
-        &mut self,
-        id: &str,
-        recipient: ntesim_core::buffs::dispatch::BuffRecipient,
-        duration_us: u64,
-        stat_modifiers: std::collections::BTreeMap<String, ExactFraction>,
-    ) -> Result<(), String> {
-        let declaration = crate::simulation::state::TimedBuffDeclaration::reset(
-            id,
-            &self.config.character_id,
-            recipient,
-            duration_us,
-            ntesim_core::buffs::dispatch::BuffStackingScope::Shared,
-            stat_modifiers,
-        );
-        crate::simulation::state::apply_timed_buff_with_lifecycle(
-            self.buffs,
-            declaration,
-            self.actor_index,
-            self.world_time_us,
-            ntesim_core::buffs::dispatch::BuffSourceLifetime::WhileAlive,
         )
         .map_err(|error| format!("buff refresh failed: {error}"))
     }
@@ -823,11 +775,9 @@ pub struct RecipientContext<'a> {
     pub time_us: u64,
     pub target_count: usize,
     pub packet: Option<&'a crate::simulation::metadata::PacketMetadata>,
-    pub request: Option<&'a crate::simulation::GameScenarioRequest>,
 }
 pub struct HitContext<'a> {
     pub(crate) world_time_us: u64,
-    pub(crate) request: &'a GameScenarioRequest,
     pub(crate) config: &'a GameActorConfig,
     pub(crate) actor_index: usize,
     pub(crate) ability_id: &'a str,
@@ -896,7 +846,6 @@ pub(crate) struct FinishHitContext<'a> {
 
 pub(crate) struct FinishDamage {
     pub owner: usize,
-    pub hypothesis: HypothesisId,
     pub metadata: crate::simulation::metadata::ActionPacketMetadata,
 }
 
@@ -1105,13 +1054,6 @@ impl CallbackContext<'_> {
             self.request.actors[source_actor].static_stats.healing_bonus,
         )?)?;
         let incoming = query(recipient_actor, "incoming_healing_bonus")?;
-        if !outgoing.is_zero() || !incoming.is_zero() {
-            record_hypothesis_id(
-                self.request,
-                &mut self.state.execution_model_assumptions,
-                HEALING_MODIFIERS_HYPOTHESIS_ID,
-            )?;
-        }
         Ok((outgoing, incoming))
     }
 }
@@ -1128,7 +1070,6 @@ pub struct ActorHitContext<'a> {
     pub(crate) active_actor_index: usize,
     pub(crate) command_index: usize,
     pub(crate) request: &'a GameScenarioRequest,
-    pub(crate) execution_assumptions: &'a mut std::collections::BTreeMap<String, String>,
     pub(crate) action_metadata: &'a Arc<crate::simulation::metadata::ActionMetadata>,
     pub(crate) target_level: u32,
     pub(crate) queue: &'a mut BinaryHeap,

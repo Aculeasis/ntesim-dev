@@ -1,7 +1,6 @@
 use super::*;
 use crate::formula::Ratio;
 use crate::simulation::GameActionCommand;
-use crate::simulation::tests::support::has_assumption_id;
 use ntesim_core::buffs::dispatch::{DecayPolicy, RefreshPolicy};
 use serde_json::json;
 
@@ -30,7 +29,7 @@ fn with_status(
 ) -> Value {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(req, &limits).unwrap();
-    let (mut execution, assumptions) = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
     for _ in 0..4 {
         crate::simulation::state::apply_target_tagged_status(
             &mut execution.state.buffs,
@@ -53,7 +52,7 @@ fn with_status(
     execution
         .process_events(req, &limits, &packets, &[], &[])
         .unwrap();
-    serde_json::to_value(execution.into_report(req, req.seed, assumptions).unwrap()).unwrap()
+    serde_json::to_value(execution.into_report(req, req.seed).unwrap()).unwrap()
 }
 
 #[test]
@@ -87,10 +86,6 @@ fn devils_blood_target_tags_add_once_in_the_same_damage_zone_and_expire_before_e
                 .collect::<Vec<_>>(),
             [644, 644, 644, 572, 572, 572].map(|n| json!(format!("{}/{}", n, 1)))
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::sets::devils_blood::HYPOTHESIS_ID.as_str()
-        ));
     }
     for (tags, target) in [
         (vec!["Ability.Player.Buff.Reaction.AnHun"], 1),

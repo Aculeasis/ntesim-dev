@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chaos_clock::request(targets);
-    let model = crate::HypothesisId::ChaosWarrantTransferV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4]).unwrap();
     req.actions = vec![make_action(
         0,
@@ -130,9 +127,6 @@ fn chaos_a4_does_not_transfer_on_a_teammate_kill() {
         report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]["current"],
         json!("100/1")
     );
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
         timestamp_us: 2_100_000,
         actor_index: 0,
@@ -154,7 +148,7 @@ fn chaos_a4_does_not_transfer_on_a_teammate_kill() {
 }
 
 #[test]
-fn chaos_a4_requires_real_marked_death_and_individual_selection_and_explicit_binding() {
+fn chaos_a4_requires_real_marked_death_and_individual_selection() {
     let mut req = request(4);
     req.targets[2].hp_current = 300;
     let report = run(&req);
@@ -165,14 +159,6 @@ fn chaos_a4_requires_real_marked_death_and_individual_selection_and_explicit_bin
     let report = run(&req);
     assert!(transfers(&report).is_empty()); // R3 count is not individual A4.
     assert!(mark(&report, 0).is_none());
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4]).unwrap();
-    req.model_assumptions
-        .remove(crate::HypothesisId::ChaosWarrantTransferV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("warrant_transfer_v1")
-    );
 }
 
 #[test]

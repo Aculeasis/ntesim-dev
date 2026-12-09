@@ -5,9 +5,7 @@ fn appliance_native_redirect_hits_add_bonus_without_boosting_paid_bursts() {
     for (tier, skill_damage) in [(1, 1233), (2, 1242), (3, 1251), (4, 1260), (5, 1269)] {
         let text = include_str!("../../../../../examples/real-music-redirect-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let mut compiled = crate::dsl::compiler::compile_scenario(&text, Default::default())
-            .unwrap()
-            .request;
+        let mut compiled = super::support::live_source_request(&text);
         compiled.actors[0].static_stats.atk = Ratio {
             numerator: 1000,
             denominator: 1,

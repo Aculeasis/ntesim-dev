@@ -22,7 +22,7 @@ fn pre_hit_status_checks_each_live_nonzero_packet() {
             cooldown_us: 0,
             hit_delay_us: 0,
         }];
-        req.relative_duration_us = 1;
+        req.relative_duration_us = 800_000;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(report["success"], true);
         assert_eq!(
@@ -32,7 +32,7 @@ fn pre_hit_status_checks_each_live_nonzero_packet() {
                 .map_or(0, Vec::len),
             usize::from(hp_current > 0)
         );
-        // A zero primary coefficient cannot apply Warrant; the native second bite can.
+        // Warrant is applied by its Skill marker before the first bite. A zero primary coefficient still settles independently.
         if hp_current > 0 {
             assert_eq!(report["hit_receipts"][0]["rounded_damage"], 0);
             assert_eq!(report["hit_receipts"][1]["rounded_damage"], 1131);

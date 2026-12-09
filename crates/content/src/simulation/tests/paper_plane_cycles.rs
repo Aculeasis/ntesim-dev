@@ -5,9 +5,7 @@ fn paper_plane_native_two_cycle_packets_use_only_wearer_anima_e_and_q() {
     for (tier, bonus) in [(1, 160), (2, 190), (3, 220), (4, 250), (5, 280)] {
         let source = include_str!("../../../../../examples/clear-skies-mint-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
-            .unwrap()
-            .request;
+        let mut req = super::support::live_source_request(&source);
         req.actors[0].static_stats.atk = Ratio {
             numerator: 1000,
             denominator: 1,

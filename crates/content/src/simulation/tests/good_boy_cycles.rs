@@ -5,9 +5,7 @@ fn good_boy_native_cycles_add_charge_efficiency_and_keep_off_field_energy_at_all
     for (tier, numerator) in [(1, 168), (2, 171), (3, 174), (4, 177), (5, 180)] {
         let source = include_str!("../../../../../examples/good-boy-energy-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let req = crate::dsl::compiler::compile_scenario(&source, Default::default())
-            .unwrap()
-            .request;
+        let req = super::support::live_source_request(&source);
         // 1 + authored .50 + weapon .18/.21/.24/.27/.30, never 1.5 * 1.18.
         let multiplier = req.actors[0]
             .gear_procs
@@ -28,10 +26,6 @@ fn good_boy_native_cycles_add_charge_efficiency_and_keep_off_field_energy_at_all
             report["rejected_action"]
         );
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
-        assert!(super::support::has_assumption_id(
-            &report["declared_model_assumption_ids"],
-            "weapons.good_boy_v3",
-        ));
         let events = report["trace"].as_array().unwrap();
         let fanout_count = events
             .iter()

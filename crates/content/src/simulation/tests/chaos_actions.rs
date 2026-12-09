@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -293,83 +292,19 @@ fn chaos_a2_def_ignore_and_a5_single_target() {
 }
 
 #[test]
-fn chaos_suppression_pending_dead_target_and_strict_hypothesis() {
-    let mut req = request();
-    req.actors[0].talent_levels = Some([1, 1, 8]);
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Chaos071_UltraSkill",
-        "GE_Player_Chaos_UltraSkill1_Damage",
-        100,
-        20_000_000,
-    )];
-    let mut ally = req.actors[0].clone();
-    ally.character_id = "character:1019".into();
-    ally.slot = 1;
-    ally.talent_levels = None;
-    req.actors.push(ally);
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 50,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 49;
-    let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(pending["execution_completed"], true);
-    assert_eq!(pending["hits_settled"], 0);
-    assert_eq!(pending["pending_events"], 5);
-
-    req.relative_duration_us = 100;
-    let settled = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(settled["execution_completed"], true);
-    assert_eq!(settled["hits_settled"], 5);
-    assert!(
-        settled["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|hit| hit["actor_index"] == 0)
-    );
+fn chaos_suppression_respects_native_packet_time_and_defeated_targets() {
+    let mut req = super::chaos_form::request(1);
+    let settled = super::edgar_full::run(&req);
+    let hits = settled["hit_receipts"].as_array().unwrap();
+    assert_eq!(hits.len(), 5);
+    assert_eq!(hits[0]["time_us"], 2_807_466);
+    assert_eq!(hits[4]["time_us"], 4_792_259);
+    assert!(hits.iter().all(|hit| hit["actor_index"] == 0));
 
     req.targets[0].hp_current = 0;
-    let dead = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(dead["hits_settled"], 0);
-
-    req.targets[0].hp_current = 1_000_000;
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::chaos::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::chaos::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "chaos.suppression_packets_v1"
-    ));
-    req.model_assumptions.insert(
-        crate::characters::chaos::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        "An unreviewed packet model.".into(),
-    );
-    let mismatch = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        mismatch.contains("conflicting reached model hypothesis"),
-        "{mismatch}"
-    );
+    let defeated = super::edgar_full::run(&req);
+    assert_eq!(defeated["hits_settled"], 0);
+    assert_eq!(defeated["final_actor_states"][0]["spent_energy"], 100);
 }
 
 #[test]
@@ -402,45 +337,6 @@ fn chaos_suppression_applies_a2_a5_and_a6_to_each_packet() {
         report["hit_receipts"][4]["non_crit_damage"],
         json!("4038/1")
     );
-}
-
-#[test]
-fn chaos_off_field_delivery_and_target_boundary_checks() {
-    let mut req = request();
-    let mut ally = req.actors[0].clone();
-    ally.character_id = "character:1019".into();
-    ally.slot = 1;
-    req.actors.push(ally);
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chaos071_Skill",
-            "GE_Player_Chaos_Skill1_Damage",
-            0,
-            16_000_000,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 10,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 2);
-    assert_eq!(report["hit_receipts"][0]["actor_index"], 0);
-    assert_eq!(report["hit_receipts"][1]["actor_index"], 0);
-
-    let mut req_dead = request();
-    req_dead.targets[0].hp_current = 0;
-    let report_dead = run_game_scenario(&req_dead, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_dead["execution_completed"], true);
-    assert_eq!(report_dead["hits_settled"], 0);
 }
 
 #[test]
@@ -513,18 +409,10 @@ fn chaos_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_Chaos071_Melee",
-                    "GE_Player_Chaos_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
-            .collect();
+        req.actions.clear();
+        let mut time = 0;
+        super::chaos_crime::chain(&mut req, &mut time);
+        req.actions.push(normal(time));
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -562,284 +450,98 @@ fn chaos_normal_chain_damage_multiplicity_loop_and_resonance() {
     }
 }
 
+fn normal(time: u64) -> GameActionCommand {
+    make_action(
+        time,
+        0,
+        "GA_Chaos071_Melee",
+        "GE_Player_Chaos_Melee1_Damage",
+        0,
+        0,
+    )
+}
+
 #[test]
 fn chaos_normal_chain_reset_boundaries_and_noop_switch() {
+    const READY: u64 = 518_862;
+    for (time, hits) in [(READY + 2_000_000, 3), (READY + 2_000_001, 2)] {
+        let mut req = request();
+        req.actions = vec![normal(0), normal(time)];
+        let report = super::edgar_full::run(&req);
+        assert_eq!(report["hits_settled"], hits);
+    }
+
     let mut req = request();
     req.actions = vec![
+        normal(0),
         make_action(
-            0,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_000_001,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 2);
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts[0]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts[1]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
-    );
-
-    let mut req_cont = request();
-    req_cont.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_000_000,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report_cont = run_game_scenario(&req_cont, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_cont["hits_settled"], 3);
-    let receipts_cont = report_cont["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts_cont[0]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_cont[1]["damage_effect_id"],
-        "GE_Player_Chaos_Melee2_Damage"
-    );
-    assert_eq!(
-        receipts_cont[2]["damage_effect_id"],
-        "GE_Player_Chaos_Melee2_1_Damage"
-    );
-
-    let mut req_skill_reset = request();
-    req_skill_reset.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            500_000,
+            600_000,
             0,
             "GA_Chaos071_Skill",
             "GE_Player_Chaos_Skill1_Damage",
             0,
             0,
         ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
+        normal(1_654_994),
     ];
-    let report_skill = run_game_scenario(&req_skill_reset, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_skill["hits_settled"], 4);
-    let receipts_skill = report_skill["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        receipts_skill[0]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_skill[1]["damage_effect_id"],
-        "GE_Player_Chaos_Skill1_Damage"
-    );
-    assert_eq!(
-        receipts_skill[2]["damage_effect_id"],
-        "GE_Player_Chaos_Skill2_Damage"
-    );
-    assert_eq!(
-        receipts_skill[3]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
-    );
+    let report = super::edgar_full::run(&req);
+    let hits = report["hit_receipts"].as_array().unwrap();
+    assert_eq!(hits.len(), 4);
+    assert_eq!(hits[3]["damage_effect_id"], "GE_Player_Chaos_Melee1_Damage");
 
-    let mut req_noop = request();
-    req_noop.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 100_000,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        make_action(
-            300_000,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report_noop = run_game_scenario(&req_noop, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_noop["hits_settled"], 3);
-    let receipts_noop = report_noop["hit_receipts"].as_array().unwrap();
+    req.actions = vec![normal(0), super::reactions::switch(READY, 0), normal(READY)];
+    let report = super::edgar_full::run(&req);
+    assert_eq!(report["hits_settled"], 3);
     assert_eq!(
-        receipts_noop[0]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_noop[1]["damage_effect_id"],
-        "GE_Player_Chaos_Melee2_Damage"
-    );
-    assert_eq!(
-        receipts_noop[2]["damage_effect_id"],
+        report["hit_receipts"][2]["damage_effect_id"],
         "GE_Player_Chaos_Melee2_1_Damage"
     );
 
-    let mut req_exit = request();
-    let mut ally = req_exit.actors[0].clone();
+    let mut ally = req.actors[0].clone();
     ally.character_id = "character:1019".into();
     ally.slot = 1;
-    req_exit.actors.push(ally);
-    req_exit.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
+    req.actors.push(ally);
+    req.actions = vec![
+        normal(0),
         GameActionCommand::SwitchActor {
-            timestamp_us: 100_000,
+            timestamp_us: 600_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 200_000,
+            timestamp_us: 600_001,
             target_actor_index: 0,
             cooldown_us: 0,
         },
-        make_action(
-            300_000,
-            0,
-            "GA_Chaos071_Melee",
-            "GE_Player_Chaos_Melee1_Damage",
-            0,
-            0,
-        ),
+        normal(600_001),
     ];
-    let report_exit = run_game_scenario(&req_exit, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_exit["hits_settled"], 2);
-    let receipts_exit = report_exit["hit_receipts"].as_array().unwrap();
+    let report = super::edgar_full::run(&req);
+    assert_eq!(report["hits_settled"], 2);
     assert_eq!(
-        receipts_exit[0]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
-    );
-    assert_eq!(
-        receipts_exit[1]["damage_effect_id"],
+        report["hit_receipts"][1]["damage_effect_id"],
         "GE_Player_Chaos_Melee1_Damage"
     );
 }
 
 #[test]
-fn chaos_normal_chain_strict_and_pending_final_stage() {
+fn chaos_normal_chain_uses_purchased_talent_and_leaves_later_packets_pending() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::chaos::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::chaos::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::CHAOS_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::CHAOS_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    req.actions.clear();
+    let mut time = 0;
+    super::chaos_crime::chain(&mut req, &mut time);
+    req.relative_duration_us = 2_907_615;
+    let pending = super::edgar_full::run(&req);
+    assert_eq!(pending["hits_settled"], 8);
+    req.relative_duration_us += 1;
+    let delivered = super::edgar_full::run(&req);
+    assert_eq!(delivered["hits_settled"], 9);
     assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 1);
-
-    let mut req_exit = request();
-    let mut ally = req_exit.actors[0].clone();
-    ally.character_id = "character:1019".into();
-    ally.slot = 1;
-    req_exit.actors.push(ally);
-    req_exit.actions = (0..4)
-        .map(|index| {
-            make_action(
-                index * 100_000,
-                0,
-                "GA_Chaos071_Melee",
-                "GE_Player_Chaos_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
-    req_exit.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 300_050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req_exit.relative_duration_us = 300_150;
-    let report_exit = run_game_scenario(&req_exit, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_exit["execution_completed"], true);
-    assert_eq!(report_exit["hits_settled"], 9);
-    let receipts = report_exit["hit_receipts"].as_array().unwrap();
-    for receipt in &receipts[5..9] {
-        assert_eq!(receipt["actor_index"], 0);
-    }
-    assert_eq!(
-        receipts[5]["damage_effect_id"],
-        "GE_Player_Chaos_Melee4_Damage"
-    );
-    assert_eq!(
-        receipts[6]["damage_effect_id"],
-        "GE_Player_Chaos_Melee4_1_Damage"
-    );
-    assert_eq!(
-        receipts[7]["damage_effect_id"],
-        "GE_Player_Chaos_Melee4_1_Damage"
-    );
-    assert_eq!(
-        receipts[8]["damage_effect_id"],
+        delivered["hit_receipts"][8]["damage_effect_id"],
         "GE_Player_Chaos_Melee4_2_Damage"
     );
+    assert_eq!(delivered["hit_receipts"][8]["time_us"], 2_907_616);
 }
 
 #[test]
@@ -898,27 +600,8 @@ fn chaos_multi_target_all_in_range_skill_and_burst() {
     assert_eq!(report_burst["execution_completed"], true);
     assert_eq!(report_burst["hits_settled"], 10);
 
-    // Strict mode requires ALL_IN_RANGE hypothesis
     req_burst.actors[0].talent_levels = None;
     req_burst.actors[0].purchased_skill_level = 8;
-    req_burst.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::chaos::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::chaos::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req_burst.model_assumptions.insert(
-        crate::characters::chaos::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::chaos::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_strict["execution_completed"], true);
     assert_eq!(report_strict["hits_settled"], 10);

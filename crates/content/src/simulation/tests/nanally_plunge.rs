@@ -21,9 +21,6 @@ fn request(level: u32, bonus: Ratio) -> GameScenarioRequest {
             height_bonus: bonus,
         },
     );
-    let model = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn run(req: &GameScenarioRequest) -> GameScenarioReport {

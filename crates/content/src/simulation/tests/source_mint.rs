@@ -48,12 +48,6 @@ fn source_mint_equipped_ordinary_periods_keep_native_packets_and_energy_without_
         };
         let result = run(&script);
         completed(&result);
-        assert_eq!(
-            result.report.quality,
-            ntesim_contracts::Quality::BoundedHypothesis,
-            "{:?}",
-            result.report.declared_model_assumption_ids
-        );
         assert_eq!(result.report.hits_settled, 83 * periods * dummies);
         assert_eq!(result.report.hit_receipts[0].time_us, 154636);
         // (596 character +555 weapon)*1.75 +420 flat =2434.25 ATK;
@@ -73,12 +67,6 @@ fn source_mint_equipped_ordinary_periods_keep_native_packets_and_energy_without_
                 crate::simulation::ExactFraction::new(291 * periods as u128, 1000).unwrap()
             )
             .unwrap()
-        );
-        assert!(
-            result
-                .request
-                .model_assumptions
-                .contains_key("mint.ordinary_clock_v1")
         );
     }
 }

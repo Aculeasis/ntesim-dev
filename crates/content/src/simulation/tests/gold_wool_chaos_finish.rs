@@ -105,9 +105,6 @@ fn gold_wool_chaos_all_ranks_grant_at_successful_recovery_after_both_bites() {
 fn gold_wool_chaos_interruption_cancels_only_the_unfinished_grant() {
     for (time, expected) in [(1_054_993, vec![]), (1_054_995, vec![1_054_994])] {
         let mut req = request(1);
-        let model = crate::HypothesisId::ChaosForcedInterruptV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.interrupt_events = vec![crate::simulation::GameActorInterruptEvent {
             timestamp_us: time,
             actor_index: 0,
@@ -164,9 +161,6 @@ fn gold_wool_chaos_successful_window_expires_at_exact_finish_plus_twenty_seconds
 #[test]
 fn gold_wool_chaos_burst_commits_immediately_and_skill_refreshes_one_existing_window() {
     let mut req = request(1);
-    let model = crate::HypothesisId::ChaosPrimaryFormV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actors[0].initial_energy = 100;
     req.actions = vec![
         make_action(
@@ -200,9 +194,6 @@ fn gold_wool_chaos_burst_commits_immediately_and_skill_refreshes_one_existing_wi
 #[test]
 fn gold_wool_chaos_inherited_riposte_pause_and_both_bite_pauses_delay_realfinish() {
     let mut req = request(1);
-    let model = crate::HypothesisId::ChaosSecondaryActionsV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     super::blackbird_secondary::stamina(&mut req, 100);
     req.actions = vec![
         GameActionCommand::PlayerInput {
@@ -222,9 +213,6 @@ fn gold_wool_chaos_inherited_riposte_pause_and_both_bite_pauses_delay_realfinish
 #[test]
 fn gold_wool_chaos_death_before_realfinish_does_not_grant_a_window() {
     let mut req = request(1);
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 1_000_000,
@@ -248,9 +236,6 @@ fn gold_wool_chaos_field_exit_cancels_unfinished_grant_but_preserves_an_earlier_
         req.actors.push(ally);
         if prior {
             req.actors[0].initial_energy = 100;
-            let model = crate::HypothesisId::ChaosPrimaryFormV1;
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
             req.actions.push(make_action(
                 0,
                 0,
@@ -264,9 +249,6 @@ fn gold_wool_chaos_field_exit_cancels_unfinished_grant_but_preserves_an_earlier_
         req.actions.push(skill(time));
         // A natural switch cannot bypass recovery. An authored forced interrupt
         // removes the montage, then the accepted exit leaves old gear intact.
-        let model = crate::HypothesisId::ChaosForcedInterruptV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.interrupt_events
             .push(crate::simulation::GameActorInterruptEvent {
                 timestamp_us: time + 1_000_000,

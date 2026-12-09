@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -8,17 +7,7 @@ use crate::simulation::{ExactFraction, GearProcConfig};
 use ntesim_core::buffs::dispatch::BuffManager;
 use std::cmp::Ordering;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsForgottenHpThresholdV1;
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::ForgottenHpStats { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

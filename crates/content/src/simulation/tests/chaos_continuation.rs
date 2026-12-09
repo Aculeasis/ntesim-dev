@@ -1,9 +1,12 @@
 use super::chaos_actions::{make_action, request};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
-fn assert_chaos_continuation_damage(report: &serde_json::Value, relative_duration_us: u64) {
+const SUPPORT_AT: u64 = 31_000_000;
+const BURST_AT: u64 = 32_500_000;
+const CONTINUE_AT: u64 = BURST_AT + 5_100_000;
+
+fn assert_chaos_continuation_damage(report: &serde_json::Value) {
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
@@ -12,14 +15,13 @@ fn assert_chaos_continuation_damage(report: &serde_json::Value, relative_duratio
     assert_eq!(report["hits_settled"], 72);
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(receipts.len(), 72);
-    assert_eq!(receipts[0]["time_us"], 0);
-    assert_eq!(receipts[64]["time_us"], 21_600_000);
+    assert_eq!(receipts[0]["time_us"], 214_573);
     assert_eq!(
         receipts[65]["damage_effect_id"],
         "GE_Player_Chaos_QTE1_Damage"
     );
-    assert_eq!(receipts[65]["time_us"], 22_400_000);
-    assert_eq!(receipts[65]["non_crit_damage"], json!("500/1"));
+    assert_eq!(receipts[65]["time_us"], SUPPORT_AT + 704_643);
+    assert_eq!(receipts[65]["non_crit_damage"], json!("1300/1"));
     assert_eq!(
         receipts[66]["damage_effect_id"],
         "GE_Player_Chaos_UltraSkill1_Damage"
@@ -28,13 +30,13 @@ fn assert_chaos_continuation_damage(report: &serde_json::Value, relative_duratio
         receipts[70]["damage_effect_id"],
         "GE_Player_Chaos_UltraSkill2_Damage"
     );
-    assert_eq!(receipts[70]["time_us"], 23_000_000);
+    assert_eq!(receipts[70]["time_us"], BURST_AT + 4_792_259);
     assert_eq!(
         receipts[71]["damage_effect_id"],
-        "GE_Player_Chaos_Melee1_Damage"
+        "GE_Player_Chaos_Melee1_Damage_Ultra"
     );
-    assert_eq!(receipts[71]["time_us"], 25_000_000);
-    assert_eq!(receipts[71]["non_crit_damage"], json!("1183/10"));
+    assert_eq!(receipts[71]["time_us"], CONTINUE_AT + 214_573);
+    assert_eq!(receipts[71]["non_crit_damage"], json!("15379/100"));
     let total_damage: ExactFraction = receipts
         .iter()
         .try_fold(ExactFraction::new(0, 1).unwrap(), |acc, receipt| {
@@ -44,19 +46,10 @@ fn assert_chaos_continuation_damage(report: &serde_json::Value, relative_duratio
             )
         })
         .unwrap();
-    // Independent from the receipt sum: 5 full Lv1 Normal chains (5*1819.5),
-    // the first three stages of the sixth (505.5), a Warrant-boosted
-    // continuation hit (118.3), the QTE direct packet (500), and five Burst
-    // packets (5200.65), at 1000 ATK over the full requested horizon.
-    assert_eq!(total_damage, ExactFraction::new(308_439, 20).unwrap());
-    assert_eq!(relative_duration_us, 25_200_100);
-    let modeled_dps = total_damage
-        .div(ExactFraction::new(relative_duration_us as u128, 1_000_000).unwrap())
-        .unwrap();
-    assert_eq!(
-        modeled_dps,
-        ExactFraction::new(154_219_500, 252_001).unwrap()
-    );
+    // Five full A0 chains, then the first three Normals of the sixth.
+    // The qualified swap's Stain multiplies Support, all five Burst contacts,
+    // and the Dread Echo Normal by 1.30. Warrant also applies after Support.
+    assert_eq!(total_damage, ExactFraction::new(3_563_527, 200).unwrap());
 }
 
 fn assert_chaos_continuation_energy(report: &serde_json::Value) {
@@ -105,83 +98,49 @@ fn assert_chaos_continuation_energy(report: &serde_json::Value) {
 
 #[test]
 fn chaos_zero_start_qte_burst_and_normal_continuation_reconciles_damage_and_energy() {
-    // Twenty-eight bounded Normal inputs yield 65 ordinary packets. Their
-    // caller timing follows the authored 800ms input interval; QTE recovery,
-    // Burst recovery and the continuation start are scenario timings, not
-    // native animation evidence. The exact caller-supplied QTE packet crosses
-    // the modeled 100-cost threshold under its separate direct-input hypothesis.
+    // The qualified Psyche-to-Lakshana entry supplies the last 6.4 Charge.
     let mut req = request();
     req.actors[0].talent_levels = Some([1; 3]);
     req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 100;
-    for (slot, id) in [(1, "character:1019"), (2, "character:1003")] {
+    req.actors[0].purchased_qte_level = Some(1);
+    req.actors[0].cycle_gain_efficiency = Ratio::zero();
+    for (slot, id) in [(1, "character:1042"), (2, "character:1003")] {
         let mut ally = req.actors[0].clone();
         ally.slot = slot;
         ally.character_id = id.into();
+        ally.initial_cycle = if slot == 1 { 100 } else { 0 };
         req.actors.push(ally);
     }
 
-    let mut actions: Vec<_> = (0..28)
-        .map(|index| {
-            make_action(
-                index * 800_000,
-                0,
-                "GA_Chaos071_Melee",
-                "GE_Player_Chaos_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
-    let mut qte = make_action(
-        22_400_000,
-        0,
-        "GA_Chaos071_QTE",
-        "GE_Player_Chaos_QTE1_Damage",
-        0,
-        15_000_000,
-    );
-    let burst = make_action(
-        23_000_000,
-        0,
-        "GA_Chaos071_UltraSkill",
-        "GE_Player_Chaos_UltraSkill1_Damage",
-        100,
-        20_000_000,
-    );
-    if let GameActionCommand::InvokeAbility { recovery_us, .. } = &mut qte {
-        *recovery_us = 500_000;
+    req.actions.clear();
+    let mut time = 0;
+    for _ in 0..6 {
+        super::chaos_crime::chain(&mut req, &mut time);
     }
-    let mut burst = burst;
-    if let GameActionCommand::InvokeAbility { recovery_us, .. } = &mut burst {
-        *recovery_us = 2_000_000;
-    }
-    actions.extend([qte, burst]);
-    actions.push(make_action(
-        25_000_000,
-        0,
-        "GA_Chaos071_Melee",
-        "GE_Player_Chaos_Melee1_Damage",
-        0,
-        0,
-    ));
-    req.actions = actions;
-    for command in &mut req.actions {
-        if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = command {
-            *hit_delay_us = 0;
-        }
-    }
-    req.relative_duration_us = 25_200_100;
-
+    req.actions.truncate(28);
+    req.actions.extend([
+        super::reactions::switch(29_200_000, 1),
+        super::reactions::switch(SUPPORT_AT, 0),
+        make_action(
+            BURST_AT,
+            0,
+            "GA_Chaos071_UltraSkill",
+            "GE_Player_Chaos_UltraSkill1_Damage",
+            100,
+            0,
+        ),
+        make_action(
+            CONTINUE_AT,
+            0,
+            "GA_Chaos071_Melee",
+            "GE_Player_Chaos_Melee1_Damage",
+            0,
+            0,
+        ),
+    ]);
+    req.relative_duration_us = 45_000_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_chaos_continuation_damage(&report, req.relative_duration_us);
+    assert_chaos_continuation_damage(&report);
     assert_chaos_continuation_energy(&report);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "chaos.qte_direct_packet_energy_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "chaos.ordinary_hit_energy_v1"
-    ));
 }

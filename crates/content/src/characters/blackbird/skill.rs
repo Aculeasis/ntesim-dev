@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 
 #[derive(Clone, Debug, Default)]
@@ -25,26 +24,8 @@ pub(crate) struct State {
     pub(crate) combat_generation: u64,
 }
 
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::BlackbirdNormalChainV1;
-pub(crate) const EVOLVE_HYPOTHESIS_ID: HypothesisId = HypothesisId::BlackbirdEvolveActionsV1;
-
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::BlackbirdSkillBurstPacketsV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::BlackbirdAoeAllInRangeDummyV1;
-pub(crate) const GROUPS_HYPOTHESIS_ID: HypothesisId = HypothesisId::BlackbirdPrimaryPacketGroupsV1;
-pub(crate) const SKILL_CYCLE_HYPOTHESIS_ID: HypothesisId = HypothesisId::BlackbirdSkillCycleFillV1;
-
-pub(crate) fn evolve_accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(EVOLVE_HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(EVOLVE_HYPOTHESIS_ID.description())
-}
-
 pub(crate) fn validate_ability(
-    request: &crate::simulation::GameScenarioRequest,
+    _request: &crate::simulation::GameScenarioRequest,
     actor: &crate::simulation::state::ActorRuntime,
     ability: &str,
 ) -> Result<(), String> {
@@ -56,12 +37,6 @@ pub(crate) fn validate_ability(
             | "GA_BlackBird_Evolve_UltraSkill"
             | "GA_BlackBird_Evolve_QTE"
     );
-    if !evolve_accepted(request) {
-        if in_form || is_evolved {
-            return Err("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT: active replacement form requires its evolved action binding".into());
-        }
-        return Ok(());
-    }
     if in_form {
         if !is_evolved {
             return Err(
@@ -99,16 +74,6 @@ pub(crate) fn permission_admission_failure(
     })
 }
 
-pub(crate) fn validate_player_input(
-    request: &crate::simulation::GameScenarioRequest,
-    actor: &crate::simulation::state::ActorRuntime,
-) -> Result<(), String> {
-    if super::form::active(actor) && !evolve_accepted(request) {
-        return Err("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT: active replacement form requires its evolved action binding".into());
-    }
-    Ok(())
-}
-
 fn cast_normal_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx
         .packet_metadata
@@ -119,7 +84,6 @@ fn cast_normal_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Blackbird normal chain requires the modeled first packet as its admitted input".into(),
         );
     }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.blackbird_mut()?;
     state.normal_stage = crate::characters::normal::after_gap(
         state.normal_stage,
@@ -139,9 +103,6 @@ fn cast_normal_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if stage != 0 {
         ctx.replace_native_primary_packet(packet)?;
     }
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(GROUPS_HYPOTHESIS_ID)?;
-    }
     ctx.scope_primary_aoe(packet)?;
     for _ in 1..[1, 2, 4, 5, 5][stage] {
         ctx.schedule_native_aoe_packet(packet, ctx.hit_time_us)?;
@@ -150,9 +111,6 @@ fn cast_normal_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 fn cast_evolve_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !evolve_accepted(ctx.request) {
-        return Err("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT: active replacement form requires its evolved action binding".into());
-    }
     if !super::form::active(ctx.actor) {
         return Err("Blackbird Evolve Melee requires active transformation form".into());
     }
@@ -165,7 +123,6 @@ fn cast_evolve_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Blackbird evolved normal chain requires the modeled first packet as its admitted input".into(),
         );
     }
-    ctx.record_hypothesis(EVOLVE_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.blackbird_mut()?;
     state.evolve_melee_stage = crate::characters::normal::after_gap(
         state.evolve_melee_stage,
@@ -184,9 +141,6 @@ fn cast_evolve_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ][stage];
     if stage != 0 {
         ctx.replace_native_primary_packet(packet)?;
-    }
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(GROUPS_HYPOTHESIS_ID)?;
     }
     ctx.scope_primary_aoe(packet)?;
     for _ in 1..[2, 5, 6, 1, 6][stage] {
@@ -258,11 +212,6 @@ fn cast_children(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
-        if ctx.request.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-            ctx.record_hypothesis(GROUPS_HYPOTHESIS_ID)?;
-        }
         let packet = super::primary_packet(ctx.ability_id).ok_or("Blackbird primary missing")?;
         let primary_group = ctx.scope_primary_aoe_group(packet)?;
         if ctx.ability_id == "GA_BlackBird_Evolve_UltraSkill" {
@@ -278,9 +227,6 @@ fn cast_children(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 fn cast_evolve_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !evolve_accepted(ctx.request) {
-        return Err("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT: active replacement form requires its evolved action binding".into());
-    }
     if !super::form::active(ctx.actor) {
         return Err("Blackbird Evolve Skill requires active transformation form".into());
     }
@@ -292,7 +238,6 @@ fn cast_evolve_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Err("Blackbird Evolve Skill requires active skill permission".into());
     }
     state.skill_permission_until_us = None;
-    ctx.record_hypothesis(EVOLVE_HYPOTHESIS_ID)?;
     ctx.actor.ability_cooldowns.insert(
         ctx.ability_id.into(),
         ctx.time_us
@@ -318,13 +263,9 @@ fn cast_evolve_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 fn cast_evolve_ultra(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !evolve_accepted(ctx.request) {
-        return Err("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT: active replacement form requires its evolved action binding".into());
-    }
     if !super::form::active(ctx.actor) {
         return Err("Blackbird Evolve UltraSkill requires active transformation form".into());
     }
-    ctx.record_hypothesis(EVOLVE_HYPOTHESIS_ID)?;
     super::form::end_cast(ctx)?;
     ctx.actor
         .character
@@ -364,16 +305,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ability_id == "GA_BlackBird_Skill" {
         super::bird::on_skill(ctx)?;
         super::malice::on_skill(ctx)?;
-        ctx.record_hypothesis(SKILL_CYCLE_HYPOTHESIS_ID)?;
         ctx.actor.cycle_ledger.fill(&mut ctx.actor.cycle)?;
     } else if ability_id == "GA_BlackBird_Evolve_Skill" {
         cast_evolve_skill(ctx)?;
     } else if ability_id == "GA_BlackBird_Evolve_UltraSkill" {
         cast_evolve_ultra(ctx)?;
-    }
-
-    if ability_id == "GA_BlackBird_UltraSkill" && !super::form::accepted(ctx.request) {
-        super::buffs::burst(ctx.buffs, ctx.config, ctx.actor_index, ctx.world_time_us)?;
     }
 
     super::form::on_cast(ctx)?;

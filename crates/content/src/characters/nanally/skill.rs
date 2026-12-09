@@ -1,11 +1,6 @@
 //! Canonical native inputs, finite packet clocks and Authority lifecycle.
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
-
-pub(crate) const SKILL_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::NanallySkillFiveHitsV1;
-pub(crate) const BURST_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::NanallyBurstSevenHitsV1;
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::NanallyNormalChainV1;
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
@@ -30,7 +25,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .map(|packet| packet.damage_effect_id.as_str())
             == super::primary_packet(ability_id)
         {
-            ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
             let state = ctx.actor.character.nanally_mut()?;
             state.normal_stage = crate::characters::normal::after_gap(
                 state.normal_stage,
@@ -78,7 +72,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
         ctx.actor.ability_cooldowns.remove("GA_Nanally_Skill");
         super::clock::cast(ctx, super::clock::Kind::Skill)?;
         super::underboss::schedule(ctx, None)?;
@@ -90,8 +83,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .map(|packet| packet.damage_effect_id.as_str())
             == Some("GE_Player_Nanally_UltraSkill1_Damage")
     {
-        ctx.record_hypothesis(BURST_PACKETS_HYPOTHESIS_ID)?;
-        ctx.record_hypothesis(super::underboss::SUMMON_HYPOTHESIS_ID)?;
         let until = ctx
             .time_us
             .checked_add(super::underboss::BURST_COOLDOWN_US)
@@ -105,7 +96,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 pub(crate) fn apply_authority(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let duration_us = if ctx.config.awakening.has_effect(6) {
         if ctx.actor.character.nanally_mut()?.out_of_combat {
-            ctx.record_hypothesis(super::combat::MODEL)?;
             PARAMETERS.a6_out_of_combat_authority_duration_us
         } else {
             PARAMETERS.a6_authority_duration_us

@@ -162,11 +162,6 @@ pub(super) fn on_packet(
     if grant.raw.is_zero() {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        grant.hypothesis,
-    )?;
     let actor = &mut ctx.state.actors[actor_index];
     let ledger = &mut actor.cycle_ledger;
     let raw = if resource_multiplier == 1 {

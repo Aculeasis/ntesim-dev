@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -184,11 +183,6 @@ fn demon_blade_applies_crit_rate_and_stacks_crit_damage_on_incantation_hits() {
         .collect();
     // Hits 1, 3, 4, 5, 6, 7, 8, 9, 10 triggered a stack event (hit 2 was in ICD)
     assert_eq!(stack_events.len(), 9);
-
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::demon_blade::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

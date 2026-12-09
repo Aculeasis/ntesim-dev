@@ -56,7 +56,7 @@ pub fn prepare_response(
         config,
         request.limits,
         &Default::default(),
-        &script.options[0].loc,
+        &script,
     ) {
         Ok(program) => (
             SourceCompileResponse {

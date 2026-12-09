@@ -15,9 +15,9 @@ use std::time::Instant;
 
 mod model;
 pub use model::{
-    DEFAULT_PILOT_HYPOTHESIS, PilotBudget, PilotCheckpoint, PilotExecutionUnit,
-    PilotProfilingSummary, PilotReport, PilotRequest, PilotUnitFailure, PilotUnitResult,
-    PrunedCandidateReceipt, StageGWorkloadProjection, VERSION,
+    PilotBudget, PilotCheckpoint, PilotExecutionUnit, PilotProfilingSummary, PilotReport,
+    PilotRequest, PilotUnitFailure, PilotUnitResult, PrunedCandidateReceipt,
+    StageGWorkloadProjection, VERSION,
 };
 mod defaults;
 pub use defaults::default_pilot_request;

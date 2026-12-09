@@ -6,7 +6,6 @@ use crate::simulation::{
 };
 
 mod packet;
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::BaicangFadiaAssistV1;
 pub(crate) const ABILITY: &str = "GA_Cang_WorldPas_Fadia";
 pub(crate) const PACKET: &str = "GE_Player_Cang_Fadia_Damage";
 const HIT_DELAY_US: u64 = 633_912;
@@ -93,16 +92,6 @@ pub(crate) fn check(
     {
         return Ok(());
     }
-    if ctx
-        .request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        != Some(HYPOTHESIS_ID.description())
-        || !super::words::accepted(ctx.request)
-    {
-        return Err("UNSUPPORTED_BAICANG_FADIA_ASSIST: live low-HP Fadia requires baicang.fadia_assist_v1 and baicang.power_words_v1".into());
-    }
     let deadline = now
         .checked_add(30_000_000)
         .ok_or("Baicang Fadia cooldown overflow")?;
@@ -125,11 +114,6 @@ pub(crate) fn check(
     ctx.sequence
         .checked_add(work as u64)
         .ok_or("Baicang Fadia event sequence overflow")?;
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let key = ctx.state.origins.register(
         ctx.request,
         crate::simulation::GameAutonomousEventReceipt {
@@ -147,10 +131,6 @@ pub(crate) fn check(
     ctx.state.actors[owner]
         .ability_cooldowns
         .insert(ABILITY.into(), deadline);
-    ctx.state.actors[owner]
-        .character
-        .baicang_mut()?
-        .power_words_mode = true;
     packet::enqueue(ctx, owner, key, impact, prepared)?;
     if deadline <= ctx.request.absolute_limit_us {
         schedule(

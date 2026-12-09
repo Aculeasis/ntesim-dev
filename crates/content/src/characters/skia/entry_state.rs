@@ -2,7 +2,6 @@
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::SkiaGnawEntryStateV1;
 const GNAW_PERIOD_US: u64 = 350_000;
 const ACTIVE_SKILL_MONTAGE: &str = "Skia_Skill_001";
 
@@ -26,14 +25,6 @@ pub(crate) enum Boundary {
     Begin,
     Attack,
     End,
-}
-
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
 }
 
 pub(crate) fn is_sneaking(actor: &crate::simulation::state::ActorRuntime, now: u64) -> bool {
@@ -75,10 +66,9 @@ pub(crate) fn before_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.ability_id != "GA_Skia_Skill" {
+    if ctx.ability_id != "GA_Skia_Skill" {
         return Ok(());
     }
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let (recovery_us, cooldown_us, primary_us) = public_skill_timing();
     let mut selected: Vec<u64> = ctx
         .queue

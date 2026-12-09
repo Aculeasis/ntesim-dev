@@ -1,7 +1,13 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
+
+const BURST_COST: u64 = 120;
+const NORMAL_STARTS: [u64; 6] = [0, 887_510, 1_609_777, 2_027_383, 2_683_151, 3_633_183];
+const SKILL_RECOVERY_US: u64 = 1_309_354;
+const HOOTIE_SPAWN_US: u64 = 719_512;
+const BURST_PAUSE_US: u64 = 4_237_614;
+const BURST_RECOVERY_US: u64 = 4_240_809;
 
 pub(super) fn make_action(
     timestamp_us: u64,
@@ -41,8 +47,8 @@ pub(super) fn request() -> GameScenarioRequest {
         denominator: 1,
     };
     req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].initial_energy = 100;
-    req.actors[0].energy_capacity = 100;
+    req.actors[0].initial_energy = BURST_COST;
+    req.actors[0].energy_capacity = BURST_COST;
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].level = 80;
     req.actions = vec![make_action(
@@ -53,9 +59,6 @@ pub(super) fn request() -> GameScenarioRequest {
         0,
         0,
     )];
-    let hootie = crate::characters::haniel::hootie::HYPOTHESIS;
-    req.model_assumptions
-        .insert(hootie.into(), hootie.description().into());
     req
 }
 
@@ -84,10 +87,11 @@ fn haniel_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..6)
-            .map(|index| {
+        req.actions = NORMAL_STARTS
+            .into_iter()
+            .map(|start| {
                 make_action(
-                    index * 300_000,
+                    start,
                     0,
                     "GA_Haniel_Melee",
                     "GE_Player_Haniel_Melee1_Damage",
@@ -140,13 +144,14 @@ fn haniel_normal_chain_reset_and_noop_boundaries() {
         let mut req = request();
         req.relative_duration_us = 4_000_000;
         let timestamp = match boundary {
-            0 => 2_000_001,
-            1 => 2_000_000,
-            _ => 3000,
+            0 => 887_511,
+            1 | 4 => 887_510,
+            2 => 887_510 + 1_309_354,
+            _ => 1_600_000,
         };
         match boundary {
             2 => req.actions.push(make_action(
-                1000,
+                887_510,
                 0,
                 "GA_Haniel_Skill",
                 "GE_Player_Haniel_Skill1_Damage",
@@ -156,18 +161,18 @@ fn haniel_normal_chain_reset_and_noop_boundaries() {
             3 => {
                 req.actors.push(req.actors[0].clone());
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 1000,
+                    timestamp_us: 887_510,
                     target_actor_index: 1,
                     cooldown_us: 0,
                 });
                 req.actions.push(GameActionCommand::SwitchActor {
-                    timestamp_us: 2000,
+                    timestamp_us: 1_500_000,
                     target_actor_index: 0,
                     cooldown_us: 0,
                 });
             }
             4 => req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: 1000,
+                timestamp_us: 887_510,
                 target_actor_index: 0,
                 cooldown_us: 0,
             }),
@@ -200,33 +205,15 @@ fn haniel_normal_chain_reset_and_noop_boundaries() {
 }
 
 #[test]
-fn haniel_normal_chain_strict_hypothesis_and_off_field_four_hit_delivery() {
+fn haniel_fourth_normal_delivers_the_full_train_through_the_last_contact() {
     let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::HANIEL_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HANIEL_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::haniel::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::haniel::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors.push(req.actors[0].clone());
-    req.actions = (0..4)
-        .map(|index| {
+    req.actions = NORMAL_STARTS[..4]
+        .iter()
+        .map(|&start| {
             make_action(
-                index * 1000,
+                start,
                 0,
                 "GA_Haniel_Melee",
                 "GE_Player_Haniel_Melee1_Damage",
@@ -235,15 +222,10 @@ fn haniel_normal_chain_strict_hypothesis_and_off_field_four_hit_delivery() {
             )
         })
         .collect();
-    req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 3050,
-        target_actor_index: 1,
-        cooldown_us: 0,
-    });
-    req.relative_duration_us = 3099;
+    req.relative_duration_us = NORMAL_STARTS[3] + 455_756;
     let pending = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(pending["hits_settled"], 4);
-    req.relative_duration_us = 3100;
+    assert_eq!(pending["hits_settled"], 7);
+    req.relative_duration_us += 1;
     let delivered = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(delivered["hits_settled"], 8);
     for hit in &delivered["hit_receipts"].as_array().unwrap()[4..] {
@@ -357,7 +339,7 @@ fn haniel_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             0,
             "GA_Haniel_UltraSkill",
             "GE_Player_Haniel_Ultraskill1_Damage",
-            100,
+            120,
             20_000_000,
         )];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -392,7 +374,7 @@ fn haniel_a3_crit_rate_and_a5_psyche_damage_buff_on_burst_cast() {
         0,
         "GA_Haniel_UltraSkill",
         "GE_Player_Haniel_Ultraskill1_Damage",
-        100,
+        120,
         20_000_000,
     )];
     let report_a3 = run_game_scenario(&req_a3, &ExecutionLimits::default()).unwrap();
@@ -411,7 +393,7 @@ fn haniel_a3_crit_rate_and_a5_psyche_damage_buff_on_burst_cast() {
         0,
         "GA_Haniel_UltraSkill",
         "GE_Player_Haniel_Ultraskill1_Damage",
-        100,
+        120,
         20_000_000,
     )];
     let report_a5 = run_game_scenario(&req_a5, &ExecutionLimits::default()).unwrap();
@@ -424,7 +406,7 @@ fn haniel_a3_crit_rate_and_a5_psyche_damage_buff_on_burst_cast() {
 }
 
 #[test]
-fn haniel_off_field_delivery_and_target_boundary_checks() {
+fn haniel_skill_admits_switch_after_recovery_and_respects_defeated_targets() {
     let mut req = request();
     let mut ally = req.actors[0].clone();
     ally.character_id = "character:1019".into();
@@ -440,7 +422,7 @@ fn haniel_off_field_delivery_and_target_boundary_checks() {
             12_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 10,
+            timestamp_us: SKILL_RECOVERY_US,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -464,58 +446,6 @@ fn haniel_off_field_delivery_and_target_boundary_checks() {
 }
 
 #[test]
-fn haniel_strict_mode_rejects_missing_hypothesis_and_accepts_valid_hypothesis() {
-    let mut req = request();
-    req.model_assumptions.insert(
-        crate::simulation::energy::HANIEL_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HANIEL_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Haniel_Skill",
-        "GE_Player_Haniel_Skill1_Damage",
-        0,
-        12_000_000,
-    )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::haniel::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::haniel::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID.into(),
-        crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::haniel::hootie::HYPOTHESIS.into(),
-        crate::characters::haniel::hootie::HYPOTHESIS
-            .description()
-            .into(),
-    );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}; {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(report["hits_settled"], 2);
-}
-
-#[test]
 fn haniel_two_skill_one_burst_rotation_hit_count_and_energy() {
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 8]);
@@ -532,7 +462,7 @@ fn haniel_two_skill_one_burst_rotation_hit_count_and_energy() {
             12_000_000,
         ),
         make_action(
-            1_000_000,
+            SKILL_RECOVERY_US,
             0,
             "GA_Haniel_UltraSkill",
             "GE_Player_Haniel_Ultraskill1_Damage",
@@ -540,7 +470,7 @@ fn haniel_two_skill_one_burst_rotation_hit_count_and_energy() {
             20_000_000,
         ),
         make_action(
-            16_237_614,
+            25_000_000,
             0,
             "GA_Haniel_Skill",
             "GE_Player_Haniel_Skill1_Damage",
@@ -561,7 +491,7 @@ fn haniel_two_skill_one_burst_rotation_hit_count_and_energy() {
 #[test]
 fn haniel_team_atk_uses_source_base_atk_adds_and_pauses_hootie_clock() {
     let mut req = request();
-    req.relative_duration_us = 4_000_000;
+    req.relative_duration_us = 8_000_000;
     req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].static_stats.atk = Ratio {
         numerator: 1700,
@@ -590,11 +520,11 @@ fn haniel_team_atk_uses_source_base_atk_adds_and_pauses_hootie_clock() {
             0,
             "GA_Haniel_UltraSkill",
             "GE_Player_Haniel_Ultraskill1_Damage",
-            0,
+            120,
             0,
         ),
         make_action(
-            3_000_000,
+            2_000_000 + BURST_RECOVERY_US,
             0,
             "GA_Haniel_Melee",
             "GE_Player_Haniel_Melee1_Damage",
@@ -602,7 +532,7 @@ fn haniel_team_atk_uses_source_base_atk_adds_and_pauses_hootie_clock() {
             0,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 3_500_000,
+            timestamp_us: 2_000_000 + BURST_RECOVERY_US + NORMAL_STARTS[1],
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -636,112 +566,66 @@ fn haniel_team_atk_uses_source_base_atk_adds_and_pauses_hootie_clock() {
         assert_eq!(buff["stacking_scope"], "per_source");
         assert_eq!(buff["stacks"], 1);
     }
-    assert_eq!(hootie["duration"]["expires_at_us"], 18_000_100);
+    assert_eq!(
+        hootie["duration"]["expires_at_us"],
+        HOOTIE_SPAWN_US + 18_000_000
+    );
     assert_eq!(hootie["stat_modifiers"]["atk_add"], json!("100/1"));
     assert_eq!(ace["duration"]["expires_at_us"], 12_000_000);
     assert_eq!(ace["stat_modifiers"]["atk_add"], json!("100/1"));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
-fn haniel_skill_refresh_and_burst_pause_preserve_hootie_remaining_time() {
-    for (actions, expected_expiry) in [
-        (
-            vec![
-                make_action(
-                    0,
-                    0,
-                    "GA_Haniel_Skill",
-                    "GE_Player_Haniel_Skill1_Damage",
-                    0,
-                    0,
-                ),
-                make_action(
-                    2_000_000,
-                    0,
-                    "GA_Haniel_UltraSkill",
-                    "GE_Player_Haniel_Ultraskill1_Damage",
-                    0,
-                    0,
-                ),
-            ],
-            18_000_100,
+fn haniel_skill_cooldown_pauses_through_burst_and_admits_recast_at_its_deadline() {
+    let mut req = request();
+    req.actors[0].static_stats.base_atk = 1000;
+    req.relative_duration_us = 23_000_000;
+    let skill = |at| {
+        make_action(
+            at,
+            0,
+            "GA_Haniel_Skill",
+            "GE_Player_Haniel_Skill1_Damage",
+            0,
+            0,
+        )
+    };
+    // The full Skill cooldown starts at its .684620s montage marker.
+    let ready = 684_620 + 20_000_000 + BURST_PAUSE_US;
+    req.actions = vec![
+        skill(0),
+        make_action(
+            2_000_000,
+            0,
+            "GA_Haniel_UltraSkill",
+            "GE_Player_Haniel_Ultraskill1_Damage",
+            BURST_COST,
+            0,
         ),
-        (
-            vec![
-                make_action(
-                    0,
-                    0,
-                    "GA_Haniel_Skill",
-                    "GE_Player_Haniel_Skill1_Damage",
-                    0,
-                    0,
-                ),
-                make_action(
-                    2_000_000,
-                    0,
-                    "GA_Haniel_UltraSkill",
-                    "GE_Player_Haniel_Ultraskill1_Damage",
-                    0,
-                    0,
-                ),
-                make_action(
-                    4_000_000,
-                    0,
-                    "GA_Haniel_Skill",
-                    "GE_Player_Haniel_Skill1_Damage",
-                    0,
-                    0,
-                ),
-            ],
-            20_000_000,
-        ),
-        (
-            vec![
-                make_action(
-                    0,
-                    0,
-                    "GA_Haniel_Skill",
-                    "GE_Player_Haniel_Skill1_Damage",
-                    0,
-                    0,
-                ),
-                make_action(
-                    2_000_000,
-                    0,
-                    "GA_Haniel_UltraSkill",
-                    "GE_Player_Haniel_Ultraskill1_Damage",
-                    0,
-                    0,
-                ),
-                make_action(
-                    8_000_000,
-                    0,
-                    "GA_Haniel_UltraSkill",
-                    "GE_Player_Haniel_Ultraskill1_Damage",
-                    0,
-                    0,
-                ),
-            ],
-            19_762_486,
-        ),
-    ] {
-        let mut req = request();
-        req.relative_duration_us = 9_000_000;
-        req.actors[0].static_stats.base_atk = 1000;
-        req.actions = actions;
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        let buffs = crate::simulation::tests::support::final_buffs(&report);
-        let hootie = buffs
-            .iter()
-            .find(|buff| buff["id"] == "haniel.hootie_team_atk")
-            .unwrap();
-        assert_eq!(hootie["duration"]["expires_at_us"], expected_expiry);
-        assert_eq!(hootie["stat_modifiers"]["atk_add"], json!("100/1"));
-    }
+        skill(ready - 1),
+    ];
+    let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        early["rejected_action"]["reason"],
+        json!({"kind":"cooldown","until_us":ready})
+    );
+    req.actions[2] = skill(ready);
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    let buffs = crate::simulation::tests::support::final_buffs(&report);
+    let hootie = buffs
+        .iter()
+        .find(|buff| buff["id"] == "haniel.hootie_team_atk")
+        .unwrap();
+    assert_eq!(
+        hootie["duration"]["expires_at_us"],
+        ready - BURST_PAUSE_US + HOOTIE_SPAWN_US + 8_000_000
+    );
+    assert_eq!(hootie["stat_modifiers"]["atk_add"], json!("100/1"));
 }
 
 #[test]
@@ -759,11 +643,11 @@ fn haniel_burst_at_hootie_expiry_does_not_resurrect_skill_grant() {
             0,
         ),
         make_action(
-            8_000_100,
+            HOOTIE_SPAWN_US + 8_000_000,
             0,
             "GA_Haniel_UltraSkill",
             "GE_Player_Haniel_Ultraskill1_Damage",
-            0,
+            120,
             0,
         ),
     ];
@@ -801,7 +685,7 @@ fn haniel_a2_extends_hootie_and_does_not_extend_paranormal_ace() {
             0,
             "GA_Haniel_UltraSkill",
             "GE_Player_Haniel_Ultraskill1_Damage",
-            0,
+            120,
             0,
         ),
     ];
@@ -815,19 +699,15 @@ fn haniel_a2_extends_hootie_and_does_not_extend_paranormal_ace() {
         .iter()
         .find(|buff| buff["id"] == "haniel.paranormal_ace_team_atk")
         .unwrap();
-    assert_eq!(hootie["duration"]["expires_at_us"], 22_000_100);
-    assert_eq!(ace["duration"]["expires_at_us"], 12_000_000);
     assert_eq!(
-        buffs
-            .iter()
-            .find(|buff| buff["id"] == "haniel.paranormal_ace_team_atk")
-            .unwrap()["duration"]["expires_at_us"],
-        12_000_000
+        hootie["duration"]["expires_at_us"],
+        HOOTIE_SPAWN_US + 22_000_000
     );
-
-    req.relative_duration_us = 5_000_000;
+    assert_eq!(ace["duration"]["expires_at_us"], 12_000_000);
+    let recast_us = 684_620 + 20_000_000 + BURST_PAUSE_US;
+    req.relative_duration_us = 23_000_000;
     req.actions.push(make_action(
-        4_000_000,
+        recast_us,
         0,
         "GA_Haniel_Skill",
         "GE_Player_Haniel_Skill1_Damage",
@@ -841,14 +721,12 @@ fn haniel_a2_extends_hootie_and_does_not_extend_paranormal_ace() {
             .iter()
             .find(|buff| buff["id"] == "haniel.hootie_team_atk")
             .unwrap()["duration"]["expires_at_us"],
-        24_000_000
+        recast_us - BURST_PAUSE_US + HOOTIE_SPAWN_US + 12_000_000
     );
-    assert_eq!(
+    assert!(
         refreshed_buffs
             .iter()
-            .find(|buff| buff["id"] == "haniel.paranormal_ace_team_atk")
-            .unwrap()["duration"]["expires_at_us"],
-        12_000_000
+            .all(|buff| buff["id"] != "haniel.paranormal_ace_team_atk")
     );
 }
 
@@ -868,11 +746,16 @@ fn haniel_skill_and_burst_atk_curves_follow_effective_talent_level() {
             ),
         ] {
             let mut req = request();
-            req.relative_duration_us = 1_000_000;
+            req.relative_duration_us = 4_000_000;
             req.actors[0].static_stats.base_atk = 1000;
             req.actors[0].talent_levels = Some([1, level, level]);
             req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-            req.actions = vec![make_action(0, 0, ability, packet, 0, 0)];
+            let cost = if id == "haniel.paranormal_ace_team_atk" {
+                BURST_COST
+            } else {
+                0
+            };
+            req.actions = vec![make_action(0, 0, ability, packet, cost, 0)];
             let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
             let buffs = crate::simulation::tests::support::final_buffs(&report);
             let buff = buffs.iter().find(|buff| buff["id"] == id).unwrap();
@@ -883,9 +766,9 @@ fn haniel_skill_and_burst_atk_curves_follow_effective_talent_level() {
             assert_eq!(
                 buff["duration"]["expires_at_us"],
                 if id == "haniel.hootie_team_atk" && awakening >= 2 {
-                    12_000_100
+                    HOOTIE_SPAWN_US + 12_000_000
                 } else if id == "haniel.hootie_team_atk" {
-                    8_000_100
+                    HOOTIE_SPAWN_US + 8_000_000
                 } else {
                     10_000_000
                 }
@@ -899,25 +782,21 @@ fn haniel_failed_burst_admission_grants_no_atk_or_clock() {
     let mut req = request();
     req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].initial_energy = 0;
-    let mut burst = make_action(
+    req.actions = vec![make_action(
         0,
         0,
         "GA_Haniel_UltraSkill",
         "GE_Player_Haniel_Ultraskill1_Damage",
-        100,
+        BURST_COST,
         0,
-    );
-    if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut burst {
-        *energy_cost = 100;
-    }
-    req.actions = vec![burst];
+    )];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], false);
     assert!(crate::simulation::tests::support::final_buffs(&report).is_empty());
 }
 
 #[test]
-fn haniel_skill_burst_and_paused_hootie_deadlines_reject_overflow() {
+fn haniel_skill_and_burst_cooldown_deadlines_reject_overflow() {
     let max = u64::MAX;
     let no_delay = |mut action: GameActionCommand| {
         if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut action {
@@ -935,39 +814,18 @@ fn haniel_skill_burst_and_paused_hootie_deadlines_reject_overflow() {
                 0,
                 0,
             ))],
-            "Haniel Hootie deadline overflow",
+            "Haniel Skill cooldown overflow",
         ),
         (
             vec![no_delay(make_action(
-                max - 5_000_000,
+                max - 15_000_000,
                 0,
                 "GA_Haniel_UltraSkill",
                 "GE_Player_Haniel_Ultraskill1_Damage",
-                0,
+                120,
                 0,
             ))],
-            "configured kit buff deadline overflow",
-        ),
-        (
-            vec![
-                no_delay(make_action(
-                    max - 17_000_000,
-                    0,
-                    "GA_Haniel_Skill",
-                    "GE_Player_Haniel_Skill1_Damage",
-                    0,
-                    0,
-                )),
-                no_delay(make_action(
-                    max - 12_000_000,
-                    0,
-                    "GA_Haniel_UltraSkill",
-                    "GE_Player_Haniel_Ultraskill1_Damage",
-                    0,
-                    0,
-                )),
-            ],
-            "Haniel Hootie deadline overflow",
+            "Haniel Burst cooldown overflow",
         ),
     ];
     let limits = ExecutionLimits {

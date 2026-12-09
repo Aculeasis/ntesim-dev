@@ -44,11 +44,7 @@ pub(crate) fn validate_hold(
         timestamp_us,
         ..
     } = *ctx;
-    if !super::accepted(req)
-        || ability_id != "GA_Mint019_Melee"
-        || hold.moving
-        || hold.reserved_stocks.is_some()
-    {
+    if ability_id != "GA_Mint019_Melee" || hold.moving || hold.reserved_stocks.is_some() {
         return Err(
             "Mint hold requires canonical stationary Normal without reserved stocks".into(),
         );
@@ -167,7 +163,6 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                     event.owner,
                     ctx.request.aim_target(event.command),
                     |cast| {
-                        cast.record_hypothesis(super::super::hold::HYPOTHESIS_ID)?;
                         super::stop(cast.actor, cast.queue, now, cast.stamina.as_deref_mut())?;
                         let s = cast.actor.character.mint_mut()?;
                         s.normal_stage = 0;
@@ -188,11 +183,6 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 .combat_stamina
                 .as_mut()
                 .ok_or("Mint spin requires stamina")?;
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                crate::HypothesisId::CombatStaminaV1,
-            )?;
             if !stamina.try_spend(event.command, event.owner, now, 2)? {
                 return end(ctx, &event);
             }

@@ -73,7 +73,6 @@ fn public_presets_compile_equipment_and_keep_rotation_source_nodes() {
         assert!(!config.actors.is_empty());
         assert!(!config.rotation.is_empty());
         assert!(!config.actors[0].actor.weapon_id.is_empty());
-        assert!(!config.model_assumptions.is_empty());
     }
 }
 

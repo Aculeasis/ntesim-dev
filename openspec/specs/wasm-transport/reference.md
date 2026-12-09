@@ -82,6 +82,13 @@ Failure seals the session and never enters statistics. The completed prefix
 remains observable. Worker cancellation destroys the instance; the session is
 not a serialized combat checkpoint. `aggregate_trials` exposes the same Rust
 collector for structured reports with a declared request/count and elapsed time.
+The collector checks each detailed report's `combat_setup_sha256` against the
+declared initial party, targets, active slot, stamina profile, critical-roll
+policy and incoming damage. Structured replays with stochastic source damage
+carry the authored policy digest bound to the seed and sampled events. The
+collector accepts different samples of the same policy. Editing the sampled
+incoming events or replaying them under a different seed uses the explicit
+schedule for identity.
 `run_source_sample` accepts `{compiled,seed}` and returns the complete live source
 execution with its own actual request/occurrences. It does not modify the active
 trial session or reuse the first seed's generated commands.
@@ -118,8 +125,8 @@ integers represented as strings. The UI verifies the returned execution against
 the selected sample. `replay_source_report({report_json})`
 verifies a portable export (up to 64 MiB), retaining failed/incomplete status.
 Its shared Rust verification response is identical to native `replay-script`,
-including source/input/request identities, success/completion, quality,
-strict readiness and exact damage analysis.
+including source/input/request identities, success/completion, quality and
+exact damage analysis.
 `compare_source_reports({baseline,candidate,request})` uses the native bounded
 source comparison and returns `comparison` plus exact `report_json`. Shared
 seeds, context checks, combined budgets and failed-run exclusion are unchanged;
@@ -200,7 +207,7 @@ A typed client is provided in `crates/wasm/js/ntesim.js` and `ntesim.d.ts`:
 
 ## 6. Preserved quality boundaries
 
-The shared `actor_projection` invoke/CLI service also returns public action descriptors, an explicit `equipment_projection` result and per-slot research critical-roll configuration. Equipment is either `supported` with handlers/assumptions or `unsupported` with a diagnostic; an unsupported passive never becomes an empty successful handler list. Standalone static-stat queries retain their known numeric output even when the passive is unsupported. Studio rejects the unsupported equipment result before compiling a runnable scenario. Optional `slot` defaults to zero for standalone projection; Studio supplies the actor's actual slot. Rust owns packet selection, research cost/timing/input advances, eligibility and model assumptions. Browser code lowers those descriptors without consulting fixture packets or a generated combat-policy catalog. Build projection precedes rotation processing, including capacity checks for explicit energy waits. This preserves the existing research timing/cost hypotheses; it does not establish native animation, cost or cooldown behavior, or complete the pending shared Rust source interpreter.
+The shared `actor_projection` invoke/CLI service also returns public action descriptors, an explicit `equipment_projection` result and per-slot research critical-roll configuration. Equipment is either `supported` with handlers or `unsupported` with a diagnostic; an unsupported passive never becomes an empty successful handler list. Standalone static-stat queries retain their known numeric output even when the passive is unsupported. Studio rejects the unsupported equipment result before compiling a runnable scenario. Optional `slot` defaults to zero for standalone projection; Studio supplies the actor's actual slot. Rust owns packet selection, research cost/timing/input advances, and eligibility. Browser code lowers those descriptors without consulting fixture packets or a generated combat-policy catalog. Build projection precedes rotation processing, including capacity checks for explicit energy waits. This preserves the existing research timing/cost hypotheses; it does not establish native animation, cost or cooldown behavior, or complete the pending shared Rust source interpreter.
 
 Synthetic/partial endpoints retain the following limits. Live source reports
 transport their actual Rust quality and readiness assessment unchanged; successful

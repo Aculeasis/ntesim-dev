@@ -1,15 +1,12 @@
 //! Owner-bound later Underboss attacks; the initiating action and Burst
 //! coefficient coordinate remain separate throughout delivery.
 use super::parameters::{AOE_TARGET_CAP, PARAMETERS};
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::characters::packet_semantics::SUMMON_DAMAGE_TAG;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::NanallyUnderbossCoordinationV2;
-pub(crate) const SUMMON_HYPOTHESIS_ID: HypothesisId = HypothesisId::NanallyBurstSummonStateV1;
 pub(crate) const BURST_COOLDOWN_US: u64 = 15_000_000;
 
 const NORMAL_PACKETS: [&[&str]; 5] = [
@@ -87,7 +84,6 @@ impl CoordinatedAttack {
 }
 
 pub(crate) fn start(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(SUMMON_HYPOTHESIS_ID)?;
     let duration_us = if ctx.config.awakening.has_effect(2) {
         PARAMETERS.a2_underboss_duration_us
     } else {
@@ -146,16 +142,6 @@ fn schedule_packets(
         .underboss_coordinate
         .ok_or("Nanally Underboss talent snapshot missing")?;
     let generation = state.underboss_generation;
-    ctx.record_hypothesis(if ctx.ability_id == "GA_Nanally_QTE" {
-        super::support::HYPOTHESIS_ID
-    } else if ctx
-        .packet_metadata
-        .is_some_and(|packet| packet.damage_effect_id == super::riposte::PACKET)
-    {
-        super::riposte::HYPOTHESIS_ID
-    } else {
-        HYPOTHESIS_ID
-    })?;
     let mut packets = Vec::with_capacity(selected.len());
     for effect in selected {
         let coeff = crate::build::resolve_native_packet_coefficient(
@@ -167,7 +153,6 @@ fn schedule_packets(
                 damage_effect_id: effect,
                 array_index: coordinate,
                 research_metadata: None,
-                model_assumptions: &ctx.request.model_assumptions,
             },
         )?;
         let mut metadata = ctx.child_packet_metadata(effect)?;

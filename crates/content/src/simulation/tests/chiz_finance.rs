@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 fn request() -> GameScenarioRequest {
     let mut req = super::chiz_clock::request(1);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
-    let model = crate::characters::chiz::finance::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn run(req: &GameScenarioRequest) -> Value {
@@ -82,9 +79,6 @@ fn chiz_interest_off_field_a5_cap_overflow_ignores_acquisition_multiplier_and_st
         req.actors.push(ally);
         req.active_actor_index = 1;
         if dead {
-            let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
             req.incoming_damage_events
                 .push(crate::simulation::GameActorDamageEvent {
                     timestamp_us: 500_000,

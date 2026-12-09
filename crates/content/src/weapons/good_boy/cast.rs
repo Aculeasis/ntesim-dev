@@ -19,7 +19,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         } = proc
         {
             if control_atk_bonus.numerator > 0 {
-                ctx.record_hypothesis(super::HYPOTHESIS_ID)?;
                 ctx.actor.equipment.good_boy = super::State {
                     command_index: Some(ctx.command_index),
                     expires_at_us: ctx

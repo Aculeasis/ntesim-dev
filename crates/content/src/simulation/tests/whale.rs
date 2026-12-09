@@ -2,7 +2,6 @@
 use super::*;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::state::GameSimulatorState;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn t1_proc() -> GearProcConfig {
@@ -153,10 +152,6 @@ fn whale_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
             .unwrap()
             > 0
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::whale::HYPOTHESIS_ID.as_str()
-    ));
 
     let mut bare = req.clone();
     bare.actors[0].gear_procs.clear();
@@ -165,10 +160,6 @@ fn whale_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
         baseline["hit_receipts"][0]["non_crit_damage"],
         json!("1000/1")
     );
-    assert!(!has_assumption_id(
-        &baseline["resolved_model_assumption_ids"],
-        crate::weapons::whale::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -183,27 +174,10 @@ fn whale_initialization_records_the_model_without_actions_and_rejects_conflicts(
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hit_receipts"], json!([]));
-    assert!(has_assumption_id(
-        &report["callback_model_assumption_ids"],
-        crate::weapons::whale::HYPOTHESIS_ID.as_str()
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::whale::HYPOTHESIS_ID.as_str()
-    ));
-    req.model_assumptions.insert(
-        crate::weapons::whale::HYPOTHESIS_ID.into(),
-        "Conflicting Whale model".into(),
-    );
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("conflicting reached model hypothesis weapons.whale_v1")
-    );
 }
 
 #[test]
-fn whale_unbroken_kill_never_heals_but_records_the_hypothesis() {
+fn whale_unbroken_kill_never_heals() {
     let mut req = atk_request();
     req.targets[0].hp_max = 1;
     req.targets[0].hp_current = 1;
@@ -221,10 +195,6 @@ fn whale_unbroken_kill_never_heals_but_records_the_hypothesis() {
             .iter()
             .all(|event| event["event_kind"] != "whale_heal")
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::whale::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 fn apply_broken(
@@ -260,26 +230,6 @@ fn zone_modifiers(
         "GA_Test",
         crate::simulation::metadata::ActionCategory::Melee,
     );
-    let packet = crate::simulation::metadata::PacketMetadata {
-        damage_effect_id: "GE_Test_Damage".into(),
-        native_ga_name: None,
-        native_damage_type_ex: "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE".into(),
-        native_damage_source_category: None,
-        damage_kind: ntesim_core::combat::DamageKind::Elemental,
-        element: None,
-        fixed_crit_rate: None,
-        unbal_value: None,
-        fixed_crit_rate_provenance: None,
-        unbal_value_provenance: None,
-        semantic_tags: BTreeSet::new(),
-        semantic_provenance: None,
-        source_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: "test".into(),
-            description: "Test-owned packet metadata.".into(),
-        },
-        packet_kind: Default::default(),
-    };
     let owned_status_counts = BTreeMap::new();
     let buff_stats = BTreeMap::new();
     let ctx = DamageContext {
@@ -302,6 +252,23 @@ fn zone_modifiers(
         buff_stats: (&buff_stats).into(),
         owned_status_counts: &owned_status_counts,
         team_has_three_elements: false,
+    };
+    let packet = crate::simulation::metadata::PacketMetadata {
+        damage_effect_id: "GE_Test_Damage".into(),
+        native_ga_name: None,
+        native_damage_type_ex: "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE".into(),
+        native_damage_source_category: None,
+        damage_kind: ntesim_core::combat::DamageKind::Elemental,
+        element: None,
+        fixed_crit_rate: None,
+        unbal_value: None,
+        fixed_crit_rate_provenance: None,
+        unbal_value_provenance: None,
+        semantic_tags: BTreeSet::new(),
+        semantic_provenance: None,
+        source_evidence: None,
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
+        packet_kind: Default::default(),
     };
     crate::gear::damage_bonus(
         &ctx,
@@ -424,10 +391,6 @@ fn whale_heals_broken_kill_inside_exact_icd_window_and_isolates_wearers() {
         0,
     );
     assert_eq!(queue.len(), 1);
-    assert_eq!(
-        state.execution_model_assumptions[crate::weapons::whale::HYPOTHESIS_ID.as_str()],
-        crate::weapons::whale::HYPOTHESIS_ID.description()
-    );
     schedule_defeat(
         &req,
         &mut state,
@@ -599,36 +562,6 @@ fn whale_validate_config_rejects_wrong_weapon_and_zero_cooldown() {
             .unwrap_err()
             .contains("duplicates")
     );
-}
-
-#[test]
-fn runtime_recorder_records_and_validates_the_whale_hypothesis() {
-    let mut req = atk_request();
-    req.actors[0].gear_procs.clear();
-    let mut reached = BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::whale::HYPOTHESIS_ID,
-        crate::weapons::whale::HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        reached[crate::weapons::whale::HYPOTHESIS_ID.as_str()],
-        crate::weapons::whale::HYPOTHESIS_ID.description()
-    );
-    req.model_assumptions.insert(
-        crate::weapons::whale::HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let rejected = crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::whale::HYPOTHESIS_ID,
-        crate::weapons::whale::HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(rejected.contains("conflicting reached model hypothesis"));
 }
 
 fn t5_proc() -> GearProcConfig {

@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn adler_request() -> GameScenarioRequest {
     let mut request = sample_s1_request();
@@ -31,26 +30,6 @@ fn adler_request() -> GameScenarioRequest {
     request.targets[0].defense = 0;
     request.targets[0].resistance = Ratio::zero();
     request.action_metadata.clear();
-    request.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
-    request.model_assumptions.insert(
-        crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.into(),
-        crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    request.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     request.relative_duration_us = 22_000_000;
     request.actions.clear();
     request
@@ -88,12 +67,6 @@ fn adler_melee(time: u64) -> GameActionCommand {
     }
 }
 
-fn exact(value: &serde_json::Value) -> f64 {
-    serde_json::from_value::<crate::simulation::ExactFraction>(value.clone())
-        .unwrap()
-        .to_f64()
-}
-
 #[test]
 fn bittercake_damage_proc_has_native_def_oracle_expiry_and_exact_cooldown() {
     let mut request = adler_request();
@@ -114,11 +87,7 @@ fn bittercake_damage_proc_has_native_def_oracle_expiry_and_exact_cooldown() {
             delivered_damage: 1,
         },
     ];
-    request.actions = vec![
-        adler_skill(1_000_000),
-        adler_skill(10_000_000),
-        adler_skill(20_000_001),
-    ];
+    request.actions = vec![adler_skill(1_000_000), adler_skill(18_000_000)];
 
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     let encoded = serde_json::to_value(&request).unwrap();
@@ -136,9 +105,9 @@ fn bittercake_damage_proc_has_native_def_oracle_expiry_and_exact_cooldown() {
     assert_eq!(
         hits.iter()
             .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage")
-            .map(|hit| exact(&hit["non_crit_damage"]))
+            .map(|hit| hit["non_crit_damage"].as_str().unwrap())
             .collect::<Vec<_>>(),
-        [1050.0, 868.0, 1050.0]
+        ["1190/1", "1008/1"]
     );
     let receipts = report["incoming_damage_receipts"].as_array().unwrap();
     assert_eq!(receipts.len(), 3);
@@ -146,19 +115,19 @@ fn bittercake_damage_proc_has_native_def_oracle_expiry_and_exact_cooldown() {
     assert_eq!(receipts[0]["overflow"], 0);
     assert_eq!(receipts[0]["hp_after"], 999);
     assert_eq!(receipts[0]["event_index"], 0);
+    assert_eq!(receipts[2]["actual_hp_loss"], 0);
+    request.actions.clear();
+    let without_shield = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(
-        report["trace"]
+        without_shield["trace"]
             .as_array()
             .unwrap()
             .iter()
             .filter(|event| event["event_kind"] == "bittercake_defense")
-            .count(),
-        2
+            .map(|event| event["time_us"].as_u64().unwrap())
+            .collect::<Vec<_>>(),
+        [0, 20_000_000]
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::bittercake::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -171,7 +140,7 @@ fn bittercake_damage_at_an_action_timestamp_resolves_before_the_new_hit() {
         delivered_damage: 1,
     }];
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(exact(&report["hit_receipts"][0]["non_crit_damage"]), 1050.0);
+    assert_eq!(report["hit_receipts"][0]["non_crit_damage"], "1190/1");
     assert_eq!(report["incoming_damage_receipts"][0]["event_index"], 0);
 }
 
@@ -189,7 +158,7 @@ fn bittercake_triggers_for_off_field_wearer_only_and_uses_settled_loss() {
     request.actions = vec![
         adler_melee(3),
         GameActionCommand::SwitchActor {
-            timestamp_us: 10,
+            timestamp_us: 1_080_582,
             target_actor_index: 1,
             cooldown_us: 0,
         },
@@ -199,11 +168,11 @@ fn bittercake_triggers_for_off_field_wearer_only_and_uses_settled_loss() {
             cooldown_us: 0,
         },
         adler_skill(3_000_000),
-        adler_skill(21_000_001),
+        adler_skill(21_200_001),
     ];
     request.incoming_damage_events = vec![
         crate::simulation::GameActorDamageEvent {
-            timestamp_us: 1_000_000,
+            timestamp_us: 1_200_000,
             actor_index: 0,
             delivered_damage: 50,
         },
@@ -213,7 +182,7 @@ fn bittercake_triggers_for_off_field_wearer_only_and_uses_settled_loss() {
             delivered_damage: 100,
         },
         crate::simulation::GameActorDamageEvent {
-            timestamp_us: 21_000_000,
+            timestamp_us: 21_200_000,
             actor_index: 0,
             delivered_damage: u64::MAX,
         },
@@ -229,7 +198,7 @@ fn bittercake_triggers_for_off_field_wearer_only_and_uses_settled_loss() {
     assert!(receipts[2].get("absorbed_by_effects").is_none());
     assert_eq!(receipts[2]["overflow"].as_u64().unwrap(), u64::MAX - 950);
     assert_eq!(receipts[2]["defeated"], true);
-    assert_eq!(exact(&report["hit_receipts"][1]["non_crit_damage"]), 1071.0);
+    assert_eq!(report["hit_receipts"][1]["non_crit_damage"], "6069/5");
     assert_eq!(
         report["trace"]
             .as_array()
@@ -417,7 +386,7 @@ fn same_time_action_admission_precedes_damage_but_its_hit_is_cancelled_after_dea
 }
 
 #[test]
-fn generic_incoming_damage_requires_a_hypothesis_and_respects_horizon_and_event_limits() {
+fn generic_incoming_damage_respects_horizon_and_event_limits() {
     let mut request = adler_request();
     request.actors[0].weapon_id = "weapon:none".into();
     request.actors[0].gear_procs.clear();
@@ -426,26 +395,12 @@ fn generic_incoming_damage_requires_a_hypothesis_and_respects_horizon_and_event_
         actor_index: 0,
         delivered_damage: 4,
     }];
-    let mut no_assumption = request.clone();
-    no_assumption
-        .model_assumptions
-        .remove(crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.as_str());
-    assert!(
-        run_game_scenario(&no_assumption, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("require accepted model assumption")
-    );
-
     let exact_horizon = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(exact_horizon["execution_completed"], true);
     assert_eq!(
         exact_horizon["incoming_damage_receipts"][0]["actual_hp_loss"],
         4
     );
-    assert!(has_assumption_id(
-        &exact_horizon["resolved_model_assumption_ids"],
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.as_str()
-    ));
 
     let mut horizon_pending = request.clone();
     horizon_pending.relative_duration_us = 10;
@@ -460,7 +415,7 @@ fn generic_incoming_damage_requires_a_hypothesis_and_respects_horizon_and_event_
     assert!(horizon_report["halt_diagnostic"].is_null());
 
     let mut partial = request;
-    partial.relative_duration_us = 10;
+    partial.relative_duration_us = 500_000;
     partial.incoming_damage_events[0].timestamp_us = 1;
     partial.actions = vec![adler_melee(0)];
     if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut partial.actions[0] {

@@ -4,15 +4,7 @@ use crate::simulation::{GameHoldInput, PlayerInput};
 use serde_json::{Value, json};
 
 fn request(form: bool) -> GameScenarioRequest {
-    let mut req = super::chaos_verdict::request(3, form);
-    for model in [
-        crate::HypothesisId::ChaosJumpCancelV1,
-        crate::HypothesisId::ChaosNormalComboVerdictV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
-    req
+    super::chaos_verdict::request(3, form)
 }
 fn normal(time: u64) -> GameActionCommand {
     make_action(
@@ -173,9 +165,6 @@ fn chaos_transformed_full_verdict_jump_clears_immunity_without_refunding_spent_c
     let mut req = request(true);
     held(&mut req, 9_703_042, 1_000_000);
     req.actions.push(jump(12_605_401)); // .632402 progress + two .185253 pauses.
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
         timestamp_us: 7_802_909,
         actor_index: 0,

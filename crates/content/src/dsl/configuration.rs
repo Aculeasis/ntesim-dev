@@ -18,10 +18,10 @@ use super::{
     *,
 };
 use crate::{
-    HypothesisId, build::EquipmentProjection, execution::ExecutionLimits,
-    simulation::GameActorCombatTransitionEvent, simulation::GameActorDamageEvent,
-    simulation::GameActorInterruptEvent, simulation::GameDummyCombatEvent,
-    simulation::GameIncomingDamageBasis, simulation::GameTargetConfig,
+    execution::ExecutionLimits, simulation::GameActorCombatTransitionEvent,
+    simulation::GameActorDamageEvent, simulation::GameActorInterruptEvent,
+    simulation::GameDummyCombatEvent, simulation::GameIncomingDamageBasis,
+    simulation::GameTargetConfig,
 };
 
 #[derive(Clone, Debug)]
@@ -30,7 +30,6 @@ pub struct CompiledConfiguration {
     pub actors: Vec<CompiledActor>,
     pub targets: Vec<GameTargetConfig>,
     pub active_actor_index: usize,
-    pub model_assumptions: BTreeMap<String, String>,
     pub constants: Bindings,
     pub rotation: Vec<Statement>,
     pub incoming_damage: Vec<(GameActorDamageEvent, SourceLocation)>,
@@ -287,20 +286,10 @@ fn compile(
     let active_actor_index = active_actor_index
         .ok_or_else(|| fail("Declare active <character> before rotation.".into()))?;
 
-    let (actors, mut model_assumptions) = finish_actors(drafts, tables)?;
+    let actors = finish_actors(drafts, tables)?;
 
     let (incoming_damage, incoming_dummy_sources, incoming_damage_basis) =
         assemble_initial_damage(&hurt_declarations, &authored_incoming, &options, max_events)?;
-
-    lower_declarations_assumptions(
-        &actors,
-        &interrupt_events,
-        &combat_transition_events,
-        &dummy_combat,
-        &incoming_damage_basis,
-        !incoming_damage.is_empty(),
-        &mut model_assumptions,
-    );
 
     dummy_combat.sort_by_key(|e| e.timestamp_us());
     interrupt_events.sort_by_key(|e| e.timestamp_us);
@@ -311,7 +300,6 @@ fn compile(
         actors,
         targets,
         active_actor_index,
-        model_assumptions,
         constants,
         rotation,
         incoming_damage,
@@ -328,33 +316,11 @@ fn compile(
 fn finish_actors(
     drafts: Vec<ActorDraft>,
     tables: &BTreeMap<String, Value>,
-) -> Result<(Vec<CompiledActor>, BTreeMap<String, String>), Diagnostic> {
-    let mut model_assumptions = BTreeMap::new();
-    let mut actors = Vec::new();
-    for draft in drafts {
-        let loc = draft.loc.clone();
-        let compiled = draft.finish(tables)?;
-        merge_assumptions(
-            &mut model_assumptions,
-            &compiled.projection.model_assumptions,
-        )
-        .map_err(|message| failure(message, &loc))?;
-        merge_assumptions(
-            &mut model_assumptions,
-            &crate::registry::initial_resource_assumptions(&compiled.actor.initial_resources),
-        )
-        .map_err(|message| failure(message, &loc))?;
-        if let EquipmentProjection::Supported {
-            model_assumptions: equipment,
-            ..
-        } = &compiled.projection.equipment_projection
-        {
-            merge_assumptions(&mut model_assumptions, equipment)
-                .map_err(|message| failure(message, &loc))?;
-        }
-        actors.push(compiled);
-    }
-    Ok((actors, model_assumptions))
+) -> Result<Vec<CompiledActor>, Diagnostic> {
+    drafts
+        .into_iter()
+        .map(|draft| draft.finish(tables))
+        .collect()
 }
 
 fn assemble_initial_damage(
@@ -402,104 +368,6 @@ fn assemble_initial_damage(
         incoming_dummy_sources,
         incoming_damage_basis,
     ))
-}
-
-fn lower_declarations_assumptions(
-    actors: &[CompiledActor],
-    interrupt_events: &[GameActorInterruptEvent],
-    combat_transition_events: &[GameActorCombatTransitionEvent],
-    dummy_combat: &[GameDummyCombatEvent],
-    incoming_damage_basis: &BTreeMap<usize, GameIncomingDamageBasis>,
-    has_incoming_damage: bool,
-    model_assumptions: &mut BTreeMap<String, String>,
-) {
-    for event in interrupt_events {
-        lower_interruption_assumptions(
-            &actors[event.actor_index].actor.character_id,
-            model_assumptions,
-        );
-    }
-    for event in combat_transition_events {
-        lower_combat_transition_assumptions(
-            &actors[event.actor_index].actor.character_id,
-            model_assumptions,
-        );
-    }
-    if !dummy_combat.is_empty() {
-        for actor in actors {
-            if actor.actor.character_id == "character:1025" {
-                let id = HypothesisId::HathorGazeV1;
-                model_assumptions.insert(id.into(), id.description().into());
-                let tap = HypothesisId::HathorTapPowerV1;
-                model_assumptions.insert(tap.into(), tap.description().into());
-            }
-        }
-    }
-    if has_incoming_damage {
-        let id = HypothesisId::CombatIncomingDamageFixtureV1;
-        model_assumptions.insert(id.into(), id.description().into());
-    }
-    if incoming_damage_basis
-        .values()
-        .any(|b| *b == GameIncomingDamageBasis::BeforeDefense)
-    {
-        let id = HypothesisId::CombatIncomingDefenseV1;
-        model_assumptions.insert(id.into(), id.description().into());
-    }
-}
-
-fn lower_interruption_assumptions(
-    character_id: &str,
-    model_assumptions: &mut BTreeMap<String, String>,
-) {
-    let ids: &[HypothesisId] = match character_id {
-        "character:1019" => &[HypothesisId::MintOrdinaryClockV1],
-        "character:1010" => &[HypothesisId::NanallyActionClockV1],
-        "character:1020" => &[HypothesisId::HanielOrdinaryClockV1],
-        "character:1021" => &[HypothesisId::EdgarFullKitV1],
-        "character:1023" => &[
-            HypothesisId::BaicangForcedInterruptV1,
-            HypothesisId::BaicangPowerWordsV1,
-        ],
-        "character:1025" => &[HypothesisId::HathorOrdinaryClockV1],
-        "character:1039" => &[HypothesisId::FadiaOrdinaryClockV1],
-        "character:1054" => &[
-            HypothesisId::DaffodilActionCancelsV1,
-            HypothesisId::DaffodilOrdinaryClockV1,
-        ],
-        "character:1071" => &[
-            HypothesisId::ChaosOrdinaryClockV1,
-            HypothesisId::ChaosForcedInterruptV1,
-        ],
-        "character:1075" => &[HypothesisId::IroiActionClockV1],
-        _ => &[],
-    };
-    for id in ids {
-        model_assumptions.insert((*id).into(), id.description().into());
-    }
-}
-
-fn lower_combat_transition_assumptions(
-    character_id: &str,
-    model_assumptions: &mut BTreeMap<String, String>,
-) {
-    let ids: &[HypothesisId] = match character_id {
-        "character:1010" => &[HypothesisId::NanallyCombatLifecycleV1],
-        "character:1020" => &[HypothesisId::HanielNovaExtractionV1],
-        "character:1021" => &[HypothesisId::EdgarFullKitV1],
-        "character:1025" => &[
-            HypothesisId::HathorCombatLifecycleV1,
-            HypothesisId::HathorGazeV1,
-            HypothesisId::HathorBurstEmergencyV1,
-        ],
-        "character:1039" => &[HypothesisId::FadiaFullKitV1],
-        "character:1042" => &[HypothesisId::BlackbirdCombatTransitionsV1],
-        "character:1073" => &[HypothesisId::ChizBattleEntryV1],
-        _ => &[],
-    };
-    for id in ids {
-        model_assumptions.insert((*id).into(), id.description().into());
-    }
 }
 
 fn apply_declaration(
@@ -564,22 +432,4 @@ fn apply_declaration(
         DeclarationKind::Stats { pairs, .. } => drafts[index].stats(pairs, constants, evaluator),
         _ => drafts[index].equip(declaration, catalog, constants, evaluator),
     }
-}
-
-pub(crate) fn merge_assumptions(
-    destination: &mut BTreeMap<String, String>,
-    source: &BTreeMap<String, String>,
-) -> Result<(), String> {
-    for (id, description) in source {
-        match destination.get(id) {
-            Some(old) if old != description => {
-                return Err(format!("Conflicting compiled model assumption: {id}"));
-            }
-            Some(_) => {}
-            None => {
-                destination.insert(id.clone(), description.clone());
-            }
-        }
-    }
-    Ok(())
 }

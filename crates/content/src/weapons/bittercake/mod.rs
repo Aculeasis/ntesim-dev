@@ -1,12 +1,9 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsBittercakeDamageEventV1;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -67,11 +64,6 @@ pub(crate) fn on_damage_received(
         .equipment
         .bittercake
         .next_trigger_us = Some(ready_at);
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     ctx.trace.push(GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "HitDelivery".into(),

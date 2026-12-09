@@ -69,7 +69,6 @@ pub(crate) fn project(
                 "key": description["Description"]["Key"],
                 "localized": description["Description"]["LocalizedString"],
             },
-            "scope": crate::weapons::spider::HYPOTHESIS_ID.description(),
         }),
     )
 }

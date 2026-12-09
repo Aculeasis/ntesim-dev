@@ -1,107 +1,56 @@
+use super::super::{edgar_full::run, hathor_burst, hathor_clock};
 use super::*;
 
 #[test]
 fn hathor_emergency_delivery_a3_a5_a6_and_resonance_6() {
-    let limits = ExecutionLimits::default();
-    let mut req = research_request();
-    req.stochastic_crit = None;
-
-    req.actors[0].character_id = "character:1025".into();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.crit_rate = Ratio {
-        numerator: 1,
-        denominator: 20,
-    };
-    req.actors[0].static_stats.crit_damage_bonus = Ratio {
-        numerator: 1,
-        denominator: 2,
-    };
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].gear_procs.clear();
-
-    req.action_metadata.clear();
-    req.actions = vec![
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 0,
-            actor_index: 0,
-            ability_id: "GA_Hathor_Melee".into(),
-            damage_effect_id: "GE_Player_Hathor_Melee1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 500_000,
-            cooldown_us: 0,
-            hit_delay_us: 100_000,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 1_000_000,
-            actor_index: 0,
-            ability_id: "GA_Hathor_Skill".into(),
-            damage_effect_id: "GE_Player_Hathor_Skill1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 500_000,
-            cooldown_us: 6_000_000,
-            hit_delay_us: 100_000,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 2_000_000,
-            actor_index: 0,
-            ability_id: "GA_Hathor_UltraSkill".into(),
-            damage_effect_id: "GE_Player_Hathor_UltraSkill1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 100,
-            recovery_us: 500_000,
-            cooldown_us: 20_000_000,
-            hit_delay_us: 100_000,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 12_018_597,
-            actor_index: 0,
-            ability_id: "GA_Hathor_Melee".into(),
-            damage_effect_id: "GE_Player_Hathor_Melee1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 500_000,
-            cooldown_us: 0,
-            hit_delay_us: 100_000,
-        },
-    ];
-    req.relative_duration_us = 10_000_000;
-    let report_a6 = run_game_scenario(&req, &limits).unwrap();
-    assert_eq!(report_a6["hits_settled"], 8);
-
-    let damages_a6: Vec<u64> = report_a6["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|h| h["rounded_damage"].as_u64().unwrap())
-        .collect();
-    assert_eq!(damages_a6, vec![460, 468, 468, 468, 567, 545, 2876, 468]);
-    let hit1 = &report_a6["hit_receipts"][1];
-    assert_eq!(hit1["crit_rate"], "1/20");
-    assert_eq!(hit1["crit_damage"], "702/1");
-    let mut req_a0 = req.clone();
-    req_a0.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
-    let report_a0 = run_game_scenario(&req_a0, &limits).unwrap();
-    assert_eq!(report_a0["hits_settled"], 8);
-    let damages_a0: Vec<u64> = report_a0["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|h| h["rounded_damage"].as_u64().unwrap())
-        .collect();
-    assert_eq!(damages_a0, vec![400, 400, 400, 400, 460, 443, 2335, 400]);
+    for awakening in [0, 6] {
+        let mut req = hathor_burst::request(1);
+        req.actors[0].talent_levels = Some([1; 3]);
+        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.actors[0].static_stats.crit_damage_bonus = Ratio {
+            numerator: 1,
+            denominator: 2,
+        };
+        req.actions = vec![
+            hathor_clock::normal(0),
+            hathor_burst::skill(2_000_000),
+            hathor_burst::burst(4_000_000),
+            hathor_clock::normal(15_000_000),
+        ];
+        let report = run(&req);
+        let hits = report["hit_receipts"].as_array().unwrap();
+        assert_eq!(hits.len(), 8);
+        let (normal, skill, crossing, landing, continuation, burst_crit, normal_crit) =
+            if awakening == 6 {
+                // Rank 2; 2 Power gives +300 ATK in Burst. A3 + A5 = 17% during Burst; natural Gaze expiry adds the third A5 stack.
+                (
+                    "3013/20",
+                    "3159/5",
+                    "1580319/1900",
+                    "4169061/950",
+                    "7729/50",
+                    "14222871/9500",
+                    "23187/100",
+                )
+            } else {
+                (
+                    "243/2", "500/1", "6253/10", "16497/5", "243/2", "18759/20", "729/4",
+                )
+            };
+        for (hit, expected) in hits.iter().zip([
+            normal,
+            skill,
+            skill,
+            skill,
+            crossing,
+            crossing,
+            landing,
+            continuation,
+        ]) {
+            assert_eq!(hit["non_crit_damage"], expected);
+        }
+        assert_eq!(hits[4]["crit_damage"], burst_crit);
+        assert_eq!(hits[7]["crit_damage"], normal_crit);
+        assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+    }
 }

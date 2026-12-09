@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -106,10 +105,6 @@ fn twinbirds_all_refinements_supply_ci_before_any_cast_and_snapshot_off_field() 
             buff["stat_modifiers"]["cycle_intensity"],
             serde_json::json!(format!("{}/{}", ci, 1))
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::weapons::twinbirds::HYPOTHESIS_ID.as_str()
-        ));
     }
 }
 
@@ -277,14 +272,6 @@ fn twinbirds_applies_psyche_bonus_and_team_and_self_crit_damage_on_ultimate() {
         .map(|hit| hit["rounded_damage"].as_u64().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(hit_values, vec![600, 888, 888, 888, 888, 600]);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::twinbirds::HYPOTHESIS_ID.as_str()
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

@@ -95,7 +95,6 @@ pub(crate) fn damage_bonus(
             | "GE_Player_Shinku_UltraSkill2_Rage_Damage"
     );
     if passive2_unlocked && is_ultra_packet && !ctx.target.is_boss {
-        dmg_bonus.record_hypothesis(None, super::passive::MODEL)?;
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.passive2_non_boss_ultra_damage)?;
     }
 

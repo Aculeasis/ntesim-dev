@@ -83,10 +83,7 @@ pub(crate) fn bonus(
             "evidence": {
                 "source_id": format!("table:{table_name}"),
                 "pointer": format!("/rows/{native_id}/AwakenEffectStructList/{index}")
-            },
-            "model_assumption": format!(
-                "Character {native_id} resonance_3 activates when at least three awakening effects are selected."
-            )
+            }
         }),
     ))
 }

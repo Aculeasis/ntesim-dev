@@ -32,12 +32,6 @@ fn reviewed_weapon_hp_adds_with_existing_percent_and_flat_stats_in_studio() {
                 ExactFraction::from_ratio(report.static_stats.hp_percent).unwrap(),
                 ExactFraction::new((20 + bonuses[tier - 1]) as u128, 100).unwrap()
             );
-            assert!(
-                report
-                    .model_assumptions
-                    .keys()
-                    .any(|id| id == "weapons.yuren_v1" || id == "weapons.nakupeda_v1")
-            );
         }
     }
 }
@@ -81,7 +75,6 @@ fn reviewed_weapon_hp_native_build_settles_hp_and_fractional_def() {
         request.scenario.actors.truncate(1);
         request.gear_projection = Some(GearProjection {
             policy: GearProjectionPolicy::NativeWeaponCurveV1,
-            hypothesis: "Reviewed native static HP".into(),
         });
         let actor = &mut request.scenario.actors[0];
         actor.character_id = character.into();
@@ -100,11 +93,6 @@ fn reviewed_weapon_hp_native_build_settles_hp_and_fractional_def() {
             let result = compile(&tables, &coverage, &request, &ExecutionLimits::default());
             let compiled = result.unwrap();
             let actor = &compiled.scenario.actors[0];
-            assert_eq!(
-                compiled.scenario.model_assumptions
-                    [crate::build::assumptions::STAT_QUANTIZATION_HYPOTHESIS_ID.as_str()],
-                crate::build::assumptions::STAT_QUANTIZATION_HYPOTHESIS_ID.description()
-            );
             assert_eq!(actor.static_stats.hp, expected);
             assert_eq!(actor.static_stats.def, expected_def);
             assert_eq!(actor.initial_hp_max, expected);

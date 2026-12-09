@@ -33,7 +33,6 @@ pub(crate) fn project(
                 "buff_NestBird_down": selected_curve(tables, "buff_NestBird_down", tier, true)?,
                 "buff_NestBird_CD1": selected_curve(tables, "buff_NestBird_CD1", tier, false)?,
             },
-            "scope": crate::weapons::nest_bird::HYPOTHESIS_ID.description(),
         }),
     )
 }

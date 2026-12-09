@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -11,7 +10,6 @@ use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsKnightCandyV1;
 const BUFF_ID: &str = "knight_candy.crit_damage";
 const SOURCE: &str = "weapon:fork_KnightCandy";
 // Buff_Fork_KnightCandy_CD blocks the wearer's next crit proc for 0.3s.
@@ -22,15 +20,7 @@ pub(crate) struct State {
     pub(crate) ready_at_us: u64,
 }
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::KnightCandyCritDamage { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

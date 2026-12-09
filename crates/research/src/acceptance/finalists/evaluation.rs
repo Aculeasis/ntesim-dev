@@ -12,9 +12,6 @@ pub fn evaluate_finalist(
     if request.content_id != "ntesim-current" {
         return Err("unsupported content_id: expected ntesim-current".into());
     }
-    if request.hypothesis.trim().is_empty() {
-        return Err("finalist evaluation requires a non-empty hypothesis".into());
-    }
     if request.seeds.is_empty() || request.seeds.len() > 1000 {
         return Err("finalist evaluation requires between 1 and 1000 seeds".into());
     }
@@ -109,11 +106,6 @@ pub fn evaluate_finalist(
         schema_version: 1,
         seeds: request.seeds.clone(),
         timing_policy: TimingPolicy::ScaleRecoveryAndHitDelayV1,
-        timing_hypothesis: format!(
-            "Finalist batch evaluation over {} seeds and {} timing multipliers",
-            request.seeds.len(),
-            request.timing_multipliers.len()
-        ),
         timing_multipliers: request.timing_multipliers.clone(),
         max_events_per_run: 500,
         max_total_events: 1_000_000,
@@ -227,7 +219,6 @@ pub fn evaluate_finalist(
         superiority_confirmed,
         timing_summaries,
         batch_statistics: batch_stats,
-        hypothesis: request.hypothesis.clone(),
         blockers: vec![
             "Direct in-game damage validation is unavailable; results are calculated model estimates".into(),
             "Complete kit proc and enemy break timelines are unresolved".into(),

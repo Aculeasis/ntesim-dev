@@ -47,10 +47,7 @@ fn action_metadata(tagged: bool) -> ActionMetadata {
         primary_slot: None,
         source_evidence: None,
         identity_evidence: None,
-        provenance: MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.thief_candy_cast".into(),
-            description: "Test-owned cast metadata.".into(),
-        },
+        provenance: MetadataProvenance::Modeled,
     }
 }
 
@@ -370,6 +367,18 @@ fn thief_candy_additive_zone_rejects_multiplicative_misreading() {
 #[test]
 fn thief_candy_critical_dash_reaches_sakiri_skill_and_expires_at_the_source_boundary() {
     let mut req = cast_request();
+    req.combat_stamina = Some(CombatStaminaProfile {
+        capacity: Ratio {
+            numerator: 100,
+            denominator: 1,
+        },
+        initial: Ratio {
+            numerator: 100,
+            denominator: 1,
+        },
+        use_efficiency: Ratio::one(),
+        recovery_rate: Ratio::zero(),
+    });
     let actor = &mut req.actors[0];
     actor.character_id = "character:1003".into();
     actor.talent_levels = Some([8; 3]);
@@ -389,10 +398,10 @@ fn thief_candy_critical_dash_reaches_sakiri_skill_and_expires_at_the_source_boun
     req.relative_duration_us = 12_000_000;
     req.actions = vec![
         critical_dash(0),
-        critical_dash(500_000),
-        critical_dash(1_000_000),
+        critical_dash(900_000),
+        critical_dash(1_800_000),
         GameActionCommand::InvokeAbility {
-            timestamp_us: 1_500_000,
+            timestamp_us: 2_500_000,
             actor_index: 0,
             ability_id: "GA_Sagiri_Skill".into(),
             array_index: 7,
@@ -405,7 +414,7 @@ fn thief_candy_critical_dash_reaches_sakiri_skill_and_expires_at_the_source_boun
             hit_delay_us: 0,
         },
         GameActionCommand::InvokeAbility {
-            timestamp_us: 11_000_000,
+            timestamp_us: 11_800_000,
             actor_index: 0,
             ability_id: "GA_Sagiri_Melee".into(),
             array_index: 7,
@@ -421,30 +430,8 @@ fn thief_candy_critical_dash_reaches_sakiri_skill_and_expires_at_the_source_boun
     req.action_metadata.clear();
 
     let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
-    assert!(report.execution_completed);
+    assert!(report.execution_completed, "{:?}", report.halt_diagnostic);
     assert_eq!(report.player_input_receipts.len(), 3);
-    assert!(report.player_input_receipts.iter().all(|receipt| {
-        receipt.input == PlayerInput::Dash
-            && receipt.critical_success
-            && receipt
-                .execution_model_assumption_ids
-                .iter()
-                .any(|id| id == super::super::inputs::CRITICAL_DODGE_ID.as_str())
-            && receipt
-                .execution_model_assumption_ids
-                .iter()
-                .any(|id| id == crate::weapons::thief_candy::HYPOTHESIS_ID.as_str())
-    }));
-    assert!(
-        report
-            .resolved_model_assumption_ids
-            .contains(super::super::inputs::CRITICAL_DODGE_ID.as_str())
-    );
-    assert!(
-        report
-            .resolved_model_assumption_ids
-            .contains(crate::weapons::thief_candy::HYPOTHESIS_ID.as_str())
-    );
     assert_eq!(report.hit_receipts.len(), 3);
     // T1 gives 3 x 8% in M_bonus: (2.876 + 3.979) x 1000 x 31/25 = 8500.2.
     assert_eq!(
@@ -459,7 +446,7 @@ fn thief_candy_critical_dash_reaches_sakiri_skill_and_expires_at_the_source_boun
         report.hit_receipts[1].non_crit_damage,
         ExactFraction::new(123_349, 25).unwrap()
     );
-    // Last dash is at 1s, so the 10s buff ends at 11s; the boundary is exclusive.
+    // The third Dodge at 1.8s ends the ten-second window at 11.8s, exclusively.
     assert_eq!(
         report.hit_receipts[2].non_crit_damage,
         ExactFraction::new(691, 1).unwrap()

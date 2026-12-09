@@ -1,6 +1,8 @@
 use super::owner_rotations::{assert_hit_oracle, push_packets};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
+
+const CHAIN_US: u64 = 3_633_183;
+const BURST_START_US: u64 = 8 * CHAIN_US + 1_309_354;
 
 fn haniel_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -21,48 +23,30 @@ fn haniel_continuing_request(case: &Case) -> GameScenarioRequest {
     req.targets[0].defense = 1080;
     req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 40_000_000;
-    let hootie = crate::characters::haniel::hootie::HYPOTHESIS;
-    req.model_assumptions
-        .insert(hootie.into(), hootie.description().into());
 
-    let mut actions = Vec::new();
-    for input in 0..40 {
-        actions.push(mint_timed_action(
-            input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
+    let chain = |start| {
+        [0, 887_510, 1_609_777, 2_027_383, 2_683_151]
+            .map(|offset| mint_timed_action(start + offset, case.melee.0, case.melee.1, 0, 0, 0))
+    };
+    let mut actions: Vec<_> = (0..8).flat_map(|cycle| chain(cycle * CHAIN_US)).collect();
     let (skill_ability, skill_effect, _) = case.skill.expect("Haniel Skill");
     actions.push(mint_timed_action(
-        32_000_000,
+        8 * CHAIN_US,
         skill_ability,
         skill_effect,
         0,
-        1_200_000,
-        6_000_000,
+        0,
+        0,
     ));
     actions.push(mint_timed_action(
-        34_000_000,
+        BURST_START_US,
         "GA_Haniel_UltraSkill",
         "GE_Player_Haniel_Ultraskill1_Damage",
-        100,
-        2_000_000,
+        120,
+        0,
         20_000_000,
     ));
-    for input in 0..5 {
-        actions.push(mint_timed_action(
-            36_000_000 + input * 800_000,
-            case.melee.0,
-            case.melee.1,
-            0,
-            800_000,
-            0,
-        ));
-    }
+    actions.extend(chain(BURST_START_US + 4_240_809));
     req.actions = actions;
     req
 }
@@ -114,7 +98,7 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
     push_packets(
         &mut expected_hits,
         "GA_Haniel_Melee",
-        &CONTINUING_NORMAL[..8],
+        &CONTINUING_NORMAL[..5],
     );
     push_packets(
         &mut expected_hits,
@@ -129,12 +113,17 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
     push_packets(
         &mut expected_hits,
         "GA_Haniel_Melee",
-        &CONTINUING_NORMAL[8..],
+        &CONTINUING_NORMAL[5..6],
     );
     push_packets(
         &mut expected_hits,
         "GA_Haniel_UltraSkill",
         &[("GE_Player_Haniel_UltraSkill_Extra_Damage", 17219, 50)],
+    );
+    push_packets(
+        &mut expected_hits,
+        "GA_Haniel_Melee",
+        &CONTINUING_NORMAL[6..],
     );
 
     assert_eq!(expected_hits.len(), 87);
@@ -147,7 +136,7 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
     charge.extend(NORMAL_CHARGE);
     assert_eq!(charge.len(), 83);
 
-    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((74, 120, 100)));
+    let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((74, 120, 120)));
     assert_hit_oracle(&report, &expected_hits, (627332, 25));
 
     let costs = report["trace"]
@@ -156,18 +145,18 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
         .iter()
         .filter(|event| {
             event["energy_change"]["source"] == "ability_cost"
-                && event["energy_change"]["spent"] == 100
+                && event["energy_change"]["spent"] == 120
         })
         .collect::<Vec<_>>();
     assert_eq!(costs.len(), 1);
-    assert_eq!(costs[0]["time_us"], 34_000_000);
+    assert_eq!(costs[0]["time_us"], BURST_START_US);
     assert_eq!(costs[0]["energy_change"]["energy_before"], 120);
-    assert_eq!(costs[0]["energy_change"]["spent"], 100);
+    assert_eq!(costs[0]["energy_change"]["spent"], 120);
 
-    assert_eq!(report["final_actor_states"][0]["energy"], 35);
+    assert_eq!(report["final_actor_states"][0]["energy"], 15);
     assert_eq!(report["final_actor_states"][0]["granted_energy"], 137);
     assert_eq!(report["final_actor_states"][0]["overflow_energy"], 2);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
     assert_eq!(
         report["final_actor_states"][0]["charge_remainder"],
         fraction(359, 500)
@@ -189,21 +178,4 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
             fraction(1577, 2500)
         );
     }
-
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "haniel.ordinary_hit_energy_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "haniel.normal_chain_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "haniel.skill_burst_packets_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "haniel.harmony_ensemble_v1"
-    ));
 }

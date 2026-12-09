@@ -1,7 +1,6 @@
 //! One ordinary cooldown and one earned extra cast per cooldown window.
 use crate::runtime_api::CastContext;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::LacrimosaSleepInV1;
 pub(crate) const COOLDOWN_US: u64 = 16_000_000;
 const REQUIRED_SECTIONS: u8 = 5;
 const SKILL: &str = "GA_Lacrimosa_Skill";
@@ -44,7 +43,6 @@ impl State {
 }
 
 pub(super) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
     // Admission has committed the supplied ordinary timer. An earned extra
     // preserves the previously captured deadline instead of starting that timer.
     let admitted_ready = ctx
@@ -81,7 +79,6 @@ pub(super) fn on_normal(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if !eligible {
         return Ok(());
     }
-    ctx.record_hypothesis(MODEL)?;
     let state = &mut ctx.actor.character.lacrimosa_mut()?.sleep_in;
     state.sections += 1;
     if state.sections == REQUIRED_SECTIONS {

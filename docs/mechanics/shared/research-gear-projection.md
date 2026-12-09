@@ -2,7 +2,7 @@
 
 Responsibility: optional `gear_projection` compilation in `run-game-built`/`batch-game-built`, preserving caller and native source receipts. The [build projector](native-build-projection.md) validates static loadouts; the [refinement reader](weapon-refinement-values.md) resolves native parameters.
 
-Policies `native_mind_royale_curve_v1` and `native_mind_royale_fireflies_solo_v1` require a separate nonempty hypothesis. Their supported owner/scope, values, triggers, units and lifetime models are owned solely by [Mind Royale](../weapons/mind-royale/passive.md) and [Fireflies](../sets/fireflies/passive.md). The restricted research scope is distinct from ordinary native Studio/DSL equipped execution. Resolving source values does not validate a native consumer or release availability; strict rejects these research projections.
+The supported owner, scope, values, triggers, units and lifetimes for `native_mind_royale_curve_v1` and `native_mind_royale_fireflies_solo_v1` are documented in [Mind Royale](../weapons/mind-royale/passive.md) and [Fireflies](../sets/fireflies/passive.md). These policies run in built research scenarios. Strict execution rejects research gear projections.
 
 ## Compilation and receipts
 

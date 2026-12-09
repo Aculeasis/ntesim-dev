@@ -4,9 +4,9 @@ The October player `Haniel_melee_001..004` and `Haniel_Appear_Melee` sections co
 
 The model uses the same section window for the live `.haniel.normal` query and the actual press. The exported `EndLink.LinkValue` closes the four windows at 894491, 620063, 1116806 and 699438 µs, and the entry window at 894491 µs. The model treats that end as exclusive. For Normal2 a delayed press can still select Normal3 at 620062 µs. At 620063 µs admission rejects the press on recovery grounds. The next opportunity is the ordinary 722267 µs boundary. These coordinates assume rate-one playback.
 
-Native character `1020`. Shareable scripts select `haniel.full_kit_v1`,
-which includes the ordinary action clock, charged Cannon, secondary actions
-and both passive effects. [Example rotations](../../../../examples/haniel-continuing-energy.nte)
+Native character `1020`. The simulator models Haniel's ordinary action clock,
+charged Cannon, secondary actions and both passive effects.
+[Example rotations](../../../../examples/haniel-continuing-energy.nte)
 include [Hootie and Ace](../../../../examples/haniel-ace-ensemble.nte).
 
 ## Damage and resources

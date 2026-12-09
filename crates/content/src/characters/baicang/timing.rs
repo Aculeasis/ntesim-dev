@@ -11,23 +11,11 @@ pub(super) const MELEE_TARGET_CAP: usize = 12;
 pub(super) const SKILL_TARGET_CAP: usize = 20;
 
 pub(crate) fn normal(ctx: &mut CastContext<'_>, stage: usize, packet: &str) -> Result<(), String> {
-    let causal = super::clock::accepted(ctx.request);
-    let recovery = if causal {
-        [894_024, 810_577, 1_158_387, 1_498_441, 790_579][stage]
-    } else {
-        NORMAL_RECOVERY[stage]
-    };
+    let recovery = [894_024, 810_577, 1_158_387, 1_498_441, 790_579][stage];
     primary(ctx, NORMAL_IMPACT[stage], recovery)?;
     ctx.scope_primary_capped_aoe_group(packet, MELEE_TARGET_CAP)?;
     if stage == 3 {
-        // The two remaining montage notifies, with .0297s of baked pause per prior hit.
-        for (index, progress) in [416_531, 649_926].into_iter().enumerate() {
-            let offset = progress
-                + if causal {
-                    0
-                } else {
-                    (index as u64 + 1) * 29_700
-                };
+        for offset in [416_531, 649_926] {
             ctx.schedule_native_capped_aoe_packet(
                 packet,
                 ctx.time_us

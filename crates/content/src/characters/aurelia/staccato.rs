@@ -1,14 +1,9 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
 use crate::simulation::events::GameEventData;
 use crate::simulation::timer_queue::EventQueue;
 use ntesim_core::buffs::dispatch::BuffRecipient;
 use std::collections::BTreeMap;
-
-pub(crate) const STACCATO_HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaStaccatoV1;
-pub(crate) const PERFECT_DODGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::AureliaStaccatoPerfectDodgeV1;
 
 pub(crate) const EVADE_BRANCH_PACKET: &str = "GE_Player_Mitsuki_EvadeBranch_Damage";
 pub(crate) const EVADE_BRANCH_POWER_PACKET: &str = "GE_Player_Mitsuki_EvadeBranch_Power_Damage";
@@ -56,12 +51,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         return Ok(false);
     }
 
-    if ctx
-        .request
-        .model_assumptions
-        .contains_key(STACCATO_HYPOTHESIS_ID.as_str())
     {
-        ctx.record_hypothesis(STACCATO_HYPOTHESIS_ID)?;
         ctx.cancel_primary_delivery()?;
 
         let cadenza_until = {
@@ -106,21 +96,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         state.staccato_command = Some(ctx.command_index);
         state.staccato_entered_us = ctx.time_us;
 
-        return Ok(true);
+        Ok(true)
     }
-
-    Ok(false)
 }
 
 pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !ctx
-        .request
-        .model_assumptions
-        .contains_key(PERFECT_DODGE_HYPOTHESIS_ID.as_str())
-    {
-        return Ok(());
-    }
-
     let in_staccato = {
         let state = ctx.actor.character.aurelia_mut()?;
         state.is_in_staccato(ctx.time_us)
@@ -128,8 +108,6 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
     if !in_staccato {
         return Ok(());
     }
-
-    ctx.record_hypothesis(PERFECT_DODGE_HYPOTHESIS_ID)?;
 
     let cadenza_until = ctx.actor.character.aurelia()?.cadenza_until_us;
     let array_index: usize = if let Some(idx) = ctx.native_array_index {
@@ -186,7 +164,6 @@ fn schedule_perfect_bullet(
                 .try_into()
                 .map_err(|_| "array index exceeds u32")?,
             research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
     let atk_rate = coeff.rate;
@@ -196,12 +173,8 @@ fn schedule_perfect_bullet(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         bullet_packet,
-        &ctx.request.model_assumptions,
     )?;
-    let provenance = crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-        id: PERFECT_DODGE_HYPOTHESIS_ID.as_str().into(),
-        description: PERFECT_DODGE_HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = crate::simulation::metadata::MetadataProvenance::Modeled;
     let action = crate::simulation::metadata::ActionMetadata {
         categories: std::collections::BTreeSet::from([
             crate::simulation::metadata::ActionCategory::Melee,

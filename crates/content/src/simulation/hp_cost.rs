@@ -1,20 +1,7 @@
 use super::{GameActorHpCostReceipt, GameEventPayload, GameEventReceipt};
-use crate::runtime_api::{CallbackContext, record_hypothesis_id};
-
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::CombatHpCostFixtureV1;
+use crate::runtime_api::CallbackContext;
 
 pub(super) fn validate(request: &super::GameScenarioRequest) -> Result<(), String> {
-    if !request.hp_cost_events.is_empty()
-        && request
-            .model_assumptions
-            .get(HYPOTHESIS_ID.as_str())
-            .map(String::as_str)
-            != Some(HYPOTHESIS_ID.description())
-    {
-        return Err(format!(
-            "hp_cost_events require accepted model assumption {HYPOTHESIS_ID}"
-        ));
-    }
     let mut previous = 0;
     for (index, event) in request.hp_cost_events.iter().enumerate() {
         if event.timestamp_us < previous || event.timestamp_us > request.absolute_limit_us {
@@ -49,11 +36,6 @@ pub(super) fn settle(
     event_index: usize,
 ) -> Result<GameActorHpCostReceipt, String> {
     let event = &ctx.request.hp_cost_events[event_index];
-    record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let config = &ctx.state.actors[event.actor_index];
     let max_hp = crate::simulation::state::effective_hp_max(
         &ctx.state.buffs,

@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -97,98 +96,56 @@ fn worldrain_uses_packet_source_and_element_in_the_additive_damage_zone() {
 
 #[test]
 fn worldrain_delayed_hit_retains_wearer_eligibility_after_switching() {
-    let mut req = sample_s1_request();
-    req.actors[0].character_id = "character:1046".into();
-    req.actors[0].character_level = 80;
-    req.actors[0].character_max_level = Some(80);
-    req.actors[0].talent_levels = Some([1, 1, 1]);
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
-    req.actors[0].weapon_id = "weapon:fork_Worldrain".into();
-    req.actors[0].gear_procs = vec![GearProcConfig::WorldrainDamage {
-        cycle_intensity_bonus: Ratio {
-            numerator: 36,
-            denominator: 1,
-        },
-        duration_us: 15_000_000,
-        damage_bonus: Ratio {
-            numerator: 3,
-            denominator: 10,
-        },
-    }];
-    req.actors[0].set_id = None;
-    req.actors[0].static_stats.atk = Ratio {
+    let source = "
+        options duration=5 crit=fixed;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=0;
+        zero add weapon=fork_worldrain refine=1;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=1080 resist%=0; active zero;
+        zero skill; hotori swap; hotori attack; wait(2s);";
+    let mut req = super::support::live_source_request(source);
+    let wearer = &mut req.actors[0];
+    wearer.static_stats.atk = Ratio {
         numerator: 1000,
         denominator: 1,
     };
-    req.actors[0].static_stats.damage_bonus = Ratio {
+    wearer.static_stats.damage_bonus = Ratio {
         numerator: 1,
         denominator: 10,
     };
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.crit_rate = Ratio::zero();
-
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    ally.weapon_id = String::new();
-    ally.gear_procs.clear();
-    ally.static_stats.damage_bonus = Ratio {
-        numerator: 1,
-        denominator: 10,
+    wearer.static_stats.elemental_bonus = Ratio::zero();
+    wearer.static_stats.elemental_bonuses.clear();
+    let mut baseline = req.clone();
+    baseline.actors[0].gear_procs.clear();
+    let plain = super::edgar_full::run(&baseline);
+    let report = super::edgar_full::run(&req);
+    let native = report["hit_receipts"].as_array().unwrap();
+    let bare = plain["hit_receipts"].as_array().unwrap();
+    let off_field_skill = |hit: &&serde_json::Value| {
+        hit["actor_index"] == 0
+            && hit["active_actor_index"] == 1
+            && hit["ability_id"] == "GA_Female046_Skill"
     };
-    req.actors.push(ally);
-
-    req.targets[0].resistance = Ratio::zero();
-    req.targets[0].level = 80;
-    req.actions = vec![
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 0,
-            actor_index: 0,
-            ability_id: "GA_Female046_Skill".into(),
-            damage_effect_id: "GE_Player_Female046_Skill1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 0,
-            cooldown_us: 6_000_000,
-            hit_delay_us: 2_000_000,
-        },
-        GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 1_500_000,
-            actor_index: 1,
-            ability_id: "GA_Mint019_Melee".into(),
-            damage_effect_id: "GE_Player_Mint_Melee1_Damage_New".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 0,
-            cooldown_us: 0,
-            hit_delay_us: 0,
-        },
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    let late = native.iter().find(off_field_skill).unwrap();
+    let base = bare.iter().find(off_field_skill).unwrap();
+    assert_eq!(late["time_us"], 1_131_924);
+    assert_eq!(base["time_us"], late["time_us"]);
+    let expected: ExactFraction = serde_json::from_value(base["non_crit_damage"].clone()).unwrap();
+    let actual: ExactFraction = serde_json::from_value(late["non_crit_damage"].clone()).unwrap();
+    // General damage changes from +.10 to +.40 on the wearer's Cosmos Skill.
     assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
+        actual,
+        expected.mul(ExactFraction::new(14, 11).unwrap()).unwrap()
     );
-    // Mint melee lands first at 1.5s: 1000 ATK * 0.104 coeff * 1/2 DEF * 1.1 general = 57.2 -> 57.
-    // Zero's skill hit lands off-field at 2.0s: 1000 ATK * 0.2 coeff * 1/2 DEF * (1 + 0.1 + 0.3) = 140.
-    assert_eq!(report["hit_receipts"][0]["rounded_damage"], 57);
-    // Mint's second packet: 1000 * .231 * .5 * 1.1 = 127.05.
-    assert_eq!(report["hit_receipts"][1]["rounded_damage"], 127);
-    assert_eq!(report["hit_receipts"][2]["rounded_damage"], 140);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::worldrain::HYPOTHESIS_ID.as_str()
-    ));
+    assert_eq!(
+        native
+            .iter()
+            .filter(|hit| hit["actor_index"] == 1)
+            .collect::<Vec<_>>(),
+        bare.iter()
+            .filter(|hit| hit["actor_index"] == 1)
+            .collect::<Vec<_>>()
+    );
 }
 
 #[test]

@@ -4,9 +4,6 @@ use crate::simulation::tests::support::formula_damage_total;
 
 fn scenario(time: u64) -> GameScenarioRequest {
     let mut req = phase2_request();
-    let id = crate::HypothesisId::BaicangForcedInterruptV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.interrupt_events = vec![GameActorInterruptEvent {
         timestamp_us: time,
@@ -109,7 +106,7 @@ fn derived_skill_partial_emissions_keep_one_word_and_the_single_committed_explos
 
 #[test]
 fn heavy_interruption_distinguishes_unemitted_actors_from_spawned_projectiles() {
-    for (time, hits, removed, damage) in [(450_000, 1, 3, 396), (500_000, 4, 0, 792)] {
+    for (time, hits, removed, damage) in [(416_666, 0, 4, 0), (416_668, 4, 0, 792)] {
         let mut req = scenario(time);
         req.actions = vec![make_action(
             0,
@@ -222,34 +219,19 @@ fn repeated_interrupt_is_idempotent_and_ordinary_same_time_readiness_still_prece
 }
 
 #[test]
-fn interruption_profiles_reject_unbound_models_owners_indices_and_work_limits() {
+fn interruption_profiles_reject_unsupported_owners_indices_and_work_limits() {
     let req = scenario(10_000);
-    let mut invalid = req.clone();
-    invalid
-        .model_assumptions
-        .remove(crate::HypothesisId::BaicangForcedInterruptV1.as_str());
-    assert!(run_game_scenario(&invalid, &ExecutionLimits::default()).is_err());
     let mut invalid = req.clone();
     invalid.interrupt_events[0].actor_index = 1;
     assert!(run_game_scenario(&invalid, &ExecutionLimits::default()).is_err());
     let mut invalid = req.clone();
     invalid.interrupt_events[0].timestamp_us = req.absolute_limit_us + 1;
     assert!(run_game_scenario(&invalid, &ExecutionLimits::default()).is_err());
-    for (owner, message) in [
-        (
-            "character:1019",
-            "Mint interruption requires ordinary_clock_v1",
-        ),
-        ("character:1008", "unsupported owner interruption"),
-    ] {
-        let mut invalid = req.clone();
-        invalid.actors[0].character_id = owner.into();
-        invalid.actions.clear();
-        let Err(error) = run_game_scenario(&invalid, &ExecutionLimits::default()) else {
-            panic!("unbound interruption must reject");
-        };
-        assert!(error.contains(message), "{owner}: {error}");
-    }
+    let mut invalid = req.clone();
+    invalid.actors[0].character_id = "character:1008".into();
+    invalid.actions.clear();
+    let error = run_game_scenario(&invalid, &ExecutionLimits::default()).unwrap_err();
+    assert!(error.contains("unsupported owner interruption"), "{error}");
     let limits = ExecutionLimits {
         max_events: 1,
         ..Default::default()

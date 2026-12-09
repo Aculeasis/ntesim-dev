@@ -6,9 +6,6 @@ use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 fn request() -> GameScenarioRequest {
     let mut req = super::fadia_clock::request(1);
     req.actions.clear();
-    let model = crate::characters::fadia::effects::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actors[0].static_stats.base_hp = Some(10000);
     req.actors[0].static_stats.hp_percent = Ratio {
         numerator: 1,

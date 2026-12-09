@@ -3,17 +3,6 @@ use serde_json::{Value, json};
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryClockV1,
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdCoordinatedBirdV1,
-        crate::HypothesisId::BlackbirdOrdinarySecondaryV1,
-        crate::HypothesisId::BlackbirdQualifiedSupportV1,
-        crate::HypothesisId::BlackbirdPrimaryFormV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
     req.actors[0].purchased_skill_level = 8;
@@ -203,17 +192,6 @@ fn blackbird_primary_form_awakenings_and_resonance() {
 fn blackbird_primary_form_off_field_pause_and_resume() {
     let mut req =
         super::reactions::request(&[(0, "character:1042", 100, 0), (1, "character:1004", 0, 0)]);
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryClockV1,
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdCoordinatedBirdV1,
-        crate::HypothesisId::BlackbirdOrdinarySecondaryV1,
-        crate::HypothesisId::BlackbirdQualifiedSupportV1,
-        crate::HypothesisId::BlackbirdPrimaryFormV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     req.actors[0].energy_capacity = 100;
     req.actors[0].purchased_skill_level = 8;
     req.actors[0].talent_levels = Some([1, 8, 1]);
@@ -268,38 +246,20 @@ fn blackbird_primary_form_off_field_pause_and_resume() {
 }
 
 #[test]
-fn blackbird_primary_form_rejects_unsupported_evolved_inputs() {
+fn blackbird_primary_form_rejects_an_ordinary_normal() {
     let mut req = request(1);
-    // Trying normal attack while form is active (after recovery at 6s)
     req.actions = vec![burst(0, 100), normal(6_000_000)];
-    let err = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(err.contains("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT"));
-
-    // Trying player input (dash) while form is active
-    let mut req_dash = request(1);
-    req_dash.actions = vec![
-        burst(0, 100),
-        GameActionCommand::PlayerInput {
-            timestamp_us: 6_000_000,
-            actor_index: 0,
-            input: crate::simulation::PlayerInput::Dash,
-            critical_success: false,
-        },
-    ];
-    let err_dash = run_game_scenario(&req_dash, &ExecutionLimits::default()).unwrap_err();
-    assert!(err_dash.contains("UNSUPPORTED_BLACKBIRD_EVOLVE_INPUT"));
+    let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
+    assert!(
+        error.contains(
+            "ordinary abilities cannot be cast while Blackbird transformation form is active"
+        ),
+        "{error}"
+    );
 }
 
 #[test]
 fn blackbird_primary_form_validation_and_energy_cost() {
-    // Missing required assumption
-    let mut req_missing = request(1);
-    req_missing
-        .model_assumptions
-        .remove("blackbird.ordinary_clock_v1");
-    let err = run_game_scenario(&req_missing, &ExecutionLimits::default()).unwrap_err();
-    assert!(err.contains("Blackbird primary form requires ordinary clock"));
-
     // Energy cost != 100
     let mut req_cost = request(1);
     req_cost.actions = vec![burst(0, 50)];
@@ -314,18 +274,6 @@ fn blackbird_primary_form_validation_and_energy_cost() {
 fn blackbird_primary_form_death_cleans_up_form_but_buffs_persist() {
     let mut req =
         super::reactions::request(&[(0, "character:1042", 100, 0), (1, "character:1004", 0, 0)]);
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryClockV1,
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdCoordinatedBirdV1,
-        crate::HypothesisId::BlackbirdOrdinarySecondaryV1,
-        crate::HypothesisId::BlackbirdQualifiedSupportV1,
-        crate::HypothesisId::BlackbirdPrimaryFormV1,
-        crate::HypothesisId::CombatIncomingDamageFixtureV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     req.actors[0].energy_capacity = 100;
     req.actors[0].purchased_skill_level = 8;
     req.actors[0].talent_levels = Some([1, 8, 1]);

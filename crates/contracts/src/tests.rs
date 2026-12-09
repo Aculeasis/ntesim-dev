@@ -1,5 +1,4 @@
 use super::*;
-use std::collections::BTreeMap;
 
 #[test]
 fn exact_integer_json_survives_typed_value_and_envelope_boundaries() {
@@ -28,92 +27,6 @@ fn exact_integer_json_survives_typed_value_and_envelope_boundaries() {
             original
         );
     }
-}
-
-fn scenario() -> Scenario {
-    Scenario {
-        schema_version: 1,
-        content_id: "fixture".into(),
-        duration_us: 10,
-        seed: 0,
-        dependencies: vec!["timing".into()],
-        assumptions: BTreeMap::new(),
-    }
-}
-
-fn deps(confirmed: bool, implemented: bool) -> BTreeMap<String, Dependency> {
-    BTreeMap::from([(
-        "timing".into(),
-        Dependency {
-            confirmed,
-            implemented,
-            gap: Some("clock unknown".into()),
-        },
-    )])
-}
-
-#[test]
-fn unconfirmed_dependency_without_assumption_fails() {
-    let v = scenario().validate("fixture", &deps(false, true));
-    assert!(!v.valid);
-    assert_eq!(v.diagnostics[0].code, "MISSING_EVIDENCE");
-}
-
-#[test]
-fn only_essential_dependencies_block() {
-    let mut d = deps(true, true);
-    d.insert(
-        "unused".into(),
-        Dependency {
-            confirmed: false,
-            implemented: false,
-            gap: None,
-        },
-    );
-    assert!(scenario().validate("fixture", &d).valid);
-}
-
-#[test]
-fn explicit_unbounded_hypothesis() {
-    let mut s = scenario();
-    s.assumptions.insert(
-        "timing".into(),
-        Assumption {
-            value: 1.0,
-            unit: "s".into(),
-            justification: "explicit synthetic test".into(),
-            interval: None,
-        },
-    );
-    assert_eq!(
-        s.validate("fixture", &deps(false, true)).quality,
-        Quality::UnboundedHypothesis
-    );
-    assert!(!s.validate("fixture", &deps(false, false)).valid);
-}
-
-#[test]
-fn invalid_intervals_and_confirmed_overrides_fail() {
-    let mut s = scenario();
-    s.assumptions.insert(
-        "timing".into(),
-        Assumption {
-            value: 2.0,
-            unit: "s".into(),
-            justification: "test".into(),
-            interval: Some([0.0, 1.0]),
-        },
-    );
-    assert!(!s.validate("fixture", &deps(false, true)).valid);
-    assert!(!s.validate("fixture", &deps(true, true)).valid);
-}
-
-#[test]
-fn schema_typo_is_not_ignored() {
-    assert!(serde_json::from_str::<Scenario>(
-        r#"{"schema_version":1,"content_id":"fixture","duration_us":10,"seed":0,"dependencies":[],"assumptions":{},"duraton_us":20}"#
-    )
-    .is_err());
 }
 
 #[test]

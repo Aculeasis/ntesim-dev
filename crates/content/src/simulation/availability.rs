@@ -12,11 +12,9 @@ pub(super) fn arc(
     state: &GameSimulatorState,
     actor_index: usize,
 ) -> Result<bool, String> {
-    use crate::gear::arc::hypothesis;
-
     let config = &request.actors[actor_index];
     let actor = &state.actors[actor_index];
-    if actor.hp == 0 || hypothesis(&config.weapon_id).is_none() {
+    if actor.hp == 0 || !crate::gear::arc::supports(&config.weapon_id) {
         return Ok(false);
     }
     let now = state.current_time_us;
@@ -56,8 +54,7 @@ pub(super) fn ability(
                 .unwrap_or(0)
         })
         .saturating_sub(state.current_time_us);
-    let ready = utility.is_none_or(|action| action.validate(request).is_ok())
-        && actor.hp > 0
+    let ready = actor.hp > 0
         && cooldown_us == 0
         && (actor.timepiece().is_some() || actor.energy.current() >= energy_cost)
         && crate::registry::validate_ability_admission(

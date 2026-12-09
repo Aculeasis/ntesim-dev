@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::{DamageElement, InputActionRole};
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 fn request(with_weapon: bool) -> GameScenarioRequest {
@@ -81,15 +80,9 @@ fn append_synthetic_action(
     let ability = format!("raging-flames-synthetic-skill-{index}");
     let effect = format!("raging-flames-synthetic-effect-{index}");
     append(request, time_us, &ability, &effect, 0);
-    let hypothesis = "test.raging_flames_synthetic_skill_v1";
-    let description = "Synthetic single-packet actions isolate Raging Flames buff timing.";
-    request
-        .model_assumptions
-        .insert(hypothesis.into(), description.into());
     request.action_metadata.insert(
         index,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: hypothesis.into(),
             ability_id: ability,
             damage_effect_id: effect,
             action_gameplay_tags: Some(vec![
@@ -313,10 +306,6 @@ fn raging_flames_uses_native_nanally_packets_with_delivery_time_categories_and_c
             .unwrap();
         assert_eq!(exact(&actual["non_crit_damage"]), expected, "hit {actual}");
     }
-    assert!(has_assumption_id(
-        &equipped["resolved_model_assumption_ids"],
-        crate::weapons::raging_flames::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

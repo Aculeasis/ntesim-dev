@@ -3,6 +3,11 @@ use crate::simulation::{ExactFraction, GameActorConfig};
 use serde_json::json;
 use std::collections::BTreeMap;
 
+const HANIEL_BURST_COST: u64 = 120;
+const HANIEL_BURST_SWITCH_US: u64 = 4_240_809;
+const HANIEL_BURST_PAUSE_US: u64 = 4_237_614;
+const NAKUPEDA_SHIELD_EXPIRY_US: u64 = 15_000_000 + HANIEL_BURST_PAUSE_US;
+
 fn t1_proc() -> GearProcConfig {
     GearProcConfig::Nakupeda {
         hp_bonus: Ratio {
@@ -73,8 +78,8 @@ fn ultimate_request(seed: u64) -> crate::simulation::GameScenarioRequest {
     req.actors[0].gear_procs = vec![t1_proc()];
     req.actors[0].initial_hp = 500;
     req.actors[0].initial_hp_max = 1000;
-    req.actors[0].initial_energy = 100;
-    req.actors[0].energy_capacity = 100;
+    req.actors[0].initial_energy = HANIEL_BURST_COST;
+    req.actors[0].energy_capacity = HANIEL_BURST_COST;
     req.actors[0].static_stats.hp = 1000;
     req.actors[0].static_stats.base_hp = Some(1000);
     req.actors.truncate(1);
@@ -98,7 +103,7 @@ fn ultimate_request(seed: u64) -> crate::simulation::GameScenarioRequest {
         damage_effect_id: "GE_Player_Haniel_Ultraskill1_Damage".into(),
         atk_rate: Ratio::one(),
         scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 100,
+        energy_cost: HANIEL_BURST_COST,
         recovery_us: 0,
         cooldown_us: 0,
         hit_delay_us: 0,
@@ -181,10 +186,6 @@ fn nakupeda_projection_binds_five_tiers() {
             json!(
                 "Increases HP by <lv>{0}</>.\nGrants one of the following random effects when the wearer casts an Ultimate:\n1. Recovers <lv>{1}</> of Max HP for the team member with the lowest HP percentage.\n2. Grants a Shield equal to <lv>{2}</> of the wearer's Max HP for <lv>{3}</>s.\n3. Recovers <lv>{4}</> HP for all team members.\nTriggers once every <lv>{5}</>s."
             )
-        );
-        assert_eq!(
-            report["scope"],
-            crate::weapons::nakupeda::HYPOTHESIS_ID.description()
         );
         assert!(report["runtime_execution_validated"].as_bool() == Some(true));
         assert_eq!(actor.gear_procs.len(), 1);
@@ -352,7 +353,6 @@ fn nakupeda_ordinary_ultimate_selects_all_three_seeded_outcomes() {
         }
         req.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
             roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-            hypothesis: "Test independent per-target-hit crit rolls; game policy unknown".into(),
             eligible_effects: BTreeMap::from([(
                 "character:1020".into(),
                 std::collections::BTreeSet::from(["GE_Player_Haniel_Ultraskill1_Damage".into()]),
@@ -397,12 +397,6 @@ fn nakupeda_owner_defeat_cancels_settlement_after_audited_selection() {
             actor_index: 0,
             delivered_damage: 500,
         });
-        req.model_assumptions.insert(
-            crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-            crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-                .description()
-                .into(),
-        );
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -457,55 +451,34 @@ fn nakupeda_icd_starts_on_successful_admission_and_is_ready_at_exact_deadline() 
         actor.initial_hp = actor.initial_hp_max;
     }
     req.relative_duration_us = 30_000_001;
-    req.actors[0].initial_energy = 300;
-    req.actors[0].energy_capacity = 300;
-    let first = req.actions[0].clone();
-    let crate::simulation::GameActionCommand::InvokeAbility {
-        actor_index,
-        ability_id,
-        array_index,
-        damage_effect_id,
-        atk_rate,
-        scaling_stat,
-        energy_cost,
-        recovery_us,
-        cooldown_us,
-        hit_delay_us,
-        ..
-    } = first
-    else {
-        unreachable!();
-    };
-    req.actions = [0, 10_000_000, 38_475_228]
-        .into_iter()
-        .map(
-            |timestamp_us| crate::simulation::GameActionCommand::InvokeAbility {
-                timestamp_us,
-                actor_index,
-                ability_id: ability_id.clone(),
-                array_index,
-                damage_effect_id: damage_effect_id.clone(),
-                atk_rate,
-                scaling_stat,
-                energy_cost,
-                recovery_us,
-                cooldown_us,
-                hit_delay_us,
-            },
-        )
-        .collect();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    let selections = report["proc_selection_receipts"].as_array().unwrap();
-    assert_eq!(selections.len(), 2);
-    assert_eq!(selections[0]["time_us"], 0);
-    assert_eq!(selections[1]["time_us"], 38_475_228);
-    assert_eq!(selections[1]["sample"]["draws"][0]["index"], 1);
+    // Reserve two casts so both probes reach the weapon's cooldown check.
+    req.actors[0].initial_energy = 2 * HANIEL_BURST_COST;
+    req.actors[0].energy_capacity = 2 * HANIEL_BURST_COST;
+    req.actions.push(req.actions[0].clone());
+    let ready = 30_000_000 + HANIEL_BURST_PAUSE_US;
+    for (time, expected_draws) in [(ready - 1, 1), (ready, 2)] {
+        req.actions[1].set_timestamp_us(time);
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(
+            report["execution_completed"], true,
+            "{} {}",
+            report["halt_diagnostic"], report["rejected_action"]
+        );
+        assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
+        let selections = report["proc_selection_receipts"].as_array().unwrap();
+        assert_eq!(selections.len(), expected_draws);
+        assert_eq!(selections[0]["time_us"], 0);
+        if expected_draws == 2 {
+            assert_eq!(selections[1]["time_us"], ready);
+            assert_eq!(selections[1]["sample"]["draws"][0]["index"], 1);
+        }
+    }
 }
 
 #[test]
 fn nakupeda_wearers_keep_independent_streams_and_cooldown_deadlines() {
     let mut req = ultimate_request(0);
-    req.relative_duration_us = 600_001;
+    req.relative_duration_us = 6_000_000;
     req.actors[2].weapon_id = "weapon:fork_Nakupeda".into();
     req.actors[2].character_id = "character:1046".into();
     req.actors[2].gear_procs = vec![t1_proc()];
@@ -516,18 +489,20 @@ fn nakupeda_wearers_keep_independent_streams_and_cooldown_deadlines() {
         actor_index,
         ability_id,
         damage_effect_id,
+        energy_cost,
         ..
     } = &mut other_cast
     {
-        *timestamp_us = 600_001;
+        *timestamp_us = HANIEL_BURST_SWITCH_US + 600_000;
         *actor_index = 2;
+        *energy_cost = 100;
         *ability_id = "GA_Female046_UltraSkill".into();
         *damage_effect_id = crate::characters::zero::primary_packet(ability_id)
             .unwrap()
             .into();
     }
     req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 1,
+        timestamp_us: HANIEL_BURST_SWITCH_US,
         target_actor_index: 2,
         cooldown_us: 0,
     });
@@ -543,7 +518,10 @@ fn nakupeda_wearers_keep_independent_streams_and_cooldown_deadlines() {
     assert_eq!(selections[0]["actor_index"], 0);
     assert_eq!(selections[1]["actor_index"], 2);
     assert_eq!(selections[0]["cooldown_until_us"], 30_000_000);
-    assert_eq!(selections[1]["cooldown_until_us"], 30_600_001);
+    assert_eq!(
+        selections[1]["cooldown_until_us"],
+        HANIEL_BURST_SWITCH_US + 30_600_000
+    );
     assert_ne!(selections[0]["stream"], selections[1]["stream"]);
     assert_eq!(
         report,
@@ -554,11 +532,7 @@ fn nakupeda_wearers_keep_independent_streams_and_cooldown_deadlines() {
 #[test]
 fn nakupeda_failed_admission_draws_nothing_and_shields_absorb_expire_and_clear_on_death() {
     let mut rejected = ultimate_request(0);
-    if let crate::simulation::GameActionCommand::InvokeAbility { energy_cost, .. } =
-        &mut rejected.actions[0]
-    {
-        *energy_cost = 101;
-    }
+    rejected.actors[0].initial_energy = HANIEL_BURST_COST - 1;
     let failed = run_game_scenario(&rejected, &ExecutionLimits::default()).unwrap();
     assert_eq!(failed["execution_completed"], false);
     assert!(
@@ -582,13 +556,15 @@ fn nakupeda_failed_admission_draws_nothing_and_shields_absorb_expire_and_clear_o
             delivered_damage: 100,
         },
     ];
-    shielded.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&shielded, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["incoming_damage_receipts"][0]["time_us"],
+        NAKUPEDA_SHIELD_EXPIRY_US - 1
+    );
+    assert_eq!(
+        report["incoming_damage_receipts"][1]["time_us"],
+        NAKUPEDA_SHIELD_EXPIRY_US
+    );
     assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
     assert_eq!(
         report["incoming_damage_receipts"][0]["absorbed_by_shields"][0]["amount"],
@@ -609,12 +585,6 @@ fn nakupeda_failed_admission_draws_nothing_and_shields_absorb_expire_and_clear_o
         actor_index: 0,
         delivered_damage: 1000,
     }];
-    fatal.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&fatal, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
     assert!(
@@ -659,12 +629,6 @@ fn nakupeda_uses_live_max_hp_for_shields_healing_and_later_damage() {
                 delivered_damage: delivered,
             },
         ];
-        req.model_assumptions.insert(
-            crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-            crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-                .description()
-                .into(),
-        );
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -754,23 +718,17 @@ fn nakupeda_healing_separates_zones_caps_overheal_and_never_revives() {
 #[test]
 fn nakupeda_shield_survives_switching_and_conserves_overkill() {
     let mut req = ultimate_request(0);
-    req.relative_duration_us = 2;
+    req.relative_duration_us = HANIEL_BURST_SWITCH_US + 1;
     req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 1,
+        timestamp_us: HANIEL_BURST_SWITCH_US,
         target_actor_index: 1,
         cooldown_us: 0,
     });
     req.incoming_damage_events.push(GameActorDamageEvent {
-        timestamp_us: 2,
+        timestamp_us: HANIEL_BURST_SWITCH_US + 1,
         actor_index: 0,
         delivered_damage: 800,
     });
-    req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -800,12 +758,6 @@ fn nakupeda_shield_sums_static_and_live_granter_bonus_before_final_rounding() {
         actor_index: 0,
         delivered_damage: 100,
     });
-    req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["final_actor_states"][0]["active_shields"][0]["max_hp"],

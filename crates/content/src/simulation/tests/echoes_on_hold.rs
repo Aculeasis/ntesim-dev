@@ -46,9 +46,6 @@ fn echoes_fixture() -> GameScenarioRequest {
     req.targets[0].defense = 1080;
     req.actions.clear();
     req.action_metadata.clear();
-    let id = crate::characters::haniel::hootie::HYPOTHESIS;
-    req.model_assumptions
-        .insert(id.as_str().to_string(), id.description().to_string());
     req
 }
 
@@ -95,7 +92,6 @@ fn append_action(
     req.action_metadata.insert(
         index,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: "test.synthetic_action".into(),
             ability_id: "caller-test".into(),
             damage_effect_id: damage_effect_id.into(),
             action_gameplay_tags: Some(vec!["Ability.Melee".into()]),

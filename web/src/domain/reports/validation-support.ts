@@ -129,17 +129,7 @@ export function equalExact(
 ) {
   return left.numerator === right.numerator && left.denominator === right.denominator;
 }
-export function validateAssumptionIds(ids: string[] | undefined, name: string): Set<string> {
-  const seen = new Set<string>();
-  if (ids === undefined) return seen;
-  if (!Array.isArray(ids)) throw new Error(`Invalid report ${name} entry list.`);
-  for (const id of ids) {
-    if (typeof id !== 'string' || !/^[a-zA-Z0-9_:\-./]{1,128}$/.test(id) || seen.has(id))
-      throw new Error(`Invalid report ${name} entry.`);
-    seen.add(id);
-  }
-  return seen;
-}
+
 export function validateEnergyGroupId(energyGroupId: string | undefined) {
   if (
     energyGroupId !== undefined &&
@@ -149,6 +139,7 @@ export function validateEnergyGroupId(energyGroupId: string | undefined) {
   )
     throw new Error('Invalid packet energy-group identity.');
 }
+
 export function primarySlotForInputRole(role: NonNullable<ActionMetadataReceipt['input_role']>) {
   switch (role) {
     case 'normal':
@@ -161,9 +152,11 @@ export function primarySlotForInputRole(role: NonNullable<ActionMetadataReceipt[
       return null;
   }
 }
+
 export function isActionConfigTable(table: string | undefined) {
   return table === 'typed_character_actions' || table === 'DT_CharacterAbilityConfig';
 }
+
 export function validateEvidence(evidence: NativeEvidence, packageId: string) {
   if (
     !evidence ||
@@ -179,6 +172,7 @@ export function validateEvidence(evidence: NativeEvidence, packageId: string) {
   )
     throw new Error('Invalid native action or packet source evidence.');
 }
+
 export function resolveEvidence(
   evidenceId: number | null | undefined,
   evidenceCatalog: NativeEvidence[],
@@ -194,12 +188,12 @@ export function resolveEvidence(
     throw new Error(`Invalid native action or packet ${label} evidence reference.`);
   return evidenceCatalog[evidenceId];
 }
+
 export function validateProvenance(
   provenance: MetadataProvenance,
   evidenceId: number | null | undefined,
   evidenceCatalog: NativeEvidence[],
   packageId: string,
-  resolved: ReadonlySet<string>,
 ) {
   const evidence = resolveEvidence(evidenceId, evidenceCatalog, 'source');
   if (provenance.kind === 'native') {
@@ -223,8 +217,7 @@ export function validateProvenance(
       throw new Error('Native provenance differs from its source evidence.');
     return;
   }
-  if (provenance.kind !== 'accepted_model_hypothesis' || !resolved.has(provenance.hypothesis_id))
-    throw new Error('Resolved model provenance is absent from resolved model assumptions.');
+  if (provenance.kind !== 'modeled') throw new Error('Invalid action or packet provenance.');
   if (evidence) validateEvidence(evidence, packageId);
 }
 

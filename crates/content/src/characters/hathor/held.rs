@@ -1,26 +1,12 @@
 //! Finite held actor, release sections and actual first-birth A1 reward.
 use super::clock::Boundary;
 use crate::runtime_api::{CallbackContext, CastContext};
-use crate::simulation::GameScenarioRequest;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorHeldSkillV1;
 pub(super) const BIRTH: u64 = 686_667;
 const FIRST_TICK: u64 = BIRTH + 250_000;
 pub(super) struct Plan {
     pub(super) hits: Vec<(&'static str, u64)>,
     pub(super) recovery: u64,
     pub(super) notifies: Vec<(u64, Boundary)>,
-}
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(req) && (!super::gaze::accepted(req) || !super::power::accepted(req)) {
-        return Err("Hathor held_skill_v1 requires gaze_v1 and tap_power_v1".into());
-    }
-    Ok(())
 }
 
 pub(crate) fn validate_hold(
@@ -33,15 +19,13 @@ pub(crate) fn validate_hold(
         ability_id,
         ..
     } = *ctx;
-    let branch = ability_id == "GA_Hathor_Melee"
-        && super::branch::accepted(req)
-        && req.branch_inputs.contains_key(&index);
-    if (!accepted(req) && !branch)
-        || (ability_id != "GA_Hathor_Skill" && !branch)
-        || hold.moving
-        || hold.reserved_stocks.is_some()
+    let branch = ability_id == "GA_Hathor_Melee" && req.branch_inputs.contains_key(&index);
+    if (ability_id != "GA_Hathor_Skill" && !branch) || hold.moving || hold.reserved_stocks.is_some()
     {
-        return Err("Hathor held Skill requires held_skill_v1 and canonical stationary unreserved Skill; held Normal requires branch_v1 and branch_inputs".into());
+        return Err(
+            "Hathor requires a stationary unreserved hold on Skill or on Normal with branch_inputs"
+                .into(),
+        );
     }
     Ok(())
 }
@@ -50,7 +34,6 @@ pub(super) fn plan(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> {
     let Some(hold) = ctx.request.hold_inputs.get(&ctx.command_index) else {
         return Ok(None);
     };
-    ctx.record_hypothesis(MODEL)?;
     if hold.duration_us < 220_000 {
         return Ok(None);
     }

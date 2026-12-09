@@ -4,27 +4,9 @@ use crate::characters::blackbird::secondary::{EVOLVE_PLUNGE, EVOLVE_RIPOSTE};
 use crate::characters::blackbird::support::{EVOLVED_EXTRA_PACKET, EVOLVED_PACKET};
 use serde_json::{Value, json};
 
-fn models(req: &mut GameScenarioRequest) {
-    for id in [
-        crate::HypothesisId::BlackbirdOrdinaryClockV1,
-        crate::HypothesisId::BlackbirdOrdinaryMaliceV1,
-        crate::HypothesisId::BlackbirdCoordinatedBirdV1,
-        crate::HypothesisId::BlackbirdOrdinarySecondaryV1,
-        crate::HypothesisId::BlackbirdEvolvedSecondaryV1,
-        crate::HypothesisId::BlackbirdQualifiedSupportV1,
-        crate::HypothesisId::BlackbirdEvolvedSupportV1,
-        crate::HypothesisId::BlackbirdPrimaryFormV1,
-        crate::HypothesisId::BlackbirdEvolveActionsV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
-}
-
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
     req.actions.clear();
-    models(&mut req);
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req.relative_duration_us = 20_000_000;
     req
@@ -152,24 +134,13 @@ fn blackbird_evolved_plunge_uses_form_family_height_and_owner_clock() {
 }
 
 #[test]
-fn blackbird_evolved_plunge_requires_form_and_the_evolved_binding() {
+fn blackbird_evolved_plunge_requires_active_form() {
     let mut req = request();
     plunge(&mut req, 0);
     let err = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
     assert!(
         err.contains("require active transformation form"),
         "evolved plunge outside form: {err}"
-    );
-
-    req = request();
-    req.actions = vec![burst(0)];
-    plunge(&mut req, 6_000_000);
-    req.model_assumptions
-        .remove(crate::HypothesisId::BlackbirdEvolvedSecondaryV1.as_str());
-    let err = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        err.contains("evolved_secondary_v1"),
-        "unaccepted evolved secondary: {err}"
     );
 }
 
@@ -222,7 +193,7 @@ fn blackbird_evolved_riposte_is_paid_once_and_spends_exact_malice() {
 }
 
 #[test]
-fn blackbird_evolved_riposte_needs_a_critical_dodge_and_its_model() {
+fn blackbird_evolved_riposte_needs_a_critical_dodge() {
     let mut req = request();
     stamina(&mut req, 100);
     req.actions = vec![burst(0), dash(6_000_000, false), evolve_melee(7_004_760)];
@@ -238,17 +209,6 @@ fn blackbird_evolved_riposte_needs_a_critical_dodge_and_its_model() {
         hits(&report, "GE_Player_BlackBird_Evolve_Melee1_Damage").len(),
         2
     );
-
-    let mut req = request();
-    stamina(&mut req, 100);
-    req.actions = vec![burst(0), dash(6_000_000, true), evolve_melee(7_004_760)];
-    req.model_assumptions
-        .remove(crate::HypothesisId::BlackbirdEvolvedSecondaryV1.as_str());
-    let err = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        err.contains("evolved_secondary_v1"),
-        "unaccepted evolved riposte: {err}"
-    );
 }
 
 fn qte_request() -> GameScenarioRequest {
@@ -256,7 +216,6 @@ fn qte_request() -> GameScenarioRequest {
         super::reactions::request(&[(0, "character:1004", 100, 0), (1, "character:1042", 0, 0)]);
     req.active_actor_index = 1;
     req.relative_duration_us = 30_000_000;
-    models(&mut req);
     for actor in &mut req.actors {
         actor.character_level = 80;
         actor.character_max_level = Some(80);
@@ -360,18 +319,6 @@ fn blackbird_evolved_qte_requires_form_and_binds_its_native_row_without_b4_marke
     assert_eq!(report["rejected_action"]["reason"]["until_us"], 8_395_640);
     locked.actions[3] = super::reactions::switch(8_395_640, 0);
     assert_eq!(run(&locked)["execution_completed"], true);
-}
-
-#[test]
-fn blackbird_evolved_qte_diagnoses_an_unaccepted_transformed_binding() {
-    let mut req = qte_request();
-    req.model_assumptions
-        .remove(crate::HypothesisId::BlackbirdEvolvedSupportV1.as_str());
-    let err = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        err.contains("UNSUPPORTED_BLACKBIRD_EVOLVED_SUPPORT"),
-        "unaccepted evolved QTE: {err}"
-    );
 }
 
 #[test]

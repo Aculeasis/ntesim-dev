@@ -12,7 +12,6 @@ pub(crate) struct Dream {
     pending: bool,
 }
 pub(super) fn begin(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(super::super::skill::BURST_HYPOTHESIS_ID)?;
     let coordinate = super::super::skill::heal_coordinate(ctx, "Burst")?;
     super::super::dream::start_dream(ctx, coordinate)?;
     ctx.actor.character.iroi_mut()?.native_dream = Some(Box::new(Dream {

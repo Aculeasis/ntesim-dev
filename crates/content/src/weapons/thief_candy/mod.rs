@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -7,8 +6,6 @@ use crate::simulation::state::{TimedBuffDeclaration, apply_timed_buff};
 use crate::simulation::{ExactFraction, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsThiefCandyV1;
 
 pub(crate) const CRITICAL_DODGE_TAG: &str = "ntesim.trigger.critical_dodge";
 pub(crate) const BUFF_ID: &str = "thief_candy.critical_dodge_damage_up";
@@ -39,7 +36,6 @@ fn apply_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         let bonus = ExactFraction::from_ratio(*damage_bonus)?;
         let declaration = TimedBuffDeclaration {
             id: BUFF_ID.into(),

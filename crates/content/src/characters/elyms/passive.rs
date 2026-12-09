@@ -8,7 +8,6 @@ use crate::simulation::{ExactFraction, GameCausalTrigger, GameEventPayload, Game
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ElymsRelayNodeV1;
 pub(crate) const CHARGE_ENHANCEMENT_BUFF_ID: &str = "elyms.passive1.charge_enhancement";
 const COSMOS_DMG_KEY: &str = "damage_bonus:ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS";
 
@@ -25,11 +24,6 @@ pub(crate) fn on_active_actor_energy_gain(
         })
         .collect();
     for owner in owners {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         let mut decl = TimedBuffDeclaration::reset(
             CHARGE_ENHANCEMENT_BUFF_ID,
             "character:1090",
@@ -99,11 +93,6 @@ pub(crate) fn on_remora_created(
         if !should_schedule {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         let generation = ctx.state.actors[owner]
             .character
             .elyms()?

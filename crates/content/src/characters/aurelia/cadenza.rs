@@ -1,12 +1,9 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{ExactFraction, state::TimedBuffDeclaration};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 use std::collections::BTreeMap;
 
-pub(crate) const A2_HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaA2CadenzaV1;
-pub(crate) const R6_HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaR6PsycheV1;
 const R6_BUFF: &str = "aurelia.res6_psyche_damage";
 
 fn psyche_modifier() -> BTreeMap<String, ExactFraction> {
@@ -26,14 +23,6 @@ pub(crate) fn handle_a2_trigger(ctx: &mut CastContext<'_>) -> Result<(), String>
     if !ctx.config.awakening.has_effect(2) {
         return Ok(());
     }
-    if !ctx
-        .request
-        .model_assumptions
-        .contains_key(A2_HYPOTHESIS_ID.as_str())
-    {
-        return Ok(());
-    }
-    ctx.record_hypothesis(A2_HYPOTHESIS_ID)?;
 
     let now_us = ctx.time_us;
     let aurelia = ctx.actor.character.aurelia_mut()?;
@@ -58,13 +47,6 @@ pub(crate) fn handle_a2_trigger(ctx: &mut CastContext<'_>) -> Result<(), String>
 
 pub(crate) fn trigger_r6_if_eligible(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.config.awakening.has_resonance_6() {
-        if ctx
-            .request
-            .model_assumptions
-            .contains_key(R6_HYPOTHESIS_ID.as_str())
-        {
-            ctx.record_hypothesis(R6_HYPOTHESIS_ID)?;
-        }
         ctx.refresh_buff(
             R6_BUFF,
             BuffRecipient::TeamAll,
@@ -86,11 +68,6 @@ pub(crate) fn apply_skill_marker(
     actor.character.aurelia_mut()?.cadenza_until_us = skill_deadline(ctx.state.current_time_us)?;
     let config = &ctx.request.actors[actor_index];
     if config.awakening.has_resonance_6() {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            R6_HYPOTHESIS_ID,
-        )?;
         crate::simulation::state::apply_timed_buff(
             &mut ctx.state.buffs,
             TimedBuffDeclaration::reset(

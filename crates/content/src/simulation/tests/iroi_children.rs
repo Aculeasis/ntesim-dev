@@ -1,9 +1,18 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
+
+fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_json::Value> {
+    report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == effect)
+        .collect()
+}
 
 fn request(level: u32, awakening: u32) -> GameScenarioRequest {
     let mut req = sample_s1_request();
+    req.action_timing = GameActionTiming::Source;
     req.actors[0].character_id = "character:1075".into();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
     req.actors[0].weapon_id.clear();
@@ -49,50 +58,41 @@ fn iroi_skill_train_follows_talents_resonance_and_a2_native_constant() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         let hits = report["hit_receipts"].as_array().unwrap();
-        assert_eq!(hits.len(), if assist { 10 } else { 9 });
-        // Self is excluded from the base-ATK grant, but shares5%DEF ignore:20/39 mitigation.
+        assert_eq!(hits.len(), if assist { 11 } else { 10 });
         assert_eq!(
             hits[0]["damage_effect_id"],
-            "GE_Player_Oneiroi_Skill_Gun_Damage"
+            "GE_Player_Oneiroi_Skill_Damage"
         );
-        for (index, coefficient) in (1..=7).map(|index| (index, syringe)) {
-            let expected = ExactFraction::new(coefficient * 20, 39).unwrap();
+        assert_eq!(hits[0]["time_us"], 498_799);
+        assert_eq!(hits[0]["non_crit_damage"], "1/20");
+        // Self is excluded from the base-ATK grant, but shares5%DEF ignore:20/39 mitigation.
+        let syringes = packets(&report, "GE_Player_Oneiroi_Skill_Syringe_Damage");
+        assert_eq!(syringes.len(), 7);
+        for (index, hit) in syringes.iter().enumerate() {
+            let expected = ExactFraction::new(syringe * 20, 39).unwrap();
             assert_eq!(
-                serde_json::from_value::<ExactFraction>(hits[index]["non_crit_damage"].clone())
-                    .unwrap(),
+                serde_json::from_value::<ExactFraction>(hit["non_crit_damage"].clone()).unwrap(),
                 expected
             );
-            assert_eq!(hits[index]["command_index"], 0);
-            assert_eq!(hits[index]["time_us"], 100);
+            assert_eq!(hit["command_index"], 0);
+            assert_eq!(hit["time_us"], 551_115 + index * 100_000);
         }
-        for hit in &hits[1..=7] {
-            assert_eq!(
-                hit["damage_effect_id"],
-                "GE_Player_Oneiroi_Skill_Syringe_Damage"
-            );
-        }
-        let trumpet_index = 8;
+        let trumpets = packets(&report, "GE_Player_Oneiroi_Skill_Trumpet_Damage");
+        assert_eq!(trumpets.len(), 1);
         assert_eq!(
-            hits[trumpet_index]["damage_effect_id"],
-            "GE_Player_Oneiroi_Skill_Trumpet_Damage"
-        );
-        assert_eq!(
-            serde_json::from_value::<ExactFraction>(hits[trumpet_index]["non_crit_damage"].clone())
+            serde_json::from_value::<ExactFraction>(trumpets[0]["non_crit_damage"].clone())
                 .unwrap(),
             ExactFraction::new(trumpet * 20, 39).unwrap()
         );
         if assist {
-            assert_eq!(hits[9]["damage_effect_id"], "GE_Damage_sheep_gun_awaken2");
+            let assists = packets(&report, "GE_Damage_sheep_trumpet_awaken2");
+            assert_eq!(assists.len(), 1);
             assert_eq!(
-                serde_json::from_value::<ExactFraction>(hits[9]["non_crit_damage"].clone())
+                serde_json::from_value::<ExactFraction>(assists[0]["non_crit_damage"].clone())
                     .unwrap(),
                 ExactFraction::new(40_000, 39).unwrap()
             );
         }
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::iroi::skill::SKILL_TRAIN_HYPOTHESIS_ID.as_str()
-        ));
         let primary = match level {
             1 => 1500,
             8 if awakening >= 3 => 2776,
@@ -101,11 +101,11 @@ fn iroi_skill_train_follows_talents_resonance_and_a2_native_constant() {
         };
         let sum_milli = primary + 7 * syringe + trumpet + if assist { 2000 } else { 0 };
         assert_eq!(
-            serde_json::from_value::<ExactFraction>(
-                serde_json::json!(formula_damage_total(&report)).clone()
-            )
-            .unwrap(),
-            ExactFraction::new(sum_milli * 20, 39).unwrap()
+            formula_damage_total(&report),
+            ExactFraction::new(sum_milli * 20, 39)
+                .unwrap()
+                .add(ExactFraction::new(1, 20).unwrap())
+                .unwrap()
         );
     }
 }
@@ -118,12 +118,19 @@ fn iroi_native_children_remain_pending_off_field_and_failed_casts_schedule_none(
     ally.character_id = "character:1019".into();
     req.actors.push(ally);
     req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 50,
+        timestamp_us: 1_449_905,
         target_actor_index: 1,
         cooldown_us: 0,
     });
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 10);
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    assert_eq!(report["hits_settled"], 11);
+    let gun = packets(&report, "GE_Player_Oneiroi_Skill_Gun_Damage");
+    assert_eq!(gun[0]["time_us"], 1_698_827);
     assert!(
         report["hit_receipts"]
             .as_array()
@@ -131,16 +138,13 @@ fn iroi_native_children_remain_pending_off_field_and_failed_casts_schedule_none(
             .iter()
             .all(|hit| hit["actor_index"] == 0)
     );
-    req.relative_duration_us = 99;
+    req.relative_duration_us = 498_798;
     let short = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(short["execution_completed"], true);
-    assert_eq!(short["pending_events"], 10);
     assert_eq!(short["hits_settled"], 0);
-    req = request(1, 2);
-    req.actors[0].initial_energy = 0;
-    if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut req.actions[0] {
-        *energy_cost = 1;
-    }
+    req.relative_duration_us = 3_000_000;
+    req.active_actor_index = 1;
+    req.actions.truncate(1);
     let failed = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(failed["hits_settled"], 0);
     assert!(
@@ -162,33 +166,9 @@ fn iroi_rejects_bad_native_child_coordinate_and_requires_strict_acceptance() {
     assert!(run_game_scenario(&req, &ExecutionLimits::default()).is_err());
     req = request(1, 0);
     req.actors[0].talent_levels = None;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::SKILL_TRAIN_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::SKILL_TRAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::SKILL_HEAL_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::SKILL_HEAL_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     assert_eq!(
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
-        9
+        10
     );
 }
 
@@ -221,17 +201,18 @@ fn iroi_skill_train_uses_admitted_native_coefficients_over_caller_values() {
         };
     }
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 9);
+    assert_eq!(report["hits_settled"], 10);
     assert_eq!(
         serde_json::from_value::<ExactFraction>(
-            report["hit_receipts"][0]["non_crit_damage"].clone()
+            packets(&report, "GE_Player_Oneiroi_Skill_Gun_Damage")[0]["non_crit_damage"].clone()
         )
         .unwrap(),
         ExactFraction::new(30_000, 39).unwrap()
     );
     assert_eq!(
         serde_json::from_value::<ExactFraction>(
-            report["hit_receipts"][1]["non_crit_damage"].clone()
+            packets(&report, "GE_Player_Oneiroi_Skill_Syringe_Damage")[0]["non_crit_damage"]
+                .clone()
         )
         .unwrap(),
         ExactFraction::new(3_580, 39).unwrap()
@@ -239,43 +220,7 @@ fn iroi_skill_train_uses_admitted_native_coefficients_over_caller_values() {
 }
 
 #[test]
-fn iroi_burst_models_one_direct_primary_packet_and_rejects_alternate_primary() {
-    for (level, awakening, expected_num, expected_den) in
-        [(1, 0, 1500, 1), (8, 0, 5141, 2), (8, 3, 5553, 2)]
-    {
-        let mut req = request(level, awakening);
-        req.actors[0].talent_levels = Some([1, 1, level]);
-        req.actions = vec![GameActionCommand::InvokeAbility {
-            timestamp_us: 0,
-            actor_index: 0,
-            ability_id: "GA_Oneiroi_UltraSkill".into(),
-            damage_effect_id: "GE_Player_Oneiroi_UltraSkill_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 100,
-            recovery_us: 0,
-            cooldown_us: 20_000_000,
-            hit_delay_us: 100,
-        }];
-
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            serde_json::json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::iroi::skill::BURST_HYPOTHESIS_ID.as_str()
-        ));
-    }
-
+fn iroi_burst_rejects_a_periodic_pulse_as_its_primary_input() {
     let mut req = request(1, 0);
     req.actions = vec![GameActionCommand::InvokeAbility {
         timestamp_us: 0,
@@ -299,7 +244,7 @@ fn iroi_burst_models_one_direct_primary_packet_and_rejects_alternate_primary() {
 }
 
 #[test]
-fn iroi_burst_post_cast_heal_uses_native_curve_and_settles_team_after_the_hit() {
+fn iroi_initial_burst_heal_uses_native_curve_and_settles_team_before_the_hit() {
     for (level, awakening, expected_ratio, expected_gross) in [
         (1, 0, ExactFraction::new(1413, 1000).unwrap(), 1_413),
         (8, 0, ExactFraction::new(1211, 500).unwrap(), 2_422),
@@ -307,6 +252,11 @@ fn iroi_burst_post_cast_heal_uses_native_curve_and_settles_team_after_the_hit() 
     ] {
         let mut req = request(level, awakening);
         req.actors[0].talent_levels = Some([1, 1, level]);
+        req.actors[0].initial_resources.moon = Some(Ratio {
+            numerator: 30,
+            denominator: 1,
+        });
+        req.relative_duration_us = 500_000;
         if awakening == 3 {
             // Retain resonance_3 while excluding Effect3's +36% outgoing heal.
             req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([1, 2, 4]).unwrap();
@@ -316,6 +266,7 @@ fn iroi_burst_post_cast_heal_uses_native_curve_and_settles_team_after_the_hit() 
         req.actors[0].initial_hp_max = 10_000;
         let mut slot_zero = req.actors[0].clone();
         slot_zero.character_id = "character:1019".into();
+        slot_zero.initial_resources.moon = None;
         slot_zero.awakening = ntesim_data::AwakeningSelection::prefix(0);
         slot_zero.talent_levels = None;
         slot_zero.slot = 0;
@@ -344,11 +295,7 @@ fn iroi_burst_post_cast_heal_uses_native_curve_and_settles_team_after_the_hit() 
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], 1);
-        assert_eq!(report["hit_receipts"][0]["time_us"], 100);
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID.as_str()
-        ));
+        assert_eq!(report["hit_receipts"][0]["time_us"], 3_385_389);
 
         let trace = report["trace"].as_array().unwrap();
         let heals = trace
@@ -359,16 +306,16 @@ fn iroi_burst_post_cast_heal_uses_native_curve_and_settles_team_after_the_hit() 
         assert!(
             trace
                 .iter()
-                .position(|event| event["event_kind"] == "hit_damage")
+                .position(|event| event["event_kind"] == "iroi_burst_heal")
                 .unwrap()
                 < trace
                     .iter()
-                    .position(|event| event["event_kind"] == "iroi_burst_heal")
+                    .position(|event| event["event_kind"] == "hit_damage")
                     .unwrap(),
         );
         let expected_recipients = [1, 2, 0];
         for (heal, recipient_actor_index) in heals.into_iter().zip(expected_recipients) {
-            assert_eq!(heal["time_us"], 100);
+            assert_eq!(heal["time_us"], 1_925_956);
             assert_eq!(heal["from_actor"], 0);
             assert_eq!(heal["to_actor"], recipient_actor_index);
             assert_eq!(heal["data"]["input"], "burst");
@@ -389,13 +336,13 @@ fn iroi_burst_post_cast_heal_uses_native_curve_and_settles_team_after_the_hit() 
         assert!(
             !trace
                 .iter()
-                .any(|event| event["event_kind"] == "iroi_burst_heal_tick")
+                .any(|event| event["event_kind"] == "iroi_dream_periodic_heal")
         );
     }
 }
 
 #[test]
-fn iroi_burst_heal_requires_strict_hypothesis_acceptance() {
+fn iroi_burst_heal_settles_for_party() {
     let mut req = request(1, 0);
     req.actors[0].talent_levels = None;
     req.actions = vec![GameActionCommand::InvokeAbility {
@@ -411,31 +358,7 @@ fn iroi_burst_heal_requires_strict_hypothesis_acceptance() {
         cooldown_us: 20_000_000,
         hit_delay_us: 100,
     }];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::BURST_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::BURST_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -449,7 +372,7 @@ fn iroi_awakenings_use_selected_effect_ids_while_resonance_uses_count() {
     let mut a2 = request(1, 0);
     a2.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
     let a2_report = run_game_scenario(&a2, &ExecutionLimits::default()).unwrap();
-    assert_eq!(a2_report["hits_settled"], 10);
+    assert_eq!(a2_report["hits_settled"], 11);
     assert!(
         a2_report["trace"]
             .as_array()
@@ -461,13 +384,12 @@ fn iroi_awakenings_use_selected_effect_ids_while_resonance_uses_count() {
     let mut a5 = request(1, 0);
     a5.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
     let a5_report = run_game_scenario(&a5, &ExecutionLimits::default()).unwrap();
-    assert_eq!(a5_report["hits_settled"], 9);
+    assert_eq!(a5_report["hits_settled"], 10);
     assert!(
-        a5_report["trace"]
-            .as_array()
-            .unwrap()
+        super::support::final_buffs(&a5_report)
             .iter()
-            .any(|event| { event["event_kind"] == "iroi_a5_atk_buff" })
+            .any(|buff| buff["id"] == "Buff_Oneiroi075_Level5"
+                && buff["stat_modifiers"]["atk_add"] == "150/1")
     );
     assert!(
         !a5_report["trace"]
@@ -482,20 +404,19 @@ fn iroi_awakenings_use_selected_effect_ids_while_resonance_uses_count() {
     let mut a4_a5_r3 = request(8, 0);
     a4_a5_r3.actors[0].awakening = ntesim_data::AwakeningSelection::selected([1, 4, 5]).unwrap();
     let report = run_game_scenario(&a4_a5_r3, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 9);
+    assert_eq!(report["hits_settled"], 10);
     assert_eq!(
         serde_json::from_value::<ExactFraction>(
-            report["hit_receipts"][0]["non_crit_damage"].clone()
+            packets(&report, "GE_Player_Oneiroi_Skill_Gun_Damage")[0]["non_crit_damage"].clone()
         )
         .unwrap(),
         ExactFraction::new(63_848, 39).unwrap()
     );
     assert!(
-        report["trace"]
-            .as_array()
-            .unwrap()
+        super::support::final_buffs(&report)
             .iter()
-            .any(|event| { event["event_kind"] == "iroi_a5_atk_buff" })
+            .any(|buff| buff["id"] == "Buff_Oneiroi075_Level5"
+                && buff["stat_modifiers"]["atk_add"] == "150/1")
     );
 
     // Ordinary Effect6 is independent of resonance_6, which needs all six
@@ -522,8 +443,6 @@ fn iroi_awakenings_use_selected_effect_ids_while_resonance_uses_count() {
     };
     a6.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Test a guaranteed eligible critical hit for awakening selection coverage."
-            .into(),
         eligible_effects: std::collections::BTreeMap::from([(
             a6.actors[0].character_id.clone(),
             std::collections::BTreeSet::from(["*".into()]),
@@ -591,9 +510,6 @@ fn iroi_awakenings_use_selected_effect_ids_while_resonance_uses_count() {
 #[test]
 fn iroi_a2_ally_trigger_registers_autonomous_event() {
     let mut req = request(1, 2);
-    let model = crate::characters::iroi::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let mut ally = req.actors[0].clone();
     ally.slot = 1;
     ally.character_id = "character:1019".into();

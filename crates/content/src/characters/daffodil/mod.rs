@@ -12,19 +12,6 @@ pub(crate) mod resonance;
 pub(crate) mod secondary;
 pub(crate) mod skill;
 
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [
-        clock::MODEL,
-        clock::cancel::MODEL,
-        secondary::MODEL,
-        phantom::MODEL,
-        held::MODEL,
-    ]
-    .into_iter()
-    .map(|id| (id.into(), id.description().into()))
-    .collect()
-}
-
 pub(crate) fn buff_duration(
     _awakening: &ntesim_data::AwakeningSelection,
     ability: &str,

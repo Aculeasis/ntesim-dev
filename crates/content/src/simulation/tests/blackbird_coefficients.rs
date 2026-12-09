@@ -4,17 +4,13 @@ use crate::simulation::state::GameSimulatorState;
 
 #[test]
 fn blackbird_resonance_6_keeps_team_crit_damage_after_source_defeat() {
-    let mut request = super::blackbird_bird::request(&[1_100_000, 3_000_000]);
+    let mut request = super::blackbird_bird::request(&[2_000_000, 4_000_000]);
     request.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     request.actors[1].static_stats.crit_damage_bonus = Ratio::zero();
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    request
-        .model_assumptions
-        .insert(model.as_str().into(), model.description().into());
     request
         .incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
-            timestamp_us: 2_000_000,
+            timestamp_us: 3_000_000,
             actor_index: 0,
             delivered_damage: 1_000_000,
         });

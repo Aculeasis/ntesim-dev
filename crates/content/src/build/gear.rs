@@ -538,9 +538,6 @@ pub(crate) fn project_gear(
     scenario: &mut GameScenarioRequest,
     projection: &GearProjection,
 ) -> Result<Vec<Value>, String> {
-    if projection.hypothesis.trim().is_empty() {
-        return Err("native gear projection requires an explicit hypothesis".into());
-    }
     let schema_version = scenario.schema_version;
     let content_id = scenario.content_id.clone();
     let relative_duration_us = scenario.absolute_limit_us;

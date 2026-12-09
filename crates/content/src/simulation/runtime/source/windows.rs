@@ -306,8 +306,7 @@ impl Trial<'_> {
             },
             now,
             crate::runtime_api::RecoveryPhase::Lookahead,
-        )?
-        .map(|(deadline, _)| deadline);
+        )?;
         if ability == "switch_actor" {
             Ok(Some(
                 gate.unwrap_or(runtime.locked_until_us)

@@ -12,19 +12,6 @@ pub(crate) mod stats;
 
 pub(crate) const BURST_ENERGY_COST: u64 = 120;
 
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [
-        clock::MODEL,
-        secondary::MODEL,
-        cannon::MODEL,
-        hootie::HYPOTHESIS,
-        stats::MODEL,
-    ]
-    .into_iter()
-    .map(|id| (id.into(), id.description().into()))
-    .collect()
-}
-
 pub(crate) fn buff_duration(
     _awakening: &ntesim_data::AwakeningSelection,
     ability: &str,

@@ -161,6 +161,7 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
         nova::create(&req, &mut state, target, generation, 0, 5_100_000, true).unwrap();
     }
     let template = research_request();
+    state.advance_unpaused_test_clock(1_000_000);
     let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
         &req.content_id,
         ntesim_data::skill_levels::frozen::tables(),
@@ -168,10 +169,8 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
         "caller-test",
         "caller-effect",
         Some(&template.action_metadata[&0]),
-        &req.model_assumptions,
     )
     .unwrap();
-    state.advance_unpaused_test_clock(1_000_000);
     nova::observe(&req, &mut state, 0, 0, &metadata, 3000).unwrap(); // Whole causal QTE cast.
     nova::observe(&req, &mut state, 0, 1, &metadata, 10000).unwrap();
     nova::observe(&req, &mut state, 1, 1, &metadata, 2500).unwrap();
@@ -201,9 +200,6 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
 #[test]
 fn blackbird_nova_source_defeat_stops_extra_and_child_but_keeps_shared_pending_damage() {
     let mut req = request(&[(1_000_000, 10_000)]);
-    let incoming = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(incoming.as_str().into(), incoming.description().into());
     req.incoming_damage_events.push(GameActorDamageEvent {
         timestamp_us: 2_000_000,
         actor_index: 0,
@@ -245,7 +241,7 @@ fn blackbird_nova_waits_for_final_expiry_and_discards_replaced_accumulation() {
         ..
     } = &mut hit
     {
-        *timestamp_us = 4_000_000;
+        *timestamp_us = 4_461_881;
         *actor_index = 0;
         *atk_rate = Ratio {
             numerator: 5,
@@ -400,9 +396,6 @@ fn blackbird_nova_keeps_aurelia_end_callbacks_and_only_child_collects_their_late
     aurelia.initial_cycle = 0;
     aurelia.static_stats.crit_rate = Ratio::zero();
     req.actors.push(aurelia);
-    let id = crate::HypothesisId::AureliaHarmonicsB2V1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     let report = run(&req);
     assert_eq!(
         report["execution_completed"], true,

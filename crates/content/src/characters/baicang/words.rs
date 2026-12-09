@@ -1,20 +1,9 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangPowerWordsV1;
 
 pub(crate) const WORD_A_PACKET: &str = "GE_Player_Cang_WorldA_Damage";
 pub(crate) const WORD_B_PACKET: &str = "GE_Player_Cang_WorldB_Damage";
 pub(crate) const WORD_C_INITIAL_PACKET: &str = "GE_Player_Cang_WorldC_Damage";
 pub(crate) const WORD_C_MISSILE_PACKET: &str = "GE_Player_Cang_WorldC_1_Damage";
-
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
 
 pub(crate) fn deduct_hp_cost(hp: u64, hp_max: u64) -> u64 {
     if hp <= 1 {
@@ -32,9 +21,6 @@ pub(crate) fn deduct_hp_cost(hp: u64, hp_max: u64) -> u64 {
 
 /// One connected input, regardless of its projectile or recipient count.
 pub(crate) fn on_connected_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let packet = ctx
         .packet_metadata
         .map(|p| p.damage_effect_id.as_str())
@@ -85,8 +71,6 @@ pub(crate) fn generate_word(
     word_type: super::awakenings::WordType,
     target_index: usize,
 ) -> Result<(), String> {
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
-
     // Deduct nonlethal HP cost
     let hp_max = crate::simulation::state::effective_hp_max(
         ctx.buffs,
@@ -128,8 +112,6 @@ pub(crate) fn generate_word(
                 baicang.a2_stack_expiries.remove(0);
             }
             baicang.a2_stack_expiries.push(expiry_us);
-            baicang.power_word_stacks = baicang.a2_stack_expiries.len() as u32;
-            baicang.power_word_until_us = expiry_us;
         }
 
         baicang.domain_start_us <= ctx.time_us && baicang.domain_until_us > ctx.time_us
@@ -200,13 +182,11 @@ pub(crate) fn field_start(
         "GA_Cang_UltraSkill",
         "GE_Player_Cang_UltraSkill2_Damage",
         None,
-        &ctx.request.model_assumptions,
     )?;
     let mut cast = CastContext {
         origins: &mut ctx.state.origins,
         command_index,
         native_array_index: Some(array_index as usize),
-        execution_assumptions: &mut ctx.state.execution_model_assumptions,
         config,
         request: ctx.request,
         actor_index,
@@ -274,7 +254,6 @@ fn schedule_word_hit(
             damage_effect_id: packet_id,
             array_index,
             research_metadata: None,
-            model_assumptions: &ctx.request.model_assumptions,
         },
     )?;
     let atk_rate = coeff.rate;
@@ -286,17 +265,11 @@ fn schedule_word_hit(
         "GA_Cang_UltraSkill",
         packet_id,
         None,
-        &ctx.request.model_assumptions,
     )?;
     // The native ability slot is action identity, never its talent-array coordinate.
     // Keep native tags/evidence while disclosing the owner-triggered child edge.
     metadata.binding.kind = crate::simulation::metadata::ActionPacketBindingKind::OwnerChild;
-    metadata.binding.provenance = Some(
-        crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: HYPOTHESIS_ID.as_str().into(),
-            description: HYPOTHESIS_ID.description().into(),
-        },
-    );
+    metadata.binding.provenance = Some(crate::simulation::metadata::MetadataProvenance::Modeled);
 
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue
@@ -490,7 +463,7 @@ pub(crate) fn on_linko_sync(
     command_index: usize,
     target_index: usize,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.state.actors[actor_index].hp == 0 {
+    if ctx.state.actors[actor_index].hp == 0 {
         return Ok(());
     }
     let config = &ctx.request.actors[actor_index];
@@ -502,14 +475,12 @@ pub(crate) fn on_linko_sync(
         ability_id,
         WORD_A_PACKET,
         None,
-        &ctx.request.model_assumptions,
     )?;
     let now = ctx.state.current_time_us;
     let mut cast = CastContext {
         origins: &mut ctx.state.origins,
         command_index,
         native_array_index: None,
-        execution_assumptions: &mut ctx.state.execution_model_assumptions,
         config,
         request: ctx.request,
         actor_index,

@@ -61,11 +61,6 @@ pub(super) fn settle(
     if !eligibility::can_deliver(ctx, &delivery)? {
         return Ok(());
     }
-    crate::gear::validate_hit_delivery(
-        ctx.request,
-        &ctx.request.actors[delivery.identity.actor_index],
-        &delivery.metadata,
-    )?;
     let speculative_buffs = eligibility::prepare(ctx, &delivery)?;
     let buffs_ref = speculative_buffs.as_ref().unwrap_or(&ctx.state.buffs);
     let calculated = calculation::evaluate(ctx.request, ctx.state, &delivery, buffs_ref)?;
@@ -95,7 +90,7 @@ pub(super) fn settle(
         identity.resource_multiplier,
         &delivery.metadata,
     )?;
-    effects::after_damage(ctx, &delivery, &outcome, calculated.assumptions)?;
+    effects::after_damage(ctx, &delivery, &outcome)?;
     if !outcome.connected {
         crate::registry::on_zero_periodic_delivery(
             &mut crate::runtime_api::CallbackContext {

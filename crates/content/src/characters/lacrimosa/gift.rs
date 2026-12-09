@@ -1,5 +1,4 @@
 use crate::{
-    HypothesisId,
     build::PublicAction,
     runtime_api::CastContext,
     simulation::{ExactFraction, GameActionCommand, state::ActorRuntime, timer_state::future},
@@ -7,7 +6,6 @@ use crate::{
 use ntesim_core::buffs::dispatch::BuffRecipient;
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: HypothesisId = HypothesisId::LacrimosaDevilishGiftV1;
 const SKILL: &str = "GA_Lacrimosa_Skill";
 const NORMAL: &str = "GA_Lacrimosa_Melee";
 const MORNING: &str = "GE_Player_Lacrimosa_Skill1_Damage";
@@ -111,9 +109,6 @@ impl Technique {
                 super::sleep_in::COOLDOWN_US + COOLDOWN_MARKER_US,
             );
             action.advance_us = recovery;
-            action
-                .model_assumptions
-                .insert(MODEL.into(), MODEL.description().into());
         }
     }
 }
@@ -251,27 +246,23 @@ pub(crate) fn validate_packet(
     Ok(())
 }
 
-pub(crate) fn recovery_override(
-    actor: &ActorRuntime,
-    ability: &str,
-    now: u64,
-) -> Option<(u64, HypothesisId)> {
+pub(crate) fn recovery_override(actor: &ActorRuntime, ability: &str, now: u64) -> Option<u64> {
     let gift = &state(actor)?.gift;
     if actor.locked_until_us <= now {
         return None;
     }
     match ability {
-        "switch_actor" => gift.swap_at.map(|time| (time, MODEL)),
+        "switch_actor" => gift.swap_at,
         NORMAL => gift
             .rider
             .as_ref()
             .filter(|spin| now < spin.input_at)
-            .map(|spin| (spin.input_at, MODEL)),
+            .map(|spin| spin.input_at),
         SKILL => gift
             .rider
             .as_ref()
             .filter(|spin| spin.accepts_press(now))
-            .map(|spin| (spin.input_at, MODEL)),
+            .map(|spin| spin.input_at),
         _ => None,
     }
 }
@@ -295,7 +286,6 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     }
     if packet == Some(RIDER_SLAM) {
         gift.swap_at = Some(ctx.time_us);
-        ctx.record_hypothesis(MODEL)?;
         ctx.scope_primary_aoe(RIDER_SLAM)?;
         return Ok(true);
     }
@@ -322,7 +312,6 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     state.normal_stage = 0;
     state.normal_started_us = None;
     state.skill_followup_until_world_us = None;
-    ctx.record_hypothesis(MODEL)?;
     super::sleep_in::on_skill(ctx)?;
     super::support::arm(ctx)?;
     ctx.refresh_buff(

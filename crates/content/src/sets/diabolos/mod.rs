@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 pub(crate) mod projection;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, PacketMetadata};
@@ -7,7 +6,6 @@ use ntesim_core::buffs::dispatch::{BuffManager, BuffRecipient, BuffStackingScope
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsDiabolosV2;
 const POWERED_MODIFIER: &str = "diabolos.chaos_res_ignore";
 
 fn eligible_reaction(reaction: &ntesim_data::reaction_values::ReactionResult) -> bool {
@@ -24,7 +22,6 @@ pub(crate) fn on_reaction_participation(
     time_us: u64,
     reaction: &ntesim_data::reaction_values::ReactionResult,
     buffs: &mut Cow<'_, BuffManager>,
-    assumptions: &mut Cow<'_, BTreeMap<String, String>>,
 ) -> Result<bool, String> {
     if !eligible_reaction(reaction) {
         return Ok(false);
@@ -39,7 +36,6 @@ pub(crate) fn on_reaction_participation(
         else {
             continue;
         };
-        crate::runtime_api::record_hypothesis_id(request, assumptions.to_mut(), HYPOTHESIS_ID)?;
         crate::simulation::state::apply_timed_buff(
             buffs.to_mut(),
             crate::simulation::state::TimedBuffDeclaration::reset(

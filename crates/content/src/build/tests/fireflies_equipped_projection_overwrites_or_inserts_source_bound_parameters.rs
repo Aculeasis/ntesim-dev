@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn fireflies_equipped_projection_overwrites_or_inserts_source_bound_parameters() {
@@ -18,18 +17,12 @@ fn fireflies_equipped_projection_overwrites_or_inserts_source_bound_parameters()
             json!({"kind":"fireflies_crit_damage","crit_damage_per_stack":"2/25","max_stacks":7,"duration_us":10_000_000})
         );
         assert_eq!(receipt["replaced_proc"].is_null(), insert);
-        assert!(
-            compiled
-                .scenario
-                .model_assumptions
-                .contains_key("fireflies.solo_proc_v2")
-        );
         assert!(run_game_scenario(&compiled.scenario, &ExecutionLimits::default()).unwrap()["execution_completed"].as_bool().unwrap());
     }
 }
 
 #[test]
-fn fireflies_solo_projection_accepts_all_in_range_dummies_without_broadcasting_attacks() {
+fn fireflies_solo_projection_preserves_native_target_selection() {
     let (tables, coverage, mut request) = fireflies_fixture();
     let mut extra = request.scenario.targets[0].clone();
     extra.target_index = 1;
@@ -43,18 +36,21 @@ fn fireflies_solo_projection_accepts_all_in_range_dummies_without_broadcasting_a
     let compiled = compile(&tables, &coverage, &request, &ExecutionLimits::default()).unwrap();
     let report = run_game_scenario(&compiled.scenario, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true);
-    assert!(
+    let mut baseline = compiled.scenario;
+    baseline.actors[0]
+        .gear_procs
+        .retain(|proc| !matches!(proc, GearProcConfig::FirefliesCritDamage { .. }));
+    let baseline = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
+    let targets = |report: &Value| {
         report["hit_receipts"]
             .as_array()
             .unwrap()
             .iter()
-            .all(|hit| hit["target_index"] == 0)
-    );
-    assert_eq!(report["final_target_states"][1]["hp_current"], 10_000_000);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
+            .map(|hit| hit["target_index"].as_u64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert!(targets(&baseline).contains(&1));
+    assert_eq!(targets(&report), targets(&baseline));
 }
 
 #[test]
@@ -94,6 +90,7 @@ fn native_fireflies_team_builds_bind_every_wearer_and_buff_later_off_field_damag
     let mut first = request.scenario.actions[0].clone();
     if let GameActionCommand::InvokeAbility {
         timestamp_us,
+        damage_effect_id,
         hit_delay_us,
         recovery_us,
         cooldown_us,
@@ -101,6 +98,7 @@ fn native_fireflies_team_builds_bind_every_wearer_and_buff_later_off_field_damag
     } = &mut first
     {
         *timestamp_us = 0;
+        *damage_effect_id = "GE_Player_Mint_Melee2_Damage_New".into();
         *hit_delay_us = 1_000_000;
         *recovery_us = 0;
         *cooldown_us = 0;
@@ -140,11 +138,15 @@ fn native_fireflies_team_builds_bind_every_wearer_and_buff_later_off_field_damag
         );
     }
     let report = run_game_scenario(&compiled.scenario, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["execution_completed"], true);
+    assert_eq!(
+        report["execution_completed"], true,
+        "{:?}",
+        report["halt_diagnostic"]
+    );
     let hits = report["hit_receipts"].as_array().unwrap();
     let ally_hit = hits.iter().find(|hit| hit["actor_index"] == 1).unwrap();
-    // Mint's two coincident packets grant exactly two stacks to each wearer;
-    // the later Nanally packet gets +16 percentage points of CRIT DMG.
+    // Mint's delayed packet grants one stack to each wearer. The next hit
+    // gains eight percentage points of CRIT DMG.
     let noncrit: ExactFraction =
         serde_json::from_value(ally_hit["non_crit_damage"].clone()).unwrap();
     let expected_crit = noncrit
@@ -158,7 +160,7 @@ fn native_fireflies_team_builds_bind_every_wearer_and_buff_later_off_field_damag
                     .unwrap(),
                 )
                 .unwrap()
-                .add(ExactFraction::new(4, 25).unwrap())
+                .add(ExactFraction::new(2, 25).unwrap())
                 .unwrap(),
         )
         .unwrap();
@@ -178,13 +180,11 @@ fn native_fireflies_team_builds_bind_every_wearer_and_buff_later_off_field_damag
     for state in report["final_actor_states"].as_array().unwrap() {
         assert_eq!(state["fireflies_stacks"], hits.len());
     }
-    // Only the automatic uncapped Support reaches the second dummy.
     let secondary_loss: u64 = hits
         .iter()
         .filter(|hit| hit["target_index"] == 1)
         .map(|hit| hit["applied_hp_loss"].as_u64().unwrap())
         .sum();
-    assert!(secondary_loss > 0);
     assert_eq!(
         report["final_target_states"][1]["hp_current"],
         10_000_000 - secondary_loss

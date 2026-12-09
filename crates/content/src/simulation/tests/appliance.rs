@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn appliance_uses_packet_category_across_elements_and_rejects_invalid_configs() {
@@ -128,7 +127,6 @@ fn appliance_uses_native_skill_tags_where_iroi_packet_categories_differ() {
             &req.content_id,
             ntesim_data::skill_levels::frozen::tables(),
             effect,
-            &req.model_assumptions,
         )
         .unwrap();
         let modifiers =
@@ -144,73 +142,14 @@ fn appliance_uses_native_skill_tags_where_iroi_packet_categories_differ() {
 
 #[test]
 fn appliance_delayed_hit_retains_wearer_eligibility_after_switching() {
-    let mut req = sample_s1_request();
-    req.actors[0].weapon_id = "weapon:fork_Appliance".into();
-    req.actors[0].gear_procs = vec![GearProcConfig::ApplianceDamage {
-        damage_bonus: Ratio {
-            numerator: 1,
-            denominator: 5,
+    super::support::assert_off_field_weapon_damage(
+        "weapon:fork_Appliance",
+        GearProcConfig::ApplianceDamage {
+            damage_bonus: Ratio {
+                numerator: 1,
+                denominator: 5,
+            },
         },
-    }];
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio {
-        numerator: 1,
-        denominator: 10,
-    };
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.crit_rate = Ratio::zero();
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1003".into();
-    ally.weapon_id = String::new();
-    ally.gear_procs.clear();
-    req.actors.push(ally);
-    req.targets[0].resistance = Ratio::zero();
-    req.actions = vec![
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 0,
-            actor_index: 0,
-            ability_id: "GA_Mint019_Skill".into(),
-            damage_effect_id: "GE_Player_Mint_Skill1_Damage_New".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 0,
-            cooldown_us: 0,
-            hit_delay_us: 2_000_000,
-        },
-        GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        GameActionCommand::InvokeAbility {
-            timestamp_us: 1_600_000,
-            actor_index: 1,
-            ability_id: "GA_Sagiri_Melee".into(),
-            damage_effect_id: "GE_Player_Sagiri_Melee1_Damage".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 0,
-            cooldown_us: 0,
-            hit_delay_us: 0,
-        },
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
+        "E",
     );
-    super::support::assert_non_support_damage_prefix(&report, &[550, 650]);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::appliance::HYPOTHESIS_ID.as_str()
-    ));
 }

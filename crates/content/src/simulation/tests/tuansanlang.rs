@@ -1,5 +1,5 @@
 use super::*;
-use ntesim_core::combat::{BreakDamageRequest, NegativeResistanceModel, break_damage};
+use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -156,7 +156,6 @@ fn tuansanlang_zone_math_t1_t3_t5_hand_derived() {
         shred: 0.0,
         ignore: 0.0,
         special: 1.0,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let plain = break_damage(&base()).unwrap();
     let t1 = break_damage(&BreakDamageRequest {

@@ -322,8 +322,6 @@ pub struct PlayerInputReceipt {
     pub critical_success: bool,
     pub attack_mode_before: String,
     pub attack_mode_after: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub execution_model_assumption_ids: Vec<String>,
 }
 
 /// Research-only declaration used when the frozen package lacks an action or packet row.
@@ -331,7 +329,6 @@ pub struct PlayerInputReceipt {
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ResearchActionMetadata {
-    pub hypothesis_id: String,
     pub ability_id: String,
     pub damage_effect_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -396,12 +393,11 @@ pub enum ResearchCritRollPolicy {
     IndependentPerTargetHitV1,
 }
 
-/// Explicit caller hypothesis, never an evidence-bound NTE random rule.
+/// An explicit research policy for critical-hit sampling.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResearchCritPolicy {
     pub roll_policy: ResearchCritRollPolicy,
-    pub hypothesis: String,
     pub eligible_effects: BTreeMap<String, BTreeSet<String>>,
     pub actor_sequences: BTreeMap<String, u64>,
 }
@@ -418,9 +414,6 @@ pub struct GameScenarioRequest {
     pub absolute_limit_us: u64,
     pub schema_version: u32,
     pub content_id: String,
-    /// Visible modeling hypotheses; metadata never grants execution support.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub model_assumptions: BTreeMap<String, String>,
     pub relative_duration_us: u64,
     /// Victory ends on all-target defeat or at the exhausted script's last input boundary.
     #[serde(default, skip_serializing_if = "GameStopPolicy::is_time")]
@@ -478,6 +471,9 @@ pub struct GameScenarioRequest {
     pub targets: Vec<GameTargetConfig>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub incoming_damage_events: Vec<GameActorDamageEvent>,
+    /// Binds a source program to the inputs materialized for this replay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_replay_binding: Option<std::sync::Arc<GameSourceReplayBinding>>,
     /// Explicit anonymous-dummy attack starts and range eligibility changes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dummy_combat_events: Vec<GameDummyCombatEvent>,
@@ -503,6 +499,29 @@ pub struct GameScenarioRequest {
     pub actions: Vec<GameActionCommand>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GameSourceReplayBinding {
+    program_sha256: String,
+    inputs_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    replay_seed: Option<u64>,
+}
+
+pub(crate) struct CombatSetupIdentity {
+    explicit: String,
+    source: Option<(u64, String)>,
+}
+
+impl CombatSetupIdentity {
+    pub(crate) fn for_seed(&self, seed: u64) -> &str {
+        match &self.source {
+            Some((bound_seed, identity)) if *bound_seed == seed => identity,
+            _ => &self.explicit,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum GameStopPolicy {
@@ -518,6 +537,72 @@ impl GameStopPolicy {
 }
 
 impl GameScenarioRequest {
+    /// Identity of the declared program or replay used to collect trials.
+    pub fn aggregation_setup_sha256(&self) -> Result<String, String> {
+        let explicit = self.explicit_inputs_sha256()?;
+        Ok(self
+            .valid_source_binding(&explicit)
+            .map_or(explicit, |binding| binding.program_sha256.clone()))
+    }
+
+    pub(crate) fn combat_setup_identity(&self) -> Result<CombatSetupIdentity, String> {
+        let explicit = self.explicit_inputs_sha256()?;
+        let source = self
+            .valid_source_binding(&explicit)
+            .and_then(|binding| Some((binding.replay_seed?, binding.program_sha256.clone())));
+        Ok(CombatSetupIdentity { explicit, source })
+    }
+
+    pub(crate) fn bind_source(
+        &mut self,
+        program_sha256: String,
+        replay_seed: Option<u64>,
+    ) -> Result<(), String> {
+        self.source_replay_binding = Some(std::sync::Arc::new(GameSourceReplayBinding {
+            inputs_sha256: self.explicit_inputs_sha256()?,
+            program_sha256,
+            replay_seed,
+        }));
+        Ok(())
+    }
+
+    pub(crate) fn source_program_sha256(&self) -> Option<&str> {
+        self.source_replay_binding
+            .as_ref()
+            .map(|binding| binding.program_sha256.as_str())
+    }
+
+    fn valid_source_binding(&self, explicit: &str) -> Option<&GameSourceReplayBinding> {
+        self.source_replay_binding.as_deref().filter(|binding| {
+            binding.inputs_sha256 == explicit
+                && binding.replay_seed.is_none_or(|seed| seed == self.seed)
+        })
+    }
+
+    fn explicit_inputs_sha256(&self) -> Result<String, String> {
+        let json = serde_json::to_vec(self).map_err(|error| error.to_string())?;
+        let mut inputs: BTreeMap<&str, &serde_json::value::RawValue> =
+            serde_json::from_slice(&json).map_err(|error| error.to_string())?;
+        for field in [
+            "seed",
+            "source_replay_binding",
+            "input_time_contexts",
+            "dash_directions",
+        ] {
+            inputs.remove(field);
+        }
+        let back_dashes: Vec<_> = self
+            .dash_directions
+            .iter()
+            .filter_map(|(index, direction)| {
+                (*direction == GameDashDirection::Back).then_some(index)
+            })
+            .collect();
+        let inputs =
+            serde_json::to_vec(&(inputs, back_dashes)).map_err(|error| error.to_string())?;
+        Ok(ntesim_contracts::sha256(&inputs))
+    }
+
     pub(crate) fn uses_source_timing(&self) -> bool {
         self.action_timing == GameActionTiming::Source
     }

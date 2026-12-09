@@ -11,7 +11,6 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod controls;
 mod profile;
 pub(super) use profile::appear_melee;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorOrdinaryClockV1;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
     lag: HitlagTracker,
@@ -88,33 +87,19 @@ pub(crate) struct Event {
     boundary: Boundary,
     progress: u64,
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    super::power::accepted(req)
-        || req
-            .model_assumptions
-            .get(MODEL.as_str())
-            .map(String::as_str)
-            == Some(MODEL.description())
-}
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(req) {
-        return Ok(());
-    }
-    if super::power::accepted(req)
-        && req.actors.iter().any(|a| {
-            a.character_id == "character:1025"
-                && (a.energy_capacity != 100
-                    || (a.awakening.has_effect(3) && !super::burst::accepted(req)))
-        })
+pub(crate) fn validate(
+    req: &GameScenarioRequest,
+    packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+) -> Result<(), String> {
+    if req.uses_source_timing()
+        && req
+            .actors
+            .iter()
+            .any(|a| a.character_id == "character:1025" && (a.energy_capacity != 100))
     {
-        return Err("Hathor tap_power_v1 requires Ultimate capacity100; A3 live target counting requires burst_emergency_v1".into());
+        return Err("Hathor requires a native Ultimate capacity of 100".into());
     }
-    for (index, action) in req.actions.iter().enumerate() {
-        if !super::secondary::accepted(req)
-            && matches!(action,GameActionCommand::PlayerInput{actor_index,..} if req.actors[*actor_index].character_id=="character:1025")
-        {
-            return Err("Hathor ordinary_clock_v1 secondary controls require their remaining owner bindings".into());
-        }
+    for (index, action) in crate::registry::native_action_inputs(req, packets) {
         if let GameActionCommand::InvokeAbility {
             actor_index,
             ability_id,
@@ -124,23 +109,21 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
         } = action
             && req.actors[*actor_index].character_id == "character:1025"
             && ((!matches!(ability_id.as_str(), "GA_Hathor_Melee")
-                && !(super::power::accepted(req) && ability_id == "GA_Hathor_Skill")
-                && !(super::burst::accepted(req) && ability_id == "GA_Hathor_UltraSkill"))
-                || !canonical_packet(req, index, ability_id, damage_effect_id)
+                && !(ability_id == "GA_Hathor_Skill")
+                && !(ability_id == "GA_Hathor_UltraSkill"))
+                || !(canonical_packet(req, index, ability_id, damage_effect_id)
+                    || (!req.uses_source_timing()
+                        && super::skill::is_direct_packet(ability_id, damage_effect_id)))
                 || *energy_cost
                     != if ability_id == "GA_Hathor_UltraSkill" {
                         100
                     } else {
                         0
-                    }
-                || (req.hold_inputs.contains_key(&index)
-                    && !super::held::accepted(req)
-                    && !(super::branch::accepted(req)
-                        && ability_id == "GA_Hathor_Melee"
-                        && req.branch_inputs.contains_key(&index)))
-                || (req.plunge_inputs.contains_key(&index) && !super::air::accepted(req)))
+                    })
         {
-            return Err("Hathor selected clock requires canonical zero-cost Normal or accepted Tap Skill; other branches require their remaining owner bindings".into());
+            return Err(
+                "Hathor requires a canonical action packet and its native energy cost".into(),
+            );
         }
     }
     Ok(())
@@ -148,10 +131,8 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
 fn canonical_packet(req: &GameScenarioRequest, index: usize, ability: &str, effect: &str) -> bool {
     super::primary_packet(ability) == Some(effect)
         || (ability == "GA_Hathor_Melee"
-            && ((super::secondary::accepted(req) && effect == super::secondary::RIPOSTE)
-                || (super::air::accepted(req)
-                    && effect == super::air::PACKET
-                    && req.plunge_inputs.contains_key(&index))))
+            && ((effect == super::secondary::RIPOSTE)
+                || (effect == super::air::PACKET && req.plunge_inputs.contains_key(&index))))
 }
 fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
     matches!(&event.data,GameEventData::HitDelivery {metadata,..} if metadata.binding.energy_group_id.as_ref().is_some_and(|g|action.groups.contains_key(g)))
@@ -353,16 +334,11 @@ pub(crate) fn stop(
     Ok(())
 }
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
-    if super::power::accepted(ctx.request) {
-        ctx.record_hypothesis(super::power::MODEL)?;
-    }
     let state = ctx.actor.character.hathor_mut()?;
     let source_timing = ctx.request.uses_source_timing();
     let stage = controls::normal_stage(state, ctx.time_us, source_timing);
     let wraps_chain = source_timing && controls::wraps_normal_chain(state, ctx.time_us);
     let cyclone = (ctx.ability_id == "GA_Hathor_Skill"
-        && super::cyclone::accepted(ctx.request)
         && super::burst::active(ctx.actor, ctx.time_us))
     .then(|| combo_stage(ctx.actor, ctx.time_us));
     ctx.buffs
@@ -379,7 +355,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let plan = profile::select(ctx, stage, wraps_chain, cyclone)?;
     let branch = super::branch::opened(ctx, &plan)?;
     if plan.kind == Kind::Burst {
-        ctx.record_hypothesis(super::burst::MODEL)?;
         ctx.actor.ability_cooldowns.insert(
             "GA_Hathor_UltraSkill".into(),
             ctx.time_us
@@ -513,7 +488,7 @@ fn schedule_notifies(
     Ok(())
 }
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 {
+    if ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     if let Some(action) = ctx
@@ -580,12 +555,9 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn cycle(
-    req: &GameScenarioRequest,
+    _req: &GameScenarioRequest,
     effect: &str,
 ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    if !accepted(req) {
-        return Ok(None);
-    }
     let Some(raw) =
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
     else {
@@ -593,7 +565,6 @@ pub(crate) fn cycle(
     };
     Ok(Some(crate::runtime_api::PacketCycleGrant {
         raw: crate::simulation::ExactFraction::new(raw.numerator(), raw.denominator())?,
-        hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
     }))
 }
 pub(crate) fn interrupt(

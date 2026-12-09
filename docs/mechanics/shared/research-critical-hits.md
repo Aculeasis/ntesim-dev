@@ -2,7 +2,7 @@
 
 The explicit policy enables seed-sensitive experiments without inventing an unverified game RNG/crit binding. Source scripts opt into it via `crit=random`, while structured requests use `GameScenarioRequest.stochastic_crit`.
 
-`GameScenarioRequest.stochastic_crit` is optional (`None` retains deterministic non-critical/expected settlement). Supplying it configures a nonempty `hypothesis`, explicit per-character `eligible_effects` (including the supported `*` wildcard for current/future owner packets), matching `actor_sequences` and `roll_policy: independent_per_target_hit_v1`. Unknown policies/fields, missing actors, empty effect lists, reused or invalid sequence selectors and invalid rates are rejected; nonnegative raw rates above one retain their provenance and clamp to one for sampling. Crit-rate denominators must be in `1..=2^32`.
+`GameScenarioRequest.stochastic_crit` is optional. Its fields are per-character `eligible_effects` (including `*` for owner packets), matching `actor_sequences`, and `roll_policy: independent_per_target_hit_v1`. Unknown policies or fields, missing actors, empty effect lists, reused or invalid sequence selectors and invalid rates are rejected. Raw rates above one retain their provenance and clamp to one for sampling. Crit-rate denominators must be in `1..=2^32`.
 
 Each eligible delivered hit samples uniformly from `[0, denominator)` using the named actor's versioned PCG32 stream with rejection sampling, then compares against the numerator. Separate actors cannot shift each other's stream. Endpoints 0%/100% consume no words; unlisted effects do not roll. This policy declares independent draws per delivered target/hit; it does not assert that NTE uses those rules.
 

@@ -1,6 +1,6 @@
 //! Finite World-time investment, reserved transactions and repay-first exit.
 use crate::runtime_api::{CallbackContext, CastContext};
-use crate::simulation::{ExactFraction, GameEventReceipt, GameScenarioRequest};
+use crate::simulation::{ExactFraction, GameEventReceipt};
 use ntesim_core::kernel::{rng::Rng, state::WidePool};
 use num_traits::ToPrimitive;
 use std::collections::BTreeMap;
@@ -8,8 +8,6 @@ mod ledger;
 mod prices;
 mod transactions;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizMarketV1;
-const TRACE: crate::HypothesisId = crate::HypothesisId::ChizRecordedMarketTraceV1;
 const BURST: &str = "GA_Chiichan073_UltraSkill";
 
 #[derive(Clone, Debug)]
@@ -44,27 +42,6 @@ pub(crate) enum Event {
         generation: u64,
     },
 }
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    accepts(request, MODEL)
-}
-fn accepts(request: &GameScenarioRequest, id: crate::HypothesisId) -> bool {
-    request
-        .model_assumptions
-        .get(id.as_str())
-        .map(String::as_str)
-        == Some(id.description())
-}
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if accepts(request, TRACE) && !accepted(request) {
-        return Err("Chiz recorded market trace requires market_v1".into());
-    }
-    if accepted(request)
-        && (!super::finance::accepted(request) || !super::pressed::accepted(request))
-    {
-        return Err("Chiz market requires exact finance and pressed Skill models".into());
-    }
-    Ok(())
-}
 fn enqueue(ctx: &mut CallbackContext<'_>, time: u64, event: Event) -> Result<(), String> {
     super::pressed::enqueue(
         ctx.queue,
@@ -93,19 +70,12 @@ fn receipt(
     });
 }
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Err("UNSUPPORTED_CHIZ_GRAIN_MARKET: accept chiz.market_v1 to bind the selected financial model".into());
-    }
     if ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str())
         != super::primary_packet(BURST)
     {
         return Err("Chiz market requires canonical Burst input".into());
-    }
-    ctx.record_hypothesis(MODEL)?;
-    if accepts(ctx.request, TRACE) {
-        ctx.record_hypothesis(TRACE)?;
     }
     let primary = ctx.scope_primary_aoe_group("GE_Player_Chiichan073_UltraSkill1_Damage")?;
     let mut groups = BTreeMap::from([(primary, (2_346_949, 10_000))]);
@@ -208,7 +178,6 @@ fn enter(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Result<
         ctx.state.seed,
         owner,
         ctx.request.actors[owner].awakening.has_effect(3),
-        accepts(ctx.request, TRACE),
         ends_at_us,
     )?;
     let generation = finance.market.as_ref().unwrap().generation;
@@ -246,7 +215,6 @@ fn enter(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Result<
             command_index: Some(command),
             generation: Some(generation),
             count: Some(28),
-            active: Some(accepts(ctx.request, TRACE)),
             ..Default::default()
         },
     );

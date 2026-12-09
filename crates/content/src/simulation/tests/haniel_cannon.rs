@@ -1,14 +1,9 @@
 use super::*;
-use crate::characters::haniel::cannon::{MODEL, PACKET};
+use crate::characters::haniel::cannon::PACKET;
 use serde_json::{Value, json};
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::haniel_clock::request();
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
-    let full = crate::characters::haniel::secondary::MODEL;
-    req.model_assumptions
-        .insert(full.into(), full.description().into());
     for index in 1..targets {
         let mut target = req.targets[0].clone();
         target.target_index = index;

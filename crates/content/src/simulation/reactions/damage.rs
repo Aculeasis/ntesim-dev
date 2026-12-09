@@ -67,11 +67,7 @@ pub(in crate::simulation) fn element_resistance(
         )?;
         reduction = reduction.add(ignore)?;
     }
-    resistance_factor(
-        ExactFraction::from_ratio(resistance)?,
-        reduction,
-        NegativeResistanceModel::StandardRational,
-    )
+    resistance_factor(ExactFraction::from_ratio(resistance)?, reduction)
 }
 
 pub(super) fn base_with_intensity(
@@ -172,10 +168,7 @@ pub(in crate::simulation) fn reaction_metadata(
     element: Option<DamageElement>,
     damage_type_ex: &str,
 ) -> Result<ActionPacketMetadata, String> {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: HYPOTHESIS_ID.as_str().into(),
-        description: HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let zero = ExactFraction::new(0, 1)?;
     Ok(ActionPacketMetadata {
         action: ActionMetadata {
@@ -270,20 +263,6 @@ pub(in crate::simulation) fn settle_damage(
     } else {
         non_crit_damage
     };
-    let execution_model_assumption_ids =
-        if let MetadataProvenance::AcceptedModelHypothesis { id, description } =
-            &metadata.packet.provenance
-        {
-            ctx.state.record_receipt_assumption_pairs([
-                (HYPOTHESIS_ID.as_str(), HYPOTHESIS_ID.description()),
-                (id.as_str(), description.as_str()),
-            ])?
-        } else {
-            ctx.state.record_receipt_assumption_pairs([(
-                HYPOTHESIS_ID.as_str(),
-                HYPOTHESIS_ID.description(),
-            )])?
-        };
     let mut vitals = ntesim_core::state::VitalState::new(
         target_hp_current,
         target_hp_max,
@@ -336,7 +315,6 @@ pub(in crate::simulation) fn settle_damage(
             damage_base_override: None,
             control_applications: Vec::new(),
             break_contribution: None,
-            execution_model_assumption_ids,
             scaling_stat: super::super::NativeScalingStat::Atk,
             scaling_rate: crate::formula::Ratio::zero(),
             static_general_damage_bonus: zero,

@@ -1,9 +1,6 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangPlungeV1;
 pub(crate) const PACKET_ID: &str = "GE_Player_Cang_AirAttack_Damage";
-pub(crate) const HEIGHT_ID: HypothesisId = HypothesisId::BaicangHeightAwarePlungeV1;
 
 pub(crate) fn validate_input(
     ctx: &crate::runtime_api::PlungeInputContext<'_>,
@@ -36,10 +33,6 @@ pub(crate) fn public_action() -> crate::build::PublicAction {
             hit_delay_us: 49_876,
         },
         advance_us: 198_548,
-        model_assumptions: [HEIGHT_ID]
-            .into_iter()
-            .map(|id| (id.as_str().into(), id.description().into()))
-            .collect(),
     }
 }
 
@@ -54,13 +47,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     }
 
     let landing = if let Some(input) = ctx.request.plunge_inputs.get(&ctx.command_index) {
-        ctx.record_hypothesis(HEIGHT_ID)?;
         let factor = crate::simulation::ExactFraction::from_ratio(input.height_bonus)?
             .add(crate::simulation::ExactFraction::new(1, 1)?)?;
         ctx.scale_primary_coefficient(PACKET_ID, factor)?;
         input.landing_delay_us
     } else {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         0
     };
     super::timing::primary(

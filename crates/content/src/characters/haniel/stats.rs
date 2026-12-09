@@ -4,7 +4,6 @@ use crate::simulation::{ExactFraction as F, GameScenarioRequest};
 use crate::simulation::{GameAtkTransferCause as Cause, GameAtkTransferReceipt};
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HanielNovaExtractionV1;
 const BUFF: &str = "haniel.friendship_atk";
 const SOURCE: &str = "character:1020";
 
@@ -15,29 +14,19 @@ pub(crate) struct Membership {
     reductions: BTreeMap<usize, F>,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    super::secondary::accepted(request)
-        || request
-            .model_assumptions
-            .get(MODEL.as_str())
-            .map(String::as_str)
-            == Some(MODEL.description())
-}
-
 pub(crate) fn validate_nova(
     request: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
     target: usize,
 ) -> Result<(), String> {
-    if accepted(request) && state.actors.iter().any(|actor| {
+    if state.actors.iter().any(|actor| {
         matches!(
             &actor.character, crate::characters::RuntimeState::Haniel(s) if s.membership.is_some()
         )
-    })
-        && request
-            .targets
-            .get(target)
-            .is_some_and(|t| t.original_atk.is_none())
+    }) && request
+        .targets
+        .get(target)
+        .is_some_and(|t| t.original_atk.is_none())
     {
         return Err("Haniel B2 Nova extraction requires explicit target original_atk".into());
     }
@@ -45,12 +34,11 @@ pub(crate) fn validate_nova(
 }
 
 pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    if !accepted(ctx.request)
-        || ctx.state.actors[owner]
-            .character
-            .haniel_mut()?
-            .membership
-            .is_some()
+    if ctx.state.actors[owner]
+        .character
+        .haniel_mut()?
+        .membership
+        .is_some()
     {
         return Ok(());
     }
@@ -63,11 +51,6 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
     if tier < 2 {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     ctx.state.actors[owner].character.haniel_mut()?.membership = Some(Membership {
         base: F::new(config.static_stats.base_atk.into(), 1)?,
         gain: F::new(0, 1)?,
@@ -90,7 +73,7 @@ pub(crate) fn nova_end(
     target: usize,
     generation: u64,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.state.targets[target].hp_current == 0 {
+    if ctx.state.targets[target].hp_current == 0 {
         return Ok(());
     }
     let Some(member) = ctx.state.actors[owner]

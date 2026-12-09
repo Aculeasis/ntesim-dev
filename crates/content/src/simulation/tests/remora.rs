@@ -29,8 +29,7 @@ pub(super) fn request(remora_at: u64) -> GameScenarioRequest {
 pub(super) fn run(request: &GameScenarioRequest, extra_remora: bool) -> Value {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(request, &limits).unwrap();
-    let (mut execution, assumptions) =
-        PreparedExecution::new(request, request.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(request, request.seed, &[], &[]).unwrap();
     if extra_remora {
         use ntesim_core::buffs::dispatch::{
             BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
@@ -62,12 +61,7 @@ pub(super) fn run(request: &GameScenarioRequest, extra_remora: bool) -> Value {
     execution
         .process_events(request, &limits, &packets, &[], &[])
         .unwrap();
-    serde_json::to_value(
-        execution
-            .into_report(request, request.seed, assumptions)
-            .unwrap(),
-    )
-    .unwrap()
+    serde_json::to_value(execution.into_report(request, request.seed).unwrap()).unwrap()
 }
 
 pub(super) fn charges(report: &Value) -> Vec<&Value> {
@@ -216,9 +210,6 @@ fn charge_uses_live_active_recipient_skips_dead_and_retains_an_independent_bud()
     assert_eq!(event["data"]["exact_after"], "120/1");
     assert_eq!(event["data"]["exact_overflow"], "9/1");
     req.actions.pop();
-    let hypothesis = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(hypothesis.as_str().into(), hypothesis.description().into());
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
         timestamp_us: 3_500_000,
         actor_index: 2,
@@ -324,7 +315,7 @@ fn apply_remora_from_owner_with_retrigger_control_applies_remora_status() {
     let req = request(0);
     let limits = ExecutionLimits::default();
     let _ = crate::simulation::validation::validate_and_resolve(&req, &limits).unwrap();
-    let (mut exec, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+    let mut exec = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
     let mut trace = Vec::new();
     let mut cb = crate::runtime_api::CallbackContext {
         state: &mut exec.state,

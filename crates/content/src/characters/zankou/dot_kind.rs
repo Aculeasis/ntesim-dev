@@ -1,5 +1,3 @@
-use crate::HypothesisId;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DotKind {
     Heartwrench,
@@ -24,12 +22,6 @@ impl DotKind {
         match self {
             Self::Heartwrench => "GA_Zankou_Melee",
             Self::VileAsh => super::vile_ash::ULTRA_ABILITY_ID,
-        }
-    }
-    pub(crate) fn hypothesis(self) -> HypothesisId {
-        match self {
-            Self::Heartwrench => super::forms::MODEL,
-            Self::VileAsh => super::vile_ash::VILE_ASH_SCHEDULING_HYPOTHESIS_ID,
         }
     }
     pub(crate) fn application_stacks(self) -> u32 {

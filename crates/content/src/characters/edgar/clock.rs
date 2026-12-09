@@ -9,7 +9,6 @@ use crate::simulation::{
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::{BTreeMap, BTreeSet};
 pub(super) mod profile;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::EdgarFullKitV1;
 pub(super) const SKILL: &str = "GA_Edgar_Skill";
 pub(super) const BURST: &str = "GA_Edgar_UltraSkill";
 pub(super) const SKILL_PACKET: &str = "GE_Player_Edgar_Skill_Damage";
@@ -73,33 +72,24 @@ pub(crate) enum Event {
     },
 }
 
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    super::secondary::validate(req)
-}
-
 pub(crate) fn validate_hold(
     ctx: &crate::runtime_api::HeldAbilityContext<'_>,
 ) -> Result<(), String> {
     let crate::runtime_api::HeldAbilityContext {
-        request: req,
+        request: _req,
         input: hold,
         ability_id,
         damage_effect_id,
         ..
     } = *ctx;
-    if !accepted(req)
-        || ability_id != SKILL
+    if ability_id != SKILL
         || damage_effect_id != SKILL_PACKET
         || hold.moving
         || hold.reserved_stocks.is_some()
     {
-        return Err("Edgar held input requires full_kit_v1 and canonical stationary Skill".into());
+        return Err(
+            "Edgar held input requires his native Skill and a stationary unreserved hold".into(),
+        );
     }
     Ok(())
 }
@@ -216,7 +206,6 @@ pub(crate) fn stop(
     Ok(())
 }
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
     let continued = crate::characters::normal::continues_at(
         ctx.actor.character.edgar_mut()?.normal_started_us,
         ctx.time_us,
@@ -464,7 +453,7 @@ fn retarget(ctx: &mut CallbackContext<'_>, owner: usize, group: &str) -> Result<
     Ok(())
 }
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 {
+    if ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let (pause, delay) = profile::pause(ctx.damage_effect_id);
@@ -502,28 +491,25 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn recovery(
-    req: &GameScenarioRequest,
+    _req: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
-    if !accepted(req) {
-        return None;
-    }
+) -> Option<u64> {
     let crate::characters::RuntimeState::Edgar(state) = &actor.character else {
         return None;
     };
     let clock = state.clock.as_ref()?;
     let Some(action) = &clock.active else {
-        return (input == "jump").then_some((now, MODEL));
+        return (input == "jump").then_some(now);
     };
     if input == "GA_Edgar_Melee"
         && let Some(start) = riposte_gate(actor, now)
     {
-        return Some((start, MODEL));
+        return Some(start);
     }
     let progress = profile::gate(action.kind, input)?;
-    Some((due(clock, action, progress).ok()?, MODEL))
+    due(clock, action, progress).ok()
 }
 
 pub(super) fn riposte_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
@@ -552,9 +538,6 @@ pub(crate) fn immune(actor: &ActorRuntime, now: u64) -> bool {
 }
 
 pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     ctx.stamina
         .as_deref_mut()
         .ok_or("Edgar Critical Dodge requires paid stamina")?
@@ -568,9 +551,6 @@ pub(crate) fn committed(
     command: usize,
     input: crate::simulation::PlayerInput,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let now = ctx.state.current_time_us;
     stop(&mut ctx.state.actors[owner], ctx.queue, now)?;
     let state = ctx.state.actors[owner].character.edgar_mut()?;

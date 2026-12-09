@@ -8,7 +8,6 @@ use crate::simulation::{
     metadata::InputActionRole, rejection::AdmissionFailure, state::ActorRuntime,
 };
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ZeroSecondaryActionsV1;
 pub(crate) const RIPOSTE: &str = "GE_Player_Female046_PerfectEvadeAttack_Damage";
 pub(crate) const PLUNGE: &str = "GE_Player_Female046_AirAttack_Damage";
 pub(super) const MELEE: &str = "GA_Female046_Melee";
@@ -27,7 +26,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         .then_some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(InputActionRole::CriticalRiposte),
-            model: MODEL,
             timing: Some((RIPOSTE_RECOVERY_US, RIPOSTE_IMPACT_US)),
         })
 }
@@ -39,13 +37,10 @@ pub(crate) fn on_input(actor: &mut ActorRuntime, input: PlayerInput) -> Result<(
     Ok(())
 }
 
-pub(crate) fn jump_recovery(
-    actor: &ActorRuntime,
-    ability: &str,
-) -> Option<(u64, crate::HypothesisId)> {
+pub(crate) fn jump_recovery(actor: &ActorRuntime, ability: &str) -> Option<u64> {
     (ability == "jump"
         && matches!(&actor.character, super::super::RuntimeState::Zero(state) if !state.airborne))
-    .then_some((actor.locked_until_us, MODEL))
+    .then_some(actor.locked_until_us)
 }
 
 pub(crate) fn validate_packet(
@@ -129,7 +124,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             return Ok(false);
         }
     };
-    ctx.record_hypothesis(MODEL)?;
     ctx.actor.character.reset_normal_chain();
     ctx.set_primary_timing(impact, recovery)?;
     super::timing::track_cast(
@@ -172,7 +166,6 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 pub(crate) fn energy(ability: &str, packet: &str) -> Option<DirectPacketEnergyPolicy> {
     (ability == MELEE && matches!(packet, RIPOSTE | PLUNGE)).then_some(DirectPacketEnergyPolicy {
         trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-        hypothesis_id: MODEL,
         event_kind: "zero_secondary_packet_energy_grant",
     })
 }

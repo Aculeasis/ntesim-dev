@@ -297,7 +297,7 @@ Studio report validators, energy and target auditors, and timeline playback SHAL
 #### Scenario: Validating and scrubbing a compact report
 - **GIVEN** a report using cataloged provenance, delta timeline frames, grouped trace fanouts, and `"numerator/denominator"` exact rationals
 - **WHEN** Studio imports or runs the scenario and scrubs through playback frames
-- **THEN** observation validation enforces catalog and assumption invariants, reconstructs every actor and buff snapshot cleanly, and parses wide rationals with exact `BigInt` precision
+- **THEN** observation validation enforces catalog and receipt invariants, reconstructs every actor and buff snapshot cleanly, and parses wide rationals with exact `BigInt` precision
 
 ### Requirement: Team list entry and scenario selection
 

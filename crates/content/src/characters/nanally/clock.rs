@@ -12,7 +12,6 @@ mod notifications;
 mod profile;
 pub(crate) use notifications::{Event, apply as notify};
 pub(crate) use profile::Kind;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::NanallyActionClockV1;
 
 pub(crate) fn skill_timing() -> (u64, u64, u64) {
     (
@@ -164,7 +163,6 @@ fn cast_phase(
     continuation: bool,
     held_until: Option<u64>,
 ) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
     end(ctx.actor, ctx.queue)?;
     let hits = profile::hits(kind);
     if !continuation
@@ -258,13 +256,13 @@ pub(crate) fn recovery(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     let super::super::RuntimeState::Nanally(state) = &actor.character else {
         return None;
     };
     let clock = &state.clock;
     let Some(action) = clock.action.as_ref() else {
-        return dodge_recovery(clock, request, input).map(|time| (time, MODEL));
+        return dodge_recovery(clock, request, input);
     };
     let progress = match input {
         "jump" => action.jump,
@@ -277,16 +275,13 @@ pub(crate) fn recovery(
         "GA_Nanally_Melee" | "GA_Nanally_UltraSkill" => action.recovery,
         _ => return None,
     };
-    deadline(clock, action, progress)
-        .ok()
-        .map(|time| {
-            if input == "GA_Nanally_Melee" {
-                time.max(action.held_until.unwrap_or(0))
-            } else {
-                time
-            }
-        })
-        .map(|time| (time, MODEL))
+    deadline(clock, action, progress).ok().map(|time| {
+        if input == "GA_Nanally_Melee" {
+            time.max(action.held_until.unwrap_or(0))
+        } else {
+            time
+        }
+    })
 }
 
 fn dodge_recovery(clock: &Clock, request: &GameScenarioRequest, input: &str) -> Option<u64> {
@@ -340,16 +335,8 @@ pub(crate) fn input(
 }
 
 pub(crate) fn validate_interrupt(
-    request: &crate::simulation::GameScenarioRequest,
+    _request: &crate::simulation::GameScenarioRequest,
 ) -> Result<(), String> {
-    if request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        != Some(MODEL.description())
-    {
-        return Err("Nanally interruption requires action_clock_v1".into());
-    }
     Ok(())
 }
 

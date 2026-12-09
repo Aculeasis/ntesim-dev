@@ -71,11 +71,10 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     {
         return Err("Chaos ordinary Crime model requires the canonical first primary input; alternate actions remain separate bindings".into());
     }
-    ctx.record_hypothesis(super::resources::MODEL)?;
     let normal = ctx.ability_id == "GA_Chaos071_Melee";
     let transformed = super::form::active(ctx.actor);
     let state = ctx.actor.character.chaos_mut()?;
-    let (packets, model) = if normal {
+    let packets = if normal {
         if state.entry_normal_ready {
             state.normal_stage = 0;
         }
@@ -87,28 +86,21 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         let stage = state.normal_stage;
         state.normal_stage = (stage + 1) % 5;
         state.normal_started_us = Some(ctx.actor.locked_until_us);
-        (
-            if transformed {
-                TRANSFORMED[stage]
-            } else {
-                NORMALS[stage]
-            },
-            super::skill::CHAIN_HYPOTHESIS_ID,
-        )
+        if transformed {
+            TRANSFORMED[stage]
+        } else {
+            NORMALS[stage]
+        }
     } else {
         state.entry_normal_ready = false;
         state.normal_stage = 0;
         state.normal_started_us = None;
         if ctx.ability_id == "GA_Chaos071_Skill" {
-            (SKILL, super::skill::SKILL_PACKETS_HYPOTHESIS_ID)
+            SKILL
         } else {
-            (BURST, super::skill::BURST_PACKETS_HYPOTHESIS_ID)
+            BURST
         }
     };
-    ctx.record_hypothesis(model)?;
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
-    }
     if Some(packets[0]) != super::primary_packet(ctx.ability_id) {
         ctx.replace_native_primary_packet(packets[0])?;
     }

@@ -1,6 +1,5 @@
 use super::owner_rotations::{assert_hit_oracle, push_packets};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn hotori_continuing_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -21,27 +20,6 @@ fn hotori_continuing_request(case: &Case) -> GameScenarioRequest {
     req.targets[0].defense = 1080;
     req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 72_000_000;
-
-    req.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hotori::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::hotori::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::hotori::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
     let mut actions = Vec::new();
     for input in 0..20 {
@@ -197,17 +175,4 @@ fn hotori_zero_start_skill_burst_and_continuation_rotation() {
             fraction(2091, 5000)
         );
     }
-
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "hotori.ordinary_hit_energy_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "hotori.normal_chain_v1"
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "hotori.skill_burst_packets_v1"
-    ));
 }

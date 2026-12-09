@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -9,7 +8,6 @@ use ntesim_core::buffs::dispatch::{
 };
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsDustbinV1;
 pub(crate) const BUFF_ID: &str = "dustbin.break_intensity";
 pub(crate) const ICD_BUFF_ID: &str = "dustbin.break_cooldown";
 pub(crate) const SOURCE: &str = "weapon:fork_dustbin";
@@ -86,11 +84,6 @@ pub(crate) fn on_break_reduced(
         if !matches!(proc, GearProcConfig::DustbinBreak { .. }) {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut state.execution_model_assumptions,
-            HYPOTHESIS_ID,
-        )?;
         if try_grant_break_buff(
             &mut state.buffs,
             actor_index,

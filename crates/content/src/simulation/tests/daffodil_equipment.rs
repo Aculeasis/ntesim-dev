@@ -1,7 +1,6 @@
 use super::daffodil_secondary::request as support_request;
 use super::*;
 use crate::characters::daffodil::secondary::QTE;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 fn actor_request(powered_diabolos: bool) -> GameScenarioRequest {
@@ -161,10 +160,6 @@ fn daffodil_support_funds_black_tome_arc_and_diabolos_only_powers_qualified_chao
     }));
     assert_eq!(powered_req.actors[0].weapon_tier, 1);
     assert_eq!(powered_req.actors[0].set_id.as_deref(), Some("set:Suit1"));
-    assert!(has_assumption_id(
-        &powered["resolved_model_assumption_ids"],
-        crate::sets::diabolos::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

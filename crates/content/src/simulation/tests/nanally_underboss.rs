@@ -217,9 +217,6 @@ fn underboss_full_normal_chain_and_skill_capture_burst_talent_without_team_charg
 #[test]
 fn nanally_spheres_and_boxes_cap_targets_without_multiplying_resources() {
     let mut req = scenario(&[]);
-    let model = crate::simulation::break_state::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let full = Ratio {
         numerator: 100,
         denominator: 1,
@@ -390,12 +387,6 @@ fn underboss_launch_precedes_legal_switch_and_death_cancels_unissued_groups() {
                 actor_index: 0,
                 delivered_damage: req.actors[0].initial_hp,
             });
-            req.model_assumptions.insert(
-                super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-                super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-                    .description()
-                    .into(),
-            );
         }
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(children(&report).len(), usize::from(!defeated));
@@ -490,9 +481,6 @@ fn underboss_a5_stacks_persist_across_summons_until_combat_exit() {
         let mut req = scenario(&[5]);
         req.relative_duration_us = 25_000_000;
         if leave_combat {
-            let model = crate::characters::nanally::combat::MODEL;
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
             req.combat_transition_events = vec![
                 GameActorCombatTransitionEvent {
                     timestamp_us: 16_000_000,

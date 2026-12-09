@@ -22,8 +22,6 @@ pub(crate) struct StoredWord {
 pub(crate) struct State {
     pub(crate) domain_start_us: u64,
     pub(crate) domain_until_us: u64,
-    pub(crate) power_word_stacks: u32,
-    pub(crate) power_word_until_us: u64,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) domain_generation: u64,
@@ -49,40 +47,34 @@ pub(crate) struct State {
     pub(crate) riposte_ready: bool,
     pub(crate) skill_stacks_by_command: std::collections::BTreeMap<usize, u32>,
     pub(crate) connected_commands: std::collections::BTreeSet<usize>,
-    pub(crate) power_words_mode: bool,
 }
 
 pub(crate) fn source_atk_percent(
     config: &crate::simulation::GameActorConfig,
     actor: &crate::simulation::state::ActorRuntime,
     now: u64,
-    phase2: bool,
 ) -> Result<ExactFraction, String> {
     let crate::characters::RuntimeState::Baicang(state) = &actor.character else {
         return ExactFraction::new(0, 1);
     };
-    let base = if phase2 && super::etd::has_passive(config) {
+    let base = if super::etd::has_passive(config) {
         ExactFraction::new(1, 5)?
     } else {
         ExactFraction::new(0, 1)?
     };
-    let stacks = if !config.awakening.has_effect(2) {
-        0
-    } else if phase2 {
+    let stacks = if config.awakening.has_effect(2) {
         state
             .a2_stack_expiries
             .iter()
             .filter(|&&expiry| expiry > now)
             .count() as u128
-    } else if state.power_word_until_us > now {
-        u128::from(state.power_word_stacks)
     } else {
         0
     };
     base.add(ExactFraction::new(stacks * 3, 50)?)
 }
 
-fn apply_phase2_skill_bonus(
+fn apply_word_skill_bonus(
     ctx: &DamageContext<'_>,
     state: &State,
     is_skill: bool,
@@ -102,19 +94,6 @@ fn apply_phase2_skill_bonus(
     Ok(dmg_bonus)
 }
 
-fn apply_legacy_bonus(
-    ctx: &DamageContext<'_>,
-    has_domain: bool,
-    is_skill: bool,
-    mut dmg_bonus: HitModifiers,
-) -> Result<HitModifiers, String> {
-    if ctx.config.awakening.has_effect(1) && has_domain && is_skill {
-        dmg_bonus = dmg_bonus.add_damage(ExactFraction::new(3, 10)?)?;
-    }
-
-    Ok(dmg_bonus)
-}
-
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     dmg_bonus: HitModifiers,
@@ -125,28 +104,15 @@ pub(crate) fn damage_bonus(
         return Ok(dmg_bonus);
     }
 
-    let has_domain = matches!(
-        &ctx.actor.character,
-        crate::characters::RuntimeState::Baicang(state) if state.domain_start_us <= ctx.time_us && state.domain_until_us > ctx.time_us
-    );
-
     let is_skill = ctx
         .action_metadata
         .categories
         .contains(&crate::simulation::metadata::ActionCategory::Skill);
 
     if let crate::characters::RuntimeState::Baicang(state) = &ctx.actor.character {
-        let bonus = dmg_bonus.add_atk_percent(source_atk_percent(
-            actor_config,
-            ctx.actor,
-            ctx.time_us,
-            state.power_words_mode,
-        )?)?;
-        if state.power_words_mode {
-            apply_phase2_skill_bonus(ctx, state, is_skill, bonus)
-        } else {
-            apply_legacy_bonus(ctx, has_domain, is_skill, bonus)
-        }
+        let bonus =
+            dmg_bonus.add_atk_percent(source_atk_percent(actor_config, ctx.actor, ctx.time_us)?)?;
+        apply_word_skill_bonus(ctx, state, is_skill, bonus)
     } else {
         Ok(dmg_bonus)
     }
@@ -224,9 +190,6 @@ impl State {
         }
         if object {
             future(&mut self.domain_until_us, from, delta)?;
-        }
-        if world {
-            future(&mut self.power_word_until_us, from, delta)?;
         }
         if world {
             future(&mut self.fatal_hit_immune_until_us, from, delta)?;

@@ -2,7 +2,6 @@ use super::*;
 use crate::formula::Ratio;
 use crate::simulation::ExactFraction;
 use crate::simulation::GameActionCommand;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -78,7 +77,7 @@ fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
     req.relative_duration_us = 4_000_000;
     let packets =
         crate::simulation::validation::validate_and_resolve(&req, &Default::default()).unwrap();
-    let (mut execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
     execution
         .process_events(&req, &Default::default(), &packets, &[], &[])
         .unwrap();
@@ -98,79 +97,64 @@ fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
 }
 
 #[test]
-fn a5_once_per_target_break_uses_story_boss_exclusion_and_real_combat_reset() {
+fn a5_break_reaches_bosses_once_per_target_per_combat() {
     let source = "options duration=35; zankou char lvl=80/80 awakening=[5] talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0 boss=true;
         active zankou; repeat 4 {zankou attack; wait(0);}
         zankou skill; wait(8); repeat 4 {zankou attack; wait(0);} zankou skill;";
-    let base = PreparedSourceScenario::new(source, Default::default(), &Default::default())
+    let mut req = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
         .unwrap()
         .request;
-    for story in [false, true] {
-        let mut req = base.clone();
-        req.targets[1].is_boss = true;
-        if story {
-            let id = crate::HypothesisId::ZankouStoryModeV1;
-            req.model_assumptions
-                .insert(id.into(), id.description().into());
-        }
-        for target in &mut req.targets {
-            target.break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
-                capacity: Ratio {
-                    numerator: 1000,
-                    denominator: 1,
-                },
-                current_gauge: Ratio {
-                    numerator: 1000,
-                    denominator: 1,
-                },
-                broken_duration_us: 1_000_000,
-                discord_fraction: None,
-            });
-        }
-        let report = run_game_scenario(&req, &Default::default()).unwrap();
-        let impulses: Vec<_> = report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|e| e["event_kind"] == "zankou_a5_impulse")
-            .collect();
-        assert_eq!(impulses.len(), if story { 1 } else { 2 }, "{report}");
-        assert!(
-            report["trace"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|e| e["event_kind"] == "target_broken_enter"
-                    || e["event_kind"] == "target_broken"),
-            "{report}"
-        );
-        req.combat_transition_events = vec![
-            crate::simulation::GameActorCombatTransitionEvent {
-                timestamp_us: 15_000_000,
-                actor_index: 0,
-                leaving: true,
+    for target in &mut req.targets {
+        target.break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+            capacity: Ratio {
+                numerator: 1000,
+                denominator: 1,
             },
-            crate::simulation::GameActorCombatTransitionEvent {
-                timestamp_us: 16_000_000,
-                actor_index: 0,
-                leaving: false,
+            current_gauge: Ratio {
+                numerator: 1000,
+                denominator: 1,
             },
-        ];
-        let report = run_game_scenario(&req, &Default::default()).unwrap();
-        assert_eq!(
-            report["trace"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|e| e["event_kind"] == "zankou_a5_impulse")
-                .count(),
-            if story { 2 } else { 4 }
-        );
+            broken_duration_us: 1_000_000,
+            discord_fraction: None,
+        });
     }
+    let impulses = |report: &serde_json::Value| {
+        assert_eq!(report["execution_completed"], true, "{report}");
+        let trace = report["trace"].as_array().unwrap();
+        trace
+            .iter()
+            .filter(|event| event["event_kind"] == "zankou_a5_impulse")
+            .map(|event| {
+                let target = event["data"]["target_index"].as_u64().unwrap();
+                assert!(trace.iter().any(|entry| {
+                    entry["event_kind"] == "target_broken"
+                        && entry["time_us"] == event["time_us"]
+                        && entry["data"]["target_index"] == target
+                }));
+                target
+            })
+            .collect::<Vec<_>>()
+    };
+    let report = run_game_scenario(&req, &Default::default()).unwrap();
+    assert_eq!(impulses(&report), [0, 1]);
+    req.combat_transition_events = vec![
+        crate::simulation::GameActorCombatTransitionEvent {
+            timestamp_us: 15_000_000,
+            actor_index: 0,
+            leaving: true,
+        },
+        crate::simulation::GameActorCombatTransitionEvent {
+            timestamp_us: 16_000_000,
+            actor_index: 0,
+            leaving: false,
+        },
+    ];
+    let report = run_game_scenario(&req, &Default::default()).unwrap();
+    assert_eq!(impulses(&report), [0, 1, 0, 1]);
 }
 
 #[test]
@@ -265,9 +249,6 @@ fn a3_delusion_phase_survives_refresh_and_ends_on_swap_or_actual_defeat() {
     req.input_time_contexts.clear();
     req.active_actor_index = 1;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(vec![1, 3]).unwrap();
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 1_500_000,
@@ -309,7 +290,7 @@ fn crimson_reverie_sets_cycle_once_and_does_not_refill_on_field_entry_or_after_t
     for initial in [0, 40, 100] {
         let mut req = entry_request();
         req.actors[0].initial_cycle = initial;
-        let (mut execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+        let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
         assert_eq!(execution.state.actors[0].cycle.current(), 100);
         assert_eq!(execution.state.actors[1].cycle.current(), 0);
         assert!(
@@ -387,11 +368,6 @@ fn crimson_reverie_self_ci_does_not_change_twinflight_nova_captures_or_child() {
             assert_eq!(hit["actor_index"], 1);
             assert_eq!(hit["non_crit_damage"], json!("53100/1"));
         }
-        let id = crate::characters::zankou::passives::HYPOTHESIS_ID;
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            id.as_str()
-        ));
     }
 }
 
@@ -399,28 +375,16 @@ fn crimson_reverie_self_ci_does_not_change_twinflight_nova_captures_or_child() {
 fn crimson_reverie_dead_owner_gets_no_entry_cycle() {
     let mut req = entry_request();
     req.actors[0].initial_hp = 0;
-    let (execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+    let execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
     assert_eq!(execution.state.actors[0].cycle.current(), 0);
 }
 
 #[test]
 fn silent_sunset_applies_on_switch() {
-    let mut req = entry_request();
-    let id = crate::characters::zankou::passives::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
-    let base = crate::HypothesisId::CombatEsperCycleReactionsV1;
-    req.model_assumptions
-        .insert(base.into(), base.description().into());
-    let (mut execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+    let req = entry_request();
+    let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
     execution.switch_actor(&req, &[], 0, 1, 0).unwrap();
     assert_eq!(execution.state.active_actor_index, 1);
-    assert!(
-        execution
-            .state
-            .execution_model_assumptions
-            .contains_key(crate::characters::zankou::scorch::HYPOTHESIS_ID.as_str())
-    );
 }
 
 #[test]
@@ -442,7 +406,7 @@ fn failed_skill_admission_preserves_earned_entry_and_predecessor_state() {
     let packets =
         crate::simulation::validation::validate_and_resolve(&rejected, &Default::default())
             .unwrap();
-    let (mut execution, _) = PreparedExecution::new(&rejected, rejected.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&rejected, rejected.seed, &[], &[]).unwrap();
     execution
         .process_events(&rejected, &Default::default(), &packets, &[], &[])
         .unwrap();
@@ -482,7 +446,7 @@ fn managed_hunt_delusion_overlap_expire_exactly_and_never_change_ally_damage_bon
         req.relative_duration_us = now;
         let packets =
             crate::simulation::validation::validate_and_resolve(&req, &Default::default()).unwrap();
-        let (mut execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+        let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
         execution
             .process_events(&req, &Default::default(), &packets, &[], &[])
             .unwrap();
@@ -526,7 +490,7 @@ fn permanent_form_modifiers_require_selected_a1_and_a_living_source() {
         req.relative_duration_us = 6_000_000;
         req.active_actor_index = 1;
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(nodes.clone()).unwrap();
-        let (execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+        let execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
         let stats = execution
             .state
             .buffs
@@ -552,9 +516,6 @@ fn permanent_form_modifiers_require_selected_a1_and_a_living_source() {
                 denominator: 2
             })
         );
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.incoming_damage_events
             .push(crate::simulation::GameActorDamageEvent {
                 timestamp_us: 5_000_000,
@@ -563,7 +524,7 @@ fn permanent_form_modifiers_require_selected_a1_and_a_living_source() {
             });
         let packets =
             crate::simulation::validation::validate_and_resolve(&req, &Default::default()).unwrap();
-        let (mut execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+        let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
         execution
             .process_events(&req, &Default::default(), &packets, &[], &[])
             .unwrap();
@@ -632,9 +593,6 @@ fn kindling_admission_and_actual_defeat_clear_stored_or_captured_one_stack() {
         req.actions.truncate(index + usize::from(capture));
         req.input_time_contexts.clear();
         req.relative_duration_us = time + 2_000_000;
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.incoming_damage_events
             .push(crate::simulation::GameActorDamageEvent {
                 timestamp_us: time + 1_000_000,
@@ -643,7 +601,7 @@ fn kindling_admission_and_actual_defeat_clear_stored_or_captured_one_stack() {
             });
         let packets =
             crate::simulation::validation::validate_and_resolve(&req, &Default::default()).unwrap();
-        let (mut execution, _) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+        let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
         execution
             .process_events(&req, &Default::default(), &packets, &[], &[])
             .unwrap();

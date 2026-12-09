@@ -1,12 +1,10 @@
 use super::blackbird_secondary::{dash, stamina};
 use super::*;
-use crate::characters::chiz::secondary::{MODEL, PLUNGE, RIPOSTE};
+use crate::characters::chiz::secondary::{PLUNGE, RIPOSTE};
 use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_cancel::request(targets);
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
     stamina(&mut req, 100);
     req
 }

@@ -2,11 +2,7 @@ use super::daffodil_clock::{chain, normal, run, skill};
 use super::*;
 use serde_json::json;
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
-    let mut req = super::daffodil_clock::request(targets);
-    let model = crate::characters::daffodil::clock::cancel::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    req
+    super::daffodil_clock::request(targets)
 }
 fn jump(time: u64) -> GameActionCommand {
     GameActionCommand::PlayerInput {

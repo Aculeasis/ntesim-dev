@@ -8,7 +8,7 @@ pub(crate) fn committed(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if input == PlayerInput::Arc || !super::accepted(ctx.request) {
+    if input == PlayerInput::Arc {
         return Ok(());
     }
     let now = ctx.state.current_time_us;
@@ -75,8 +75,8 @@ fn dodge(
     Ok(())
 }
 pub(crate) fn validate_parry(req: &GameScenarioRequest) -> Result<(), String> {
-    if !super::accepted(req) || req.combat_stamina.is_none() {
-        return Err("Mint parry requires ordinary_clock_v1 and paid Dodge stamina".into());
+    if req.combat_stamina.is_none() {
+        return Err("Mint parry requires a stamina profile for paid Dodge".into());
     }
     Ok(())
 }
@@ -99,11 +99,6 @@ pub(crate) fn parry(
         .filter(|a| matches!(a.kind, Kind::Dodge(_)))
         .ok_or("Mint parry requires paid Dodge")?;
     let command = action.command;
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     actor.character.mint_mut()?.riposte_ready = false;
     super::stop(actor, ctx.queue, now, ctx.state.combat_stamina.as_mut())?;
     dodge(

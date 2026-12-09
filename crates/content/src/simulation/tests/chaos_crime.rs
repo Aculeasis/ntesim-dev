@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = base_request();
-    let model = crate::HypothesisId::ChaosOrdinaryCrimeV1;
-    req.model_assumptions
-        .insert(model.as_str().into(), model.description().into());
     req.actors[0].initial_energy = 0;
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     for index in 1..targets {
@@ -189,22 +186,20 @@ fn one_packet_receipt(
         },
     )
     .unwrap();
-    let packet = crate::simulation::metadata::resolve_requested_action_packet(
-        &req.content_id,
-        ntesim_data::skill_levels::frozen::tables(),
-        "character:1071",
-        "GA_Chaos071_Melee",
-        effect,
-        None,
-        &req.model_assumptions,
-    )
-    .unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
     let mut trace = Vec::new();
-    let mut assumptions = BTreeMap::new();
     let mut control_applications = Vec::new();
     for &(target_index, applied_hp_loss) in order {
+        let packet = crate::simulation::metadata::resolve_requested_action_packet(
+            &req.content_id,
+            ntesim_data::skill_levels::frozen::tables(),
+            "character:1071",
+            "GA_Chaos071_Melee",
+            effect,
+            None,
+        )
+        .unwrap();
         crate::characters::chaos::resources::on_hit(&mut crate::runtime_api::ActorHitContext {
             hit_index: 0,
             packet_group_id: Some("test:ordinary:1"),
@@ -217,7 +212,6 @@ fn one_packet_receipt(
             active_actor_index: 0,
             command_index: 0,
             request: &req,
-            execution_assumptions: &mut assumptions,
             action_metadata: &packet.action,
             target_level: 80,
             queue: &mut queue,

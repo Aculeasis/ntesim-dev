@@ -1,7 +1,6 @@
 //! Finite intrinsic Gaze generations on the real combat axis.
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{GameDummyCombatEvent, GameEventReceipt, GameScenarioRequest};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorGazeV1;
 const INTERVAL: u64 = 5_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,30 +44,14 @@ pub(crate) struct Event {
     generation: u64,
     mark: Option<Mark>,
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(req) {
-        return if req.dummy_combat_events.is_empty() {
-            Ok(())
-        } else {
-            Err(
-                "dummy combat observations require an accepted content observer (hathor.gaze_v1)"
-                    .into(),
-            )
-        };
-    }
-    if !super::power::accepted(req)
-        || !req
+    if !req.dummy_combat_events.is_empty()
+        && !req
             .actors
             .iter()
             .any(|a| a.character_id == "character:1025")
     {
-        return Err("hathor.gaze_v1 requires party Hathor and tap_power_v1".into());
+        return Err("Dummy combat observations require Hathor in the party".into());
     }
     Ok(())
 }
@@ -159,14 +142,6 @@ fn trace(
     });
 }
 pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     for owner in 0..ctx.request.actors.len() {
         if ctx.request.actors[owner].character_id != "character:1025"
             || ctx.state.actors[owner].hp == 0
@@ -350,9 +325,6 @@ pub(crate) fn contact(ctx: &mut CallbackContext<'_>, target: usize) -> Result<()
     Ok(())
 }
 pub(crate) fn observe(ctx: &mut CallbackContext<'_>, index: usize) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let event = ctx.request.dummy_combat_events[index].clone();
     let target = event.target_index();
     let recipient_alive = match event {

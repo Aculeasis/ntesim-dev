@@ -1,10 +1,7 @@
-use crate::HypothesisId;
 use crate::runtime_api::ActorHitContext;
 use crate::simulation::ExactFraction;
 use ntesim_core::buffs::dispatch::BuffRecipient;
 use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaCrescendoB4V1;
 
 pub(crate) fn is_bullet_packet(packet_id: &str) -> bool {
     matches!(
@@ -20,13 +17,6 @@ pub(crate) fn is_bullet_packet(packet_id: &str) -> bool {
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if !is_bullet_packet(ctx.damage_effect_id) {
-        return Ok(());
-    }
-    if !ctx
-        .request
-        .model_assumptions
-        .contains_key(HYPOTHESIS_ID.as_str())
-    {
         return Ok(());
     }
     if ctx.config.character_id != "character:1070" {

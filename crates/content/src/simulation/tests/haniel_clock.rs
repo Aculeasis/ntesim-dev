@@ -1,5 +1,4 @@
 use super::*;
-use crate::characters::haniel::clock;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::{Value, json};
 
@@ -12,8 +11,6 @@ pub(super) fn request() -> GameScenarioRequest {
     req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
     req.relative_duration_us = 30_000_000;
-    req.model_assumptions
-        .insert(clock::MODEL.into(), clock::MODEL.description().into());
     req
 }
 fn normal(time: u64) -> GameActionCommand {
@@ -237,7 +234,7 @@ fn haniel_clock_nominal_skill_cooldown_is_not_caller_timing() {
 #[test]
 fn haniel_clock_field_exit_preserves_owned_ensemble_coordinate_and_live_aura() {
     let mut req = request();
-    req.relative_duration_us = 5_000_000;
+    req.relative_duration_us = 9_000_000;
     let mut ally = req.actors[0].clone();
     ally.slot = 1;
     ally.character_id = "character:1019".into();
@@ -245,12 +242,12 @@ fn haniel_clock_field_exit_preserves_owned_ensemble_coordinate_and_live_aura() {
     req.actions = vec![
         skill(0),
         GameActionCommand::SwitchActor {
-            timestamp_us: 2_000_000,
+            timestamp_us: 1_309_354,
             target_actor_index: 1,
             cooldown_us: 0,
         },
     ];
-    for time in [2_100_000, 2_600_000, 3_100_000, 3_600_000] {
+    for time in [1_400_000, 3_550_000, 5_700_000, 7_850_000] {
         req.actions.push(super::haniel_actions::make_action(
             time,
             1,
@@ -270,7 +267,7 @@ fn haniel_clock_field_exit_preserves_owned_ensemble_coordinate_and_live_aura() {
     assert_eq!(ensemble.len(), 1);
     assert_eq!(ensemble[0]["actor_index"], 0);
     assert_eq!(ensemble[0]["command_index"], 0);
-    assert_eq!(ensemble[0]["time_us"], 3_600_100);
+    assert_eq!(ensemble[0]["time_us"], 8_004_636);
     assert_eq!(ensemble[0]["non_crit_damage"], json!("40131/200"));
     assert_eq!(
         r["final_actor_states"][0]["resources"]["haniel.plot_armor"]["current"],

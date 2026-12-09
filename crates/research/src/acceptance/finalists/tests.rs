@@ -68,7 +68,6 @@ fn finalist_evaluation_verifies_sustainability_timing_and_classification() {
     let req = FinalistValidationRequest {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: DEFAULT_FINALIST_HYPOTHESIS.into(),
         composition: comp.into(),
         scenario_kind: AcceptanceScenarioKind::SingleTargetReal120,
         seeds: vec![42, 43, 44, 45, 46],
@@ -105,7 +104,6 @@ fn finalist_evaluation_verifies_sustainability_timing_and_classification() {
     let unconv_req = FinalistValidationRequest {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: DEFAULT_FINALIST_HYPOTHESIS.into(),
         composition: unconv_comp.into(),
         scenario_kind: AcceptanceScenarioKind::SingleTargetReal120,
         seeds: vec![10, 20, 30],
@@ -137,7 +135,6 @@ fn explicit_empty_crit_policy_is_rejected_instead_of_replaced_and_nominal_timing
     let mut request = FinalistValidationRequest {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: "test explicit inputs".into(),
         composition: "mint+sakiri+zero+iroi".into(),
         scenario_kind: AcceptanceScenarioKind::SingleTargetReal120,
         seeds: vec![42],
@@ -153,7 +150,6 @@ fn explicit_empty_crit_policy_is_rejected_instead_of_replaced_and_nominal_timing
         ],
         research_crit: Some(ResearchCritPolicy {
             roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
-            hypothesis: "explicit empty policy".into(),
             eligible_effects: BTreeMap::new(),
             actor_sequences: BTreeMap::new(),
         }),

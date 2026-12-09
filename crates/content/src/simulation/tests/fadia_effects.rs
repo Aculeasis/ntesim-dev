@@ -4,12 +4,6 @@ use serde_json::json;
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::fadia_clock::request(targets);
     req.actors[0].initial_hp = 10000;
-    let model = crate::characters::fadia::effects::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.relative_duration_us = 20000000;
     req
 }
@@ -121,9 +115,6 @@ fn fadia_a5_gives_live_lilith_crit_rate_to_arc_packets() {
         },
         duration_us: 5_000_000,
     }];
-    let model = crate::simulation::hp_cost::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actions = vec![burst(0)];
     for (timestamp_us, crit_rate) in [(5_000_000, "1/2"), (15_000_000, "0/1")] {
         req.actions.truncate(1);
@@ -290,9 +281,6 @@ fn fadia_burst_snapshots_branch_before_hp_suit_but_heals_and_hits_after_the_gran
         duration_us: 10000000,
         max_stacks: 10,
     });
-    let model = crate::HypothesisId::SetsHpSuitV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actions = vec![burst(0)];
     let r = super::edgar_full::run(&req);
     assert_eq!(

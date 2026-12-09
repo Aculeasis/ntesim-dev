@@ -75,7 +75,7 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     input: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
         return None;
     };
@@ -83,20 +83,17 @@ pub(crate) fn recovery(
         && req.uses_source_timing()
         && let Some(gate) = normal_gate(state, now)
     {
-        return Some((gate, MODEL));
-    }
-    if !super::super::secondary::accepted(req) {
-        return None;
+        return Some(gate);
     }
     let Some(action) = state.clock.as_ref()?.active.as_ref() else {
-        return (input == "jump").then_some((now, super::super::secondary::MODEL));
+        return (input == "jump").then_some(now);
     };
     if input == "GA_Haniel_Melee"
         && let Some(ready) = state.riposte_ready_us
         && let Some((open, close)) = critical_riposte_window(action)
         && now < close
     {
-        return Some((open.max(ready), super::super::secondary::MODEL));
+        return Some(open.max(ready));
     }
     let normal_recovery = match action.kind {
         Kind::Normal(stage) => RECOVERY[stage],
@@ -147,10 +144,7 @@ pub(crate) fn recovery(
         (_, "jump" | "dash" | "GA_Haniel_Melee" | SKILL | BURST) => normal_recovery,
         _ => return None,
     };
-    Some((
-        action.start.checked_add(gate)?.checked_add(action.pause)?,
-        super::super::secondary::MODEL,
-    ))
+    action.start.checked_add(gate)?.checked_add(action.pause)
 }
 pub(crate) fn dodging(actor: &ActorRuntime, now: u64) -> bool {
     matches!(&actor.character,crate::characters::RuntimeState::Haniel(s) if s.clock.as_ref().and_then(|c|c.active.as_ref()).is_some_and(|a|matches!(a.kind,Kind::Dodge { .. })) && now<actor.locked_until_us)
@@ -161,9 +155,6 @@ pub(crate) fn committed(
     command: usize,
     input: crate::simulation::PlayerInput,
 ) -> Result<(), String> {
-    if !super::super::secondary::accepted(ctx.request) {
-        return Ok(());
-    }
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     stop(actor, ctx.queue, now)?;

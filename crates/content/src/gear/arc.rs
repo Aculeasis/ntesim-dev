@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{GameActorConfig, GearProcConfig};
 
@@ -12,20 +11,32 @@ pub(crate) enum Arc {
     CommanderTigerTalisman(crate::weapons::tiger_tally::arc::Parameters),
 }
 
-pub(crate) fn hypothesis(weapon_id: &str) -> Option<HypothesisId> {
-    if weapon_id.eq_ignore_ascii_case("weapon:fork_jingmotingyuan") {
-        Some(crate::weapons::jingmotingyuan::HYPOTHESIS_ID)
-    } else if weapon_id.eq_ignore_ascii_case("weapon:fork_rishi") {
-        Some(crate::weapons::rishi::HYPOTHESIS_ID)
-    } else if weapon_id.eq_ignore_ascii_case("weapon:fork_PoliceRat") {
-        Some(crate::weapons::police_rat::HYPOTHESIS_ID)
-    } else if weapon_id.eq_ignore_ascii_case("weapon:fork_BlackBook") {
-        Some(crate::weapons::black_book::HYPOTHESIS_ID)
-    } else if weapon_id.eq_ignore_ascii_case(crate::weapons::tiger_tally::SOURCE) {
-        Some(crate::weapons::tiger_tally::HYPOTHESIS_ID)
-    } else {
-        None
-    }
+#[derive(Clone, Copy)]
+enum ArcWeapon {
+    SilentGarden,
+    Eclipse,
+    OfficerWhisker,
+    BlackBook,
+    CommanderTigerTalisman,
+}
+
+fn weapon(weapon_id: &str) -> Option<ArcWeapon> {
+    [
+        ("weapon:fork_jingmotingyuan", ArcWeapon::SilentGarden),
+        ("weapon:fork_rishi", ArcWeapon::Eclipse),
+        ("weapon:fork_PoliceRat", ArcWeapon::OfficerWhisker),
+        ("weapon:fork_BlackBook", ArcWeapon::BlackBook),
+        (
+            crate::weapons::tiger_tally::SOURCE,
+            ArcWeapon::CommanderTigerTalisman,
+        ),
+    ]
+    .into_iter()
+    .find_map(|(id, kind)| weapon_id.eq_ignore_ascii_case(id).then_some(kind))
+}
+
+pub(crate) fn supports(weapon_id: &str) -> bool {
+    weapon(weapon_id).is_some()
 }
 
 impl Arc {
@@ -44,8 +55,8 @@ impl Arc {
     }
 
     pub(crate) fn project(actor: &GameActorConfig) -> Result<Self, String> {
-        match hypothesis(&actor.weapon_id) {
-            Some(crate::HypothesisId::WeaponsJingmotingyuanV1) => {
+        match weapon(&actor.weapon_id) {
+            Some(ArcWeapon::SilentGarden) => {
                 if !actor
                     .gear_procs
                     .iter()
@@ -57,25 +68,25 @@ impl Arc {
                     crate::weapons::jingmotingyuan::arc::parameters(actor)?,
                 ))
             }
-            Some(crate::HypothesisId::WeaponsRishiV2) => {
+            Some(ArcWeapon::Eclipse) => {
                 let (duration_us, cooldown_us) = crate::weapons::rishi::arc_parameters(actor)?;
                 Ok(Self::Eclipse {
                     duration_us,
                     cooldown_us,
                 })
             }
-            Some(crate::HypothesisId::WeaponsPoliceRatV3) => Ok(Self::OfficerWhisker(
+            Some(ArcWeapon::OfficerWhisker) => Ok(Self::OfficerWhisker(
                 crate::weapons::police_rat::arc::parameters(actor)?,
             )),
-            Some(crate::HypothesisId::WeaponsBlackBookV1) => {
+            Some(ArcWeapon::BlackBook) => {
                 Ok(Self::BlackBook(crate::weapons::black_book::arc::parameters(
                     actor,
                 )?))
             }
-            Some(crate::HypothesisId::WeaponsTigerTallyV2) => Ok(Self::CommanderTigerTalisman(
+            Some(ArcWeapon::CommanderTigerTalisman) => Ok(Self::CommanderTigerTalisman(
                 crate::weapons::tiger_tally::arc::parameters(actor)?,
             )),
-            _ => Err("Arc input requires equipped Silent Garden, Eclipse, Justice Executioner, Black Tome, or Ready-Ready".into()),
+            None => Err("Arc input requires equipped Silent Garden, Eclipse, Justice Executioner, Black Tome, or Ready-Ready".into()),
         }
     }
 
@@ -87,16 +98,6 @@ impl Arc {
             Self::OfficerWhisker(_) => crate::weapons::police_rat::arc::ABILITY,
             Self::BlackBook(_) => crate::weapons::black_book::arc::ABILITY,
             Self::CommanderTigerTalisman(_) => crate::weapons::tiger_tally::arc::ABILITY,
-        }
-    }
-
-    pub(crate) fn hypothesis(&self) -> HypothesisId {
-        match self {
-            Self::SilentGarden(_) => crate::weapons::jingmotingyuan::HYPOTHESIS_ID,
-            Self::Eclipse { .. } | Self::EclipseCancel => crate::weapons::rishi::HYPOTHESIS_ID,
-            Self::OfficerWhisker(_) => crate::weapons::police_rat::HYPOTHESIS_ID,
-            Self::BlackBook(_) => crate::weapons::black_book::HYPOTHESIS_ID,
-            Self::CommanderTigerTalisman(_) => crate::weapons::tiger_tally::HYPOTHESIS_ID,
         }
     }
 

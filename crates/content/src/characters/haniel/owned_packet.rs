@@ -20,14 +20,11 @@ impl Source {
         target: Option<usize>,
         doubled: bool,
     ) -> Result<(), String> {
-        self.with_cast(ctx, owner, target.unwrap_or(0), |cast| {
-            cast.record_hypothesis(super::hootie::HYPOTHESIS)?;
-            match target {
-                Some(target) => {
-                    cast.schedule_scaled_native_child(effect, target, cast.time_us, doubled)
-                }
-                None => cast.schedule_native_aoe_packet(effect, cast.time_us),
+        self.with_cast(ctx, owner, target.unwrap_or(0), |cast| match target {
+            Some(target) => {
+                cast.schedule_scaled_native_child(effect, target, cast.time_us, doubled)
             }
+            None => cast.schedule_native_aoe_packet(effect, cast.time_us),
         })
     }
 
@@ -50,7 +47,6 @@ impl Source {
         primary: Option<usize>,
     ) -> Result<(), String> {
         self.with_cast(ctx, owner, primary.unwrap_or(0), |cast| {
-            cast.record_hypothesis(super::cannon::MODEL)?;
             let group = cast.schedule_native_aoe_group(super::cannon::PACKET, cast.time_us)?;
             if let Some(primary) = primary {
                 cast.queue.retain_raw(|_, event| !matches!(&event.data,

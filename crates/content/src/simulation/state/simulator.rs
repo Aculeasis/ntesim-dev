@@ -44,8 +44,6 @@ pub(crate) struct GameSimulatorState {
     // Per-run normalized IDs are assigned on first use. The lookup key keeps
     // the complete source metadata except for the separately returned group.
     packet_metadata_ids: Arc<PacketMetadataIds>,
-    pub(crate) receipt_model_assumptions: BTreeMap<String, String>,
-    pub(crate) execution_model_assumptions: BTreeMap<String, String>,
     pub(crate) current_time_us: u64,
     action_timing: crate::simulation::GameActionTiming,
     pub(crate) mode_clock: ntesim_core::kernel::timing::RuntimeModeClock,
@@ -328,64 +326,6 @@ impl GameSimulatorState {
         index
     }
 
-    pub(crate) fn record_receipt_assumption_pairs<'a>(
-        &mut self,
-        assumptions: impl IntoIterator<Item = (&'a str, &'a str)>,
-    ) -> Result<Vec<String>, String> {
-        let mut ids = Vec::new();
-        for (id, description) in assumptions {
-            self.record_receipt_assumption(id, description)?;
-            if self.record_detail && !ids.iter().any(|existing: &String| existing == id) {
-                ids.push(id.to_owned());
-            }
-        }
-        ids.sort();
-        Ok(ids)
-    }
-
-    pub(crate) fn record_receipt_assumptions(
-        &mut self,
-        assumptions: impl IntoIterator<Item = (String, String)>,
-    ) -> Result<Vec<String>, String> {
-        let mut ids = Vec::new();
-        for (id, description) in assumptions {
-            match self.receipt_model_assumptions.get(&id) {
-                Some(previous) => {
-                    if previous != &description {
-                        return Err(format!(
-                            "resolved model assumption has conflicting descriptions: {id}"
-                        ));
-                    }
-                }
-                None => {
-                    self.receipt_model_assumptions
-                        .insert(id.clone(), description);
-                }
-            }
-            if self.record_detail && !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        if !ids.is_sorted() {
-            ids.sort();
-        }
-        Ok(ids)
-    }
-
-    fn record_receipt_assumption(&mut self, id: &str, description: &str) -> Result<(), String> {
-        match self.receipt_model_assumptions.get(id) {
-            Some(previous) if previous != description => Err(format!(
-                "resolved model assumption has conflicting descriptions: {id}"
-            )),
-            Some(_) => Ok(()),
-            None => {
-                self.receipt_model_assumptions
-                    .insert(id.to_owned(), description.to_owned());
-                Ok(())
-            }
-        }
-    }
-
     pub(crate) fn intern_provenance(
         &mut self,
         provenance: &crate::simulation::metadata::MetadataProvenance,
@@ -396,16 +336,8 @@ impl GameSimulatorState {
                     evidence_id: self.intern_evidence(evidence),
                 },
             ),
-            crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-                id,
-                description,
-            } => {
-                self.record_receipt_assumption(id, description)?;
-                Ok(
-                    crate::simulation::metadata::NormalizedMetadataProvenance::AcceptedModelHypothesis {
-                        hypothesis_id: id.clone(),
-                    },
-                )
+            crate::simulation::metadata::MetadataProvenance::Modeled => {
+                Ok(crate::simulation::metadata::NormalizedMetadataProvenance::Modeled)
             }
         }
     }
@@ -657,12 +589,10 @@ impl GameSimulatorState {
             evidence_catalog: Default::default(),
             metadata_catalog: Default::default(),
             packet_metadata_ids: Default::default(),
-            receipt_model_assumptions: BTreeMap::new(),
             combat_stamina: request
                 .combat_stamina
                 .as_ref()
                 .map(crate::simulation::CombatStaminaReport::new),
-            execution_model_assumptions: BTreeMap::new(),
             current_time_us: 0,
             action_timing: request.action_timing,
             mode_clock: Default::default(),

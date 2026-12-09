@@ -1,9 +1,7 @@
 // police_rat weapon tests: Justice Executioner static ATK + Boss-gated damage.
 use super::*;
 use crate::simulation::state::GameSimulatorState;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
-use std::collections::BTreeMap;
 
 fn t5_proc() -> GearProcConfig {
     GearProcConfig::PoliceRatBoss {
@@ -216,10 +214,6 @@ fn police_rat_boss_damage_bonus_is_additive_and_boss_gated() {
         );
         assert_eq!(boss_report["final_target_states"][0]["is_boss"], true);
         assert_eq!(boss_report["final_target_states"][1]["is_boss"], false);
-        assert!(super::support::has_assumption_id(
-            &boss_report["resolved_model_assumption_ids"],
-            crate::weapons::police_rat::HYPOTHESIS_ID.as_str(),
-        ));
     }
 }
 
@@ -276,79 +270,6 @@ fn police_rat_no_effect_without_proc_even_when_scenario_target_is_boss() {
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1000/1")
     );
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::police_rat::HYPOTHESIS_ID.as_str()
-    ));
-}
-
-#[test]
-fn police_rat_initialize_records_hypothesis_when_proc_present() {
-    let req = atk_request();
-    let mut state = GameSimulatorState::new(&req);
-    let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    let mut sequence = 0;
-    let mut trace = Vec::new();
-    crate::gear::initialize(&mut crate::runtime_api::CallbackContext {
-        state: &mut state,
-        request: &req,
-        queue: &mut queue,
-        sequence: &mut sequence,
-        trace: &mut trace,
-    })
-    .unwrap();
-    assert_eq!(
-        state.execution_model_assumptions[crate::weapons::police_rat::HYPOTHESIS_ID.as_str()],
-        crate::weapons::police_rat::HYPOTHESIS_ID.description()
-    );
-
-    let mut bare_req = atk_request();
-    bare_req.actors[0].gear_procs.clear();
-    let mut bare_state = GameSimulatorState::new(&bare_req);
-    crate::gear::initialize(&mut crate::runtime_api::CallbackContext {
-        state: &mut bare_state,
-        request: &bare_req,
-        queue: &mut queue,
-        sequence: &mut sequence,
-        trace: &mut trace,
-    })
-    .unwrap();
-    assert!(
-        !bare_state
-            .execution_model_assumptions
-            .contains_key(crate::weapons::police_rat::HYPOTHESIS_ID.as_str()),
-        "no hypothesis without the proc"
-    );
-}
-
-#[test]
-fn police_rat_runtime_recorder_records_and_validates_the_hypothesis() {
-    let mut req = atk_request();
-    req.actors[0].gear_procs.clear();
-    let mut reached = BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::police_rat::HYPOTHESIS_ID,
-        crate::weapons::police_rat::HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        reached[crate::weapons::police_rat::HYPOTHESIS_ID.as_str()],
-        crate::weapons::police_rat::HYPOTHESIS_ID.description()
-    );
-    req.model_assumptions.insert(
-        crate::weapons::police_rat::HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let rejected = crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::police_rat::HYPOTHESIS_ID,
-        crate::weapons::police_rat::HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(rejected.contains("conflicting reached model hypothesis"));
 }
 
 #[test]
@@ -453,12 +374,6 @@ fn police_rat_arc_cooldown_rejection_and_postmortem_stop() {
         actor_index: 0,
         delivered_damage: 100_000,
     }];
-    death_req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let death_report = run_game_scenario(&death_req, &ExecutionLimits::default()).unwrap();
     assert_eq!(death_report["execution_completed"], true);
     let hits = death_report["hit_receipts"].as_array().unwrap();

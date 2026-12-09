@@ -96,8 +96,8 @@ the declared externally mitigated incoming amount.
 
 ## Explicit incoming DEF stage
 
-`combat.incoming_defense_v1` adds an optional checked fixture stage. The structured
-request's `incoming_damage_basis` maps incoming-event indices to `before_defense`
+The optional incoming DEF stage is selected by the structured request's
+`incoming_damage_basis` maps incoming-event indices to `before_defense`
 or `externally_mitigated`; omission preserves the existing externally mitigated
 meaning. For `before_defense`, the event's declared amount is after all externally
 chosen modifiers except DEF. An explicit `incoming_dummy_sources` binding supplies
@@ -123,7 +123,7 @@ Independent Rust checks use baseDEF1000, static+.5 and flat100: DEF1600 gives
 a200 shield then loses93 HP. Exact expiry restores403 without readiness polling.
 A one-HP packet at factor.5 rounds upward; another declared source level changes
 the factor. Fadia sharing receives the mitigated500 pool once, without another
-pass through the child's much higher DEF. Invalid model/source/level/indices reject.
+pass through the child's much higher DEF. Invalid source bindings, levels and event indices are rejected.
 
 Two continuing native Adler shield periods use declared DEF1000/HP10000 and the
 existing source example: raw1000/5000/1000 become519/2596/519 at dummy level80.

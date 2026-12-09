@@ -120,7 +120,6 @@ pub(in crate::simulation) fn settle(
             event.target_index,
             "MENTAL",
         )?,
-        NegativeResistanceModel::StandardRational,
     )?;
     let damage = base.mul(resistance)?;
     let metadata = cached_reaction_metadata(
@@ -240,10 +239,7 @@ fn settle_extension(
     if effect.pending_damage.is_zero() {
         return Ok(());
     }
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: effect.hypothesis.as_str().into(),
-        description: effect.hypothesis.description().into(),
-    };
+    let provenance = MetadataProvenance::Modeled;
     let mut metadata = reaction_metadata(
         effect.damage_effect_id,
         DamageKind::Mental,

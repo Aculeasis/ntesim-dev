@@ -1,9 +1,6 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::{ExactFraction, GameEventPayload, GearProcConfig};
 use ntesim_core::buffs::dispatch::BuffRecipient;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsLostRadianceV1;
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.action_metadata.input_role
@@ -18,7 +15,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
         } = proc
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             let def_ignore_exact = ExactFraction::from_ratio(*def_ignore)?;
             let grant = crate::modifiers::BuffGrantBuilder::new(
                 ctx.actor_index,

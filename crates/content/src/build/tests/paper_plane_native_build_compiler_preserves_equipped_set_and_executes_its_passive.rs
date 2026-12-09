@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 #[test]
 fn paper_plane_native_build_compiler_preserves_equipped_set_and_executes_its_passive() {
@@ -14,15 +13,8 @@ fn paper_plane_native_build_compiler_preserves_equipped_set_and_executes_its_pas
         .gear_procs
         .retain(|proc| matches!(proc, GearProcConfig::FirefliesCritDamage { .. }));
     request.builds[0].build.weapon_id = "weapon:fork_PaperPlane".into();
-    request
-        .scenario
-        .model_assumptions
-        .remove("build.gear_projection_v1");
     request.gear_projection = Some(GearProjection {
         policy: GearProjectionPolicy::NativeWeaponCurveV1,
-        hypothesis: crate::weapons::paper_plane::HYPOTHESIS_ID
-            .description()
-            .into(),
     });
     let compiled = compile(&tables, &coverage, &request, &limits).unwrap();
     assert_eq!(
@@ -31,10 +23,6 @@ fn paper_plane_native_build_compiler_preserves_equipped_set_and_executes_its_pas
     );
     let report = run_game_scenario(&compiled.scenario, &limits).unwrap();
     assert_eq!(report["execution_completed"], true);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::paper_plane::HYPOTHESIS_ID.as_str()
-    ));
     assert!(
         report["trace"]
             .as_array()

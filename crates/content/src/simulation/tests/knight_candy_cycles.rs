@@ -8,6 +8,7 @@ fn knight_candy_native_off_field_criticals_respect_cooldown_and_expire_between_s
         let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
             .unwrap()
             .request;
+        req.action_timing = crate::simulation::GameActionTiming::Source;
         let stats = &mut req.actors[0].static_stats;
         stats.crit_rate = Ratio::one();
         stats.crit_damage_bonus = Ratio {

@@ -5,7 +5,6 @@ use num_rational::BigRational;
 use num_traits::ToPrimitive;
 pub(crate) mod finish;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizHeldSkillV1;
 pub(super) const COIN: &str = "GE_Player_Chiichan073_Skill2_CoinDamage";
 const LOOP_PACKET: &str = "GE_Player_Chiichan073_Skill2_Damage";
 const LOOP_END: u64 = 3_733_333;
@@ -37,22 +36,14 @@ pub(super) struct Hold {
     switch_ready: Option<u64>,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 /// The committed afterimage owns Half/Loop clocks after the initial avatar
 /// segment. Those clocks must not extend that segment's switch recovery.
 pub(crate) fn switch_recovery(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
-) -> Option<(u64, crate::HypothesisId)> {
-    if input != "switch_actor" || !accepted(request) {
+) -> Option<u64> {
+    if input != "switch_actor" {
         return None;
     }
     let crate::characters::RuntimeState::Chiz(state) = &actor.character else {
@@ -67,7 +58,7 @@ pub(crate) fn switch_recovery(
     let ready = hold
         .switch_ready
         .or_else(|| deadline(action, action.owner, action.recovery).ok())?;
-    Some((ready, MODEL))
+    Some(ready)
 }
 
 pub(crate) fn validate_stock_selection(
@@ -83,39 +74,23 @@ pub(crate) fn validate_stock_selection(
     Ok(())
 }
 
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if finish::accepted(request) && !accepted(request) {
-        return Err("Chiz held Full requires held_skill_v1".into());
-    }
-    if accepted(request) && !super::accepted(request) {
-        return Err("Chiz held Skill requires pressed Skill model".into());
-    }
-    Ok(())
-}
-
 pub(crate) fn validate_hold(
     ctx: &crate::runtime_api::HeldAbilityContext<'_>,
 ) -> Result<(), String> {
     let crate::runtime_api::HeldAbilityContext {
-        request,
+        request: _,
         input,
         metadata,
         timestamp_us,
         ..
     } = *ctx;
-    if let Some(stocks) = input.reserved_stocks {
-        if !matches!(stocks, 2 | 3) || input.duration_us == 0 {
-            return Err("Chiz held Skill reserves exactly2 or3 stocks on a positive hold".into());
-        }
-        if stocks == 3 && !finish::accepted(request) {
-            return Err("Chiz three-stock reservation requires held_full_v1".into());
-        }
+    if let Some(stocks) = input.reserved_stocks
+        && (!matches!(stocks, 2 | 3) || input.duration_us == 0)
+    {
+        return Err("Chiz held Skill reserves exactly2 or3 stocks on a positive hold".into());
     }
     let packet = metadata.ok_or("Chiz held Skill metadata missing")?;
-    if packet.action.ability_id == "GA_Chiichan073_Melee"
-        && super::super::barren::accepted(request)
-        && input.reserved_stocks.is_none()
-    {
+    if packet.action.ability_id == "GA_Chiichan073_Melee" && input.reserved_stocks.is_none() {
         return Ok(());
     }
     if packet.action.ability_id != ABILITY
@@ -128,14 +103,6 @@ pub(crate) fn validate_hold(
     }
     if input.duration_us == 0 {
         return Ok(());
-    }
-    if !accepted(request) {
-        return Err("Chiz held Skill requires accepted held_skill_v1".into());
-    }
-    if input.duration_us < 2_313_136 && !finish::accepted(request) {
-        return Err(
-            "Chiz admitted two-stock hold requires stationary duration at least2313136us".into(),
-        );
     }
     timestamp_us
         .checked_add(input.duration_us)
@@ -153,9 +120,6 @@ pub(super) fn capture(ctx: &CastContext<'_>) -> Result<Option<Hold>, String> {
     else {
         return Ok(None);
     };
-    if !accepted(ctx.request) {
-        return Err("Chiz held Skill model missing at admission".into());
-    }
     Ok(Some(Hold {
         release_at: ctx
             .time_us

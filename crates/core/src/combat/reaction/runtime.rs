@@ -291,7 +291,6 @@ impl ReactionEngine {
                             shred: 0.0,
                             ignore: 0.0,
                             special: 1.0,
-                            negative_res_model: NegativeResistanceModel::StandardRational,
                         };
                         let dmg_f = break_damage(&req).map_err(|e| format!("{e:?}"))?;
                         if !dmg_f.is_finite() || dmg_f < 0.0 || dmg_f >= 18446744073709551616.0 {

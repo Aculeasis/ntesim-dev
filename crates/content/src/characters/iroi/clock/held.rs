@@ -53,7 +53,6 @@ impl BranchStage {
 }
 
 pub(super) fn cast_transform(ctx: &mut CastContext<'_>, command: usize) -> Result<bool, String> {
-    ctx.record_hypothesis(MODEL)?;
     ctx.cancel_primary_delivery()?;
     let mut clock = ctx
         .actor
@@ -97,8 +96,6 @@ pub(super) fn fallback_to_normal1(
     ctx: &mut CastContext<'_>,
     command: usize,
 ) -> Result<bool, String> {
-    ctx.record_hypothesis(MODEL)?;
-    ctx.record_hypothesis(super::super::branch::HYPOTHESIS_ID)?;
     ctx.cancel_primary_delivery()?;
     let mut clock = ctx
         .actor
@@ -160,8 +157,6 @@ pub(super) fn cast_lucid_dream(
         return fallback_to_normal1(ctx, command);
     }
 
-    ctx.record_hypothesis(MODEL)?;
-    ctx.record_hypothesis(super::super::branch::HYPOTHESIS_ID)?;
     ctx.cancel_primary_delivery()?;
     if !in_dream {
         let state = ctx.actor.character.iroi_mut()?;
@@ -233,8 +228,6 @@ pub(super) fn cast_daydream(
         return fallback_to_normal1(ctx, command);
     }
 
-    ctx.record_hypothesis(MODEL)?;
-    ctx.record_hypothesis(super::super::branch::HYPOTHESIS_ID)?;
     ctx.cancel_primary_delivery()?;
     if !in_dream {
         let state = ctx.actor.character.iroi_mut()?;
@@ -291,7 +284,6 @@ pub(super) fn cast_normal(
     command: usize,
     stage: usize,
 ) -> Result<bool, String> {
-    ctx.record_hypothesis(MODEL)?;
     ctx.cancel_primary_delivery()?;
     let mut clock = ctx
         .actor
@@ -354,7 +346,6 @@ pub(super) fn cast_normal(
 }
 
 pub(super) fn cast_skill(ctx: &mut CastContext<'_>, command: usize) -> Result<bool, String> {
-    ctx.record_hypothesis(MODEL)?;
     ctx.cancel_primary_delivery()?;
     let mut clock = ctx
         .actor
@@ -395,7 +386,6 @@ pub(super) fn cast_skill(ctx: &mut CastContext<'_>, command: usize) -> Result<bo
 }
 
 pub(super) fn cast_burst(ctx: &mut CastContext<'_>, command: usize) -> Result<bool, String> {
-    ctx.record_hypothesis(MODEL)?;
     ctx.cancel_primary_delivery()?;
     let mut clock = ctx
         .actor

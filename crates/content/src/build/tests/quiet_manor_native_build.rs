@@ -27,11 +27,9 @@ fn quiet_manor_equipped_build_binds_native_proc_and_excludes_mint_anima() {
     request.builds[0].purchased_skill_levels = None;
     request.action_projection = Some(ActionProjection {
         policy: ActionProjectionPolicy::NativeAtkCoordinateV1,
-        hypothesis: "Bind native level-one Mint packet coefficients.".into(),
     });
     request.gear_projection = Some(GearProjection {
         policy: GearProjectionPolicy::NativeWeaponCurveV1,
-        hypothesis: "Bind exact equipped Mind Royale T1 parameters.".into(),
     });
     request.scenario.targets[0].defense = 0;
     request.scenario.targets[0].resistance = Ratio::zero();
@@ -39,7 +37,7 @@ fn quiet_manor_equipped_build_binds_native_proc_and_excludes_mint_anima() {
         .map(|index| {
             let burst = index == 5;
             GameActionCommand::InvokeAbility {
-                timestamp_us: index * 800_000,
+                timestamp_us: index * 1_300_000,
                 actor_index: 0,
                 ability_id: if burst {
                     "GA_Mint019_UltraSkill"

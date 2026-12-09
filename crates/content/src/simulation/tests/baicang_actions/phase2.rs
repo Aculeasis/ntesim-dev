@@ -17,31 +17,10 @@ mod scorch;
 
 fn phase2_request() -> GameScenarioRequest {
     let mut req = request();
-    for id in [
-        crate::HypothesisId::BaicangPowerWordsV1,
-        crate::HypothesisId::BaicangHoldBranchesV1,
-        crate::HypothesisId::BaicangRiposteV1,
-        crate::HypothesisId::BaicangPlungeV1,
-        crate::HypothesisId::BaicangExecuteAndFatalHitDebtV1,
-    ] {
-        req.model_assumptions
-            .insert(id.as_str().into(), id.description().into());
-    }
     req.actors[0].initial_hp = 10000;
     req.actors[0].initial_hp_max = 10000;
     req.relative_duration_us = 40_000_000;
     req
-}
-
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Cang_Melee",
-        "GE_Player_Cang_Melee1_Damage",
-        0,
-        0,
-    )
 }
 
 fn burst(time: u64) -> GameActionCommand {
@@ -132,7 +111,7 @@ fn branches_keep_three_slots_and_derive_one_shared_skill() {
         (
             "GE_Player_Cang_Branch1_Damage",
             "GE_Player_Cang_Branch1_1_Damage",
-            [736667, 736667, 736667],
+            [666667; 3],
             1_500_000,
         ),
         (
@@ -381,9 +360,6 @@ fn fatal_interception_does_not_erase_debt() {
     req.actors[0].initial_energy = 120;
     req.actors[0].energy_capacity = 120;
     req.actors[0].initial_hp = 1000;
-    let id = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.actions = vec![burst(0)];
     req.incoming_damage_events = vec![
         crate::simulation::GameActorDamageEvent {

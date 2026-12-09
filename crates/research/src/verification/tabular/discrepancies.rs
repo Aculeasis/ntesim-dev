@@ -3,15 +3,6 @@ use super::*;
 pub fn documented_discrepancies() -> Vec<DocumentedDiscrepancy> {
     vec![
         DocumentedDiscrepancy {
-            discrepancy_id: "negative_resistance_formula".into(),
-            source: "hxwd94666/NTE-Drive-Calculator (docs/reference/damage/core-formula.md:187)".into(),
-            standard_formula: "1.0 - R / (1.0 - R)".into(),
-            community_formula: "1.0 - R / 1.10".into(),
-            numerical_impact: "At R = -0.20, Drive Calculator yields 1.181818 (+1.30% higher) vs standard 1.166667. Positive resistance matches identically (1 - R = 0.80).".into(),
-            engine_policy: "Simulator implements both via NegativeResistanceModel enum. Default is StandardRational; LinearScaled mode available for exact reproduction.".into(),
-            status: "isolated_and_reproducible".into(),
-        },
-        DocumentedDiscrepancy {
             discrepancy_id: "nightmare_stack_expiry_policy".into(),
             source: "hxwd94666/NTE-Drive-Calculator (docs/reference/damage/special-mechanics.md:39)".into(),
             standard_formula: "GE_Player_Lacrimosa_BloodDam: RemoveSingleStackAndRefreshDuration".into(),

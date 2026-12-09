@@ -23,9 +23,6 @@ fn request() -> GameScenarioRequest {
     req.targets[0].hp_max = 100_000_000;
     req.targets[0].defense = 1080;
     req.actions = STARTS.map(normal).to_vec();
-    let model = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn run(req: &GameScenarioRequest) -> GameScenarioReport {

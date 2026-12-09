@@ -6,13 +6,6 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([]).unwrap();
     req.actors[0].talent_levels = Some([8; 3]);
     req.relative_duration_us = 18_000_000;
-    for model in [
-        crate::characters::chiz::pressed::MODEL,
-        crate::characters::chiz::finance::MODEL,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req
 }
 
@@ -161,9 +154,9 @@ fn chiz_spends_initial_three_stocks_and_only_real_refill_releases_the_fourth_and
         0
     );
     let mut req = request(1);
-    req.actions = vec![press(0), press(1_279_880)];
+    req.actions = vec![press(0), press(954_107)];
     let report = run(&req);
-    assert_eq!(report["rejected_action"]["reason"]["until_us"], 1_279_881);
+    assert_eq!(report["rejected_action"]["reason"]["until_us"], 954_108);
 }
 
 #[test]
@@ -266,9 +259,6 @@ fn chiz_defeat_cancels_unresolved_skill_packets_and_preserves_real_stock_refill(
         let mut req = request(1);
         req.actions = vec![press(0)];
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.incoming_damage_events
             .push(crate::simulation::GameActorDamageEvent {
                 timestamp_us: death,
@@ -333,7 +323,6 @@ fn chiz_r6_causal_primary_uses_short_target_resistance_status_before_calculation
     let mut buffs = ntesim_core::buffs::dispatch::BuffManager::default();
     let apply = |buffs: &mut ntesim_core::buffs::dispatch::BuffManager, time| {
         let mut context = crate::runtime_api::HitContext {
-            request: &req,
             config: &req.actors[0],
             actor_index: 0,
             ability_id: "GA_Chiichan073_Melee",

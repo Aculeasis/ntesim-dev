@@ -1,7 +1,7 @@
 use super::*;
 use crate::simulation::metadata::PacketMetadata;
 use ntesim_core::buffs::dispatch::BuffManager;
-use ntesim_core::combat::{BreakDamageRequest, NegativeResistanceModel, break_damage};
+use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -180,7 +180,7 @@ fn tagged_packet() -> PacketMetadata {
         "semantic_tags": ["ntesim.trigger.break_reduction"],
         "semantic_provenance": null,
         "source_evidence": null,
-        "provenance": {"kind": "accepted_model_hypothesis", "id": "test", "description": "test"}
+        "provenance": {"kind": "modeled"}
     }))
     .unwrap()
 }
@@ -300,7 +300,6 @@ fn dustbin_break_intensity_joins_break_damage_zone_additively() {
         shred: 0.0,
         ignore: 0.0,
         special: 1.0,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let plain = break_damage(&base).unwrap();
     let boosted = break_damage(&BreakDamageRequest {

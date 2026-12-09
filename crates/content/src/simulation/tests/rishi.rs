@@ -6,7 +6,6 @@ use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::events::GameEventData;
 use crate::simulation::metadata::{ActionCategory, InputActionRole};
 use crate::simulation::state::GameSimulatorState;
-use ntesim_core::combat::NegativeResistanceModel;
 use serde_json::json;
 
 fn t1_proc() -> GearProcConfig {
@@ -309,14 +308,12 @@ fn cast_with_role(
 ) -> BinaryHeap {
     let mut metadata = super::support::declared_test_action("caller-test", ActionCategory::Skill);
     metadata.input_role = role;
-    let mut assumptions = BTreeMap::new();
     let mut queue = BinaryHeap::new();
     let mut sequence = 0u64;
     let mut ctx = CastContext {
         origins: &mut state.origins,
         command_index: 0,
         native_array_index: None,
-        execution_assumptions: &mut assumptions,
         config: &req.actors[0],
         request: req,
         actor_index: 0,
@@ -1079,7 +1076,6 @@ fn settle_non_crit(stat: ExactFraction) -> ExactFraction {
             defense_ignore: ExactFraction::new(0, 1).unwrap(),
             target_resistance: ExactFraction::new(0, 1).unwrap(),
             resistance_reduction: ExactFraction::new(0, 1).unwrap(),
-            negative_resistance_model: NegativeResistanceModel::StandardRational,
             final_multiplier: ExactFraction::new(1, 1).unwrap(),
             special_multiplier: ExactFraction::new(1, 1).unwrap(),
             crit_bonus: ExactFraction::new(0, 1).unwrap(),
@@ -1199,12 +1195,8 @@ fn rishi_arc_curves_projected() {
             json!(true),
             "tier {tier}: the executed ATK% + defeat-energy paths keep the honesty flag"
         );
-        let scope = report["scope"].as_str().unwrap();
-        assert!(
-            scope.contains("Arc admission") && scope.contains("creates a 40s field"),
-            "tier {tier}: scope names the field-creation trigger hypothesis"
-        );
         let arc_scope = report["arc_scope"].as_str().unwrap();
+        assert!(arc_scope.contains("Explicit wearer Arc admission creates the field"));
         for curve in [
             "buff_rishi_CD2",
             "buff_rishi_energy",

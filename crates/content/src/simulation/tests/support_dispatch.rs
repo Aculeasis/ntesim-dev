@@ -145,18 +145,6 @@ fn ordinary_switch_does_not_start_haniel_hathor_or_edgar_attacks() {
 }
 
 #[test]
-fn conflicting_reached_support_model_cannot_produce_a_successful_run() {
-    let mut req = request(&["character:1019", "character:1003"]);
-    req.actors[0].initial_cycle = 100;
-    req.actions = vec![switch(0, 1)];
-    let id = crate::characters::sakiri::support::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.into(), "conflicting description".into());
-    let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(error.contains(id.as_str()), "{error}");
-}
-
-#[test]
 fn implicit_source_switch_admits_qualified_support_before_the_requested_attack() {
     let mut req = crate::dsl::compiler::compile_scenario(
         "options duration=2;

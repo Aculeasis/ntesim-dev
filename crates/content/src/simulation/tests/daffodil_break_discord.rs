@@ -1,6 +1,5 @@
 use super::*;
 use crate::characters::daffodil::discord;
-use crate::simulation::tests::support::has_assumption_id;
 use crate::simulation::{ExactFraction, GameTargetBreakProfileConfig, state::GameSimulatorState};
 use serde_json::json;
 
@@ -66,9 +65,6 @@ fn discord_gauge_loss_scales_only_by_target_acceptance() {
 fn daffodil_discord_b2_has_separate_strict_acceptance() {
     let mut req = super::daffodil_actions::request();
     req.targets[0].break_profile = Some(profile(100));
-    let id = crate::HypothesisId::DaffodilDiscordCapReductionV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     let mut accepted = GameSimulatorState::new(&req);
     assert!(
         !discord::on_discord(
@@ -82,18 +78,6 @@ fn daffodil_discord_b2_has_separate_strict_acceptance() {
         )
         .unwrap()
     );
-    assert_eq!(
-        accepted
-            .execution_model_assumptions
-            .get(id.as_str())
-            .map(String::as_str),
-        Some(id.description())
-    );
-    assert!(
-        !accepted
-            .execution_model_assumptions
-            .contains_key(crate::HypothesisId::CombatDiscordBreakGaugeV1.as_str())
-    );
 }
 
 #[test]
@@ -104,14 +88,14 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
         (2, "character:1020", 100, 0), // Psyche creates Nova generations.
         (3, "character:1004", 100, 0), // Chaos applies another Nova.
     ]);
-    req.relative_duration_us = 31_000_000;
+    req.relative_duration_us = 36_000_000;
     req.targets[0].hp_max = 1_000_000_000;
     req.targets[0].hp_current = 1_000_000_000;
     req.targets[0].break_profile = Some(profile(75));
     req.actions = vec![
         super::reactions::switch(0, 1),
-        super::reactions::switch(1, 2),
-        super::reactions::switch(2, 3),
+        super::reactions::switch(1_300_000, 2),
+        super::reactions::switch(3_000_000, 3),
     ];
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -149,15 +133,15 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
     // Starting at cap100/gauge75, each B2 stack reduces the cap by10 while
     // preserving depletion, and each Discord removes20 from original cap:
     // 75 -> 65 -> 45 -> 35 -> 15. Restoring cap100 preserves depletion65,
-    // giving gauge35 after the newest 30s expiry. Lacrimosa's paid QTE
-    // adds 2.5 ordinary gauge loss during that same lifetime.
+    // giving gauge35 after the newest 30s expiry. The three paid Supports
+    // contribute another 2.5 ordinary gauge loss each.
     assert_eq!(
         report["final_target_states"][0]["break_state"]["capacity"],
         json!("100/1")
     );
     assert_eq!(
         report["final_target_states"][0]["break_state"]["gauge"],
-        json!("65/2")
+        json!("55/2")
     );
     assert!(
         report["final_target_states"][0]["statuses"]
@@ -166,15 +150,6 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
                 .iter()
                 .all(|status| status["id"] != discord::STATUS_ID))
     );
-    for id in [
-        crate::HypothesisId::CombatDiscordBreakGaugeV1,
-        crate::HypothesisId::DaffodilDiscordCapReductionV1,
-    ] {
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            id.as_str()
-        ));
-    }
 }
 
 #[test]
@@ -185,7 +160,7 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
         (2, "character:1020", 100, 0),
         (3, "character:1004", 100, 0),
     ]);
-    req.relative_duration_us = 31_000_000;
+    req.relative_duration_us = 36_000_000;
     req.targets[0].hp_max = 1_000_000_000;
     req.targets[0].hp_current = 1_000_000_000;
     req.targets[0].break_profile = Some(profile(20));
@@ -193,13 +168,13 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
         .break_profile
         .as_mut()
         .unwrap()
-        .broken_duration_us = 1_000_000;
+        .broken_duration_us = 6_000_000;
     req.actions = vec![
         super::reactions::switch(0, 1),
-        super::reactions::switch(1, 2),
-        super::reactions::switch(2, 3),
+        super::reactions::switch(1_300_000, 2),
+        super::reactions::switch(3_000_000, 3),
         // A fresh qualified Scorch application overlaps the latest Nova.
-        super::reactions::switch(600_002, 0),
+        super::reactions::switch(5_000_000, 0),
     ];
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();

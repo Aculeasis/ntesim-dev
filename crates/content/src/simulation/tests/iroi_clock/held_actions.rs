@@ -7,9 +7,6 @@ fn request_with_moon(moon: u64, dummies: usize) -> GameScenarioRequest {
         numerator: moon,
         denominator: 1,
     });
-    let model = crate::characters::iroi::dream::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 
@@ -27,12 +24,6 @@ fn held_transform_voluntarily_regresses_allies_commits_cooldown_and_switch_lock(
     .unwrap()
     .request;
 
-    let model = crate::characters::iroi::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    let dream_model = crate::characters::iroi::dream::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(dream_model.into(), dream_model.description().into());
     req.action_admission_order = GameActionAdmissionOrder::AfterSettledEvents;
 
     req.actions = vec![action(0, "GA_Oneiroi_Skill")];
@@ -211,30 +202,64 @@ fn a2_assist_uniform_candidates_heal_team_and_deliver_damage() {
     .unwrap()
     .request;
 
-    let model = crate::characters::iroi::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    let dream_model = crate::characters::iroi::dream::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(dream_model.into(), dream_model.description().into());
+    req.action_timing = GameActionTiming::Explicit;
     req.action_admission_order = GameActionAdmissionOrder::AfterSettledEvents;
 
     req.actions = vec![action(0, "GA_Oneiroi_Skill")];
 
-    let report = run(&req);
-    let trace = report["trace"].as_array().unwrap();
-    // Trace should contain A2 assist event and A2 team heal
-    assert!(trace.iter().any(|e| e["event_kind"] == "iroi_a2_assist"));
-    assert!(trace.iter().any(|e| e["event_kind"] == "iroi_a2_heal"));
+    req.actors[0].static_stats.base_atk = 1000;
+    req.actors[0].static_stats.atk = Ratio {
+        numerator: 1000,
+        denominator: 1,
+    };
+    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
 
-    // And assist damage packet should be settled
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    assert!(receipts.iter().any(|h| {
-        let id = h["damage_effect_id"].as_str().unwrap();
-        id == "GE_Damage_sheep_gun_awaken2"
-            || id == "GE_Damage_sheep_syringe_awaken2"
-            || id == "GE_Damage_sheep_trumpet_awaken2"
-    }));
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..16 {
+        req.seed = seed;
+        let report = run(&req);
+        let trace = report["trace"].as_array().unwrap();
+        assert_eq!(
+            trace
+                .iter()
+                .filter(|e| e["event_kind"] == "iroi_a2_assist")
+                .count(),
+            1
+        );
+        assert_eq!(
+            trace
+                .iter()
+                .filter(|e| e["event_kind"] == "iroi_a2_heal")
+                .count(),
+            2
+        );
+
+        let hits = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| {
+                let effect = hit["damage_effect_id"].as_str().unwrap();
+                effect.starts_with("GE_Damage_sheep_") && effect.ends_with("_awaken2")
+            })
+            .collect::<Vec<_>>();
+        let effect = hits[0]["damage_effect_id"].as_str().unwrap();
+        // +5% DEF ignore from the assist heal gives 20/39 mitigation.
+        let (count, damage) = match effect {
+            "GE_Damage_sheep_gun_awaken2" | "GE_Damage_sheep_trumpet_awaken2" => (1, "40000/39"),
+            "GE_Damage_sheep_syringe_awaken2" => (7, "5714/39"),
+            _ => panic!("unexpected assist packet {effect}"),
+        };
+        assert_eq!(hits.len(), count);
+        let first = hits[0]["time_us"].as_u64().unwrap();
+        for (index, hit) in hits.into_iter().enumerate() {
+            assert_eq!(hit["damage_effect_id"], effect);
+            assert_eq!(hit["non_crit_damage"], damage);
+            assert_eq!(hit["time_us"], first + index as u64 * 100_000);
+        }
+        seen.insert(effect.to_owned());
+    }
+    assert_eq!(seen.len(), 3);
 }
 
 #[test]
@@ -250,12 +275,6 @@ fn qualified_sheep_support_requires_100_cycle_and_delivers_reaction() {
     .unwrap()
     .request;
 
-    let model = crate::characters::iroi::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    let dream_model = crate::characters::iroi::dream::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(dream_model.into(), dream_model.description().into());
     req.action_admission_order = GameActionAdmissionOrder::AfterSettledEvents;
 
     // 1. Voluntarily regress Zero via held Transform
@@ -305,12 +324,6 @@ fn ivory_revival_restores_10_percent_hp_and_re_regresses_on_dream_end() {
     .unwrap()
     .request;
 
-    let model = crate::characters::iroi::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    let dream_model = crate::characters::iroi::dream::HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(dream_model.into(), dream_model.description().into());
     req.action_admission_order = GameActionAdmissionOrder::AfterSettledEvents;
 
     // Regress Zero first, then Burst to enter Ivory Dream, then switch to Zero during Ivory Dream

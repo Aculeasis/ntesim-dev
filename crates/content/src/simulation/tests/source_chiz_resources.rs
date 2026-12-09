@@ -112,13 +112,7 @@ fn source_chiz_grain_availability_owns_mode_and_market_repays_before_savings() {
         );
     }
     let baseline = run(&format!("{prefix} chiz burst;"));
-    // Read-only probes and an explicit wait preserve gameplay. Input-time
-    // provenance deliberately distinguishes the wait from an exhausted script.
-    let mut observed = serde_json::to_value(&result.report).unwrap();
-    let mut baseline = serde_json::to_value(&baseline.report).unwrap();
-    observed.as_object_mut().unwrap().remove("input_time");
-    baseline.as_object_mut().unwrap().remove("input_time");
-    assert_eq!(observed, baseline);
+    super::assert_same_combat(&result.report, &baseline.report);
 }
 
 #[test]
@@ -159,7 +153,7 @@ fn source_chiz_a5_entry_grant_remains_separate_from_authored_initial_savings() {
 }
 
 #[test]
-fn source_chiz_initial_resources_validate_owner_level_awakening_and_native_models() {
+fn source_chiz_initial_resources_validate_owner_level_and_awakening() {
     for (name, awakening, parameter) in [
         ("mint", "0", "start_grains=0"),
         ("chiz", "0", "start_grains=15000.000001"),
@@ -181,11 +175,7 @@ fn source_chiz_initial_resources_validate_owner_level_awakening_and_native_model
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.grains!=16500 || .chiz.res.loans!=16500 {let assertion_failure=1/0;}");
     assert!(result.report.success && result.report.execution_completed);
-    let mut request = result.request;
-    request
-        .model_assumptions
-        .remove(crate::characters::chiz::finance::MODEL.as_str());
-    assert!(crate::simulation::PreparedGameScenario::new(&request, &Default::default()).is_err());
+    super::assert_native_replay(&result);
     for (amount, valid) in [(500, true), (501, false)] {
         let source = format!(
             "options duration=1 crit=fixed;
@@ -270,12 +260,14 @@ fn source_chiz_stocks_refill_on_native_deadlines_and_hoarding_follows_field_cont
 }
 
 #[test]
-fn source_chiz_stock_query_requires_the_selected_model_and_rejects_unknown_names() {
+fn source_chiz_stock_query_is_available_and_unknown_names_fail() {
     let prefix = "options duration=1 crit=random;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active chiz;";
+    let result = run(&format!("{prefix} wait(.chiz.res.skill_stocks);"));
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    super::assert_native_replay(&result);
     for (field, message) in [
-        ("res.skill_stocks", "require the pressed Skill model"),
         ("res.unknown", "Unknown resource"),
         ("res.stocks", "Unknown resource"),
         ("unknown.active", "Unknown state"),

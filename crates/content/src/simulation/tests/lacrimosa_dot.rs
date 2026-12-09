@@ -28,7 +28,7 @@ fn request() -> GameScenarioRequest {
     req.actors[0].weapon_id.clear();
     req.actors[0].gear_procs.clear();
     req.actors[0].set_id = None;
-    req.actors[0].talent_levels = Some([1, 8, 1]);
+    req.actors[0].talent_levels = Some([8, 8, 1]);
     req.actors[0].character_max_level = Some(80);
     req.actors[0].character_level = 80;
     req.actors[0].static_stats.base_atk = 1000;
@@ -41,20 +41,6 @@ fn request() -> GameScenarioRequest {
     req.actors[0].energy_capacity = 120;
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].level = 80;
-    req.model_assumptions.insert(
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID.into(),
-        crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -99,9 +85,6 @@ fn all_target_request() -> GameScenarioRequest {
     req.targets[0].hp_current = 10_000_000;
     req.targets.push(req.targets[0].clone());
     req.targets[1].target_index = 1;
-    let id = crate::characters::lacrimosa::dot::ALL_TARGETS_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req
 }
 
@@ -233,34 +216,23 @@ fn all_target_skill_damage_precedes_living_recipient_selection() {
 }
 
 #[test]
-fn all_target_extension_diagnoses_a_missing_scheduling_dependency() {
+fn nightmare_tick_diagnoses_reached_unsupported_awakening() {
     let mut req = all_target_request();
-    req.model_assumptions
-        .remove(crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID.as_str());
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(vec![5]).unwrap();
+    req.relative_duration_us = 999_999;
+    let prefix = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert!(blood_ticks(&prefix).is_empty());
+    req.relative_duration_us = 1_000_000;
     let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(error.contains("requires its accepted DoT scheduling model"));
+    assert!(
+        error.contains("unsupported reached Lacrimosa A5 Nightmare"),
+        "{error}"
+    );
 }
 
-// Oracles use ATK=1000, DEF 1080 -> F=1/2, RES 0, skill 8 -> per-stack ratio
+// Oracles use ATK=1000, DEF 1080 -> F=1/2, RES 0, Normal 8 -> per-stack ratio
 // 0.103. Tick damage = 1000 * 0.103 * (1 + clamp(count-1,0,20)) * 1/2
 // = 51.5 * (1 + additional).
-
-#[test]
-fn lacrimosa_dot_schedules_no_ticks_without_accepted_assumption() {
-    let mut req = request();
-    req.model_assumptions
-        .remove(crate::characters::lacrimosa::dot::DOT_SCHEDULING_HYPOTHESIS_ID.as_str());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    // Only the Skill hit settles; the Nightmare model stays fully inert so
-    // existing hit-count assertions are unaffected.
-    assert_eq!(report["hits_settled"], 1);
-    assert!(blood_ticks(&report).is_empty());
-}
 
 #[test]
 fn lacrimosa_dot_single_cast_decay_schedule() {
@@ -327,9 +299,8 @@ fn lacrimosa_dot_four_casts_cap_stacks_at_ten() {
 #[test]
 fn lacrimosa_dot_reapply_refreshes_duration_and_removes_single_stack() {
     // Oracle (b): casts at t=0 and t=2.
-    // t=1: 5 stacks -> 51.5*5 = 515/2. The t=2 tick never delivers: the t=2s
-    // admission (priority ActionAdmission) rebuilds the train before the
-    // pending tick (priority HitDelivery) would fire.
+    // t=1,2: 5 stacks -> 51.5*5 = 515/2. The t=2 tick settles before the
+    // second cast's contact callback refreshes the train.
     // t=3,4: reapply refreshed the aggregate deadline, no expiry -> 10
     //   stacks, 51.5*10 = 515/1.
     // t=5,6: single-stack removal at the refreshed deadline -> 9 stacks,
@@ -360,10 +331,11 @@ fn lacrimosa_dot_reapply_refreshes_duration_and_removes_single_stack() {
     );
     let ticks = blood_ticks(&report);
     assert_tick(ticks[0], 1_000_000, 515, 2);
-    assert_tick(ticks[1], 3_000_000, 515, 1);
-    assert_tick(ticks[2], 4_000_000, 515, 1);
-    assert_tick(ticks[3], 5_000_000, 927, 2);
-    assert_tick(ticks[4], 6_000_000, 927, 2);
+    assert_tick(ticks[1], 2_000_000, 515, 2);
+    assert_tick(ticks[2], 3_000_000, 515, 1);
+    assert_tick(ticks[3], 4_000_000, 515, 1);
+    assert_tick(ticks[4], 5_000_000, 927, 2);
+    assert_tick(ticks[5], 6_000_000, 927, 2);
 }
 
 #[test]
@@ -479,7 +451,7 @@ fn lacrimosa_dot_tick_carries_dot_tag_and_native_coefficient() {
     assert_eq!(tick["actor_index"], 0);
     assert_eq!(tick["ability_id"], "GA_Lacrimosa_Skill");
     assert_eq!(tick["time_us"], 1_000_000);
-    // Native per-stack ratio at skill 8 rides on the tick; the stack
+    // Native per-stack ratio at Normal 8 rides on the tick; the stack
     // multiplier is added in the coefficient-addition zone at settle time.
     assert_eq!(tick["scaling_rate"], json!("103/1000"));
     // Serialized fixed crit 0.5 from the Blood row.

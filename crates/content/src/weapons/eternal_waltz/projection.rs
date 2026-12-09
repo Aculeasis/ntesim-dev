@@ -29,7 +29,7 @@ pub(crate) fn project(
         positions,
         proc,
         native,
-        json!({"runtime_execution_validated":false,"scope":crate::weapons::eternal_waltz::HYPOTHESIS_ID.description()}),
+        json!({"runtime_execution_validated":false}),
     )
 }
 
@@ -106,7 +106,6 @@ pub(crate) fn static_hp(
         settlement: "native derived HP plus base HP times the Arachne HP ratio, rounded once to nearest integer, ties upward",
         with_awakening_settlement: "native build HP plus base HP times Arachne HP ratio and Edgar A5 HP ratio, rounded once to nearest integer, ties upward",
         studio: Some(StudioStaticHpEvidence {
-            hypothesis: super::HYPOTHESIS_ID,
             id: "eternal_waltz_static_hp_projection",
             settlement: "Arachne HP ratio is added to the existing HPMaxUp domain before native max-HP projection",
         }),

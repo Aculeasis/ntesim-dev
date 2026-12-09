@@ -4,13 +4,8 @@ use super::*;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum EquipmentProjection {
-    Supported {
-        gear_procs: Vec<GearProcConfig>,
-        model_assumptions: BTreeMap<String, String>,
-    },
-    Unsupported {
-        diagnostic: String,
-    },
+    Supported { gear_procs: Vec<GearProcConfig> },
+    Unsupported { diagnostic: String },
 }
 
 pub(super) fn describe(
@@ -18,12 +13,8 @@ pub(super) fn describe(
     request: &studio_projection::Request,
     efficiency: Ratio,
 ) -> EquipmentProjection {
-    let mut model_assumptions = BTreeMap::new();
-    match project(tables, request, efficiency, &mut model_assumptions) {
-        Ok(gear_procs) => EquipmentProjection::Supported {
-            gear_procs,
-            model_assumptions,
-        },
+    match project(tables, request, efficiency) {
+        Ok(gear_procs) => EquipmentProjection::Supported { gear_procs },
         Err(diagnostic) => EquipmentProjection::Unsupported { diagnostic },
     }
 }
@@ -32,15 +23,12 @@ pub(super) fn project(
     tables: &BTreeMap<String, Value>,
     request: &studio_projection::Request,
     efficiency: Ratio,
-    assumptions: &mut BTreeMap<String, String>,
 ) -> Result<Vec<GearProcConfig>, String> {
     let mut procs = Vec::new();
     if efficiency.numerator != efficiency.denominator {
         procs.push(GearProcConfig::ChargeEfficiency {
             multiplier: efficiency,
         });
-        let model = crate::HypothesisId::EnergyEfficiencyCarryV1;
-        assumptions.insert(model.as_str().into(), model.description().into());
     }
     if request.weapon_id.is_none() && request.set_id.is_none() {
         return Ok(procs);
@@ -80,36 +68,6 @@ pub(super) fn project(
             let selected: Vec<GearProcConfig> = serde_json::from_value(descriptor["procs"].clone())
                 .map_err(|error| error.to_string())?;
             procs.extend(selected);
-        }
-    }
-    for proc in &procs {
-        let serialized = serde_json::to_value(proc).map_err(|error| error.to_string())?;
-        let kind = serialized["kind"]
-            .as_str()
-            .ok_or("gear proc kind missing")?;
-        if let Some(values) = catalog["gear_assumptions"][kind].as_object() {
-            for (id, text) in values {
-                assumptions.insert(
-                    id.clone(),
-                    text.as_str().ok_or("gear assumption missing")?.into(),
-                );
-            }
-        }
-        if matches!(
-            proc,
-            GearProcConfig::BlastCandyAtk { .. }
-                | GearProcConfig::GoodBoyTeamAtk { .. }
-                | GearProcConfig::SpeedyHedgehogTeamAtk { .. }
-                | GearProcConfig::LostRadianceDefIgnore { .. }
-                | GearProcConfig::Twinbirds { .. }
-                | GearProcConfig::LunarPhase { .. }
-                | GearProcConfig::HpSuitMaxHp { .. }
-                | GearProcConfig::CrimsonAtk { .. }
-        ) {
-            assumptions.insert(
-                crate::gear::CAST_BUFF_HYPOTHESIS_ID.as_str().into(),
-                crate::gear::CAST_BUFF_HYPOTHESIS_ID.description().into(),
-            );
         }
     }
     Ok(procs)

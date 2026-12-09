@@ -14,7 +14,6 @@ mod events;
 pub(crate) mod held;
 mod profile;
 mod skill;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::IroiActionClockV1;
 pub(crate) const QTE: &str = "GA_Oneiroi_QTE";
 pub(crate) const QTE_PACKET: &str = "GE_Player_Oneiroi_QTE_Damage";
 pub(crate) const SUPPORT: crate::runtime_api::SupportEntry = crate::runtime_api::SupportEntry {
@@ -22,8 +21,6 @@ pub(crate) const SUPPORT: crate::runtime_api::SupportEntry = crate::runtime_api:
     damage_effect_id: QTE_PACKET,
     hit_delay_us: 784_391,
     recovery_us: 1_340_667,
-    dispatch_model: MODEL,
-    packet_model: None,
     extra_damage_effects: &[],
 };
 #[derive(Clone, Debug, Default)]
@@ -114,36 +111,11 @@ pub(crate) enum Event {
         skill_number: u8,
     },
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn normal_effect(effect: &str) -> bool {
     profile::EFFECTS.contains(&effect)
 }
 pub(crate) fn clock_moon_effect(effect: &str) -> bool {
     normal_effect(effect) || effect == QTE_PACKET
-}
-pub(crate) fn admission(
-    req: &GameScenarioRequest,
-    _command: usize,
-    ability: &str,
-) -> Option<crate::simulation::rejection::AdmissionFailure> {
-    if !accepted(req) {
-        return None;
-    }
-    if ability == burst::ABILITY && !super::dream::accepted(req) {
-        let message = "Iroi native Burst requires its declared Dream reservation model".to_owned();
-        return Some(crate::simulation::rejection::AdmissionFailure {
-            reason: crate::simulation::GameAdmissionReason::Other {
-                message: message.clone(),
-            },
-            message,
-        });
-    }
-    None
 }
 
 fn moon(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
@@ -254,33 +226,28 @@ pub(crate) fn input_lock(
     actor: &ActorRuntime,
     input: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
-    if !accepted(req) {
-        return None;
-    }
+) -> Option<u64> {
     let crate::characters::RuntimeState::Iroi(state) = &actor.character else {
         return None;
     };
     if input == "GA_Oneiroi_Melee" && state.riposte_ready {
-        return Some((now, MODEL));
+        return Some(now);
     }
-    let Some(clock) = state.clock.as_ref() else {
-        return (input == "jump").then_some((now, MODEL));
-    };
-    let Some(action) = clock.active.as_ref() else {
-        return (input == "jump").then_some((now, MODEL));
+    let active = state
+        .clock
+        .as_ref()
+        .and_then(|clock| clock.active.as_ref().map(|action| (clock, action)));
+    let Some((clock, action)) = active else {
+        return (input == "jump" && req.uses_source_timing()).then_some(now);
     };
     if input == "jump"
         && let Kind::Branch { stage, hold_us } = action.kind
         && stage != held::BranchStage::Stage3Full
         && now < due(clock, action, hold_us).ok()?
     {
-        return Some((action.start, MODEL));
+        return Some(action.start);
     }
-    Some((
-        due(clock, action, profile::gate(action.kind, input)).ok()?,
-        MODEL,
-    ))
+    due(clock, action, profile::gate(action.kind, input)).ok()
 }
 pub(crate) fn stop(
     actor: &mut ActorRuntime,
@@ -309,10 +276,8 @@ pub(crate) fn stop(
 }
 /// Return false for routes whose native clock is still a tracked prerequisite.
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
-    if !accepted(ctx.request) && ctx.ability_id != QTE {
-        return Ok(false);
-    }
     let command = ctx.command_index;
+    let source_timing = ctx.request.uses_source_timing();
     let hold_duration = ctx
         .request
         .hold_inputs
@@ -339,7 +304,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     if ctx.ability_id == skill::ABILITY {
         if hold_duration >= 300_000 {
             return held::cast_transform(ctx, command);
-        } else if is_primary {
+        } else if is_primary && source_timing {
             return held::cast_skill(ctx, command);
         }
     }
@@ -391,7 +356,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             return held::cast_lucid_dream(ctx, command, hold_duration);
         } else if is_daydream {
             return held::cast_daydream(ctx, command, hold_duration, packet_id);
-        } else if is_primary {
+        } else if is_primary && source_timing {
             return held::cast_normal(ctx, command, stage);
         }
     }
@@ -405,13 +370,6 @@ fn cast_secondary(
     packet: &str,
     start: u64,
 ) -> Result<bool, String> {
-    ctx.record_hypothesis(MODEL)?;
-    let impact_model = if kind == Kind::Riposte {
-        super::riposte::HYPOTHESIS_ID
-    } else {
-        super::plunge::HYPOTHESIS_ID
-    };
-    ctx.record_hypothesis(impact_model)?;
     let source = OwnedAction::capture(ctx)?;
     let group = ctx.scope_primary_aoe_group(packet)?;
     let state = ctx.actor.character.iroi_mut()?;
@@ -438,8 +396,6 @@ fn cast_secondary(
 }
 
 fn cast_support(ctx: &mut CastContext<'_>) -> Result<bool, String> {
-    ctx.record_hypothesis(MODEL)?;
-    ctx.record_hypothesis(super::skill::SKILL_HEAL_HYPOTHESIS_ID)?;
     let source = OwnedAction::capture(ctx)?;
     ctx.cancel_primary_delivery()?;
     let state = ctx.actor.character.iroi_mut()?;
@@ -496,16 +452,19 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         }
         return Ok(());
     }
-    if !accepted(ctx.request) && ctx.damage_effect_id != QTE_PACKET {
+    if ctx.damage_effect_id == QTE_PACKET && !active_support(ctx.actor, ctx.command_index)? {
         return Ok(());
     }
-    if ctx.damage_effect_id == QTE_PACKET && !active_support(ctx.actor, ctx.command_index)? {
+    if normal_effect(ctx.damage_effect_id) && !ctx.request.uses_source_timing() {
         return Ok(());
     }
     moon(ctx)?;
     let Some((duration, delay, rate_ppm)) = profile::pause(ctx.damage_effect_id) else {
         return Ok(());
     };
+    if ctx.packet_group_id.is_none() && !ctx.request.uses_source_timing() {
+        return Ok(());
+    }
     let Some(mut clock) = ctx.actor.character.iroi_mut()?.clock.take() else {
         return Ok(());
     };
@@ -552,11 +511,6 @@ pub(crate) fn interrupt(
     owner: usize,
     event_index: usize,
 ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     let before_cd = actor.ability_cooldowns.get(skill::ABILITY).copied();

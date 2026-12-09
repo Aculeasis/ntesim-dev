@@ -1,5 +1,4 @@
 use super::parameters::PARAMETERS;
-use crate::HypothesisId;
 use crate::runtime_api::{CallbackContext, DamageContext};
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 use ntesim_data::reaction_values::ReactionResult;
@@ -10,12 +9,6 @@ const ATTENDANCE_ATK: ExactFraction = ExactFraction {
     denominator: 20,
 };
 
-#[allow(dead_code)]
-pub(crate) const A3_REACTION_TRIGGER_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::MintA3ReactionTriggerV1;
-#[cfg(test)]
-pub(crate) const A3_REACTION_TRIGGER_HYPOTHESIS: &str =
-    A3_REACTION_TRIGGER_HYPOTHESIS_ID.description();
 #[allow(dead_code)]
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,

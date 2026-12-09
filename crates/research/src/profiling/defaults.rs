@@ -4,7 +4,6 @@ pub fn default_pilot_request() -> PilotRequest {
     PilotRequest {
         schema_version: 1,
         content_id: "ntesim-current".into(),
-        hypothesis: DEFAULT_PILOT_HYPOTHESIS.into(),
         teams: vec![
             "mint+sakiri+zero+iroi".into(),
             "blackbird+daffodil+haniel+sakiri".into(),

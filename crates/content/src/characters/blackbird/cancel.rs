@@ -1,18 +1,6 @@
 //! Documented earliest owner cancel gates, applied before full montage recovery.
 use crate::simulation::{GameScenarioRequest, state::ActorRuntime};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdCancelGatesV1;
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-        && super::clock::accepted(request)
-        && super::malice::accepted(request)
-}
-
 fn family(ability: &str) -> Option<super::clock::Cancel> {
     match ability {
         "jump" => Some(super::clock::Cancel::Jump),
@@ -30,13 +18,9 @@ pub(crate) fn recovery_override(
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
-    if ability == "switch_actor" && super::form::accepted(request) {
-        return Ok(super::clock::burst_switch_gate(actor, now)?
-            .map(|deadline| (deadline, super::form::MODEL)));
-    }
-    if !accepted(request) {
-        return Ok(None);
+) -> Result<Option<u64>, String> {
+    if ability == "switch_actor" {
+        return super::clock::burst_switch_gate(actor, now);
     }
     let Some(family) = family(ability) else {
         return Ok(None);
@@ -44,5 +28,5 @@ pub(crate) fn recovery_override(
     if matches!(family, super::clock::Cancel::Normal(_)) && !request.uses_source_timing() {
         return Ok(None);
     }
-    Ok(super::clock::gate(actor, now, family)?.map(|deadline| (deadline, MODEL)))
+    super::clock::gate(actor, now, family)
 }

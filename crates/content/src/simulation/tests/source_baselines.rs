@@ -246,7 +246,7 @@ fn source_baselines_execute_every_a0_owner_twice_with_saved_native_replay() {
             result.request.relative_duration_us
         );
         assert!(result.report.hits_settled > 0);
-        if result.report.quality != ntesim_contracts::Quality::BoundedHypothesis {
+        if result.report.quality != ntesim_contracts::Quality::Modeled {
             failures.push(format!(
                 "{}: quality {:?}",
                 owner.slug, result.report.quality,
@@ -315,7 +315,7 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
             assert_eq!(result.request.actors[0].weapon_tier, refinement);
             assert_eq!(
                 result.report.quality,
-                ntesim_contracts::Quality::BoundedHypothesis,
+                ntesim_contracts::Quality::Modeled,
                 "{} R{refinement}",
                 weapon.native_id
             );
@@ -350,7 +350,7 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
             );
             assert_eq!(
                 result.report.quality,
-                ntesim_contracts::Quality::BoundedHypothesis,
+                ntesim_contracts::Quality::Modeled,
                 "{} {count}pc",
                 set.native_id
             );

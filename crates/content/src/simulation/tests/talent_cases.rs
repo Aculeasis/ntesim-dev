@@ -201,7 +201,6 @@ fn talent_resonance_boundary_and_progression_are_checked() {
             .contains("prerequisites")
     );
     request = talent_request();
-    request.model_assumptions.clear();
     assert_eq!(
         run_game_scenario(&request, &ExecutionLimits::default()).unwrap()["execution_completed"],
         true

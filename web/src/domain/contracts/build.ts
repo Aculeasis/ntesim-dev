@@ -20,16 +20,14 @@ export interface ActorProjectionRequest {
 export interface PublicAction {
   command: Action;
   advance_us: number;
-  model_assumptions: Record<string, string>;
 }
 export type EquipmentProjection =
-  | { status: 'supported'; gear_procs: GearProc[]; model_assumptions: Record<string, string> }
-  | { status: 'unsupported'; diagnostic: string };
+  { status: 'supported'; gear_procs: GearProc[] } | { status: 'unsupported'; diagnostic: string };
 export interface ActorProjection {
   static_stats: StaticStats;
   energy_capacity: number;
   charge_efficiency: Ratio;
-  model_assumptions: Record<string, string>;
+
   base: { atk: number; hp: number; def: number };
   unmodeled_attributes: Record<string, SignedFraction>;
   native_action_metadata: unknown;

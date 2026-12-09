@@ -16,8 +16,7 @@ const BASE_BONUS_STAT: &str = "reaction_stain_base_bonus";
 
 pub(super) fn apply(ctx: &mut EventContext<'_>, snapshot: ReactionSnapshot) -> Result<(), String> {
     let target = ctx.request.aim_target(snapshot.command_index);
-    let mut assumptions = Default::default();
-    let policy = crate::registry::stain_enhancement(ctx.request, ctx.state, &mut assumptions)?;
+    let policy = crate::registry::stain_enhancement(ctx.request, ctx.state)?;
     let duration_us = policy
         .as_ref()
         .map_or(DURATION_US, |policy| policy.duration_us);
@@ -45,7 +44,6 @@ pub(super) fn apply(ctx: &mut EventContext<'_>, snapshot: ReactionSnapshot) -> R
             ctx.state.mode_clock.relative_us(),
         )
         .map_err(|error| format!("Stain status application failed: {error:?}"))?;
-    ctx.state.execution_model_assumptions.extend(assumptions);
     trace(
         ctx,
         "reaction_stain_applied",

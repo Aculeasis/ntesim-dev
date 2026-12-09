@@ -170,7 +170,7 @@ fn cycles(tier: u32) -> crate::simulation::SourceScenarioReport {
         config,
         Default::default(),
         &ExecutionLimits::default(),
-        &script.options[0].loc,
+        &script,
     )
     .unwrap()
     .run(42)

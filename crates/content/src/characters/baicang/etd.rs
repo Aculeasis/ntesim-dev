@@ -2,16 +2,7 @@
 use crate::runtime_api::{CastContext, OwnerEntryAction, OwnerEntryAttack};
 use crate::simulation::{GameScenarioRequest, state::GameSimulatorState};
 
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId = crate::HypothesisId::BaicangSkiaEntryV1;
 pub(crate) const SKIA_PACKET: &str = "GE_Player_Cang_Skia_Damage";
-
-fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
 
 pub(super) fn has_passive(config: &crate::simulation::GameActorConfig) -> bool {
     ntesim_data::skill_levels::breakthrough(
@@ -42,15 +33,6 @@ pub(crate) fn entry_action(
     {
         return Ok(None);
     }
-    if !accepted(request) {
-        return Err(
-            "UNSUPPORTED_BAICANG_SKIA_ENTRY: live Skia state38 requires baicang.skia_entry_v1"
-                .into(),
-        );
-    }
-    if !super::words::accepted(request) {
-        return Err("Baicang Skia entry requires baicang.power_words_v1".into());
-    }
     let crate::characters::RuntimeState::Baicang(owner) = &state.actors[new].character else {
         return Err("Baicang entry state missing".into());
     };
@@ -65,7 +47,6 @@ pub(crate) fn entry_action(
         coordinate,
         hit_delay_us: 578_030,
         recovery_us: 399_466,
-        model: HYPOTHESIS_ID,
     })))
 }
 
@@ -73,15 +54,12 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     if ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()) != Some(SKIA_PACKET) {
         return Ok(false);
     }
-    if !accepted(ctx.request)
-        || !super::words::accepted(ctx.request)
-        || !has_passive(ctx.config)
+    if !has_passive(ctx.config)
         || !matches!(ctx.request.actions.get(ctx.command_index),
             Some(crate::simulation::GameActionCommand::SwitchActor { target_actor_index, .. }) if *target_actor_index == ctx.actor_index)
     {
         return Err("Baicang Skia assist requires an engine-selected ETD-4 entry switch".into());
     }
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let until = ctx
         .time_us
         .checked_add(30_000_000)

@@ -15,14 +15,6 @@ fn zankou_unbound_skill_variant_fails_visibly() {
     };
     req.actors[0].static_stats.elemental_bonus = Ratio::zero();
     req.actors[0].gear_procs.clear();
-    for id in [
-        crate::HypothesisId::DamageFixedCritRateAsProbabilityV1,
-        crate::characters::zankou::forms::MODEL,
-        crate::characters::packet_semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID,
-    ] {
-        req.model_assumptions
-            .insert(id.into(), id.description().into());
-    }
 
     req.action_metadata.clear();
     req.actions = vec![

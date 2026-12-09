@@ -2,8 +2,6 @@ use super::*;
 
 pub const VERSION: &str = "acceptance-large-scale-runner-v1";
 
-pub const DEFAULT_ACCEPTANCE_HYPOTHESIS: &str = "Stage G automated large-scale calculation and research pipeline covering composition screening, finalist validation, multi-cycle sustainability, and acceptance deliverables compilation.";
-
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AcceptanceWorkerConfig {
     pub max_workers: usize,
@@ -88,10 +86,10 @@ pub struct AcceptanceCheckpoint {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct AcceptanceRunRequest {
     pub schema_version: u32,
     pub content_id: String,
-    pub hypothesis: String,
     pub scenarios: Vec<AcceptanceScenarioKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_compositions_to_evaluate: Option<usize>,

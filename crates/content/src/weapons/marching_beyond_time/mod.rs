@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -8,7 +7,6 @@ use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameScenarioRequest, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsMarchingBeyondTimeV1;
 const MAX_STACKS: u32 = 3;
 const SOURCE: &str = "weapon:fork_Time";
 const CRIT_BUFF: &str = "marching_beyond_time.ultimate_crit";
@@ -23,15 +21,7 @@ pub(crate) struct State {
     pub(crate) stacks: u32,
 }
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|p| matches!(p, GearProcConfig::MarchingBeyondTime { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

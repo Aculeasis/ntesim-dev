@@ -28,7 +28,6 @@ fn fadia_initial_burst_hp_arrays_match_the_frozen_nine_level_values_and_metadata
                     damage_effect_id: effect,
                     array_index: level as u32,
                     research_metadata: None,
-                    model_assumptions: &BTreeMap::new(),
                 },
             )
             .unwrap();
@@ -55,8 +54,6 @@ fn fadia_initial_burst_hp_arrays_match_the_frozen_nine_level_values_and_metadata
 #[test]
 fn fadia_skill_hp_projection_binds_the_native_hp_coefficient() {
     let (tables, _, _) = action_fixture();
-    let model = crate::characters::fadia::effects::MODEL;
-    let assumptions = BTreeMap::from([(model.into(), model.description().into())]);
     let projection = project_native_packet_coefficient(
         &tables,
         &PacketCoefficientRequest {
@@ -66,7 +63,6 @@ fn fadia_skill_hp_projection_binds_the_native_hp_coefficient() {
             damage_effect_id: "GE_Player_Fadia_Skill1_Damage",
             array_index: 0,
             research_metadata: None,
-            model_assumptions: &assumptions,
         },
     )
     .unwrap();

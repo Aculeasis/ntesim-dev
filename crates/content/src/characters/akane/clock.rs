@@ -14,8 +14,6 @@ pub(crate) mod cancel;
 pub(crate) mod profile;
 pub(crate) mod secondary;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::AkaneOrdinaryClockV1;
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
     pub(super) tracker: HitlagTracker,
@@ -52,19 +50,11 @@ pub(crate) enum Kind {
     BurstStage2,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-
 pub(crate) fn initialize(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if accepted(request) {
+    {
         actor.character.akane_mut()?.clock = Some(Clock::default());
     }
     Ok(())
@@ -202,9 +192,6 @@ fn project(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let (landing, offsets, recovery) = match kind {
         Kind::Normal(0) => (0, profile::MELEE1_HITS, profile::NORMAL_RECOVERY[0]),
         Kind::AppearNormal | Kind::MeleePre => {
@@ -239,7 +226,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), Strin
         }
         _ => return Err("Akane normal clock stage out of range".into()),
     };
-    ctx.record_hypothesis(MODEL)?;
     let groups = packet_anchors(ctx, offsets)?;
     let mut clock = ctx
         .actor
@@ -305,7 +291,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), Strin
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let pause = profile::pause(ctx.damage_effect_id);
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 || pause == 0 {
+    if ctx.applied_hp_loss == 0 || pause == 0 {
         return Ok(());
     }
     let Some(id) = ctx.packet_group_id else {

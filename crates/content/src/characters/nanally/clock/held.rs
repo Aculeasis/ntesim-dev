@@ -90,7 +90,6 @@ pub(crate) fn replacement(
         return Ok(Some(NormalActionOverride {
             packet: super::profile::hits(kind)[0].0,
             role: None,
-            model: super::MODEL,
             timing: Some((
                 RESUME_HOLD_US + super::profile::windows(kind).recovery,
                 RESUME_HOLD_US + super::profile::hits(kind)[0].1,

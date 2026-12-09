@@ -72,6 +72,21 @@ fn byte_offset(source: &str, offset: usize) -> Result<usize, String> {
     }
 }
 
+pub(crate) fn report_source_sha256(source: &str, script: &super::Script) -> Result<String, String> {
+    let mut authored = String::with_capacity(source.len());
+    let mut past = 0;
+    for pair in &script.options {
+        if matches!(pair.key.as_str(), "seed" | "iteration" | "workers") {
+            let range = &pair.value_range;
+            let start = byte_offset(source, range.offset)?;
+            authored.push_str(&source[past..start]);
+            past = byte_offset(source, range.offset + range.length)?;
+        }
+    }
+    authored.push_str(&source[past..]);
+    Ok(ntesim_contracts::sha256(authored.as_bytes()))
+}
+
 pub fn edit_options(
     source: &str,
     changes: &BTreeMap<String, Value>,

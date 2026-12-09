@@ -263,12 +263,6 @@ fn tiger_tally_buff_applies_to_the_native_melee_tagged_branch_and_plunge() {
         numerator: 1000,
         denominator: 1,
     };
-    original
-        .model_assumptions
-        .extend(crate::characters::hathor::source_assumptions());
-    original
-        .model_assumptions
-        .extend(crate::characters::hathor::branch::source_assumptions());
     super::blackbird_secondary::stamina(&mut original, 100);
     for (effect, base, normal) in [
         ("GE_Player_Hathor_Branch_Damage", 2400, true),

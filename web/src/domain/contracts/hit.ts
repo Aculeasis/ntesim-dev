@@ -9,7 +9,7 @@ export interface HitReceipt {
   control_applications?: ControlApplication[];
   switch_origin?: SwitchOrigin;
   break_contribution?: BreakContribution;
-  execution_model_assumption_ids?: string[];
+
   command_index?: number;
   static_general_damage_bonus?: ExactFraction;
   static_element_damage_bonus?: ExactFraction;

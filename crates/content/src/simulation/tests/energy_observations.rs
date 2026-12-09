@@ -71,9 +71,16 @@ fn typed_admitted_costs_bind_commands_and_leave_rejected_actions_unspent() {
     // Zero-cost inputs still identify an actual admission without inventing a grant.
     request = research_request();
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["trace"][0]["energy_change"]["spent"], 0);
-    assert_eq!(report["trace"][0]["energy_change"]["energy_before"], 100);
-    assert_eq!(report["trace"][0]["energy_change"]["energy_after"], 100);
+    let admission = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|event| event["energy_change"]["source"] == "ability_cost")
+        .unwrap();
+    assert_eq!(admission["energy_change"]["command_index"], 0);
+    assert_eq!(admission["energy_change"]["spent"], 0);
+    assert_eq!(admission["energy_change"]["energy_before"], 100);
+    assert_eq!(admission["energy_change"]["energy_after"], 100);
 }
 
 fn continuing_energy_request() -> GameScenarioRequest {
@@ -334,18 +341,16 @@ fn typed_weapon_and_mint_grants_preserve_capped_and_zero_headroom_transitions() 
         .filter(|change| change["source"] != "ability_cost")
         .collect();
     assert_eq!(grants.len(), 3);
-    assert_eq!(grants[0]["source"], "mint_hit");
-    assert_eq!(grants[0]["gross"], 2);
+    assert_eq!(grants[0]["source"], "mind_royale");
+    assert_eq!(grants[0]["gross"], 18);
     assert_eq!(grants[0]["retained"], 1);
-    assert_eq!(grants[0]["overflow"], 1);
-    assert_eq!(grants[1]["source"], "mind_royale");
-    assert_eq!(grants[1]["gross"], 18);
-    assert_eq!(grants[1]["retained"], 0);
-    assert_eq!(grants[1]["overflow"], 18);
-    assert_eq!(grants[2]["source"], "mint_hit");
-    assert_eq!(grants[2]["gross"], 2);
-    assert_eq!(grants[2]["retained"], 0);
-    assert_eq!(grants[2]["overflow"], 2);
+    assert_eq!(grants[0]["overflow"], 17);
+    for grant in &grants[1..] {
+        assert_eq!(grant["source"], "mint_hit");
+        assert_eq!(grant["gross"], 2);
+        assert_eq!(grant["retained"], 0);
+        assert_eq!(grant["overflow"], 2);
+    }
     let actor = &report["final_actor_states"][0];
     assert_eq!(actor["cycle"]["current"], 100);
     assert_eq!(actor["cycle"]["granted"], 10);
@@ -365,12 +370,6 @@ fn mind_royale_skips_pending_energy_after_same_time_fatal_damage() {
         actor_index: 0,
         delivered_damage: request.actors[0].initial_hp,
     }];
-    request.model_assumptions.insert(
-        super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -531,7 +530,7 @@ fn active_actor_energy_gain_observer_tracks_combat_grants_and_ignores_start_and_
     .unwrap()
     .request;
     let packets = crate::simulation::validation::validate_and_resolve(&hit_req, &limits).unwrap();
-    let (mut exec, _) =
+    let mut exec =
         crate::simulation::runtime::PreparedExecution::new(&hit_req, hit_req.seed, &[], &[])
             .unwrap();
     assert_eq!(exec.state.active_actor_energy_gain_observations, 0);

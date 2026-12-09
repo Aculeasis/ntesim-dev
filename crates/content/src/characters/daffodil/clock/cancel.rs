@@ -1,19 +1,6 @@
 //! Pure input gates and committed cancellation share the finite owner clock.
 use super::*;
 use crate::simulation::{GameActorInterruptReceipt, PlayerInput};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::DaffodilActionCancelsV1;
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(req) && !super::accepted(req) {
-        return Err("Daffodil action cancels require ordinary_clock_v1".into());
-    }
-    Ok(())
-}
 pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
     // The charged QTE owns a guarded transition, including its live parry
     // extension. Its projected deadline must take precedence over the
@@ -78,7 +65,7 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     input: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     recovery_for_input(req, actor, input, now, None)
 }
 
@@ -88,25 +75,19 @@ pub(crate) fn recovery_for_input(
     input: &str,
     now: u64,
     back: Option<bool>,
-) -> Option<(u64, crate::HypothesisId)> {
-    if !accepted(req) {
-        return None;
-    }
+) -> Option<u64> {
     let crate::characters::RuntimeState::Daffodil(state) = &actor.character else {
         return None;
     };
     let clock = state.clock.as_ref()?;
-    if super::super::held::accepted(req) {
+    {
         if let Some((start, _)) = clock.displaced.filter(|(_, end)| now < *end) {
             // The selected suspension model uses the PerfectEvadeFront timings.
             let displaced = Kind::Dodge {
                 back: false,
                 critical: true,
             };
-            return Some((
-                start.checked_add(gate(displaced, input)?)?,
-                super::super::held::MODEL,
-            ));
+            return start.checked_add(gate(displaced, input)?);
         }
         let back = input == "dash"
             && back.unwrap_or_else(|| {
@@ -124,28 +105,26 @@ pub(crate) fn recovery_for_input(
             && !back
             && let Some(gate) = super::normal_jump_gate(actor, now)
         {
-            return Some((gate, super::super::held::MODEL));
+            return Some(gate);
         }
     }
     let Some(action) = &clock.active else {
-        return (input == "jump").then_some((now, MODEL));
+        return (input == "jump").then_some(now);
     };
     if input == "GA_Daffodill_Melee"
         && !req.uses_source_timing()
         && matches!(action.kind, Kind::Normal(_))
     {
-        return due(clock, action, profile::recovery(action.kind))
-            .ok()
-            .map(|deadline| (deadline, MODEL));
+        return due(clock, action, profile::recovery(action.kind)).ok();
     }
-    Some((due(clock, action, gate(action.kind, input)?).ok()?, MODEL))
+    due(clock, action, gate(action.kind, input)?).ok()
 }
 pub(crate) fn committed(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if input != PlayerInput::Jump || !accepted(ctx.request) {
+    if input != PlayerInput::Jump {
         return Ok(());
     }
     stop(
@@ -163,11 +142,6 @@ pub(crate) fn interrupt(
     owner: usize,
     event_index: usize,
 ) -> Result<GameActorInterruptReceipt, String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     let cooldown = actor.ability_cooldowns.get(SKILL).copied();

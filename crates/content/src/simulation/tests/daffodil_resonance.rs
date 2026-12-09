@@ -1,27 +1,17 @@
-use super::daffodil_actions::{make_action, request};
+use super::daffodil_actions::request;
+use super::daffodil_clock::{run, skill};
+use super::reactions::switch;
 use super::*;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-fn qte(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Daffodill_QTE",
-        "GE_Player_Daffodill_QTE_Damage",
-        0,
-        0,
-    )
-}
-
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Daffodill_Skill",
-        "GE_Player_Daffodill_Skill1_Damage",
-        0,
-        16_000_000,
-    )
+fn support_partner(req: &mut GameScenarioRequest, id: &str, cycle: u64) {
+    let mut ally = req.actors[0].clone();
+    ally.slot = req.actors.len();
+    ally.character_id = id.into();
+    ally.initial_cycle = cycle;
+    ally.initial_energy = 0;
+    ally.initial_resources = Default::default();
+    req.actors.push(ally);
 }
 
 fn damage(report: &Value, command: usize) -> ExactFraction {
@@ -40,7 +30,7 @@ fn damage(report: &Value, command: usize) -> ExactFraction {
 }
 
 #[test]
-fn daffodil_resonance_two_continuing_cycles_capture_stacks_echoes_damage_and_gauge() {
+fn daffodil_resonance_spends_the_pool_on_one_skill_and_keeps_damage_and_gauge_exact() {
     // Lv1, ATK1000, DEF factor1/2. Ordinary sum3.001; Echoes6*.348+.911=2.999.
     // Ordinary raw gauge2*.164+5*.135+.199=1.202; Echoes6*.139+.365=1.199.
     for (a1, supports, expected_damage, expected_loss, packets) in [
@@ -50,17 +40,13 @@ fn daffodil_resonance_two_continuing_cycles_capture_stacks_echoes_damage_and_gau
         (true, 1, (3001, 1), (4207, 1000), 8),
         (false, 2, (2999, 1), (8393, 2000), 7),
         (true, 2, (8997, 2), (3597, 500), 7),
-        (false, 3, (2999, 1), (1199, 250), 7),
     ] {
         let mut req = request();
         req.relative_duration_us = 22_000_000;
-        // Nonneutral base distinguishes additive owner efficiency from a second multiplier.
-        if supports == 3 {
-            req.actors[0].static_stats.break_efficiency_multiplier = Ratio {
-                numerator: 3,
-                denominator: 2,
-            };
-        }
+        req.actors[0].initial_resources.resonance = Some(Ratio {
+            numerator: supports,
+            denominator: 1,
+        });
         req.actors[0].awakening =
             ntesim_data::AwakeningSelection::selected(if a1 { vec![1] } else { vec![] }).unwrap();
         req.targets[0].hp_current = 10_000_000;
@@ -76,23 +62,12 @@ fn daffodil_resonance_two_continuing_cycles_capture_stacks_echoes_damage_and_gau
             broken_duration_us: 1_000_000,
             discord_fraction: None,
         });
-        req.actions.clear();
-        let mut commands = Vec::new();
-        for cycle in 0..2 {
-            let start = cycle * 20_000_000;
-            for support in 0..supports {
-                req.actions.push(qte(start + support * 1000));
-            }
-            commands.push(req.actions.len());
-            req.actions.push(skill(start + 10_000));
-        }
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(report["execution_completed"], true, "{report}");
-        for command in commands {
+        req.actions = vec![skill(0), skill(20_000_000)];
+        let report = run(&req);
+        for (command, expected, count) in [(0, expected_damage, packets), (1, (3001, 2), 8)] {
             assert_eq!(
                 damage(&report, command),
-                ExactFraction::new(expected_damage.0, expected_damage.1).unwrap(),
-                "a1={a1}, supports={supports}"
+                ExactFraction::new(expected.0, expected.1).unwrap()
             );
             assert_eq!(
                 report["hit_receipts"]
@@ -101,18 +76,12 @@ fn daffodil_resonance_two_continuing_cycles_capture_stacks_echoes_damage_and_gau
                     .iter()
                     .filter(|hit| hit["command_index"] == command)
                     .count(),
-                packets
+                count
             );
         }
         let loss = ExactFraction::new(expected_loss.0, expected_loss.1)
             .unwrap()
-            .add(if supports == 3 {
-                ExactFraction::new(u128::from(supports) * 15, 4).unwrap()
-            } else {
-                ExactFraction::new(u128::from(supports) * 5, 2).unwrap()
-            })
-            .unwrap()
-            .mul(ExactFraction::new(2, 1).unwrap())
+            .add(ExactFraction::new(601, 500).unwrap())
             .unwrap();
         let gauge = ExactFraction::new(100, 1).unwrap().sub(loss).unwrap();
         assert_eq!(
@@ -127,108 +96,73 @@ fn daffodil_resonance_two_continuing_cycles_capture_stacks_echoes_damage_and_gau
 #[test]
 fn daffodil_resonance_later_support_does_not_rewrite_pending_skill_capture() {
     let mut req = request();
-    req.relative_duration_us = 22_000_000;
+    req.action_timing = crate::simulation::GameActionTiming::Source;
+    req.relative_duration_us = 24_000_000;
+    req.actors[0].initial_resources.resonance = Some(Ratio::one());
+    req.actors[0].cycle_gain_efficiency = Ratio {
+        numerator: 100,
+        denominator: 1,
+    };
+    support_partner(&mut req, "character:1042", 0);
     req.actions = vec![
-        qte(0),
-        skill(1000),
-        qte(2000),
+        skill(0),
+        switch(288_606, 1),
+        switch(2_000_000, 0),
         skill(20_000_000),
-        qte(20_001_000),
-        skill(21_000_000),
+        switch(20_288_606, 1),
+        switch(22_000_000, 0),
+        skill(22_000_000),
     ];
-    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut req.actions[1] {
-        *hit_delay_us = 10_000;
-    }
-    // The third Skill is intentionally unready: no silent wait, no extra capture.
+
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["execution_completed"], false);
-    assert_eq!(damage(&report, 1), ExactFraction::new(9003, 4).unwrap());
+    assert_eq!(report["rejected_action"]["command_index"], 6);
+    assert_eq!(damage(&report, 0), ExactFraction::new(9003, 4).unwrap());
     assert_eq!(damage(&report, 3), ExactFraction::new(9003, 4).unwrap());
-    assert_eq!(damage(&report, 5), ExactFraction::new(0, 1).unwrap());
+    assert_eq!(damage(&report, 6), ExactFraction::new(0, 1).unwrap());
     assert_eq!(
         report["final_actor_states"][0]["resources"]["daffodil.resonance"]["current"],
         1
     );
-    assert_eq!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|event| event["event_kind"] == "daffodil_resonance_granted")
-            .count(),
-        3
-    );
-    assert_eq!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|hit| hit["command_index"] == 1)
-            .unwrap()["damage_effect_id"],
-        json!("GE_Player_Daffodill_Skill1_Damage")
-    );
+    let grants: Vec<_> = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "daffodil_resonance_granted")
+        .map(|event| event["time_us"].as_u64().unwrap())
+        .collect();
+    assert_eq!(grants, [288_606, 20_288_606]);
 }
 
 #[test]
 fn daffodil_resonance_teammate_support_is_admission_scoped_and_survives_field_changes() {
-    let mut req = request();
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    req.actors.push(ally);
-    let mut target = req.targets[0].clone();
-    target.target_index = 1;
-    req.targets.push(target);
-    req.actions = vec![
-        GameActionCommand::SwitchActor {
-            timestamp_us: 0,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-        make_action(1, 1, "GA_Mint019_QTE", "GE_Player_Mint_QTE1_Damage", 0, 0),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 2,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        },
-        skill(1000),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 1010,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(damage(&report, 3), ExactFraction::new(9003, 2).unwrap());
-    assert_eq!(
-        report["final_actor_states"][0]["resources"]["daffodil.resonance"]["current"],
-        0
-    );
-    assert_eq!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|event| event["event_kind"] == "daffodil_resonance_granted")
-            .count(),
-        1
-    );
-
-    // A rejected Support cannot grant; its field entry alone also grants none.
-    if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut req.actions[1] {
-        *energy_cost = 121;
+    for cycle in [99, 100] {
+        let mut req = request();
+        req.actors[0].initial_cycle = cycle;
+        support_partner(&mut req, "character:1042", 0);
+        let mut target = req.targets[0].clone();
+        target.target_index = 1;
+        req.targets.push(target);
+        req.actions = vec![switch(0, 1), switch(2_000_000, 0), skill(2_000_000)];
+        let report = run(&req);
+        let expected = if cycle == 100 { (9003, 2) } else { (3001, 1) };
+        assert_eq!(
+            damage(&report, 2),
+            ExactFraction::new(expected.0, expected.1).unwrap()
+        );
+        assert_eq!(
+            report["final_actor_states"][0]["resources"]["daffodil.resonance"]["current"],
+            0
+        );
+        assert_eq!(
+            report["trace"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|event| event["event_kind"] == "daffodil_resonance_granted")
+                .count(),
+            usize::from(cycle == 100)
+        );
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["execution_completed"], false);
-    assert_eq!(
-        report["final_actor_states"][0]["resources"]["daffodil.resonance"]["current"],
-        0
-    );
 }
 
 #[test]
@@ -253,15 +187,17 @@ fn daffodil_resonance_requires_native_support_identity_but_not_a_connected_hit()
     );
 
     let mut missed = request();
-    missed.actions = vec![qte(0)];
-    missed.targets[0].hp_current = 0;
+    support_partner(&mut missed, "character:1042", 100);
+    missed.active_actor_index = 1;
+    missed.actions = vec![switch(0, 0)];
+    missed.targets[0].resistance = Ratio::one();
     let report = run_game_scenario(&missed, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 0);
+    assert_eq!(report["hit_receipts"][0]["applied_hp_loss"], 0);
     assert_eq!(
         report["final_actor_states"][0]["resources"]["daffodil.resonance"]["current"],
         1

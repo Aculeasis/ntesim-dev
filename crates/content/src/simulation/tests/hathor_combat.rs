@@ -2,10 +2,7 @@ use super::hathor_burst::{burst, skill};
 use super::*;
 use serde_json::{Value, json};
 fn request() -> GameScenarioRequest {
-    let mut r = super::hathor_burst::request(1);
-    let m = crate::HypothesisId::HathorCombatLifecycleV1;
-    r.model_assumptions.insert(m.into(), m.description().into());
-    r
+    super::hathor_burst::request(1)
 }
 fn transitions(r: &mut GameScenarioRequest, exit: u64, enter: u64) {
     r.combat_transition_events = vec![
@@ -183,8 +180,6 @@ fn hathor_combat_exit_clears_emergency_and_does_not_refill_spent_burst_energy() 
 fn hathor_combat_exit_cancels_pending_cyclone_atk_and_its_unissued_contacts() {
     let mut r = request();
     r.relative_duration_us = 75_000_000;
-    let m = crate::HypothesisId::HathorCycloneV1;
-    r.model_assumptions.insert(m.into(), m.description().into());
     r.actions = vec![
         skill(0),
         skill(20_000_000),

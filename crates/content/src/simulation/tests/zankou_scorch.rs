@@ -188,9 +188,6 @@ fn silent_sunset_requires_living_zankou_and_keeps_armed_snapshots_after_his_deat
     assert!(scorch(&report).iter().all(|hit| hit["actor_index"] == 1
         && hit["non_crit_damage"] == json!(damage_with_live_temperance(&report, hit, 1350))));
     req.actors[2].initial_hp = req.actors[2].initial_hp_max;
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 2_500_000,

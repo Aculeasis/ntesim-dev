@@ -199,6 +199,24 @@ test('Native exact exports, CSV, replay, comparisons and rejected source trials 
   const source = `options duration=10 iteration=2 seed=42 crit=random;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);`;
+  const bare = engine.compileSource(source).compiled;
+  const equipped = engine.compileSource(
+    source.replace('target hp=', 'mint add weapon=fork_lingganzhongjiezhe refine=1; target hp='),
+  ).compiled;
+  assert.ok(bare && equipped);
+  const first = engine.runSourceSample({ compiled: bare, seed: 42 }).report;
+  const otherBuild = engine.runSourceSample({ compiled: equipped, seed: 43 }).report;
+  assert.ok(otherBuild.execution_completed);
+  assert.throws(
+    () =>
+      engine.invoke('aggregate_trials', {
+        request: bare.request,
+        total: 2,
+        reports: [first, otherBuild],
+        elapsed_ms: 0,
+      }),
+    /Report identity differs from the declared combat setup/,
+  );
   const candidate = source.replace('mint attack;', 'mint skill;');
   for (const [index, text] of [source, source.replace('mint attack;', 'mint burst;')].entries()) {
     fs.writeFileSync(input, text);

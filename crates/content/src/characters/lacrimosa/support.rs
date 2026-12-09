@@ -6,13 +6,12 @@ use crate::simulation::{
 
 const WINDOW_US: u64 = 5_000_000;
 const COOLDOWN_US: u64 = 5_000_000;
-const MODEL: crate::HypothesisId = crate::HypothesisId::LacrimosaA6FreeReactionEntryV1;
 
 // Move and AnySkill open before the QTE's parent cleanup. Both deadlines
 // receive the same connected slowdown through the single-packet profile.
 const INPUT_OPEN_US: u64 = 1_340_612;
 
-pub(super) fn followup(actor: &ActorRuntime, ability: &str) -> Option<(u64, crate::HypothesisId)> {
+pub(super) fn followup(actor: &ActorRuntime, ability: &str) -> Option<u64> {
     if actor.single_support_start_us != Some(actor.last_action_start_us)
         || !matches!(
             ability,
@@ -26,10 +25,7 @@ pub(super) fn followup(actor: &ActorRuntime, ability: &str) -> Option<(u64, crat
         return None;
     }
     let tail = super::SOURCE_SUPPORT.entry.recovery_us - INPUT_OPEN_US;
-    Some((
-        actor.locked_until_us.checked_sub(tail)?,
-        super::SOURCE_SUPPORT.entry.dispatch_model,
-    ))
+    actor.locked_until_us.checked_sub(tail)
 }
 
 pub(super) fn arm(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -44,7 +40,7 @@ pub(super) fn arm(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .world_time_us
         .checked_add(WINDOW_US)
         .ok_or("Lacrimosa A6 Support window overflow")?;
-    ctx.record_hypothesis(MODEL)
+    Ok(())
 }
 
 pub(crate) fn ready(
@@ -61,11 +57,6 @@ pub(crate) fn ready(
 }
 
 pub(crate) fn consume(ctx: &mut CallbackContext<'_>, incoming: usize) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let cooldown = ctx
         .state
         .mode_clock

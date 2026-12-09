@@ -4,17 +4,13 @@ use super::*;
 use serde_json::json;
 
 fn request(targets: usize) -> GameScenarioRequest {
-    let mut req = super::daffodil_secondary::request(targets);
-    let model = crate::characters::daffodil::held::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    req
+    super::daffodil_secondary::request(targets)
 }
 fn hold(req: &mut GameScenarioRequest, command: usize) {
     req.hold_inputs.insert(
         command,
         GameHoldInput {
-            duration_us: 1,
+            duration_us: 200_000,
             moving: false,
             reserved_stocks: None,
         },
@@ -182,9 +178,6 @@ fn daffodil_cancelling_displaced_edge_drops_future_normal_and_remaining_dodge_ti
 #[test]
 fn daffodil_displaced_immunity_ends_at_actual_cancel_while_world_damage_keeps_real_time() {
     let mut req = request(1);
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actions = vec![
         normal(0),
         normal(1_003_012),

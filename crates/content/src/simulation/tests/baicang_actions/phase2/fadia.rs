@@ -3,9 +3,6 @@ use crate::simulation::{GameActorDamageEvent, GameCausalTrigger};
 
 fn scenario() -> GameScenarioRequest {
     let mut req = phase2_request();
-    let id = crate::HypothesisId::BaicangFadiaAssistV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     let mut fadia = req.actors[0].clone();
     fadia.character_id = "character:1039".into();
@@ -25,9 +22,6 @@ fn scenario() -> GameScenarioRequest {
 }
 
 fn incoming(req: &mut GameScenarioRequest, time: u64, amount: u64) {
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events.push(GameActorDamageEvent {
         timestamp_us: time,
         actor_index: 1,
@@ -158,16 +152,8 @@ fn fadia_autonomous_heal_reads_base_scaled_b4_and_new_a2_without_charge_efficien
 }
 
 #[test]
-fn fadia_autonomous_unbound_model_diagnoses_and_a_switch_keeps_its_authored_parent() {
+fn fadia_autonomous_switch_keeps_its_authored_parent() {
     let mut req = scenario();
-    req.model_assumptions
-        .remove(crate::HypothesisId::BaicangFadiaAssistV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("UNSUPPORTED_BAICANG_FADIA_ASSIST")
-    );
-    req = scenario();
     req.active_actor_index = 0;
     req.relative_duration_us = 1_000_000;
     req.actions = vec![GameActionCommand::SwitchActor {
@@ -193,9 +179,6 @@ fn fadia_autonomous_heal_clips_both_healing_zones_once_to_the_captured_recipient
         numerator: 1,
         denominator: 2,
     };
-    let id = crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     crate::registry::initialize_actor(&req.actors[0], &mut state.actors[0], &req).unwrap();
     crate::simulation::state::apply_timed_buff(

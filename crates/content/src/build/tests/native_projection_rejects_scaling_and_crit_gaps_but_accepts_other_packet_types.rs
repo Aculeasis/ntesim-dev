@@ -23,20 +23,7 @@ fn native_projection_rejects_scaling_and_crit_gaps_but_accepts_other_packet_type
     }
     let mut changed = tables.clone();
     changed.get_mut("DT_SkillDamageData").unwrap()["rows"][row]["FixedCritRate"] = json!(1);
-    assert!(
-        project_actions(&changed, &mut scenario.clone(), &projection)
-            .unwrap_err()
-            .contains(crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID.as_str())
-    );
     let mut accepted_scenario = scenario.clone();
-    accepted_scenario.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
     let receipts = project_actions(&changed, &mut accepted_scenario, &projection).unwrap();
     assert_eq!(receipts.len(), 3);
     for damage_type in [

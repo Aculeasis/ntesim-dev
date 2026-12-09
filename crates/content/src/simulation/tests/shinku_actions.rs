@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn make_action(
@@ -748,24 +747,6 @@ fn shinku_normal_chain_strict_and_pending_final_stage() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::SHINKU_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::SHINKU_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -823,56 +804,19 @@ fn shinku_normal_chain_strict_and_pending_final_stage() {
 }
 
 #[test]
-fn shinku_skill_and_burst_packet_hypotheses_are_required_and_strictly_validated() {
-    let role_mapping = || {
-        (
-            ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-            ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-                .description()
-                .into(),
-        )
-    };
-    for (ability, primary, hypothesis_id, hypothesis, expected_hits) in [
-        (
-            "GA_Shinku_Skill",
-            "GE_Player_Shinku_Skill1_1_Damage",
-            crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID,
-            crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID.description(),
-            3,
-        ),
+fn shinku_skill_and_burst_deliver_the_native_packet_counts() {
+    for (ability, primary, expected_hits) in [
+        ("GA_Shinku_Skill", "GE_Player_Shinku_Skill1_1_Damage", 3),
         (
             "GA_Shinku_UltraSkill",
             "GE_Player_Shinku_UltraSkill1_Damage",
-            crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID,
-            crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID.description(),
             9,
         ),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = None;
         req.actors[0].purchased_skill_level = 8;
-        if ability == "GA_Shinku_UltraSkill" {
-            req.model_assumptions.insert(
-                crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID.into(),
-                crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID
-                    .description()
-                    .into(),
-            );
-        }
         req.actions = vec![make_action(0, 0, ability, primary, 0, 0)];
-        req.model_assumptions
-            .insert(role_mapping().0, role_mapping().1);
-
-        req.model_assumptions
-            .insert(hypothesis_id.into(), hypothesis.into());
-        if ability == "GA_Shinku_Skill" {
-            req.model_assumptions.insert(
-                crate::simulation::energy::SHINKU_HIT_ENERGY_HYPOTHESIS_ID.into(),
-                crate::simulation::energy::SHINKU_HIT_ENERGY_HYPOTHESIS_ID
-                    .description()
-                    .into(),
-            );
-        }
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
@@ -880,15 +824,6 @@ fn shinku_skill_and_burst_packet_hypotheses_are_required_and_strictly_validated(
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], expected_hits);
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            hypothesis_id.as_str()
-        ));
-
-        req.model_assumptions
-            .insert(hypothesis_id.into(), "incorrect packet description".into());
-        let mismatch = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-        assert!(mismatch.contains("conflicting reached model hypothesis"));
     }
 }
 
@@ -932,10 +867,6 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
                 super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"
             );
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID.as_str()
-            ));
         }
     }
 
@@ -1007,18 +938,6 @@ fn shinku_direct_followup_packet_requires_exact_strict_acceptance() {
         0,
         0,
     )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -1030,212 +949,40 @@ fn shinku_direct_followup_packet_requires_exact_strict_acceptance() {
 
 #[test]
 fn shinku_two_continuing_cycles_preserve_resources_and_state() {
-    let mut req = request();
-    req.relative_duration_us = 130_000_000;
-    req.actors[0].talent_levels = Some([8, 8, 8]);
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-
-    // Add teammate Actor 1 to participate in rotations
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    ally.initial_resources = Default::default();
-    req.actors.push(ally);
-
-    req.model_assumptions.insert(
-        crate::simulation::energy::SHINKU_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::SHINKU_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::passive::MODEL.into(),
-        crate::characters::shinku::passive::MODEL
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::PRE_DAWN_REFRESH_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::PRE_DAWN_REFRESH_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-
-    let mut actions = Vec::new();
-    for cycle in 0..2 {
-        let base_t = cycle * 60_000_000;
-
-        // 1. Skill cast at base_t (3 hits, starts Surging Crimson for 13s, cooldown 12s)
-        actions.push(make_action(
-            base_t,
-            0,
-            "GA_Shinku_Skill",
-            "GE_Player_Shinku_Skill1_1_Damage",
-            0,
-            12_000_000,
-        ));
-
-        // 2. Burst cast at base_t + 2s (consumes 60 Defiant Spirit, 0 Ultimate Energy, 9 hits, enters Surging Crimson, cooldown 20s)
-        actions.push(make_action(
-            base_t + 2_000_000,
-            0,
-            "GA_Shinku_UltraSkill",
-            "GE_Player_Shinku_UltraSkill1_Damage",
-            0,
-            20_000_000,
-        ));
-
-        // 3. Normal attack combo loop during Surging Crimson
-        for stage in 0..5 {
-            actions.push(make_action(
-                base_t + 6_000_000 + stage * 800_000,
-                0,
-                "GA_Shinku_Melee",
-                "GE_Player_Shinku_Melee1_1_Damage",
-                0,
-                0,
-            ));
+    let source = "
+        options iteration=1 duration=140 crit=fixed;
+        shinku char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8 start_energy=60;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=1080 resist%=0;
+        active shinku;
+        repeat 2 {
+            shinku skill; shinku burst; shinku attack:5;
+            mint swap; mint attack;
+            shinku swap;
+            repeat 8 { shinku attack:5; }
         }
-
-        // 4. Switch to teammate at base_t + 11s
-        actions.push(GameActionCommand::SwitchActor {
-            timestamp_us: base_t + 11_000_000,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        });
-
-        // 5. Teammate attacks
-        actions.push(GameActionCommand::InvokeAbility {
-            timestamp_us: base_t + 12_000_000,
-            actor_index: 1,
-            ability_id: "GA_Mint019_Melee".into(),
-            damage_effect_id: "GE_Player_Mint_Melee1_Damage_New".into(),
-            array_index: 0,
-            atk_rate: Ratio::one(),
-            scaling_stat: crate::simulation::NativeScalingStat::Atk,
-            energy_cost: 0,
-            recovery_us: 0,
-            cooldown_us: 0,
-            hit_delay_us: 100,
-        });
-
-        // 6. Switch back to Shinku at base_t + 14s
-        actions.push(GameActionCommand::SwitchActor {
-            timestamp_us: base_t + 14_000_000,
-            target_actor_index: 0,
-            cooldown_us: 0,
-        });
-
-        // 7. Second Skill cast off cooldown at base_t + 16s
-        actions.push(make_action(
-            base_t + 16_000_000,
-            0,
-            "GA_Shinku_Skill",
-            "GE_Player_Shinku_Skill1_1_Damage",
-            0,
-            12_000_000,
-        ));
-
-        // 8. Normal attack loops to rebuild energy to 100 for the next cycle
-        for loop_idx in 0..6 {
-            let loop_base = base_t + 20_000_000 + loop_idx * 5_000_000;
-            for stage in 0..5 {
-                actions.push(make_action(
-                    loop_base + stage * 800_000,
-                    0,
-                    "GA_Shinku_Melee",
-                    "GE_Player_Shinku_Melee1_1_Damage",
-                    0,
-                    0,
-                ));
-            }
-        }
-    }
-
-    req.actions = actions;
-
-    let report1 = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report1["execution_completed"], true);
-    assert_eq!(report1["invariants_passed"], true);
-    assert_eq!(report1["success"], true);
-
-    // Verify deterministic replay
-    let report2 = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report1["hits_settled"], report2["hits_settled"]);
-    assert_eq!(report1["hit_receipts"], report2["hit_receipts"]);
-    assert_eq!(report1["final_actor_states"], report2["final_actor_states"]);
+    ";
+    let req = super::support::live_source_request(source);
+    let report = super::edgar_full::run(&req);
+    let owner = &report["final_actor_states"][0];
+    assert_eq!(owner["spent_energy"], 120);
+    assert_eq!(owner["energy_conserved"], true);
+    assert!(
+        report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|hit| hit["actor_index"] == 1)
+    );
+    let second = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["hit_receipts"], second["hit_receipts"]);
+    assert_eq!(report["final_actor_states"], second["final_actor_states"]);
 }
 
 #[test]
 fn shinku_surging_crimson_full_rotation_loop() {
     let mut req = request();
     req.actors[0].talent_levels = Some([8, 8, 8]);
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID.into(),
-        crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
     let mut actions = Vec::new();
 
@@ -1353,16 +1100,6 @@ fn shinku_a6_boosts_only_rage_skill_and_rage_burst_packets_and_skill_uses_3s_cd(
 
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([6]).unwrap();
-    for id in [
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID,
-    ] {
-        req.model_assumptions
-            .insert(id.into(), id.description().into());
-    }
 
     // 1. Ordinary Skill before Burst: does not enter Surging Crimson, 3s CD allows recast after Burst.
     // 2. Initial Burst at 1s: enters Surging Crimson (+30% DMG); UltraSkill1..5 get Passive 2 (+50% non-boss), NOT A6 +30% ratio.
@@ -1509,16 +1246,6 @@ fn shinku_a6_boosts_only_rage_skill_and_rage_burst_packets_and_skill_uses_3s_cd(
 #[test]
 fn shinku_cycle_accrual_and_zero_cycle_packets_match_client_heterochrome() {
     let mut req = request();
-    for id in [
-        crate::characters::shinku::skill::CHAIN_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::SKILL_PACKETS_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::BURST_PACKETS_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID,
-        crate::characters::shinku::skill::DEFIANT_SPIRIT_AND_RAGE_HYPOTHESIS_ID,
-    ] {
-        req.model_assumptions
-            .insert(id.into(), id.description().into());
-    }
 
     // Burst (0, 7.25s pause -> expires 20.250242s) -> 5-stage Tidal Assault at 7.5..9.5s (21.598)
     // -> Scarlet Descent at 12.6s (8.900 + Watch #1 6.250 from 3.1s gap)

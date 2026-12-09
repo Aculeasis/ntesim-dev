@@ -8,8 +8,6 @@ use serde_json::json;
 pub(super) fn request() -> GameScenarioRequest {
     let mut req =
         super::reactions::request(&[(0, "character:1004", 100, 0), (1, "character:1020", 100, 0)]);
-    req.model_assumptions
-        .insert(stats::MODEL.into(), stats::MODEL.description().into());
     req.actors[1].character_level = 80;
     req.actors[1].character_max_level = Some(80);
     req.actors[1].static_stats.base_atk = 1000;
@@ -132,9 +130,6 @@ fn haniel_nova_waits_for_the_last_expiry_after_reapplication_or_overlap() {
     for haniel_ci in [Ratio::zero(), Ratio::one()] {
         let mut req = request();
         req.actors[1].static_stats.cycle_intensity = haniel_ci;
-        let incoming = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(incoming.into(), incoming.description().into());
         req.actions = vec![
             super::reactions::switch(0, 1),
             super::reactions::switch(2_000_000, 0),
@@ -208,7 +203,7 @@ fn haniel_nova_missing_attack_rejects_before_switch_spend_but_explicit_zero_is_v
             "{} {}",
             r["halt_diagnostic"], r["rejected_action"]
         );
-        assert_eq!(r["hits_settled"], 1);
+        assert_eq!(r["hits_settled"], 3);
         assert!(r["atk_transfers"].is_null());
         assert_eq!(r["final_target_states"][target]["attack"], json!("0/1"));
     }
@@ -258,7 +253,12 @@ fn haniel_nova_flat_grant_changes_live_damage_without_reapplying_static_atk_perc
         "{} {}",
         r["halt_diagnostic"], r["rejected_action"]
     );
-    let hit = &r["hit_receipts"][1];
+    let hit = r["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|hit| hit["ability_id"] == "GA_Haniel_Melee")
+        .unwrap();
     // Static2400 + captured base1000*.08 =2480; .419 coefficient, half DEF, zero RES.
     assert_eq!(hit["non_crit_damage"], json!("12989/25"));
 }

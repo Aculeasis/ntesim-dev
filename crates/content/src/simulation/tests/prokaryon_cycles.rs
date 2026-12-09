@@ -24,9 +24,7 @@ fn prokaryon_uses_native_source_tags_for_nanally_plunge_and_linko_branch() {
             active {actor};
             {actions}"
         );
-        let mut request = crate::dsl::compiler::compile_scenario(&source, Default::default())
-            .unwrap()
-            .request;
+        let mut request = super::support::live_source_request(&source);
         let stats = &mut request.actors[0].static_stats;
         stats.atk = Ratio {
             numerator: 1000,
@@ -67,9 +65,7 @@ fn prokaryon_native_chains_preserve_support_exclusion_at_every_refinement() {
     for tier in 1u32..=5 {
         let source = include_str!("../../../../../examples/prokaryon-normal-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let mut request = crate::dsl::compiler::compile_scenario(&source, Default::default())
-            .unwrap()
-            .request;
+        let mut request = super::support::live_source_request(&source);
         let stats = &mut request.actors[0].static_stats;
         stats.atk = Ratio {
             numerator: 1000,
@@ -108,7 +104,7 @@ fn prokaryon_native_chains_preserve_support_exclusion_at_every_refinement() {
                 serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
             assert_eq!(damage, expected, "T{tier}, {effect}");
         }
-        assert_eq!((normals, supports), (56, 2));
+        assert_eq!((normals, supports), (52, 2));
         assert!(
             report["final_actor_states"][0]["granted_energy"]
                 .as_u64()

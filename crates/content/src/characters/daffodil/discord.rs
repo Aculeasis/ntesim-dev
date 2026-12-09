@@ -65,11 +65,6 @@ pub(crate) fn on_discord(
     let Some(daffodil_actor) = owner(request, state)? else {
         return Ok(false);
     };
-    crate::runtime_api::record_hypothesis_id(
-        request,
-        &mut state.execution_model_assumptions,
-        crate::HypothesisId::DaffodilDiscordCapReductionV1,
-    )?;
 
     let now_us = state.current_time_us;
     let prior = state.actors[daffodil_actor]

@@ -1,9 +1,7 @@
-use crate::HypothesisId;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::{ExactFraction, GearProcConfig};
 
 pub(crate) mod projection;
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsDevilsBloodV1;
 pub(crate) const REACTION_TAGS: [&str; 2] = [
     "Ability.Player.Buff.Reaction.AnHun",
     "Ability.Player.Buff.Reaction.HunXiang",

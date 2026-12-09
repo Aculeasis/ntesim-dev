@@ -14,7 +14,6 @@ mod profile;
 pub(super) type Plan = (Kind, Vec<Hit>, u64, u64);
 pub(crate) use controls::{committed, dodging, recovery};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HanielOrdinaryClockV1;
 const SKILL: &str = "GA_Haniel_Skill";
 const BURST: &str = "GA_Haniel_UltraSkill";
 type Hit = (&'static str, u64);
@@ -77,21 +76,10 @@ pub(crate) struct Event {
     boundary: Boundary,
 }
 
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    super::cannon::accepted(req)
-        || req
-            .model_assumptions
-            .get(MODEL.as_str())
-            .map(String::as_str)
-            == Some(MODEL.description())
-}
 pub(crate) fn cycle(
-    req: &GameScenarioRequest,
+    _req: &GameScenarioRequest,
     effect: &str,
 ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    if !accepted(req) {
-        return Ok(None);
-    }
     let Some(raw) =
         ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
     else {
@@ -99,23 +87,22 @@ pub(crate) fn cycle(
     };
     Ok(Some(crate::runtime_api::PacketCycleGrant {
         raw: crate::simulation::ExactFraction::new(raw.numerator(), raw.denominator())?,
-        hypothesis: crate::HypothesisId::CombatPacketCycleAccrualV1,
     }))
 }
-pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(req) {
-        return Ok(());
-    }
+pub(crate) fn validate(
+    req: &GameScenarioRequest,
+    packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],
+) -> Result<(), String> {
     for actor in req
         .actors
         .iter()
         .filter(|a| a.character_id == "character:1020")
     {
-        if actor.energy_capacity != 120 {
+        if req.uses_source_timing() && actor.energy_capacity != 120 {
             return Err("Haniel ordinary clock requires Ultimate capacity120".into());
         }
     }
-    for (index, action) in req.actions.iter().enumerate() {
+    for (index, action) in crate::registry::native_action_inputs(req, packets) {
         if let GameActionCommand::InvokeAbility {
             actor_index,
             ability_id,
@@ -125,8 +112,7 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
         } = action
             && req.actors[*actor_index].character_id == "character:1020"
         {
-            let plunge = super::secondary::accepted(req)
-                && damage_effect_id == super::secondary::PLUNGE
+            let plunge = damage_effect_id == super::secondary::PLUNGE
                 && ability_id == "GA_Haniel_Melee"
                 && req.plunge_inputs.contains_key(&index);
             if plunge && req.hold_inputs.contains_key(&index) {
@@ -143,8 +129,7 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
             {
                 return Err("Haniel ordinary clock requires canonical Normal/Skill/Burst and native energy cost".into());
             }
-            if (req.hold_inputs.contains_key(&index)
-                && (!super::cannon::accepted(req) || ability_id != "GA_Haniel_Melee"))
+            if (req.hold_inputs.contains_key(&index) && (ability_id != "GA_Haniel_Melee"))
                 || (req.plunge_inputs.contains_key(&index) && !plunge)
             {
                 return Err(
@@ -225,10 +210,6 @@ fn schedule(ctx: &mut CastContext<'_>, progress: u64, boundary: Boundary) -> Res
     Ok(())
 }
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
-    if super::secondary::accepted(ctx.request) {
-        ctx.record_hypothesis(super::secondary::MODEL)?;
-    }
     let charged = super::cannon::input(ctx)?;
     let stage = controls::normal_stage(
         ctx.actor.character.haniel_mut()?,
@@ -412,7 +393,7 @@ pub(super) fn pause(
 }
 pub(crate) fn contact(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
     super::cannon::contact(ctx)?;
-    if !super::secondary::accepted(ctx.request) || ctx.applied_hp_loss == 0 {
+    if ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let loss = match ctx.damage_effect_id {

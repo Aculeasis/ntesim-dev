@@ -42,13 +42,12 @@ assert.equal(publicReport.hit_receipts[0].non_crit_damage, '226629/3125');
 const mixed = structuredClone(request);
 mixed.actors[0].static_stats.atk = '1000/1';
 delete mixed.actors[0].talent_levels;
-mixed.model_assumptions['verification.mixed_packets'] = 'Explicit synthetic packet metadata isolates shared bonus selection; native packet reachability is not asserted.';
 mixed.actions = [];
-mixed.research_action_metadata = {};
+mixed.action_metadata = {};
 const elements = ['CHAOS', 'COSMOS', 'INCANTATION', 'LAKSHANA', 'NATURE', 'PSYCHE'];
 for (const [index, element] of elements.entries()) {
   mixed.actions.push({ kind: 'invoke_ability', timestamp_us: index * 10, actor_index: 0, ability_id: 'bonus-test', array_index: 0, damage_effect_id: 'bonus-effect', atk_rate: '1/1', energy_cost: 0, hit_delay_us: 100, recovery_us: 0, cooldown_us: 0 });
-  mixed.research_action_metadata[index] = { hypothesis_id: 'verification.mixed_packets', ability_id: 'bonus-test', damage_effect_id: 'bonus-effect', action_gameplay_tags: ['Ability.Skill'], damage_type_ex: `EExecutionDamageTypeEX::DAMAGE_TYPE_${element}`, fixed_crit_rate: { kind: 'no_override' } };
+  mixed.action_metadata[index] = { ability_id: 'bonus-test', damage_effect_id: 'bonus-effect', action_gameplay_tags: ['Ability.Skill'], damage_type_ex: `EExecutionDamageTypeEX::DAMAGE_TYPE_${element}`, fixed_crit_rate: { kind: 'no_override' } };
 }
 mixed.actions.push({ kind: 'switch_actor', timestamp_us: 60, target_actor_index: 1, cooldown_us: 0 });
 const report = wasm.simulateGame(mixed);

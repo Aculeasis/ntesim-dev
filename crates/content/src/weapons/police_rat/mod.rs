@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod arc;
@@ -7,8 +6,6 @@ use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::PacketMetadata;
 use crate::simulation::{ExactFraction, GearProcConfig};
 pub(crate) use arc::State;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsPoliceRatV3;
 
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,

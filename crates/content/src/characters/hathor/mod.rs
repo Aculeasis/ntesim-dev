@@ -14,24 +14,6 @@ pub(crate) mod remora;
 pub(crate) mod secondary;
 pub(crate) mod skill;
 
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [
-        clock::MODEL,
-        power::MODEL,
-        gaze::MODEL,
-        held::MODEL,
-        burst::MODEL,
-        burst::HYBRID,
-        combat::MODEL,
-        cyclone::MODEL,
-        secondary::MODEL,
-        remora::MODEL,
-    ]
-    .into_iter()
-    .map(|id| (id.into(), id.description().into()))
-    .collect()
-}
-
 pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
     match ability {
         "GA_Hathor_UltraSkill" => Some(parameters::PARAMETERS.emergency_duration_us),

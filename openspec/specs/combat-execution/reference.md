@@ -4,7 +4,7 @@ Detailed interface and model reference for this [capability](spec.md). Requireme
 
 CLI: run-game SCENARIO.json. Model/validation/execution live in crates/content/src/simulation/. [Example](../../../examples/game-scenario.json), [checkpoint scope](../../README.md).
 
-The runner executes configured casts, switches and waits with exact damage/resource receipts. Native live-source admission and its exported replay assess the selected model from declared and reached assumptions. Canonical implemented hypotheses and source-bound static build projection yield `bounded_hypothesis`; unknown/mismatched assumptions or caller metadata overrides yield `unbounded_hypothesis`. Scheduled research fixtures retain `incomplete` quality. A completed bounded source execution with positive relative elapsed time exposes scenario-conditioned DPS (`game_dps_computed=true`); failed/incomplete runs do not.
+The runner executes configured casts, switches and waits with exact damage and resource receipts. Native live-source admission and its exported replay execute content-owned mechanics. A completed source execution with supported dependencies, passing invariants and positive relative elapsed time exposes scenario-conditioned DPS (`game_dps_computed=true`). Scheduled research fixtures and caller metadata overrides are ineligible for source DPS.
 
 ## Request boundary
 
@@ -37,7 +37,7 @@ Actors supply canonical character/weapon/set identities, level/awakening/skill f
 
 Targets supply explicit level, current/max HP, defense, common/elemental resistance and required mechanic assumptions, without position or enemy lookups. Actions include InvokeAbility, SwitchActor, Wait and typed player inputs. Ability commands currently supply ability/effect identity, curve array index, ATK ratio, cost, recovery/cooldown/hit delay and timestamp. Native content owners expand packet trains, resources, passives and child events; source-action integration remains tracked separately in native workflow.
 
-Preflight checks schema/mode/package, 1–4 actors and at least one anonymous target (target count bounded by `max_events`, not party size), active/switch/actor indexes, monotonic command times, horizon/event limits, capacities and research policy validity. Research crit requires research mode, nonempty hypothesis/eligibility, matching configured actor streams and representable rate. It never establishes actual game eligibility/shared rolls.
+Preflight checks schema/mode/package, 1–4 actors and at least one anonymous target (target count bounded by `max_events`, not party size), active/switch/actor indexes, monotonic command times, horizon/event limits, capacities and research policy validity. Research crit requires eligible effects, matching configured actor streams and a representable rate. It never establishes actual game eligibility or shared rolls.
 
 Optional `dummy_combat_events` declare anonymous-dummy `attack_start` observations
 (timestamp, target and party-recipient indices) and `proximity` eligibility changes
@@ -49,9 +49,9 @@ and Hathor's selected Gaze models. Optional `incoming_dummy_sources` binds incom
 event indices to anonymous dummy instigators; actual HP loss/shield contact can
 consume the reached owner's enhanced mark without creating an attack-start or
 another damage settlement. `incoming_damage_basis` optionally selects the explicit
-`before_defense` fixture stage for an event, requiring its dummy source/level and
-`combat.incoming_defense_v1`; omission or `externally_mitigated` preserves the final
-declared amount. The root retains pre-DEF/sample provenance in `defense_mitigation`
+`before_defense` fixture stage for an event and requires a dummy source with a
+declared level. Omission or `externally_mitigated` uses the declared amount
+directly. The root retains pre-DEF/sample provenance in `defense_mitigation`
 while `delivered_damage` remains the conserved amount passed to shares/shields/HP.
 Public source lowering uses supported owner profiles and diagnoses unsupported reached inputs.
 
@@ -75,7 +75,7 @@ Configured effects are owned by character/weapon/set modules through typed conte
 
 ## Explicit HP consumption
 
-Research scenarios may declare `hp_cost_events: [{timestamp_us, actor_index, source, amount}]` under accepted `combat.hp_cost_fixture_v1`. The integer amount is an explicit scenario input, separate from incoming damage and ability admission. Events must be ordered, inside the horizon, within the event budget, and reference a configured actor and a nonempty source of at most 256 bytes. They do not shift with live action waits. No DSL syntax or native ability cost is inferred.
+Research scenarios may declare `hp_cost_events: [{timestamp_us, actor_index, source, amount}]`. The integer amount is an explicit scenario input, separate from incoming damage and ability admission. Events must be ordered, inside the horizon, within the event budget, and reference a configured actor and a nonempty source of at most 256 bytes. They do not shift with live action waits. No DSL syntax or native ability cost is inferred.
 
 Each event consumes at most current HP minus one; zero/dead/clamped-zero payments grant nothing. Consumption bypasses shields, incoming-damage absorption and damage-received callbacks. At equal time, prequeued incoming damage settles first, followed by HP costs in authored order, then newly queued admitted hit deliveries. Positive payments dispatch the [Silent Garden](../../../docs/mechanics/weapons/jingmotingyuan/passive.md) consumption callback before those hits. This ordering and nonlethal floor are explicit fixture hypotheses; owner adapters must separately supply native cost, affordability and timing policies.
 
@@ -111,9 +111,9 @@ Browser validation settles each packet's exact damage under the [shared quantiza
 
 Structural MaxHP changes serialize in `structural_hp_changes`, with source actor, actor/target recipient, cause, time and before/after MaxHP/currentHP. Membership, base-stat changes, extraction and rollback are not hit/heal receipts. CurrentHP clamps contribute no damage, resource grant or combat-loss callback; reversal restores the stat without restoring HP.
 
-Every primary and owner child hit retains its real origin, including delayed callbacks. Authored inputs retain `command_index`; autonomous owner activations instead retain `autonomous_event_index` into `autonomous_events`, with exactly one origin on newly produced hits and controls. The ledger records owner, active recipient, time, resolved ability or entry-effect class in `ability_id`, and the actual initial/field-entry/action/HP/MaxHP/deadline cause; coordinated activations retain both their controller cast and an earlier positive applied-HP hit by the active ally; it never inserts a synthetic input. Children and Break contributions retain this origin independently of damage attribution. An autonomous healing settlement records captured recipient, exact live-stat basis, gross/applied/excess amounts and HP before/after. Old authored JSON remains unchanged. See [ADR 0014](../../../docs/decisions/0014-autonomous-owner-event-identity.md). Character-specific child packet eligibility and hypothesis rules belong to [character dossiers](../../../docs/mechanics/characters/README.md), including [Zero](../../../docs/mechanics/characters/zero/action-damage.md). Reached model assumptions retain exact identity and description in reports; a linked saved receipt is not a present validation claim.
+Every primary and owner child hit retains its real origin, including delayed callbacks. Authored inputs retain `command_index`; autonomous owner activations instead retain `autonomous_event_index` into `autonomous_events`, with exactly one origin on newly produced hits and controls. The ledger records owner, active recipient, time, resolved ability or entry-effect class in `ability_id`, and the actual initial/field-entry/action/HP/MaxHP/deadline cause; coordinated activations retain both their controller cast and an earlier positive applied-HP hit by the active ally; it never inserts a synthetic input. Children and Break contributions retain this origin independently of damage attribution. An autonomous healing settlement records captured recipient, exact live-stat basis, gross/applied/excess amounts and HP before/after. See [ADR 0014](../../../docs/decisions/0014-autonomous-owner-event-identity.md). Character-specific child packet eligibility and rationale belong to [character dossiers](../../../docs/mechanics/characters/README.md), including [Zero](../../../docs/mechanics/characters/zero/action-damage.md).
 
-Normalized provenance and receipt catalogs deduplicate static metadata across hits and commands: `evidence_catalog` stores unique `NativeEvidence` entries, `metadata_catalog` stores unique normalized `(action, packet, binding)` metadata templates (referencing evidence by `evidence_id` and hypotheses by `hypothesis_id` into `resolved_model_assumptions`), `hit_receipts` and `action_metadata_ledger` reference `metadata_id`, optional execution-local `energy_group_id`, and `execution_model_assumption_ids`, `player_input_receipts` retain `execution_model_assumption_ids`, and identical static entries in `action_metadata_ledger` and `talent_projection_receipts` group their initiating commands into `command_indices`.
+Normalized provenance and receipt catalogs deduplicate static metadata across hits and commands. `evidence_catalog` stores unique `NativeEvidence` entries. `metadata_catalog` stores normalized `(action, packet, binding)` templates. Native provenance references `evidence_id` and owner interpretations use modeled provenance. Hits and action metadata occurrences reference `metadata_id` and an optional execution-local `energy_group_id`. Identical static entries in `action_metadata_ledger` and `talent_projection_receipts` group their initiating commands into `command_indices`.
 
 Exact fractional owner resources serialize separately as `fractional_resources`, keyed by canonical resource ID. Each ledger exposes exact capacity, initial/current/granted/spent/overflow and conservation; it never rounds owner units or substitutes Charge/Cycle carry. Empty maps are omitted. Rust performs resource arithmetic and validation; Studio presentation follows browser integration.
 

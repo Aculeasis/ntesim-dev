@@ -31,7 +31,7 @@ fn twinbirds_native_blackbird_cycles_keep_psyche_and_team_self_critical_zones_se
             config,
             Default::default(),
             &ExecutionLimits::default(),
-            &script.options[0].loc,
+            &script,
         )
         .unwrap()
         .run(42)

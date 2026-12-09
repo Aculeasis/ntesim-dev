@@ -1,15 +1,12 @@
 //! Owner cancel windows modify recovery admission, never the continuing real clock.
-use crate::HypothesisId;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{
     GameActionCommand, GameScenarioRequest, PlayerInput, events::GameEventData,
     state::ActorRuntime, timer_queue::EventQueue,
 };
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangCancelWindowsV1;
-
 pub(crate) fn commit_input_mode(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
     input: PlayerInput,
 ) -> Result<(), String> {
@@ -25,9 +22,6 @@ pub(crate) fn commit_input_mode(
         state.clock.end_action();
         state.derived_skill_stage = 3;
         state.derived_skill_stage_expires_at_us = locked_until_us.saturating_add(2_000_000);
-        if super::words::accepted(request)
-            || super::riposte::accepted(request)
-            || !request.hold_inputs.is_empty()
         {
             state.dodge_immune_until_us = last_action_start_us.saturating_add(350_000);
         }
@@ -102,29 +96,7 @@ impl Window {
     }
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
-
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    super::clock::validate(request)?;
-    if accepted(request) && !super::words::accepted(request) {
-        return Err("baicang.cancel_windows_v1 requires baicang.power_words_v1".into());
-    }
-    Ok(())
-}
-
 pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request)
-        && !super::interrupt::accepted(ctx.request)
-        && !super::clock::accepted(ctx.request)
-    {
-        return Ok(());
-    }
     let packet_owned = ctx
         .queue
         .iter()
@@ -151,7 +123,6 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .hold_inputs
         .get(&ctx.command_index)
         .map_or(0, |input| input.duration_us);
-    let causal = super::clock::accepted(ctx.request);
     let (skill, jump) = match packet {
         Some("GE_Player_Cang_Melee1_Damage") => (Some(349_194), Some(223_008)),
         Some("GE_Player_Cang_Melee2_Damage") => (Some(349_490), Some(217_669)),
@@ -176,19 +147,9 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
         Some(super::etd::SKIA_PACKET) => (None, Some(399_466)),
         _ => (None, None),
     };
-    let (skill_pause, jump_pause) = match (causal, packet) {
-        (false, Some("GE_Player_Cang_Melee1_Damage" | "GE_Player_Cang_Melee2_Damage")) => {
-            (29_700, 29_700)
-        }
-        (false, Some("GE_Player_Cang_Melee3_Damage")) => (60_300, 0),
-        (false, Some("GE_Player_Cang_Melee5_Damage")) => (0, 29_700),
-        (false, Some(super::branches::BRANCH1_PACKET)) => (0, 70_000),
-        (false, Some("GE_Player_Cang_QTE_Damage")) => (0, 210_000),
-        _ => (0, 0),
-    };
     let swap = match packet {
         Some("GE_Player_Cang_UltraSkill2_Damage") => Some(2_866_837),
-        Some("GE_Player_Cang_QTE_Damage") => Some(1_189_169 + jump_pause),
+        Some("GE_Player_Cang_QTE_Damage") => Some(1_189_169),
         _ => None,
     };
     let emission = match packet {
@@ -201,10 +162,7 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
         Some(super::etd::SKIA_PACKET) => EmissionKind::Skia,
         _ => EmissionKind::Direct,
     };
-    let branch_followup = match (
-        ctx.request.uses_source_timing() && accepted(ctx.request),
-        emission,
-    ) {
+    let branch_followup = match (ctx.request.uses_source_timing(), emission) {
         // JumpSection starts plus their 12 or 30 frames at 60 fps, then notify end.
         (true, EmissionKind::Branch1) => Some((636_202, 1_361_323, 2)),
         (true, EmissionKind::Branch2) => Some((770_505, 1_380_460, 3)),
@@ -228,8 +186,8 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
         start_us: ctx.time_us,
         hold_us: hold,
         emission,
-        skill_at_us: skill.map(|time| deadline(time + skill_pause)).transpose()?,
-        jump_at_us: jump.map(|time| deadline(time + jump_pause)).transpose()?,
+        skill_at_us: skill.map(deadline).transpose()?,
+        jump_at_us: jump.map(deadline).transpose()?,
         swap_at_us: swap.map(deadline).transpose()?,
         branch_followup,
     });
@@ -241,8 +199,8 @@ pub(crate) fn recovery_override(
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, HypothesisId)> {
-    if !accepted(request) || now > actor.locked_until_us {
+) -> Option<u64> {
+    if now > actor.locked_until_us {
         return None;
     }
     let crate::characters::RuntimeState::Baicang(state) = &actor.character else {
@@ -269,7 +227,7 @@ pub(crate) fn recovery_override(
             .or_else(|| super::clock::normal_gate(actor, state, window)),
         _ => None,
     }?;
-    Some((deadline.min(actor.locked_until_us), HYPOTHESIS_ID))
+    Some(deadline.min(actor.locked_until_us))
 }
 
 pub(super) fn drop_unreleased_direct_hits(
@@ -321,7 +279,7 @@ pub(crate) fn on_committed_input(
         state.riposte_ready = false;
         state.derived_skill_stage_expires_at_us = now.saturating_add(2_000_000);
     }
-    if input == PlayerInput::Dash && accepted(ctx.request) {
+    if input == PlayerInput::Dash {
         let critical = matches!(
             ctx.request.actions.get(command_index),
             Some(GameActionCommand::PlayerInput {

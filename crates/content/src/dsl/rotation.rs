@@ -2,7 +2,7 @@
 
 use super::{
     compiler::CompileLimits,
-    configuration::{CompiledConfiguration, failure, merge_assumptions},
+    configuration::{CompiledConfiguration, failure},
     evaluate::{Evaluator, ExpressionContext, Value},
     number::ExactNumber,
     validation::Diagnostic,
@@ -589,19 +589,6 @@ impl<'a> RotationCompiler<'a> {
             branch,
             linko_sync,
         } = self.action_options(action, &descriptor, index)?;
-        descriptor
-            .model_assumptions
-            .extend(crate::characters::source_choices::assumptions(
-                &self.config.actors[index].actor.character_id,
-                &action.action,
-                hold.is_some(),
-                self.config.options.combat_stamina.is_some(),
-            ));
-        if branch.is_some() && self.config.actors[index].actor.character_id == "character:1025" {
-            descriptor
-                .model_assumptions
-                .extend(crate::characters::hathor::branch::source_assumptions());
-        }
         if action.action == "burst"
             && self.config.actors[index].actor.character_id == "character:1072"
         {
@@ -688,11 +675,6 @@ impl<'a> RotationCompiler<'a> {
         critical: bool,
         loc: &SourceLocation,
     ) -> Result<(), Diagnostic> {
-        merge_assumptions(
-            &mut self.request.model_assumptions,
-            &descriptor.model_assumptions,
-        )
-        .map_err(|message| failure(message, loc))?;
         let mut command = descriptor.command.clone();
         match &mut command {
             GameActionCommand::InvokeAbility {

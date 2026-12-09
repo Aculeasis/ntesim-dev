@@ -2,15 +2,6 @@ use super::*;
 
 fn scenario() -> GameScenarioRequest {
     let mut req = phase2_request();
-    for id in [
-        crate::HypothesisId::SkiaGnawEntryStateV1,
-        crate::HypothesisId::SkiaSkillBurstPacketsV1,
-        crate::HypothesisId::SkiaOrdinaryHitEnergyV1,
-        crate::HypothesisId::BaicangSkiaEntryV1,
-    ] {
-        req.model_assumptions
-            .insert(id.into(), id.description().into());
-    }
     let mut skia = req.actors[0].clone();
     skia.slot = 1;
     skia.character_id = "character:1008".into();
@@ -93,7 +84,7 @@ fn actual_skia_state_selects_three_aoe_pulses_and_one_word_from_the_switch() {
 }
 
 #[test]
-fn party_presence_unselected_state_or_missing_passive_does_not_create_an_assist() {
+fn party_presence_expired_gnaw_or_missing_passive_does_not_create_an_assist() {
     let baseline = scenario();
     for mutation in 0..3 {
         let mut req = baseline.clone();
@@ -102,9 +93,7 @@ fn party_presence_unselected_state_or_missing_passive_does_not_create_an_assist(
                 req.actions.remove(0);
             }
             1 => {
-                req.model_assumptions
-                    .remove(crate::HypothesisId::SkiaGnawEntryStateV1.as_str());
-                req.actions[1] = switch(2_000_000, 0);
+                req.actions[1] = switch(7_000_000, 0);
             }
             _ => {
                 req.actors[0].character_level = 40;
@@ -209,6 +198,7 @@ fn special_entry_uses_invested_normal_without_inventing_a_nonadjacent_reaction()
         let mut req = scenario();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         let report = run(&req);
+        assert_eq!(pulses(&report).len(), 3);
         assert!(
             pulses(&report).iter().all(
                 |hit| hit["non_crit_damage"] == json!(format!("{}/{}", numerator, denominator))
@@ -216,29 +206,15 @@ fn special_entry_uses_invested_normal_without_inventing_a_nonadjacent_reaction()
         );
     }
     let mut req = scenario();
-    let id = crate::HypothesisId::CombatEsperCycleReactionsV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.actors[1].initial_cycle = 100;
     let report = run(&req);
     assert_eq!(pulses(&report).len(), 3);
     assert_eq!(report["final_actor_states"][1]["cycle"]["granted"], 9); // Lakshana/Incantation is nonadjacent, even at full Cycle
-    let mut req = scenario();
-    req.model_assumptions
-        .remove(crate::HypothesisId::BaicangSkiaEntryV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("UNSUPPORTED_BAICANG_SKIA_ENTRY")
-    );
 }
 
 #[test]
 fn a_supported_pair_reports_spending_an_authored_full_pool_before_any_accrual() {
     let mut req = scenario();
-    let id = crate::HypothesisId::CombatEsperCycleReactionsV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.active_actor_index = 0;
     req.actors[0].initial_cycle = 100;
     req.actors[1].character_id = "character:1004".into(); // Incantation/Chaos admits Scorch

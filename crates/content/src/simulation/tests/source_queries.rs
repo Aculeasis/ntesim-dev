@@ -794,12 +794,6 @@ fn source_adler_projects_righteous_heart_and_burst_callbacks() {
             .collect();
         assert_eq!(times, [2_343_074]);
     }
-    assert!(
-        result
-            .report
-            .resolved_model_assumption_ids
-            .contains(crate::characters::adler::righteous_heart::HYPOTHESIS_ID.as_str())
-    );
     super::assert_native_replay(&result);
 }
 
@@ -963,12 +957,6 @@ fn source_edgar_off_field_key_observer_is_initialized_without_an_owner_action() 
         result.report.success && result.report.execution_completed,
         "{:?}",
         result.diagnostic
-    );
-    assert!(
-        result
-            .request
-            .model_assumptions
-            .contains_key(crate::characters::edgar::clock::MODEL.as_str())
     );
     super::assert_native_replay(&result);
 }

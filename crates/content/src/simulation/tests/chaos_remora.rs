@@ -57,7 +57,7 @@ fn hits(report: &Value) -> Vec<&Value> {
 fn run(req: &GameScenarioRequest, removal: Option<u64>) -> Value {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(req, &limits).unwrap();
-    let (mut execution, assumptions) = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
     if let Some(time) = removal {
         execution.advance_to(req, &limits, &packets, time).unwrap();
         crate::simulation::reactions::remove_remora(&mut execution.event_context(req, &packets), 0)
@@ -72,7 +72,7 @@ fn run(req: &GameScenarioRequest, removal: Option<u64>) -> Value {
     let state = execution.state.actors[1].character.chaos_mut().unwrap();
     assert!(state.remora_bonuses.is_empty());
     assert!(state.remoras.is_empty());
-    serde_json::to_value(execution.into_report(req, req.seed, assumptions).unwrap()).unwrap()
+    serde_json::to_value(execution.into_report(req, req.seed).unwrap()).unwrap()
 }
 
 #[test]
@@ -174,9 +174,6 @@ fn chaos_remora_owner_death_cancels_but_reaction_applier_death_preserves_explosi
             actor_index: victim,
             delivered_damage: req.actors[victim].initial_hp,
         });
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         assert_eq!(hits(&run(&req, None)).len(), usize::from(victim == 0));
     }
 }
@@ -239,7 +236,7 @@ fn chaos_remora_samples_live_atk_after_its_real_listener_was_armed() {
     req.actors[1].static_stats.base_atk = 1000;
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(&req, &limits).unwrap();
-    let (mut execution, assumptions) = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
     let event = execution.queue.pop().unwrap();
     assert!(
         execution
@@ -285,8 +282,7 @@ fn chaos_remora_samples_live_atk_after_its_real_listener_was_armed() {
     execution
         .process_events(&req, &limits, &packets, &[], &[])
         .unwrap();
-    let report =
-        serde_json::to_value(execution.into_report(&req, req.seed, assumptions).unwrap()).unwrap();
+    let report = serde_json::to_value(execution.into_report(&req, req.seed).unwrap()).unwrap();
     // Live2500 ATK = compiled2000 + base1000*.5;32*2500*.5 =40000.
     assert_eq!(hits(&report)[0]["non_crit_damage"], json!("40000/1"));
 }

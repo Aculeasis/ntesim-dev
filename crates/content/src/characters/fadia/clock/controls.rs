@@ -7,16 +7,13 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     input: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
-    if !super::super::effects::accepted(req) {
-        return None;
-    }
+) -> Option<u64> {
     let crate::characters::RuntimeState::Fadia(state) = &actor.character else {
         return None;
     };
     let clock = state.clock.as_ref()?;
     let Some(action) = &clock.active else {
-        return (input == "jump").then_some((now, super::super::effects::MODEL));
+        return (input == "jump").then_some(now);
     };
     let progress = match input {
         "jump" => action.jump,
@@ -33,13 +30,10 @@ pub(crate) fn recovery(
         "dash" | "GA_Fadia_Melee" | "GA_Fadia_UltraSkill" => action.recovery,
         _ => return None,
     };
-    Some((
-        clock
-            .lag
-            .resolve_real_deadline(action.owner, action.start, progress)
-            .ok()?,
-        super::super::effects::MODEL,
-    ))
+    clock
+        .lag
+        .resolve_real_deadline(action.owner, action.start, progress)
+        .ok()
 }
 pub(crate) fn committed(
     ctx: &mut CallbackContext<'_>,
@@ -47,9 +41,6 @@ pub(crate) fn committed(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if !super::super::effects::accepted(ctx.request) {
-        return Ok(());
-    }
     stop(&mut ctx.state.actors[owner], ctx.queue)?;
     let now = ctx.state.current_time_us;
     let state = ctx.state.actors[owner].character.fadia_mut()?;

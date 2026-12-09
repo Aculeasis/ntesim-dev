@@ -1,11 +1,6 @@
 //! The studio prepares declarations; this shared Rust path owns their stat math.
 use super::*;
 
-pub(crate) const STATIC_ADDITIVE_MODEL: (&str, &str) = (
-    "build.static_additive_v1",
-    "Native base, level and terminal breakthrough constants plus equipped weapon and unconditional set stats; add stats supplies additive cartridge/module contributions. HP and DEF use build.stat_quantization_v1.",
-);
-
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BaseOverrides {
@@ -45,7 +40,6 @@ pub struct Response {
     pub static_stats: GameActorStaticStats,
     pub energy_capacity: u64,
     pub charge_efficiency: Ratio,
-    pub model_assumptions: BTreeMap<String, String>,
     pub base: BTreeMap<String, u64>,
     pub evidence: Value,
     pub unmodeled_attributes: BTreeMap<String, Value>,
@@ -146,8 +140,6 @@ fn native_action_metadata(
         "content_id":content_id,
         "character_id":character_id,
         "input_role_mapping":{"1":"normal","2":"redirect_skill","3":"ultimate","4":"qte"},
-        "input_role_mapping_hypothesis_id":ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID,
-        "input_role_mapping_hypothesis":ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_DESCRIPTION,
         "input_role_source":format!("{config_table}.CharacterAbilityList[].Value.AbilityIndex"),
         "gameplay_tags_are_combat_metadata_only":true,
         "actions":actions,
@@ -176,32 +168,20 @@ fn project_static_weapon_hp(
             .map(receipt)
             .transpose()?
             .unwrap_or(ExactFraction::new(0, 1)?);
-        additives.insert(
-            "HPMaxUp".into(),
-            exact_receipt(ratio(previous.add(ExactFraction::from_ratio(
-                serde_json::from_value(weapon["hp_bonus"].clone()).map_err(|e| e.to_string())?,
-            )?)?)?)?,
-        );
+        let bonus = serde_json::from_value(weapon["hp_bonus"].clone())
+            .map_err(|error| error.to_string())?;
+        let hp_percent = previous.add(ExactFraction::from_ratio(bonus)?)?;
+        additives.insert("HPMaxUp".into(), exact_receipt(ratio(hp_percent)?)?);
     }
     Ok(static_hp_weapon)
 }
 
 fn record_static_weapon_hp(
-    model_assumptions: &mut BTreeMap<String, String>,
     evidence: &mut Value,
     static_hp_weapon: Option<Value>,
     attributes: &Value,
     projected: &Value,
 ) -> Result<(), String> {
-    if let Some(weapon) = &static_hp_weapon {
-        let hypothesis_id = weapon["hypothesis_id"]
-            .as_str()
-            .ok_or("static HP weapon hypothesis_id must be a string")?;
-        let hypothesis = weapon["hypothesis"]
-            .as_str()
-            .ok_or("static HP weapon hypothesis must be a string")?;
-        model_assumptions.insert(hypothesis_id.into(), hypothesis.into());
-    }
     if let Some(weapon) = static_hp_weapon {
         evidence
             .as_array_mut()
@@ -413,43 +393,6 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
             .collect::<Result<_, String>>()?,
         elemental_bonus: Ratio::zero(),
     };
-    let mut model_assumptions: BTreeMap<String, String> =
-        serde_json::from_value(projected["model_assumptions"].clone())
-            .map_err(|e| e.to_string())?;
-    model_assumptions.insert(
-        STATIC_ADDITIVE_MODEL.0.into(),
-        STATIC_ADDITIVE_MODEL.1.into(),
-    );
-    let mut add_assumption = |id: crate::HypothesisId| {
-        model_assumptions.insert(id.as_str().into(), id.description().into());
-    };
-    add_assumption(super::assumptions::STAT_QUANTIZATION_HYPOTHESIS_ID);
-    // Edgar's off-field Support observer and key/field lifecycles also need
-    // the selected model when the script never issues an Edgar action.
-    if request.character_id == "character:1021" {
-        add_assumption(crate::characters::edgar::clock::MODEL);
-    }
-    if request.character_id == "character:1023" {
-        add_assumption(crate::characters::baicang::words::HYPOTHESIS_ID);
-        add_assumption(crate::characters::baicang::cancel::HYPOTHESIS_ID);
-        add_assumption(crate::characters::baicang::clock::HYPOTHESIS_ID);
-    }
-    if request.character_id == "character:1039" {
-        add_assumption(crate::characters::fadia::effects::MODEL);
-    }
-    if good_boy_charge.is_some() {
-        add_assumption(crate::weapons::good_boy::HYPOTHESIS_ID);
-    }
-    if let Some((evidence, _)) = &static_hp_evidence {
-        add_assumption(evidence.hypothesis);
-    }
-    model_assumptions.extend(public_actions::initial_assumptions(&request.character_id));
-    if request.base_overrides.atk.is_some()
-        || request.base_overrides.hp.is_some()
-        || request.base_overrides.def.is_some()
-    {
-        model_assumptions.insert("build.base_overrides_v1".into(), "Explicit caller base overrides replace source-bound native base stats in this research projection.".into());
-    }
     let consumed = super::stats::STATIC_ATTRIBUTES;
     let mut unmodeled_attributes = BTreeMap::new();
     for (name, value) in attributes
@@ -460,10 +403,6 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
             unmodeled_attributes.insert(name.clone(), value.clone());
         }
     }
-    if !unmodeled_attributes.is_empty() {
-        model_assumptions.insert("build.unmodeled_native_attributes_v1".into(),
-            "Nonzero native attributes outside static ATK/HP/DEF/crit/element bonus/energy projection are retained in unmodeled_attributes; their combat application is not implemented by this adapter.".into());
-    }
     let mut evidence = projected["evidence"].clone();
     if let Some(weapon) = good_boy_charge {
         evidence
@@ -471,13 +410,7 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
             .ok_or("native stat evidence must be an array")?
             .push(json!({"id":"good_boy_static_charge_projection","weapon":weapon}));
     }
-    record_static_weapon_hp(
-        &mut model_assumptions,
-        &mut evidence,
-        static_hp_weapon,
-        attributes,
-        &projected,
-    )?;
+    record_static_weapon_hp(&mut evidence, static_hp_weapon, attributes, &projected)?;
     if let Some((descriptor, receipt)) = static_hp_evidence {
         let weapon_evidence = json!({
             "id":descriptor.id,
@@ -521,12 +454,12 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
         native_action_metadata(&request.content_id, tables, &request.character_id)?;
     let mut public_actions =
         super::public_actions::project(&request.character_id, &native_action_metadata)?;
-    if let Some(id) = request
+    if request
         .weapon_id
         .as_deref()
-        .and_then(crate::gear::arc::hypothesis)
+        .is_some_and(crate::gear::arc::supports)
     {
-        public_actions.insert("arc".into(), super::public_actions::arc(id));
+        public_actions.insert("arc".into(), super::public_actions::arc());
     }
     let equipment_projection =
         super::studio_equipment::describe(tables, request, charge_efficiency);
@@ -539,7 +472,6 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
             integer(&attributes["ChargeMax"], "energy capacity")?
         },
         charge_efficiency,
-        model_assumptions,
         base,
         evidence,
         unmodeled_attributes,
@@ -555,30 +487,6 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn static_hp_evidence_requires_both_strings_before_recording() {
-        use super::*;
-        for weapon in [
-            json!({"hypothesis":"rationale"}),
-            json!({"hypothesis_id":42,"hypothesis":"rationale"}),
-            json!({"hypothesis_id":"id"}),
-            json!({"hypothesis_id":"id","hypothesis":false}),
-        ] {
-            let mut assumptions = BTreeMap::new();
-            let mut evidence = json!([]);
-            let error = record_static_weapon_hp(
-                &mut assumptions,
-                &mut evidence,
-                Some(weapon),
-                &json!({}),
-                &json!({}),
-            )
-            .unwrap_err();
-            assert!(error.contains("must be a string"));
-            assert!(assumptions.is_empty());
-            assert_eq!(evidence, json!([]));
-        }
-    }
     use super::*;
 
     fn request() -> Request {
@@ -648,11 +556,6 @@ mod tests {
         assert_eq!(report.static_stats.def, 50);
         // Sakiri's native base pool is 120, independent of demonstration pools.
         assert_eq!(report.energy_capacity, 120);
-        assert!(
-            report
-                .model_assumptions
-                .contains_key("build.base_overrides_v1")
-        );
         let evidence = report.evidence.as_array().unwrap();
         assert_eq!(evidence.len(), 2);
         assert!(
@@ -1169,11 +1072,6 @@ mod tests {
         for refinement in [1, 5] {
             let report = project(tables, &make_request(refinement, BTreeMap::new())).unwrap();
             assert!(report.static_stats.hp > 10_000);
-            assert!(
-                report
-                    .model_assumptions
-                    .contains_key(crate::weapons::eternal_waltz::HYPOTHESIS_ID.as_str())
-            );
             let weapon_evidence = report
                 .evidence
                 .as_array()

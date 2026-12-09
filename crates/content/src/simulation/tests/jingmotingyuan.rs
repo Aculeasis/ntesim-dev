@@ -18,6 +18,7 @@ fn arc_request(tier: u32, seed: u64) -> GameScenarioRequest {
     let mut req = cast_request();
     req.actors[0].character_id = "character:1023".into();
     req.actors[0].weapon_tier = tier;
+    req.actors[0].static_stats.base_atk = 1000;
     req.actors[0].initial_hp = 1000;
     req.actors[0].initial_hp_max = 1000;
     req.actors[0].gear_procs = vec![GearProcConfig::JingmotingyuanCrit {
@@ -60,7 +61,7 @@ fn jingmotingyuan_arc_all_refinements_both_trains_match_independent_packet_oracl
             seen.insert(choice);
             let hits = report["hit_receipts"].as_array().unwrap();
             assert_eq!(hits.len(), if choice == 0 { 5 } else { 6 });
-            // ATK 1000 × DEF 1/2 × RES 4/5. Harsh is 24..40%,
+            // ATK 1200 with Baicang's passive × DEF 1/2 × RES 4/5. Harsh is 24..40%,
             // Nagging is 18..30%; only its sixth packet doubles.
             for (index, hit) in hits.iter().enumerate() {
                 let expected = if choice == 0 {
@@ -68,7 +69,10 @@ fn jingmotingyuan_arc_all_refinements_both_trains_match_independent_packet_oracl
                 } else {
                     (60 + 12 * tier) * if index == 5 { 2 } else { 1 }
                 };
-                assert_eq!(hit["damage"], json!(format!("{}/{}", expected, 1)));
+                assert_eq!(
+                    serde_json::from_value::<ExactFraction>(hit["damage"].clone()).unwrap(),
+                    ExactFraction::new(u128::from(expected) * 6, 5).unwrap()
+                );
                 assert!(crate::weapons::jingmotingyuan::arc::is_packet(
                     &serde_json::from_value(super::support::hit_metadata(&report, hit).clone())
                         .unwrap()
@@ -160,6 +164,7 @@ fn jingmotingyuan_arc_failed_admission_pays_nothing_and_consumes_no_randomness()
                 req.active_actor_index = 1;
             }
             _ => {
+                super::blackbird_secondary::stamina(&mut req, 100);
                 req.actions.insert(
                     0,
                     GameActionCommand::PlayerInput {
@@ -232,12 +237,6 @@ fn jingmotingyuan_arc_pending_hits_survive_switch_but_cancel_after_owner_death()
     assert!(report.hit_receipts.iter().all(|hit| hit.actor_index == 0));
     assert_eq!(report.final_actor_states[0].hp, 950);
     assert_eq!(report.final_actor_states[1].hp, 1000);
-    req.model_assumptions.insert(
-        super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 0,
         actor_index: 0,
@@ -293,12 +292,6 @@ fn cast_request() -> GameScenarioRequest {
     req.stochastic_crit = None;
     req.actors[0].weapon_id = "weapon:fork_jingmotingyuan".into();
     req.actors[0].gear_procs = vec![t1_proc()];
-    req.model_assumptions.insert(
-        crate::simulation::hp_cost::HYPOTHESIS_ID.into(),
-        crate::simulation::hp_cost::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req
 }
 
@@ -317,10 +310,7 @@ fn action_metadata(tagged: bool) -> ActionMetadata {
         primary_slot: None,
         source_evidence: None,
         identity_evidence: None,
-        provenance: MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.jingmotingyuan_cast".into(),
-            description: "Test-owned cast metadata.".into(),
-        },
+        provenance: MetadataProvenance::Modeled,
     }
 }
 
@@ -770,12 +760,6 @@ fn jingmotingyuan_hp_consumption_is_nonlethal_skips_zero_dead_and_incoming_damag
         1
     );
 
-    req.model_assumptions.insert(
-        super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        super::super::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 0,
         actor_index: 0,
@@ -800,15 +784,6 @@ fn hp_cost_fixture_rejects_unacknowledged_invalid_or_out_of_budget_events() {
     req.actions.clear();
     req.action_metadata.clear();
     req.hp_cost_events = vec![hp_cost(0, 1)];
-    let mut unacknowledged = req.clone();
-    unacknowledged
-        .model_assumptions
-        .remove(super::super::hp_cost::HYPOTHESIS_ID.as_str());
-    assert!(
-        validate_game_request(&unacknowledged, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("accepted model assumption")
-    );
     for bad in [
         hp_cost(req.absolute_limit_us + 1, 1),
         GameActorHpCostEvent {

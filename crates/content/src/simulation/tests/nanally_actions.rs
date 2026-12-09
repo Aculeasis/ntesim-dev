@@ -410,38 +410,6 @@ fn nanally_burst_creates_no_free_followup_callbacks_and_strict_timing_is_explici
         );
     }
     req.actors[0].talent_levels = None;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::nanally::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        "incorrect timing assumption".into(),
-    );
-    let mismatch = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        mismatch.contains("conflicting reached model hypothesis"),
-        "{mismatch}"
-    );
-    req.model_assumptions
-        .remove(crate::characters::nanally::skill::BURST_PACKETS_HYPOTHESIS_ID.as_str());
-    req.model_assumptions.insert(
-        crate::characters::nanally::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::nanally::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::nanally::underboss::SUMMON_HYPOTHESIS_ID.into(),
-        crate::characters::nanally::underboss::SUMMON_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let clock = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(clock.into(), clock.description().into());
     let accepted = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(accepted["hits_settled"], 7);
 }
@@ -514,30 +482,6 @@ fn nanally_skill_timing_requires_explicit_strict_acceptance() {
         0,
     )];
     req.actors[0].talent_levels = None;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::nanally::skill::SKILL_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::nanally::skill::SKILL_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::NANALLY_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::NANALLY_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let clock = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(clock.into(), clock.description().into());
-    let cycle = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    req.model_assumptions
-        .insert(cycle.into(), cycle.description().into());
     assert_eq!(
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
         5
@@ -882,32 +826,6 @@ fn nanally_normal_chain_resets_and_strict() {
     let mut strict_req = request();
     strict_req.actors[0].talent_levels = None;
     strict_req.actors[0].purchased_skill_level = 1;
-    strict_req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    strict_req.model_assumptions.insert(
-        crate::characters::nanally::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::nanally::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    strict_req.model_assumptions.insert(
-        crate::simulation::energy::NANALLY_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::NANALLY_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    let clock = crate::characters::nanally::clock::MODEL;
-    strict_req
-        .model_assumptions
-        .insert(clock.into(), clock.description().into());
-    let cycle = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    strict_req
-        .model_assumptions
-        .insert(cycle.into(), cycle.description().into());
     let report = run_game_scenario(&strict_req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -999,12 +917,6 @@ fn nanally_summons_and_stances_deactivate_on_defeat() {
     req.relative_duration_us = 7_000_000;
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
-    req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
         timestamp_us: 5_000_000,
         actor_index: 0,
@@ -1053,43 +965,6 @@ fn nanally_two_continuing_cycles_preserve_resources_and_state() {
     ally.slot = 1;
     ally.character_id = "character:1019".into();
     req.actors.push(ally);
-
-    req.model_assumptions.insert(
-        crate::simulation::energy::NANALLY_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::NANALLY_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::nanally::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::nanally::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::nanally::skill::SKILL_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::nanally::skill::SKILL_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::nanally::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::nanally::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::nanally::underboss::HYPOTHESIS_ID.into(),
-        crate::characters::nanally::underboss::HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
     let mut actions = Vec::new();
     for cycle in 0..2 {

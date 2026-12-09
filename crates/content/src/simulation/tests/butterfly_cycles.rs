@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/reality-refuge-cycles.nte");
@@ -24,9 +23,7 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
             if empowered {
                 source = source.replace("awakening=0 talent=1,1,1", "awakening=[2] talent=8,1,1");
             }
-            let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
-                .unwrap()
-                .request;
+            let mut req = super::support::live_source_request(&source);
             let actor = &mut req.actors[0];
             actor.static_stats.base_atk = 1000;
             actor.static_stats.atk = Ratio {
@@ -125,10 +122,6 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
                     .unwrap()
                     > 0
             );
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::weapons::butterfly::HYPOTHESIS_ID.as_str()
-            ));
             let replay: GameScenarioRequest =
                 serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
             assert_eq!(
@@ -164,9 +157,7 @@ fn butterfly_rejected_and_foreign_ultimates_cannot_open_the_attachment_window() 
             "wait_until(2); mint burst;",
             1,
         );
-    let req = crate::dsl::compiler::compile_scenario(&foreign, Default::default())
-        .unwrap()
-        .request;
+    let req = super::support::live_source_request(&foreign);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -200,5 +191,5 @@ fn butterfly_rejected_and_foreign_ultimates_cannot_open_the_attachment_window() 
             );
         }
     }
-    assert_eq!(observed, 12);
+    assert_eq!(observed, 8);
 }

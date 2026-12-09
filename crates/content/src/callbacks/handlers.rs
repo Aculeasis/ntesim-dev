@@ -263,18 +263,6 @@ pub(super) fn apply_vitals_callback(
             &base_amounts,
             shield_duration_us,
         ),
-        ContentEvent::AdlerBlessingShield {
-            granter_index,
-            recipient_index,
-            amount,
-            duration_us,
-        } => crate::characters::adler::skill::apply_blessing_shield(
-            ctx,
-            granter_index,
-            recipient_index,
-            amount,
-            duration_us,
-        ),
         ContentEvent::IroiSkillHeal {
             source_actor_index,
             recipient_actor_index,

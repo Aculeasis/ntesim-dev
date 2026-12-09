@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -10,8 +9,6 @@ use ntesim_core::buffs::dispatch::{
     BuffDuration, BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
 use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsKiteV2;
 
 const BUFF_ID: &str = "kite.redirect_skill_atk_up";
 const SOURCE: &str = "weapon:fork_Kite";
@@ -39,7 +36,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         if ctx.action_metadata.input_role != Some(InputActionRole::RedirectSkill) {
             continue;
         }

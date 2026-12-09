@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::{declare_reported_assumptions, has_assumption_id};
 use serde_json::{Value, json};
 
 pub(super) struct Case {
@@ -108,7 +107,7 @@ const CASES: &[Case] = &[
         skill: Some((
             "GA_Oneiroi_Skill",
             "GE_Player_Oneiroi_Skill_Gun_Damage",
-            &[300, 614, 614, 614, 614, 614, 614, 614, 200],
+            &[10_000, 614, 614, 614, 614, 614, 614, 200, 614, 300],
         )),
     },
     Case {
@@ -186,7 +185,10 @@ const CASES: &[Case] = &[
         skill: Some((
             "GA_Skia_Skill",
             "GE_Player_Skia_Skill1_Damage",
-            &[1080, 1080, 1080, 1080, 166, 914],
+            &[
+                1080, 1080, 1080, 1080, 166, 914, 1814, 1814, 1814, 1814, 1814, 1814, 1814, 1814,
+                1814, 1814, 1814, 1814, 1814, 1814,
+            ],
         )),
     },
     Case {
@@ -406,44 +408,14 @@ fn request(case: &Case, skill: bool) -> GameScenarioRequest {
             *timestamp_us = 11_000_000;
         }
     }
-    if case.owner == "character:1057" {
-        for (k, v) in crate::characters::akane::source_assumptions() {
-            req.model_assumptions.insert(k, v);
-        }
-    }
-    if case.owner == "character:1090" {
-        for (k, v) in crate::characters::elyms::source_assumptions() {
-            req.model_assumptions.insert(k, v);
-        }
+    if case.owner == "character:1021" && skill {
+        super::edgar_full::hold(&mut req, 0, 7_000_000);
     }
     if case.owner == "character:1033" && skill {
         req.relative_duration_us = 10_000_100;
-        req.model_assumptions.insert(
-            crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-                .as_str()
-                .into(),
-            crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-                .description()
-                .into(),
-        );
-        req.model_assumptions.insert(
-            crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID.into(),
-            crate::characters::adler::skill::SKILL_TRAIN_HYPOTHESIS_ID
-                .description()
-                .into(),
-        );
-        req.model_assumptions.insert(
-            crate::characters::adler::skill::KARMA_HYPOTHESIS_ID.into(),
-            crate::characters::adler::skill::KARMA_HYPOTHESIS_ID
-                .description()
-                .into(),
-        );
-        req.model_assumptions.insert(
-            crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID.into(),
-            crate::characters::packet_semantics::ADLER_SKILL_DOT_PACKET_HYPOTHESIS_ID
-                .description()
-                .into(),
-        );
+    }
+    if case.owner == "character:1075" && skill {
+        req.action_timing = GameActionTiming::Source;
     }
     req
 }
@@ -506,9 +478,24 @@ fn assert_flow_with_spend(
     efficiencies: &[(u64, u64)],
     spend_before_packet: Option<(usize, u64, u64)>,
 ) {
-    assert_eq!(report["execution_completed"], true, "{}", case.source);
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}: {} {}",
+        case.source, report["halt_diagnostic"], report["rejected_action"]
+    );
     let events = grants(report, case);
     assert_eq!(events.len(), packets.len(), "{}", case.source);
+    let mut direct_energy = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| {
+            matches!(
+                event["energy_change"]["source"].as_str(),
+                Some("hathor_power" | "jiuyuan_bud_boom")
+            )
+        })
+        .peekable();
     let timepiece_owner = case.owner == "character:1052";
     for (recipient, actor) in req.actors.iter().enumerate() {
         if recipient == 0 && timepiece_owner {
@@ -519,6 +506,7 @@ fn assert_flow_with_spend(
         let denominator = 1000 * distribution_d * efficiency_d * 5;
         let mut cumulative = 0;
         let mut granted = 0;
+        let mut direct_grants = 0;
         let mut energy = actor.initial_energy;
         let mut overflow = 0;
         for (packet, base) in packets.iter().enumerate() {
@@ -528,6 +516,24 @@ fn assert_flow_with_spend(
             {
                 assert_eq!(energy, expected_energy, "{} pre-spend energy", case.source);
                 energy -= amount;
+            }
+            while recipient == 0
+                && direct_energy.peek().is_some_and(|grant| {
+                    grant["time_us"].as_u64().unwrap()
+                        <= events[packet]["time_us"].as_u64().unwrap()
+                })
+            {
+                let direct = &direct_energy.next().unwrap()["energy_change"];
+                assert_eq!(direct["recipient_actor_index"], 0);
+                assert_eq!(direct["energy_before"], energy);
+                let gross = direct["gross"].as_u64().unwrap();
+                let retained = gross.min(actor.energy_capacity - energy);
+                assert_eq!(direct["retained"], retained);
+                assert_eq!(direct["overflow"], gross - retained);
+                energy += retained;
+                assert_eq!(direct["energy_after"], energy);
+                direct_grants += gross;
+                overflow += gross - retained;
             }
             let fanout = &events[packet]["energy_fanout"];
             assert_eq!(fanout["source"], case.source);
@@ -588,7 +594,7 @@ fn assert_flow_with_spend(
             "{} recipient {recipient}",
             case.source
         );
-        assert_eq!(state["granted_energy"], granted);
+        assert_eq!(state["granted_energy"], granted + direct_grants);
         assert_eq!(state["overflow_energy"], overflow);
         if cumulative % denominator == 0 {
             assert!(state["charge_remainder"].is_null());
@@ -599,40 +605,16 @@ fn assert_flow_with_spend(
             );
         }
     }
-    let hypothesis = format!(
-        "{}.ordinary_hit_energy_v1",
-        case.source.trim_end_matches("_hit")
-    );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        &hypothesis
-    ));
 }
 
 #[test]
-fn ordinary_hit_energy_records_and_validates_conflicts() {
+fn ordinary_hit_energy_uses_configured_skill_level() {
     for case in CASES {
         let mut req = request(case, case.skill.is_some());
         for actor in &mut req.actors {
             actor.talent_levels = None;
             actor.purchased_skill_level = 1;
         }
-        let modeled = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        req.model_assumptions =
-            declare_reported_assumptions(&modeled["resolved_model_assumption_ids"]);
-        let hypothesis = format!(
-            "{}.ordinary_hit_energy_v1",
-            case.source.trim_end_matches("_hit")
-        );
-        let description = req.model_assumptions.get(&hypothesis).cloned().unwrap();
-        req.model_assumptions
-            .insert(hypothesis.clone(), "conflicting description".into());
-        let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-        assert!(
-            error.contains("conflicting reached model hypothesis"),
-            "{error}"
-        );
-        req.model_assumptions.insert(hypothesis, description);
         check_flow(case, &req, case.skill.unwrap_or(case.melee).2, &[(1, 1); 3]);
     }
 }
@@ -661,14 +643,16 @@ fn ordinary_skill_grants_each_native_packet_with_recipient_efficiency() {
 }
 
 #[test]
-fn chaos_qte_direct_packet_energy_uses_its_own_policy_and_can_fund_burst() {
+fn chaos_qualified_support_grants_exact_charge_and_can_fund_burst() {
     let case = CASES
         .iter()
         .find(|case| case.owner == "character:1071")
         .unwrap();
     let mut req = with_efficiencies(request(case, false));
     req.actors[0].initial_energy = 93;
-    let mut qte = action("GA_Chaos071_QTE", "GE_Player_Chaos_QTE1_Damage", 100_000);
+    req.actors[1].character_id = "character:1042".into();
+    req.actors[1].initial_cycle = 100;
+    req.active_actor_index = 1;
     let mut burst = action(
         "GA_Chaos071_UltraSkill",
         "GE_Player_Chaos_UltraSkill1_Damage",
@@ -676,28 +660,17 @@ fn chaos_qte_direct_packet_energy_uses_its_own_policy_and_can_fund_burst() {
     );
     if let GameActionCommand::InvokeAbility {
         timestamp_us,
-        recovery_us,
-        cooldown_us,
-        ..
-    } = &mut qte
-    {
-        *timestamp_us = 0;
-        *recovery_us = 500_000;
-        *cooldown_us = 15_000_000;
-    }
-    if let GameActionCommand::InvokeAbility {
-        timestamp_us,
         energy_cost,
         cooldown_us,
         ..
     } = &mut burst
     {
-        *timestamp_us = 600_000;
+        *timestamp_us = 2_000_000;
         *energy_cost = 100;
         *cooldown_us = 20_000_000;
     }
-    req.actions = vec![qte, burst];
-    req.relative_duration_us = 2_000_000;
+    req.actions = vec![super::reactions::switch(0, 0), burst];
+    req.relative_duration_us = 8_000_000;
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -705,9 +678,15 @@ fn chaos_qte_direct_packet_energy_uses_its_own_policy_and_can_fund_burst() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
-        "GE_Player_Chaos_QTE1_Damage"
+    assert!(
+        report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|hit| {
+                hit["damage_effect_id"] == "GE_Player_Chaos_QTE1_Damage"
+                    && hit["switch_origin"]["kind"] == "support"
+            })
     );
     let events: Vec<&Value> = report["trace"]
         .as_array()
@@ -721,59 +700,18 @@ fn chaos_qte_direct_packet_energy_uses_its_own_policy_and_can_fund_burst() {
     assert_eq!(fanout["base"], fraction(6400, 1000));
     let recipients = fanout["recipients"].as_array().unwrap();
     assert_eq!(recipients.len(), 3);
-    for (recipient, expected_gross, distribution) in [
-        (0, 7, fraction(1, 1)),
-        (1, 5, fraction(3, 5)),
-        (2, 5, fraction(3, 5)),
+    for (recipient, expected_gross, distribution, carry) in [
+        (0, 7, fraction(1, 1), fraction(21, 125)),
+        (1, 5, fraction(3, 5), fraction(19, 25)),
+        (2, 5, fraction(3, 5), fraction(47, 125)),
     ] {
         let entry = &recipients[recipient];
         assert_eq!(entry["recipient_actor_index"], recipient);
         assert_eq!(entry["gross"], expected_gross);
         assert_eq!(entry["distribution"], distribution);
+        assert_eq!(entry["charge_remainder_after"], carry);
     }
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-    assert_eq!(report["final_actor_states"][0]["energy"], 0);
-    assert_eq!(
-        report["final_actor_states"][0]["charge_remainder"],
-        fraction(21, 125)
-    );
-    assert_eq!(report["final_actor_states"][1]["energy"], 5);
-    assert_eq!(
-        report["final_actor_states"][1]["charge_remainder"],
-        fraction(19, 25)
-    );
-    assert_eq!(report["final_actor_states"][2]["energy"], 5);
-    assert_eq!(
-        report["final_actor_states"][2]["charge_remainder"],
-        fraction(47, 125)
-    );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "chaos.qte_direct_packet_energy_v1"
-    ));
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "chaos.ordinary_hit_energy_v1"
-    ));
-
-    let mut conflicting = req;
-    conflicting.actions.truncate(1);
-    for actor in &mut conflicting.actors {
-        actor.talent_levels = None;
-        actor.purchased_skill_level = 1;
-        actor.gear_procs.clear();
-    }
-    conflicting.model_assumptions =
-        declare_reported_assumptions(&report["resolved_model_assumption_ids"]);
-    conflicting.model_assumptions.insert(
-        "chaos.qte_direct_packet_energy_v1".into(),
-        "conflicting description".into(),
-    );
-    let error = run_game_scenario(&conflicting, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        error.contains("conflicting reached model hypothesis"),
-        "{error}"
-    );
 }
 
 #[test]
@@ -844,6 +782,8 @@ fn ordinary_grants_skip_dead_recipients_dead_targets_and_zero_hp_loss() {
                 req.targets[0].hp_current = 0;
             } else {
                 req.actors[0].static_stats.atk = Ratio::zero();
+                req.actors[0].static_stats.base_atk = 0;
+                req.targets[0].resistance = Ratio::one();
             }
             let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
             assert!(
@@ -872,30 +812,30 @@ fn ordinary_delayed_grants_keep_source_after_switch_and_include_fatal_damage() {
         ];
         req.relative_duration_us = 2000;
         req.targets[0].hp_current = 1;
-        if matches!(
-            case.owner,
-            "character:1010"
-                | "character:1036"
-                | "character:1057"
-                | "character:1072"
-                | "character:1090"
-        ) {
-            // These finite Normals cannot switch before their owner recovery gate.
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(report["execution_completed"], false);
-            assert!(
-                report["halt_diagnostic"]
-                    .as_str()
-                    .unwrap()
-                    .starts_with("ACTOR_LOCKED")
-            );
-            continue;
-        }
-        let report = check_flow(case, &req, &case.melee.2[..1], &[(1, 1); 3]);
-        for event in grants(&report, case) {
-            assert_eq!(event["active_actor"], 1);
-            assert_eq!(event["energy_fanout"]["source_actor_index"], 0);
-        }
+        let switched = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        let active = if switched["rejected_action"]["reason"]["kind"] == "recovery" {
+            assert_eq!(switched["rejected_action"]["command_index"], 1);
+            assert!(grants(&switched, case).is_empty());
+            req.actions.pop();
+            req.relative_duration_us = 5_000_000;
+            0
+        } else {
+            1
+        };
+        let report = if active == 0 {
+            run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
+        } else {
+            switched
+        };
+        assert_eq!(
+            report["execution_completed"], true,
+            "{}: {}",
+            case.source, report["rejected_action"]
+        );
+        let grants = grants(&report, case);
+        assert_eq!(grants.len(), 1, "{}", case.source);
+        assert_eq!(grants[0]["active_actor"], active);
+        assert_eq!(grants[0]["energy_fanout"]["source_actor_index"], 0);
         assert_eq!(report["hit_receipts"][0]["applied_hp_loss"], 1);
     }
 }
@@ -935,10 +875,14 @@ fn lacrimosa_melee_projectile_energy_retains_owner_after_switch() {
     let last = grants(&report, case).last().unwrap().to_owned();
     assert_eq!(last["active_actor"], 1);
     assert_eq!(last["energy_fanout"]["source_actor_index"], 0);
-    assert_eq!(
-        report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
-        "GE_Player_Lacrimosa_B_Melee3_Explode_Damage"
-    );
+    let projectile = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_B_Melee3_Explode_Damage")
+        .unwrap();
+    assert_eq!(last["time_us"], projectile["time_us"]);
+    assert_eq!(projectile["actor_index"], 0);
 }
 
 #[test]

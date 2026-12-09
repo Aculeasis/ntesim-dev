@@ -1,21 +1,7 @@
-use crate::HypothesisId;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::reactions::ReactionSnapshot;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiBudCopyB2V1;
-
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
-
 pub(crate) fn iroi_has_b2(request: &crate::simulation::GameScenarioRequest) -> Option<usize> {
-    if !accepted(request) {
-        return None;
-    }
     for (index, actor_config) in request.actors.iter().enumerate() {
         if actor_config.character_id == "character:1075" {
             let breakthrough = ntesim_data::skill_levels::breakthrough(
@@ -54,12 +40,6 @@ pub(crate) fn on_bud_copy_check(
     if !bud_exists {
         return Ok(());
     }
-
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
 
     let state = ctx.state.actors[iroi_index].character.iroi_mut()?;
     if state.bud_copy_ids.contains(&bud_id) {

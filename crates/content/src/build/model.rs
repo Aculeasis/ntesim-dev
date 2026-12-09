@@ -27,8 +27,6 @@ pub enum ActionProjectionPolicy {
 #[serde(deny_unknown_fields)]
 pub struct ActionProjection {
     pub policy: ActionProjectionPolicy,
-    /// Explicit native coordinate, exact stat scaling and packet-delivery hypothesis.
-    pub hypothesis: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -43,8 +41,6 @@ pub enum GearProjectionPolicy {
 #[serde(deny_unknown_fields)]
 pub struct GearProjection {
     pub policy: GearProjectionPolicy,
-    /// Explicit T-coordinate, integer-energy, seconds and existing Mint-trigger hypothesis.
-    pub hypothesis: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -52,8 +48,6 @@ pub struct GearProjection {
 pub struct Request {
     pub schema_version: u32,
     pub projection_policy: ProjectionPolicy,
-    /// Explicit hypothesis that these partial static attributes apply to all hits.
-    pub hypothesis: String,
     pub scenario: GameScenarioRequest,
     pub builds: Vec<ActorBuild>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

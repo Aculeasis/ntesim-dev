@@ -1,39 +1,18 @@
 //! Authored parry and combat transitions, independent of dodge success.
+use crate::runtime_api::CallbackContext;
 use crate::simulation::{
     ExactFraction, GameActorCombatTransitionReceipt, GameActorConfig, GameActorParryReceipt,
     GameScenarioRequest,
 };
-use crate::{HypothesisId, runtime_api::CallbackContext};
 
 pub(crate) fn validate(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     config: &GameActorConfig,
-    model: HypothesisId,
 ) -> Result<(), String> {
     if config.character_id != "character:1042" {
         return Err("unsupported parry/combat-transition owner".into());
     }
-    if request
-        .model_assumptions
-        .get(model.as_str())
-        .map(String::as_str)
-        != Some(model.description())
-        || !super::malice::accepted(request)
-    {
-        return Err(format!(
-            "Blackbird event requires {} and ordinary_malice_v1",
-            model.as_str()
-        ));
-    }
     Ok(())
-}
-
-fn record(ctx: &mut CallbackContext<'_>, model: HypothesisId) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        model,
-    )
 }
 
 pub(crate) fn parry(
@@ -48,15 +27,11 @@ pub(crate) fn parry(
     {
         return Err("Blackbird explicit parry requires a living active actor in combat".into());
     }
-    if super::form::active(actor) && !super::skill::evolve_accepted(ctx.request) {
-        return Err("Blackbird transformed parry requires evolve_actions_v1".into());
-    }
     let until = ctx
         .state
         .current_time_us
         .checked_add(30_000_000)
         .ok_or("parry permission overflow")?;
-    record(ctx, HypothesisId::BlackbirdExplicitParryV1)?;
     let transformed = super::form::active(&ctx.state.actors[owner]);
     let state = ctx.state.actors[owner].character.blackbird_mut()?;
     let grant = if transformed {
@@ -98,7 +73,6 @@ pub(crate) fn transition(
             "Blackbird combat transition requires a living actor and alternating state".into(),
         );
     }
-    record(ctx, HypothesisId::BlackbirdCombatTransitionsV1)?;
     let transformed = super::form::active(&ctx.state.actors[owner]);
     let state = ctx.state.actors[owner].character.blackbird_mut()?;
     let generation = state

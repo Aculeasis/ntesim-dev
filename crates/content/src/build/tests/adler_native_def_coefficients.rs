@@ -3,14 +3,6 @@ use super::*;
 #[test]
 fn adler_primary_skill_and_burst_project_native_def_coefficients() {
     let (tables, _, _) = action_fixture();
-    let assumptions = BTreeMap::from([(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    )]);
     for (ability, effect, index, expected) in [
         (
             "GA_Adler_Skill",
@@ -53,7 +45,6 @@ fn adler_primary_skill_and_burst_project_native_def_coefficients() {
                 damage_effect_id: effect,
                 array_index: index,
                 research_metadata: None,
-                model_assumptions: &assumptions,
             },
         )
         .unwrap();
@@ -75,12 +66,6 @@ fn adler_primary_skill_and_burst_project_native_def_coefficients() {
 #[test]
 fn adler_native_projection_preserves_mixed_terms_and_rejects_unsupported_hp() {
     let (mut tables, _, _) = action_fixture();
-    let assumptions = BTreeMap::from([(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID.into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    )]);
     let request = PacketCoefficientRequest {
         content_id: "ntesim-current",
         character_id: "character:1033",
@@ -88,7 +73,6 @@ fn adler_native_projection_preserves_mixed_terms_and_rejects_unsupported_hp() {
         damage_effect_id: "GE_Player_Adler_Skill2_Damage",
         array_index: 0,
         research_metadata: None,
-        model_assumptions: &assumptions,
     };
     tables.get_mut("DT_SkillDamageData").unwrap()["rows"][request.damage_effect_id]["AtkRateBaseArray"] =
         json!([1, 1, 1, 1, 1, 1, 1, 1, 1]);
@@ -138,14 +122,6 @@ fn native_action_projection_overwrites_forged_adler_stat_and_rate() {
         },
     )
     .collect();
-    scenario.model_assumptions.insert(
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_HYPOTHESIS_ID
-            .as_str()
-            .into(),
-        crate::simulation::metadata::FIXED_CRIT_PROBABILITY_ID
-            .description()
-            .into(),
-    );
     let receipts = project_actions(&tables, &mut scenario, &projection).unwrap();
     assert_eq!(receipts[0]["compiled_scaling_stat"], "def");
     assert_eq!(receipts[0]["compiled_rate"], json!("7/10"));

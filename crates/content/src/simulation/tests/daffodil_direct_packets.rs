@@ -1,6 +1,5 @@
 use super::daffodil_actions::{make_action, request};
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 #[test]
@@ -59,18 +58,6 @@ fn daffodil_branch_and_entry_packets_are_bounded_direct_inputs() {
                 hit["non_crit_damage"], expected,
                 "{damage_effect_id} Lv{level}"
             );
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
-            ));
-            assert!(has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str()
-            ));
-            assert!(!has_assumption_id(
-                &report["resolved_model_assumption_ids"],
-                crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.as_str()
-            ));
             assert!(
                 report["trace"]
                     .as_array()
@@ -118,7 +105,7 @@ fn daffodil_direct_branch_packet_does_not_change_normal_chain_stage() {
             0,
         ),
         make_action(
-            100_000,
+            1_100_000,
             0,
             "GA_Daffodill_Melee",
             "GE_Player_Daffodill_Branch1_Damage",
@@ -126,7 +113,7 @@ fn daffodil_direct_branch_packet_does_not_change_normal_chain_stage() {
             0,
         ),
         make_action(
-            200_000,
+            1_200_000,
             0,
             "GA_Daffodill_Melee",
             "GE_Player_Daffodill_Melee1_Damage",
@@ -176,14 +163,6 @@ fn daffodil_direct_branch_packet_uses_shared_break_only_with_explicit_profile() 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 2);
     assert!(report["hit_receipts"][1]["break_contribution"].is_object());
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.as_str()
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::simulation::break_state::HYPOTHESIS_ID.as_str()
-    ));
     assert_eq!(
         report["final_target_states"][0]["break_state"]["gauge"],
         json!("0/1")
@@ -204,7 +183,7 @@ fn daffodil_direct_branch_packet_uses_shared_break_only_with_explicit_profile() 
 }
 
 #[test]
-fn daffodil_direct_branch_packet_requires_its_strict_hypothesis() {
+fn daffodil_direct_branch_packet_settles_one_hit() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
@@ -216,25 +195,7 @@ fn daffodil_direct_branch_packet_requires_its_strict_hypothesis() {
         0,
         0,
     )];
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID.into(),
-        crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
 
-    req.model_assumptions.insert(
-        crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -257,7 +218,8 @@ fn daffodil_direct_packet_boundary_rejects_unqualified_entry_and_wrong_ability()
     )];
     let error = run_game_scenario(&unsupported_entry, &ExecutionLimits::default()).unwrap_err();
     assert!(
-        error.contains("Daffodil Normal chain requires Melee1 as its admitted primary packet"),
+        error
+            .contains("Daffodil ordinary clock requires its canonical Normal/Skill/Finale primary"),
         "{error}"
     );
 

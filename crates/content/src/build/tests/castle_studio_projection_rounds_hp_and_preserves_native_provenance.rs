@@ -23,11 +23,6 @@ fn castle_studio_projection_rounds_hp_and_preserves_native_provenance() {
         studio_projection::project(ntesim_data::stat_projection::frozen_tables(), &request)
             .unwrap();
     assert_eq!(report.static_stats.hp, 22_498);
-    assert!(
-        report
-            .model_assumptions
-            .contains_key("build.static_additive_v1")
-    );
     assert!(report.evidence.as_array().unwrap().iter().any(|item| {
         item["source_id"] == "table:typed_weapon_definitions"
             && item["pointer"] == "/rows/fork_Castle"

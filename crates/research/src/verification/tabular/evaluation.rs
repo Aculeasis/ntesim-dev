@@ -66,7 +66,6 @@ pub fn evaluate_case(test_case: &TabularTestCase) -> Result<TabularCaseResult, S
         hit: &non_crit_hit,
         crit_mode: EvaluationCritMode::Expected,
         rounding: Rounding::Floor,
-        negative_res_model: test_case.negative_res_model,
     };
     let non_crit_res = combat::evaluate_direct_damage(&non_crit_req)
         .map_err(|e| format!("non-crit evaluation failed: {e:?}"))?;
@@ -95,7 +94,6 @@ pub fn evaluate_case(test_case: &TabularTestCase) -> Result<TabularCaseResult, S
             hit: &crit_hit,
             crit_mode: EvaluationCritMode::Expected,
             rounding: Rounding::Floor,
-            negative_res_model: test_case.negative_res_model,
         };
         let crit_res = combat::evaluate_direct_damage(&crit_req)
             .map_err(|e| format!("crit evaluation failed: {e:?}"))?;

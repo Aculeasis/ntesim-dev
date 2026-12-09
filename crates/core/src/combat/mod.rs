@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 mod policies;
-pub use policies::{CritRule, DamageKind, NegativeResistanceModel, SnapshotPolicy, StackingPolicy};
+pub use policies::{CritRule, DamageKind, SnapshotPolicy, StackingPolicy};
 mod errors;
 pub use errors::CombatError;
 mod arithmetic;

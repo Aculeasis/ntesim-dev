@@ -1,5 +1,5 @@
-use super::{awakenings::State, parameters::PARAMETERS, skill};
-use crate::{HypothesisId, simulation::state::ActorRuntime};
+use super::{awakenings::State, parameters::PARAMETERS};
+use crate::simulation::state::ActorRuntime;
 
 const RAGE_NORMAL_RECOVERY: [u64; 5] = [900_776, 1_150_564, 2_000_382, 1_467_221, 966_858];
 const NORMAL_CONTINUATION: [u64; 4] = [299_995, 500_002, 900_002, 783_342];
@@ -126,21 +126,9 @@ impl Montage {
             Self::Judgment { .. } => None,
         }
     }
-
-    fn model(self) -> HypothesisId {
-        match self {
-            Self::Normal { .. } => skill::CHAIN_HYPOTHESIS_ID,
-            Self::Skill { .. } => skill::SKILL_PACKETS_HYPOTHESIS_ID,
-            Self::Judgment { .. } => skill::DIRECT_FOLLOWUP_INPUTS_HYPOTHESIS_ID,
-        }
-    }
 }
 
-pub(crate) fn recovery_lock(
-    actor: &ActorRuntime,
-    ability: &str,
-    now: u64,
-) -> Option<(u64, HypothesisId)> {
+pub(crate) fn recovery_lock(actor: &ActorRuntime, ability: &str, now: u64) -> Option<u64> {
     let state = actor.character.shinku().ok()?;
     let action = state.action?;
     if action.start != actor.last_action_start_us {
@@ -161,7 +149,7 @@ pub(crate) fn recovery_lock(
         "dash" | "switch_actor" => anchor.checked_add(montage.switch_or_dash(ability)?)?,
         _ => return None,
     };
-    Some((deadline, montage.model()))
+    Some(deadline)
 }
 
 pub(crate) fn skill_swap_deadline(actor: &ActorRuntime) -> Option<u64> {

@@ -4,8 +4,33 @@ use crate::simulation::{
     GameScenarioProgramRequest, PreparedGameProgram,
 };
 
-fn program(hp_below: u64) -> GameScenarioProgramRequest {
+fn packet_request() -> GameScenarioRequest {
     let mut request = sample_s1_request();
+    request.actors[0].gear_procs.clear();
+    // Test the program's event ordering with individual scheduled contacts.
+    for action in &mut request.actions {
+        let GameActionCommand::InvokeAbility {
+            ability_id,
+            damage_effect_id,
+            recovery_us,
+            cooldown_us,
+            energy_cost,
+            ..
+        } = action
+        else {
+            unreachable!();
+        };
+        *ability_id = "GA_Mint019_Melee".into();
+        *damage_effect_id = "GE_Player_Mint_Melee2_Damage_New".into();
+        *recovery_us = 0;
+        *cooldown_us = 0;
+        *energy_cost = 0;
+    }
+    request
+}
+
+fn program(hp_below: u64) -> GameScenarioProgramRequest {
+    let mut request = packet_request();
     if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut request.actions[0] {
         *hit_delay_us = 800_000;
     }
@@ -35,8 +60,9 @@ fn program(hp_below: u64) -> GameScenarioProgramRequest {
 }
 
 fn energy_wait_program(delayed_hit_us: u64, energy_at_least: u64) -> GameScenarioProgramRequest {
-    let mut request = super::daffodil_actions::request();
+    let mut request = packet_request();
     request.actors[0].initial_energy = 0;
+    request.actors[0].energy_capacity = 120;
     request.relative_duration_us = 20_000_000;
     let mut first = request.actions[0].clone();
     if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut first {

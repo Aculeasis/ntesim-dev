@@ -1,11 +1,7 @@
 use super::*;
 
 fn scenario() -> GameScenarioRequest {
-    let mut req = phase2_request();
-    let id = crate::HypothesisId::BaicangCancelWindowsV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
-    req
+    phase2_request()
 }
 
 fn jump(time: u64) -> GameActionCommand {
@@ -69,7 +65,7 @@ fn normal_skill_cancel_uses_its_own_exact_window_without_unlocking_other_inputs(
 #[test]
 fn jump_cancel_preserves_spawned_heavy_explosions_and_arms_the_correct_derived_skill() {
     for (packet, window, times) in [
-        ("GE_Player_Cang_Branch1_Damage", 506_294, vec![736_667; 3]),
+        ("GE_Player_Cang_Branch1_Damage", 482_091, vec![666_667; 3]),
         (
             "GE_Player_Cang_Branch2_Damage",
             300_989,
@@ -153,7 +149,7 @@ fn jump_does_not_cancel_the_burst_field_or_refund_its_energy() {
 }
 
 #[test]
-fn missing_models_and_inactive_or_expired_windows_cannot_create_free_jump_actions() {
+fn inactive_or_expired_windows_cannot_create_free_jump_actions() {
     let mut req = scenario();
     req.actions = vec![jump(0)];
     assert_eq!(
@@ -164,13 +160,6 @@ fn missing_models_and_inactive_or_expired_windows_cannot_create_free_jump_action
     assert_eq!(
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["execution_completed"],
         false
-    );
-    req.model_assumptions
-        .remove(crate::HypothesisId::BaicangPowerWordsV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("requires baicang.power_words")
     );
 }
 

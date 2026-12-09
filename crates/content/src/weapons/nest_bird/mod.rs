@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -10,8 +9,6 @@ use ntesim_core::buffs::dispatch::{
 };
 use ntesim_core::formula::Ratio;
 use std::collections::{BTreeMap, BTreeSet};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsNestBirdV2;
 
 const MARK_ID: &str = "nest_bird.warning_gaze";
 const SOURCE: &str = "weapon:fork_NestBird";
@@ -38,14 +35,6 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>, target_index: usize) -> Result<(
         if is_ultimate_hit(packet)? {
             mark(ctx, target_index, damage_reduction, duration_us)?;
         }
-    }
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::NestBirdGaze { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
     }
     Ok(())
 }

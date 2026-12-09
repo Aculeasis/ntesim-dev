@@ -61,17 +61,12 @@ function simulate(request) {
 }
 try {
   await verifySwitchReactionParity({ engine, simulate, input, cli });
-  const assumption = (name) => engine.invoke('model_assumption', name).data;
-  assert.throws(() => assumption('unknown.model'), /unknown model assumption/);
   for (const tier of [1, 2, 3, 4, 5]) {
     const { request } = engine.compileScript(`options iteration=1 duration=12 crit=fixed;
       baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       baicang add weapon=fork_jingmotingyuan refine=${tier};
       target hp=100000000 def=0 resist%=0;
       active baicang; baicang attack; wait(6); baicang attack;`);
-    request.model_assumptions['combat.hp_cost_fixture_v1'] = assumption(
-      'combat.hp_cost_fixture_v1',
-    );
     request.hp_cost_events = [
       { timestamp_us: 0, actor_index: 0, source: 'scenario.hp_consumption', amount: 50 },
       { timestamp_us: 1000000, actor_index: 0, source: 'scenario.hp_consumption', amount: 100 },
@@ -109,12 +104,8 @@ try {
     if (tier === 1) {
       const changed = structuredClone(report);
       const binding = changed.metadata_catalog[changed.hit_receipts[0].metadata_id].binding;
-      binding.provenance = {
-        kind: 'accepted_model_hypothesis',
-        hypothesis_id: 'test.invalid_child_binding',
-      };
-      changed.resolved_model_assumption_ids.push('test.invalid_child_binding');
-      assert.throws(() => createReplay(request, changed), /Owner child action\/packet binding/);
+      binding.packet_ga_name = 'unrelated_action';
+      assert.throws(() => createReplay(request, changed), /Action\/packet relationship/);
     }
   }
   for (const tier of [1, 2, 3, 4, 5])
@@ -146,9 +137,6 @@ try {
         target hp=100000000 def=0 resist%=0;
         active ${owner}; ${owner} ${action}; ${dismiss ? 'wait(2); haniel arc;' : ''}`);
       if (dead) {
-        request.model_assumptions['combat.incoming_damage_fixture_v1'] = assumption(
-          'combat.incoming_damage_fixture_v1',
-        );
         request.incoming_damage_events = [
           { timestamp_us: 0, actor_index: 0, delivered_damage: request.actors[0].initial_hp },
         ];

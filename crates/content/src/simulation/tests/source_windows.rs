@@ -123,34 +123,26 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
 
 #[test]
 fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
-    for (owner, extra, actions, start, gate, provisional) in [
-        ("adler", "", "skill", 0, 108_602, true),
-        ("akane", "", "skill[hold=200ms]", 0, 1_229_058, true),
-        ("chaos", "", "skill", 0, 1_054_994, false),
-        ("chiz", "", "skill", 0, 1_074_457, true),
-        ("chiz", "", "skill[hold=10s,stocks=2]", 0, 1_279_881, false),
-        (
-            "chiz",
-            "",
-            "skill[hold=10s,stocks=2], skill",
-            1,
-            325_773,
-            false,
-        ),
-        ("elyms", "", "skill, skill", 1, 1_719_655, false),
-        ("iroi", "", "skill", 0, 519_785, true),
+    for (owner, extra, actions, start, gate) in [
+        ("adler", "", "skill", 0, 108_602),
+        ("akane", "", "skill[hold=200ms]", 0, 1_229_058),
+        ("chaos", "", "skill", 0, 1_054_994),
+        ("chiz", "", "skill", 0, 1_074_457),
+        ("chiz", "", "skill[hold=10s,stocks=2]", 0, 1_279_881),
+        ("chiz", "", "skill[hold=10s,stocks=2], skill", 1, 325_773),
+        ("elyms", "", "skill, skill", 1, 1_719_655),
+        ("iroi", "", "skill", 0, 519_785),
         (
             "iroi",
             "start_cycle=100 start_moon=100",
             "skill[hold=300ms]",
             0,
             600_000,
-            false,
         ),
-        ("jiuyuan", "", "skill", 0, 1_654_087, false),
-        ("linko", "", "skill", 0, 1_827_448, false),
-        ("nanally", "", "skill", 0, 1_164_219, false),
-        ("skia", "", "skill", 0, 938_082, true),
+        ("jiuyuan", "", "skill", 0, 1_654_087),
+        ("linko", "", "skill", 0, 1_827_448),
+        ("nanally", "", "skill", 0, 1_164_219),
+        ("skia", "", "skill", 0, 938_082),
     ] {
         let result = run(&format!(
             "options duration=30 crit=fixed;
@@ -168,14 +160,6 @@ fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
         assert_eq!(
             result.occurrences[start + 1].started_us - from,
             gate,
-            "{owner}: {actions}"
-        );
-        assert_eq!(
-            result
-                .report
-                .resolved_model_assumption_ids
-                .contains(crate::characters::redirect_swap::MODEL.as_str(),),
-            provisional,
             "{owner}: {actions}"
         );
         completed(&result);

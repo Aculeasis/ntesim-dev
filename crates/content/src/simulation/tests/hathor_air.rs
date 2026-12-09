@@ -1,11 +1,9 @@
 use super::*;
-use crate::characters::hathor::air::{MODEL, PACKET};
+use crate::characters::hathor::air::PACKET;
 use serde_json::{Value, json};
 fn request(initial: u64, landing: u64, height: Ratio) -> GameScenarioRequest {
     let mut r = super::hathor_secondary::request(1);
     r.relative_duration_us = 10_000_000;
-    r.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
     super::blackbird_secondary::stamina(&mut r, initial);
     let mut action = super::hathor_clock::normal(0);
     if let GameActionCommand::InvokeAbility {

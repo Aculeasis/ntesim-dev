@@ -69,16 +69,10 @@ pub fn compile(request: &Request) -> Result<Value, String> {
     ] {
         attributes.insert(name, Scalar::zero());
     }
-    let mut terminal_step = json!({"kind":"terminal_breakthrough","values":stats.terminal});
-    if request.breakthrough == 0 {
-        terminal_step["model_assumption"] = json!(
-            "An absent unascended stage-zero pack contributes no breakthrough bonus; base and level growth still apply."
-        );
-    }
     let steps = json!([
         {"kind":"base","values":base.primary},
         {"kind":"level","values":stats.growth},
-        terminal_step
+        {"kind":"terminal_breakthrough","values":stats.terminal}
     ]);
     let evidence = json!([
         character.evidence(),

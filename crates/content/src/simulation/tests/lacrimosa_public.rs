@@ -1,5 +1,4 @@
 use super::*;
-use crate::HypothesisId;
 use serde_json::json;
 
 fn gift_source(technique: &str, rotation: &str) -> String {
@@ -135,13 +134,6 @@ fn lacrimosa_gift_uses_native_skill_packets_and_causal_resource_totals() {
                 "{name}"
             );
         }
-        assert!(
-            !switched
-                .report
-                .resolved_model_assumption_ids
-                .contains(crate::characters::redirect_swap::MODEL.as_str(),),
-            "{name}"
-        );
         let owner = &result.report.final_actor_states[0];
         assert_eq!(owner.granted_energy, energy, "{name}");
         assert_eq!(
@@ -360,12 +352,6 @@ fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_sta
         })
         .collect();
     assert_eq!(skills, [0, 3_819_425, 16_000_000, 19_819_425]);
-    assert!(
-        result
-            .report
-            .resolved_model_assumption_ids
-            .contains(crate::characters::lacrimosa::sleep_in::MODEL.as_str())
-    );
     assert!(result.report.final_actor_states[0].granted_energy > 0);
 }
 
@@ -578,13 +564,6 @@ fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_tes
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    for model in [
-        HypothesisId::LacrimosaNightmareDotSchedulingV1,
-        HypothesisId::LacrimosaNightmareAllTargetsV1,
-        HypothesisId::DamageFixedCritRateAsProbabilityV1,
-    ] {
-        assert_eq!(req.model_assumptions[model.as_str()], model.description());
-    }
     // Isolate the public activation/recipient binding with an independent
     // fixed-ATK oracle. No model declarations or synthetic statuses are added.
     let stats = &mut req.actors[0].static_stats;

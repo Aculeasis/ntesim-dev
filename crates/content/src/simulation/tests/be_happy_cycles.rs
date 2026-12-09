@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 const SOURCE: &str = include_str!("../../../../../examples/be-happy-defeat-cycles.nte");
@@ -96,10 +95,6 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
             .collect();
         assert_eq!(bites.len(), 6);
         assert!(bites.iter().all(|hit| hit["target_index"] == 0));
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::weapons::be_happy::HYPOTHESIS_ID.as_str()
-        ));
         let replay: GameScenarioRequest =
             serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
         assert_eq!(

@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -89,14 +88,9 @@ fn append_synthetic_action(
         cooldown_us: 0,
         hit_delay_us: 0,
     });
-    let hypothesis = "test.kite_synthetic_skill_v1";
-    request
-        .model_assumptions
-        .insert(hypothesis.into(), "Synthetic single-packet actions isolate the Redirect Skill grant and the ATK window boundaries.".into());
     request.action_metadata.insert(
         index,
         crate::simulation::ResearchActionMetadata {
-            hypothesis_id: hypothesis.into(),
             ability_id: ability,
             damage_effect_id: effect,
             action_gameplay_tags: Some(vec![kite_role_tag(role).into()]),
@@ -253,10 +247,6 @@ fn kite_redirect_skill_grants_wearer_only_atk_without_refresh() {
             .iter()
             .any(|buff| buff["id"] == "kite.redirect_skill_atk_up")
     );
-    assert!(has_assumption_id(
-        &expired["resolved_model_assumption_ids"],
-        crate::weapons::kite::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

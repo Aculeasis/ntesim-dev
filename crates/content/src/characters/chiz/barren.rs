@@ -7,7 +7,6 @@ use crate::simulation::{
     state::ActorRuntime,
 };
 use std::collections::BTreeMap;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizBarrenV1;
 const NORMAL: &str = "GA_Chiichan073_Melee";
 pub(crate) const PRIMARY: &str = "GE_Player_Chiichan073_Branch2_Damage";
 pub(crate) const SECONDARY: &str = "GE_Player_Chiichan073_Branch2_1_Damage";
@@ -30,21 +29,11 @@ pub(crate) struct Event {
     pub(crate) progress: u64,
     start: bool,
 }
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 fn selected(request: &GameScenarioRequest, command: usize) -> bool {
     request.hold_inputs.contains_key(&command)
         && matches!(request.actions.get(command),Some(GameActionCommand::InvokeAbility{ability_id,..}) if ability_id==NORMAL)
 }
 pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(request) && !super::secondary::accepted(request) {
-        return Err("Chiz Barren requires secondary_actions_v1".into());
-    }
     for (command, action) in request.actions.iter().enumerate() {
         if let GameActionCommand::InvokeAbility {
             actor_index,
@@ -57,9 +46,6 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
                 return Err("Chiz Barren uses canonical Normal plus explicit hold input; raw child rows cannot bypass selection".into());
             }
             if selected(request, command) {
-                if !accepted(request) {
-                    return Err("Chiz Normal hold/tap requires barren_v1".into());
-                }
                 let input = request.hold_inputs[&command];
                 if input.reserved_stocks.is_some()
                     || input.moving
@@ -81,9 +67,6 @@ pub(crate) fn replacement(
     if !selected(request, command) {
         return Ok(None);
     }
-    if !accepted(request) {
-        return Err("Chiz Barren requires barren_v1".into());
-    }
     let held = request.hold_inputs[&command].duration_us > 0;
     if held {
         let gate = super::clock::normal_gate(actor)
@@ -95,7 +78,6 @@ pub(crate) fn replacement(
     Ok(Some(NormalActionOverride {
         packet: PRIMARY,
         role: None,
-        model: MODEL,
         timing: Some((
             if held { 1_912_478 } else { 2_412_493 },
             if held { 749_310 } else { 1_249_325 },
@@ -106,11 +88,10 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     ability: &str,
     input: crate::simulation::GameHoldInput,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     (ability == NORMAL && input.duration_us > 0)
         .then(|| super::clock::normal_gate(actor))
         .flatten()
-        .map(|gate| (gate, MODEL))
 }
 pub(crate) fn failure(
     request: &GameScenarioRequest,
@@ -167,7 +148,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     {
         return Ok(false);
     }
-    ctx.record_hypothesis(MODEL)?;
     let source = Source::capture(ctx)?;
     let held = ctx
         .request

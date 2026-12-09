@@ -12,9 +12,7 @@ struct CriticalStackOracle<'a> {
 }
 
 fn check_native_cycles(source: &str, oracle: CriticalStackOracle<'_>) {
-    let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
-        .unwrap()
-        .request;
+    let mut req = super::support::live_source_request(source);
     let stats = &mut req.actors[0].static_stats;
     stats.base_atk = 1000;
     stats.atk = Ratio {
@@ -146,6 +144,7 @@ fn check_off_field_snapshot(req: &GameScenarioRequest, oracle: &CriticalStackOra
     prefix
         .action_metadata
         .retain(|index, _| *index <= departure);
+    prefix.input_time_contexts.clear();
     prefix.relative_duration_us = timestamp_us + 500_000;
     let snapshot = run_game_scenario(&prefix, &ExecutionLimits::default()).unwrap();
     assert_eq!(

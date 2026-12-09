@@ -71,11 +71,7 @@ function validateBreakContribution(
     metadata.packet.provenance,
     metadata.binding.provenance,
   ]) {
-    if (
-      !provenance ||
-      provenance.kind !== 'accepted_model_hypothesis' ||
-      provenance.hypothesis_id !== 'combat.live_break_damage_v1'
-    ) {
+    if (!provenance || provenance.kind !== 'modeled') {
       throw new Error('Break contribution has no matching modeled relationship.');
     }
   }

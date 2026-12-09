@@ -26,8 +26,8 @@ fn haniel_multi_target_all_in_range_skill_and_burst() {
     assert_eq!(report["hits_settled"], 4);
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(receipts[0]["target_index"], 0);
-    assert_eq!(receipts[1]["target_index"], 0);
-    assert_eq!(receipts[2]["target_index"], 1);
+    assert_eq!(receipts[1]["target_index"], 1);
+    assert_eq!(receipts[2]["target_index"], 0);
     assert_eq!(receipts[3]["target_index"], 1);
 
     // Test Burst across 2 targets: 1 hit each = 2 hits total
@@ -40,7 +40,7 @@ fn haniel_multi_target_all_in_range_skill_and_burst() {
         0,
         "GA_Haniel_UltraSkill",
         "GE_Player_Haniel_Ultraskill1_Damage",
-        100,
+        120,
         20_000_000,
     )];
     let report_burst = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
@@ -60,30 +60,6 @@ fn haniel_multi_target_strict_acceptance() {
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
     req.actors[0].static_stats.base_atk = 1000;
-    req.model_assumptions.insert(
-        crate::simulation::energy::HANIEL_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::HANIEL_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::haniel::skill::PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::haniel::skill::PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID.into(),
-        crate::characters::haniel::skill::TEAM_ATK_CLOCK_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -93,18 +69,6 @@ fn haniel_multi_target_strict_acceptance() {
         20_000_000,
     )];
 
-    req.model_assumptions.insert(
-        crate::characters::haniel::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::haniel::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::haniel::hootie::HYPOTHESIS.into(),
-        crate::characters::haniel::hootie::HYPOTHESIS
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

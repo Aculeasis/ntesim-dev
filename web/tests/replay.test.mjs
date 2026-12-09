@@ -27,11 +27,15 @@ checkReplayMeters(wasm, compileNte, engine);
 let reports = 0;
 for (const preset of ['s1', 's2', 's3'])
   for (const crit of ['fixed', 'random']) {
-    const { request } = compileNte(editOptions(getPresetSource(preset), { crit }));
+    const { compiled, diagnostics } = engine.compileSource(
+      editOptions(getPresetSource(preset), { crit }),
+    );
+    assert.ok(compiled, `${preset}: ${diagnostics.map(({ message }) => message).join(', ')}`);
     for (const seed of [0, 42, 999]) {
-      const report = wasm.simulateGame({ ...request, seed }),
+      const { request } = engine.runSourceSample({ compiled, seed });
+      const report = wasm.simulateGame(request),
         before = JSON.stringify(report);
-      assert.ok(report.invariants_passed && report.execution_completed);
+      assert.ok(report.invariants_passed && report.execution_completed, report.halt_diagnostic);
       if (reports === 0) {
         const hitWithPrimary = report.hit_receipts.find(
           (hit) => report.metadata_catalog?.[hit.metadata_id]?.action.primary_slot,
@@ -68,12 +72,6 @@ for (const preset of ['s1', 's2', 's3'])
         assert.throws(
           () => createReplay({ ...request, seed }, dupIndices),
           /duplicate command indices/,
-        );
-        const unreferencedAssumption = structuredClone(report);
-        unreferencedAssumption.resolved_model_assumption_ids.push('test.unreferenced_hypothesis');
-        assert.throws(
-          () => createReplay({ ...request, seed }, unreferencedAssumption),
-          /Resolved model assumptions differ/,
         );
       }
       const replay = createReplay({ ...request, seed }, report),
@@ -242,7 +240,8 @@ assert.equal(
   createReplay(request, missing).stateAt(report.absolute_elapsed_us).hits,
   report.hits_settled,
 );
-const multiRequest = compileNte(getPresetSource('s1')).request;
+const multiCompiled = engine.compileSource(getPresetSource('s1')).compiled;
+const multiRequest = engine.runSourceSample({ compiled: multiCompiled, seed: 42 }).request;
 for (const a of multiRequest.actors) {
   a.gear_procs = a.gear_procs.filter((p) => p.kind !== 'fireflies_crit_damage');
 }
@@ -286,7 +285,7 @@ for (const effect of ['GE_Player_Kuhara_SeedReaction_Damage', 'GE_Player_Kuhara_
   assert.ok(hit, effect);
   const { packet } = jiuyuanReport.metadata_catalog[hit.metadata_id];
   assert.ok(packet.semantic_tags.includes('ntesim.damage.attachment'), effect);
-  assert.equal(packet.semantic_provenance?.hypothesis_id, 'jiuyuan.natural_pact_v1', effect);
+  assert.equal(packet.semantic_provenance?.kind, 'modeled', effect);
 }
 const followup = jiuyuanReport.hit_receipts.find(
   (hit) => hit.damage_effect_id === 'GE_Player_Kuhara_SeedReaction_Damage',

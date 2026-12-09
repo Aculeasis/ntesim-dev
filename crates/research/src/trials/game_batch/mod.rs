@@ -27,7 +27,6 @@ pub struct Request {
     pub schema_version: u32,
     pub seeds: Vec<u64>,
     pub timing_policy: TimingPolicy,
-    pub timing_hypothesis: String,
     /// Exact multipliers >= 1. Command timestamps and cooldowns remain fixed.
     pub timing_multipliers: Vec<Ratio>,
     pub max_events_per_run: u64,
@@ -82,8 +81,6 @@ pub struct Report {
     pub quality: Quality,
     pub game_dps_computed: bool,
     pub acceptance_ready: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub declared_model_assumption_ids: Vec<String>,
     pub complete: bool,
     pub requested_runs: usize,
     pub eligible_runs: usize,
@@ -212,7 +209,7 @@ pub(crate) fn run_with_limits(
         serde_json::from_slice(scenario_bytes).map_err(|e| e.to_string())?;
     let request: Request = serde_json::from_slice(request_bytes).map_err(|e| e.to_string())?;
     if scenario.stochastic_crit.is_none() {
-        return Err("game batch requires an explicit stochastic_crit hypothesis".into());
+        return Err("game batch requires an explicit stochastic_crit policy".into());
     }
     if request.schema_version != 1 || request.seeds.is_empty() || request.seeds.len() > MAX_SEEDS {
         return Err("research batch requires schema 1 and 1..=1000 explicit seeds".into());
@@ -220,13 +217,8 @@ pub(crate) fn run_with_limits(
     if request.seeds.iter().collect::<BTreeSet<_>>().len() != request.seeds.len() {
         return Err("research batch seeds must be distinct".into());
     }
-    if request.timing_multipliers.is_empty()
-        || request.timing_multipliers.len() > MAX_TIMINGS
-        || request.timing_hypothesis.trim().is_empty()
-    {
-        return Err(
-            "research batch requires 1..=3 explicit timing multipliers and a hypothesis".into(),
-        );
+    if request.timing_multipliers.is_empty() || request.timing_multipliers.len() > MAX_TIMINGS {
+        return Err("research batch requires 1..=3 explicit timing multipliers".into());
     }
     let limits = ExecutionLimits {
         max_events: request.max_events_per_run.min(caller_limits.max_events),
@@ -364,7 +356,6 @@ pub(crate) fn run_with_limits(
         schema_version: 1, batch_version: VERSION.into(), content_id: scenario.content_id,
         status: "INCOMPLETE".into(), quality: Quality::Incomplete,
         game_dps_computed: false, acceptance_ready: false,
-        declared_model_assumption_ids: scenario.model_assumptions.into_keys().collect(),
         complete, requested_runs, eligible_runs, estimated_max_events, events_processed, event_counts_complete,
         retained_run_receipt_bytes: retained_bytes, input_sha256: sha256(&identity),
         scenario_sha256: sha256(scenario_bytes), batch_request_sha256: sha256(request_bytes),

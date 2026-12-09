@@ -11,7 +11,6 @@ use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod cancel;
 pub(super) mod profile;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::DaffodilOrdinaryClockV1;
 const SKILL: &str = "GA_Daffodill_Skill";
 // GA_Daffodill_QTE leads into the AppearAttack section at its guarded
 // JumpSection_CustomCheck delay. This is an owner montage coordinate.
@@ -67,12 +66,6 @@ pub(crate) enum Event {
     },
 }
 
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 fn schedule_group(ctx: &mut CastContext<'_>, kind: Kind, effect: &str) -> Result<String, String> {
     if kind == Kind::SupportParry && effect == super::phantom::APPEAR_SUCCESS {
         let coordinate =
@@ -229,7 +222,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Daffodil ordinary clock requires its canonical Normal/Skill/Finale primary".into(),
         );
     }
-    ctx.record_hypothesis(MODEL)?;
     stop(ctx.actor, ctx.queue, ctx.time_us)?;
     let (kind, hits, landing): (Kind, std::borrow::Cow<'static, [(&'static str, u64)]>, u64) =
         if let Some(plan) = phantom {
@@ -244,7 +236,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         } else {
             let (kind, hits) = match ctx.ability_id {
                 "GA_Daffodill_Melee" => {
-                    ctx.record_hypothesis(super::skill::CHAIN_HYPOTHESIS_ID)?;
                     let state = ctx.actor.character.daffodil_mut()?;
                     state.normal_stage = crate::characters::normal::after_gap(
                         state.normal_stage,
@@ -288,12 +279,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.daffodil_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
-        if matches!(kind, Kind::Skill(_) | Kind::Burst) {
-            ctx.record_hypothesis(super::skill::PACKETS_HYPOTHESIS_ID)?;
-        }
-    }
-    if ctx.targets.len() > 1 {
-        ctx.record_hypothesis(super::skill::ALL_IN_RANGE_HYPOTHESIS_ID)?;
     }
     if ctx
         .packet_metadata
@@ -312,7 +297,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .daffodil_mut()?
         .clock
         .take()
-        .ok_or("Daffodil clock not initialized")?;
+        .unwrap_or_default();
     clock.lag.retain_after(ctx.time_us);
     clock.active = Some(Action {
         owner: ctx.actor_index,
@@ -422,15 +407,7 @@ pub(crate) fn dodge(
     critical: bool,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
-    if super::held::accepted(ctx.request)
-        && !back
-        && normal_jump_gate(&ctx.state.actors[owner], now).is_some_and(|gate| now >= gate)
-    {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            super::held::MODEL,
-        )?;
+    if !back && normal_jump_gate(&ctx.state.actors[owner], now).is_some_and(|gate| now >= gate) {
         let actor = &mut ctx.state.actors[owner];
         let mut clock = actor
             .character
@@ -506,9 +483,12 @@ pub(crate) fn normal_jump_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
 }
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let pause = profile::pause(ctx.damage_effect_id);
-    if !accepted(ctx.request) || pause == 0 || ctx.applied_hp_loss == 0 {
+    if pause == 0 || ctx.applied_hp_loss == 0 {
         return Ok(());
     }
+    let Some(group) = ctx.packet_group_id else {
+        return Ok(());
+    };
     let mut clock = ctx
         .actor
         .character
@@ -516,9 +496,6 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         .clock
         .take()
         .ok_or("Daffodil contact has no clock")?;
-    let group = ctx
-        .packet_group_id
-        .ok_or("Daffodil contact has no causal group")?;
     let active = clock
         .active
         .as_mut()

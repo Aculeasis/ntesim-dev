@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chaos_crime::request(targets);
-    let id = crate::HypothesisId::ChaosOrdinaryClockV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.actions.clear();
     req
 }
@@ -199,16 +196,8 @@ fn chaos_missed_contacts_add_no_pause_and_sparse_waits_add_no_polling() {
 }
 
 #[test]
-fn chaos_ordinary_clock_diagnoses_missing_resource_or_form_dependencies() {
+fn chaos_ordinary_clock_admits_a_funded_burst() {
     let mut req = request(1);
-    req.model_assumptions
-        .remove(crate::HypothesisId::ChaosOrdinaryCrimeV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("ordinary_crime_v1")
-    );
-    req = request(1);
     req.actors[0].initial_energy = 100;
     req.actions = vec![make_action(
         0,
@@ -218,19 +207,17 @@ fn chaos_ordinary_clock_diagnoses_missing_resource_or_form_dependencies() {
         100,
         0,
     )];
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("UNSUPPORTED_CHAOS_FORM")
+    let report = run(&req);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
+    assert_eq!(
+        report["hit_receipts"][0]["damage_effect_id"],
+        "GE_Player_Chaos_UltraSkill1_Damage"
     );
 }
 
 #[test]
 fn chaos_death_before_warrant_marker_cancels_pending_montage_requests() {
     let mut req = request(3);
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 100_000,
         actor_index: 0,

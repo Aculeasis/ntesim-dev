@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     let mut request = sample_s1_request();
@@ -57,7 +56,7 @@ fn ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|event| event["event_kind"] == "edgar_healing_tick")
+        .filter(|event| event["event_kind"] == "edgar_field_heal")
         .collect()
 }
 
@@ -65,16 +64,10 @@ fn ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
 fn admitted_redirect_skill_applies_castle_bonus_to_edgar_healing_until_exact_expiry() {
     let mut request = fixture();
     request.actions = vec![
-        ability(0, 0, "GA_Edgar_Skill", "GE_Player_Edgar_Skill_Damage"),
-        ability(
-            2_000_000,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-        ),
+        super::edgar_full::skill(0),
+        super::edgar_full::burst(2_000_000),
     ];
-    let report =
-        crate::simulation::run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
+    let report = super::edgar_full::run(&request);
     let heals = ticks(&report);
     assert_eq!(
         heals
@@ -87,14 +80,6 @@ fn admitted_redirect_skill_applies_castle_bonus_to_edgar_healing_until_exact_exp
     );
     assert!(heals[..7].iter().all(|event| event["data"]["gross"] == 684));
     assert!(heals[7..].iter().all(|event| event["data"]["gross"] == 570));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::castle::HYPOTHESIS_ID.as_str()
-    ));
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -116,35 +101,29 @@ fn castle_bonus_is_wearer_owned_when_edgar_heals_a_switched_in_recipient() {
     request.actions = vec![
         ability(0, 0, "GA_Edgar_Skill", "GE_Player_Edgar_Skill_Damage"),
         GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
+            timestamp_us: 1_500_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         ability(
-            1_000_000,
+            1_500_001,
             1,
             "GA_Mint019_Skill",
             "GE_Player_Mint_Skill1_Damage_New",
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 2_000_000,
+            timestamp_us: 2_500_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
-        ability(
-            2_000_000,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-        ),
+        super::edgar_full::burst(2_500_001),
         GameActionCommand::SwitchActor {
-            timestamp_us: 2_500_000,
+            timestamp_us: 6_000_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
     ];
-    let report =
-        crate::simulation::run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
+    let report = super::edgar_full::run(&request);
     let heals = ticks(&report);
     assert_eq!(heals.first().unwrap()["active_actor"], 1);
     assert_eq!(heals[0]["data"]["gross"], 684);
@@ -155,29 +134,17 @@ fn castle_bonus_is_wearer_owned_when_edgar_heals_a_switched_in_recipient() {
 #[test]
 fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_grant() {
     let mut request = fixture();
-    request.actions = vec![
-        ability(0, 0, "GA_Edgar_Skill", "GE_Player_Edgar_Skill_Damage"),
-        ability(
-            1_000_000,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-        ),
-        ability(
-            13_402_224,
-            0,
-            "GA_Edgar_Skill",
-            "GE_Player_Edgar_Skill_Damage",
-        ),
-    ];
-    let report =
-        crate::simulation::run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    let heals = ticks(&report);
-    let recast_tick = heals
-        .iter()
-        .find(|event| event["time_us"] == 13_402_224)
-        .expect("the exact-deadline healing tick must be present");
-    assert_eq!(recast_tick["data"]["gross"], 684);
+    let ready = 16_849_585;
+    request.relative_duration_us = ready + 1_000_000;
+    let GearProcConfig::CastleHealingBonus { duration_us, .. } =
+        &mut request.actors[0].gear_procs[0]
+    else {
+        unreachable!()
+    };
+    // Align the fixture's proc expiry with Edgar's native tap Skill cooldown.
+    *duration_us = ready;
+    request.actions = vec![super::edgar_full::skill(0), super::edgar_full::skill(ready)];
+    let report = super::edgar_full::run(&request);
     let buffs = crate::simulation::tests::support::final_buffs(&report);
     let castle_buffs: Vec<_> = buffs
         .iter()
@@ -187,20 +154,14 @@ fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_gr
     assert_eq!(castle_buffs[0]["stacks"], 1);
     assert_eq!(castle_buffs[0]["source"], "weapon:fork_Castle");
     assert_eq!(castle_buffs[0]["refresh_policy"]["policy"], "disallow");
-    assert_eq!(castle_buffs[0]["duration"]["expires_at_us"], 20_000_000);
+    assert_eq!(castle_buffs[0]["duration"]["expires_at_us"], 2 * ready);
 
     let mut non_skill = fixture();
     non_skill.actions = vec![
-        ability(0, 0, "GA_Edgar_QTE", "GE_Player_Edgar_QTE_Damage"),
-        ability(
-            1_000_000,
-            0,
-            "GA_Edgar_UltraSkill",
-            "GE_Player_Edgar_UltraSkill_Damage",
-        ),
+        super::edgar_full::normal(0),
+        super::edgar_full::burst(1_200_000),
     ];
-    let report =
-        crate::simulation::run_game_scenario(&non_skill, &ExecutionLimits::default()).unwrap();
+    let report = super::edgar_full::run(&non_skill);
     assert!(
         !crate::simulation::tests::support::final_buffs(&report)
             .iter()
@@ -209,55 +170,16 @@ fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_gr
     assert_eq!(ticks(&report)[0]["data"]["gross"], 570);
 
     let mut failed = fixture();
-    failed.actors[0].initial_energy = 0;
-    failed.actions = vec![ability(
-        0,
-        0,
-        "GA_Edgar_Skill",
-        "GE_Player_Edgar_Skill_Damage",
-    )];
-    if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut failed.actions[0] {
-        *energy_cost = 100;
-    }
+    failed.actions = vec![super::edgar_full::normal(0), super::edgar_full::skill(1)];
     let report =
         crate::simulation::run_game_scenario(&failed, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["rejected_action"]["reason"]["kind"], "recovery");
     assert_eq!(report["execution_completed"], false);
     assert!(
         !crate::simulation::tests::support::final_buffs(&report)
             .iter()
             .any(|buff| buff["id"] == "call_of_the_twisted_city.healing_bonus")
     );
-}
-
-#[test]
-fn model_registry_accepts_castle_and_healing_hypotheses_and_rejects_conflicts() {
-    let mut request = fixture();
-    let mut reached = std::collections::BTreeMap::new();
-    for (id, description) in [
-        (
-            crate::weapons::castle::HYPOTHESIS_ID,
-            crate::weapons::castle::HYPOTHESIS_ID.description(),
-        ),
-        (
-            crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID,
-            crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description(),
-        ),
-    ] {
-        crate::runtime_api::record_hypothesis(&request, &mut reached, id, description).unwrap();
-        assert_eq!(reached[id.as_str()], description);
-    }
-    request.model_assumptions.insert(
-        crate::weapons::castle::HYPOTHESIS_ID.into(),
-        "different trigger or refresh model".into(),
-    );
-    let error = crate::runtime_api::record_hypothesis(
-        &request,
-        &mut reached,
-        crate::weapons::castle::HYPOTHESIS_ID,
-        crate::weapons::castle::HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(error.contains("conflicting reached model hypothesis"));
 }
 
 fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
@@ -303,7 +225,7 @@ fn castle_projection_binds_five_refinement_tiers() {
         assert_eq!(report["native_parameter_report"]["parameter_count"], 2);
         // The flag was flipped false -> true by the coordinator (batch 14): the grant runs
         // through the real gear::on_cast dispatch, the buff executes, and healing settlement
-        // consumes the bonus (570 -> 684) via the live_healing_modifiers_v1 hypothesis path.
+        // consumes the live bonus (570 -> 684).
         assert_eq!(report["runtime_execution_validated"], true);
         assert_eq!(actor.gear_procs.len(), 1);
     }

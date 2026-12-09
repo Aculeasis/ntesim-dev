@@ -15,8 +15,6 @@ const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: QTE,
     hit_delay_us: 791_367,
     recovery_us: 1_034_234,
-    dispatch_model: super::forms::MODEL,
-    packet_model: Some(super::forms::MODEL),
     extra_damage_effects: &[],
 };
 pub(crate) fn select(
@@ -50,26 +48,24 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         .then_some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: super::forms::MODEL,
             timing: Some((387_993, 166_172)),
         })
 }
 pub(crate) fn critical(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(super::forms::MODEL)?;
     ctx.actor.character.zankou_mut()?.riposte_ready = true;
     Ok(())
 }
 pub(crate) fn validate_input(
     req: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
+) -> Result<bool, String> {
     if !matches!(input, PlayerInput::Jump | PlayerInput::Dash) {
-        return Ok(None);
+        return Ok(false);
     }
     if input == PlayerInput::Dash && req.combat_stamina.is_none() {
         return Err("Zankou paid Dodge requires explicit combat stamina".into());
     }
-    Ok(Some(super::forms::MODEL))
+    Ok(true)
 }
 pub(crate) fn admission(
     req: &GameScenarioRequest,
@@ -127,7 +123,6 @@ pub(crate) fn kind(ctx: &mut CastContext<'_>) -> Result<Option<Kind>, String> {
         }
         _ => return Ok(None),
     };
-    ctx.record_hypothesis(super::forms::MODEL)?;
     let state = ctx.actor.character.zankou_mut()?;
     state.airborne = false;
     state.riposte_ready = false;

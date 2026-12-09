@@ -2,11 +2,7 @@ use super::*;
 use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
-    let mut req = super::chiz_pressed::request(targets);
-    let model = crate::characters::chiz::cancel::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    req
+    super::chiz_pressed::request(targets)
 }
 fn jump(time: u64) -> GameActionCommand {
     GameActionCommand::PlayerInput {

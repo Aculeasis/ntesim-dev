@@ -213,10 +213,24 @@ pub(crate) fn project(
             .iter()
             .map(|i| request.actions[*i].clone())
             .collect();
-        let action_receipts = project_actions_with_levels(tables, &mut selected, &ActionProjection {
-            policy: ActionProjectionPolicy::NativeSkillLevelV1,
-            hypothesis: "Native ATK-only damage coefficient uses effective talent level minus one; existing explicit hit delivery and timing remain the partial combat model.".into(),
-        }, &BTreeMap::from([(actor.slot, levels)]))?;
+        selected.action_metadata = request
+            .action_metadata
+            .iter()
+            .filter_map(|(original_index, metadata)| {
+                indices
+                    .binary_search(original_index)
+                    .ok()
+                    .map(|selected_index| (selected_index, metadata.clone()))
+            })
+            .collect();
+        let action_receipts = project_actions_with_levels(
+            tables,
+            &mut selected,
+            &ActionProjection {
+                policy: ActionProjectionPolicy::NativeSkillLevelV1,
+            },
+            &BTreeMap::from([(actor.slot, levels)]),
+        )?;
         for ((index, command), receipt) in indices
             .into_iter()
             .zip(selected.actions)
@@ -232,22 +246,6 @@ pub(crate) fn project(
     let mut receipts = Vec::new();
     for (index, receipt) in raw_receipts {
         push_receipt(&mut receipts, receipt, index)?;
-    }
-    for hypothesis in [
-        crate::HypothesisId::SkillLevelsCoordinatesV1,
-        crate::HypothesisId::SkillLevelsResonance3V1,
-    ] {
-        let (id, description) = (hypothesis.as_str(), hypothesis.description());
-        if projected
-            .model_assumptions
-            .get(id)
-            .is_some_and(|old| old != description)
-        {
-            return Err(format!("conflicting compiled model assumption: {id}"));
-        }
-        projected
-            .model_assumptions
-            .insert(id.into(), description.into());
     }
     Ok(Some((projected, receipts)))
 }

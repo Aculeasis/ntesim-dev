@@ -7,9 +7,6 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
     req.actors[0].talent_levels = Some([8; 3]);
-    let model = crate::characters::fadia::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn normal(time: u64) -> GameActionCommand {

@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -10,10 +9,6 @@ use ntesim_core::buffs::dispatch::{
     BuffDuration, BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
 use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsRoseV1;
-pub(crate) const BREAK_EXTENSION_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::WeaponsRoseBreakExtensionV1;
 
 pub(crate) const THORN_BUFF_ID: &str = "rose.chaos_thorn";
 pub(crate) const ICD_BUFF_ID: &str = "rose.thorn_icd";
@@ -126,7 +121,6 @@ pub(crate) fn on_broken_target_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor_index: usize,
     target_index: usize,
-    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
     let Some(config) = ctx.request.actors.get(actor_index) else {
         return Err("Bohemian Rose hit actor index is out of range".into());
@@ -159,7 +153,6 @@ pub(crate) fn on_broken_target_hit(
         if !can_extend {
             continue;
         }
-        execution_assumptions.record_known(ctx.request, BREAK_EXTENSION_HYPOTHESIS_ID)?;
         crate::simulation::break_state::extend_broken_for_rose(
             ctx.request,
             ctx.state,
@@ -178,7 +171,6 @@ fn grant(ctx: &mut CastContext<'_>, stacks: u32, respect_icd: bool) -> Result<()
         let GearProcConfig::RoseThorn { duration_us, .. } = proc else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         grant_thorn_stacks(
             ctx.buffs,
             ctx.actor_index,

@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -14,8 +13,6 @@ use ntesim_core::buffs::dispatch::{
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsBitGameV1;
 
 pub(crate) const BUFF_OFF_FIELD_BASE_ID: &str = "buff_fork_BitGame_off_field_base";
 pub(crate) const BUFF_OFF_FIELD_STACK_ID: &str = "buff_fork_BitGame_off_field_stack";
@@ -49,19 +46,15 @@ fn parameters(config: &GameActorConfig) -> Option<(Ratio, Ratio, u64, Ratio, Rat
     })
 }
 
-pub(crate) fn initialize(
-    ctx: &mut CallbackContext<'_>,
-) -> Result<BTreeMap<String, String>, String> {
-    let mut assumptions = BTreeMap::new();
+pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     let has_bit_game = ctx
         .request
         .actors
         .iter()
         .any(|config| parameters(config).is_some());
     if !has_bit_game {
-        return Ok(assumptions);
+        return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(ctx.request, &mut assumptions, HYPOTHESIS_ID)?;
 
     let active_actor = ctx.state.active_actor_index;
     for (i, actor_config) in ctx.request.actors.iter().enumerate() {
@@ -71,7 +64,7 @@ pub(crate) fn initialize(
             apply_off_field_base(ctx, i, off_field_atk_base)?;
         }
     }
-    Ok(assumptions)
+    Ok(())
 }
 
 pub(crate) fn on_switch(
@@ -129,10 +122,7 @@ fn apply_off_field_base(
     Ok(())
 }
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if parameters(ctx.config).is_some() {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

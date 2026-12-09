@@ -1,9 +1,8 @@
 import type { LiveBranch, LiveEnergyWait, ScenarioRequest } from '../contracts/scenario';
-import type { MetadataProvenance, ScenarioReport } from '../contracts/report';
+import type { ScenarioReport } from '../contracts/report';
 import { fraction } from './statistics';
 import {
   exactFraction,
-  validateAssumptionIds,
   validateEnergyGroupId,
   validateEvidence,
   validateTargetStatuses,
@@ -46,35 +45,6 @@ export function validateObservations(
   )
     throw new Error('Report identity differs from the declared scenario.');
   validateLiveBranchReceipts(request, liveBranches, liveEnergyWaits, report);
-  const declaredAssumptions = Object.keys(request.model_assumptions ?? {});
-  const observedAssumptions = validateAssumptionIds(
-    report.declared_model_assumption_ids,
-    'declared model assumptions',
-  );
-  if (
-    declaredAssumptions.length !== observedAssumptions.size ||
-    declaredAssumptions.some((id) => !observedAssumptions.has(id))
-  )
-    throw new Error('Report assumptions differ from the declared scenario.');
-  const resolvedAssumptions = validateAssumptionIds(
-    report.resolved_model_assumption_ids,
-    'resolved model assumptions',
-  );
-  const usedResolvedAssumptions = new Set<string>();
-  const recordAssumptionId = (hypothesisId: string) => {
-    if (!resolvedAssumptions.has(hypothesisId))
-      throw new Error('Resolved model assumptions differ from action and hit receipt provenance.');
-    usedResolvedAssumptions.add(hypothesisId);
-  };
-  const recordAssumptionIds = (ids: string[] | undefined, name: string) => {
-    const validated = validateAssumptionIds(ids, name);
-    for (const id of validated) recordAssumptionId(id);
-    return validated;
-  };
-  const recordResolvedProvenance = (provenance: MetadataProvenance) => {
-    if (provenance.kind !== 'accepted_model_hypothesis') return;
-    recordAssumptionId(provenance.hypothesis_id);
-  };
   if (report.evidence_catalog !== undefined && !Array.isArray(report.evidence_catalog))
     throw new Error('Invalid native action or packet evidence catalog.');
   const evidenceCatalog = report.evidence_catalog ?? [];
@@ -82,14 +52,8 @@ export function validateObservations(
   if (report.metadata_catalog !== undefined && !Array.isArray(report.metadata_catalog))
     throw new Error('Invalid action/packet metadata catalog.');
   const metadataCatalog = report.metadata_catalog ?? [];
-  const resolveCatalogMetadata = createMetadataValidator(
-    request,
-    evidenceCatalog,
-    metadataCatalog,
-    resolvedAssumptions,
-    recordResolvedProvenance,
-  );
-  recordAssumptionIds(report.callback_model_assumption_ids, 'callback model assumptions');
+  const resolveCatalogMetadata = createMetadataValidator(request, evidenceCatalog, metadataCatalog);
+
   const actors = new Map(request.actors.map((actor) => [actor.slot, actor.character_id]));
   const targets = new Set(request.targets.map((target) => target.target_index));
   if (
@@ -130,7 +94,7 @@ export function validateObservations(
       throw new Error('Hit receipt metadata does not match its ability and packet owner.');
     if (!validateDamageParent(report, hitIndex)) validateHitCommand(request, hit, metadataCatalog);
     validateReactionOrigin(report, hitIndex);
-    recordAssumptionIds(hit.execution_model_assumption_ids, 'hit execution assumptions');
+
     validateEnergyGroupId(hit.energy_group_id);
     if (!actors.has(hit.actor_index) || !targets.has(hit.target_index))
       throw new Error('Hit receipt has an unknown owner or target.');
@@ -143,7 +107,7 @@ export function validateObservations(
   }
   targetVitals.finish(report.final_target_states);
   const actionLedger = report.action_metadata_ledger;
-  validatePlayerInputs(request, report, recordAssumptionIds);
+  validatePlayerInputs(request, report);
   if (actionLedger !== undefined && !Array.isArray(actionLedger))
     throw new Error('Invalid action metadata occurrence ledger.');
   for (const occurrence of actionLedger || []) {
@@ -151,7 +115,7 @@ export function validateObservations(
       throw new Error('Action metadata occurrence must have at least one command index.');
     if (new Set(occurrence.command_indices).size !== occurrence.command_indices.length)
       throw new Error('Action metadata occurrence contains duplicate command indices.');
-    recordAssumptionIds(occurrence.execution_model_assumption_ids, 'action execution assumptions');
+
     validateEnergyGroupId(occurrence.energy_group_id);
     const metadata = resolveCatalogMetadata(occurrence.metadata_id, true);
     if (
@@ -182,8 +146,7 @@ export function validateObservations(
       if (binding.kind === 'research_declared') {
         if (
           !declaration ||
-          binding.provenance?.kind !== 'accepted_model_hypothesis' ||
-          declaration.hypothesis_id !== binding.provenance.hypothesis_id ||
+          binding.provenance?.kind !== 'modeled' ||
           (declaration.packet_ga_name_binding ?? null) !== (binding.packet_ga_name ?? null)
         )
           throw new Error('Research packet relationship differs from its declared action binding.');
@@ -193,8 +156,6 @@ export function validateObservations(
     }
   }
   validateInitiatingOccurrences(report);
-  if (usedResolvedAssumptions.size !== resolvedAssumptions.size)
-    throw new Error('Resolved model assumptions differ from action and hit receipt provenance.');
   if (report.total_damage_exact !== `${receiptDamage}/1`)
     throw new Error('Total damage differs from the rounded hit receipt ledger.');
   const exactAsNumber = Number(receiptDamage);

@@ -14,11 +14,11 @@ fn skill() -> GameActionCommand {
 }
 fn burst() -> GameActionCommand {
     make_action(
-        600_000,
+        1_309_354,
         0,
         "GA_Haniel_UltraSkill",
         "GE_Player_Haniel_Ultraskill1_Damage",
-        0,
+        120,
         0,
     )
 }
@@ -57,10 +57,10 @@ fn haniel_immune_startup_still_spawns_but_zero_damage_cannot_feed_harmony() {
     req.targets[0].resistance = Ratio::one();
     req.actions = vec![
         skill(),
-        normal(1_000_000),
-        normal(2_000_000),
-        normal(3_000_000),
-        normal(4_000_000),
+        normal(1_400_000),
+        normal(2_400_000),
+        normal(3_400_000),
+        normal(4_400_000),
     ];
     let report = execute(&req);
     assert_eq!(
@@ -80,16 +80,16 @@ fn haniel_immune_startup_still_spawns_but_zero_damage_cannot_feed_harmony() {
 
 #[test]
 fn haniel_token_survives_ace_but_has_its_own_half_open_three_second_deadline() {
-    for (next, expected) in [(11_500_000, 1), (12_000_000, 0)] {
+    for (next, expected) in [(12_500_000, 1), (13_000_000, 0)] {
         let mut req = request();
         req.relative_duration_us = 13_000_000;
-        // Burst supplies the first gate; the third later direct packet arms at 9.0001s.
+        // Burst supplies the first stack. The third Normal connects at 10.179633s.
         req.actions = vec![
             skill(),
             burst(),
             normal(7_000_000),
             normal(8_000_000),
-            normal(9_000_000),
+            normal(10_000_000),
             normal(next),
         ];
         let report = execute(&req);
@@ -108,10 +108,10 @@ fn haniel_token_survives_ace_but_has_its_own_half_open_three_second_deadline() {
 fn haniel_ensemble_plot_caps_persist_through_speaker_expiry_without_cycle_reset() {
     for (awakening, cap) in [(0, 4), (1, 6)] {
         let mut req = request();
-        req.relative_duration_us = 40_000_000;
+        req.relative_duration_us = 55_000_000;
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = vec![];
-        for start in [0, 12_000_000, 24_000_000] {
+        for start in [0, 21_000_000, 42_000_000] {
             req.actions.push(make_action(
                 start,
                 0,
@@ -121,7 +121,7 @@ fn haniel_ensemble_plot_caps_persist_through_speaker_expiry_without_cycle_reset(
                 0,
             ));
             req.actions
-                .extend((1..=8).map(|step| normal(start + step * 700_000)));
+                .extend((1..=8).map(|step| normal(start + 400_000 + step * 1_000_000)));
         }
         let report = execute(&req);
         assert_eq!(
@@ -140,7 +140,7 @@ fn haniel_ensemble_plot_caps_persist_through_speaker_expiry_without_cycle_reset(
 #[test]
 fn haniel_off_field_defeat_removes_speaker_ace_tokens_plot_and_team_aura() {
     let mut req = request();
-    req.relative_duration_us = 5_000_000;
+    req.relative_duration_us = 10_000_000;
     let mut mint = req.actors[0].clone();
     mint.character_id = "character:1019".into();
     mint.slot = 1;
@@ -148,36 +148,38 @@ fn haniel_off_field_defeat_removes_speaker_ace_tokens_plot_and_team_aura() {
     req.actions = vec![
         skill(),
         burst(),
+        normal(6_000_000),
+        normal(7_000_000),
+        normal(8_000_000),
         GameActionCommand::SwitchActor {
-            timestamp_us: 700_000,
+            timestamp_us: 9_000_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
-    ];
-    req.actions.extend((1..=4).map(|second| {
         make_action(
-            second * 1_000_000,
+            10_000_000,
             1,
             "GA_Mint019_Melee",
             "GE_Player_Mint_Melee1_Damage_New",
             0,
             0,
-        )
-    }));
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
+        ),
+    ];
+    let living = execute(&req);
+    assert_eq!(count(&living, crate::characters::haniel::hootie::EXTRA), 1);
+    assert_eq!(
+        living["final_actor_states"][0]["resources"]["haniel.plot_armor"]["current"],
+        2
+    );
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
-            timestamp_us: 2_500_000,
+            // Incoming damage uses World time and reaches the off-field owner at 9.737614s.
+            timestamp_us: 5_500_000,
             actor_index: 0,
-            delivered_damage: req.actors[0].initial_hp,
+            delivered_damage: 2 * req.actors[0].initial_hp,
         });
     let report = execute(&req);
-    assert_eq!(
-        count(&report, crate::characters::haniel::hootie::ENSEMBLE),
-        0
-    );
+    assert_eq!(count(&report, crate::characters::haniel::hootie::EXTRA), 0);
     assert_eq!(
         report["final_actor_states"][0]["resources"]["haniel.plot_armor"]["current"],
         0

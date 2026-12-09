@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use std::collections::BTreeMap;
 
@@ -22,15 +21,6 @@ pub(crate) struct State {
     pub(crate) plot: u8,
     pub(crate) plot_cap: u8,
 }
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::HanielNormalChainV1;
-
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::HanielSkillBurstPacketsV1;
-
-pub(crate) const TEAM_ATK_CLOCK_HYPOTHESIS_ID: HypothesisId = HypothesisId::HanielHarmonyEnsembleV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::HanielAoeAllInRangeDummyV1;
 
 // The consumed Global Haniel_Skill_AtkAdd and Haniel_UltraSkill_AtkAdd
 // rows are identical at all 13 authored talent coordinates: .10, .11, ... .22.
@@ -57,104 +47,7 @@ pub(super) fn flat_team_atk(
         .mul(team_atk_ratio(coordinate)?)
 }
 
-fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .packet_metadata
-        .map(|packet| packet.damage_effect_id.as_str())
-        != super::primary_packet(ctx.ability_id)
-    {
-        return Err(
-            "Haniel normal chain requires the modeled first packet as its admitted input".into(),
-        );
-    }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
-    let state = ctx.actor.character.haniel_mut()?;
-    state.normal_stage = crate::characters::normal::after_gap(
-        state.normal_stage,
-        state.normal_started_us,
-        ctx.time_us,
-    );
-    let stage = state.normal_stage;
-    state.normal_stage = (stage + 1) % 5;
-    state.normal_started_us = Some(ctx.time_us);
-    let packet = [
-        "GE_Player_Haniel_Melee1_Damage",
-        "GE_Player_Haniel_Melee2_Damage",
-        "GE_Player_Haniel_Melee3_Damage",
-        "GE_Player_Haniel_Melee4_Damage",
-        "GE_Player_Haniel_Melee5_Damage",
-    ][stage];
-    if stage != 0 {
-        ctx.replace_native_primary_packet(packet)?;
-    }
-    for _ in 1..[1, 2, 1, 4, 1][stage] {
-        ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
-    }
-    Ok(())
-}
-
-fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .packet_metadata
-        .map(|packet| packet.damage_effect_id.as_str())
-        != super::primary_packet(ctx.ability_id)
-    {
-        return Err(
-            "Haniel packet train requires the modeled first packet as its admitted primary".into(),
-        );
-    }
-    ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
-    ctx.schedule_native_child_packet(
-        "GE_Player_Haniel_Skill1_Damage",
-        ctx.target_index,
-        ctx.hit_time_us,
-    )?;
-
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Haniel_Skill1_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Haniel_Skill1_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-    }
-
-    let grant = flat_team_atk(ctx)?;
-    super::spawn::schedule(ctx, grant)?;
-    Ok(())
-}
-
-fn handle_ultra_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    super::hootie::capture_burst(ctx)?;
-    if ctx.request.targets.len() > 1 {
-        ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Haniel_Ultraskill1_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-    }
-
-    activate_ace(ctx)
-}
-
 pub(super) fn activate_ace(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(TEAM_ATK_CLOCK_HYPOTHESIS_ID)?;
     let duration_us = 10_000_000;
     let new_ace_until = ctx
         .time_us
@@ -235,36 +128,10 @@ pub(super) fn activate_ace(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let actor_config = ctx.config;
-    let ability_id = ctx.ability_id;
-
-    if actor_config.character_id != "character:1020" {
+    if ctx.config.character_id != "character:1020" {
         return Ok(());
     }
-    if super::clock::accepted(ctx.request) {
-        return super::clock::cast(ctx);
-    }
-
-    if ability_id == "GA_Haniel_Melee" {
-        handle_melee(ctx)?;
-    } else {
-        let state = ctx.actor.character.haniel_mut()?;
-        state.normal_stage = 0;
-        state.normal_started_us = None;
-    }
-
-    if ability_id == "GA_Haniel_Skill" {
-        handle_skill(ctx)?;
-    }
-
-    if ability_id == "GA_Haniel_UltraSkill" {
-        handle_ultra_skill(ctx)?;
-    }
-    if ability_id == "GA_Haniel_UltraSkill" {
-        super::hootie::schedule_expiry(ctx)?;
-    }
-
-    Ok(())
+    super::clock::cast(ctx)
 }
 
 impl State {

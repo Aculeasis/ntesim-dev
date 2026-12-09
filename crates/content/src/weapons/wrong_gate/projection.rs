@@ -59,8 +59,7 @@ pub(crate) fn project(
         proc,
         native,
         json!({
-            "runtime_execution_validated": false,
-            "scope": crate::weapons::wrong_gate::HYPOTHESIS_ID.description()
+            "runtime_execution_validated": false
         }),
     )
 }
@@ -93,9 +92,6 @@ mod tests {
         scenario.actors[0].gear_procs.clear();
         let projection = GearProjection {
             policy: GearProjectionPolicy::NativeWeaponCurveV1,
-            hypothesis: crate::weapons::wrong_gate::HYPOTHESIS_ID
-                .description()
-                .into(),
         };
         let expected = [
             ((4, 25), (3, 20), (3, 10)),

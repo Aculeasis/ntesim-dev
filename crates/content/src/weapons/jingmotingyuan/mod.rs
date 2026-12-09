@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 pub(crate) mod arc;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
@@ -8,8 +7,6 @@ use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsJingmotingyuanV1;
 
 pub(crate) const BUFF_ID: &str = "jingmotingyuan.hp_cost_crit_damage";
 pub(crate) const SOURCE: &str = "weapon:fork_jingmotingyuan";
@@ -31,11 +28,6 @@ pub(crate) fn on_hp_consumed(
         else {
             continue;
         };
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            HYPOTHESIS_ID,
-        )?;
         let bonus = ExactFraction::from_ratio(*crit_damage_bonus)?;
         let declaration = TimedBuffDeclaration {
             id: BUFF_ID.into(),

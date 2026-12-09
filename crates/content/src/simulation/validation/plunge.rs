@@ -29,7 +29,6 @@ pub(super) fn validate_inputs(
         crate::registry::validate_plunge_binding(
             &request.actors[*actor_index].character_id,
             &crate::runtime_api::PlungeInputContext {
-                request,
                 metadata,
                 input,
                 timestamp_us: *timestamp_us,

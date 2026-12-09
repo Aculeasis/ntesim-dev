@@ -26,10 +26,6 @@ impl Spawn {
     }
 }
 
-pub(crate) fn schedule(ctx: &mut CastContext<'_>, grant: ExactFraction) -> Result<(), String> {
-    at(ctx, grant, ctx.hit_time_us)
-}
-
 pub(super) fn at(
     ctx: &mut CastContext<'_>,
     grant: ExactFraction,
@@ -49,7 +45,7 @@ pub(super) fn at(
             Box::new(spawn),
         ))),
     });
-    ctx.record_hypothesis(super::hootie::HYPOTHESIS)
+    Ok(())
 }
 
 pub(crate) fn apply(spawn: Spawn, ctx: &mut CallbackContext<'_>) -> Result<(), String> {

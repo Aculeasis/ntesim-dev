@@ -2,8 +2,6 @@
 use super::parameters::PARAMETERS;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{ExactFraction as F, GameScenarioRequest, state::ActorRuntime};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorBurstEmergencyV1;
-pub(crate) const HYBRID: crate::HypothesisId = crate::HypothesisId::HathorHybridEmergencyV1;
 pub(super) const RECOVERY: u64 = 4_530_561;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -26,23 +24,8 @@ pub(crate) struct Expiry {
     generation: u64,
     atk_only: bool,
 }
-fn selected(req: &GameScenarioRequest, model: crate::HypothesisId) -> bool {
-    req.model_assumptions
-        .get(model.as_str())
-        .map(String::as_str)
-        == Some(model.description())
-}
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    selected(req, MODEL)
-}
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
-    if selected(req, HYBRID) && !accepted(req) {
-        return Err("Hathor hybrid_emergency_v1 requires burst_emergency_v1".into());
-    }
-    if accepted(req) && !super::power::accepted(req) {
-        return Err("Hathor burst_emergency_v1 requires tap_power_v1".into());
-    }
-    if accepted(req) {
+    {
         for action in &req.actions {
             if let crate::simulation::GameActionCommand::InvokeAbility {
                 timestamp_us,
@@ -110,7 +93,7 @@ fn schedule_kind(
         ctx.queue
             .push(crate::simulation::events::ScheduledGameEvent {
                 time_us: time,
-                priority: if !atk_only && super::cyclone::accepted(ctx.request) {
+                priority: if !atk_only {
                     ntesim_core::execution::CausalPriority::ModePause
                 } else {
                     ntesim_core::execution::CausalPriority::BuffTickOrExpiry
@@ -125,7 +108,6 @@ fn schedule_kind(
 }
 pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     let now = ctx.state.current_time_us;
-    let hybrid = selected(ctx.request, HYBRID);
     let recovery = ctx.state.actors[owner].locked_until_us;
     let shared_release =
         crate::simulation::pause::cinematic_release_deadline(ctx.state, owner)?.unwrap_or(now);
@@ -133,11 +115,11 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         .character
         .hathor_mut()?
         .express_delivery_power;
-    let hidden_cooldown = super::cyclone::accepted(ctx.request).then(|| {
+    let hidden_cooldown = Some(
         ctx.state.actors[owner]
             .ability_cooldowns
-            .remove("GA_Hathor_Skill")
-    });
+            .remove("GA_Hathor_Skill"),
+    );
     let b = ctx.state.actors[owner]
         .character
         .hathor_mut()?
@@ -148,11 +130,9 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         .generation
         .checked_add(1)
         .ok_or("Hathor Emergency generation overflow")?;
-    let until = if hybrid {
+    let until = {
         now.checked_add(5_000_000)
             .and_then(|until| until.checked_add(recovery.saturating_sub(shared_release.max(now))))
-    } else {
-        now.checked_add(8_000_000)
     }
     .ok_or("Hathor Emergency deadline overflow")?;
     let snapshot = PARAMETERS
@@ -165,27 +145,8 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         counter: 0,
         hidden_cooldown,
         atk_percent: snapshot,
-        hybrid_burst_recovery: hybrid.then_some(recovery),
+        hybrid_burst_recovery: Some(recovery),
     });
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
-    if super::cyclone::accepted(ctx.request) {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            super::cyclone::MODEL,
-        )?;
-    }
-    if hybrid {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            HYBRID,
-        )?;
-    }
     ctx.trace.push(crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ActionAdmission".into(),
@@ -256,7 +217,6 @@ pub(crate) fn expire(ctx: &mut CallbackContext<'_>, event: Expiry) -> Result<(),
         return Ok(());
     }
     if !event.atk_only
-        && super::cyclone::accepted(ctx.request)
         && let Some(finish) = super::clock::cyclone_finish(&ctx.state.actors[event.owner], now)
     {
         restore_cooldown(&mut ctx.state.actors[event.owner])?;
@@ -289,7 +249,7 @@ pub(crate) fn expire(ctx: &mut CallbackContext<'_>, event: Expiry) -> Result<(),
         });
         return schedule_kind(ctx, event.owner, true);
     }
-    let phase = if event.atk_only || !super::cyclone::accepted(ctx.request) {
+    let phase = if event.atk_only {
         "BuffTickOrExpiry"
     } else {
         "ModePause"
@@ -413,17 +373,6 @@ pub(super) fn interrupt(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(
         .ok_or("Hathor hybrid generation overflow")?;
     d.generation = b.generation;
     schedule_kind(ctx, owner, false)
-}
-pub(crate) fn skill_failure(
-    actor: &ActorRuntime,
-    now: u64,
-) -> Option<crate::simulation::rejection::AdmissionFailure> {
-    active(actor, now).then(|| crate::simulation::rejection::AdmissionFailure {
-        reason: crate::simulation::GameAdmissionReason::Other {
-            message: "Hathor Cyclone admission remains unsupported by burst_emergency_v1".into(),
-        },
-        message: "Hathor Cyclone admission remains unsupported by burst_emergency_v1".into(),
-    })
 }
 
 impl State {

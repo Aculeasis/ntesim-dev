@@ -1,6 +1,6 @@
 use crate::combat::{
     self, CritRule, DamageKind, DirectDamageEvaluationRequest, DirectHitSpec, DynamicStats,
-    EvaluationCritMode, NegativeResistanceModel,
+    EvaluationCritMode,
 };
 use crate::formula::Rounding;
 use ntesim_contracts::{ENGINE_SOURCE_SHA256, ENGINE_VERSION, Quality};

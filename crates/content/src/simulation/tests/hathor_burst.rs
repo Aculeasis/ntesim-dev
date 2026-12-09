@@ -1,19 +1,9 @@
 use super::*;
-use crate::HypothesisId;
 use serde_json::{Value, json};
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::hathor_clock::request(targets);
     req.actors[0].initial_energy = 100;
     req.actors[0].static_stats.crit_damage_bonus = Ratio::zero();
-    for model in [
-        HypothesisId::HathorTapPowerV1,
-        HypothesisId::HathorGazeV1,
-        HypothesisId::HathorHeldSkillV1,
-        HypothesisId::HathorBurstEmergencyV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req.actions.clear();
     req
 }
@@ -42,11 +32,6 @@ fn run(req: &GameScenarioRequest) -> Value {
 }
 fn power(r: &Value) -> &Value {
     &r["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
-}
-fn hybrid(req: &mut GameScenarioRequest) {
-    let m = HypothesisId::HathorHybridEmergencyV1;
-    req.model_assumptions
-        .insert(m.into(), m.description().into());
 }
 
 #[test]
@@ -157,7 +142,7 @@ fn hathor_burst_exact_expiry_removes_atk_and_a6_before_equal_time_damage() {
         req.actions = vec![
             skill(0),
             burst(2_000_000),
-            super::hathor_clock::normal(14_301_850 + delta),
+            super::hathor_clock::normal(11_313_814 + delta),
         ];
         let r = run(&req);
         let last = r["hit_receipts"].as_array().unwrap().last().unwrap();
@@ -216,18 +201,11 @@ fn hathor_burst_enhanced_and_ordinary_attack_consumptions_reject_during_state() 
         armor_damage: None,
     }];
     req.relative_duration_us = 12_000_000;
-    req.dummy_combat_events = vec![
-        GameDummyCombatEvent::AttackStart {
-            timestamp_us: 3_000_000,
-            target_index: 0,
-            actor_index: 0,
-        },
-        GameDummyCombatEvent::AttackStart {
-            timestamp_us: 8_100_000,
-            target_index: 0,
-            actor_index: 0,
-        },
-    ];
+    req.dummy_combat_events = vec![GameDummyCombatEvent::AttackStart {
+        timestamp_us: 3_000_000,
+        target_index: 0,
+        actor_index: 0,
+    }];
     let r = run(&req);
     assert_eq!(power(&r)["granted"], json!("0/1"));
     let rejected: Vec<_> = r["trace"]
@@ -237,31 +215,30 @@ fn hathor_burst_enhanced_and_ordinary_attack_consumptions_reject_during_state() 
         .filter(|e| e["event_kind"] == "hathor_power_rejected")
         .map(|e| e["time_us"].as_u64().unwrap())
         .collect();
-    assert_eq!(rejected, [7_518_597, 12_618_597]);
+    assert_eq!(rejected, [7_518_597]);
+
+    let mut ordinary = request(1);
+    ordinary.actions = vec![burst(0)];
+    ordinary.dummy_combat_events = vec![GameDummyCombatEvent::AttackStart {
+        timestamp_us: 5_000_000,
+        target_index: 0,
+        actor_index: 0,
+    }];
+    let report = run(&ordinary);
+    assert_eq!(power(&report)["granted"], json!("0/1"));
+    let rejected = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "hathor_power_rejected")
+        .collect::<Vec<_>>();
+    assert_eq!(rejected.len(), 1);
+    assert_eq!(rejected[0]["time_us"], 9_518_597);
 }
 #[test]
-fn hathor_burst_hybrid_suspends_only_its_timer_and_interruption_resumes_five_seconds() {
-    for enabled in [false, true] {
-        let mut req = request(1);
-        if enabled {
-            hybrid(&mut req)
-        }
-        req.actors[0].awakening = serde_json::from_value(json!([6])).unwrap();
-        req.actions = vec![burst(0), super::hathor_clock::normal(10_000_000)];
-        let r = run(&req);
-        let last = r["hit_receipts"].as_array().unwrap().last().unwrap();
-        assert_eq!(
-            last["crit_damage"],
-            if enabled {
-                json!("208/1")
-            } else {
-                json!("1352/5")
-            }
-        );
-    }
+fn hathor_burst_interruption_resumes_its_five_second_timer() {
     for (delta, crit) in [(0, json!("1352/5")), (1, json!("208/1"))] {
         let mut req = request(1);
-        hybrid(&mut req);
         req.actors[0].awakening = serde_json::from_value(json!([6])).unwrap();
         req.actions = vec![burst(0), super::hathor_clock::normal(6_783_253 + delta)];
         req.interrupt_events = vec![GameActorInterruptEvent {
@@ -351,9 +328,6 @@ fn hathor_burst_field_exit_and_death_end_the_snapshot_and_skill_rejects_unsuppor
         json!("208/1")
     );
     req.actions = vec![burst(0)];
-    let m = HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(m.into(), m.description().into());
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 0,
         actor_index: 0,

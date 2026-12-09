@@ -123,7 +123,6 @@ pub(crate) fn start(
     first_seq: u64,
     modifier: Option<super::modifiers::Kind>,
 ) -> Result<(), String> {
-    ctx.record_hypothesis(super::modifiers::MODEL)?;
     let notifies = ctx
         .queue
         .raw_iter()
@@ -251,15 +250,15 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     input: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     let crate::characters::RuntimeState::Zankou(state) = &actor.character else {
         return None;
     };
     let Some(clock) = &state.clock else {
-        return (input == "jump").then_some((now, super::forms::MODEL));
+        return (input == "jump").then_some(now);
     };
     let Some(action) = &clock.active else {
-        return (input == "jump").then_some((now, super::forms::MODEL));
+        return (input == "jump").then_some(now);
     };
     let progress = match input {
         "switch_actor" => super::profile::switch_lock(action.kind)
@@ -286,7 +285,7 @@ pub(crate) fn recovery(
         "dash" => super::profile::movement(action.kind),
         _ => super::profile::recovery(action.kind),
     };
-    Some((due(clock, action, progress).ok()?, super::forms::MODEL))
+    due(clock, action, progress).ok()
 }
 
 pub(crate) fn cinematic_release(

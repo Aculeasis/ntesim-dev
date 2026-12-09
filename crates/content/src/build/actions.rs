@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::metadata::{AssumptionDeps, TrackedAssumptions};
 use crate::simulation::{NativeScalingStat, ResearchActionMetadata};
 use std::hash::BuildHasher;
 use std::sync::{Arc, LazyLock, RwLock};
@@ -11,7 +10,6 @@ pub(crate) struct PacketCoefficientRequest<'a> {
     pub damage_effect_id: &'a str,
     pub array_index: u32,
     pub research_metadata: Option<&'a ResearchActionMetadata>,
-    pub model_assumptions: &'a BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy)]
@@ -27,7 +25,6 @@ struct CoeffCacheKey {
     ability_id: String,
     damage_effect_id: String,
     array_index: u32,
-    assumptions: AssumptionDeps,
 }
 
 impl CoeffCacheKey {
@@ -58,12 +55,11 @@ impl CoeffCache {
         &self,
         hash: u64,
         coords: (&str, &str, &str, &str, u32),
-        assumptions: &BTreeMap<String, String>,
-    ) -> Option<(&Arc<CoeffCacheEntry>, &AssumptionDeps)> {
-        self.entries.get(&hash)?.iter().find_map(|(k, v)| {
-            (k.coords() == coords && k.assumptions.matches(assumptions))
-                .then_some((v, &k.assumptions))
-        })
+    ) -> Option<&Arc<CoeffCacheEntry>> {
+        self.entries
+            .get(&hash)?
+            .iter()
+            .find_map(|(k, v)| (k.coords() == coords).then_some(v))
     }
 }
 
@@ -105,9 +101,8 @@ pub(crate) fn project_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
 ) -> Result<Value, String> {
-    let mut tracked = TrackedAssumptions::new(projection.model_assumptions);
     Ok(
-        resolve_or_compile_packet_coefficient(tables, projection, true, &mut tracked)?
+        resolve_or_compile_packet_coefficient(tables, projection, true)?
             .0
             .expect("projection builds native packet coefficient value"),
     )
@@ -117,23 +112,13 @@ pub(crate) fn resolve_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
 ) -> Result<ResolvedPacketCoefficient, String> {
-    let mut tracked = TrackedAssumptions::new(projection.model_assumptions);
-    resolve_native_packet_coefficient_tracked(tables, projection, &mut tracked)
-}
-
-pub(crate) fn resolve_native_packet_coefficient_tracked(
-    tables: &BTreeMap<String, Value>,
-    projection: &PacketCoefficientRequest<'_>,
-    tracked: &mut TrackedAssumptions<'_>,
-) -> Result<ResolvedPacketCoefficient, String> {
-    Ok(resolve_or_compile_packet_coefficient(tables, projection, false, tracked)?.1)
+    Ok(resolve_or_compile_packet_coefficient(tables, projection, false)?.1)
 }
 
 fn resolve_or_compile_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
     include_value: bool,
-    tracked: &mut TrackedAssumptions<'_>,
 ) -> Result<(Option<Value>, ResolvedPacketCoefficient), String> {
     if projection.research_metadata.is_none()
         && std::ptr::eq(tables, ntesim_data::skill_levels::frozen::tables())
@@ -146,36 +131,26 @@ fn resolve_or_compile_packet_coefficient(
             projection.array_index,
         );
         let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one(coords);
-        if let Some((cached, deps)) = PACKET_COEFFICIENT_CACHE.read().ok().and_then(|cache| {
-            cache
-                .get(hash, coords, projection.model_assumptions)
-                .map(|(entry, deps)| (entry.clone(), deps.clone()))
-        }) && (!include_value || cached.value.is_some())
+        if let Some(cached) = PACKET_COEFFICIENT_CACHE
+            .read()
+            .ok()
+            .and_then(|cache| cache.get(hash, coords).cloned())
+            && (!include_value || cached.value.is_some())
         {
-            tracked.record_deps(&deps);
             return Ok((
                 include_value.then(|| cached.value.as_ref().unwrap().clone()),
                 cached.resolved,
             ));
         }
-        let mut local_tracked = TrackedAssumptions::new(projection.model_assumptions);
-        let (value, resolved) = compile_native_packet_coefficient(
-            tables,
-            projection,
-            include_value,
-            &mut local_tracked,
-        )?;
-        let deps = local_tracked.into_deps();
-        tracked.record_deps(&deps);
+        let (value, resolved) =
+            compile_native_packet_coefficient(tables, projection, include_value)?;
         let entry = Arc::new(CoeffCacheEntry {
             value: value.clone(),
             resolved,
         });
         if let Ok(mut cache) = PACKET_COEFFICIENT_CACHE.write() {
             if let Some(entries) = cache.entries.get_mut(&hash)
-                && let Some((_, existing)) = entries.iter_mut().find(|(k, _)| {
-                    k.coords() == coords && k.assumptions.matches(projection.model_assumptions)
-                })
+                && let Some((_, existing)) = entries.iter_mut().find(|(k, _)| k.coords() == coords)
             {
                 if existing.value.is_none() && entry.value.is_some() {
                     *existing = entry;
@@ -194,7 +169,6 @@ fn resolve_or_compile_packet_coefficient(
                         ability_id: projection.ability_id.to_owned(),
                         damage_effect_id: projection.damage_effect_id.to_owned(),
                         array_index: projection.array_index,
-                        assumptions: deps,
                     },
                     entry,
                 ));
@@ -203,14 +177,13 @@ fn resolve_or_compile_packet_coefficient(
         }
         return Ok((value, resolved));
     }
-    compile_native_packet_coefficient(tables, projection, include_value, tracked)
+    compile_native_packet_coefficient(tables, projection, include_value)
 }
 
 fn compile_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,
     include_value: bool,
-    tracked: &mut TrackedAssumptions<'_>,
 ) -> Result<(Option<Value>, ResolvedPacketCoefficient), String> {
     let native_action = ntesim_data::native_action_metadata::resolve_ability(
         projection.content_id,
@@ -261,15 +234,7 @@ fn compile_native_packet_coefficient(
         projection.character_id,
         &native_action.ability_id,
         &native_packet.effect_id,
-    ) && (matches!(
-        native_packet.effect_id.as_str(),
-        "GE_Player_Fadia_UltraSkill1_Damage"
-            | "GE_Player_Fadia_UltraSkill2_Damage"
-            | "GE_Player_Fadia_UltraSkill3_Damage"
-    ) || tracked
-        .get(crate::characters::fadia::effects::MODEL.as_str())
-        .map(String::as_str)
-        == Some(crate::characters::fadia::effects::MODEL.description()));
+    );
     if hp_rate.is_some_and(|rate| !rate.is_zero()) && !hp_action {
         return Err("native action HP scaling is unsupported for this owner/action/packet".into());
     }
@@ -310,16 +275,14 @@ fn compile_native_packet_coefficient(
             "native action projection packet type disagrees with its frozen source row".into(),
         );
     }
-    let action_packet_metadata =
-        crate::simulation::metadata::resolve_requested_action_packet_tracked(
-            projection.content_id,
-            tables,
-            projection.character_id,
-            projection.ability_id,
-            projection.damage_effect_id,
-            projection.research_metadata,
-            tracked,
-        )?;
+    let action_packet_metadata = crate::simulation::metadata::resolve_requested_action_packet(
+        projection.content_id,
+        tables,
+        projection.character_id,
+        projection.ability_id,
+        projection.damage_effect_id,
+        projection.research_metadata,
+    )?;
     if !action_packet_metadata
         .packet
         .damage_effect_id
@@ -365,9 +328,6 @@ pub(crate) fn project_actions_with_levels(
     projection: &ActionProjection,
     skill_levels: &BTreeMap<usize, BTreeMap<String, Value>>,
 ) -> Result<Vec<Value>, String> {
-    if projection.hypothesis.trim().is_empty() {
-        return Err("native action projection requires an explicit hypothesis".into());
-    }
     let mut receipts = Vec::new();
     let mut actions = scenario.actions.clone();
     for (index, command) in actions.iter_mut().enumerate() {
@@ -424,7 +384,6 @@ pub(crate) fn project_actions_with_levels(
                     .try_into()
                     .map_err(|_| "native action array index exceeds u32")?,
                 research_metadata: scenario.action_metadata.get(&index),
-                model_assumptions: &scenario.model_assumptions,
             },
         )?;
         let report = &packet_projection["native_damage_report"];

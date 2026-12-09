@@ -91,9 +91,6 @@ fn chiz_hanahaki_requires_b2_and_its_global_carrier_survives_defeat() {
                     actor_index: 3,
                     delivered_damage: req.actors[3].initial_hp,
                 });
-            let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-            req.model_assumptions
-                .insert(model.into(), model.description().into());
         } else {
             req.actors[3].character_level = 20;
             req.actors[3].character_max_level = Some(20);
@@ -137,19 +134,20 @@ fn chiz_active_hanahaki_and_hoarding_use_one_raw_bonus_then_one_additive_efficie
     );
 }
 
-fn invoke(time: u64, skill: bool) -> GameActionCommand {
-    serde_json::from_value(json!({"kind":"invoke_ability","timestamp_us":time,"actor_index":0,
+fn normal_or_skill(time: u64, skill: bool) -> GameActionCommand {
+    serde_json::from_value(json!({
+        "kind":"invoke_ability", "timestamp_us":time, "actor_index":0,
         "ability_id":if skill {"GA_Chiichan073_Skill"} else {"GA_Chiichan073_Melee"},
         "damage_effect_id":if skill {"GE_Player_Chiichan073_Skill1_1Damage"} else {"GE_Player_Chiichan073_Melee1_Damage"},
-        "array_index":0,"atk_rate":"1/1","scaling_stat":"atk",
-        "energy_cost":0,"recovery_us":0,"cooldown_us":0,"hit_delay_us":if skill {500_000} else {100}})).unwrap()
+        "array_index":0, "atk_rate":"1/1", "scaling_stat":"atk",
+        "energy_cost":0, "recovery_us":0, "cooldown_us":0, "hit_delay_us":0,
+    })).unwrap()
 }
 
 #[test]
-fn chiz_hoarding_reads_live_field_state_for_afterimage_and_two_continuing_reentries() {
+fn chiz_hoarding_reads_live_field_state_through_two_reentries() {
     for unlocked in [false, true] {
         let mut req = chiz_request();
-        req.actors[0].initial_energy = 0;
         req.actors[0]
             .gear_procs
             .retain(|proc| !matches!(proc, GearProcConfig::ChargeEfficiency { .. }));
@@ -170,41 +168,53 @@ fn chiz_hoarding_reads_live_field_state_for_afterimage_and_two_continuing_reentr
         ally.character_id = "character:1019".into();
         ally.gear_procs.clear();
         req.actors.push(ally);
-        req.actions.clear();
-        for time in [0, 3_000_000] {
-            req.actions.push(invoke(time, true));
+        for time in [0, 5_000_000] {
+            req.actions.push(normal_or_skill(time, true));
             req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: time + 100_000,
+                timestamp_us: time + 1_279_881,
                 target_actor_index: 1,
                 cooldown_us: 0,
             });
+            req.actions.push(GameActionCommand::InvokeAbility {
+                timestamp_us: time + 1_500_000,
+                actor_index: 1,
+                ability_id: "GA_Mint019_Melee".into(),
+                damage_effect_id: "GE_Player_Mint_Melee1_Damage_New".into(),
+                array_index: 0,
+                atk_rate: Ratio::one(),
+                scaling_stat: crate::simulation::NativeScalingStat::Atk,
+                energy_cost: 0,
+                recovery_us: 0,
+                cooldown_us: 0,
+                hit_delay_us: 0,
+            });
             req.actions.push(GameActionCommand::SwitchActor {
-                timestamp_us: time + 2_000_000,
+                timestamp_us: time + 3_000_000,
                 target_actor_index: 0,
                 cooldown_us: 0,
             });
-            req.actions.push(invoke(time + 2_000_001, false));
+            req.actions.push(normal_or_skill(time + 3_000_000, false));
         }
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
             report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
+            "{}",
+            report["halt_diagnostic"]
         );
-        assert_eq!(report["final_actor_states"][0]["energy"], 7);
-        assert_eq!(
-            report["final_actor_states"][0]["charge_remainder"],
-            if unlocked {
-                json!("42709/50000")
-            } else {
-                json!("8169/50000")
-            }
-        );
-        assert_eq!(report["final_actor_states"][1]["energy"], 3);
+        // Chiz earns 3.000 + 1.727 on field and 1.861 × 0.6 from Mint.
+        // Hoarding adds 0.20 only to the 1.33 on-field multiplier.
+        let (energy, carry) = if unlocked {
+            (17, "54347/125000")
+        } else {
+            (15, "67997/125000")
+        };
+        assert_eq!(report["final_actor_states"][0]["energy"], energy);
+        assert_eq!(report["final_actor_states"][0]["charge_remainder"], carry);
+        assert_eq!(report["final_actor_states"][1]["energy"], 9);
         assert_eq!(
             report["final_actor_states"][1]["charge_remainder"],
-            json!("579/2500")
+            "493/1250"
         );
-        assert!(super::remora_tests::charges(&report).is_empty()); // Cosmos hits are not Charge.
+        assert!(super::remora_tests::charges(&report).is_empty());
     }
 }

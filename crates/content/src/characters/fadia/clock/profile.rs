@@ -199,11 +199,8 @@ pub(crate) struct Plan {
     pub skill_gate: u64,
     pub landing: u64,
 }
-pub(super) fn select(
-    ctx: &mut crate::runtime_api::CastContext<'_>,
-    full: bool,
-) -> Result<Plan, String> {
-    if full && let Some(plan) = super::super::secondary::select(ctx)? {
+pub(super) fn select(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<Plan, String> {
+    if let Some(plan) = super::super::secondary::select(ctx)? {
         return Ok(plan);
     }
     // Admission captured vitals before any gear request or self heal.
@@ -222,10 +219,9 @@ pub(super) fn select(
     let mut next_normal = None;
     let (hits, recovery, skill, jump, skill_gate) = match ctx.ability_id {
         "GA_Fadia_Melee"
-            if full
-                && state
-                    .lilith_until_us
-                    .is_some_and(|until| ctx.time_us < until) =>
+            if state
+                .lilith_until_us
+                .is_some_and(|until| ctx.time_us < until) =>
         {
             let stage = state.lilith_stage;
             next_normal = [275_209, 528_804, 715_339, 1_031_741]
@@ -264,12 +260,12 @@ pub(super) fn select(
                 [601789, 987857, 752737, 997778, 1616355][stage],
             )
         }
-        "GA_Fadia_Skill" if full => {
+        "GA_Fadia_Skill" => {
             state.normal_stage = 0;
             state.lilith_until_us = None;
             (SKILL, 1246059, true, 977466, 1246059)
         }
-        "GA_Fadia_UltraSkill" if full => {
+        "GA_Fadia_UltraSkill" => {
             state.normal_stage = 0;
             state.lilith_stage = 0;
             state.lilith_until_us = Some(

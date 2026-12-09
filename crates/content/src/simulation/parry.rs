@@ -30,13 +30,7 @@ pub(super) fn validate(request: &super::GameScenarioRequest) -> Result<(), Strin
                     .actors
                     .get(actor)
                     .ok_or("parry actor index out of bounds")?;
-                for (id, description) in
-                    crate::characters::parry_inputs::assumptions(&config.character_id, input)?
-                {
-                    if request.model_assumptions.get(&id) != Some(&description) {
-                        return Err(format!("Action-bound parry requires {id}."));
-                    }
-                }
+                crate::characters::parry_inputs::validate(&config.character_id, input)?;
                 (command.timestamp_us(), actor)
             }
         };

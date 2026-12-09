@@ -1,7 +1,6 @@
 use super::*;
 use crate::formula::Ratio;
 use crate::simulation::GearProcConfig;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn fixture() -> GameScenarioRequest {
@@ -21,11 +20,11 @@ fn fixture() -> GameScenarioRequest {
 fn run(req: &GameScenarioRequest) -> Value {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(req, &limits).unwrap();
-    let (mut execution, assumptions) = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
+    let mut execution = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
     execution
         .process_events(req, &limits, &packets, &[], &[])
         .unwrap();
-    serde_json::to_value(execution.into_report(req, req.seed, assumptions).unwrap()).unwrap()
+    serde_json::to_value(execution.into_report(req, req.seed).unwrap()).unwrap()
 }
 
 fn reaction_fixture(other: &str, times: &[u64]) -> GameScenarioRequest {
@@ -51,7 +50,7 @@ fn reaction_fixture(other: &str, times: &[u64]) -> GameScenarioRequest {
     req.actors.push(defeated);
     let hit = req.actions[0].clone();
     let metadata = req.action_metadata[&0].clone();
-    req.actions = [(0, 1), (3_000_000, 0), (4_000_000, 2)]
+    req.actions = [(0, 1), (3_000_000, 0), (6_000_000, 2)]
         .map(|(timestamp_us, target_actor_index)| {
             crate::simulation::GameActionCommand::SwitchActor {
                 timestamp_us,
@@ -82,8 +81,8 @@ fn reaction_fixture(other: &str, times: &[u64]) -> GameScenarioRequest {
 #[test]
 fn street_boxer_team_stain_and_remora_refresh_living_off_field_wearers_only() {
     for other in ["character:1042", "character:1052"] {
-        let mut req = reaction_fixture(other, &[5_000_000]);
-        req.relative_duration_us = 6_000_000;
+        let mut req = reaction_fixture(other, &[7_000_000]);
+        req.relative_duration_us = 8_000_000;
         let report = run(&req);
         let buffs = crate::simulation::tests::support::final_buffs(&report);
         let windows: Vec<_> = buffs
@@ -128,8 +127,14 @@ fn street_boxer_team_stain_and_remora_refresh_living_off_field_wearers_only() {
 fn street_boxer_adds_the_frozen_powered_bonus_until_exact_expiry() {
     let mut req = reaction_fixture("character:1042", &[22_999_999, 23_000_000]);
     let report = run(&req);
-    assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("39/50"));
-    assert_eq!(report["hit_receipts"][1]["crit_rate"], json!("16/25"));
+    let hit_rates: Vec<_> = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .map(|hit| hit["crit_rate"].clone())
+        .collect();
+    assert_eq!(hit_rates, [json!("39/50"), json!("16/25")]);
     // A Nova pair is unrelated to Street Boxer, even with an equipped third actor.
     req.actors[0].character_id = "character:1004".into();
     let report = run(&req);
@@ -168,8 +173,14 @@ fn street_boxer_compiled_baseline_is_only_counted_once_during_the_window() {
         }
     }
     let report = run(&req);
-    assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("39/50"));
-    assert_eq!(report["hit_receipts"][1]["crit_rate"], json!("16/25"));
+    let hit_rates: Vec<_> = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .map(|hit| hit["crit_rate"].clone())
+        .collect();
+    assert_eq!(hit_rates, [json!("39/50"), json!("16/25")]);
 }
 
 #[test]
@@ -207,10 +218,6 @@ fn street_boxer_four_piece_adds_the_frozen_crit_ratio_to_every_packet() {
     for hit in report["hit_receipts"].as_array().unwrap() {
         assert_eq!(hit["crit_rate"], json!("16/25"));
     }
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::sets::street_boxer::HYPOTHESIS_ID.as_str()
-    ));
     let mut baseline = fixture();
     baseline.actors[0].set_id = None;
     baseline.actors[0].gear_procs.clear();

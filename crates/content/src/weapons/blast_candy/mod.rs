@@ -1,12 +1,9 @@
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use crate::simulation::{ExactFraction, GameEventPayload, GearProcConfig};
 use ntesim_core::buffs::dispatch::BuffRecipient;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsBlastCandyV1;
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.action_metadata.input_role
@@ -21,7 +18,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
         } = proc
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             let atk_percent = ExactFraction::from_ratio(*atk_bonus)?;
             let grant = crate::modifiers::BuffGrantBuilder::new(
                 ctx.actor_index,

@@ -259,9 +259,9 @@ fn nanally_fair_duel_two_second_guard_coalesces_overlapping_buds() {
     req.actions = vec![
         super::reactions::switch(0, 0),
         super::reactions::switch(1_500_000, 2),
-        super::reactions::switch(3_000_000, 0),
+        super::reactions::switch(3_200_000, 0),
         make_action(
-            6_600_000,
+            6_800_000,
             0,
             "GA_Nanally_Skill",
             "GE_Player_Nanally_Skill1_Damage",

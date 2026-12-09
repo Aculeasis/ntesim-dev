@@ -1,6 +1,5 @@
 pub(crate) mod projection;
 
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::characters::packet_semantics::SUMMON_DAMAGE_TAG;
 use crate::gear::validation::{ConfigContext, ProcValidation};
@@ -13,7 +12,6 @@ use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy
 use ntesim_core::execution::CausalPriority;
 
 pub(crate) const WEAPON_ID: &str = "weapon:fork_exe";
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsDottedHorizonV1;
 const BUFF_ID: &str = "dotted_horizon.ethereal_bond";
 const SUMMON_DAMAGE: &str = "dotted_horizon_summon_damage";
 const MAX_STACKS: u32 = 10;

@@ -127,12 +127,6 @@ pub(crate) enum ContentEvent {
         base_amounts: Vec<ExactFraction>,
         shield_duration_us: u64,
     },
-    AdlerBlessingShield {
-        granter_index: usize,
-        recipient_index: usize,
-        amount: ExactFraction,
-        duration_us: u64,
-    },
     AdlerSkillTick(crate::characters::adler::skill::SkillTick),
     AdlerSkillMarker(crate::characters::adler::skill::SkillMarker),
     ZankouVileAshApply(crate::characters::zankou::vile_ash::VileAshApplication),
@@ -295,9 +289,6 @@ pub(crate) enum ContentEvent {
         def_ignore: ExactFraction,
         a5_atk_add: Option<ExactFraction>,
         duration_us: u64,
-    },
-    IroiA2Assist {
-        actor_index: usize,
     },
     IroiA6ReviveGrant {
         actor_index: usize,

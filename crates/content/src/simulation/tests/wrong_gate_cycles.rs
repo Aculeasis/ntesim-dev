@@ -15,6 +15,7 @@ fn wrong_gate_five_refinements_use_real_iroi_heals_and_two_half_open_buff_window
         let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
             .unwrap()
             .request;
+        req.action_timing = GameActionTiming::Source;
         for actor in &mut req.actors {
             actor.static_stats.base_atk = 1000;
             actor.static_stats.atk = Ratio {

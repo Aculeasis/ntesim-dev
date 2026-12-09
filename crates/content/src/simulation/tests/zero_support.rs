@@ -105,9 +105,6 @@ fn zero_support_energy_uses_the_first_positive_recipient_and_owner_death_cancels
             actor_index: 1,
             delivered_damage: req.actors[1].initial_hp,
         });
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,

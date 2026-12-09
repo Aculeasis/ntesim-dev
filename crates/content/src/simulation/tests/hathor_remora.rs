@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 
 fn fixture(times: &[u64], element: &str) -> GameScenarioRequest {
@@ -54,19 +53,12 @@ fn hathor_b2_remora_boosts_allied_ordinary_crit_until_exact_twelve_second_expiry
             );
             assert_eq!(hit["non_crit_damage"], json!("1000/1"));
         }
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            "hathor.b2_remora_v1"
-        ));
     }
 }
 
 #[test]
 fn hathor_remora_fixed_critical_override_keeps_precedence() {
     let mut req = fixture(&[2_000_000], "COSMOS");
-    let model = crate::HypothesisId::DamageFixedCritRateAsProbabilityV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.action_metadata.get_mut(&1).unwrap().fixed_crit_rate =
         Some(crate::simulation::ResearchFixedCritRate::Probability {
             rate: Ratio {
@@ -92,9 +84,6 @@ fn hathor_remora_breakthrough_gate_and_captured_status_survive_source_defeat() {
         actor_index: 0,
         delivered_damage: req.actors[0].initial_hp,
     });
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let report = run(&req);
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
     assert_eq!(probe_hits(&report)[0]["crit_rate"], json!("3/5"));
@@ -205,9 +194,6 @@ fn hathor_remora_refresh_is_one_status_and_dead_source_cannot_enhance_a_new_gene
         actor_index: 0,
         delivered_damage: req.actors[0].initial_hp,
     });
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let report = run(&req);
     assert_eq!(
         report["execution_completed"], true,

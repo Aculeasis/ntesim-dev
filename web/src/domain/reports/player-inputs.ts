@@ -3,11 +3,7 @@ import type { ScenarioRequest } from '../contracts/scenario';
 import { expectedActionTime } from './validation-support';
 import { validateStaminaTransport } from './stamina';
 
-export function validatePlayerInputs(
-  request: ScenarioRequest,
-  report: ScenarioReport,
-  recordAssumptionIds: (ids: string[] | undefined, name: string) => ReadonlySet<string>,
-) {
+export function validatePlayerInputs(request: ScenarioRequest, report: ScenarioReport) {
   const receipts = report.player_input_receipts ?? [];
   if (!Array.isArray(receipts)) throw new Error('Invalid player input receipt ledger.');
   const indices = new Set<number>();
@@ -40,22 +36,6 @@ export function validatePlayerInputs(
       )
     )
       throw new Error('Invalid player input mode metadata.');
-    const assumptionIds = recordAssumptionIds(
-      receipt.execution_model_assumption_ids,
-      'player input execution assumptions',
-    );
-    if (
-      receipt.input === 'arc'
-        ? assumptionIds.size === 0
-        : !assumptionIds.has(
-            receipt.input === 'dash' && request.combat_stamina
-              ? 'combat.stamina_v1'
-              : 'inputs.special_dodge_timing_v1',
-          )
-    )
-      throw new Error('Player input timing has no hypothesis receipt.');
-    if (criticalSuccess !== assumptionIds.has('inputs.critical_dodge_assumed_success_v1'))
-      throw new Error('Critical Dodge success flag differs from its assumption receipt.');
   }
   if (
     report.execution_completed &&

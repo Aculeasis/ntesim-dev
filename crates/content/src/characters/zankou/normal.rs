@@ -59,7 +59,6 @@ pub(crate) fn held(
     Ok(Some(NormalActionOverride {
         packet: super::profile::hits(kind)[0].0,
         role: None,
-        model: super::forms::MODEL,
         timing: Some((
             super::profile::recovery(kind),
             super::profile::hits(kind)[0].1,
@@ -70,8 +69,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if let Some(kind) = super::secondary::kind(ctx)? {
         return super::secondary::cast(ctx, kind);
     }
-    ctx.record_hypothesis(super::forms::MODEL)?;
-    ctx.record_hypothesis(super::skill::CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.zankou_mut()?;
     let mut selected = kind(state, ctx.time_us);
     if ctx.request.hold_inputs.contains_key(&ctx.command_index) {

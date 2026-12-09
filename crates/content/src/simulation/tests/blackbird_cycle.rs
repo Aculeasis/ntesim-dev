@@ -3,7 +3,7 @@ use serde_json::json;
 
 fn chains(count: u64, targets: usize) -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
-    req.relative_duration_us = 20_000_000;
+    req.relative_duration_us = 60_000_000;
     req.actors[0].initial_cycle = 0;
     req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 1000;
@@ -17,7 +17,7 @@ fn chains(count: u64, targets: usize) -> GameScenarioRequest {
         .map(|index| {
             let mut action = action.clone();
             if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
-                *timestamp_us = index * 1000;
+                *timestamp_us = index * 1_950_000;
             }
             action
         })
@@ -108,19 +108,19 @@ fn blackbird_gained_cycle_spends_on_qualified_switch_and_keeps_fractional_carry(
     req.actors.push(ally);
     req.actions.extend([
         GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
+            timestamp_us: 40_000_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 14_000_000,
+            timestamp_us: 54_000_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
     ]);
     let mut action = req.actions[0].clone();
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
-        *timestamp_us = 14_000_000;
+        *timestamp_us = 54_000_000;
     }
     req.actions.push(action);
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -199,8 +199,8 @@ fn blackbird_cycle_skill_fill_preserves_previous_carry_across_two_real_cooldowns
     let normal = req.actions[0].clone();
     req.actions = vec![
         normal.clone(),
-        skill_at(normal.clone(), 1000),
-        skill_at(normal, 16_001_000),
+        skill_at(normal.clone(), 1_000_000),
+        skill_at(normal, 18_000_000),
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
@@ -229,45 +229,36 @@ fn blackbird_cycle_rejected_skill_does_not_refill_after_a_qualified_switch_spend
     req.actions = vec![
         skill.clone(),
         GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
+            timestamp_us: 2_000_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 2_000_000,
+            timestamp_us: 3_000_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
-        skill_at(skill, 3_000_000),
+        skill_at(skill, 4_000_000),
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], false);
     assert_eq!(report["rejected_action"]["command_index"], 3);
+    assert_eq!(report["rejected_action"]["reason"]["kind"], "cooldown");
+    req.actions.pop();
+    let prefix = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(prefix["execution_completed"], true);
     assert_eq!(
         report["final_actor_states"][0]["cycle"],
-        json!({
-            "initial":0,"current":0,"capacity":100,"granted":110,"spent":100,
-            "overflow":10,"carry":"2/5","conserved":true
-        })
+        prefix["final_actor_states"][0]["cycle"]
     );
+    assert_eq!(report["final_actor_states"][0]["cycle"]["spent"], 100);
 }
 
 #[test]
-fn blackbird_cycle_requires_the_shared_packet_model_in_strict_mode() {
+fn blackbird_cycle_is_independent_of_talent_representation() {
     let mut req = chains(1, 1);
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    for id in [
-        crate::HypothesisId::AbilityIndexPrimaryActionRoleV1,
-        crate::HypothesisId::BlackbirdNormalChainV1,
-        crate::HypothesisId::BlackbirdOrdinaryHitEnergyV1,
-    ] {
-        req.model_assumptions
-            .insert(id.into(), id.description().into());
-    }
-    let id = crate::HypothesisId::CombatPacketCycleAccrualV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -278,12 +269,11 @@ fn blackbird_cycle_requires_the_shared_packet_model_in_strict_mode() {
 }
 
 #[test]
-fn blackbird_cycle_binding_does_not_adopt_other_owners_or_unimplemented_form_rows() {
+fn blackbird_cycle_binding_rejects_other_owners() {
     let req = chains(1, 1);
     for packet in [
         "GE_Player_Cang_Melee1_Damage",
         "GE_Player_Mint_Skill1_Damage_New",
-        "GE_Player_BlackBird_Evolve_Skill_Damage",
     ] {
         assert!(
             crate::registry::packet_cycle_grant(&req, &req.actors[0], packet, None)

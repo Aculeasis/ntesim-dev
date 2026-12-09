@@ -4,7 +4,6 @@ use crate::simulation::{
     ExactFraction as F, GameActorConfig, GameScenarioRequest, state::ActorRuntime,
 };
 use ntesim_core::kernel::state::ExactPool;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorTapPowerV1;
 #[derive(Clone, Debug)]
 pub(crate) struct State {
     pub(crate) pool: ExactPool,
@@ -42,18 +41,12 @@ pub(super) enum Cause {
     FirstHeld,
     OwnKill { target: usize },
 }
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn initialize(
-    req: &GameScenarioRequest,
+    _req: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &mut ActorRuntime,
 ) -> Result<(), String> {
-    if accepted(req) {
+    {
         let pool = initial_pool(config.initial_resources.power)?;
         let state = actor.character.hathor_mut()?;
         state.express_delivery_power =
@@ -104,11 +97,6 @@ pub(super) fn grant(
         Cause::Tap => (2, "tap", None, None, "ActionAdmission"),
         Cause::OwnKill { target } => (1, "own_kill", None, Some(target), "ProcCallback"),
     };
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     let blocked = if ctx.state.actors[owner]
         .character
         .hathor_mut()?
@@ -201,9 +189,7 @@ pub(crate) fn on_target_defeated(
     owner: usize,
     target: usize,
 ) -> Result<(), String> {
-    if !accepted(ctx.request)
-        || ctx.request.actors[owner].character_id != "character:1025"
-        || ctx.state.actors[owner].hp == 0
+    if ctx.request.actors[owner].character_id != "character:1025" || ctx.state.actors[owner].hp == 0
     {
         return Ok(());
     }

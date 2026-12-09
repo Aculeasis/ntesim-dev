@@ -56,7 +56,7 @@ pub(crate) fn recovery(
     actor: &ActorRuntime,
     input: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
+) -> Option<u64> {
     let crate::characters::RuntimeState::Hathor(s) = &actor.character else {
         return None;
     };
@@ -64,17 +64,14 @@ pub(crate) fn recovery(
         && req.uses_source_timing()
         && let Some(gate) = normal_gate(s, now)
     {
-        return Some((gate, MODEL));
-    }
-    if !super::super::secondary::accepted(req) {
-        return None;
+        return Some(gate);
     }
     if let Some(gate) = super::super::cyclone::recovery(actor, input, now) {
         return Some(gate);
     }
     let c = s.clock.as_ref()?;
     let Some(a) = c.active.as_ref() else {
-        return (input == "jump").then_some((now, super::super::secondary::MODEL));
+        return (input == "jump").then_some(now);
     };
     if let Some(landing) = a.landing {
         if input != "switch_actor" {
@@ -91,7 +88,7 @@ pub(crate) fn recovery(
         } else {
             now
         };
-        return Some((switch, super::super::branch::MODEL));
+        return Some(switch);
     }
     let progress = match input {
         "jump" => a.jump,
@@ -115,10 +112,7 @@ pub(crate) fn recovery(
         "dash" | "GA_Hathor_Melee" | "GA_Hathor_UltraSkill" => a.recovery,
         _ => return None,
     };
-    c.lag
-        .resolve_real_deadline(a.owner, a.start, progress)
-        .ok()
-        .map(|deadline| (deadline, super::super::secondary::MODEL))
+    c.lag.resolve_real_deadline(a.owner, a.start, progress).ok()
 }
 pub(crate) fn dodging(actor: &ActorRuntime, now: u64) -> bool {
     matches!(&actor.character,crate::characters::RuntimeState::Hathor(s)
@@ -131,9 +125,6 @@ pub(crate) fn committed(
     command: usize,
     input: crate::simulation::PlayerInput,
 ) -> Result<(), String> {
-    if !super::super::secondary::accepted(ctx.request) {
-        return Ok(());
-    }
     let now = ctx.state.current_time_us;
     ctx.state.buffs.remove_owned_buff(
         super::super::cyclone::DEF,

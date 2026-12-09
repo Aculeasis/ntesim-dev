@@ -16,13 +16,6 @@ pub(crate) mod skill;
 mod source;
 mod values;
 
-pub(crate) fn financial_source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [market::MODEL, finance::MODEL, pressed::MODEL, clock::MODEL]
-        .into_iter()
-        .map(|id| (id.into(), id.description().into()))
-        .collect()
-}
-
 pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
     if ability == "GA_Chiichan073_UltraSkill" {
         Some(parameters::PARAMETERS.market_duration_us)

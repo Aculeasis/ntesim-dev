@@ -68,28 +68,14 @@ pub fn defense_factor(
     Ok(base / denom)
 }
 
-pub fn resistance_factor(
-    resistance: f64,
-    model: NegativeResistanceModel,
-) -> Result<f64, CombatError> {
+pub fn resistance_factor(resistance: f64) -> Result<f64, CombatError> {
     if !resistance.is_finite() {
         return Err(CombatError::NonFiniteParameter("resistance".into()));
     }
     if resistance >= 0.0 {
         Ok((1.0 - resistance).max(0.0))
     } else {
-        match model {
-            NegativeResistanceModel::StandardRational => {
-                let denom = 1.0 - resistance;
-                if denom <= 0.0 {
-                    return Err(CombatError::NonFiniteParameter(
-                        "resistance denominator <= 0".into(),
-                    ));
-                }
-                Ok(1.0 - resistance / denom)
-            }
-            NegativeResistanceModel::LinearScaled => Ok(1.0 - resistance / 1.10),
-        }
+        Ok(1.0 - resistance / (1.0 - resistance))
     }
 }
 

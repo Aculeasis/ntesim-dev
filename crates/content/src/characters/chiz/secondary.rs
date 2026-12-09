@@ -7,7 +7,6 @@ use crate::simulation::{
     ExactFraction, GameScenarioRequest, PlayerInput,
     state::{ActorRuntime, GameSimulatorState},
 };
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizSecondaryActionsV1;
 pub(crate) const PLUNGE: &str = "GE_Player_Chiichan073_AirAttack1_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Chiichan073_PerfectEvadeAttack1_Damage";
 const RIPOSTE2: &str = "GE_Player_Chiichan073_PerfectEvadeAttack2_Damage";
@@ -18,21 +17,9 @@ const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: QTE,
     hit_delay_us: 800_160,
     recovery_us: 1_736_720,
-    dispatch_model: MODEL,
-    packet_model: Some(MODEL),
     extra_damage_effects: &[],
 };
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(request) && !super::cancel::accepted(request) {
-        return Err("Chiz secondary actions require action_cancels_v1".into());
-    }
     for (index, command) in request.actions.iter().enumerate() {
         if let crate::simulation::GameActionCommand::InvokeAbility {
             actor_index,
@@ -40,7 +27,6 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
             ..
         } = command
             && request.actors[*actor_index].character_id == "character:1073"
-            && accepted(request)
         {
             if matches!(damage_effect_id.as_str(), RIPOSTE | RIPOSTE2 | QTE) {
                 return Err("Chiz secondary rows require canonical next-Normal or qualified switch authorization".into());
@@ -53,12 +39,9 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request)
-        || ctx.metadata.action.ability_id != MELEE
-        || ctx.metadata.packet.damage_effect_id != PLUNGE
-    {
+    if ctx.metadata.action.ability_id != MELEE || ctx.metadata.packet.damage_effect_id != PLUNGE {
         return Err(
-            "Chiz plunge requires secondary_actions_v1 and its native Normal-family row".into(),
+            "Chiz plunge requires its native Normal-family action and landing packet".into(),
         );
     }
     ctx.timestamp_us
@@ -72,33 +55,31 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
         .then_some(NormalActionOverride {
             packet: RIPOSTE,
             role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model: MODEL,
             timing: Some((1_026_147, 150_950)),
         })
 }
 pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.record_hypothesis(MODEL)?;
     ctx.actor.character.chiz_mut()?.riposte_ready = true;
     Ok(())
 }
 pub(crate) fn validate_input(
     request: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if input != PlayerInput::Dash || !accepted(request) {
-        return Ok(None);
+) -> Result<bool, String> {
+    if input != PlayerInput::Dash {
+        return Ok(false);
     }
     if request.combat_stamina.is_none() {
         return Err("Chiz paid Dodge requires explicit combat stamina".into());
     }
-    Ok(Some(MODEL))
+    Ok(true)
 }
 pub(crate) fn on_input(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut ActorRuntime,
     _input: PlayerInput,
 ) -> Result<(), String> {
-    if accepted(request) {
+    {
         super::clock::inherit_pressed(actor, actor.last_action_start_us)?;
         actor.character.chiz_mut()?.riposte_ready = false;
         actor.character.chiz_mut()?.normal_stage = 0;
@@ -112,9 +93,6 @@ pub(crate) fn committed(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
     let now = ctx.state.current_time_us;
     super::clock::stop(&mut ctx.state.actors[owner], ctx.queue, now)?;
     if input == PlayerInput::Dash {
@@ -132,21 +110,18 @@ pub(crate) fn committed(
     Ok(())
 }
 pub(crate) fn select(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     state: &GameSimulatorState,
     new: usize,
     qualified_support: bool,
 ) -> Result<Option<&'static SupportEntry>, String> {
-    if !accepted(request)
-        || state.actors[new].locked_until_us > state.current_time_us
-        || !qualified_support
-    {
+    if state.actors[new].locked_until_us > state.current_time_us || !qualified_support {
         return Ok(None);
     }
     Ok(Some(&ENTRY))
 }
 pub(crate) fn prepare(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if accepted(ctx.request) {
+    {
         super::clock::inherit_pressed(ctx.actor, ctx.time_us)?;
         if ctx.ability_id != MELEE {
             ctx.actor.character.chiz_mut()?.riposte_ready = false;
@@ -155,9 +130,6 @@ pub(crate) fn prepare(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
-    if !accepted(ctx.request) {
-        return Ok(false);
-    }
     let effect = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str())
@@ -189,7 +161,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         }
         _ => return Ok(false),
     };
-    ctx.record_hypothesis(MODEL)?;
     super::clock::inherit_pressed(ctx.actor, ctx.time_us)?;
     if kind == Kind::Plunge {
         let height = ctx.request.plunge_inputs[&ctx.command_index].height_bonus;
@@ -221,7 +192,6 @@ pub(crate) fn energy(
     (ability == ENTRY.ability_id && packet == QTE).then_some(
         crate::runtime_api::DirectPacketEnergyPolicy {
             trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            hypothesis_id: MODEL,
             event_kind: "chiz_support_energy",
         },
     )

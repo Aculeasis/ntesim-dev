@@ -12,7 +12,6 @@ use ntesim_core::buffs::dispatch::{
 };
 use std::collections::BTreeMap;
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::BlackbirdPrimaryFormV1;
 const FORM_US: u64 = 21_500_000;
 const BUFF_MARKER_US: u64 = 3_166_927;
 const DEF_BUFF: &str = "blackbird.form_def";
@@ -22,28 +21,10 @@ pub(crate) struct Form {
     field_started_us: Option<u64>,
 }
 
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn active(actor: &ActorRuntime) -> bool {
     matches!(&actor.character,crate::characters::RuntimeState::Blackbird(state) if state.form.is_some())
 }
 pub(crate) fn validate_inputs(request: &GameScenarioRequest) -> Result<(), String> {
-    if !accepted(request) {
-        return Ok(());
-    }
-    if !super::clock::accepted(request)
-        || !super::malice::accepted(request)
-        || !super::bird::accepted(request)
-        || !super::secondary::accepted(request)
-        || !super::support::accepted(request)
-    {
-        return Err("Blackbird primary form requires ordinary clock, Malice, bird, secondary and Support models".into());
-    }
     for action in &request.actions {
         if let crate::simulation::GameActionCommand::InvokeAbility {
             actor_index,
@@ -108,10 +89,9 @@ fn deadline(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.ability_id != "GA_BlackBird_UltraSkill" || !accepted(ctx.request) {
+    if ctx.ability_id != "GA_BlackBird_UltraSkill" {
         return Ok(());
     }
-    ctx.record_hypothesis(MODEL)?;
     let generation = {
         let state = ctx.actor.character.blackbird_mut()?;
         state.form_generation = state

@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 
 #[derive(Clone, Debug, Default)]
@@ -10,153 +9,6 @@ pub(crate) struct State {
     pub(crate) entry_normal_pending: bool,
     pub(crate) a1_guard_until_us: Option<u64>,
     pub(crate) clock: Option<Box<super::clock::Clock>>,
-}
-
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::MintNormalChainV1;
-
-pub(crate) const PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::MintSkillBurstPacketsV1;
-
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::MintAoeAllInRangeDummyV1;
-
-pub(crate) const PASSIVE2_HYPOTHESIS_ID: HypothesisId = HypothesisId::MintPassive2EntryDefV1;
-
-/// Selected `mint.source_schedule_v2` offsets: Skill hit 1 lands at
-/// .20017847s and connected hit 2 at .5654236s from the section input. Hit 1's
-/// .05s stop at rate .01 supplies the .36524613s gap; a miss leaves the
-/// nominal .5159236s coordinate but delivers no damage.
-const SKILL_SECOND_HIT_DELAY_US: u64 = 365_246;
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.config.character_id != "character:1019" {
-        return Ok(());
-    }
-    if ctx.ability_id == "GA_Mint019_Melee" {
-        let packet_id = ctx
-            .packet_metadata
-            .map(|packet| packet.damage_effect_id.as_str());
-        if packet_id.is_some_and(super::plunge::is_plunge_packet) {
-            super::plunge::on_cast(ctx)?;
-            return Ok(());
-        }
-        if packet_id.is_some_and(super::hold::is_hold_packet) {
-            super::hold::on_cast(ctx)?;
-            return Ok(());
-        }
-        if packet_id != super::primary_packet(ctx.ability_id) {
-            return Err(
-                "Mint normal chain requires the modeled first packet as its admitted input".into(),
-            );
-        }
-        ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
-        let state = ctx.actor.character.mint_mut()?;
-        state.normal_stage = crate::characters::normal::after_gap(
-            state.normal_stage,
-            state.normal_started_us,
-            ctx.time_us,
-        );
-        let stage = state.normal_stage;
-        state.normal_stage = (stage + 1) % 5;
-        state.normal_started_us = Some(ctx.time_us);
-        let packets: &[&str] = match stage {
-            0 => &[
-                "GE_Player_Mint_Melee1_Damage_New",
-                "GE_Player_Mint_Melee2_Damage_New",
-            ],
-            1 => &["GE_Player_Mint_Melee3_Damage_New"],
-            2 => &[
-                "GE_Player_Mint_Melee4_Damage_New",
-                "GE_Player_Mint_Melee5_Damage_New",
-            ],
-            3 => &["GE_Player_Mint_Melee6_Damage_New"],
-            _ => &[
-                "GE_Player_Mint_Melee7_Damage_New",
-                "GE_Player_Mint_Melee8_Damage_New",
-            ],
-        };
-        if stage != 0 {
-            ctx.replace_native_primary_packet(packets[0])?;
-        }
-        for child in &packets[1..] {
-            ctx.schedule_native_child_packet(child, ctx.target_index, ctx.hit_time_us)?;
-        }
-    } else {
-        let state = ctx.actor.character.mint_mut()?;
-        state.normal_stage = 0;
-        state.normal_started_us = None;
-    }
-    let children: &[&str] = match ctx.ability_id {
-        "GA_Mint019_Skill" => &["GE_Player_Mint_Skill1_Damage_New"],
-        "GA_Mint019_UltraSkill" => &[
-            "GE_Player_Mint_UtraSkill2_Damage_New",
-            "GE_Player_Mint_UtraSkill3_Damage_New",
-            "GE_Player_Mint_UtraSkill4_Damage_New",
-            "GE_Player_Mint_UtraSkill5_Damage_New",
-            "GE_Player_Mint_UtraSkill6_Damage_New",
-            "GE_Player_Mint_UtraSkill7_Damage_New",
-        ],
-        _ => &[],
-    };
-    if !children.is_empty() {
-        if ctx
-            .packet_metadata
-            .map(|packet| packet.damage_effect_id.as_str())
-            != super::primary_packet(ctx.ability_id)
-        {
-            return Err(
-                "Mint packet train requires the modeled first packet as its admitted primary"
-                    .into(),
-            );
-        }
-        ctx.record_hypothesis(PACKETS_HYPOTHESIS_ID)?;
-        if ctx.request.targets.len() > 1 {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
-        let first_hit_us = ctx.hit_time_us;
-        let second_hit_us = (ctx.ability_id == "GA_Mint019_Skill")
-            .then(|| {
-                first_hit_us
-                    .checked_add(SKILL_SECOND_HIT_DELAY_US)
-                    .ok_or_else(|| "Mint second-hit delivery deadline overflow".to_string())
-            })
-            .transpose()?
-            .unwrap_or(first_hit_us);
-        for child in children {
-            ctx.schedule_native_child_packet(child, ctx.target_index, second_hit_us)?;
-        }
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
-            let all_packets: &[&str] = match ctx.ability_id {
-                "GA_Mint019_Skill" => &[
-                    "GE_Player_Mint_Skill1_Damage_New",
-                    "GE_Player_Mint_Skill1_Damage_New",
-                ],
-                "GA_Mint019_UltraSkill" => &[
-                    "GE_Player_Mint_UtraSkill1_Damage_New",
-                    "GE_Player_Mint_UtraSkill2_Damage_New",
-                    "GE_Player_Mint_UtraSkill3_Damage_New",
-                    "GE_Player_Mint_UtraSkill4_Damage_New",
-                    "GE_Player_Mint_UtraSkill5_Damage_New",
-                    "GE_Player_Mint_UtraSkill6_Damage_New",
-                    "GE_Player_Mint_UtraSkill7_Damage_New",
-                ],
-                _ => &[],
-            };
-            for (index, packet) in all_packets.iter().enumerate() {
-                let hit_us = if index == 1 {
-                    second_hit_us
-                } else {
-                    first_hit_us
-                };
-                ctx.schedule_native_child_packet(packet, target_index, hit_us)?;
-            }
-        }
-    }
-    if ctx.ability_id == "GA_Mint019_Skill" {
-        skill_display(ctx)?;
-    }
-    Ok(())
 }
 
 pub(super) fn skill_display(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -222,20 +74,12 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
     Ok(())
 }
 
-pub(crate) fn passive2_accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(PASSIVE2_HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(PASSIVE2_HYPOTHESIS_ID.description())
-}
-
 pub(crate) fn on_field_entry(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor_index: usize,
 ) -> Result<(), String> {
     let actor_config = &ctx.request.actors[actor_index];
-    if actor_config.character_id != "character:1019" || !passive2_accepted(ctx.request) {
+    if actor_config.character_id != "character:1019" {
         return Ok(());
     }
     let breakthrough = ntesim_data::skill_levels::breakthrough(
@@ -246,11 +90,6 @@ pub(crate) fn on_field_entry(
     .unwrap_or(0);
 
     if breakthrough >= 4 {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            PASSIVE2_HYPOTHESIS_ID,
-        )?;
         let ratio = ntesim_core::formula::Ratio {
             numerator: u64::try_from(super::parameters::PARAMETERS.entry_def_bonus.numerator)
                 .map_err(|_| "overflow")?,

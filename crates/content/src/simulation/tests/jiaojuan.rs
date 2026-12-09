@@ -1,7 +1,7 @@
 use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
-use ntesim_core::combat::{BreakDamageRequest, NegativeResistanceModel, break_damage};
+use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -268,7 +268,6 @@ fn jiaojuan_break_intensity_joins_break_damage_zone_additively() {
         shred: 0.0,
         ignore: 0.0,
         special: 1.0,
-        negative_res_model: NegativeResistanceModel::StandardRational,
     };
     let plain = break_damage(&base).unwrap();
     let staged = break_damage(&BreakDamageRequest {
@@ -279,35 +278,6 @@ fn jiaojuan_break_intensity_joins_break_damage_zone_additively() {
     let expected_zone_ratio = (1.0 + 348.0 / 300.0) / (1.0 + 300.0 / 300.0);
     assert!((staged / plain - expected_zone_ratio).abs() < 1e-12);
     assert!((expected_zone_ratio - 1.08).abs() < 1e-12);
-}
-
-#[test]
-fn runtime_recorder_records_and_validates_the_jiaojuan_hypothesis() {
-    let mut req = damage_request();
-    let mut reached = BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::jiaojuan::HYPOTHESIS_ID,
-        crate::weapons::jiaojuan::HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        reached[crate::weapons::jiaojuan::HYPOTHESIS_ID.as_str()],
-        crate::weapons::jiaojuan::HYPOTHESIS_ID.description()
-    );
-    req.model_assumptions.insert(
-        crate::weapons::jiaojuan::HYPOTHESIS_ID.into(),
-        "conflicting description".into(),
-    );
-    let rejected = crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::jiaojuan::HYPOTHESIS_ID,
-        crate::weapons::jiaojuan::HYPOTHESIS_ID.description(),
-    )
-    .unwrap_err();
-    assert!(rejected.contains("conflicting reached model hypothesis"));
 }
 
 #[test]
@@ -355,7 +325,7 @@ fn jiaojuan_broken_bonus_joins_additive_zone() {
 #[test]
 fn jiaojuan_broken_scenario_end_to_end() {
     let mut req = super::edgar_actions::request();
-    req.relative_duration_us = 2_500_100;
+    req.relative_duration_us = 7_000_000;
     req.actors[0].weapon_id = "weapon:fork_jiaojuan".into();
     req.actors[0].weapon_tier = 1;
     req.actors[0].gear_procs = vec![t1_proc()];
@@ -365,15 +335,18 @@ fn jiaojuan_broken_scenario_end_to_end() {
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
-        capacity: Ratio::one(),
+        capacity: Ratio {
+            numerator: 5,
+            denominator: 1,
+        },
         current_gauge: Ratio {
             numerator: 1,
             denominator: 2,
         },
-        broken_duration_us: 2_000_000,
+        broken_duration_us: 3_000_000,
         discord_fraction: None,
     });
-    req.actions = [0, 300_000, 600_000, 900_000, 2_400_000]
+    req.actions = [0, 1_125_906, 2_105_958, 3_392_882, 4_699_077]
         .into_iter()
         .map(|time| {
             super::edgar_actions::make_action(
@@ -396,7 +369,7 @@ fn jiaojuan_broken_scenario_end_to_end() {
         .filter(|event| event["event_kind"] == "target_broken")
         .collect::<Vec<_>>();
     assert_eq!(broken_events.len(), 1, "{report}");
-    assert_eq!(broken_events[0]["time_us"], 300_100);
+    assert_eq!(broken_events[0]["time_us"], 1_409_239);
     let recoveries = report["trace"]
         .as_array()
         .unwrap()
@@ -404,7 +377,7 @@ fn jiaojuan_broken_scenario_end_to_end() {
         .filter(|event| event["event_kind"] == "target_break_recovered")
         .collect::<Vec<_>>();
     assert_eq!(recoveries.len(), 1, "{report}");
-    assert_eq!(recoveries[0]["time_us"], 2_300_100);
+    assert_eq!(recoveries[0]["time_us"], 4_409_239);
 
     let break_hits = report["hit_receipts"]
         .as_array()
@@ -417,7 +390,7 @@ fn jiaojuan_broken_scenario_end_to_end() {
         break_hits[0]["break_contribution"]["intensity"],
         json!("48/1")
     );
-    assert_eq!(break_hits[0]["damage"], json!("34829/25"));
+    assert_eq!(break_hits[0]["damage"], json!("34829/5"));
     let hit_receipts = report["hit_receipts"]
         .as_array()
         .unwrap()

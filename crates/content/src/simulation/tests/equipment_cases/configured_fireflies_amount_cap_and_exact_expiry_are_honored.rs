@@ -99,10 +99,7 @@ fn team_hit_fixture() -> (
         semantic_tags: BTreeSet::new(),
         semantic_provenance: None,
         source_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.synthetic_packet".into(),
-            description: "Test-only synthetic Anima packet.".into(),
-        },
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
         packet_kind: Default::default(),
     };
     (req, packet)
@@ -117,7 +114,6 @@ fn drive_team_hit(
 ) -> (
     crate::simulation::state::GameSimulatorState,
     Vec<crate::simulation::GameEventReceipt>,
-    BTreeMap<String, String>,
 ) {
     let mut state = crate::simulation::state::GameSimulatorState::new(req);
     prepare(&mut state);
@@ -125,7 +121,6 @@ fn drive_team_hit(
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0u64;
     let mut trace = Vec::new();
-    let mut execution_assumptions = BTreeMap::new();
     // The runner only reaches on_team_hit for connected (nonzero-damage) hits;
     // see hit/effects.rs. The synthetic packet stands in for such a hit here.
     crate::sets::fireflies::hit::on_team_hit(
@@ -139,7 +134,6 @@ fn drive_team_hit(
         source_actor_index,
         packet,
         time_us,
-        &mut execution_assumptions,
     )
     .unwrap();
     while let Some(scheduled) = queue.pop() {
@@ -158,14 +152,14 @@ fn drive_team_hit(
         )
         .unwrap();
     }
-    (state, trace, execution_assumptions)
+    (state, trace)
 }
 
 #[test]
 pub(crate) fn team_anima_hit_grants_one_stack_to_each_living_wearer_including_off_field() {
     let (req, packet) = team_hit_fixture();
     // source is the teammate (actor 1), not the wearer
-    let (state, trace, execution_assumptions) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
+    let (state, trace) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
     // the off-field wearer admits exactly one stack; the teammate admits none
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 0), 1);
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 1), 0);
@@ -198,24 +192,16 @@ pub(crate) fn team_anima_hit_grants_one_stack_to_each_living_wearer_including_of
                 .as_ref()
                 .is_some_and(|d| d.admitted == Some(true))
     }));
-    assert_eq!(
-        execution_assumptions[crate::sets::fireflies::hit::TEAM_HIT_HYPOTHESIS_ID.as_str()],
-        crate::sets::fireflies::hit::TEAM_HIT_HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        execution_assumptions[crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.description()
-    );
 }
 
 #[test]
 pub(crate) fn team_trigger_filters_off_element_dead_source_and_never_double_grants() {
     let (req, packet) = team_hit_fixture();
     // the wearer dealing the hit grants itself exactly one stack, not two
-    let (state, _, _) = drive_team_hit(&req, &packet, 0, 5_000_000, |_| {});
+    let (state, _) = drive_team_hit(&req, &packet, 0, 5_000_000, |_| {});
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 0), 1);
     // a defeated source grants nothing
-    let (state, trace, _) = drive_team_hit(&req, &packet, 1, 5_000_000, |state| {
+    let (state, trace) = drive_team_hit(&req, &packet, 1, 5_000_000, |state| {
         state.actors[1].hp = 0;
     });
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 0), 0);
@@ -227,7 +213,7 @@ pub(crate) fn team_trigger_filters_off_element_dead_source_and_never_double_gran
     // an off-element packet grants nothing
     let mut chaos_packet = packet;
     chaos_packet.element = Some(crate::simulation::metadata::DamageElement::Chaos);
-    let (state, trace, _) = drive_team_hit(&req, &chaos_packet, 1, 5_000_000, |_| {});
+    let (state, trace) = drive_team_hit(&req, &chaos_packet, 1, 5_000_000, |_| {});
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 0), 0);
     assert!(
         !trace
@@ -255,7 +241,7 @@ fn multi_dummy_fixture(
 #[test]
 pub(crate) fn team_anima_hit_admits_connected_hits_on_each_dummy() {
     let (req, packet) = multi_dummy_fixture(3);
-    let (state, _, execution_assumptions) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
+    let (state, _) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
     // the off-field wearer admits exactly one stack; the teammate admits none
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 0), 1);
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 1), 0);
@@ -265,13 +251,5 @@ pub(crate) fn team_anima_hit_admits_connected_hits_on_each_dummy() {
     assert_eq!(
         stacks[0].crit_damage_bonus,
         crate::simulation::ExactFraction::new(2, 25).unwrap()
-    );
-    assert_eq!(
-        execution_assumptions[crate::sets::fireflies::hit::TEAM_HIT_HYPOTHESIS_ID.as_str()],
-        crate::sets::fireflies::hit::TEAM_HIT_HYPOTHESIS_ID.description()
-    );
-    assert_eq!(
-        execution_assumptions[crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.as_str()],
-        crate::sets::fireflies::hit::ALL_IN_RANGE_HYPOTHESIS_ID.description()
     );
 }

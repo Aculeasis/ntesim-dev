@@ -3,9 +3,6 @@ use serde_json::{Value, json};
 
 fn request(count: u64, targets: usize) -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
-    let model = crate::HypothesisId::BlackbirdOrdinaryMaliceV1;
-    req.model_assumptions
-        .insert(model.as_str().into(), model.description().into());
     req.relative_duration_us = 30_000_000;
     req.actors[0].initial_energy = 0;
     for index in 1..targets {
@@ -13,14 +10,9 @@ fn request(count: u64, targets: usize) -> GameScenarioRequest {
         target.target_index = index;
         req.targets.push(target);
     }
-    let action = req.actions[0].clone();
-    req.actions = (0..count * 5)
-        .map(|index| {
-            let mut action = action.clone();
-            if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
-                *timestamp_us = index * 1000;
-            }
-            action
+    req.actions = (0..count)
+        .flat_map(|cycle| {
+            super::blackbird_actions::chain(cycle * super::blackbird_actions::CHAIN_STARTS[5])
         })
         .collect();
     req
@@ -99,15 +91,12 @@ fn blackbird_skill_malice_activation_survives_miss_without_periodic_combat_refil
 }
 
 #[test]
-fn blackbird_legacy_packet_boundary_omits_unselected_fractional_pool() {
+fn blackbird_ordinary_normal_reports_the_malice_pool_without_extra_configuration() {
     let report = run_game_scenario(
         &super::blackbird_actions::request(),
         &ExecutionLimits::default(),
     )
     .unwrap();
-    assert!(
-        report["final_actor_states"][0]
-            .get("fractional_resources")
-            .is_none()
-    );
+    assert_eq!(pool(&report)["current"], json!("20857919/1000000"));
+    assert_eq!(pool(&report)["conserved"], true);
 }

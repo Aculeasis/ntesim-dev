@@ -68,7 +68,6 @@ pub struct DirectDamageEvaluationRequest<'a> {
     pub hit: &'a DirectHitSpec,
     pub crit_mode: EvaluationCritMode,
     pub rounding: Rounding,
-    pub negative_res_model: NegativeResistanceModel,
 }
 
 pub fn evaluate_direct_damage(
@@ -187,7 +186,7 @@ pub fn evaluate_direct_damage(
         * (1.0 - attacker_stats.defense_shred)
         * (1.0 - attacker_stats.defense_ignore);
 
-    let res_fac = resistance_factor(req.target_resistance, req.negative_res_model)?;
+    let res_fac = resistance_factor(req.target_resistance)?;
 
     let vuln_mult = 1.0 + attacker_stats.vulnerability + req.target_vulnerability;
     if !vuln_mult.is_finite() || vuln_mult < 0.0 {

@@ -11,11 +11,6 @@ fn ally(req: &mut GameScenarioRequest) {
     actor.static_stats.hp = 1000;
     req.actors.push(actor);
 }
-fn incoming(req: &mut GameScenarioRequest) {
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-}
 #[test]
 fn edgar_channel_interrupt_settles_only_live_elapsed_and_a2_caps_only_extra_cd() {
     for (at, hits, ready) in [
@@ -110,7 +105,6 @@ fn edgar_field_follows_active_recipient_and_source_death_cancels_remaining_ticks
 
     req.interrupt_events.clear();
     req.actions[1].set_timestamp_us(3_402_224);
-    incoming(&mut req);
     req.incoming_damage_events = vec![GameActorDamageEvent {
         timestamp_us: 4000000,
         actor_index: 0,
@@ -133,7 +127,6 @@ fn edgar_r6_combines_fractional_team_hp_loss_then_pays_before_ce_refund() {
             denominator: 2,
         },
     }];
-    incoming(&mut req);
     req.incoming_damage_events = vec![
         GameActorDamageEvent {
             timestamp_us: 0,
@@ -176,7 +169,6 @@ fn edgar_paid_critical_dodge_grants_one_riposte_and_can_queue_normal_five() {
         normal(33_000),
         normal(1_231_881),
     ];
-    incoming(&mut req);
     req.incoming_damage_events = vec![
         GameActorDamageEvent {
             timestamp_us: 799_999,
@@ -222,7 +214,6 @@ fn edgar_ordinary_dodge_uses_directional_windows_and_common_damage_immunity() {
         if back {
             req.dash_directions.insert(0, GameDashDirection::Back);
         }
-        incoming(&mut req);
         req.incoming_damage_events = vec![
             GameActorDamageEvent {
                 timestamp_us: 349_999,
@@ -336,9 +327,6 @@ fn edgar_charge_replaces_chiz_fourteen_then_suppresses_the_guarded_recipient() {
         },
     ];
     req.actors[1].character_id = "character:1021".into();
-    let model = crate::characters::edgar::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     let mut chiz = req.actors[0].clone();
     chiz.slot = 3;
     chiz.character_id = "character:1073".into();
@@ -363,10 +351,9 @@ fn edgar_charge_replaces_chiz_fourteen_then_suppresses_the_guarded_recipient() {
     assert_eq!(grants[1]["energy_change"]["gross"], 0);
     // The guard is recipient-owned; another living recipient may receive120.
     let mut state = super::super::state::GameSimulatorState::new(&req);
-    let mut assumptions = Default::default();
     state.active_actor_index = 2;
     assert_eq!(
-        crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),
+        crate::registry::charge_reaction_override(&req, &mut state).unwrap(),
         Some(120)
     );
     use ntesim_core::kernel::timing::{ModePauseKind, PauseOwner};
@@ -382,19 +369,19 @@ fn edgar_charge_replaces_chiz_fourteen_then_suppresses_the_guarded_recipient() {
     state.mode_clock.advance_to(31_999_999).unwrap();
     state.current_time_us = 31_999_999;
     assert_eq!(
-        crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),
+        crate::registry::charge_reaction_override(&req, &mut state).unwrap(),
         Some(0)
     );
     state.active_actor_index = 0;
     assert_eq!(
-        crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),
+        crate::registry::charge_reaction_override(&req, &mut state).unwrap(),
         Some(120)
     );
     state.mode_clock.advance_to(32_000_000).unwrap();
     state.current_time_us = 32_000_000;
     state.active_actor_index = 2;
     assert_eq!(
-        crate::registry::charge_reaction_override(&req, &mut state, &mut assumptions).unwrap(),
+        crate::registry::charge_reaction_override(&req, &mut state).unwrap(),
         Some(120)
     );
 }
@@ -413,9 +400,6 @@ fn edgar_a1_observes_one_real_teammate_support_while_off_field() {
         bird.initial_cycle = 100;
         req.actors.push(bird);
         req.active_actor_index = 2;
-        let model = crate::characters::edgar::clock::MODEL;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.actions = vec![GameActionCommand::SwitchActor {
             timestamp_us: 0,
             target_actor_index: 0,

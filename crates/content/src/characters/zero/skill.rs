@@ -1,21 +1,9 @@
 //! Armed action packets and awakening triggers.
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
-
-pub(crate) const A1_HYPOTHESIS_ID: HypothesisId = HypothesisId::ZeroA1FirstHitV1;
-pub(crate) const CHAIN_HYPOTHESIS_ID: HypothesisId = HypothesisId::ZeroNormalChainV1;
-pub(crate) const SKILL_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::ZeroSkillPacketsV1;
-pub(crate) const BURST_PACKETS_HYPOTHESIS_ID: HypothesisId = HypothesisId::ZeroBurstPacketsV1;
-pub(crate) const BURST_ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ZeroBurstAllInRangeV1;
-pub(crate) const ALL_IN_RANGE_HYPOTHESIS_ID: HypothesisId = HypothesisId::ZeroAoeAllInRangeDummyV1;
-pub(crate) const BURST_A3_CRIT_HYPOTHESIS_ID: HypothesisId = HypothesisId::ZeroBurstA3CritRateV1;
-pub(crate) const BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::ZeroBurstA4DamageBonusV1;
 
 pub(crate) fn cancel_after_defeat(effect_id: &str) -> bool {
     effect_id.starts_with("GE_Player_Female046_")
@@ -42,7 +30,6 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Err("Zero Normal chain requires Melee1 as its admitted primary packet".into());
     }
-    ctx.record_hypothesis(CHAIN_HYPOTHESIS_ID)?;
     let state = ctx.actor.character.zero_mut()?;
     let stage = super::timing::normal_stage(state, ctx.time_us);
     state.normal_stage = (stage + 1) % 5;
@@ -115,7 +102,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     if *target_actor_index == actor_idx
             )
         {
-            ctx.record_hypothesis(HypothesisId::ZeroCosmosCycleAtkV1)?;
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us: ctx.time_us,
@@ -151,7 +137,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 "Zero ordinary Skill train requires Skill1 as its admitted primary packet".into(),
             );
         }
-        ctx.record_hypothesis(SKILL_PACKETS_HYPOTHESIS_ID)?;
         if actor_config.awakening.has_effect(1)
             || ctx
                 .request
@@ -162,7 +147,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     runtime.hp_current > 0 && extra_hit_eligible(actor_config, config.level)
                 })
         {
-            ctx.record_hypothesis(A1_HYPOTHESIS_ID)?;
             ctx.child_packet_metadata(extra_effect(&actor_config.awakening))?;
         }
         // The selected Skill model fills this owner's Cycle once per admitted
@@ -201,17 +185,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 "Zero Burst train requires UltraSkill1 as its admitted primary packet".into(),
             );
         }
-        ctx.record_hypothesis(BURST_PACKETS_HYPOTHESIS_ID)?;
-        if ctx.request.targets.len() > 1
-            && ctx
-                .request
-                .model_assumptions
-                .contains_key(ALL_IN_RANGE_HYPOTHESIS_ID.as_str())
-        {
-            ctx.record_hypothesis(ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        } else {
-            ctx.record_hypothesis(BURST_ALL_IN_RANGE_HYPOTHESIS_ID)?;
-        }
         let packets = [
             "GE_Player_Female046_UltraSkill1_Damage",
             "GE_Player_Female046_UltraSkill2_Damage",
@@ -235,12 +208,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             for (packet, offset) in packets.into_iter().zip(offsets) {
                 ctx.schedule_native_child_packet(packet, target_index, contact_time(ctx, offset)?)?;
             }
-        }
-        if actor_config.awakening.has_effect(3) {
-            ctx.record_hypothesis(BURST_A3_CRIT_HYPOTHESIS_ID)?;
-        }
-        if actor_config.awakening.has_effect(4) {
-            ctx.record_hypothesis(BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID)?;
         }
     }
     let queue = &mut *ctx.queue;
@@ -305,7 +272,6 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         &ctx.config.character_id,
         ctx.action_metadata,
         damage_effect_id,
-        &ctx.request.model_assumptions,
     )?;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.actor.character.zero_mut()?.skill_extra_hits.insert(key);

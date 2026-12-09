@@ -2,7 +2,6 @@
 use super::{parameters::PARAMETERS, state::State};
 use crate::simulation::state::ActorRuntime;
 use ntesim_core::buffs::dispatch::*;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ZankouFormModifiersV1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Hunt,

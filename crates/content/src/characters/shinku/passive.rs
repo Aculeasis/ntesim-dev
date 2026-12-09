@@ -18,7 +18,6 @@ use ntesim_core::buffs::dispatch::{
 use ntesim_core::execution::CausalPriority;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ShinkuPassivesAndAwakeningsV1;
 pub(crate) const LONE_STRIDE_ATK_BUFF_ID: &str = "shinku.lone_stride_atk";
 pub(crate) const A5_DEF_BUFF_ID: &str = "shinku.a5_def";
 
@@ -181,7 +180,6 @@ pub(crate) fn on_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String>
     let cap = watch_stack_cap(ctx.config);
     let state = ctx.actor.character.shinku_mut()?;
     if state.menacing_gaze_active {
-        ctx.execution_assumptions.record_known(ctx.request, MODEL)?;
         state.watch_stacks = state.watch_stacks.saturating_add(1).min(cap);
     }
     Ok(())
@@ -204,11 +202,6 @@ pub(crate) fn on_watch_start(
     if state.watch_generation != generation {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     state.menacing_gaze_active = true;
     schedule_watch_tick(
         ctx.queue,
@@ -280,11 +273,8 @@ pub(crate) fn remove_a5_def_buff(buffs: &mut BuffManager, actor_index: usize) {
     buffs.remove_owned_buff(A5_DEF_BUFF_ID, "character:1076", actor_index);
 }
 
-fn watch_action_metadata(provenance_id: crate::HypothesisId) -> std::sync::Arc<ActionMetadata> {
-    let provenance = MetadataProvenance::AcceptedModelHypothesis {
-        id: provenance_id.into(),
-        description: provenance_id.description().into(),
-    };
+fn watch_action_metadata() -> std::sync::Arc<ActionMetadata> {
+    let provenance = MetadataProvenance::Modeled;
     ActionMetadata {
         categories: BTreeSet::from([ActionCategory::Melee]),
         gameplay_tags: Vec::new(),
@@ -322,9 +312,8 @@ pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<()
         stacks
     };
 
-    crate::runtime_api::record_hypothesis_id(ctx.request, ctx.execution_assumptions, MODEL)?;
     let coord = crate::simulation::inputs::normal_coordinate(ctx.config, "GA_Shinku_Melee")?;
-    let action = watch_action_metadata(MODEL);
+    let action = watch_action_metadata();
 
     let emit_watch_packet =
         |ctx: &mut ActorHitContext<'_>, packet_id: &str| -> Result<(), String> {
@@ -345,15 +334,11 @@ pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<()
                 &ctx.config.character_id,
                 &action,
                 packet_id,
-                &ctx.request.model_assumptions,
             )?;
             metadata.action = ctx.action_metadata.clone();
             metadata.binding.kind = ActionPacketBindingKind::OwnerChild;
             metadata.binding.initiating_ability_id = ctx.action_metadata.ability_id.clone();
-            metadata.binding.provenance = Some(MetadataProvenance::AcceptedModelHypothesis {
-                id: MODEL.as_str().into(),
-                description: MODEL.description().into(),
-            });
+            metadata.binding.provenance = Some(MetadataProvenance::Modeled);
             metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
                 ctx.actor_index,
                 ctx.actor,
@@ -406,11 +391,6 @@ pub(crate) fn on_charge_reaction(
             )
     });
     if let Some(shinku_owner) = back_charge_source {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            MODEL,
-        )?;
         let basis = ExactFraction::new(raw.into(), 1)?;
         for teammate in 0..ctx.state.actors.len() {
             if teammate == recipient
@@ -480,12 +460,6 @@ pub(crate) fn on_charge_reaction(
         return Ok(());
     }
 
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
-
     let mut buff = TimedBuffDeclaration::reset(
         LONE_STRIDE_ATK_BUFF_ID,
         "character:1076",
@@ -515,21 +489,17 @@ pub(crate) fn on_charge_reaction(
         "GE_Player_Shinku_ReactionAOE_Damage",
         coord,
     )?;
-    let action = watch_action_metadata(MODEL);
+    let action = watch_action_metadata();
     let mut metadata = crate::simulation::metadata::resolve_packet_for_action(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
         &action,
         "GE_Player_Shinku_ReactionAOE_Damage",
-        &ctx.request.model_assumptions,
     )?;
     metadata.binding.kind = ActionPacketBindingKind::OwnerChild;
     metadata.binding.initiating_ability_id = "GA_Shinku_Melee".into();
-    metadata.binding.provenance = Some(MetadataProvenance::AcceptedModelHypothesis {
-        id: MODEL.as_str().into(),
-        description: MODEL.description().into(),
-    });
+    metadata.binding.provenance = Some(MetadataProvenance::Modeled);
     metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
         recipient,
         &mut ctx.state.actors[recipient],

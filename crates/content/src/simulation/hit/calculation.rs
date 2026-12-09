@@ -9,7 +9,6 @@ pub(super) struct CalculatedHit {
     pub crit_eligible: bool,
     pub static_element_bonus: ExactFraction,
     pub static_mental_bonus: ExactFraction,
-    pub assumptions: crate::runtime_api::HitAssumptions<'static>,
 }
 
 pub(crate) use super::scaling::effective_def;
@@ -177,7 +176,6 @@ fn team_damage_modifiers(
                 time_us: state.current_time_us,
                 target_count,
                 packet: Some(packet),
-                request: Some(request),
             },
             modifiers,
         )?;
@@ -379,7 +377,6 @@ pub(super) fn evaluate(
             crit_eligible: false,
             static_element_bonus,
             static_mental_bonus,
-            assumptions: modifiers.assumptions,
         });
     }
     modifiers = crate::gear::damage_bonus(&damage_ctx, &metadata.packet, modifiers)?;
@@ -454,8 +451,6 @@ pub(super) fn evaluate(
             defense_ignore: total_def_ignore,
             target_resistance: ExactFraction::from_ratio(target_resistance)?,
             resistance_reduction: resistance_layers(&damage_ctx, res_key, &modifiers)?,
-            negative_resistance_model:
-                ntesim_core::combat::NegativeResistanceModel::StandardRational,
             final_multiplier: ExactFraction::new(1, 1)?.add(modifiers.final_bonus)?,
             special_multiplier: stain_multiplier(&damage_ctx, &metadata.packet)?,
             crit_bonus: total_crit_bonus,
@@ -482,7 +477,6 @@ pub(super) fn evaluate(
         crit_eligible: breakdown.crit_eligible,
         static_element_bonus,
         static_mental_bonus,
-        assumptions: modifiers.assumptions,
     })
 }
 

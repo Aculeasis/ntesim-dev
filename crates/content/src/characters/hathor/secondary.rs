@@ -2,7 +2,6 @@
 use super::clock::{Kind, Plan};
 use crate::runtime_api::{CastContext, NormalActionOverride, SupportEntry};
 use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, state::ActorRuntime};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HathorSecondaryActionsV1;
 pub(crate) const RIPOSTE: &str = "GE_Player_Hathor_PerfectEvadeAttack_Damage";
 pub(crate) const RIPOSTE2: &str = "GE_Player_Hathor_PerfectEvadeAttack1_Damage";
 pub(crate) const QTE: &str = "GE_Player_Hathor_QTE1_Damage";
@@ -12,39 +11,20 @@ const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: QTE,
     hit_delay_us: 633_462,
     recovery_us: 1_350_067,
-    dispatch_model: MODEL,
-    packet_model: Some(MODEL),
     extra_damage_effects: &[],
 };
-pub(crate) fn accepted(r: &GameScenarioRequest) -> bool {
-    r.model_assumptions.get(MODEL.as_str()).map(String::as_str) == Some(MODEL.description())
-}
-pub(crate) fn validate(r: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(r) && (!super::combat::accepted(r) || !super::cyclone::accepted(r)) {
-        return Err(
-            "Hathor secondary_actions_v1 requires combat_lifecycle_v1 and cyclone_v1".into(),
-        );
-    }
-    Ok(())
-}
-pub(crate) fn validate_input(
-    r: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if !accepted(r) {
-        return Ok(None);
-    }
+pub(crate) fn validate_input(r: &GameScenarioRequest, input: PlayerInput) -> Result<bool, String> {
     if !matches!(input, PlayerInput::Dash | PlayerInput::Jump) || r.combat_stamina.is_none() {
         return Err(
             "Hathor grounded controls support paid Dodge/Jump with explicit stamina".into(),
         );
     }
-    Ok(Some(MODEL))
+    Ok(true)
 }
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     matches!(&actor.character,crate::characters::RuntimeState::Hathor(s) if s.riposte_ready_us.is_some())
         .then_some(NormalActionOverride{packet:RIPOSTE,role:Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-            model:MODEL,timing:Some((1_183_548,341_403))})
+            timing:Some((1_183_548,341_403))})
 }
 pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> {
     let packet = ctx
@@ -89,19 +69,15 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> 
     } else {
         None
     };
-    if result.is_some() {
-        ctx.record_hypothesis(MODEL)?;
-    }
     Ok(result)
 }
 pub(crate) fn entry(
-    r: &GameScenarioRequest,
+    _r: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
     new: usize,
     qualified_support: bool,
 ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
-    if !accepted(r)
-        || state.actors[new].locked_until_us > state.current_time_us
+    if state.actors[new].locked_until_us > state.current_time_us
         || matches!(&state.actors[new].character,crate::characters::RuntimeState::Hathor(s) if s.out_of_combat)
     {
         return Ok(None);
@@ -125,11 +101,6 @@ pub(crate) fn parry(
             "Hathor explicit parry requires an active living actor during paid Dodge".into(),
         );
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     ctx.state.actors[owner]
         .character
         .hathor_mut()?
@@ -148,10 +119,7 @@ pub(crate) struct Reward {
     battle: u64,
 }
 pub(crate) fn contact(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request)
-        || ctx.applied_hp_loss == 0
-        || !matches!(ctx.damage_effect_id, RIPOSTE | RIPOSTE2)
-    {
+    if ctx.applied_hp_loss == 0 || !matches!(ctx.damage_effect_id, RIPOSTE | RIPOSTE2) {
         return Ok(());
     }
     let s = ctx.actor.character.hathor_mut()?;

@@ -43,7 +43,7 @@ pub fn dispatch_simulate_game_program(input: &[u8]) -> Result<GameScenarioReport
     let mut program: GameScenarioProgramRequest =
         serde_json::from_slice(input).map_err(|e| format!("invalid game program request: {e}"))?;
     let seed = program.request.seed;
-    program.request.seed = 0;
+    normalize_preparation_seed(&mut program.request);
     let key = serde_json::to_vec(&program).map_err(|e| e.to_string())?;
     let limits = ExecutionLimits::default();
     PREPARED_GAME_PROGRAM.with(|cache| {
@@ -64,7 +64,7 @@ pub fn dispatch_simulate_game_batch(input: &[u8]) -> Result<Vec<GameScenarioRepo
     let mut req: WasmGameBatchRequest =
         serde_json::from_slice(input).map_err(|e| format!("invalid game batch request: {e}"))?;
     validate_seed_range(req.start_seed, req.count)?;
-    req.scenario.seed = 0;
+    normalize_preparation_seed(&mut req.scenario);
     let key = serde_json::to_vec(&req.scenario).map_err(|e| e.to_string())?;
     let limits = ExecutionLimits::default();
     PREPARED_GAME.with(|cache| {
@@ -91,7 +91,7 @@ pub fn dispatch_simulate_game_program_batch(
     let mut req: WasmGameProgramBatchRequest = serde_json::from_slice(input)
         .map_err(|e| format!("invalid game program batch request: {e}"))?;
     validate_seed_range(req.start_seed, req.count)?;
-    req.program.request.seed = 0;
+    normalize_preparation_seed(&mut req.program.request);
     let key = serde_json::to_vec(&req.program).map_err(|e| e.to_string())?;
     let limits = ExecutionLimits::default();
     PREPARED_GAME_PROGRAM.with(|cache| {
@@ -119,6 +119,12 @@ pub(crate) fn validate_seed_range(start: u64, count: u32) -> Result<(), String> 
     Ok(())
 }
 
+fn normalize_preparation_seed(request: &mut GameScenarioRequest) {
+    if request.source_replay_binding.is_none() {
+        request.seed = 0;
+    }
+}
+
 pub(crate) fn with_prepared_game<T>(
     input: &[u8],
     execute: impl FnOnce(&simulation::PreparedGameScenario, u64) -> Result<T, String>,
@@ -126,7 +132,7 @@ pub(crate) fn with_prepared_game<T>(
     let mut request: GameScenarioRequest =
         serde_json::from_slice(input).map_err(|e| format!("invalid game scenario request: {e}"))?;
     let seed = request.seed;
-    request.seed = 0;
+    normalize_preparation_seed(&mut request);
     let key = serde_json::to_vec(&request).map_err(|e| e.to_string())?;
     let limits = ExecutionLimits::default();
     PREPARED_GAME.with(|cache| {
@@ -284,8 +290,7 @@ fn dispatch_invoke_with<R>(input: &[u8], sink: &mut impl InvokeSink<R>) -> Resul
         | "validate_source"
         | "run_compiled_source"
         | "edit_script_options"
-        | "parse_option_input"
-        | "model_assumption" => {
+        | "parse_option_input" => {
             let value = source_api::dispatch(action, payload_bytes)?;
             sink.emit(action, &value)
         }

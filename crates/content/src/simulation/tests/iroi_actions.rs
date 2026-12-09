@@ -2,6 +2,29 @@ use super::*;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::json;
 
+const NORMAL_STARTS: [u64; 5] = [0, 506_352, 1_590_159, 2_249_850, 3_239_721];
+const NORMAL_CHAIN_US: u64 = 4_379_897;
+
+fn normal(at: u64) -> GameActionCommand {
+    make_action(
+        at,
+        0,
+        "GA_Oneiroi_Melee",
+        "GE_Player_Oneiroi_Melee1_Damage",
+        0,
+        0,
+    )
+}
+
+fn ivory_fixture(req: &mut GameScenarioRequest) {
+    req.actors[0].initial_resources.moon = Some(Ratio {
+        numerator: 30,
+        denominator: 1,
+    });
+    // Include the direct packet and stop before Dream's first periodic pulse.
+    req.relative_duration_us = 500_000;
+}
+
 fn make_action(
     timestamp_us: u64,
     actor_index: usize,
@@ -27,6 +50,7 @@ fn make_action(
 
 fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
+    req.action_timing = GameActionTiming::Source;
     req.actors[0].character_id = "character:1075".into();
     req.actors[0].weapon_id.clear();
     req.actors[0].gear_procs.clear();
@@ -51,6 +75,38 @@ fn request() -> GameScenarioRequest {
         0,
     )];
     req
+}
+
+#[test]
+fn iroi_explicit_requests_use_caller_timing_for_normal_and_tap_skill() {
+    let mut req = request();
+    req.action_timing = GameActionTiming::Explicit;
+    req.actions = vec![
+        normal(0),
+        normal(250_000),
+        make_action(
+            500_000,
+            0,
+            "GA_Oneiroi_Skill",
+            "GE_Player_Oneiroi_Skill_Gun_Damage",
+            0,
+            0,
+        ),
+    ];
+    let report = run_game_scenario_report(&req, &Default::default()).unwrap();
+    assert!(report.success && report.execution_completed);
+    let times: Vec<_> = report.hit_receipts.iter().map(|hit| hit.time_us).collect();
+    assert_eq!(times[..4], [100, 250_100, 250_100, 250_100]);
+    assert_eq!(times[4..], [500_100; 9]);
+
+    req.actions = vec![GameActionCommand::PlayerInput {
+        timestamp_us: 0,
+        actor_index: 0,
+        input: PlayerInput::Jump,
+        critical_success: false,
+    }];
+    let report = run_game_scenario_report(&req, &Default::default()).unwrap();
+    assert_eq!(report.rejected_action.unwrap().command_index, 0);
 }
 
 #[test]
@@ -97,12 +153,12 @@ fn iroi_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
     // Lv9: 1000 * 2.776 * (20 / 39) = 55520 / 39
     // Lv8 + A4 (boosts Regression lamb AI Skill1/2 ratios only, not tap Skill): stays 55520 / 39
     for (level, awakening, expected_hits, expected_num, expected_den) in [
-        (1, 0, 9, 10000, 13),
-        (8, 0, 9, 17140, 13),
-        (8, 1, 9, 17140, 13),
-        (8, 2, 10, 17140, 13),
-        (8, 3, 10, 55520, 39),
-        (8, 4, 10, 55520, 39),
+        (1, 0, 10, 10000, 13),
+        (8, 0, 10, 17140, 13),
+        (8, 1, 10, 17140, 13),
+        (8, 2, 11, 17140, 13),
+        (8, 3, 11, 55520, 39),
+        (8, 4, 11, 55520, 39),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, level, 1]);
@@ -122,31 +178,27 @@ fn iroi_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             report["halt_diagnostic"]
         );
         assert_eq!(report["hits_settled"], expected_hits);
+        let hits = packets(&report, "GE_Player_Oneiroi_Skill_Gun_Damage");
+        assert_eq!(hits.len(), 1);
         assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
+            hits[0]["non_crit_damage"],
             json!(format!("{}/{}", expected_num, expected_den))
         );
         assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
+            super::support::hit_metadata(&report, hits[0])["packet"]["native_damage_source_category"],
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
     }
 
     // Test Ultimate/Burst (GA_Oneiroi_UltraSkill / GE_Player_Oneiroi_UltraSkill_Damage)
     // Coeffs: Lv1 = 3.0, Lv8 = 5.141, Lv9 (A3 resonance) = 5.553
-    // At 1000 ATK, 0 RES, 0.5 DEF:
-    // Lv1: 1000 * 3.0 * 0.5 = 1500 / 1
-    // Lv8: 1000 * 5.141 * 0.5 = 5141 / 2
-    // Lv9: 1000 * 5.553 * 0.5 = 5553 / 2
-    for (level, awakening, expected_num, expected_den) in [
-        (1, 0, 1500, 1),
-        (8, 0, 5141, 2),
-        (8, 1, 5141, 2),
-        (8, 3, 5553, 2),
-    ] {
+    // The initial heal grants B4 before Ivory's direct packet, so DEF mitigates by 20/39.
+    for (level, awakening, coefficient) in [(1, 0, 3000), (8, 0, 5141), (8, 1, 5141), (8, 3, 5553)]
+    {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, 1, level]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        ivory_fixture(&mut req);
         req.actions = vec![make_action(
             0,
             0,
@@ -164,7 +216,7 @@ fn iroi_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
+            json!(ExactFraction::new(coefficient * 20, 39).unwrap())
         );
         assert_eq!(
             super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
@@ -183,17 +235,9 @@ fn iroi_normal_chain_uses_all_five_native_stages_and_loops() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        req.actions = (0..10)
-            .map(|index| {
-                make_action(
-                    index * 300_000,
-                    0,
-                    "GA_Oneiroi_Melee",
-                    "GE_Player_Oneiroi_Melee1_Damage",
-                    0,
-                    0,
-                )
-            })
+        req.actions = [0, NORMAL_CHAIN_US]
+            .into_iter()
+            .flat_map(|start| NORMAL_STARTS.map(|offset| normal(start + offset)))
             .collect();
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
@@ -202,9 +246,9 @@ fn iroi_normal_chain_uses_all_five_native_stages_and_loops() {
             report["halt_diagnostic"]
         );
         assert_eq!(report["hits_settled"], 32);
-        let packet_ids: Vec<_> = report["hit_receipts"]
-            .as_array()
-            .unwrap()
+        let mut hits: Vec<_> = report["hit_receipts"].as_array().unwrap().iter().collect();
+        hits.sort_by_key(|hit| hit["command_index"].as_u64().unwrap());
+        let packet_ids: Vec<_> = hits
             .iter()
             .map(|hit| hit["damage_effect_id"].as_str().unwrap())
             .collect();
@@ -240,7 +284,7 @@ fn iroi_normal_chain_uses_all_five_native_stages_and_loops() {
                         (milli, 2)
                     };
                     assert_eq!(
-                        report["hit_receipts"][receipt_index]["non_crit_damage"],
+                        hits[receipt_index]["non_crit_damage"],
                         json!(format!("{}/{}", numerator, denominator))
                     );
                     receipt_index += 1;
@@ -273,7 +317,7 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
             0,
         ),
         make_action(
-            2_000_000,
+            NORMAL_STARTS[1],
             0,
             "GA_Oneiroi_Melee",
             "GE_Player_Oneiroi_Melee1_Damage",
@@ -300,7 +344,7 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
             0,
         ),
         make_action(
-            2_000_001,
+            NORMAL_STARTS[1] + 1,
             0,
             "GA_Oneiroi_Melee",
             "GE_Player_Oneiroi_Melee1_Damage",
@@ -330,7 +374,7 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
             0,
         ),
         make_action(
-            1_000,
+            1_000_000,
             0,
             "GA_Oneiroi_Skill",
             "GE_Player_Oneiroi_Skill_Gun_Damage",
@@ -338,7 +382,7 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
             0,
         ),
         make_action(
-            2_000,
+            3_000_000,
             0,
             "GA_Oneiroi_Melee",
             "GE_Player_Oneiroi_Melee1_Damage",
@@ -367,17 +411,17 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
             0,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 1_000,
+            timestamp_us: 1_000_000,
             target_actor_index: 1,
             cooldown_us: 0,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 2_000,
+            timestamp_us: 2_500_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
         make_action(
-            3_000,
+            2_500_001,
             0,
             "GA_Oneiroi_Melee",
             "GE_Player_Oneiroi_Melee1_Damage",
@@ -403,12 +447,12 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
             0,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 1_000,
+            timestamp_us: NORMAL_STARTS[1],
             target_actor_index: 0,
             cooldown_us: 0,
         },
         make_action(
-            2_000,
+            NORMAL_STARTS[1],
             0,
             "GA_Oneiroi_Melee",
             "GE_Player_Oneiroi_Melee1_Damage",
@@ -424,49 +468,11 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
 }
 
 #[test]
-fn iroi_normal_chain_requires_explicit_strict_hypothesis() {
+fn iroi_normal_chain_delivers_its_native_packets() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::CHAIN_HYPOTHESIS_ID.into(),
-        "Iroi chain uses one hit at each stage".into(),
-    );
-    let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        error.contains("conflicting reached model hypothesis"),
-        "{error}"
-    );
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::CHAIN_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::CHAIN_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.actions = (0..5)
-        .map(|index| {
-            make_action(
-                index * 1000,
-                0,
-                "GA_Oneiroi_Melee",
-                "GE_Player_Oneiroi_Melee1_Damage",
-                0,
-                0,
-            )
-        })
-        .collect();
+    req.actions = NORMAL_STARTS.into_iter().map(normal).collect();
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 16);
 }
@@ -478,41 +484,25 @@ fn iroi_normal_chain_keeps_off_field_owner_and_pending_or_missed_hits() {
     ally.slot = 1;
     req.actors.push(ally);
     req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Oneiroi_Melee",
-            "GE_Player_Oneiroi_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            300,
-            0,
-            "GA_Oneiroi_Melee",
-            "GE_Player_Oneiroi_Melee1_Damage",
-            0,
-            0,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 350,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
+        normal(0),
+        normal(NORMAL_STARTS[1]),
+        normal(NORMAL_STARTS[2]),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 4);
-    assert!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee2_Damage")
-            .all(|hit| hit["actor_index"] == 0)
-    );
+    let switch_us = NORMAL_STARTS[2] + 1_166_324;
+    req.actions.push(GameActionCommand::SwitchActor {
+        timestamp_us: switch_us,
+        target_actor_index: 1,
+        cooldown_us: 0,
+    });
+    let report = super::edgar_full::run(&req);
+    let projectiles = packets(&report, "GE_Player_Oneiroi_Melee3_Damage");
+    assert_eq!(projectiles.len(), 8);
+    assert!(projectiles.iter().all(|hit| hit["actor_index"] == 0));
+    assert_eq!(projectiles[7]["time_us"], 2_758_938);
+    assert!(2_758_938 > switch_us);
 
     let mut pending = request();
-    pending.relative_duration_us = 50;
+    pending.relative_duration_us = 316_666;
     let report = run_game_scenario(&pending, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 0);
     assert_eq!(report["pending_events"], 1);
@@ -557,13 +547,18 @@ fn iroi_off_field_delivery_and_dead_target_boundary() {
             6_000_000,
         ),
         GameActionCommand::SwitchActor {
-            timestamp_us: 50,
+            timestamp_us: 1_449_905,
             target_actor_index: 1,
             cooldown_us: 0,
         },
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 10);
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    assert_eq!(report["hits_settled"], 11);
     assert!(
         report["hit_receipts"]
             .as_array()
@@ -646,7 +641,7 @@ fn iroi_skill_heals_slots_once_at_the_effective_skill_coordinate() {
             assert_eq!(heal["data"]["overflow"], overflow);
             assert_eq!(heal["data"]["hp_after"], hp_after);
         }
-        assert!(heals.iter().all(|event| event["time_us"] == 0));
+        assert!(heals.iter().all(|event| event["time_us"] == 498_799));
     }
 }
 
@@ -709,16 +704,12 @@ fn iroi_skill_healing_uses_shared_outgoing_and_incoming_modifiers() {
         Some((1245, 1245))
     );
     assert_eq!(state.actors[1].hp, 1_345);
-    assert_eq!(
-        state.execution_model_assumptions
-            [crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.as_str()],
-        crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID.description()
-    );
 }
 
 #[test]
 fn iroi_burst_multi_target_all_in_range() {
     let mut req = request();
+    ivory_fixture(&mut req);
     let mut target2 = req.targets[0].clone();
     target2.target_index = 1;
     req.targets.push(target2);
@@ -746,35 +737,12 @@ fn iroi_burst_multi_target_all_in_range() {
 #[test]
 fn iroi_burst_multi_target_strict_acceptance() {
     let mut req = request();
+    ivory_fixture(&mut req);
     let mut target2 = req.targets[0].clone();
     target2.target_index = 1;
     req.targets.push(target2);
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    req.model_assumptions.insert(
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::IROI_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::BURST_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::BURST_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::BURST_HEAL_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -784,12 +752,6 @@ fn iroi_burst_multi_target_strict_acceptance() {
         16_000_000,
     )];
 
-    req.model_assumptions.insert(
-        crate::characters::iroi::skill::ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::iroi::skill::ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -822,13 +784,9 @@ active iroi;
 iroi dash[critical=true]; wait(0.4); iroi attack;
 wait(0.8); iroi attack;
 "#;
-    let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
+    let req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    req.model_assumptions.insert(
-        crate::HypothesisId::IroiRiposteV1.as_str().into(),
-        crate::HypothesisId::IroiRiposteV1.description().into(),
-    );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -950,10 +908,6 @@ fn iroi_dream_state_ivory_vs_horn_selection_and_pulses() {
     let mut req = request();
     req.relative_duration_us = 20_000_000;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    req.model_assumptions.insert(
-        crate::HypothesisId::IroiDreamStateV1.as_str().into(),
-        crate::HypothesisId::IroiDreamStateV1.description().into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -981,10 +935,6 @@ fn iroi_dream_state_ivory_vs_horn_selection_and_pulses() {
     let mut req = request();
     req.relative_duration_us = 20_000_000;
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
-    req.model_assumptions.insert(
-        crate::HypothesisId::IroiDreamStateV1.as_str().into(),
-        crate::HypothesisId::IroiDreamStateV1.description().into(),
-    );
     req.actions = vec![make_action(
         0,
         0,
@@ -1070,19 +1020,6 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
     };
     iroi.gear_procs.clear();
     req.actors.push(iroi);
-
-    req.model_assumptions.insert(
-        crate::HypothesisId::CombatEsperCycleReactionsV1
-            .as_str()
-            .into(),
-        crate::HypothesisId::CombatEsperCycleReactionsV1
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::HypothesisId::IroiBudCopyB2V1.as_str().into(),
-        crate::HypothesisId::IroiBudCopyB2V1.description().into(),
-    );
 
     req.actions = vec![GameActionCommand::SwitchActor {
         timestamp_us: 0,
@@ -1203,17 +1140,9 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
 }
 
 fn make_melee_chain(start_us: u64) -> Vec<GameActionCommand> {
-    (0..5)
-        .map(|step| {
-            make_action(
-                start_us + step * 500_000,
-                0,
-                "GA_Oneiroi_Melee",
-                "GE_Player_Oneiroi_Melee1_Damage",
-                0,
-                0,
-            )
-        })
+    NORMAL_STARTS
+        .into_iter()
+        .map(|offset| normal(start_us + offset))
         .collect()
 }
 
@@ -1261,11 +1190,6 @@ fn iroi_two_continuing_cycles_preserve_resources_and_state() {
         denominator: 5,
     }; // 0.20
 
-    req.model_assumptions.insert(
-        crate::HypothesisId::IroiDreamStateV1.as_str().into(),
-        crate::HypothesisId::IroiDreamStateV1.description().into(),
-    );
-
     let mut actions = cycle_actions(0);
     actions.extend(cycle_actions(75_000_000));
     req.actions = actions;
@@ -1278,9 +1202,8 @@ fn iroi_two_continuing_cycles_preserve_resources_and_state() {
     );
     assert_eq!(report["invariants_passed"], true);
 
-    // 270 damage packets settled over 150s (135 per 75s period)
-    // 268 damage packets settled over 150s (134 per 75s period: 112 Normals + 9 Skill + 1 Ivory Q + 12 pulses)
-    assert_eq!(report["hits_settled"], 268);
+    // Per cycle: 112 Normals, 10 Skill packets, 1 Ivory impact and 12 pulses.
+    assert_eq!(report["hits_settled"], 270);
 
     let direct_bursts = packets(&report, "GE_Player_Oneiroi_UltraSkill_Damage");
     assert_eq!(direct_bursts.len(), 2);
@@ -1370,7 +1293,6 @@ fn iroi_a4_modifies_only_regression_lamb_ai_skill_ratios_not_tap_skill_or_qte() 
             ability_id,
             effect_id,
             None,
-            &req.model_assumptions,
         )
         .unwrap();
         let ctx = DamageContext {

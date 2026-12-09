@@ -12,8 +12,6 @@ pub(crate) const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: QTE,
     hit_delay_us: 685983,
     recovery_us: 1476672,
-    dispatch_model: super::effects::MODEL,
-    packet_model: Some(super::effects::MODEL),
     extra_damage_effects: &[],
 };
 pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
@@ -41,20 +39,22 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
 pub(crate) fn validate_input(
     req: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if super::effects::accepted(req) && matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
+) -> Result<bool, String> {
+    if matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
         if req.combat_stamina.is_none() {
             return Err("Fadia Dodge/Jump requires an explicit stamina profile".into());
         }
-        return Ok(Some(super::effects::MODEL));
+        return Ok(true);
     }
-    Ok(None)
+    Ok(false)
 }
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
-    matches!(&actor.character,crate::characters::RuntimeState::Fadia(s) if s.full_kit && s.riposte_ready).then_some(NormalActionOverride {
-        packet:RIPOSTE,role:Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-        model:super::effects::MODEL,timing:Some((874201,200709)),
-    })
+    matches!(&actor.character,crate::characters::RuntimeState::Fadia(s) if s.riposte_ready)
+        .then_some(NormalActionOverride {
+            packet: RIPOSTE,
+            role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
+            timing: Some((874201, 200709)),
+        })
 }
 pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> {
     let packet = ctx

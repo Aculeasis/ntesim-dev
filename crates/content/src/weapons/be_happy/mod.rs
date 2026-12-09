@@ -1,12 +1,9 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};
 use ntesim_core::execution::CausalPriority;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsBeHappyV1;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -23,15 +20,7 @@ fn reserve_cooldown(state: &mut State, time_us: u64, cooldown_us: u64) -> Result
     Ok(true)
 }
 
-pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .config
-        .gear_procs
-        .iter()
-        .any(|proc| matches!(proc, GearProcConfig::BeHappy { .. }))
-    {
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
-    }
+pub(crate) fn on_cast(_ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 

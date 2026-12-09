@@ -1,9 +1,8 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::callbacks::ContentEvent;
-use crate::runtime_api::{CallbackContext, CastContext, increment_sequence, record_hypothesis_id};
+use crate::runtime_api::{CallbackContext, CastContext, increment_sequence};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::{GameActorConfig, GameEventPayload, GameEventReceipt, GearProcConfig};
 use ntesim_core::buffs::dispatch::{
@@ -14,7 +13,6 @@ use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsMotorCandyV1;
 const BUFF_ID: &str = "buff_fork_MotorCandy_atk";
 const SOURCE: &str = "weapon:fork_MotorCandy";
 const MAX_STACKS: u32 = 5;

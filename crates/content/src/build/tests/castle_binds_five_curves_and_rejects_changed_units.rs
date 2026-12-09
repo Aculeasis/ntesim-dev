@@ -16,7 +16,6 @@ fn inputs() -> (BTreeMap<String, Value>, GameScenarioRequest, GearProjection) {
         scenario,
         GearProjection {
             policy: GearProjectionPolicy::NativeWeaponCurveV1,
-            hypothesis: crate::weapons::castle::HYPOTHESIS_ID.description().into(),
         },
     )
 }

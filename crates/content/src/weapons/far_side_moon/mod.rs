@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
@@ -11,8 +10,6 @@ use crate::simulation::{ExactFraction, GameActorConfig, GameEventReceipt, GearPr
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsFarSideMoonV2;
 
 pub(crate) const MAX_SKILL_STACKS: u32 = 4;
 pub(crate) const SKILL_STACK_DURATION_US: u64 = 5_000_000;
@@ -35,19 +32,17 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
             ..
         } = proc
+            && ctx.action_metadata.input_role == Some(InputActionRole::RedirectSkill)
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
-            if ctx.action_metadata.input_role == Some(InputActionRole::RedirectSkill) {
-                crate::gear::schedule_cast_buff(
-                    ctx,
-                    ContentEvent::FarSideMoonGrant {
-                        actor_index: ctx.actor_index,
-                        basic_attack_damage_bonus: *basic_attack_damage_bonus,
-                        lakshana_damage_bonus: *lakshana_damage_bonus,
-                        duration_us: *duration_us,
-                    },
-                )?;
-            }
+            crate::gear::schedule_cast_buff(
+                ctx,
+                ContentEvent::FarSideMoonGrant {
+                    actor_index: ctx.actor_index,
+                    basic_attack_damage_bonus: *basic_attack_damage_bonus,
+                    lakshana_damage_bonus: *lakshana_damage_bonus,
+                    duration_us: *duration_us,
+                },
+            )?;
         }
     }
     Ok(())
@@ -68,7 +63,6 @@ pub(crate) fn on_hp_loss_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ..
         } = proc
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             if ctx.time_us < ctx.actor.equipment.far_side_moon.ready_at_us {
                 continue;
             }

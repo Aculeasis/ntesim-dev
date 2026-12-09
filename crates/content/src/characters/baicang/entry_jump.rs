@@ -4,8 +4,6 @@ use crate::simulation::{
     ExactFraction, GameCausalTrigger, GameScenarioRequest, state::GameSimulatorState,
 };
 
-pub(crate) const HYPOTHESIS_ID: crate::HypothesisId =
-    crate::HypothesisId::BaicangLacrimosaEntryJumpV1;
 pub(crate) const EFFECT: &str = "Buff_Cang_JumpZ";
 
 pub(crate) fn select(
@@ -23,14 +21,6 @@ pub(crate) fn select(
     {
         return Ok(None);
     }
-    if request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        != Some(HYPOTHESIS_ID.description())
-    {
-        return Err("UNSUPPORTED_BAICANG_LACRIMOSA_ENTRY: actual Lacrimosa Evade exit requires baicang.lacrimosa_entry_jump_v1".into());
-    }
     now.checked_add(200_000)
         .ok_or("Baicang JumpZ deadline overflow")?;
     Ok(Some(OwnerEntryAction::Effect {
@@ -47,11 +37,6 @@ fn admit(
     command: usize,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     let key = ctx.state.origins.register(
         ctx.request,
         crate::simulation::GameAutonomousEventReceipt {
@@ -117,7 +102,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if !ctx.request.plunge_inputs.contains_key(&ctx.command_index) {
             return Err("UNSUPPORTED_BAICANG_ENTRY_LANDING: Lacrimosa entry plunge requires authored landing_delay_us and height_bonus".into());
         }
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         ctx.actor.character.baicang_mut()?.entry_jump_pending = false;
     } else if matches!(
         ctx.request.actions.get(ctx.command_index),

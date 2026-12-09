@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -91,10 +90,6 @@ fn zero_burst_all_in_range_hits_every_declared_dummy() {
     assert_eq!(report["hits_settled"], 14);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 14);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
 
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
@@ -191,10 +186,6 @@ fn zero_burst_train_delivers_each_native_ratio_once_per_declared_multiplicity() 
         );
         assert_eq!(report["hits_settled"], 7);
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.as_str()
-        ));
         let receipts = report["hit_receipts"].as_array().unwrap();
         let mut total = 0;
         for (i, receipt) in receipts.iter().enumerate() {
@@ -318,12 +309,6 @@ fn zero_burst_train_keeps_pending_dead_postmortem_and_off_field_boundaries() {
         actor_index: 0,
         delivered_damage: 10,
     }];
-    defeated_owner_req.model_assumptions.insert(
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID.into(),
-        crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
     let defeated_owner =
         run_game_scenario(&defeated_owner_req, &ExecutionLimits::default()).unwrap();
     assert_eq!(defeated_owner["final_actor_states"][0]["hp"], 0);
@@ -366,18 +351,6 @@ fn zero_burst_failed_energy_admission_has_no_packets_passives_or_nakupeda_select
             .as_array()
             .is_none_or(Vec::is_empty)
     );
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.as_str()
-    ));
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::zero::skill::BURST_A3_CRIT_HYPOTHESIS_ID.as_str()
-    ));
-    assert!(!has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]
@@ -392,9 +365,6 @@ fn zero_a3_crit_adds_per_burst_packet_and_does_not_leak_to_skill_or_normal() {
     };
     req.stochastic_crit = Some(crate::simulation::ResearchCritPolicy {
         roll_policy: crate::simulation::ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis:
-            "Independent research crit rolls per delivered packet; game roll sharing is unknown"
-                .into(),
         eligible_effects: BTreeMap::from([("character:1046".into(), BTreeSet::from(["*".into()]))]),
         actor_sequences: BTreeMap::from([("character:1046".into(), 54)]),
     });
@@ -495,77 +465,13 @@ fn zero_a3_crit_adds_per_burst_packet_and_does_not_leak_to_skill_or_normal() {
 }
 
 #[test]
-fn zero_burst_hypotheses_are_known_reached_and_exact_in_strict_mode() {
+fn zero_burst_settles_its_native_packets() {
     let mut req = burst_request(1, 4);
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    let role =
-        crate::characters::action_roles::resolve("character:1046", "GA_Female046_UltraSkill")
-            .unwrap();
-    req.model_assumptions
-        .insert(role.hypothesis_id.into(), role.description.into());
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    assert!(crate::simulation::validation::validate_model_assumptions(&req).is_ok());
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::BURST_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        "Each target within a fixed 20m sphere receives Zero Burst damage.".into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_A3_CRIT_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::BURST_A3_CRIT_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    assert!(crate::simulation::validation::validate_model_assumptions(&req).is_ok());
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 7);
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::characters::zero::skill::BURST_ALL_IN_RANGE_HYPOTHESIS_ID.as_str()
-    ));
     assert!(report["rng"]["streams"]["character:1046"].is_null());
-
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.into(),
-        "A mismatched A4 rule".into(),
-    );
 }
 
 #[test]
@@ -590,10 +496,6 @@ fn zero_a4_uses_capped_base_atk_and_adds_within_damage_bonus_zone() {
             "base ATK {base_atk}: first damage {first_damage}, expected multiplier {expected_bonus}; receipt {}",
             report["hit_receipts"][0]
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::zero::skill::BURST_A4_DAMAGE_BONUS_HYPOTHESIS_ID.as_str()
-        ));
     }
 
     let mut base = burst_request(1, 4);

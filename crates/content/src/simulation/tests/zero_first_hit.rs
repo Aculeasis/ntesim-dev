@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 fn request() -> GameScenarioRequest {
@@ -36,10 +35,6 @@ fn zero_a1_checks_adjacent_levels_zero_damage_death_and_a6_ratio() {
         req.targets[0].level = level;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(report["hits_settled"], hits, "level {level}");
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::characters::zero::skill::A1_HYPOTHESIS_ID.as_str()
-        ));
         if hits == 5 {
             // 200% * 1000 * 1080 / (1080 + 1080 * 25%) = 1600.
             assert_eq!(
@@ -124,68 +119,32 @@ fn zero_first_hit_eligibility_survives_overlapping_casts_and_off_field_delivery(
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hits_settled"], 15);
+    assert_eq!(report["hits_settled"], 16);
     assert_eq!(
         report["hit_receipts"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] != "ntesim.reaction.blossom")
+            .filter(|hit| hit["actor_index"] == 0
+                && hit["damage_effect_id"] != "ntesim.reaction.blossom")
             .map(|hit| hit["command_index"].as_u64().unwrap())
             .collect::<Vec<_>>(),
         vec![1, 1, 1, 1, 1, 0, 0, 0, 0, 0]
     );
     // Two overlapping Skill trains plus five level80/CI0/DEF1080/RES0 pistils.
-    assert_eq!(report["total_damage_exact"], json!("29500/1"));
+    let zero_and_pistils = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["switch_origin"]["kind"] != "support")
+        .try_fold(ExactFraction::new(0, 1).unwrap(), |total, hit| {
+            total.add(serde_json::from_value(hit["damage"].clone()).unwrap())
+        })
+        .unwrap();
+    assert_eq!(zero_and_pistils, ExactFraction::new(29_500, 1).unwrap());
     assert_eq!(
         report,
         run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-    );
-}
-
-#[test]
-fn zero_a1_requires_acceptance_in_strict_and_rejects_conflicting_descriptions() {
-    let mut req = request();
-    let role =
-        crate::characters::action_roles::resolve("character:1046", "GA_Female046_Skill").unwrap();
-    req.model_assumptions
-        .insert(role.hypothesis_id.into(), role.description.into());
-    req.model_assumptions.insert(
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID.into(),
-        ntesim_data::native_action_metadata::PRIMARY_ROLE_MAPPING_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::A1_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::A1_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::SKILL_PACKETS_HYPOTHESIS_ID.into(),
-        crate::characters::zero::skill::SKILL_PACKETS_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    req.model_assumptions.insert(
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID.into(),
-        crate::simulation::energy::ZERO_HIT_ENERGY_HYPOTHESIS_ID
-            .description()
-            .into(),
-    );
-    assert_eq!(
-        run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
-        5
-    );
-    req.model_assumptions.insert(
-        crate::characters::zero::skill::A1_HYPOTHESIS_ID.into(),
-        "Conflicting level policy".into(),
-    );
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("conflicting reached")
     );
 }
 

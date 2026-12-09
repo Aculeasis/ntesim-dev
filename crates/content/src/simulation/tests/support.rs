@@ -67,7 +67,6 @@ fn with_gear_context(
         origins: &mut state.origins,
         command_index: 0,
         native_array_index: None,
-        execution_assumptions: &mut BTreeMap::new(),
         config: &request.actors[0],
         request,
         actor_index: 0,
@@ -278,14 +277,6 @@ pub(crate) fn sample_s1_request() -> GameScenarioRequest {
         input_time_contexts: Vec::new(),
         content_id: "ntesim-current".into(),
         combat_stamina: None,
-        model_assumptions: BTreeMap::from([(
-            crate::simulation::metadata::NORMAL_PHYSICAL_HYPOTHESIS_ID
-                .as_str()
-                .into(),
-            crate::simulation::metadata::NORMAL_PHYSICAL_ID
-                .description()
-                .into(),
-        )]),
         relative_duration_us: 20_000_000,
         seed: 0,
         stochastic_crit: None,
@@ -301,6 +292,7 @@ pub(crate) fn sample_s1_request() -> GameScenarioRequest {
         active_actor_index: 0,
         targets: vec![target],
         incoming_damage_events: Vec::new(),
+        source_replay_binding: None,
         hp_cost_events: Vec::new(),
         interrupt_events: Vec::new(),
         tenacity_events: Vec::new(),
@@ -349,15 +341,11 @@ pub(crate) fn research_request() -> GameScenarioRequest {
             hit_delay_us: 0,
         })
         .collect();
-    let manual_description = "Test-only explicit metadata for synthetic actions.";
-    req.model_assumptions
-        .insert("test.synthetic_action".into(), manual_description.into());
     req.action_metadata = (0..6)
         .map(|index| {
             (
                 index,
                 crate::simulation::ResearchActionMetadata {
-                    hypothesis_id: "test.synthetic_action".into(),
                     ability_id: "caller-test".into(),
                     damage_effect_id: "caller-effect".into(),
                     action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
@@ -373,7 +361,6 @@ pub(crate) fn research_request() -> GameScenarioRequest {
         .collect();
     req.stochastic_crit = Some(ResearchCritPolicy {
         roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
-        hypothesis: "Test independent per-target-hit crit rolls; game policy unknown".into(),
         eligible_effects: BTreeMap::from([(
             "character:1019".into(),
             BTreeSet::from(["caller-effect".into()]),
@@ -383,16 +370,56 @@ pub(crate) fn research_request() -> GameScenarioRequest {
     req
 }
 
-pub(crate) fn assert_non_support_damage_prefix(report: &serde_json::Value, expected: &[u64]) {
-    let damage: Vec<_> = report["hit_receipts"]
-        .as_array()
-        .unwrap()
+pub(super) fn assert_off_field_weapon_damage(weapon: &str, proc: GearProcConfig, category: &str) {
+    let mut req = research_request();
+    req.stochastic_crit = None;
+    req.targets[0].resistance = Ratio::zero();
+    req.actors[0].weapon_id = weapon.into();
+    req.actors[0].gear_procs = vec![proc];
+    req.actors[0].static_stats.crit_rate = Ratio::zero();
+    req.actors[0].static_stats.damage_bonus = Ratio {
+        numerator: 1,
+        denominator: 10,
+    };
+    let mut ally = req.actors[0].clone();
+    ally.slot = 1;
+    ally.weapon_id.clear();
+    ally.gear_procs.clear();
+    req.actors.push(ally);
+
+    let mut wearer = req.actions[0].clone();
+    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut wearer {
+        *hit_delay_us = 2_000_000;
+    }
+    let mut peer = req.actions[0].clone();
+    if let GameActionCommand::InvokeAbility {
+        timestamp_us,
+        actor_index,
+        ..
+    } = &mut peer
+    {
+        *timestamp_us = 1_500_000;
+        *actor_index = 1;
+    }
+    req.actions = vec![wearer, super::reactions::switch(1_000_000, 1), peer];
+    let mut packet = req.action_metadata[&0].clone();
+    packet.damage_source_category = Some(format!(
+        "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_{category}"
+    ));
+    req.action_metadata = [(0, packet.clone()), (2, packet)].into();
+
+    let report = super::edgar_full::run(&req);
+    let hits = report["hit_receipts"].as_array().unwrap();
+    assert_eq!(hits.len(), 2);
+    for (hit, (owner, time, damage)) in hits
         .iter()
-        .filter(|hit| hit["switch_origin"]["kind"] != "support")
-        .map(|hit| hit["rounded_damage"].as_u64().unwrap())
-        .collect();
-    assert!(damage.len() >= expected.len());
-    assert_eq!(&damage[..expected.len()], expected);
+        .zip([(1, 1_500_000, "550/1"), (0, 2_000_000, "650/1")])
+    {
+        assert_eq!(hit["actor_index"], owner);
+        assert_eq!(hit["active_actor_index"], 1);
+        assert_eq!(hit["time_us"], time);
+        assert_eq!(hit["non_crit_damage"], damage);
+    }
 }
 
 pub(crate) fn declared_test_action(
@@ -409,10 +436,7 @@ pub(crate) fn declared_test_action(
         primary_slot: None,
         source_evidence: None,
         identity_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: "test.action_metadata".into(),
-            description: "Test-owned explicit action metadata.".into(),
-        },
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
     }
 }
 
@@ -490,31 +514,6 @@ pub(super) fn gear_zone_modifiers_for_element(
         "GA_Test",
         crate::simulation::metadata::ActionCategory::Melee,
     );
-    let packet = crate::simulation::metadata::PacketMetadata {
-        damage_effect_id: "GE_Test_Damage".into(),
-        native_ga_name: None,
-        native_damage_type_ex: format!(
-            "EExecutionDamageTypeEX::DAMAGE_TYPE_{}",
-            element.as_ref().map_or("NATURE", |element| element
-                .actor_element_name()
-                .unwrap_or("PHYSICAL"))
-        ),
-        native_damage_source_category: None,
-        damage_kind: ntesim_core::combat::DamageKind::Elemental,
-        element,
-        fixed_crit_rate: None,
-        unbal_value: None,
-        fixed_crit_rate_provenance: None,
-        unbal_value_provenance: None,
-        semantic_tags: BTreeSet::new(),
-        semantic_provenance: None,
-        source_evidence: None,
-        provenance: crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-            id: "test".into(),
-            description: "Test-owned packet metadata.".into(),
-        },
-        packet_kind: Default::default(),
-    };
     let owned_status_counts = BTreeMap::new();
     let buff_stats = BTreeMap::new();
     let ctx = crate::runtime_api::DamageContext {
@@ -537,6 +536,28 @@ pub(super) fn gear_zone_modifiers_for_element(
         buff_stats: (&buff_stats).into(),
         owned_status_counts: &owned_status_counts,
         team_has_three_elements: false,
+    };
+    let packet = crate::simulation::metadata::PacketMetadata {
+        damage_effect_id: "GE_Test_Damage".into(),
+        native_ga_name: None,
+        native_damage_type_ex: format!(
+            "EExecutionDamageTypeEX::DAMAGE_TYPE_{}",
+            element.as_ref().map_or("NATURE", |element| element
+                .actor_element_name()
+                .unwrap_or("PHYSICAL"))
+        ),
+        native_damage_source_category: None,
+        damage_kind: ntesim_core::combat::DamageKind::Elemental,
+        element,
+        fixed_crit_rate: None,
+        unbal_value: None,
+        fixed_crit_rate_provenance: None,
+        unbal_value_provenance: None,
+        semantic_tags: BTreeSet::new(),
+        semantic_provenance: None,
+        source_evidence: None,
+        provenance: crate::simulation::metadata::MetadataProvenance::Modeled,
+        packet_kind: Default::default(),
     };
     crate::gear::damage_bonus(
         &ctx,
@@ -564,39 +585,6 @@ pub(crate) fn action_metadata<'a>(
         .as_u64()
         .expect("action_metadata_ledger metadata_id") as usize;
     &report["metadata_catalog"][id]
-}
-
-pub(crate) fn has_assumption(receipt: &serde_json::Value, hypothesis_id: &str) -> bool {
-    has_assumption_id(&receipt["execution_model_assumption_ids"], hypothesis_id)
-}
-
-pub(crate) fn has_assumption_id(ids: &serde_json::Value, hypothesis_id: &str) -> bool {
-    ids.as_array()
-        .is_some_and(|items| items.iter().any(|item| item == hypothesis_id))
-}
-
-pub(crate) fn has_reported_receipt_assumption(
-    report: &serde_json::Value,
-    receipt: &serde_json::Value,
-    hypothesis_id: &str,
-) -> bool {
-    has_assumption(receipt, hypothesis_id)
-        && has_assumption_id(&report["resolved_model_assumption_ids"], hypothesis_id)
-}
-
-pub(crate) fn declare_reported_assumptions(
-    ids: &serde_json::Value,
-) -> std::collections::BTreeMap<String, String> {
-    ids.as_array()
-        .into_iter()
-        .flatten()
-        .map(|value| {
-            let id = value.as_str().expect("reported model assumption ID");
-            let description = ntesim_contracts::get_hypothesis_description(id)
-                .expect("known model assumption for structured test input");
-            (id.into(), description.into())
-        })
-        .collect()
 }
 
 #[allow(dead_code)]

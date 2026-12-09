@@ -1,4 +1,4 @@
-use crate::{HypothesisId, runtime_api::CastContext, simulation::state::ActorRuntime};
+use crate::{runtime_api::CastContext, simulation::state::ActorRuntime};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_TIME_VALUE: u64 = 120;
@@ -12,14 +12,9 @@ pub const COPY_EXTRA_COOLDOWN_US: u64 = 35_000_000;
 pub(crate) struct JumpGate {
     start_us: u64,
     opens_us: u64,
-    model: HypothesisId,
 }
 
-pub(super) fn set_jump_gate(
-    ctx: &mut CastContext<'_>,
-    offset_us: u64,
-    model: HypothesisId,
-) -> Result<(), String> {
+pub(super) fn set_jump_gate(ctx: &mut CastContext<'_>, offset_us: u64) -> Result<(), String> {
     let opens_us = ctx
         .time_us
         .checked_add(offset_us)
@@ -27,24 +22,23 @@ pub(super) fn set_jump_gate(
     ctx.actor.character.hotori_mut()?.jump_gate = Some(JumpGate {
         start_us: ctx.time_us,
         opens_us,
-        model,
     });
     Ok(())
 }
 
-pub(crate) fn jump_gate(actor: &ActorRuntime, ability_id: &str) -> Option<(u64, HypothesisId)> {
+pub(crate) fn jump_gate(actor: &ActorRuntime, ability_id: &str) -> Option<u64> {
     if ability_id != "jump" {
         return None;
     }
     if actor.single_support_start_us == Some(actor.last_action_start_us) {
         // Jin_QTE opens Jump and AnySkill at the same montage coordinate.
-        return Some((actor.locked_until_us, super::SUPPORT.entry.dispatch_model));
+        return Some(actor.locked_until_us);
     }
     let crate::characters::RuntimeState::Hotori(state) = &actor.character else {
         return None;
     };
     let gate = state.jump_gate.as_ref()?;
-    (gate.start_us == actor.last_action_start_us).then_some((gate.opens_us, gate.model))
+    (gate.start_us == actor.last_action_start_us).then_some(gate.opens_us)
 }
 
 pub(crate) fn clear_followups(actor: &mut ActorRuntime) -> Result<(), String> {

@@ -8,10 +8,6 @@ use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use ntesim_core::buffs::dispatch::{DecayPolicy, RefreshPolicy};
 use std::collections::{BTreeMap, BTreeSet};
 
-use ntesim_contracts::hypotheses::HypothesisId;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::CombatUnbalValueAsTargetGaugeV1;
-
 pub(crate) const BROKEN_STATUS_ID: &str = "ntesim.status.broken";
 pub(crate) const BROKEN_STATUS_TAG: &str = "ntesim.status.broken";
 const BROKEN_STATUS_SOURCE: &str = "content:break_model";
@@ -66,11 +62,6 @@ pub(super) fn admit_authored(
             .checked_add(1)
             .ok_or("target break generation overflow")?;
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     ctx.state.targets[target_index]
         .break_state
         .as_mut()
@@ -222,12 +213,6 @@ pub(crate) fn apply_unbalance(
     if break_state.broken_until_us.is_some() {
         return Ok(false);
     }
-
-    crate::runtime_api::record_hypothesis_id(
-        request,
-        &mut state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
 
     // Sample the outgoing multiplier at ReactionOrBreak settlement. The buff
     // service owns stacking, expiry, recipients and living-source eligibility.

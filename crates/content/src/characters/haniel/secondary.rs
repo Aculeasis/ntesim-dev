@@ -1,7 +1,6 @@
 //! Paid controls, explicit landing and engine-owned Support/entry selection.
 use crate::runtime_api::{CastContext, NormalActionOverride, SupportEntry};
 use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, state::ActorRuntime};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::HanielFullKitV1;
 pub(crate) const PLUNGE: &str = "GE_Player_Haniel_Airattack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Haniel020_PerfectEvadeAttack_Damage";
 pub(crate) const QTE: &str = "GE_Player_Haniel_QTE_Damage";
@@ -11,30 +10,19 @@ pub(crate) const ENTRY: SupportEntry = SupportEntry {
     damage_effect_id: QTE,
     hit_delay_us: 708_202,
     recovery_us: 1_177_904,
-    dispatch_model: MODEL,
-    packet_model: Some(MODEL),
     extra_damage_effects: &[],
 };
-pub(crate) fn accepted(req: &GameScenarioRequest) -> bool {
-    req.model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 pub(crate) fn validate_input(
     req: &GameScenarioRequest,
     input: PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
-    if input == PlayerInput::Jump && !accepted(req) {
-        return Err("Haniel Jump requires full_kit_v1".into());
-    }
-    if accepted(req) && matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
+) -> Result<bool, String> {
+    if matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
         if req.combat_stamina.is_none() {
             return Err("Haniel Dodge/Jump requires an explicit stamina profile".into());
         }
-        return Ok(Some(MODEL));
+        return Ok(true);
     }
-    Ok(None)
+    Ok(false)
 }
 pub(crate) fn replacement(actor: &ActorRuntime, now: u64) -> Option<NormalActionOverride> {
     let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
@@ -43,7 +31,6 @@ pub(crate) fn replacement(actor: &ActorRuntime, now: u64) -> Option<NormalAction
     super::clock::controls::riposte_available(state, now).then_some(NormalActionOverride {
         packet: RIPOSTE,
         role: Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),
-        model: MODEL,
         timing: Some((957_007, 400_000)),
     })
 }
@@ -108,13 +95,12 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::P
     Ok(plan)
 }
 pub(crate) fn entry(
-    req: &GameScenarioRequest,
+    _req: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
     new: usize,
     qualified_support: bool,
 ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
-    if !accepted(req)
-        || state.actors[new].locked_until_us > state.current_time_us
+    if state.actors[new].locked_until_us > state.current_time_us
         || matches!(&state.actors[new].character,crate::characters::RuntimeState::Haniel(s) if s.out_of_combat)
     {
         return Ok(None);
@@ -138,11 +124,6 @@ pub(crate) fn parry(
             "Haniel explicit parry requires a living active actor during a paid Dodge".into(),
         );
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        MODEL,
-    )?;
     ctx.state.actors[owner]
         .character
         .haniel_mut()?

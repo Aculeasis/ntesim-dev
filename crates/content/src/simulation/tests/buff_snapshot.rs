@@ -89,18 +89,10 @@ fn failed_admission_keeps_the_last_event_snapshot_and_unexpired_buffs() {
     assert_eq!(report["execution_completed"], false);
     assert_eq!(report["rejected_action"]["time_us"], 10);
     assert_eq!(report["final_buff_state"]["time_us"], 10);
-    assert_eq!(
-        report["final_buff_state"]["instances"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
-    assert!(
-        report["final_buff_state"]["instances"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|b| b["stacks"] == 1)
-    );
+    let active = super::support::final_buffs(&report);
+    for id in ["knight_candy.crit_damage", "fireflies.crit_damage"] {
+        let buff = active.iter().find(|buff| buff["id"] == id).unwrap();
+        assert_eq!(buff["stacks"], 1);
+        assert_eq!(buff["duration"]["expires_at_us"], 10_000_000);
+    }
 }

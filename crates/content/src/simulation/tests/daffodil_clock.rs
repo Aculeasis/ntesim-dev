@@ -4,9 +4,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::daffodil_actions::request();
-    let model = crate::characters::daffodil::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actors[0].initial_energy = 0;
     req.actors[0].talent_levels = Some([8; 3]);
     req.relative_duration_us = 40_000_000;

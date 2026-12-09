@@ -64,8 +64,7 @@ pub(crate) fn project(
             "native_description": {
                 "key": description["Key"],
                 "localized": description["LocalizedString"],
-            },
-            "scope": crate::weapons::rose::HYPOTHESIS_ID.description()
+            }
         }),
     )
 }

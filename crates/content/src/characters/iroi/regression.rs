@@ -1,20 +1,9 @@
-use crate::HypothesisId;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{
     ExactFraction, GameCausalTrigger,
     events::{GameEventData, ScheduledGameEvent},
 };
 use ntesim_core::execution::CausalPriority;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::IroiRegressionV1;
-
-pub(crate) fn accepted(request: &crate::simulation::GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum LambType {
@@ -150,7 +139,6 @@ pub(crate) fn voluntary_regress_all_allies(ctx: &mut CastContext<'_>) -> Result<
         )?;
     }
 
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     Ok(())
 }
 
@@ -160,7 +148,7 @@ pub(crate) fn on_ally_fallen(
     fallen_actor_index: usize,
     trigger: GameCausalTrigger,
 ) -> Result<(), String> {
-    if fallen_actor_index == iroi_actor_index || !accepted(ctx.request) {
+    if fallen_actor_index == iroi_actor_index {
         return Ok(());
     }
 
@@ -241,12 +229,6 @@ pub(crate) fn on_ally_fallen(
         }
     }
 
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
-
     Ok(())
 }
 
@@ -283,7 +265,6 @@ pub(crate) fn on_lamb_ai_tick(
         "GA_Oneiroi_Skill",
         effect,
         None,
-        &ctx.state.execution_model_assumptions,
     )?;
     let index = crate::characters::resonance::skill_coordinate(
         &ctx.request.actors[owner],
@@ -396,12 +377,6 @@ pub(crate) fn revive_regression(
             )) if *owner == iroi_actor_index && *ally_index == target_ally_index
         )
     });
-
-    crate::runtime_api::record_hypothesis_id(
-        request,
-        &mut state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
 
     // Settle restored HP and resources
     // With A6: 100% own MaxHP + 50 Cycle + 50 conventional Ultimate Energy directly

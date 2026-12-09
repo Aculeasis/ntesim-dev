@@ -130,17 +130,10 @@ fn source_csv_uses_exact_decimal_terms_and_quotes_nested_receipts_and_ids() {
         include_str!("../../../../../presets/native/live-control.nte"),
         Default::default(),
     );
-    saved
-        .execution
-        .report
-        .declared_model_assumption_ids
-        .insert("test,\"id\"".into());
     saved.damage.contributions[0].totals.exact =
         ExactFraction::new(u128::from(u64::MAX) + 123, 1).unwrap();
     let tables = saved.csv_tables().unwrap();
-    assert_eq!(tables.len(), 8);
-    assert!(tables["assumptions.csv"].contains("\"scope\",\"id\"\r\n"));
-    assert!(tables["assumptions.csv"].contains("\"declared\",\"test,\"\"id\"\"\"\r\n"));
+    assert_eq!(tables.len(), 7);
     assert!(tables["contributions.csv"].contains("\"18446744073709551738\""));
     assert!(tables["timeline.csv"].contains("\"\"fractional_resources\"\""));
     for table in tables.values() {

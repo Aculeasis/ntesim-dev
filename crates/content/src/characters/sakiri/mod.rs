@@ -6,10 +6,6 @@ pub(crate) mod passive;
 pub(crate) mod preview;
 pub(crate) mod riposte;
 pub(crate) mod skill;
-pub(crate) const BURST_ATK_MODEL: crate::HypothesisId = crate::HypothesisId::SakiriBurstAtkV1;
-pub(crate) fn source_assumptions() -> std::collections::BTreeMap<String, String> {
-    [(BURST_ATK_MODEL.into(), BURST_ATK_MODEL.description().into())].into()
-}
 pub(crate) mod support;
 pub(crate) mod timing;
 

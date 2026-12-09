@@ -355,7 +355,7 @@ fn haniel_selected_awakenings_separate_ace_effects_from_resonance() {
             0,
             "GA_Haniel_UltraSkill",
             "GE_Player_Haniel_Ultraskill1_Damage",
-            100,
+            120,
             20_000_000,
         )];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();

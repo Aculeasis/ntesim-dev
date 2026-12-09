@@ -25,9 +25,6 @@ fn request(tier: u32, qualified: bool, awakening: u32) -> GameScenarioRequest {
             delivered_damage: 3000,
         })
         .collect();
-    let id = crate::simulation::events::INCOMING_DAMAGE_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req
 }
 

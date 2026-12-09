@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::json;
 
 struct DirectPacket {
@@ -12,8 +11,6 @@ struct DirectOwner {
     ability: &'static str,
     source: &'static str,
     event_kind: &'static str,
-    energy_hypothesis_id: &'static str,
-    input_hypothesis_id: &'static str,
     packets: &'static [DirectPacket],
 }
 
@@ -23,10 +20,6 @@ const DIRECT_OWNERS: &[DirectOwner] = &[
         ability: "GA_Daffodill_Melee",
         source: "daffodil_hit",
         event_kind: "daffodil_direct_packet_energy_grant",
-        energy_hypothesis_id:
-            crate::simulation::energy::DAFFODIL_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID.as_str(),
-        input_hypothesis_id: crate::characters::daffodil::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .as_str(),
         packets: &[
             DirectPacket {
                 effect: "GE_Player_Daffodill_Branch1_Damage",
@@ -75,10 +68,6 @@ const DIRECT_OWNERS: &[DirectOwner] = &[
         ability: "GA_Mitsuki_Melee",
         source: "aurelia_hit",
         event_kind: "aurelia_direct_packet_energy_grant",
-        energy_hypothesis_id: crate::simulation::energy::AURELIA_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .as_str(),
-        input_hypothesis_id: crate::characters::aurelia::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .as_str(),
         packets: &[
             DirectPacket {
                 effect: "GE_Player_Mitsuki_AirAttack_Damage",
@@ -95,10 +84,6 @@ const DIRECT_OWNERS: &[DirectOwner] = &[
         ability: "GA_Sagiri_Melee",
         source: "sakiri_hit",
         event_kind: "sakiri_direct_packet_energy_grant",
-        energy_hypothesis_id: crate::simulation::energy::SAKIRI_DIRECT_PACKET_ENERGY_HYPOTHESIS_ID
-            .as_str(),
-        input_hypothesis_id: crate::characters::sakiri::skill::DIRECT_PACKET_INPUTS_HYPOTHESIS_ID
-            .as_str(),
         packets: &[DirectPacket {
             effect: "GE_Player_Sagiri_AirAttack1_Damage",
             charge_milli: 2500,
@@ -214,40 +199,33 @@ fn exact_direct_inputs_use_owner_scoped_chargeadd_and_shared_team_settlement() {
             .enumerate()
             .map(|(index, packet)| direct_action(owner, packet.effect, index as u64 * 1000, 100))
             .collect();
+        let expected_packets: Vec<_> = owner
+            .packets
+            .iter()
+            .flat_map(|packet| {
+                let count = if packet.effect == "GE_Player_Mitsuki_EvadeBranch_Damage" {
+                    4 // Staccato delivers four contacts during its finite ride.
+                } else {
+                    1
+                };
+                std::iter::repeat_n(packet, count)
+            })
+            .collect();
 
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(report["execution_completed"], true, "{}", owner.character);
         assert_eq!(
             report["hits_settled"],
-            owner.packets.len(),
+            expected_packets.len(),
             "{}",
             owner.character
         );
         assert_eq!(
             report["hit_receipts"].as_array().unwrap().len(),
-            owner.packets.len()
+            expected_packets.len()
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            owner.energy_hypothesis_id
-        ));
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            owner.input_hypothesis_id
-        ));
-        assert!(!has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            match owner.character {
-                "character:1054" =>
-                    crate::simulation::energy::DAFFODIL_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
-                "character:1070" =>
-                    crate::simulation::energy::AURELIA_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
-                _ => crate::simulation::energy::SAKIRI_HIT_ENERGY_HYPOTHESIS_ID.as_str(),
-            }
-        ));
 
-        let expected_hits = owner
-            .packets
+        let expected_hits = expected_packets
             .iter()
             .map(|packet| packet.effect)
             .collect::<Vec<_>>();
@@ -267,15 +245,14 @@ fn exact_direct_inputs_use_owner_scoped_chargeadd_and_shared_team_settlement() {
             .iter()
             .filter(|event| event["event_kind"] == owner.event_kind)
             .collect::<Vec<_>>();
-        assert_eq!(events.len(), owner.packets.len(), "{}", owner.character);
-        let charges = owner
-            .packets
+        assert_eq!(events.len(), expected_packets.len(), "{}", owner.character);
+        let charges = expected_packets
             .iter()
             .map(|packet| packet.charge_milli)
             .collect::<Vec<_>>();
         let mut energy_before = [0_u64; 3];
         let mut remainder = [0_u64; 3];
-        for (packet_index, packet) in owner.packets.iter().enumerate() {
+        for (packet_index, packet) in expected_packets.into_iter().enumerate() {
             let fanout = &events[packet_index]["energy_fanout"];
             assert_eq!(fanout["source"], owner.source);
             assert_eq!(fanout["source_actor_index"], 0);
@@ -329,7 +306,7 @@ fn exact_direct_inputs_use_owner_scoped_chargeadd_and_shared_team_settlement() {
 }
 
 #[test]
-fn direct_packet_energy_records_and_validates_its_own_hypothesis() {
+fn direct_packet_energy_delivers_one_hit_per_supported_owner() {
     for owner in DIRECT_OWNERS {
         let mut req = team_request(owner);
         for actor in &mut req.actors {
@@ -344,17 +321,6 @@ fn direct_packet_energy_records_and_validates_its_own_hypothesis() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], 1);
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            owner.energy_hypothesis_id
-        ));
-
-        req.model_assumptions.insert(
-            owner.energy_hypothesis_id.into(),
-            "conflicting description".into(),
-        );
-        let conflicting = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-        assert!(conflicting.contains("conflicting reached model hypothesis"));
     }
 }
 
@@ -417,9 +383,5 @@ fn direct_packet_energy_keeps_positive_loss_delivery_and_dead_recipient_gates() 
                 .iter()
                 .all(|event| event["event_kind"] != owner.event_kind)
         );
-        assert!(!has_assumption_id(
-            &zero["resolved_model_assumption_ids"],
-            owner.energy_hypothesis_id
-        ));
     }
 }

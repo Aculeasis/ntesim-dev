@@ -11,7 +11,6 @@ mod configured_fireflies_amount_cap_and_exact_expiry_are_honored;
 mod connected_hit_callbacks_do_not_run_for_targets_already_defeated;
 mod daffodil_kit;
 mod edgar_kit;
-mod fireflies_hypotheses_require_exact_strict_acceptance;
 mod good_boy_team_atk_buff_lifecycle_and_damage_scaling;
 mod haniel_kit;
 mod hathor_kit;

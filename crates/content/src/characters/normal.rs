@@ -71,9 +71,7 @@ impl RuntimeState {
                 super::haniel::clock::controls::normal_stage(s, now, true)
             }
             Self::Haniel(s) => ordinary!(s),
-            Self::Fadia(s) if s.full_kit && s.lilith_until_us.is_some_and(|end| now < end) => {
-                s.lilith_stage
-            }
+            Self::Fadia(s) if s.lilith_until_us.is_some_and(|end| now < end) => s.lilith_stage,
             Self::Fadia(s) => ordinary!(s),
             Self::Lacrimosa(s) => ordinary!(s),
             Self::Zankou(s) => ordinary!(s),

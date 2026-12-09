@@ -50,7 +50,7 @@ has no serialized cooldown or application requirement. The timed effect uses
 `DamageUpGeneralBase`. The `Cau_Fork_ThiefCandy` bytecode selects
 `buff_ThiefCandy_Up` using the rank buff present on the owner.
 
-`weapons.thief_candy_v1` applies one wearer-only stack for each admitted
+Thief's Candy applies one wearer-only stack for each admitted
 `dash[critical=true]`. The duration resets to 10 seconds on every trigger,
 including at the cap, and all stacks expire together. Switching preserves
 the window. Each stack joins the additive general damage bonus zone
@@ -58,10 +58,10 @@ the window. Each stack joins the additive general damage bonus zone
 Critical Dodge success is an explicit scenario input. Native success timing
 and engine-internal effect application order remain unverified.
 
-The continuing Sakiri test checks all refinements against independent packet
-coefficients and a Mint peer's unboosted damage. A plain dash leaves the window
-unchanged, a Critical Dodge at cap extends it to 16 s, and the wearer's
-switch-in Support packet at 14.05 s uses the preserved stacks. A fresh window
-expires exactly at 28.2 s, when the wearer's next Normal packet returns to 403
-damage at 1,000 ATK. The test also checks energy and serialized replay across
-all five ranks. [Scenario](../../../../examples/thief-candy-dodge-cycles.nte)
+The continuing Sakiri test checks all five refinements against a run with the
+weapon passive removed. A plain Dodge leaves the window unchanged. A Critical
+Dodge at cap refreshes the window, and the wearer's switch-in Support uses the
+preserved stacks. Normal hits between windows lose the bonus, Mint stays
+unboosted, and serialized replay reproduces the result. The scenario exercises
+the weapon trigger without a stamina profile or a Sakiri Riposte.
+[Scenario](../../../../examples/thief-candy-dodge-cycles.nte)

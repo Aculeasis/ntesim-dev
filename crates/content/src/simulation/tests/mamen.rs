@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -66,10 +65,6 @@ fn mamen_projection_binds_five_refinements_with_independent_oracles() {
         assert_eq!(report["compiled_proc"]["max_stacks"], 10);
         assert_eq!(report["native_parameter_report"]["parameter_count"], 2);
         assert_eq!(report["runtime_execution_validated"], true);
-        assert_eq!(
-            report["scope"],
-            Value::String(crate::weapons::mamen::HYPOTHESIS_ID.description().into())
-        );
         assert_eq!(
             report["passive_description"]["localized"],
             "Increases Cosmos DMG by <lv>{1}</> for every <lv>{0}</> Fons the wearer holds, up to <lv>10</> stacks."
@@ -223,7 +218,7 @@ fn mamen_each_wearer_uses_its_own_fons_across_a_real_cosmos_party_rotation() {
     edgar.character_id = "character:1021".into();
     edgar.gear_procs = vec![mamen_proc(Some(400_000))];
     req.actors.push(edgar);
-    req.relative_duration_us = 6_000_000;
+    req.relative_duration_us = 12_000_000;
     req.actions.extend([
         GameActionCommand::SwitchActor {
             timestamp_us: 1_000_000,
@@ -244,12 +239,12 @@ fn mamen_each_wearer_uses_its_own_fons_across_a_real_cosmos_party_rotation() {
             hit_delay_us: 100,
         },
         GameActionCommand::SwitchActor {
-            timestamp_us: 5_000_000,
+            timestamp_us: 9_000_000,
             target_actor_index: 0,
             cooldown_us: 0,
         },
         GameActionCommand::InvokeAbility {
-            timestamp_us: 5_000_001,
+            timestamp_us: 9_000_001,
             actor_index: 0,
             ability_id: "GA_Chiichan073_Melee".into(),
             damage_effect_id: "GE_Player_Chiichan073_Melee1_Damage".into(),
@@ -263,6 +258,7 @@ fn mamen_each_wearer_uses_its_own_fons_across_a_real_cosmos_party_rotation() {
         },
     ]);
 
+    super::edgar_full::hold(&mut req, 2, 4_900_000);
     let mut baseline = req.clone();
     for actor in &mut baseline.actors {
         actor.gear_procs.clear();
@@ -312,10 +308,6 @@ fn mamen_each_wearer_uses_its_own_fons_across_a_real_cosmos_party_rotation() {
             bare.numerator * boosted.denominator * 12
         );
     }
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "weapons.contemplative_cat_v1"
-    ));
 }
 
 fn rounded(report: &Value) -> Vec<u64> {
@@ -472,33 +464,12 @@ fn mamen_missing_weapon_fons_fails_only_when_passive_damage_is_reached() {
 }
 
 #[test]
-fn mamen_initialize_records_the_hypothesis_in_combat_provenance() {
+fn mamen_cosmos_scenario_completes() {
     let req = cosmos_fixture();
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert!(has_assumption_id(
-        &report["callback_model_assumption_ids"],
-        crate::weapons::mamen::HYPOTHESIS_ID.as_str()
-    ));
-}
-
-#[test]
-fn mamen_projection_report_carries_the_modeled_hypothesis() {
-    let tables = projection_tables();
-    let mut actor = projection_actor();
-    let report =
-        crate::weapons::mamen::projection::project(&tables, 1, "ntesim-current", &mut actor, &[])
-            .unwrap();
-    assert_eq!(
-        report["scope"],
-        Value::String(crate::weapons::mamen::HYPOTHESIS_ID.description().into())
-    );
-    assert_eq!(
-        crate::weapons::mamen::HYPOTHESIS_ID,
-        "weapons.contemplative_cat_v1"
     );
 }

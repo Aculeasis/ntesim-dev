@@ -269,8 +269,8 @@ fn snowman_scenario_without_shield_deals_unbuffed_damage() {
     );
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
-        json!("1000/1"),
-        "1000 static ATK with no shield stays 1000: the bonus is not silently applied"
+        json!("1200/1"),
+        "Baicang's intrinsic 20% base ATK applies on field without Snowman's shield bonus"
     );
 }
 
@@ -304,7 +304,7 @@ fn snowman_shielded_scenario_adds_base_atk_scaled_bonus() {
     actor.static_stats.crit_rate = Ratio::zero();
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
-    req.relative_duration_us = 1_000_000;
+    req.relative_duration_us = 2_000_000;
     req.actions = vec![
         def_action(
             0,
@@ -316,7 +316,7 @@ fn snowman_shielded_scenario_adds_base_atk_scaled_bonus() {
             },
         ),
         make_action(
-            1_000,
+            851_610,
             0,
             "GA_Adler_Melee",
             "GE_Player_Adler_Melee1_Damage",
@@ -392,22 +392,5 @@ fn snowman_bonus_removed_when_incoming_damage_depletes_shield() {
     assert!(
         zone_modifiers(&req, &state, 2).atk_percent.is_zero(),
         "a fully depleted shield removes the ATK bonus"
-    );
-}
-
-#[test]
-fn strict_recorder_accepts_snowman_hypothesis() {
-    let req = research_request();
-    let mut reached = BTreeMap::new();
-    crate::runtime_api::record_hypothesis(
-        &req,
-        &mut reached,
-        crate::weapons::snowman::HYPOTHESIS_ID,
-        crate::weapons::snowman::HYPOTHESIS_ID.description(),
-    )
-    .unwrap();
-    assert_eq!(
-        reached[crate::weapons::snowman::HYPOTHESIS_ID.as_str()],
-        crate::weapons::snowman::HYPOTHESIS_ID.description()
     );
 }

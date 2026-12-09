@@ -57,8 +57,7 @@ pub fn run_acceptance_pipeline(
     if request.schema_version != 1 || request.content_id != "ntesim-current" {
         return Err("unsupported schema version or content_id".into());
     }
-    if request.hypothesis.trim().is_empty()
-        || request.scenarios.is_empty()
+    if request.scenarios.is_empty()
         || request
             .scenarios
             .iter()
@@ -67,7 +66,7 @@ pub fn run_acceptance_pipeline(
             .len()
             != request.scenarios.len()
     {
-        return Err("acceptance requires a hypothesis and distinct nonempty scenarios".into());
+        return Err("acceptance requires distinct nonempty scenarios".into());
     }
     for (name, seeds) in [
         ("screening", &request.screening_seeds),
@@ -420,7 +419,6 @@ pub fn run_acceptance_pipeline(
             Ok(FinalistValidationRequest {
                 schema_version: 1,
                 content_id: request.content_id.clone(),
-                hypothesis: request.hypothesis.clone(),
                 composition: composition.into(),
                 scenario_kind: *scenario,
                 seeds: request.finalist_seeds.clone(),

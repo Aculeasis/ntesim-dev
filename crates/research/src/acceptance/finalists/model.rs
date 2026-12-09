@@ -1,7 +1,5 @@
 use super::*;
 
-pub const DEFAULT_FINALIST_HYPOTHESIS: &str = "Finalist evaluation under explicit research crit hypothesis, 1000-seed Monte Carlo trials, resource sustainability, and worsened timing checks (+10%, +20%).";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FinalistClassification {
@@ -15,10 +13,10 @@ pub enum FinalistClassification {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct FinalistValidationRequest {
     pub schema_version: u32,
     pub content_id: String,
-    pub hypothesis: String,
     /// Plus-separated composition of 4 character slugs (e.g. "sakiri+lacrimosa+skia+nanally").
     pub composition: String,
     #[serde(default = "default_scenario_kind")]
@@ -75,7 +73,6 @@ pub struct FinalistEvaluationReport {
     pub superiority_confirmed: bool,
     pub timing_summaries: Vec<FinalistTimingSummary>,
     pub batch_statistics: Vec<Statistics>,
-    pub hypothesis: String,
     pub blockers: Vec<String>,
     pub engine_version: String,
     pub engine_source_sha256: String,

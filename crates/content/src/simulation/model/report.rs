@@ -3,7 +3,7 @@ use crate::rng::Sample;
 use ntesim_contracts::Quality;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 fn is_zero_u64(value: &u64) -> bool {
     *value == 0
@@ -429,8 +429,6 @@ impl GameEventReceipt {
 pub struct ActionMetadataOccurrence {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub switch_origin: Option<GameSwitchOrigin>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub execution_model_assumption_ids: Vec<String>,
     pub command_indices: Vec<usize>,
     pub actor_index: usize,
     pub ability_id: String,
@@ -593,8 +591,6 @@ pub struct GameHitReceipt {
     pub switch_origin: Option<GameSwitchOrigin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub break_contribution: Option<GameBreakContribution>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub execution_model_assumption_ids: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command_index: Option<usize>,
     pub time_us: u64,
@@ -694,12 +690,6 @@ pub struct GameScenarioReport {
     pub status: String,
     pub quality: Quality,
     pub game_dps_computed: bool,
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub declared_model_assumption_ids: BTreeSet<String>,
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub resolved_model_assumption_ids: BTreeSet<String>,
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub callback_model_assumption_ids: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub evidence_catalog: Vec<ntesim_data::native_action_metadata::NativeEvidence>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -766,6 +756,7 @@ pub struct GameScenarioReport {
     pub field_times: Vec<ntesim_contracts::TimeBasisPair<u64>>,
     pub engine_version: String,
     pub engine_source_sha256: String,
+    pub combat_setup_sha256: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]

@@ -51,9 +51,9 @@ fn refreshes(report: &serde_json::Value) -> usize {
 #[test]
 fn word_refresh_preserves_original_snapshot_source_phase_and_ordinary_cap() {
     let report = run(&scenario());
-    // Third Normal generates Bless4.166255; the switch creates no extra Word.
+    // Qualified Support generates the first Word; third Normal generates Bless at 4.166255.
     // Ordinary .99s phase continues through18.81, not19.016255 after a reset.
-    assert_eq!(refreshes(&report), 1);
+    assert_eq!(refreshes(&report), 2);
     let ticks = ticks(&report);
     assert_eq!(ticks.len(), 19);
     for (index, tick) in ticks.iter().enumerate() {
@@ -86,13 +86,13 @@ fn word_refresh_retains_zankou_three_stack_policy_without_tick_recursion() {
         normal(11_400_000),
     ]);
     let report = run(&req);
-    assert_eq!(refreshes(&report), 3);
+    assert_eq!(refreshes(&report), 4);
     assert_eq!(ticks(&report).len(), 26);
     for (index, tick) in ticks(&report).iter().enumerate() {
         // Zankou self CI does not modify the original Baicang capture.
-        let expected = if index < 4 {
+        let expected = if index == 0 {
             2700
-        } else if index < 8 {
+        } else if index < 4 {
             5400
         } else {
             8100
@@ -118,8 +118,8 @@ fn absent_expired_or_locked_passive_scorch_is_not_created() {
     req.actions
         .extend([normal(17_000_000), normal(18_000_000), normal(19_000_000)]);
     let report = run(&req);
-    assert_eq!(refreshes(&report), 0);
-    assert_eq!(ticks(&report).len(), 15);
+    assert_eq!(refreshes(&report), 1);
+    assert_eq!(ticks(&report).len(), 16);
 
     let mut req = scenario();
     req.actors[0].character_level = 20;

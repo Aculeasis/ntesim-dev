@@ -17,12 +17,6 @@ fn request(targets: usize) -> GameScenarioRequest {
     }
     req.actions.clear();
     req.relative_duration_us = 120_000_000;
-    req.model_assumptions.insert(
-        crate::HypothesisId::MintOrdinaryClockV1.into(),
-        crate::HypothesisId::MintOrdinaryClockV1
-            .description()
-            .into(),
-    );
     req
 }
 fn action(time: u64, ability: &str) -> GameActionCommand {

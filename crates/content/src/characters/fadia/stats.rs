@@ -150,20 +150,14 @@ fn add_flat(
     )
 }
 pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    if !super::effects::accepted(ctx.request)
-        || ctx.state.actors[owner]
-            .character
-            .fadia_mut()?
-            .membership
-            .is_some()
+    if ctx.state.actors[owner]
+        .character
+        .fadia_mut()?
+        .membership
+        .is_some()
     {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        super::effects::MODEL,
-    )?;
     let before = ctx.state.actors[owner].hp_max_base;
     if ctx.request.actors[owner].awakening.has_effect(3) {
         base(ctx, owner, before.mul(F::new(13, 10)?)?, Cause::BaseHp)?;
@@ -235,10 +229,7 @@ pub(crate) fn nova_end(
     owner: usize,
     index: usize,
 ) -> Result<(), String> {
-    if !super::effects::accepted(ctx.request)
-        || !unlocked(ctx, owner, 2)?
-        || ctx.state.targets[index].hp_current == 0
-    {
+    if !unlocked(ctx, owner, 2)? || ctx.state.targets[index].hp_current == 0 {
         return Ok(());
     }
     let Some(member) = ctx.state.actors[owner]

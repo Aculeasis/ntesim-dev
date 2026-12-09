@@ -1,6 +1,5 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn fixture() -> GameScenarioRequest {
     super::redirect_weapon_fixture(
@@ -72,10 +71,6 @@ fn noros_buffs_only_successful_skill_and_uses_separate_buff_and_cooldown_boundar
             .collect::<Vec<_>>(),
         vec![100, 20_000_100]
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        crate::weapons::noros::HYPOTHESIS_ID.as_str()
-    ));
 }
 
 #[test]

@@ -3,9 +3,6 @@ use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_pressed::request(targets);
-    let model = crate::characters::chiz::pressed::held::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.relative_duration_us = 30_000_000;
     req
 }
@@ -193,9 +190,6 @@ fn chiz_defeat_cancels_future_loop_costs_without_refunding_already_drawn_princip
     for (death, loan, hits) in [(2_513_135, 0, 4), (2_513_137, 1875, 6)] {
         let mut req = request(1);
         hold(&mut req, 0, 10_000_000);
-        let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
         req.incoming_damage_events
             .push(crate::simulation::GameActorDamageEvent {
                 timestamp_us: death,

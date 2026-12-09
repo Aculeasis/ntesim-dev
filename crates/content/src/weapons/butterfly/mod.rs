@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 mod config;
 pub(crate) use config::validate_config;
 pub(crate) mod projection;
@@ -7,8 +6,6 @@ use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::WeaponsRealityRefugeV2;
 
 pub(crate) const ATTACHMENT_DAMAGE_TAG: &str = "ntesim.damage.attachment";
 const ULT_ATTACHMENT_BUFF_ID: &str = "butterfly.ult_attachment";
@@ -24,7 +21,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         else {
             continue;
         };
-        ctx.record_hypothesis(HYPOTHESIS_ID)?;
         if ctx.action_metadata.input_role == Some(InputActionRole::Ultimate) {
             let bonus = ExactFraction::from_ratio(*ult_attachment_bonus)?;
             crate::simulation::state::apply_timed_buff(

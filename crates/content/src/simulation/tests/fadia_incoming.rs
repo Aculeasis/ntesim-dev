@@ -11,13 +11,6 @@ fn request() -> GameScenarioRequest {
     ally.character_id = "character:1019".into();
     ally.initial_hp = 10000;
     req.actors.push(ally);
-    for model in [
-        crate::characters::fadia::incoming::MODEL,
-        crate::HypothesisId::CombatIncomingDamageFixtureV1,
-    ] {
-        req.model_assumptions
-            .insert(model.into(), model.description().into());
-    }
     req
 }
 fn event(time: u64, actor_index: usize, delivered_damage: u64) -> GameActorDamageEvent {
@@ -76,15 +69,13 @@ fn fadia_intercepts_before_shields_and_preserves_one_hp_without_a_reverse_pass_m
 #[test]
 fn incoming_defense_precedes_fadia_shares_and_never_mitigates_children_again() {
     let mut req = request();
+    req.actors[1].character_id = "character:1008".into();
     for (actor, def) in req.actors.iter_mut().zip([108000, 1080]) {
         actor.static_stats.base_def = Some(def);
         actor.static_stats.def = def;
         actor.static_stats.def_percent = Ratio::zero();
         actor.static_stats.def_flat = Ratio::zero();
     }
-    let model = crate::HypothesisId::CombatIncomingDefenseV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.incoming_damage_events = vec![event(0, 1, 1000)];
     req.incoming_dummy_sources.insert(0, 0);
     req.incoming_damage_basis
@@ -158,9 +149,6 @@ fn fadia_captures_survival_for_one_hit_and_rechecks_living_allies_on_the_next() 
 #[test]
 fn fadia_does_not_redistribute_explicit_paid_hp_costs() {
     let mut req = request();
-    let model = crate::HypothesisId::CombatHpCostFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.hp_cost_events = vec![GameActorHpCostEvent {
         timestamp_us: 0,
         actor_index: 1,
@@ -213,12 +201,6 @@ fn fadia_does_not_redirect_a_dodge_immune_original_hit() {
     let mut fadia = request().actors.remove(0);
     fadia.slot = 1;
     req.actors.push(fadia);
-    let model = crate::characters::fadia::incoming::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
-    let model = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     super::blackbird_secondary::stamina(&mut req, 100);
     req.actions = vec![super::blackbird_secondary::dash(0, false)];
     req.incoming_damage_events = vec![event(100000, 0, 1000)];
@@ -241,9 +223,9 @@ fn fadia_redirected_hp_observations_feed_edgar_actual_loss_instead_of_the_reques
     req.incoming_damage_events = vec![event(0, 1, 1000)];
     let r = super::edgar_full::run(&req);
     accounted(&r["incoming_damage_receipts"][0]);
-    // Fadia loses99 and Mint500, both at10000MaxHP: (99+500)/10000/.03.
+    // Fadia loses 99 and Mint 500, both at 11000 Max HP: (99+500)/11000/.03.
     assert_eq!(
         r["final_actor_states"][2]["fractional_resources"]["edgar.pending_charge"]["current"],
-        serde_json::json!("599/300")
+        serde_json::json!("599/330")
     );
 }

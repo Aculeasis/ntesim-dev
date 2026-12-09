@@ -111,7 +111,6 @@ pub fn compile(
     Ok(
         json!({"ability_id":text(action,"Key")?, "purchased_level":purchased_level,
         "breakthrough":breakthrough, "awakening":awakening, "purchase_steps":reached,
-        "evidence":table.evidence(id),
-        "model_assumption":"Initial purchased level 1; native cost coordinate L buys level L+1."}),
+        "evidence":table.evidence(id)}),
     )
 }

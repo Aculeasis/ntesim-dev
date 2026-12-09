@@ -129,9 +129,6 @@ fn sakiri_support_grants_once_from_first_positive_recipient_and_not_after_same_t
     req.targets[0].resistance = Ratio::zero();
     req.actions.truncate(1);
     req.relative_duration_us = 1_000_000;
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 100_000,

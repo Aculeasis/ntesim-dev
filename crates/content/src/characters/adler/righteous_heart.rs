@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::simulation::{GameActorConfig, GameScenarioRequest};
 use ntesim_core::buffs::dispatch::{
     BuffDefinition, BuffManager, BuffRecipient, BuffSourceLifetime, BuffStackingScope, DecayPolicy,
@@ -6,24 +5,13 @@ use ntesim_core::buffs::dispatch::{
 };
 use std::collections::BTreeMap;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::AdlerRighteousHeartV1;
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
-
 pub(crate) fn initialize_team(
     config: &GameActorConfig,
     actor_index: usize,
     buffs: &mut BuffManager,
-    request: &GameScenarioRequest,
-    assumptions: &mut BTreeMap<String, String>,
+    _request: &GameScenarioRequest,
 ) -> Result<(), String> {
-    if config.character_id != "character:1033" || !accepted(request) {
+    if config.character_id != "character:1033" {
         return Ok(());
     }
     let breakthrough = ntesim_data::skill_levels::breakthrough(
@@ -34,7 +22,6 @@ pub(crate) fn initialize_team(
     if breakthrough < 4 {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
     buffs
         .apply_buff(
             BuffDefinition {

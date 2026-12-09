@@ -1,5 +1,4 @@
 use super::dot_kind::DotKind;
-use crate::HypothesisId;
 use crate::formula::Ratio;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
@@ -16,9 +15,6 @@ pub(crate) const VILE_ASH_TICK_PERIOD_US: u64 = 1_000_000;
 pub(crate) const VILE_ASH_DURATION_US: u64 = 30_000_000;
 pub(crate) const VILE_ASH_STACK_CAP: u32 = 10;
 pub(crate) const VILE_ASH_ULTRA_STACKS: u32 = 5;
-
-pub(crate) const VILE_ASH_SCHEDULING_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::CharacterZankouVileAshDotSchedulingV2;
 
 #[derive(Clone, Debug)]
 pub(crate) struct VileAshTrain {
@@ -79,7 +75,6 @@ fn native_dot_rate(
             damage_effect_id: kind.packet(),
             array_index,
             research_metadata: None,
-            model_assumptions: &request.model_assumptions,
         },
     )?;
     Ok((coeff.rate, coeff.scaling_stat))
@@ -162,12 +157,11 @@ fn prepare_application(
     array_index: u32,
     application_us: u64,
 ) -> Result<(), String> {
-    ctx.record_hypothesis(kind.hypothesis())?;
     application_us
         .checked_add(VILE_ASH_DURATION_US)
         .ok_or("Zankou DoT deadline overflow")?;
     let (k_native, scaling_stat) = native_dot_rate(ctx.request, ctx.config, array_index, kind)?;
-    // Resolve reached packet assumptions during admission, before any costs
+    // Resolve packet dependencies during admission, before any costs
     // or primary hits commit; subsequent ticks retain these frozen bytes.
     let metadata = std::sync::Arc::new(crate::simulation::metadata::resolve_packet_for_action(
         &ctx.request.content_id,
@@ -175,7 +169,6 @@ fn prepare_application(
         &ctx.config.character_id,
         ctx.action_metadata,
         kind.packet(),
-        &ctx.request.model_assumptions,
     )?);
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
@@ -412,8 +405,6 @@ pub(crate) fn continue_dot_train(ctx: &mut ActorHitContext<'_>) -> Result<(), St
     };
     continue_clock(
         DotClockContext {
-            request: ctx.request,
-            execution_assumptions: ctx.execution_assumptions,
             actor: ctx.actor,
             time_us: ctx.time_us,
             queue: ctx.queue,
@@ -435,8 +426,6 @@ pub(crate) fn continue_zero_packet(
     };
     continue_clock(
         DotClockContext {
-            request: ctx.request,
-            execution_assumptions: &mut ctx.state.execution_model_assumptions,
             actor: &mut ctx.state.actors[actor_index],
             time_us: ctx.state.current_time_us,
             queue: ctx.queue,
@@ -448,8 +437,6 @@ pub(crate) fn continue_zero_packet(
 }
 
 struct DotClockContext<'a> {
-    request: &'a GameScenarioRequest,
-    execution_assumptions: &'a mut std::collections::BTreeMap<String, String>,
     actor: &'a mut crate::simulation::state::ActorRuntime,
     time_us: u64,
     queue: &'a mut BinaryHeap,
@@ -461,11 +448,6 @@ fn continue_clock(
     kind: DotKind,
     target_index: usize,
 ) -> Result<(), String> {
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        ctx.execution_assumptions,
-        kind.hypothesis(),
-    )?;
     let source_alive = ctx.actor.hp > 0;
     let time_us = ctx.time_us;
     let state = ctx.actor.character.zankou_mut()?;

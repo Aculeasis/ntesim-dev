@@ -1,13 +1,10 @@
 //! Causal caster progress; persistent effects follow their declared shared clock domains.
-use crate::HypothesisId;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::{GameScenarioRequest, events::GameEventData};
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 
 mod projection;
 use projection::{Action, project};
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BaicangActorHitstopV1;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -41,21 +38,6 @@ impl State {
             .resolve_real_deadline(self.owner, start, deadline.checked_sub(start)?)
             .ok()
     }
-}
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(HYPOTHESIS_ID.as_str())
-        .map(String::as_str)
-        == Some(HYPOTHESIS_ID.description())
-}
-
-pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
-    if accepted(request) && !super::words::accepted(request) {
-        return Err("baicang.actor_hitstop_v1 requires baicang.power_words_v1".into());
-    }
-    Ok(())
 }
 
 pub(super) fn normal_gate(
@@ -101,10 +83,6 @@ pub(super) fn branch_continuation(state: &super::awakenings::State) -> Option<(u
 }
 
 pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) {
-        return Ok(());
-    }
-    ctx.record_hypothesis(HYPOTHESIS_ID)?;
     let action = Action::capture(ctx)?;
     let mut clock = std::mem::take(&mut ctx.actor.character.baicang_mut()?.clock);
     clock.owner = ctx.actor_index;
@@ -133,15 +111,12 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(super) fn capture_dodge(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &mut crate::simulation::state::ActorRuntime,
     queue: &mut crate::simulation::timer_queue::EventQueue,
     actor_index: usize,
     window: super::cancel::Window,
 ) -> Result<(), String> {
-    if !accepted(request) {
-        return Ok(());
-    }
     let mut clock = std::mem::take(&mut actor.character.baicang_mut()?.clock);
     clock.owner = actor_index;
     clock.current = Some(Action::dodge(window, actor.locked_until_us));
@@ -167,7 +142,7 @@ fn pause(effect: &str) -> Option<(u64, u64, u32)> {
 }
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !accepted(ctx.request) || ctx.applied_hp_loss == 0 {
+    if ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let Some((delay, duration, rate)) = pause(ctx.damage_effect_id) else {
@@ -182,11 +157,6 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if !clock.contacts.insert(ctx.damage_effect_id.into()) {
         return Ok(());
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        ctx.execution_assumptions,
-        HYPOTHESIS_ID,
-    )?;
     if delay != 0 {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue
@@ -249,19 +219,13 @@ pub(crate) fn execute(
     target: usize,
 ) -> Result<(), String> {
     // Execute pauses compare the defeated dummy with the owner's locked aim.
-    if accepted(ctx.request)
-        && target
-            == ctx.state.actors[owner]
-                .character
-                .baicang_mut()?
-                .clock
-                .aim_target
+    if target
+        == ctx.state.actors[owner]
+            .character
+            .baicang_mut()?
+            .clock
+            .aim_target
     {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            HYPOTHESIS_ID,
-        )?;
         event(ctx, owner, 300_000, 300_000)?;
     }
     Ok(())

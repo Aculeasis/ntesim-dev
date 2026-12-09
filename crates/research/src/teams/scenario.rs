@@ -33,16 +33,7 @@ pub fn compile_variant_scenario_with_actor_overrides(
         42,
         actor_overrides,
     )?;
-    // Published preview uses caller-supplied profile constants and gear proc
-    // parameters, so it is a declared research hypothesis.
-    scenario.model_assumptions.insert(
-        "published.preview_inputs_v1".into(),
-        "Published profile stats, action timing and caller-supplied gear proc parameters are preview hypotheses; build legality, native proc eligibility and complete combat coverage are unresolved.".into(),
-    );
-    scenario.model_assumptions.insert(
-        "crit.fixed_noncrit_preview_v1".into(),
-        "Published variant baseline uses fixed non-critical hit receipts; native critical eligibility and roll behavior are not evaluated.".into(),
-    );
+    // The preview uses caller-supplied stats and gear parameters.
     scenario.stochastic_crit = None;
     // Keep the same post-action preview window after any fixture entry offset.
     scenario.relative_duration_us =

@@ -20,7 +20,6 @@ pub(crate) struct StaticHpContribution {
 }
 
 pub(crate) struct StudioStaticHpEvidence {
-    pub(crate) hypothesis: crate::HypothesisId,
     pub(crate) id: &'static str,
     pub(crate) settlement: &'static str,
 }
@@ -74,14 +73,13 @@ pub(crate) fn compile_static_hp_weapon(
     weapon_id: &str,
     refinement: u32,
 ) -> Result<Option<Value>, String> {
-    let (native_id, label, expected, hp_parameter, hypothesis_id) =
+    let (native_id, label, expected, hp_parameter) =
         if weapon_id.eq_ignore_ascii_case("weapon:fork_yuren") {
             (
                 "fork_yuren",
                 "Rainman",
                 crate::weapons::yuren::projection::PARAMETERS,
                 "buff_bowenchanggui_HP",
-                crate::weapons::yuren::HYPOTHESIS_ID,
             )
         } else if weapon_id.eq_ignore_ascii_case("weapon:fork_Nakupeda") {
             (
@@ -89,7 +87,6 @@ pub(crate) fn compile_static_hp_weapon(
                 "Nacupeda",
                 crate::weapons::nakupeda::projection::PARAMETERS,
                 "buff_Nakipeda_Hp",
-                crate::weapons::nakupeda::HYPOTHESIS_ID,
             )
         } else {
             return Ok(None);
@@ -118,8 +115,7 @@ pub(crate) fn compile_static_hp_weapon(
         .unwrap()
         .clone();
     Ok(Some(json!({"weapon_id":weapon_id,"refinement":refinement,
-        "hp_bonus":bonus,"native_parameter":parameter,"native_parameter_report":native,
-        "hypothesis_id":hypothesis_id,"hypothesis":hypothesis_id.description()})))
+        "hp_bonus":bonus,"native_parameter":parameter,"native_parameter_report":native})))
 }
 
 pub(crate) struct WeaponParameters<'a> {

@@ -1,4 +1,3 @@
-use crate::HypothesisId;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
@@ -10,8 +9,6 @@ use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
 pub(crate) mod projection;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsCrimsonV1;
 
 pub(crate) const BUFF_ID: &str = "crimson.atk";
 pub(crate) const ATK_BONUS_KEY: &str = "atk_percent";
@@ -29,7 +26,6 @@ pub(crate) fn on_team_hit(
     source_actor_index: usize,
     packet: &PacketMetadata,
     time_us: u64,
-    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
     if packet.damage_kind != ntesim_core::combat::DamageKind::Elemental
         || packet.element != Some(DamageElement::Incantation)
@@ -50,7 +46,6 @@ pub(crate) fn on_team_hit(
             else {
                 continue;
             };
-            execution_assumptions.record_known(ctx.request, HYPOTHESIS_ID)?;
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us,

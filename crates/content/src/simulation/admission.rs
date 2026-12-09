@@ -141,7 +141,7 @@ fn resolve_action_selection(
     if let Some(selected) =
         crate::registry::utility_invocation(config, actor, &cmd.ability_id, time_us)
     {
-        return Ok(Ok(Some(utility::select(request, cmd, prepared, selected)?)));
+        return Ok(Ok(Some(utility::select(cmd, prepared, selected))));
     }
     let held = match crate::registry::held_normal_override(request, command_index, actor, time_us) {
         Ok(selected) => selected,
@@ -319,14 +319,6 @@ pub(super) fn admit_ability(
     }
 
     let config = &request.actors[cmd.actor_idx];
-    crate::registry::validate_ability_admission(
-        request,
-        config,
-        &state.actors[cmd.actor_idx],
-        &cmd.ability_id,
-        state.current_time_us,
-    )?;
-
     let prepared = resolved
         .as_ref()
         .or_else(|| {
@@ -335,17 +327,29 @@ pub(super) fn admit_ability(
                 .and_then(Option::as_ref)
         })
         .ok_or("prepared ability packet missing")?;
-    let selected_override = match resolve_action_selection(
-        request,
-        command_index,
-        config,
-        &state.actors[cmd.actor_idx],
-        state.current_time_us,
-        &mut cmd,
-        prepared,
-    )? {
-        Ok(opt) => opt,
-        Err(failure) => return Ok(Some(failure)),
+    let research_packet = prepared.is_authored_research_packet();
+    let selected_override = if research_packet {
+        None
+    } else {
+        crate::registry::validate_ability_admission(
+            request,
+            config,
+            &state.actors[cmd.actor_idx],
+            &cmd.ability_id,
+            state.current_time_us,
+        )?;
+        match resolve_action_selection(
+            request,
+            command_index,
+            config,
+            &state.actors[cmd.actor_idx],
+            state.current_time_us,
+            &mut cmd,
+            prepared,
+        )? {
+            Ok(opt) => opt,
+            Err(failure) => return Ok(Some(failure)),
+        }
     };
     let selected_override = selected_override.map(super::metadata::SharedPacketMetadata::new);
     let metadata = selected_override.as_ref().unwrap_or(prepared);
@@ -360,7 +364,8 @@ pub(super) fn admit_ability(
     )?;
 
     let actor = &state.actors[cmd.actor_idx];
-    let recovery_override = if crate::characters::hotori::plunge::is_packet(&cmd.damage_effect_id)
+    let recovery_override = if research_packet
+        || crate::characters::hotori::plunge::is_packet(&cmd.damage_effect_id)
         || request.plunge_inputs.contains_key(&command_index)
     {
         None
@@ -378,8 +383,9 @@ pub(super) fn admit_ability(
             crate::runtime_api::RecoveryPhase::Admission,
         )?
     };
-    let timepiece_cost = state.actors[cmd.actor_idx]
-        .timepiece()
+    let timepiece_cost = (!research_packet)
+        .then(|| state.actors[cmd.actor_idx].timepiece())
+        .flatten()
         .map(|_| crate::characters::hotori::timepiece::ability_cost(&cmd.ability_id));
     let ordinary_cost = if timepiece_cost.is_some() {
         0
@@ -393,30 +399,36 @@ pub(super) fn admit_ability(
         cmd.recovery_us,
         cmd.cooldown_us,
         super::state::AbilityTimingOverrides {
-            recovery_lock: recovery_override.map(|(deadline, _)| deadline),
-            ready_at: cmd.utility.map(|action| action.ready_at_us).or_else(|| {
-                crate::registry::cooldown_override(
-                    config,
-                    &state.actors[cmd.actor_idx],
-                    &cmd.ability_id,
-                    &cmd.damage_effect_id,
-                )
-            }),
+            recovery_lock: recovery_override,
+            ready_at: if research_packet {
+                None
+            } else {
+                cmd.utility.map(|action| action.ready_at_us).or_else(|| {
+                    crate::registry::cooldown_override(
+                        config,
+                        &state.actors[cmd.actor_idx],
+                        &cmd.ability_id,
+                        &cmd.damage_effect_id,
+                    )
+                })
+            },
         },
     ) {
         Ok(timing) => timing,
         Err(error) => return Ok(Some(error)),
     };
 
-    if let Some(failure) = crate::registry::resource_admission_failure(
-        request,
-        command_index,
-        config,
-        &state.actors[cmd.actor_idx],
-        &cmd.ability_id,
-        state.current_time_us,
-        state.combat_stamina.as_ref(),
-    ) {
+    if !research_packet
+        && let Some(failure) = crate::registry::resource_admission_failure(
+            request,
+            command_index,
+            config,
+            &state.actors[cmd.actor_idx],
+            &cmd.ability_id,
+            state.current_time_us,
+            state.combat_stamina.as_ref(),
+        )
+    {
         return Ok(Some(failure));
     }
     let mut team_hp_buf = [(0u64, 0u64); 4];
@@ -466,22 +478,10 @@ pub(super) fn admit_ability(
     )?;
 
     let actor_config = &request.actors[cmd.actor_idx];
-    let mut execution_assumptions = std::collections::BTreeMap::new();
-    if let Some((_, model)) = recovery_override {
-        crate::runtime_api::record_hypothesis_id(request, &mut execution_assumptions, model)?;
-    }
-    if let Some(action) = cmd.utility {
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut execution_assumptions,
-            action.model,
-        )?;
-    }
     let mut cast_ctx = crate::runtime_api::CastContext {
         origins: &mut state.origins,
         command_index,
         native_array_index: Some(cmd.arr_idx),
-        execution_assumptions: &mut execution_assumptions,
         config: actor_config,
         request,
         actor_index: cmd.actor_idx,
@@ -504,16 +504,11 @@ pub(super) fn admit_ability(
     if cmd.utility.is_none() {
         crate::gear::on_cast(&mut cast_ctx)?;
     }
-    crate::registry::on_cast(&mut cast_ctx)?;
+    if !research_packet {
+        crate::registry::on_cast(&mut cast_ctx)?;
+    }
 
-    finish_admission(
-        ctx,
-        command_index,
-        &cmd,
-        metadata,
-        execution_assumptions,
-        origin,
-    )
+    finish_admission(ctx, command_index, &cmd, metadata, origin)
 }
 
 fn finish_admission(
@@ -521,35 +516,36 @@ fn finish_admission(
     command_index: usize,
     cmd: &AdmittedInvocation,
     metadata: &super::metadata::SharedPacketMetadata,
-    mut execution_assumptions: std::collections::BTreeMap<String, String>,
     origin: AdmissionOrigin,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
     let request = ctx.request;
     let state = &mut *ctx.state;
-    super::pause::committed(
-        state,
-        request,
-        ctx.queue,
-        ctx.sequence,
-        cmd.actor_idx,
-        command_index,
-        metadata.action.primary_slot,
-        &cmd.ability_id,
-        &cmd.damage_effect_id,
-    )?;
-    if cmd.utility.is_none() {
-        crate::characters::team::observe_admission(
-            request,
+    let research_packet = metadata.is_authored_research_packet();
+    if !research_packet {
+        super::pause::committed(
             state,
-            cmd.actor_idx,
-            command_index,
-            &cmd.ability_id,
-            &metadata.action,
-            &mut execution_assumptions,
-            ctx.trace,
+            request,
             ctx.queue,
             ctx.sequence,
+            cmd.actor_idx,
+            command_index,
+            metadata.action.primary_slot,
+            &cmd.ability_id,
+            &cmd.damage_effect_id,
         )?;
+        if cmd.utility.is_none() {
+            crate::characters::team::observe_admission(
+                request,
+                state,
+                cmd.actor_idx,
+                command_index,
+                &cmd.ability_id,
+                &metadata.action,
+                ctx.trace,
+                ctx.queue,
+                ctx.sequence,
+            )?;
+        }
     }
     ctx.action_metadata_ledger.push(admission_receipt(
         request,
@@ -558,7 +554,6 @@ fn finish_admission(
         cmd.actor_idx,
         &cmd.ability_id,
         metadata,
-        execution_assumptions,
     )?);
     if cmd.utility.is_some() {
         return Ok(None);
@@ -570,6 +565,9 @@ fn finish_admission(
         command_index,
         &metadata.action,
     )?;
+    if research_packet {
+        return Ok(None);
+    }
     crate::registry::observe_recorded_admission(
         request,
         state,
@@ -607,6 +605,9 @@ fn validate_packet(
     {
         return Err("HP scaling is unsupported for this native owner/action/packet".into());
     }
+    if metadata.is_authored_research_packet() {
+        return Ok(());
+    }
     crate::registry::validate_packet_admission(
         config,
         actor,
@@ -635,10 +636,7 @@ fn admission_receipt(
     actor_index: usize,
     ability_id: &str,
     metadata: &super::metadata::SharedPacketMetadata,
-    execution_model_assumptions: std::collections::BTreeMap<String, String>,
 ) -> Result<super::ActionMetadataOccurrence, String> {
-    let execution_model_assumption_ids =
-        state.record_receipt_assumptions(execution_model_assumptions)?;
     let metadata_id = state.intern_action_packet_metadata(metadata)?;
     Ok(super::ActionMetadataOccurrence {
         switch_origin: super::GameSwitchOrigin::support(request, command_index),
@@ -648,6 +646,5 @@ fn admission_receipt(
         damage_effect_id: metadata.packet.damage_effect_id.clone(),
         metadata_id,
         energy_group_id: metadata.binding.energy_group_id.clone(),
-        execution_model_assumption_ids,
     })
 }

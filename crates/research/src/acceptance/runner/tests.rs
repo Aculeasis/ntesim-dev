@@ -60,16 +60,12 @@ fn acceptance_runner_executes_screening_and_refinement_with_deliverables() {
             .values()
             .any(|result| { result.scenario == AcceptanceScenarioKind::FourTargetReal120 })
     );
-    assert_eq!(
+    assert!(
         report
             .checkpoint
-            .screening_failures
+            .screening_results
             .values()
-            .filter(|failure| failure
-                .reason
-                .contains("native action HP scaling is unsupported"))
-            .count(),
-        2
+            .any(|result| result.composition.split('+').any(|actor| actor == "fadia"))
     );
     assert!(
         report

@@ -26,19 +26,6 @@ pub enum CritRule {
     Fixed100,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum NegativeResistanceModel {
-    /// 1.0 - R / (1.0 - R) = (1.0 - 2R) / (1.0 - R).
-    /// Selected research hypothesis; the native negative-resistance rule is unresolved.
-    #[default]
-    StandardRational,
-    /// 1.0 - R / 1.10.
-    /// Documented conflict from Drive Calculator; see docs/DRIVE_CALCULATOR_RESEARCH.md.
-    /// Source: https://github.com/hxwd94666/NTE-Drive-Calculator/tree/765d78a6631718db15bfbecfa615dd5c99b3547a
-    LinearScaled,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SnapshotPolicy {

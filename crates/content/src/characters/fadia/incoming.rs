@@ -1,22 +1,12 @@
 //! One captured incoming split, before shields and without recursive children.
 use crate::runtime_api::{CallbackContext, IncomingDamagePlan, IncomingDamageShare};
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::FadiaIncomingShareV1;
-pub(crate) fn accepted(req: &crate::simulation::GameScenarioRequest) -> bool {
-    super::effects::accepted(req)
-        || req
-            .model_assumptions
-            .get(MODEL.as_str())
-            .map(String::as_str)
-            == Some(MODEL.description())
-}
 pub(crate) fn plan(
     ctx: &mut CallbackContext<'_>,
     target: usize,
     damage: u64,
 ) -> Result<IncomingDamagePlan, String> {
     let mut plan = IncomingDamagePlan::single(target, damage);
-    if !accepted(ctx.request)
-        || ctx.state.actors[target].hp == 0
+    if ctx.state.actors[target].hp == 0
         || crate::registry::incoming_damage_immune(
             &ctx.request.actors[target],
             &ctx.state.actors[target],
@@ -55,15 +45,6 @@ pub(crate) fn plan(
     if others.is_empty() {
         return Ok(plan);
     }
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        if super::effects::accepted(ctx.request) {
-            super::effects::MODEL
-        } else {
-            MODEL
-        },
-    )?;
     let hp = ctx.state.actors[owner].hp;
     let numerator = if ctx.request.actors[owner].awakening.has_effect(1) {
         3u128

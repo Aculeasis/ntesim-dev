@@ -39,14 +39,6 @@ fn zankou_two_ordinary_chains_retain_exact_native_cycle_overflow_and_carry() {
 fn zankou_ordinary_skill_cycle_is_packet_scoped_without_invented_periodic_cycle() {
     let mut request = super::zankou_actions::request();
     request.relative_duration_us = 40_000_000;
-    for id in [
-        crate::HypothesisId::DamageFixedCritRateAsProbabilityV1,
-        crate::characters::packet_semantics::ZANKOU_DOT_PACKET_HYPOTHESIS_ID,
-    ] {
-        request
-            .model_assumptions
-            .insert(id.into(), id.description().into());
-    }
     let GameActionCommand::InvokeAbility {
         ability_id,
         damage_effect_id,

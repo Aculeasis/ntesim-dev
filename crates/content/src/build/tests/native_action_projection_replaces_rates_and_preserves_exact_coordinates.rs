@@ -122,7 +122,6 @@ fn explicit_zero_terms_do_not_mask_the_selected_def_or_hp_term() {
                 damage_effect_id: effect,
                 array_index: 0,
                 research_metadata: None,
-                model_assumptions: &BTreeMap::new(),
             },
         )
         .unwrap();

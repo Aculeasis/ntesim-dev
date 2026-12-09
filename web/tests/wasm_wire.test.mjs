@@ -27,10 +27,6 @@ const input = JSON.parse(
 );
 input.actors[0].talent_levels = [1, 2, 3];
 input.actors[0].character_max_level = 80;
-input.model_assumptions = Object.fromEntries([
-  ...Object.entries(input.model_assumptions ?? {}),
-  ['__proto__', 'Unicode 😀, escaped \"text\", controls \n\t and 9007199254740993'],
-]);
 function compare(action, payload) {
   const binary = engine.call(action, payload);
   assert.deepEqual(binary, engine.call(action, payload, true));
@@ -62,6 +58,10 @@ assert.throws(
 );
 assert.throws(() => engine.call('unknown'), /unsupported action/);
 compare('simulate_game', input);
+assert.throws(
+  () => engine.simulateGame({ ...input, model_assumptions: {} }),
+  /unknown field `model_assumptions`/,
+);
 for (const integer of [
   '-170141183460469231731687303715884105728',
   '340282366920938463463374607431768211455',

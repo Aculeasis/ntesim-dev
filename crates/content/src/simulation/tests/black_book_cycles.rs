@@ -191,9 +191,6 @@ fn defeated_off_field_wearer_cannot_emit_followups_from_a_later_team_break() {
         hit_delay_us: 0,
     });
     req.relative_duration_us = 40_000_000;
-    let id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 32_000_000,
@@ -396,9 +393,6 @@ fn black_book_startup_completed_after_wearer_death_cannot_spawn_or_designate() {
         .unwrap();
     req.actions.truncate(arc_index + 1);
     req.relative_duration_us = 20_000_000;
-    let incoming_id = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(incoming_id.into(), incoming_id.description().into());
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {
             timestamp_us: 16_200_000,

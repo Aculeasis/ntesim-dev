@@ -21,7 +21,7 @@ fn game_batch_completion_uses_stop_outcome_instead_of_pending_effect_counts() {
         .run(42)
         .unwrap();
         let request = serde_json::json!({"schema_version":1,"seeds":[42],
-            "timing_policy":"scale_recovery_and_hit_delay_v1","timing_hypothesis":"Unscaled native source stop outcome",
+            "timing_policy":"scale_recovery_and_hit_delay_v1",
             "timing_multipliers":["1/1"],
             "max_events_per_run":1000,"max_total_events":1000,"max_run_receipt_bytes":1000000});
         let batch = run(
@@ -40,7 +40,7 @@ fn inputs() -> (Vec<u8>, Vec<u8>) {
         "/../../examples/research-crit.json"
     ))
     .to_vec();
-    let request = serde_json::json!({"schema_version":1,"seeds":[42,43,0],"timing_policy":"scale_recovery_and_hit_delay_v1","timing_hypothesis":"Test caller timing sensitivity","timing_multipliers":["1/1","11/10","6/5"],"max_events_per_run":100,"max_total_events":900,"max_run_receipt_bytes":100000});
+    let request = serde_json::json!({"schema_version":1,"seeds":[42,43,0],"timing_policy":"scale_recovery_and_hit_delay_v1","timing_multipliers":["1/1","11/10","6/5"],"max_events_per_run":100,"max_total_events":900,"max_run_receipt_bytes":100000});
     (scenario, serde_json::to_vec(&request).unwrap())
 }
 #[test]
@@ -67,39 +67,13 @@ fn seed_timing_batch_replays_and_retains_incomplete_quality() {
 }
 
 #[test]
-fn seed_timing_aggregates_and_failed_receipts_keep_the_same_model_assumptions() {
-    let (scenario, request) = inputs();
-    let mut scenario: Value = serde_json::from_slice(&scenario).unwrap();
-    scenario["model_assumptions"] =
-        serde_json::json!({"test.coefficient_v1":"Explicit partial coefficient model"});
-    let report = run(&serde_json::to_vec(&scenario).unwrap(), &request).unwrap();
-    assert!(report.complete);
-    assert_eq!(
-        report.declared_model_assumption_ids,
-        ["test.coefficient_v1"]
-    );
-    scenario["actors"][0]["initial_energy"] = serde_json::json!(0);
-    let report = run(&serde_json::to_vec(&scenario).unwrap(), &request).unwrap();
-    assert!(!report.complete && report.timing_statistics.is_none());
-    assert_eq!(
-        report.declared_model_assumption_ids,
-        ["test.coefficient_v1"]
-    );
-    for row in report.runs {
-        assert_eq!(
-            row.partial_report.unwrap()["declared_model_assumption_ids"],
-            serde_json::json!(["test.coefficient_v1"])
-        );
-    }
-}
-#[test]
 fn time_truncation_aggregates_while_failures_and_receipt_limits_withhold_statistics() {
     let (scenario, request) = inputs();
     let original: Value = serde_json::from_slice(&scenario).unwrap();
     for pending in [false, true] {
         let mut value = original.clone();
         if pending {
-            value["actions"][2]["hit_delay_us"] = serde_json::json!(30_000_000);
+            value["relative_duration_us"] = serde_json::json!(2_500_001);
         } else {
             value["actors"][0]["initial_energy"] = serde_json::json!(0);
         }

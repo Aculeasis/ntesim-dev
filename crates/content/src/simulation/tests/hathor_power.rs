@@ -1,11 +1,7 @@
 use super::*;
-use crate::characters::hathor::power::MODEL;
 use serde_json::{Value, json};
 fn request(targets: usize) -> GameScenarioRequest {
-    let mut req = super::hathor_clock::request(targets);
-    req.model_assumptions
-        .insert(MODEL.into(), MODEL.description().into());
-    req
+    super::hathor_clock::request(targets)
 }
 fn skill(time: u64) -> GameActionCommand {
     super::hathor_actions::make_action(
@@ -157,9 +153,6 @@ fn hathor_power_interrupt_preserves_actual_notify_and_cd_boundaries() {
 #[test]
 fn hathor_power_death_clears_current_pool_but_preserves_earned_count_and_ledger() {
     let mut req = request(1);
-    let incoming = crate::HypothesisId::CombatIncomingDamageFixtureV1;
-    req.model_assumptions
-        .insert(incoming.into(), incoming.description().into());
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
     req.actions = vec![skill(0)];
     req.incoming_damage_events = vec![GameActorDamageEvent {

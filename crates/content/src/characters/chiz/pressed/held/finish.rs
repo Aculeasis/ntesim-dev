@@ -1,15 +1,6 @@
 //! Paid held Full continuation, retaining actual initial/later input identity.
 use super::*;
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::ChizHeldFullV1;
 pub(super) const GATE: u64 = 268_039;
-
-pub(crate) fn accepted(request: &GameScenarioRequest) -> bool {
-    request
-        .model_assumptions
-        .get(MODEL.as_str())
-        .map(String::as_str)
-        == Some(MODEL.description())
-}
 
 pub(in crate::characters::chiz::pressed) fn pending(hold: &Hold) -> bool {
     hold.finisher.is_some() && !hold.finished
@@ -31,12 +22,12 @@ pub(crate) fn is_buffered(actor: &ActorRuntime, command: usize) -> bool {
 }
 
 pub(crate) fn recovery(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     actor: &ActorRuntime,
     ability: &str,
     now: u64,
-) -> Option<(u64, crate::HypothesisId)> {
-    if ability != ABILITY || !accepted(request) {
+) -> Option<u64> {
+    if ability != ABILITY {
         return None;
     }
     let crate::characters::RuntimeState::Chiz(state) = &actor.character else {
@@ -51,7 +42,7 @@ pub(crate) fn recovery(
         return None;
     }
     if hold.finisher.is_some() {
-        return Some((now, MODEL));
+        return Some(now);
     }
     if hold.cost.is_none() && hold.release_at <= now {
         return None;
@@ -63,12 +54,12 @@ pub(crate) fn recovery(
     } else {
         super::super::deadline(action, action.owner, 632_043).ok()?
     };
-    Some((gate, MODEL))
+    Some(gate)
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     if !recovery(ctx.request, ctx.actor, ctx.ability_id, ctx.time_us)
-        .is_some_and(|(gate, _)| ctx.time_us >= gate)
+        .is_some_and(|gate| ctx.time_us >= gate)
     {
         return Ok(false);
     }
@@ -83,7 +74,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
                 .into(),
         );
     }
-    ctx.record_hypothesis(MODEL)?;
     let source = Source {
         command: ctx.command_index,
         coordinate: ctx
@@ -211,7 +201,7 @@ pub(super) fn release_before_loop(
     let Some(hold) = &mut action.hold else {
         return Ok(false);
     };
-    if hold.release_at > now || !accepted(ctx.request) {
+    if hold.release_at > now {
         return Ok(false);
     }
     if hold.finisher.is_some() {

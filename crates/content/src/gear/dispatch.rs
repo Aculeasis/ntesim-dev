@@ -1,6 +1,5 @@
 use super::config::GearProcConfig;
 use super::source_stats;
-use crate::HypothesisId;
 use crate::runtime_api::CastContext;
 use std::borrow::Cow;
 
@@ -53,7 +52,6 @@ pub(crate) fn on_reaction_participation(
     }
     // Prepare participant and team-listener effects before publishing any state.
     let mut buffs = Cow::Borrowed(&ctx.state.buffs);
-    let mut assumptions = Cow::Borrowed(&ctx.state.execution_model_assumptions);
     let mut receipts = Vec::new();
     for actor_index in 0..ctx.state.actors.len() {
         if ctx.state.actors[actor_index].hp == 0 {
@@ -66,7 +64,6 @@ pub(crate) fn on_reaction_participation(
                 ctx.state.mode_clock.relative_us(),
                 reaction,
                 &mut buffs,
-                &mut assumptions,
             )?;
         let team_triggered = crate::sets::street_boxer::on_team_reaction(
             ctx.request,
@@ -74,7 +71,6 @@ pub(crate) fn on_reaction_participation(
             ctx.state.mode_clock.relative_us(),
             reaction,
             &mut buffs,
-            &mut assumptions,
         )?;
         if participant_triggered || team_triggered {
             receipts.push(crate::simulation::GameEventReceipt {
@@ -97,34 +93,14 @@ pub(crate) fn on_reaction_participation(
     if let Cow::Owned(buffs) = buffs {
         ctx.state.buffs = buffs;
     }
-    if let Cow::Owned(assumptions) = assumptions {
-        ctx.state.execution_model_assumptions = assumptions;
-    }
     ctx.trace.extend(receipts);
     Ok(())
 }
-
-pub(crate) const CAST_BUFF_HYPOTHESIS_ID: HypothesisId = HypothesisId::GearCastBuffBeforeHitsV1;
-pub(crate) const SKILL_CAST_BUFF_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::GearSkillCastBuffBeforeHitsV1;
-pub(crate) const QTE_CAST_BUFF_HYPOTHESIS_ID: HypothesisId =
-    HypothesisId::GearQteCastBuffBeforeHitsV1;
 
 pub(crate) fn schedule_cast_buff(
     ctx: &mut CastContext<'_>,
     event: crate::callbacks::ContentEvent,
 ) -> Result<(), String> {
-    match ctx.action_metadata.input_role {
-        Some(crate::simulation::metadata::InputActionRole::RedirectSkill) => {
-            ctx.record_hypothesis(SKILL_CAST_BUFF_HYPOTHESIS_ID)?;
-        }
-        Some(crate::simulation::metadata::InputActionRole::Qte) => {
-            ctx.record_hypothesis(QTE_CAST_BUFF_HYPOTHESIS_ID)?;
-        }
-        _ => {
-            ctx.record_hypothesis(CAST_BUFF_HYPOTHESIS_ID)?;
-        }
-    }
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue
         .push(crate::simulation::events::ScheduledGameEvent {
@@ -170,12 +146,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     crate::weapons::forgotten::on_cast(ctx)?;
     crate::weapons::koinobori::on_cast(ctx)?;
     crate::weapons::wrong_gate::on_cast(ctx)?;
-    crate::weapons::gold_record::on_cast(ctx)?;
     crate::weapons::marching_beyond_time::on_cast(ctx)?;
     crate::weapons::spider::on_cast(ctx)?;
     crate::weapons::bit_game::on_cast(ctx)?;
-    crate::weapons::demon_blade::on_cast(ctx)?;
-    crate::weapons::moon::on_cast(ctx)?;
     crate::weapons::mind_royale::cast::on_cast(ctx)?;
     crate::weapons::good_boy::cast::on_cast(ctx)?;
     crate::weapons::butterfly::on_cast(ctx)?;
@@ -317,22 +290,8 @@ pub(crate) fn on_broken_target_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     actor_index: usize,
     target_index: usize,
-    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
-    crate::weapons::rose::on_broken_target_hit(
-        ctx,
-        actor_index,
-        target_index,
-        execution_assumptions,
-    )
-}
-
-pub(crate) fn validate_hit_delivery(
-    request: &crate::simulation::GameScenarioRequest,
-    config: &crate::simulation::GameActorConfig,
-    metadata: &crate::simulation::metadata::ActionPacketMetadata,
-) -> Result<(), String> {
-    crate::weapons::yaodao::validate_trigger_assumption(request, config, metadata)
+    crate::weapons::rose::on_broken_target_hit(ctx, actor_index, target_index)
 }
 
 pub(crate) fn on_team_hit(
@@ -340,22 +299,9 @@ pub(crate) fn on_team_hit(
     actor_index: usize,
     packet: &crate::simulation::metadata::PacketMetadata,
     callback_time_us: u64,
-    execution_assumptions: &mut dyn crate::runtime_api::HypothesisRecorder,
 ) -> Result<(), String> {
-    crate::sets::crimson::on_team_hit(
-        ctx,
-        actor_index,
-        packet,
-        callback_time_us,
-        execution_assumptions,
-    )?;
-    crate::sets::fireflies::hit::on_team_hit(
-        ctx,
-        actor_index,
-        packet,
-        callback_time_us,
-        execution_assumptions,
-    )
+    crate::sets::crimson::on_team_hit(ctx, actor_index, packet, callback_time_us)?;
+    crate::sets::fireflies::hit::on_team_hit(ctx, actor_index, packet, callback_time_us)
 }
 
 pub(crate) fn on_damage_received(

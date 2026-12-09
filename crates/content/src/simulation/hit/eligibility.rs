@@ -64,13 +64,6 @@ pub(super) fn can_deliver(
 
     let target = &ctx.state.targets[target_index];
     let target_was_alive = target.hp_current > 0;
-    crate::registry::validate_hit_target(
-        ctx.request,
-        &ctx.request.actors[actor_index],
-        ability_id,
-        &metadata.packet,
-        target,
-    )?;
     if !target_was_alive {
         ctx.trace.push(GameEventReceipt {
             time_us: ctx.state.current_time_us,
@@ -132,7 +125,6 @@ pub(super) fn prepare(
     let speculative_buffs =
         if atk_rate.numerator != 0 && crate::registry::has_before_hit(&actor_config.character_id) {
             let mut hit_context = crate::runtime_api::HitContext {
-                request,
                 config: actor_config,
                 actor_index,
                 ability_id,

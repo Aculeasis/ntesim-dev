@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 use serde_json::Value;
 
 fn request_at(times: &[u64]) -> GameScenarioRequest {
@@ -81,6 +80,13 @@ fn damages(report: &Value) -> Vec<u64> {
         .collect()
 }
 
+fn motor_buffs(report: &Value) -> Vec<Value> {
+    super::support::final_buffs(report)
+        .into_iter()
+        .filter(|buff| buff["id"] == "buff_fork_MotorCandy_atk")
+        .collect()
+}
+
 #[test]
 fn motor_ticks_at_full_intervals_before_hits_and_stops_at_cap() {
     let req = request_at(&[0, 999_999, 1_000_000, 4_999_999, 5_000_000, 12_000_000]);
@@ -101,7 +107,7 @@ fn motor_ticks_at_full_intervals_before_hits_and_stops_at_cap() {
             .count(),
         5
     );
-    let instances = crate::simulation::tests::support::final_buffs(&report);
+    let instances = motor_buffs(&report);
     let instance = &instances[0];
     assert_eq!(instance["stacks"], 5);
     assert_eq!(instance["max_stacks"], 5);
@@ -110,7 +116,7 @@ fn motor_ticks_at_full_intervals_before_hits_and_stops_at_cap() {
 }
 
 #[test]
-fn motor_passive_only_and_short_runs_keep_horizon_state_and_assumptions() {
+fn motor_passive_only_and_short_runs_keep_horizon_state() {
     for (horizon, stacks) in [(500_000, 0), (2_500_000, 2), (20_000_000, 5)] {
         let mut req = request_at(&[]);
         req.relative_duration_us = horizon;
@@ -126,11 +132,7 @@ fn motor_passive_only_and_short_runs_keep_horizon_state_and_assumptions() {
                 .as_array()
                 .is_none_or(|entries| entries.is_empty())
         );
-        assert!(has_assumption_id(
-            &report["resolved_model_assumption_ids"],
-            crate::weapons::motor_candy::HYPOTHESIS_ID.as_str()
-        ));
-        let instances = report["final_buff_state"]["instances"].as_array().unwrap();
+        let instances = motor_buffs(&report);
         if stacks == 0 {
             assert!(instances.is_empty());
         } else {
@@ -151,7 +153,7 @@ fn motor_real_switch_resets_and_stale_timers_cannot_buff_a_reentered_wearer() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(damages(&report), vec![500, 525, 550]);
-    let instances = crate::simulation::tests::support::final_buffs(&report);
+    let instances = motor_buffs(&report);
     assert_eq!(instances.len(), 1);
     assert_eq!(instances[0]["owner_actor"], 0);
 }
@@ -171,7 +173,7 @@ fn motor_departure_removes_earned_stacks_and_a_second_cycle_starts_from_zero() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(damages(&report), vec![500, 500, 525]);
-    let instances = crate::simulation::tests::support::final_buffs(&report);
+    let instances = motor_buffs(&report);
     assert_eq!(instances.len(), 1);
     assert_eq!(instances[0]["owner_actor"], 0);
 }
@@ -215,7 +217,7 @@ fn motor_noop_and_rejected_switches_preserve_the_field_clock_and_stacks() {
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], false);
     assert_eq!(report["final_buff_state"]["time_us"], 1_500_000);
-    assert_eq!(report["final_buff_state"]["instances"][0]["stacks"], 1);
+    assert_eq!(motor_buffs(&report)[0]["stacks"], 1);
     assert!(
         !report["trace"]
             .as_array()
@@ -242,14 +244,11 @@ fn motor_departure_precedes_equal_time_ticks_and_delayed_hits_use_current_stacks
             .iter()
             .any(|e| e["event_kind"] == "motor_candy_atk_stack" && e["time_us"] == 1_000_000)
     );
-    assert_eq!(
-        crate::simulation::tests::support::final_buffs(&report)[0]["owner_actor"],
-        1
-    );
+    assert_eq!(motor_buffs(&report)[0]["owner_actor"], 1);
 }
 
 #[test]
-fn motor_rejects_invalid_parameters_conflicts_and_preserves_event_limit_state() {
+fn motor_rejects_invalid_parameters_and_preserves_event_limit_state() {
     let mut req = request_at(&[]);
     let mut invalid = req.clone();
     invalid.actors[0].gear_procs = vec![GearProcConfig::MotorCandyAtk {
@@ -276,16 +275,6 @@ fn motor_rejects_invalid_parameters_conflicts_and_preserves_event_limit_state() 
             .unwrap_err()
             .contains("requires equipped")
     );
-    invalid = req.clone();
-    invalid.model_assumptions.insert(
-        crate::weapons::motor_candy::HYPOTHESIS_ID.into(),
-        "different".into(),
-    );
-    assert!(
-        run_game_scenario(&invalid, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("conflicting reached")
-    );
     req.relative_duration_us = 10_000_000;
     let limits = ExecutionLimits {
         max_events: 2,
@@ -294,6 +283,6 @@ fn motor_rejects_invalid_parameters_conflicts_and_preserves_event_limit_state() 
     let report = run_game_scenario(&req, &limits).unwrap();
     assert_eq!(report["success"], false);
     assert_eq!(report["execution_completed"], false);
-    assert_eq!(report["final_buff_state"]["instances"][0]["stacks"], 2);
+    assert_eq!(motor_buffs(&report)[0]["stacks"], 2);
     assert_eq!(report["final_buff_state"]["time_us"], 2_000_000);
 }

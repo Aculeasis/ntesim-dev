@@ -89,15 +89,6 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
         .as_array()
         .ok_or("character evidence missing")?
         .clone();
-    let mut assumptions = BTreeMap::new();
-    for step in character["steps"]
-        .as_array()
-        .ok_or("character steps missing")?
-    {
-        if let Some(description) = step["model_assumption"].as_str() {
-            assumptions.insert("build.unascended_v1", description);
-        }
-    }
     merge(&mut attributes, &character)?;
     let mut stat_sources = BTreeMap::from([("character", character["attributes"].clone())]);
     let mut weapon_id = Value::Null;
@@ -163,7 +154,7 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
     Ok(
         json!({"character_id":character["character_id"],"weapon_id":weapon_id,"set_id":set_id,
         "element":character["element"],"attributes":attributes.into_iter().map(|(name,value)|(name,value.receipt())).collect::<BTreeMap<_,_>>(),
-        "derived":derived,"stat_sources":stat_sources,"model_assumptions":assumptions,"evidence":evidence,
+        "derived":derived,"stat_sources":stat_sources,"evidence":evidence,
         "quality":"incomplete","full_build_legality_checked":false,"combat_adapter_complete":false}),
     )
 }

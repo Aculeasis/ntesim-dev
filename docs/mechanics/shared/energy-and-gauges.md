@@ -7,8 +7,8 @@ The consumed six-by-six `DT_SkillTeamChargeRelationData` matrix is typed in [`en
 
 **Mixed source/inference, October 18; implementation target, not a report of current runtime coverage.** Mint's previously checked ordinary-hit receipts already select a positive-HP-loss, per-packet Ultimate grant and the source six-by-six team factor .6. Extend this explicitly to her selected alternate damage rows rather than giving them a hidden zero grant. A packet grants once when at least one eligible living target loses positive HP; recipient count does not multiply it. A fatal hit counts as positive HP loss. Misses, invulnerability and rounded-to-zero damage do not. Settle owner ChargeAdd with owner Charge Efficiency, and .6*ChargeAdd with each other living configured recipient's own Charge Efficiency. Keep exact fractional carry per recipient, floor accumulated grant to integer pool units, clamp integer balance to capacity, record discarded integer overflow and retain fractional carry. Switching never resets pools/carry. Source references: `DT_SkillDamageData`, `DT_SkillTeamChargeRelationData`, and the [Mint continuing receipt](../../../reviews/q10-energy-ledger/mint-continuing-energy.json).
 
-**Narrow native carrier exception:** accepted `iroi.action_clock_v1` selects
-`EffectApplication` for the bound tiny tap-Skill carrier only. Its source10Charge
+Iroi's native action clock selects `EffectApplication` for the tiny tap-Skill
+carrier. Its source10Charge
 must survive integer HP rounding (`.05` exact damage at1000ATK/halfDEF becomes0
 integer loss); this is an explicit source/rounding inference. It grants once
 per delivered causal group to eligible living targets through the same native

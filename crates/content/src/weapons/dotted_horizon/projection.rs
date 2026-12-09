@@ -46,7 +46,6 @@ pub(crate) fn project(
         values,
         json!({
             "runtime_execution_validated": true,
-            "scope": super::HYPOTHESIS_ID.description(),
         }),
     )
 }

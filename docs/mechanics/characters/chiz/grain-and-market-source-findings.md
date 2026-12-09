@@ -31,7 +31,7 @@ The market carrier `Buff_Chiichan073_UltraSkill_BigA` lasts 7 World seconds. The
 
 Each eligible press captures the current return, while a hold captures only its entry return. The simulator settles at input +.2 s, based on the Blueprint settlement guard. It revalues the live market wallet by `1 + return`, caps it, and uses the capped proceeds as Coin1's base. The market's first-crit token is consumed by a positive HP-loss Coin1. Native timing, cap application, proceeds versus profit, and token behavior on zero/immune targets remain unverified.
 
-The simulated chart has 14 half-second entries. The values come from `DT_ChiichanEffectFigurePseudorandom.Para` and are sampled by sign with a seeded stream, retaining duplicate values. A3 selects normalized weights 75:50 instead of 50:50. Recorded-trace scenarios can use the raw 14 entries in order. The client glossary describes a chart forecast and prices relative to the previous price. Native chart generation, correlation and settlement interpretation are unresolved, so the simulator uses signed returns per settlement.
+The simulated chart has 14 half-second entries. The values come from `DT_ChiichanEffectFigurePseudorandom.Para` and are sampled by sign with a seeded stream, retaining duplicate values. A3 selects normalized weights 75:50 instead of 50:50. The raw entries are +25, −8, +38, +50, +14, −29, +19, +6, −28, +32, +25, −8, −32 and +23 percent. They supply the generator's values and duplicate weights. The client glossary describes a chart forecast and prices relative to the previous price. Native chart generation, correlation and settlement interpretation are unresolved, so the simulator uses signed returns per settlement.
 
 ## Outside the model
 

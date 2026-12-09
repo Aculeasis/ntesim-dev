@@ -1,9 +1,6 @@
-use crate::HypothesisId;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{ExactFraction, GameEventPayload, GearProcConfig};
 use ntesim_core::buffs::dispatch::BuffRecipient;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::SetsShadowCreedV1;
 
 fn grant(
     owner: usize,
@@ -46,7 +43,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
         } = proc
         {
-            ctx.record_hypothesis(HYPOTHESIS_ID)?;
             crate::gear::schedule_cast_buff(
                 ctx,
                 crate::callbacks::ContentEvent::TimedBuffGrant(Box::new(grant(
@@ -71,18 +67,6 @@ pub(crate) fn on_skill_finish(ctx: &mut CallbackContext<'_>, owner: usize) -> Re
             duration_us,
         } = proc
         {
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                HYPOTHESIS_ID,
-            )?;
-            if config.character_id == "character:1070" {
-                crate::runtime_api::record_hypothesis_id(
-                    ctx.request,
-                    &mut ctx.state.execution_model_assumptions,
-                    HypothesisId::AureliaShadowCreedSkillFinishV1,
-                )?;
-            }
             grant(owner, *atk_bonus, *duration_us)?.apply(ctx)?;
         }
     }

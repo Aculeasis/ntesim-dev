@@ -1,10 +1,8 @@
-use crate::HypothesisId;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::AureliaHarmonicsB2V1;
 pub(crate) const PACKET: &str = "GE_Reaction_4_new_1070_Damage";
 
 pub(crate) fn schedule_harmonics_if_eligible(
@@ -17,12 +15,6 @@ pub(crate) fn schedule_harmonics_if_eligible(
         return Ok(());
     }
     let request = ctx.request;
-    if !request
-        .model_assumptions
-        .contains_key(HYPOTHESIS_ID.as_str())
-    {
-        return Ok(());
-    }
 
     let config = &request.actors[actor_index];
 
@@ -80,22 +72,12 @@ pub(crate) fn deliver_harmonics_hit(
         return Ok(());
     }
 
-    crate::runtime_api::record_hypothesis_id(
-        ctx.request,
-        &mut ctx.state.execution_model_assumptions,
-        HYPOTHESIS_ID,
-    )?;
-
     let (packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         PACKET,
-        &ctx.request.model_assumptions,
     )?;
-    let provenance = crate::simulation::metadata::MetadataProvenance::AcceptedModelHypothesis {
-        id: HYPOTHESIS_ID.as_str().into(),
-        description: HYPOTHESIS_ID.description().into(),
-    };
+    let provenance = crate::simulation::metadata::MetadataProvenance::Modeled;
     let action = crate::simulation::metadata::ActionMetadata {
         categories: std::collections::BTreeSet::from([
             crate::simulation::metadata::ActionCategory::Other,

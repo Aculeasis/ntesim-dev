@@ -7,7 +7,6 @@ impl super::super::finance::State {
         seed: u64,
         owner: usize,
         a3: bool,
-        recorded: bool,
         ends_at_us: u64,
     ) -> Result<(), String> {
         let debt = self
@@ -37,7 +36,7 @@ impl super::super::finance::State {
         if market.session.is_some() {
             return Err("Chiz investment overlaps an unclosed market".into());
         }
-        let prices = prices::generate(&mut market.rng, a3, recorded)?;
+        let prices = prices::generate(&mut market.rng, a3)?;
         let remaining = debt.capacity() - debt.current();
         debt.grant(remaining.clone())?;
         let savings = self.wallet.spend_up_to(self.wallet.current().clone())?;

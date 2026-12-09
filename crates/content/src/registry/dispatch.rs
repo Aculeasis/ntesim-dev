@@ -5,7 +5,7 @@ use crate::runtime_api::{
     HitModifiers, RecipientContext,
 };
 use crate::simulation::metadata::{ActionCategory, ActionPacketMetadata, PacketMetadata};
-use crate::simulation::state::{ActorRuntime, GameSimulatorState, TargetRuntime};
+use crate::simulation::state::{ActorRuntime, GameSimulatorState};
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 use ntesim_data::reaction_values::ReactionResult;
 use std::sync::Arc;
@@ -160,7 +160,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             Some(crate::simulation::GameActionCommand::SwitchActor { .. })
         )
     {
-        ctx.record_hypothesis(profile.entry.dispatch_model)?;
         ctx.scope_primary_aoe(profile.entry.damage_effect_id)?;
         ctx.actor.single_support_contact = Some(ctx.command_index);
         if ctx.actor_index == ctx.active_actor_index {
@@ -282,7 +281,6 @@ pub(crate) fn normal_action_override(
         .map(|packet| crate::runtime_api::NormalActionOverride {
             packet,
             role: None,
-            model: crate::characters::player_inputs::AIM_HYPOTHESIS_ID,
             timing: None,
         })
 }
@@ -341,7 +339,7 @@ fn held_recovery_override(
     ability: &str,
     input: Option<crate::simulation::GameHoldInput>,
     now: u64,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+) -> Result<Option<u64>, String> {
     let Some(input) = input else {
         return Ok(None);
     };
@@ -350,12 +348,8 @@ fn held_recovery_override(
         crate::characters::RuntimeState::Baicang(_)
     ) && ability == "GA_Cang_Melee"
         && input.duration_us >= crate::characters::baicang::hold::THRESHOLD_US
-        && crate::characters::baicang::cancel::accepted(request)
     {
-        return Ok(Some((
-            actor.locked_until_us,
-            crate::characters::baicang::cancel::HYPOTHESIS_ID,
-        )));
+        return Ok(Some(actor.locked_until_us));
     }
     if matches!(&actor.character, crate::characters::RuntimeState::Exe(_)) {
         return Ok(if ability == crate::characters::exe::MELEE {
@@ -434,10 +428,8 @@ pub(crate) fn validate_back_dash_binding(
     request: &crate::simulation::GameScenarioRequest,
     config: &GameActorConfig,
 ) -> Result<(), String> {
-    let model = match config.character_id.as_str() {
-        "character:1046" if request.combat_stamina.is_some() => {
-            Some(crate::characters::zero::secondary::MODEL)
-        }
+    let supported = match config.character_id.as_str() {
+        "character:1046" if request.combat_stamina.is_some() => true,
         "character:1019" => crate::characters::mint::clock::secondary::validate_input(
             request,
             crate::simulation::PlayerInput::Dash,
@@ -487,8 +479,11 @@ pub(crate) fn validate_back_dash_binding(
         )?,
         _ => return Err("no owner Back Dodge binding".into()),
     };
-    model.ok_or("Back Dodge requires the owner's accepted secondary model")?;
-    Ok(())
+    if supported {
+        Ok(())
+    } else {
+        Err("no owner Back Dodge binding".into())
+    }
 }
 
 pub(crate) fn on_committed_player_input(
@@ -508,9 +503,7 @@ pub(crate) fn on_committed_player_input(
     if ctx.request.actors[actor].character_id == "character:1023" {
         crate::characters::baicang::cancel::on_committed_input(ctx, actor, command_index, input)?;
     }
-    if ctx.request.actors[actor].character_id == "character:1055"
-        && crate::characters::jiuyuan::normal::accepted(ctx.request)
-    {
+    if ctx.request.actors[actor].character_id == "character:1055" {
         let runtime = &mut ctx.state.actors[actor];
         crate::characters::jiuyuan::normal::stop(runtime, ctx.queue, actor)?;
         runtime.character.reset_normal_chain();
@@ -521,9 +514,7 @@ pub(crate) fn on_committed_player_input(
     if ctx.request.actors[actor].character_id == "character:1036" {
         crate::characters::zankou::secondary::committed(ctx, actor, command_index, input)?;
     }
-    if ctx.request.actors[actor].character_id == "character:1075"
-        && crate::characters::iroi::clock::accepted(ctx.request)
-    {
+    if ctx.request.actors[actor].character_id == "character:1075" {
         crate::characters::iroi::clock::stop(
             &mut ctx.state.actors[actor],
             ctx.queue,
@@ -619,33 +610,10 @@ pub(crate) fn input_recovery(
     input: &crate::runtime_api::RecoveryInput<'_>,
     now_us: u64,
     phase: crate::runtime_api::RecoveryPhase,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+) -> Result<Option<u64>, String> {
     use crate::runtime_api::RecoveryPhase;
     if input.ability == "switch_actor" {
-        let existing = ordinary_input_recovery(request, config, actor, input, now_us)?;
-        let deadline = crate::characters::redirect_swap::deadline(
-            request,
-            config,
-            actor,
-            now_us,
-            existing,
-            || {
-                ordinary_input_recovery(
-                    request,
-                    config,
-                    actor,
-                    &crate::runtime_api::RecoveryInput {
-                        ability: crate::characters::redirect_swap::INPUT,
-                        ..Default::default()
-                    },
-                    now_us,
-                )
-                .map(|opening| opening.map(|(time, _)| time))
-            },
-        )?;
-        return Ok(deadline
-            .map(|time| (time, crate::characters::redirect_swap::MODEL))
-            .or(existing));
+        return switch_recovery(request, config, actor, now_us).map(|(deadline, _)| deadline);
     }
     let held = if input.hold.is_some()
         && phase == RecoveryPhase::Lookahead
@@ -667,23 +635,50 @@ pub(crate) fn input_recovery(
     }
 }
 
+pub(crate) fn switch_recovery(
+    request: &GameScenarioRequest,
+    config: &GameActorConfig,
+    actor: &ActorRuntime,
+    now_us: u64,
+) -> Result<(Option<u64>, bool), String> {
+    let opening = |ability| {
+        ordinary_input_recovery(
+            request,
+            config,
+            actor,
+            &crate::runtime_api::RecoveryInput {
+                ability,
+                ..Default::default()
+            },
+            now_us,
+        )
+    };
+    let existing = opening("switch_actor")?;
+    let redirect = crate::characters::redirect_swap::deadline(
+        request,
+        config,
+        actor,
+        now_us,
+        existing,
+        || opening(crate::characters::redirect_swap::INPUT),
+    )?;
+    Ok((redirect.or(existing), redirect.is_some()))
+}
+
 fn ordinary_input_recovery(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &ActorRuntime,
     input: &crate::runtime_api::RecoveryInput<'_>,
     now_us: u64,
-) -> Result<Option<(u64, crate::HypothesisId)>, String> {
+) -> Result<Option<u64>, String> {
     let ability_id = input.ability;
     if ability_id == "switch_actor"
         && actor.single_support_start_us == Some(actor.last_action_start_us)
-        && let Some(profile) =
+        && let Some(_profile) =
             lookup_kit(&config.character_id).and_then(|kit| kit.single_packet_support_for(request))
     {
-        return Ok(Some((
-            actor.switch_action_locked_until_us,
-            profile.entry.dispatch_model,
-        )));
+        return Ok(Some(actor.switch_action_locked_until_us));
     }
     if config.character_id == "character:1071"
         && let Some(value) =
@@ -707,41 +702,29 @@ pub(crate) fn validate_parry(
     config: &GameActorConfig,
 ) -> Result<(), String> {
     if config.character_id == crate::characters::exe::ID {
-        return crate::runtime_api::record_hypothesis_id(
-            request,
-            &mut Default::default(),
-            crate::characters::exe::MODEL,
-        );
+        return Ok(());
     }
     if config.character_id == "character:1019" {
         return crate::characters::mint::clock::controls::validate_parry(request);
     }
     if config.character_id == "character:1025" {
-        return if crate::characters::hathor::secondary::accepted(request)
-            && request.combat_stamina.is_some()
-        {
+        return if request.combat_stamina.is_some() {
             Ok(())
         } else {
-            Err("Hathor parry requires secondary_actions_v1 and paid Dodge stamina".into())
+            Err("Hathor parry requires an explicit combat stamina profile for Dodge".into())
         };
     }
     if config.character_id == "character:1020" {
-        return if crate::characters::haniel::secondary::accepted(request)
-            && request.combat_stamina.is_some()
-        {
+        return if request.combat_stamina.is_some() {
             Ok(())
         } else {
-            Err("Haniel parry requires full_kit_v1 and explicit paid Dodge stamina".into())
+            Err("Haniel parry requires an explicit combat stamina profile for Dodge".into())
         };
     }
     if config.character_id == "character:1054" {
         return crate::characters::daffodil::phantom::validate_parry(request, config);
     }
-    crate::characters::blackbird::combat::validate(
-        request,
-        config,
-        crate::HypothesisId::BlackbirdExplicitParryV1,
-    )
+    crate::characters::blackbird::combat::validate(request, config)
 }
 
 pub(crate) fn parry_actor(
@@ -789,44 +772,24 @@ pub(crate) fn validate_combat_transition(
         return Ok(());
     }
     if config.character_id == "character:1010" {
-        return crate::characters::nanally::combat::validate(request);
+        return Ok(());
     }
     if config.character_id == "character:1025" {
-        return if crate::characters::hathor::combat::accepted(request) {
-            Ok(())
-        } else {
-            Err("Hathor combat transitions require combat_lifecycle_v1".into())
-        };
+        return Ok(());
     }
     if config.character_id == "character:1020" {
-        return if crate::characters::haniel::stats::accepted(request) {
-            Ok(())
-        } else {
-            Err("Haniel combat transitions require nova_extraction_v1".into())
-        };
+        return Ok(());
     }
     if config.character_id == "character:1039" {
-        return if crate::characters::fadia::effects::accepted(request) {
-            Ok(())
-        } else {
-            Err("Fadia combat transitions require full_kit_v1".into())
-        };
+        return Ok(());
     }
     if config.character_id == "character:1021" {
-        return if crate::characters::edgar::clock::accepted(request) {
-            Ok(())
-        } else {
-            Err("Edgar combat transitions require full_kit_v1".into())
-        };
+        return Ok(());
     }
     if config.character_id == "character:1073" {
-        return crate::characters::chiz::combat::validate(request);
+        return Ok(());
     }
-    crate::characters::blackbird::combat::validate(
-        request,
-        config,
-        crate::HypothesisId::BlackbirdCombatTransitionsV1,
-    )
+    crate::characters::blackbird::combat::validate(request, config)
 }
 
 pub(crate) fn combat_transition(
@@ -835,11 +798,6 @@ pub(crate) fn combat_transition(
     event: usize,
 ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
     if ctx.request.actors[actor].character_id == "character:1036" {
-        crate::runtime_api::record_hypothesis_id(
-            ctx.request,
-            &mut ctx.state.execution_model_assumptions,
-            crate::characters::zankou::combat_passives::MODEL,
-        )?;
         let zankou = ctx.state.actors[actor].character.zankou_mut()?;
         zankou.a5_targets.clear();
         zankou.kindling_stacks = 0;
@@ -894,11 +852,8 @@ pub(crate) fn interrupt_actor(
         .interrupt(ctx, actor_index, event_index)
 }
 
-pub(crate) fn critical_dodge_model(
-    request: &crate::simulation::GameScenarioRequest,
-    config: &GameActorConfig,
-) -> Option<crate::HypothesisId> {
-    lookup_kit(&config.character_id).and_then(|kit| kit.critical_dodge_model(request))
+pub(crate) fn requires_stamina_for_critical_dodge(config: &GameActorConfig) -> bool {
+    lookup_kit(&config.character_id).is_some_and(|kit| kit.requires_stamina_for_critical_dodge())
 }
 
 pub(crate) fn on_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -969,9 +924,7 @@ pub(crate) fn resource_admission_failure(
         .and_then(|kit| kit.resource_admission_failure(request, command, actor, ability, now))
 }
 
-pub(crate) fn fixed_crit_encoding(
-    effect: &str,
-) -> Option<(ExactFraction, ExactFraction, crate::HypothesisId)> {
+pub(crate) fn fixed_crit_encoding(effect: &str) -> Option<(ExactFraction, ExactFraction)> {
     crate::characters::packet_semantics::fixed_crit_encoding(effect)
 }
 
@@ -1146,21 +1099,9 @@ pub(crate) fn validate_player_input(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     input: crate::simulation::PlayerInput,
-) -> Result<Option<crate::HypothesisId>, String> {
+) -> Result<bool, String> {
     lookup_kit(&config.character_id)
-        .map_or(Ok(None), |kit| kit.validate_player_input(request, input))
-}
-
-pub(crate) fn validate_hit_target(
-    request: &GameScenarioRequest,
-    config: &GameActorConfig,
-    ability_id: &str,
-    packet: &PacketMetadata,
-    target: &TargetRuntime,
-) -> Result<(), String> {
-    lookup_kit(&config.character_id).map_or(Ok(()), |kit| {
-        kit.validate_hit_target(request, config, ability_id, packet, target)
-    })
+        .map_or(Ok(false), |kit| kit.validate_player_input(request, input))
 }
 
 pub(crate) fn has_before_hit(character_id: &str) -> bool {
@@ -1169,6 +1110,23 @@ pub(crate) fn has_before_hit(character_id: &str) -> bool {
 
 pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
     lookup_kit(&ctx.config.character_id).map_or(Ok(()), |kit| kit.before_hit(ctx))
+}
+
+pub(crate) fn native_action_inputs<'a>(
+    request: &'a GameScenarioRequest,
+    packets: &'a [Option<crate::simulation::metadata::ActionPacketMetadata>],
+) -> impl Iterator<Item = (usize, &'a crate::simulation::GameActionCommand)> {
+    request
+        .actions
+        .iter()
+        .zip(packets)
+        .enumerate()
+        .filter_map(|(index, (action, packet))| {
+            (!packet
+                .as_ref()
+                .is_some_and(|p| p.is_authored_research_packet()))
+            .then_some((index, action))
+        })
 }
 
 pub(crate) fn validate_action_inputs(
@@ -1183,45 +1141,25 @@ pub(crate) fn validate_action_inputs(
     crate::characters::akane::passive::validate_inputs(request)?;
     crate::characters::akane::secondary::validate(request)?;
     crate::characters::elyms::secondary::validate(request)?;
-    crate::characters::chaos::warrant::validate(request)?;
     crate::characters::chaos::verdict::validate(request, packets)?;
-    crate::characters::baicang::cancel::validate(request)?;
     crate::characters::blackbird::branches::validate_packets(packets)?;
-    crate::characters::chiz::pressed::held::validate(request)?;
-    crate::characters::chiz::cancel::validate(request)?;
-    crate::characters::chiz::market::validate(request)?;
     crate::characters::chiz::secondary::validate(request)?;
     crate::characters::chiz::barren::validate(request)?;
-    crate::characters::daffodil::clock::cancel::validate(request)?;
     crate::characters::mint::clock::validate(request)?;
     crate::characters::daffodil::secondary::validate(request)?;
-    crate::characters::daffodil::held::validate(request)?;
-    crate::characters::daffodil::phantom::validate(request)?;
     crate::characters::nanally::plunge::validate(request)?;
     crate::characters::nanally::clock::held::validate(request)?;
-    crate::characters::edgar::clock::validate(request)?;
-    crate::characters::fadia::clock::validate(request)?;
-    crate::characters::haniel::clock::validate(request)?;
-    crate::characters::hathor::clock::validate(request)?;
+    crate::characters::edgar::secondary::validate(request, packets)?;
+    crate::characters::fadia::clock::validate(request, packets)?;
+    crate::characters::haniel::clock::validate(request, packets)?;
+    crate::characters::hathor::clock::validate(request, packets)?;
     crate::characters::hathor::gaze::validate(request)?;
-    crate::characters::hathor::held::validate(request)?;
     validate_holds(request, packets)?;
     crate::characters::hathor::branch::validate(request)?;
     crate::characters::linko::skill::validate_inputs(request)?;
     crate::characters::exe::combat::validate_inputs(request)?;
     crate::characters::hathor::burst::validate(request)?;
-    crate::characters::hathor::cyclone::validate(request)?;
-    crate::characters::hathor::combat::validate(request)?;
-    crate::characters::hathor::secondary::validate(request)?;
     crate::characters::hathor::air::validate(request)?;
-    if !crate::characters::hathor::held::accepted(request)
-        && request.incoming_dummy_sources.keys().any(|index| {
-            request.incoming_damage_basis.get(index)
-                != Some(&crate::simulation::GameIncomingDamageBasis::BeforeDefense)
-        })
-    {
-        return Err("incoming dummy source requires a supported contact observer or explicit before_defense basis".into());
-    }
     Ok(())
 }
 
@@ -1334,23 +1272,11 @@ pub(crate) fn on_target_defeated(
     }
 }
 pub(crate) fn owned_direct_packet_energy(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     character: &str,
     ability: &str,
     packet: &str,
 ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
-    if character == "character:1025" && !crate::characters::hathor::secondary::accepted(request) {
-        return None;
-    }
-    if character == "character:1020" && !crate::characters::haniel::secondary::accepted(request) {
-        return None;
-    }
-    if character == "character:1021" && !crate::characters::edgar::clock::accepted(request) {
-        return None;
-    }
-    if character == "character:1039" && !crate::characters::fadia::effects::accepted(request) {
-        return None;
-    }
     let kit = lookup_kit(character)?;
     kit.direct_packet_energy(ability, packet)
         .or_else(|| {
@@ -1358,19 +1284,11 @@ pub(crate) fn owned_direct_packet_energy(
             (ability == support.ability_id && packet == support.damage_effect_id).then_some(
                 crate::runtime_api::DirectPacketEnergyPolicy {
                     trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                    hypothesis_id: support.dispatch_model,
                     event_kind: "support_hit_energy_grant",
                 },
             )
         })
-        .filter(|policy| {
-            policy.trigger == crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss
-                || request
-                    .model_assumptions
-                    .get(policy.hypothesis_id.as_str())
-                    .map(String::as_str)
-                    == Some(policy.hypothesis_id.description())
-        })
+        .filter(|_policy| true)
 }
 
 pub(crate) fn cancel_owned_packet_after_defeat(config: &GameActorConfig, effect_id: &str) -> bool {
@@ -1443,40 +1361,33 @@ pub(crate) fn on_zero_periodic_delivery(
 pub(crate) fn scorch_enhancement(
     request: &crate::simulation::GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<Option<crate::runtime_api::ScorchEnhancement>, String> {
-    crate::characters::zankou::scorch::policy(request, state, assumptions)
+    crate::characters::zankou::scorch::policy(request, state)
 }
 
 pub(crate) fn stain_enhancement(
     request: &crate::simulation::GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<Option<crate::runtime_api::StainEnhancement>, String> {
-    crate::characters::blackbird::stain::policy(request, state, assumptions)
+    crate::characters::blackbird::stain::policy(request, state)
 }
 
 pub(crate) fn remora_enhancement(
     request: &crate::simulation::GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<Option<crate::runtime_api::RemoraEnhancement>, String> {
-    crate::characters::hathor::remora::policy(request, state, assumptions)
+    crate::characters::hathor::remora::policy(request, state)
 }
 
-pub(crate) fn charge_reaction_bonus(
-    request: &GameScenarioRequest,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
-) -> Result<u64, String> {
-    crate::characters::chiz::passives::charge_bonus(request, assumptions)
+pub(crate) fn charge_reaction_bonus(request: &GameScenarioRequest) -> Result<u64, String> {
+    crate::characters::chiz::passives::charge_bonus(request)
 }
 
 pub(crate) fn charge_reaction_override(
     request: &GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<Option<u64>, String> {
-    crate::characters::edgar::effects::charge(request, state, assumptions)
+    crate::characters::edgar::effects::charge(request, state)
 }
 
 pub(crate) fn on_charge_grant(
@@ -1505,16 +1416,8 @@ pub(crate) fn on_active_actor_energy_gain(
 pub(crate) fn validate_discord_extensions(
     request: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
-    if crate::characters::daffodil::discord::owner(request, state)?.is_some() {
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            assumptions,
-            crate::HypothesisId::DaffodilDiscordCapReductionV1,
-        )?;
-    }
-    Ok(())
+    crate::characters::daffodil::discord::owner(request, state).map(|_| ())
 }
 
 pub(crate) fn on_discord(
@@ -1539,26 +1442,8 @@ pub(crate) fn on_discord(
 pub(crate) fn validate_remora_extensions(
     request: &crate::simulation::GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
-    crate::characters::chaos::remora::validate(request, state, assumptions)?;
-    for (owner, config) in request.actors.iter().enumerate() {
-        if config.character_id == "character:1057" && state.actors[owner].hp > 0 {
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                assumptions,
-                crate::characters::akane::passive::MODEL,
-            )?;
-        }
-        if config.character_id == "character:1090" && state.actors[owner].hp > 0 {
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                assumptions,
-                crate::characters::elyms::passive::MODEL,
-            )?;
-        }
-    }
-    Ok(())
+    crate::characters::chaos::remora::validate(request, state)
 }
 pub(crate) fn on_remora_created(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -1630,10 +1515,9 @@ pub(crate) fn validate_nova_extensions(
     request: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
     target: usize,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<bool, String> {
     crate::characters::haniel::stats::validate_nova(request, state, target)?;
-    crate::characters::blackbird::nova::validate(request, state, assumptions)
+    crate::characters::blackbird::nova::validate(request, state)
 }
 
 pub(crate) fn on_nova_created(
@@ -1755,7 +1639,7 @@ pub(crate) fn initialize_actor(
         }
         crate::characters::RuntimeState::Chiz(_) => {
             crate::characters::chiz::resource::initialize(config, actor)?;
-            crate::characters::chiz::finance::initialize(request, config, actor)?;
+            crate::characters::chiz::finance::initialize(config, actor)?;
             crate::characters::chiz::combat::deposit(config, actor, 0).map(|_| ())
         }
         crate::characters::RuntimeState::Iroi(_) => {
@@ -1772,55 +1656,15 @@ pub(crate) fn initialize_team_effect(
     actor_index: usize,
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
     request: &crate::simulation::GameScenarioRequest,
-    assumptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
-    crate::characters::iroi::awakenings::record_initial_hypotheses(config, request, assumptions)?;
-    crate::characters::blackbird::malice::record_initial(config, request, assumptions)?;
-    crate::characters::chaos::resources::record_initial(config, request, assumptions)?;
-    if config.character_id == "character:1073" {
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            assumptions,
-            crate::characters::chiz::resource::MODEL,
-        )?;
-        if crate::characters::chiz::finance::enabled(request, config) {
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                assumptions,
-                crate::characters::chiz::finance::MODEL,
-            )?;
-        }
-        if crate::characters::chiz::pressed::accepted(request) {
-            crate::runtime_api::record_hypothesis_id(
-                request,
-                assumptions,
-                crate::characters::chiz::pressed::MODEL,
-            )?;
-        }
-    }
-    crate::characters::zankou::passives::initialize_team(
-        config,
-        actor_index,
-        buffs,
-        request,
-        assumptions,
-    )?;
-    if config.character_id == "character:1052" {
-        crate::runtime_api::record_hypothesis_id(
-            request,
-            assumptions,
-            crate::characters::hotori::timepiece::MODEL,
-        )?;
-    }
+    crate::characters::zankou::passives::initialize_team(config, actor_index, buffs, request)?;
     crate::characters::zankou::skill::initialize_team_effect(config, actor_index, buffs)?;
     crate::characters::adler::righteous_heart::initialize_team(
         config,
         actor_index,
         buffs,
         request,
-        assumptions,
     )?;
-    crate::characters::elyms::awakenings::record_initial_hypotheses(config, request, assumptions)?;
     crate::characters::iroi::awakenings::initialize_team_effect(config, actor_index, buffs)
 }
 pub(crate) fn observe_team_direct_hit(
@@ -2295,7 +2139,7 @@ pub(crate) fn attached_dot_stacks(
 
 pub(crate) struct ShieldBreakOverflow {
     pub(crate) owner: usize,
-    pub(crate) model: crate::HypothesisId,
+    pub(crate) effect_id: &'static str,
     kit: &'static dyn CharacterKit,
 }
 
@@ -2320,8 +2164,12 @@ pub(crate) fn shield_break_overflow(
         .enumerate()
         .find_map(|(owner, config)| {
             let kit = lookup_kit(&config.character_id)?;
-            let model = kit.shield_break_overflow_model(config, owner, shield)?;
-            Some(ShieldBreakOverflow { owner, model, kit })
+            let effect_id = kit.shield_break_overflow_effect(config, owner, shield)?;
+            Some(ShieldBreakOverflow {
+                owner,
+                effect_id,
+                kit,
+            })
         })
 }
 

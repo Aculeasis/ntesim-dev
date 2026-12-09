@@ -54,7 +54,6 @@ pub(crate) fn project(
         values,
         json!({
             "runtime_execution_validated": true,
-            "scope": super::HYPOTHESIS_ID.description(),
             "known_gaps": "Native event ordering, packet counting and replacement between competing copies have not been confirmed in live combat."
         }),
     )

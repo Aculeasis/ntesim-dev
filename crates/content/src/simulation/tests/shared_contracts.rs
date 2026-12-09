@@ -2,13 +2,6 @@
 use super::*;
 use crate::runtime_api::{DamageContext, HitModifiers, RecipientContext};
 use crate::simulation::state::GameSimulatorState;
-use crate::simulation::tests::support::has_assumption_id;
-
-fn value(v: &serde_json::Value) -> f64 {
-    serde_json::from_value::<ExactFraction>(v.clone())
-        .unwrap()
-        .to_f64()
-}
 
 #[test]
 fn aggregate_defense_ignore_preserves_exact_damage_below_at_and_above_the_cap() {
@@ -260,16 +253,8 @@ fn zankou_dot_crit_passive_requires_a_living_source_while_snapshot_buffs_persist
     let mut req = research_request();
     req.actors[0].character_id = "character:1036".into();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    req.actors[0].initial_hp = 0;
     let mut state = GameSimulatorState::new(&req);
-    crate::registry::initialize_team_effect(
-        &req.actors[0],
-        0,
-        &mut state.buffs,
-        &req,
-        &mut state.execution_model_assumptions,
-    )
-    .unwrap();
+    crate::registry::initialize_team_effect(&req.actors[0], 0, &mut state.buffs, &req).unwrap();
     state
         .buffs
         .apply_buff(
@@ -426,7 +411,7 @@ fn successful_sparse_run_expires_statuses_at_horizon_without_synthetic_events() 
         cooldown_us: 0,
         hit_delay_us: 0,
     }];
-    req.relative_duration_us = 30_000_000;
+    req.relative_duration_us = 31_000_000;
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["success"], true);
     assert_eq!(
@@ -434,7 +419,7 @@ fn successful_sparse_run_expires_statuses_at_horizon_without_synthetic_events() 
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 6);
+    assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 37);
     assert_eq!(
         report["final_target_states"][0]
             .get("statuses")
@@ -442,16 +427,15 @@ fn successful_sparse_run_expires_statuses_at_horizon_without_synthetic_events() 
             .map_or(0, Vec::len),
         0
     );
-    let trace = report["trace"].as_array().unwrap();
-    assert_eq!(trace.len(), 13);
-    assert!(trace.iter().all(|event| event["time_us"] == 0));
+    let hits = report["hit_receipts"].as_array().unwrap();
+    let settlement = hits.last().unwrap();
     assert_eq!(
-        trace
-            .iter()
-            .filter(|event| event["energy_change"]["source"] == "jiuyuan_hit")
-            .count(),
-        6
+        settlement["damage_effect_id"],
+        "GE_Player_Kuhara_BudEnd_Damage"
     );
+    assert_eq!(settlement["time_us"], 30_000_000);
+    assert_eq!(report["final_buff_state"]["time_us"], 31_000_000);
+    assert_eq!(report["pending_events"], 0);
 }
 
 #[test]
@@ -541,7 +525,6 @@ fn recipient_declarations_cover_alive_expiry_target_count_and_element_boundaries
                     time_us: time,
                     target_count: count,
                     packet: None,
-                    request: Some(&req),
                 },
                 HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap(),
             )
@@ -589,7 +572,6 @@ fn recipient_declarations_cover_alive_expiry_target_count_and_element_boundaries
                 time_us: 9,
                 target_count: 1,
                 packet: None,
-                request: Some(&req),
             },
             HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap(),
         )
@@ -617,7 +599,7 @@ fn recipient_lifecycle_keeps_blackbird_resonance_separate_from_timed_snapshots()
         .apply_buff(
             0,
             crate::simulation::state::TimedBuffDeclaration::reset(
-                "hypothesis.detached_timed_snapshot",
+                "fixture.detached_timed_snapshot",
                 "character:1042",
                 BuffRecipient::TeamAll,
                 100,
@@ -640,7 +622,6 @@ fn recipient_lifecycle_keeps_blackbird_resonance_separate_from_timed_snapshots()
             time_us: 0,
             target_count: 1,
             packet: None,
-            request: Some(&req),
         },
         HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap(),
     )
@@ -650,7 +631,7 @@ fn recipient_lifecycle_keeps_blackbird_resonance_separate_from_timed_snapshots()
         ExactFraction::new(3, 10).unwrap()
     );
 
-    // Tested modeling hypothesis: generic timed applications retain their
+    // Generic timed applications retain their
     // captured value until expiry unless an owner declares source-death removal.
     let recipient_stats = state.buffs.get_stat_modifiers_for_actor(1, 0, 0).unwrap();
     assert_eq!(
@@ -692,7 +673,7 @@ fn team_buff_damage_uses_each_recipients_base_atk_in_actual_execution() {
                 cooldown_us: 0,
             },
             GameActionCommand::InvokeAbility {
-                timestamp_us: 1_310_000,
+                timestamp_us: 3_000_000,
                 actor_index: 1,
                 ability_id: "new_test_action".into(),
                 array_index: 0,
@@ -708,14 +689,9 @@ fn team_buff_damage_uses_each_recipients_base_atk_in_actual_execution() {
                 hit_delay_us: 0,
             },
         ];
-        let metadata_hypothesis = "test.synthetic_action";
-        let metadata_description = "Test-only explicit metadata for a synthetic action.";
-        req.model_assumptions
-            .insert(metadata_hypothesis.into(), metadata_description.into());
         req.action_metadata.insert(
             1,
             crate::simulation::ResearchActionMetadata {
-                hypothesis_id: metadata_hypothesis.into(),
                 ability_id: "new_test_action".into(),
                 damage_effect_id: "new_test_effect".into(),
                 action_gameplay_tags: Some(vec!["Ability.Skill".into()]),
@@ -727,22 +703,27 @@ fn team_buff_damage_uses_each_recipients_base_atk_in_actual_execution() {
                 packet_ga_name_binding: None,
             },
         );
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        // Base ATK 100 * 30% contributes exactly 30 ATK; DMG +15% is separate.
-        assert!(
-            (value(
-                &report["hit_receipts"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .find(|hit| hit["damage_effect_id"] == "new_test_effect")
-                    .unwrap()["non_crit_damage"]
-            ) - (1000.0 + 100.0 * 0.3) * 2.0 * 1.15)
-                .abs()
-                < 1e-9,
-            "{}",
-            descriptor.slug
-        );
+        let report = super::edgar_full::run(&req);
+        let mut baseline = req;
+        baseline.actors[0].awakening = Default::default();
+        let base = super::edgar_full::run(&baseline);
+        let probe = |report: &serde_json::Value| {
+            let hit = report["hit_receipts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|hit| hit["damage_effect_id"] == "new_test_effect")
+                .unwrap();
+            serde_json::from_value::<ExactFraction>(hit["non_crit_damage"].clone()).unwrap()
+        };
+        // The recipient contributes 100 base ATK, so the twofold test packet
+        // gains 60 before Hotori's separate general damage bonus.
+        let expected = probe(&base)
+            .add(ExactFraction::new(60, 1).unwrap())
+            .unwrap()
+            .mul(ExactFraction::new(23, 20).unwrap())
+            .unwrap();
+        assert_eq!(probe(&report), expected, "{}", descriptor.slug);
     }
 }
 
@@ -842,10 +823,6 @@ fn synthetic_action_categories_drive_gear_by_declaration_not_ability_name() {
         cooldown_us: 20_000_000,
     }];
     req.stochastic_crit = None;
-    req.model_assumptions.insert(
-        "test.misleading_action_names".into(),
-        "Test-only explicit action and packet metadata for synthetic abilities.".into(),
-    );
     req.actions = vec![
         GameActionCommand::InvokeAbility {
             timestamp_us: 0,
@@ -875,9 +852,17 @@ fn synthetic_action_categories_drive_gear_by_declaration_not_ability_name() {
         },
     ];
     req.action_metadata.clear();
-    for (index, (ability_id, tag)) in [
-        ("GA_TestSkill", "Ability.Melee"),
-        ("GA_TestAbilityWithoutSkillSuffix", "Ability.Skill"),
+    for (index, (ability_id, tag, role)) in [
+        (
+            "GA_TestSkill",
+            "Ability.Melee",
+            crate::simulation::metadata::InputActionRole::Normal,
+        ),
+        (
+            "GA_TestAbilityWithoutSkillSuffix",
+            "Ability.Skill",
+            crate::simulation::metadata::InputActionRole::RedirectSkill,
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -885,15 +870,10 @@ fn synthetic_action_categories_drive_gear_by_declaration_not_ability_name() {
         req.action_metadata.insert(
             index,
             crate::simulation::ResearchActionMetadata {
-                hypothesis_id: "test.misleading_action_names".into(),
                 ability_id: ability_id.into(),
                 damage_effect_id: "effect_without_skill_suffix".into(),
                 action_gameplay_tags: Some(vec![tag.into()]),
-                input_action_role: Some(if tag == "Ability.Melee" {
-                    crate::simulation::metadata::InputActionRole::Normal
-                } else {
-                    crate::simulation::metadata::InputActionRole::RedirectSkill
-                }),
+                input_action_role: Some(role),
                 damage_type_ex: Some("EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE".into()),
                 damage_source_category: None,
                 fixed_crit_rate: Some(crate::simulation::ResearchFixedCritRate::NoOverride),
@@ -914,10 +894,6 @@ fn synthetic_action_categories_drive_gear_by_declaration_not_ability_name() {
         super::support::hit_metadata(&report, &report["hit_receipts"][1])["action"]["categories"],
         serde_json::json!(["skill"])
     );
-    assert!(has_assumption_id(
-        &report["resolved_model_assumption_ids"],
-        "test.misleading_action_names"
-    ));
 }
 
 #[test]

@@ -13,7 +13,6 @@ Native `ntesim inspect-script SCRIPT.nte` and WASM `invoke("inspect_script", {"s
 `PartyInspection` contains:
 
 - `schema_version` (currently 1), `content_id`, zero-based `active_actor_index`, and ordered `actors` in authored slot order.
-- `model_assumption_ids`: reached configuration/equipment assumption IDs, without descriptions. They do not certify unsupported future runtime branches.
 - Each actor's zero-based `slot`, canonical `character_id`, declaration `loc`, `level`, `max_level`, explicit awakening selection, three purchased `talent_levels` in Normal/Skill/Burst order and separate `purchased_qte_level`.
 - Optional `weapon` (`id`, effective declared/default `level`, `max_level`, `refinement`) and `set` (`id`, `count`); absence is null. The Contemplative Cat weapon includes the authored integer `fons` when set, including zero. No character/equipment names, descriptions, catalogs or asset payloads are embedded.
 - `static_stats`: the same typed `GameActorStaticStats` supplied to native execution, including base/final ATK, HP/DEF, crit, damage/element/healing/shield and intensity fields. Existing serde defaults for omitted zero-valued fields apply. Exact `Ratio { numerator, denominator }` values retain their units; HP/DEF keep engine-owned integer settlement. `charge_efficiency` is the projected full multiplier, not an additive bonus.

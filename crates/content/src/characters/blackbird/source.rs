@@ -1,23 +1,6 @@
 //! Canonical authored actions follow the owner's current replacement form.
 use crate::simulation::{GameActionCommand, state::ActorRuntime};
 
-pub(crate) fn assumptions() -> std::collections::BTreeMap<String, String> {
-    [
-        super::clock::MODEL,
-        super::malice::MODEL,
-        super::bird::MODEL,
-        super::secondary::MODEL,
-        super::secondary::EVOLVED_MODEL,
-        super::support::MODEL,
-        super::support::EVOLVED_MODEL,
-        super::form::MODEL,
-        super::skill::EVOLVE_HYPOTHESIS_ID,
-    ]
-    .into_iter()
-    .map(|id| (id.into(), id.description().into()))
-    .collect()
-}
-
 pub(crate) fn select(actor: &ActorRuntime, command: &mut GameActionCommand) -> Result<(), String> {
     if !super::form::active(actor) {
         return Ok(());

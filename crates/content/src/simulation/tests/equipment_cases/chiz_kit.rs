@@ -2,7 +2,7 @@ use super::*;
 use serde_json::json;
 
 #[test]
-fn chiz_grain_acquisition_and_missing_market_have_explicit_contracts() {
+fn chiz_grain_acquisition_uses_the_awakening_capacity_and_gain_rules() {
     let limits = ExecutionLimits::default();
     for (awakening, expected_grain, capacity) in [
         (&[][..], 450, 15000),
@@ -48,20 +48,6 @@ fn chiz_grain_acquisition_and_missing_market_have_explicit_contracts() {
             .unwrap()
             .numerator,
             if awakening.len() == 6 { 450 } else { 400 }
-        );
-        if let GameActionCommand::InvokeAbility {
-            ability_id,
-            damage_effect_id,
-            ..
-        } = &mut req.actions[0]
-        {
-            *ability_id = "GA_Chiichan073_UltraSkill".into();
-            *damage_effect_id = "GE_Player_Chiichan073_UltraSkill1_Damage".into();
-        }
-        assert!(
-            run_game_scenario(&req, &limits)
-                .unwrap_err()
-                .contains("UNSUPPORTED_CHIZ_GRAIN_MARKET")
         );
     }
 }

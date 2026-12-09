@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "projection_policy": "known_static_additive_v1",
-  "hypothesis": "Use the partial known static additive build constants for every hit, with native character element plus general bonus; passive application and game eligibility remain unresolved.",
   "scenario": {
     "schema_version": 1,
     "content_id": "ntesim-current",
@@ -98,7 +97,6 @@
       }
     ],
     "stochastic_crit": {
-      "hypothesis": "Research hypothesis: independent crit rolls for each listed delivered effect; shared-roll and eligibility rules are not validated game evidence.",
       "actor_sequences": {
         "character:1019": 54
       },

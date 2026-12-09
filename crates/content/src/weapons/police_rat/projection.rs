@@ -54,8 +54,7 @@ pub(crate) fn project(
                 "key": description["Key"],
                 "localized": description["LocalizedString"],
             },
-            "summon_arc_scope": "buff_PoliceRat_SkillDamage and buff_Rat_CD drive the Arc: Officer Whisker summon; executed via Arc admission and periodic ticks",
-            "scope": crate::weapons::police_rat::HYPOTHESIS_ID.description()
+            "summon_arc_scope": "buff_PoliceRat_SkillDamage and buff_Rat_CD drive the Arc: Officer Whisker summon; executed via Arc admission and periodic ticks"
         }),
     )
 }

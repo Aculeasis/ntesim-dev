@@ -198,9 +198,6 @@ fn word_healing_uses_live_max_hp_and_outgoing_and_incoming_zones_once() {
         numerator: 1,
         denominator: 2,
     };
-    let id = crate::runtime_api::HEALING_MODIFIERS_HYPOTHESIS_ID;
-    req.model_assumptions
-        .insert(id.as_str().into(), id.description().into());
     let mut state = GameSimulatorState::new(&req);
     crate::simulation::state::apply_timed_buff(
         &mut state.buffs,

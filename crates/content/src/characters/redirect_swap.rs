@@ -2,7 +2,6 @@ use crate::simulation::{
     GameActionCommand, GameActorConfig, GameScenarioRequest, state::ActorRuntime,
 };
 
-pub(crate) const MODEL: crate::HypothesisId = crate::HypothesisId::CombatRedirectSwapV1;
 /// Internal owner recovery query for the independent E swap coordinate.
 pub(crate) const INPUT: &str = "redirect_skill_swap";
 
@@ -11,7 +10,7 @@ pub(crate) fn deadline(
     config: &GameActorConfig,
     actor: &ActorRuntime,
     now: u64,
-    existing: Option<(u64, crate::HypothesisId)>,
+    existing: Option<u64>,
     owner_opening: impl FnOnce() -> Result<Option<u64>, String>,
 ) -> Result<Option<u64>, String> {
     if !request.uses_source_timing() || actor.locked_until_us <= now {
@@ -38,8 +37,7 @@ pub(crate) fn deadline(
         .is_some_and(|hold| hold.duration_us > 0);
     // A distinct explicit switch window remains authoritative. Shinku's prior
     // Skill override is its Move fallback, not an independent switch binding.
-    if owner != "character:1076" && existing.is_some_and(|(time, _)| time != actor.locked_until_us)
-    {
+    if owner != "character:1076" && existing.is_some_and(|time| time != actor.locked_until_us) {
         return Ok(None);
     }
     let deadline = match (owner, ability_id.as_str()) {

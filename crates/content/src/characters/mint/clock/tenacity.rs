@@ -10,15 +10,12 @@ pub(super) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
                 "tenacity event{index} requires ordered times within the horizon"
             ));
         }
-        if !super::accepted(req)
-            || req
-                .actors
-                .get(event.actor_index)
-                .is_none_or(|a| a.character_id != "character:1019")
+        if req
+            .actors
+            .get(event.actor_index)
+            .is_none_or(|a| a.character_id != "character:1019")
         {
-            return Err(format!(
-                "tenacity event{index} requires Mint and ordinary_clock_v1"
-            ));
+            return Err(format!("tenacity event{index} requires Mint"));
         }
         event
             .timestamp_us
@@ -47,16 +44,6 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
     let mut clock = actor.character.mint_mut()?.clock.take().unwrap_or_default();
     let active = match event.marker {
         Marker::TenacityBegin if actor.hp > 0 => {
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                MODEL,
-            )?;
-            crate::runtime_api::record_hypothesis_id(
-                ctx.request,
-                &mut ctx.state.execution_model_assumptions,
-                super::super::hold::HYPOTHESIS_ID,
-            )?;
             let window = HitlagWindow {
                 actor_index: event.owner,
                 start_real_us: now,

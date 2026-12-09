@@ -27,9 +27,6 @@ fn request() -> GameScenarioRequest {
     req.targets[0].hp_max = 100_000_000;
     req.targets[0].defense = 1080;
     req.actions = vec![skill(0)];
-    let model = crate::characters::nanally::clock::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req
 }
 fn run(req: &GameScenarioRequest) -> GameScenarioReport {
@@ -154,9 +151,6 @@ fn nanally_skill_clock_a6_captures_combat_state_at_actual_authority_application(
             actor_index: 0,
             leaving: true,
         });
-    let model = crate::characters::nanally::combat::MODEL;
-    req.model_assumptions
-        .insert(model.into(), model.description().into());
     req.actions.push(make_action(
         16_000_000,
         0,

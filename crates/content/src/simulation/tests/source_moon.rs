@@ -130,12 +130,16 @@ fn source_moon_horn_threshold_and_a1_entry_initialization() {
         let default = run(&source("", awakening, "iroi burst;", 1));
         let zero = run(&source("start_moon=0", awakening, "iroi burst;", 1));
         super::assert_same_combat(&default.report, &zero.report);
+        assert_ne!(
+            default.report.combat_setup_sha256,
+            zero.report.combat_setup_sha256
+        );
         replay(&default);
     }
 }
 
 #[test]
-fn source_moon_capacity_owner_zero_and_model_validation() {
+fn source_moon_capacity_owner_and_explicit_zero() {
     for initial in ["start_moon=-1", "start_moon=100.000001"] {
         assert!(
             PreparedSourceScenario::new(
@@ -158,11 +162,7 @@ fn source_moon_capacity_owner_zero_and_model_validation() {
         serde_json::to_value(&result.request).unwrap()["actors"][0]["initial_resources"]["moon"],
         json!("0/1")
     );
-    let mut request = result.request;
-    request
-        .model_assumptions
-        .remove(crate::characters::iroi::dream::HYPOTHESIS_ID.as_str());
-    assert!(crate::simulation::PreparedGameScenario::new(&request, &Default::default()).is_err());
+    super::assert_native_replay(&result);
 }
 
 #[test]

@@ -1,15 +1,10 @@
 //! B2 source values and the selected generation-captured Stain policy.
-use crate::HypothesisId;
 use crate::runtime_api::StainEnhancement;
 use crate::simulation::{GameScenarioRequest, state::GameSimulatorState};
-use std::collections::BTreeMap;
-
-pub(crate) const HYPOTHESIS_ID: HypothesisId = HypothesisId::BlackbirdB2StainV1;
 
 pub(crate) fn policy(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
-    assumptions: &mut BTreeMap<String, String>,
 ) -> Result<Option<StainEnhancement>, String> {
     for (index, actor) in request.actors.iter().enumerate() {
         if actor.character_id != "character:1042" || state.actors[index].hp == 0 {
@@ -23,7 +18,6 @@ pub(crate) fn policy(
         if breakthrough < 2 {
             continue;
         }
-        crate::runtime_api::record_hypothesis_id(request, assumptions, HYPOTHESIS_ID)?;
         // DT_ReactionExtendDataTable1042 DamageUpRatio=.10; native cue's
         // eight-second time change extends the shared12-second generation once.
         return Ok(Some(StainEnhancement {

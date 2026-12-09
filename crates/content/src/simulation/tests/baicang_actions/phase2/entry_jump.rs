@@ -1,21 +1,9 @@
 use super::*;
-use crate::simulation::tests::support::has_assumption_id;
 
 fn scenario() -> GameScenarioRequest {
     let mut req = phase2_request();
     dodge(&mut req);
     req.actions.clear();
-    for id in [
-        crate::HypothesisId::BaicangLacrimosaEntryJumpV1,
-        crate::HypothesisId::LacrimosaBatEvadeExitV1,
-        crate::HypothesisId::BaicangQualifiedSupportV1,
-        crate::HypothesisId::LacrimosaFormsV1,
-        crate::HypothesisId::InputsSpecialDodgeTimingV1,
-        crate::HypothesisId::InputsCriticalDodgeAssumedSuccessV1,
-    ] {
-        req.model_assumptions
-            .insert(id.into(), id.description().into());
-    }
     let mut lacrimosa = req.actors[0].clone();
     lacrimosa.slot = 1;
     lacrimosa.character_id = "character:1004".into();
@@ -210,25 +198,8 @@ fn lacrimosa_entry_jump_does_not_bypass_switch_dodge_cooldowns_or_incoming_recov
 }
 
 #[test]
-fn lacrimosa_entry_jump_requires_both_models_and_preserves_a_qualified_support() {
+fn lacrimosa_entry_jump_preserves_a_qualified_support() {
     let mut req = scenario();
-    req.model_assumptions
-        .remove(crate::HypothesisId::BaicangLacrimosaEntryJumpV1.as_str());
-    assert!(
-        run_game_scenario(&req, &ExecutionLimits::default())
-            .unwrap_err()
-            .contains("UNSUPPORTED_BAICANG_LACRIMOSA_ENTRY")
-    );
-    req = scenario();
-    req.model_assumptions
-        .remove(crate::HypothesisId::LacrimosaBatEvadeExitV1.as_str());
-    let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(rejected["execution_completed"], false);
-    assert!(jumps(&rejected).is_empty());
-    req = scenario();
-    let id = crate::HypothesisId::CombatEsperCycleReactionsV1;
-    req.model_assumptions
-        .insert(id.into(), id.description().into());
     req.actors[1].initial_cycle = 100;
     req.relative_duration_us = 20_000_000;
     req.actions.push(make_action(
@@ -265,16 +236,6 @@ fn lacrimosa_entry_jump_requires_both_models_and_preserves_a_qualified_support()
         1
     );
     assert_eq!(report["final_actor_states"][1]["cycle"]["spent"], 100);
-    let id = crate::HypothesisId::BaicangQualifiedSupportV1;
-    assert!(support::has_reported_receipt_assumption(
-        &report,
-        &report["action_metadata_ledger"][0],
-        id.as_str()
-    ));
-    assert!(!has_assumption_id(
-        &report["callback_model_assumption_ids"],
-        crate::HypothesisId::CombatSupportDispatchV4.as_str()
-    ));
 
     req.actions = vec![switch(100_000, 0)]; // ordinary qualified entry also retains Support
     req.plunge_inputs.clear();

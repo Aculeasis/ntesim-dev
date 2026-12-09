@@ -166,10 +166,8 @@ fn inspection_returns_exact_static_party_without_executing_or_lowering_rotation(
     assert_eq!(actor.initial_energy, 0);
     assert_eq!(actor.initial_cycle, 20);
     assert_eq!(actor.charge_efficiency, ntesim_core::formula::Ratio::one());
-    assert!(!party.model_assumption_ids.is_empty());
     let json = serde_json::to_value(&party).unwrap();
     assert!(json["actors"][0].get("name").is_none());
-    assert!(json.get("model_assumptions").is_none());
     let decoded: PartyInspection = serde_json::from_value(json.clone()).unwrap();
     assert_eq!(serde_json::to_value(decoded).unwrap(), json);
 }
