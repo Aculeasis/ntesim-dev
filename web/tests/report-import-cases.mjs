@@ -123,6 +123,9 @@ export async function checkPortableReportImports(reportState, importedReport, en
     (v) => {
       delete v.aggregate.actors[0].field.absolute;
     },
+    (v) => {
+      v.aggregate.actors[0].action_damage = { attack: -1 };
+    },
   ]) {
     const bad = JSON.parse(serializeReportBundle(reportState));
     edit(bad);
@@ -131,6 +134,12 @@ export async function checkPortableReportImports(reportState, importedReport, en
       /simulation report data|clock contract|timer policy|native.*clock|native.*timer|relative.*duration/,
     );
   }
+  const missingActionDamage = JSON.parse(serializeReportBundle(reportState));
+  delete missingActionDamage.aggregate.actors[0].action_damage;
+  await assert.rejects(
+    importReportFile(new File([JSON.stringify(missingActionDamage)], 'old.json'), engine),
+    /missing the action damage breakdown/i,
+  );
   const failed = {
     ...reportState,
     status: 'failed',

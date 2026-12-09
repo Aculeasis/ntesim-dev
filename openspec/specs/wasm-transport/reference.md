@@ -135,6 +135,9 @@ these operations do not modify the active trial session.
 `research::trials::studio` validates native state/damage/energy receipts before
 committing an observation. It owns actor/source/target/action/field-time and
 timeline aggregation, population deviation and interpolated empirical quantiles.
+Compact trial observations carry rounded damage totals by actor and action category.
+The actor aggregate exposes `action_damage` as a category-to-mean-damage map across
+completed seeds. Categories use the delivered hit metadata before public source merging.
 Per-trial rates (DPS, retained/granted EPS, HPS) and available shield capacity (SHP)
 are transported as paired `{ relative, absolute }` fields (`TimeBasisPair<T>`),
 alongside paired aggregates and actor/source/target contribution DPS. Per-trial

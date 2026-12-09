@@ -38,6 +38,7 @@ pub struct Actor {
     #[serde(flatten)]
     pub metrics: BTreeMap<String, Statistics>,
     pub actions: BTreeMap<String, Statistics>,
+    pub action_damage: Values,
 }
 
 #[derive(Debug, Serialize)]
@@ -152,6 +153,7 @@ pub struct Observation {
     pub support: Values,
     pub actors: Vec<Values>,
     pub actions: Vec<Values>,
+    pub action_damage: Vec<Values>,
     #[serde(with = "map_as_vec")]
     pub sources: BTreeMap<SourceKey, (f64, f64)>,
     #[serde(with = "map_as_vec")]

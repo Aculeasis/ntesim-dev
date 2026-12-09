@@ -33,6 +33,7 @@ export interface ActorAggregate {
     absolute: Statistics;
   };
   actions: Record<string, Statistics>;
+  action_damage: Record<string, number>;
 }
 export interface DamageAggregate {
   dps: TimeBasisPair<Statistics>;

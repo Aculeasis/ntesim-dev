@@ -4,15 +4,17 @@ export function Panel({
   titleControl,
   controls,
   children,
+  className,
 }: {
   title?: string;
   titleControl?: ReactNode;
   controls?: ReactNode;
   children: ReactNode;
+  className?: string;
 }) {
   const hasHeading = Boolean(title || titleControl || controls);
   return (
-    <section className="panel">
+    <section className={className ? `panel ${className}` : 'panel'}>
       {hasHeading && (
         <div className="panel-heading">
           {titleControl ? (

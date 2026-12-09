@@ -30,6 +30,7 @@ mod queue;
 pub(crate) mod reactions;
 pub use reactions::ReactionKind;
 pub(crate) mod rejection;
+pub mod report_actions;
 mod runtime;
 mod stamina;
 pub(crate) mod timer_policy;

@@ -3,7 +3,7 @@ use ntesim_contracts::{Quality, TimeBasisPair};
 use ntesim_research::trials::studio::{Observation, Sample};
 use std::collections::{BTreeMap, HashMap};
 
-const MAGIC: &[u8; 8] = b"NTEOBS1\0";
+const MAGIC: &[u8; 8] = b"NTEOBS2\0";
 
 /// Encodes studio trial `Observation` slices into a compact binary framing with
 /// a per-chunk interned UTF-8 string table and lossless fixed-width numbers.
@@ -94,6 +94,11 @@ fn encode_observation<'a>(
         encode_values(out, interner, action)?;
     }
 
+    write_usize(out, obs.action_damage.len())?;
+    for action_damage in &obs.action_damage {
+        encode_values(out, interner, action_damage)?;
+    }
+
     write_usize(out, obs.sources.len())?;
     for ((actor_idx, kind, label), (damage, hits)) in &obs.sources {
         write_usize(out, *actor_idx)?;
@@ -154,6 +159,12 @@ fn decode_observation(reader: &mut Reader<'_>, strings: &[String]) -> Result<Obs
         actions.push(decode_values(reader, strings)?);
     }
 
+    let action_damage_count = reader.read_usize()?;
+    let mut action_damage = Vec::with_capacity(action_damage_count.min(64));
+    for _ in 0..action_damage_count {
+        action_damage.push(decode_values(reader, strings)?);
+    }
+
     let source_count = reader.read_usize()?;
     let mut sources = BTreeMap::new();
     for _ in 0..source_count {
@@ -210,6 +221,7 @@ fn decode_observation(reader: &mut Reader<'_>, strings: &[String]) -> Result<Obs
         support,
         actors,
         actions,
+        action_damage,
         sources,
         energy,
         targets,
@@ -568,6 +580,7 @@ mod tests {
                 support: BTreeMap::from([("gross_healing".to_string(), 10.5)]),
                 actors: vec![BTreeMap::from([("dps".to_string(), 1000.5)])],
                 actions: vec![BTreeMap::from([("skill".to_string(), 42.0)])],
+                action_damage: vec![BTreeMap::from([("qte".to_string(), 999.5)])],
                 sources: BTreeMap::from([(
                     (0, "skill".to_string(), "scorch".to_string()),
                     (999.5, 12.0),
@@ -606,6 +619,7 @@ mod tests {
                 support: BTreeMap::new(),
                 actors: vec![],
                 actions: vec![],
+                action_damage: vec![],
                 sources: BTreeMap::new(),
                 energy: BTreeMap::new(),
                 targets: vec![],
@@ -623,6 +637,7 @@ mod tests {
         assert_eq!(decoded[0].bins, observations[0].bins);
         assert_eq!(decoded[0].energy, observations[0].energy);
         assert_eq!(decoded[0].sources, observations[0].sources);
+        assert_eq!(decoded[0].action_damage, observations[0].action_damage);
         assert_eq!(decoded[0].field_times, observations[0].field_times);
         assert_eq!(decoded[0].sample.seed, 42);
         assert_eq!(decoded[0].sample.dps, observations[0].sample.dps);

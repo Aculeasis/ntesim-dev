@@ -241,6 +241,15 @@ export function validateReportBundle(
     statistics(field.relative);
     statistics(field.absolute);
     for (const value of Object.values(record(actor.actions))) statistics(value);
+    if (actor.action_damage === undefined)
+      throw new Error('Report is missing the action damage breakdown. Regenerate this report.');
+    let groupedDamage = 0;
+    for (const value of Object.values(record(actor.action_damage))) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw invalid();
+      groupedDamage += value;
+    }
+    const damage = record(actor.damage).mean as number;
+    if (damage < 0 || Math.abs(groupedDamage - damage) > damage * 1e-12) throw invalid();
   }
   for (const row of array(aggregate.sources)) {
     const entry = record(row);

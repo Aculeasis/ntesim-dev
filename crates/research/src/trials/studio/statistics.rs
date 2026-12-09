@@ -13,6 +13,25 @@ pub struct Statistics {
     pub p75: f64,
 }
 
+#[derive(Default)]
+pub(super) struct CompensatedSum {
+    sum: f64,
+    correction: f64,
+}
+
+impl CompensatedSum {
+    pub(super) fn add(&mut self, value: f64) {
+        let adjusted = value - self.correction;
+        let next = self.sum + adjusted;
+        self.correction = (next - self.sum) - adjusted;
+        self.sum = next;
+    }
+
+    pub(super) fn total(self) -> f64 {
+        self.sum
+    }
+}
+
 pub(super) fn summarize(values: &mut [f64]) -> Statistics {
     let count = values.len();
     let first = values[0];
@@ -33,7 +52,11 @@ pub(super) fn summarize(values: &mut [f64]) -> Statistics {
     let mean = if values[0] == values[count - 1] {
         values[0]
     } else {
-        values.iter().sum::<f64>() / count as f64
+        let mut total = CompensatedSum::default();
+        for &value in values.iter() {
+            total.add(value);
+        }
+        total.total() / count as f64
     };
     let percentile = |p: f64| {
         let i = (count - 1) as f64 * p;

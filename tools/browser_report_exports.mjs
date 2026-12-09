@@ -126,6 +126,31 @@ export async function portableReportAcceptance(page, root, output) {
     const executions = await page.evaluate(
       () => window.__browserAudit.executionRequests,
     );
+    const actions = page.locator("#action-chart");
+    const actionView = page.getByRole("combobox", { name: "Actions view" });
+    assert.equal(await actionView.inputValue(), "counts");
+    assert.equal(await actions.locator(".chart-value").count(), 4);
+    await actionView.selectOption("damage");
+    assert.equal(await actions.locator(".chart-value").count(), 0);
+    assert.match(await actions.locator(".bar-axis").innerText(), /100%/);
+    const bars = await actions.locator(".stack-space").evaluateAll((rows) =>
+      rows.map((row) => ({
+        width: row.getBoundingClientRect().width,
+        segments: Array.from(row.children).reduce(
+          (width, segment) => width + segment.getBoundingClientRect().width,
+          0,
+        ),
+      })),
+    );
+    assert.ok(bars[0].width > 0);
+    assert.ok(Math.abs(bars[0].segments - bars[0].width) < 1);
+    assert.ok(bars.slice(1).every(({ segments }) => segments === 0));
+    const damageSegment = actions.locator(".stack-segment").first();
+    await damageSegment.focus();
+    const actionTip = damageSegment.locator(".chart-tooltip");
+    assert.ok(await actionTip.isVisible());
+    assert.match(await actionTip.innerText(), /\n[\d.]+%\n[\d,.]+ damage/);
+    await actionView.selectOption("counts");
 
     if (width === 1440) {
       // Exercise pointer switch on DPS button

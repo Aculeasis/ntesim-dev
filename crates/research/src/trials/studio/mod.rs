@@ -9,7 +9,7 @@ mod statistics;
 use model::*;
 pub use model::{Aggregate, AggregateMetrics, Observation, ReactionAggregate, Sample};
 pub use observe::{observe, observe_batch};
-use statistics::{Statistics, summarize};
+use statistics::{CompensatedSum, Statistics, summarize};
 
 pub struct Collector {
     request: GameScenarioRequest,
@@ -202,15 +202,25 @@ impl Collector {
         let nonneg_finite = |value: f64| value.is_finite() && value >= 0.;
         if row.actors.len() != self.request.actors.len()
             || row.actions.len() != self.request.actors.len()
+            || row.action_damage.len() != self.request.actors.len()
             || row.targets.len() != self.request.targets.len()
         {
             return Err("observation actor, action, or target count mismatch".into());
         }
-        for actor in &row.actors {
+        for (actor, action_damage) in row.actors.iter().zip(&row.action_damage) {
             for key in ["damage", "hits", "energy", "granted", "effective"] {
                 if !actor.get(key).copied().is_some_and(nonneg_finite) {
                     return Err("observation actor metrics are incomplete or invalid".into());
                 }
+            }
+            let damage = actor["damage"];
+            let grouped_damage: f64 = action_damage.values().sum();
+            if action_damage.values().any(|&value| !nonneg_finite(value))
+                || (grouped_damage - damage).abs() > damage * 1e-12
+            {
+                return Err(
+                    "observation action damage does not reconcile with actor damage".into(),
+                );
             }
         }
         if row
@@ -323,10 +333,14 @@ impl Collector {
                 .enumerate()
                 .map(|(i, actor)| {
                     let mut action_cols: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+                    let mut action_damage: BTreeMap<&str, CompensatedSum> = BTreeMap::new();
                     for (row_idx, row) in self.rows.iter().enumerate() {
                         for (k, &v) in &row.actions[i] {
                             action_cols.entry(k.as_str()).or_insert_with(|| vec![0.; n])[row_idx] =
                                 v;
+                        }
+                        for (kind, &amount) in &row.action_damage[i] {
+                            action_damage.entry(kind.as_str()).or_default().add(amount);
                         }
                     }
                     Actor {
@@ -355,6 +369,10 @@ impl Collector {
                         actions: action_cols
                             .into_iter()
                             .map(|(key, mut vals)| (key.to_string(), summarize(&mut vals)))
+                            .collect(),
+                        action_damage: action_damage
+                            .into_iter()
+                            .map(|(kind, sum)| (kind.to_owned(), sum.total() / n as f64))
                             .collect(),
                     }
                 })

@@ -193,8 +193,18 @@ assert.match(pie, /100%/);
 assert.doesNotMatch(pie, /<script>/);
 const resources = structuredClone(result);
 resources.aggregate.actors = [
-  { ...resources.aggregate.actors[0], slot: 3, character_id: 'mint' },
-  { ...resources.aggregate.actors[0], slot: 1, character_id: 'sakiri' },
+  {
+    ...resources.aggregate.actors[0],
+    slot: 3,
+    character_id: 'mint',
+    actions: { invoke: observed(1), burst: observed(2), attack: observed(3) },
+  },
+  {
+    ...resources.aggregate.actors[0],
+    slot: 1,
+    character_id: 'sakiri',
+    actions: { arc: observed(1), qte: observed(2), skill: observed(3) },
+  },
 ];
 const grant = (
   slot: number,
@@ -218,6 +228,10 @@ resources.aggregate.energy_sources = [
   grant(1, 'sakiri_hit', 'sakiri_unmapped_ordinary_variant', [4, 4, 0]),
 ];
 const energy = renderToStaticMarkup(<EnergyPanels result={resources} />);
+const actions = energy.split('id="action-chart"')[1].split('</section>')[0];
+assert.match(energy, /id="actions-view"[^>]*><option value="counts" selected="">Counts/);
+assert.match(actions, />Attack<.*>Skill<.*>Ult<.*>QTE<.*>Arc<.*>Other</);
+assert.match(actions, /aria-label="Sakiri QTE 2 admitted actions"/);
 for (const text of [
   'Gross 46',
   'Retained 37',

@@ -1,6 +1,7 @@
 use super::model::{Observation, Sample, Values};
 use ntesim_content::simulation::{
     CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest,
+    report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
 };
 use std::collections::BTreeMap;
 #[cfg(test)]
@@ -66,6 +67,11 @@ pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
             .actions
             .into_iter()
             .map(|counts| values(counts.into_iter().map(|(key, count)| (key, count as f64))))
+            .collect(),
+        action_damage: trial
+            .action_damage
+            .into_iter()
+            .map(|damage| values(damage.into_iter().map(|(key, amount)| (key, amount as f64))))
             .collect(),
         sources: trial
             .damage_by_source
@@ -150,6 +156,7 @@ pub fn observe(
         support: Values::new(),
         actors: vec![Values::new(); request.actors.len()],
         actions: vec![Values::new(); request.actors.len()],
+        action_damage: vec![Values::new(); request.actors.len()],
         sources: BTreeMap::new(),
         energy: BTreeMap::new(),
         targets: vec![0.; request.targets.len()],
@@ -162,7 +169,7 @@ pub fn observe(
             actor.insert(key.into(), 0.);
         }
     }
-    accumulate_hits(&report.hit_receipts, &mut row)?;
+    accumulate_hits(report, &mut row)?;
     let mut energy_acc: ntesim_core::FastHashMap<
         (usize, ntesim_content::simulation::GameEnergySource, &str),
         (f64, f64, f64),
@@ -186,15 +193,8 @@ pub fn observe(
                 .action_metadata_ledger
                 .iter()
                 .find(|entry| entry.command_indices.contains(&spend.command_index));
-            let role = occurrence
-                .and_then(|entry| report.action_metadata(entry))
-                .and_then(|metadata| metadata.action.primary_slot.as_ref());
-            let key = match role {
-                Some(ntesim_content::simulation::metadata::PrimaryActionSlot::Normal) => "attack",
-                Some(ntesim_content::simulation::metadata::PrimaryActionSlot::Skill) => "skill",
-                Some(ntesim_content::simulation::metadata::PrimaryActionSlot::Ultimate) => "burst",
-                None => "invoke",
-            };
+            let key =
+                admitted_action_kind(occurrence.and_then(|entry| report.action_metadata(entry)));
             // Player controls have their own receipts, not a second cast count.
             if !report
                 .player_input_receipts
@@ -214,12 +214,7 @@ pub fn observe(
             .insert((recipient, source, kind.to_string()), values);
     }
     for input in &report.player_input_receipts {
-        let key = match input.input {
-            ntesim_content::simulation::PlayerInput::Special => "special",
-            ntesim_content::simulation::PlayerInput::Dash => "dash",
-            ntesim_content::simulation::PlayerInput::Arc => "arc",
-            ntesim_content::simulation::PlayerInput::Jump => "jump",
-        };
+        let key = player_action_kind(input.input);
         *row.actions
             .get_mut(input.actor_index)
             .ok_or("invalid player input actor")?
@@ -277,13 +272,11 @@ pub fn observe(
     Ok(row)
 }
 
-fn accumulate_hits(
-    hit_receipts: &[ntesim_content::simulation::GameHitReceipt],
-    row: &mut Observation,
-) -> Result<(), String> {
+fn accumulate_hits(report: &GameScenarioReport, row: &mut Observation) -> Result<(), String> {
     let mut sources: ntesim_core::FastHashMap<(usize, &str, &str), (u128, u128)> =
         ntesim_core::FastHashMap::default();
     let mut actors = vec![(0_u128, 0_u128); row.actors.len()];
+    let mut action_damage = vec![BTreeMap::new(); row.actors.len()];
     let mut targets = vec![0_u128; row.targets.len()];
     let mut bins = vec![0_u128; row.bins.len()];
     fn add(total: &mut u128, amount: u128) -> Result<(), String> {
@@ -292,13 +285,21 @@ fn accumulate_hits(
             .ok_or("rounded observation overflow")?;
         Ok(())
     }
-    for hit in hit_receipts {
+    for hit in &report.hit_receipts {
         let amount = u128::from(hit.rounded_damage);
         let actor = actors
             .get_mut(hit.actor_index)
             .ok_or("invalid damage actor")?;
         add(&mut actor.0, amount)?;
         add(&mut actor.1, 1)?;
+        let metadata = report
+            .hit_metadata(hit)
+            .ok_or("invalid damage source metadata")?;
+        let category = damage_action_kind(metadata);
+        add(
+            action_damage[hit.actor_index].entry(category).or_default(),
+            amount,
+        )?;
         add(
             targets
                 .get_mut(hit.target_index)
@@ -321,6 +322,10 @@ fn accumulate_hits(
         values.insert("damage".into(), damage as f64);
         values.insert("hits".into(), hits as f64);
     }
+    row.action_damage = action_damage
+        .into_iter()
+        .map(|damage| values(damage.into_iter().map(|(key, amount)| (key, amount as f64))))
+        .collect();
     row.targets = targets.into_iter().map(|v| v as f64).collect();
     row.bins = bins;
     row.sources = sources

@@ -7,6 +7,19 @@ import { BarChart } from '../../components/charts/BarChart';
 import { PieChart } from '../../components/charts/PieChart';
 import { StackedBars } from '../../components/charts/StackedBars';
 import { energySourceDetails } from '../../domain/reports/energy-sources';
+
+const actionCategories = [
+  { key: 'attack', name: 'Attack', color: '#ca7ead' },
+  { key: 'skill', name: 'Skill', color: '#ed8c3a' },
+  { key: 'burst', name: 'Ult', color: '#e3d64a' },
+  { key: 'qte', name: 'QTE', color: '#a992e8' },
+  { key: 'arc', name: 'Arc', color: '#59abd8' },
+  { key: 'special', name: 'Special (G)', color: '#38ba9f' },
+  { key: 'dash', name: 'Dash', color: '#e58782' },
+  { key: 'jump', name: 'Jump', color: '#a5b5c7' },
+  { key: 'invoke', name: 'Other', color: '#a4cc42' },
+];
+
 export function EnergyPanels({
   result,
   timeBasis = 'relative',
@@ -18,19 +31,16 @@ export function EnergyPanels({
 }) {
   const { request, aggregate: a } = result,
     [field, setField] = useState('energy');
+  const [actionView, setActionView] = useState('counts');
   const energyField = field as 'energy' | 'effective' | 'overflow';
   const total = (key: 'energy' | 'effective' | 'overflow') =>
     a.energy_sources.reduce((n, s) => n + s[key].mean, 0);
-  const actionTypes = [...new Set(a.actors.flatMap((x) => Object.keys(x.actions)))];
-  const actionLabels: Record<string, string> = {
-    attack: 'Normal attack',
-    skill: 'Skill',
-    burst: 'Ultimate',
-    special: 'Special (G)',
-    dash: 'Dash',
-    invoke: 'Other ability',
-  };
-  const actionColors = ['#ca7ead', '#e3d64a', '#ed8c3a', '#59abd8', '#a4cc42', '#38ba9f'];
+  const damageShare = actionView === 'damage';
+  const actionValue = (actor: (typeof a.actors)[number], key: string) =>
+    (damageShare ? actor.action_damage[key] : actor.actions[key]?.mean) ?? 0;
+  const actionSeries = actionCategories.filter(({ key }) =>
+    a.actors.some((actor) => actionValue(actor, key) > 0),
+  );
   const reactionColors: Record<string, string> = {
     Blossom: '#62d8b1',
     Hexed: '#f45e88',
@@ -57,18 +67,30 @@ export function EnergyPanels({
   return (
     <>
       <div className={hasReactions ? 'three-column' : 'two-column'}>
-        <Panel title="Actions">
+        <Panel
+          title="Actions"
+          className="actions-panel"
+          controls={
+            <select
+              id="actions-view"
+              aria-label="Actions view"
+              value={actionView}
+              onChange={(event) => setActionView(event.target.value)}
+            >
+              <option value="counts">Counts</option>
+              <option value="damage">Damage share</option>
+            </select>
+          }
+        >
           <div id="action-chart">
             <StackedBars
               rows={a.actors.map((x) => ({
                 name: english.character(x.character_id),
-                values: actionTypes.map((type) => x.actions[type]?.mean || 0),
+                values: actionSeries.map(({ key }) => actionValue(x, key)),
               }))}
-              series={actionTypes.map((type, i) => ({
-                name: actionLabels[type] || type,
-                color: actionColors[i % actionColors.length],
-              }))}
-              unit="admitted actions"
+              series={actionSeries}
+              unit={damageShare ? 'damage' : 'admitted actions'}
+              share={damageShare}
             />
           </div>
         </Panel>

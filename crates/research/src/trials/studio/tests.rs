@@ -192,6 +192,7 @@ fn live_observations_reconcile_damage_energy_actions_time_and_transactional_fail
     assert_eq!(a.actors[0].field.relative.as_ref().unwrap().mean, 10.);
     assert_eq!(a.actors[0].field.absolute.as_ref().unwrap().mean, 10.);
     assert_eq!(a.actors[0].actions["attack"].mean, 2.);
+    assert_eq!(a.actors[0].action_damage["attack"], damage);
     assert!((a.sources.iter().map(|s| s.damage.mean).sum::<f64>() - damage).abs() < 1e-8);
     assert!((a.timeline.last().unwrap().cumulative.mean - damage).abs() < 1e-8);
     assert_eq!(
@@ -289,6 +290,7 @@ fn relative_damage_rates_keep_absolute_support_and_undefined_seeds_unavailable()
     row.bins.fill(0);
     row.bins[135] = 120000;
     row.actors[0].insert("damage".into(), 120000.);
+    row.action_damage[0] = Values::from([("attack".into(), 120000.)]);
     row.targets[0] = 120000.;
     collector.add_observation(row).unwrap();
     let aggregate = collector.snapshot(0.).unwrap();
@@ -393,6 +395,7 @@ fn absolute_buckets_promote_on_aligned_dyadic_grids_and_preserve_shorter_totals(
         row.bins = vec![0; end_us.div_ceil(row.bucket_us) as usize];
         row.bins[second / (row.bucket_us as usize / 1_000_000)] = damage as u128;
         row.actors[0].insert("damage".into(), damage);
+        row.action_damage[0] = Values::from([("attack".into(), damage)]);
         row.targets[0] = damage;
         row
     };
@@ -1495,6 +1498,30 @@ fn available_shield_hp_rejects_invalid_observations() {
 }
 
 #[test]
+fn large_action_damage_means_reconcile_across_many_seeds() {
+    let program = PreparedSourceScenario::new(
+        "options duration=2 iteration=64000 seed=42 crit=fixed;
+         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         mint add stats atk=600000000004;
+         target hp=1000000000000 def=0 resist%=0; active mint; mint attack;",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
+    let row = observe_batch(completed_batch(&program, 42));
+    let trials = 64_000;
+    let mut collector = Collector::new(program.export().request, trials).unwrap();
+    for seed in 42..42 + trials {
+        let mut row = row.clone();
+        row.sample.seed = seed;
+        collector.add_observation(row).unwrap();
+    }
+    let aggregate = collector.snapshot(0.).unwrap();
+    let actor = &aggregate.actors[0];
+    assert_eq!(actor.action_damage["attack"], actor.metrics["damage"].mean);
+}
+
+#[test]
 fn accumulated_shield_hp_matches_timeline_calculated_shield_hp() {
     for source in [
         include_str!("../../../../../examples/incoming-shield-cycles.nte"),
@@ -1576,10 +1603,39 @@ fn batch_observations_preserve_full_trial_metrics_and_failure_inspection() {
     assert!(full.report.execution_completed && full.report.game_dps_computed);
     assert!(full.diagnostic.is_none());
     assert!(crate::trials::source::eligible(&full));
+    let detailed = observe(insight.request(), &full.report, true).unwrap();
     assert_eq!(
         serde_json::to_value(observe_batch(batch)).unwrap(),
-        serde_json::to_value(observe(insight.request(), &full.report, true).unwrap()).unwrap()
+        serde_json::to_value(&detailed).unwrap()
     );
+    let qte_count: f64 = detailed
+        .actions
+        .iter()
+        .map(|counts| counts.get("qte").copied().unwrap_or_default())
+        .sum();
+    assert!(qte_count > 0.);
+    assert_eq!(
+        qte_count,
+        full.report
+            .trace
+            .iter()
+            .filter(|event| event.event_kind == "support_dispatch")
+            .count() as f64
+    );
+    assert!(
+        detailed
+            .action_damage
+            .iter()
+            .any(|damage| damage.contains_key("qte"))
+    );
+    let arc_damage: f64 = detailed
+        .sources
+        .iter()
+        .filter(|((_, ability, _), _)| ability == "weapon:fork_BlackBook:arc")
+        .map(|(_, (damage, _))| damage)
+        .sum();
+    assert!(arc_damage > 0.);
+    assert_eq!(detailed.action_damage[3]["arc"], arc_damage);
     assert!(
         Collector::new(insight.export().request, 1)
             .unwrap()

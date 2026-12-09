@@ -3,7 +3,8 @@
 use super::execution::PreparedExecution;
 use crate::simulation::{
     GameActorDamageReceipt, GameEnergyReceipt, GameEnergySource, GameEventReceipt,
-    GameScenarioRequest, PlayerInput, SourceScenarioReport, metadata::PrimaryActionSlot,
+    GameScenarioRequest, SourceScenarioReport,
+    report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
 };
 use ntesim_contracts::{Quality, TimeBasisPair};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,6 +31,7 @@ pub struct CompletedSourceTrial {
     pub bucket_us: u64,
     pub bins: Vec<u128>,
     pub actions: Vec<BTreeMap<&'static str, u64>>,
+    pub action_damage: Vec<BTreeMap<&'static str, u128>>,
     pub energy: BTreeMap<(usize, GameEnergySource, String), (f64, f64, f64)>,
     pub final_energy: Vec<u64>,
     pub healing: [f64; 3],
@@ -50,7 +52,7 @@ pub(super) struct BatchReceipts {
     bucket_us: u64,
     bins: Vec<u128>,
     actions: Vec<BTreeMap<&'static str, u64>>,
-    admission_roles: BTreeMap<usize, Option<PrimaryActionSlot>>,
+    admission_kinds: BTreeMap<usize, &'static str>,
     invocations: Vec<(usize, usize)>,
     player_controls: BTreeSet<usize>,
     energy: BTreeMap<(usize, GameEnergySource), BTreeMap<String, (f64, f64, f64)>>,
@@ -97,7 +99,7 @@ impl BatchReceipts {
             bucket_us: 1_000_000,
             bins: Vec::new(),
             actions: vec![BTreeMap::new(); actors],
-            admission_roles: BTreeMap::new(),
+            admission_kinds: BTreeMap::new(),
             invocations: Vec::new(),
             player_controls: BTreeSet::new(),
             energy: BTreeMap::new(),
@@ -231,23 +233,14 @@ impl BatchReceipts {
             self.record_trace(&event);
         }
         for occurrence in admissions.drain(..) {
-            let role = state
-                .metadata_catalog
-                .get(occurrence.metadata_id)
-                .and_then(|metadata| metadata.action.primary_slot);
+            let kind = admitted_action_kind(state.metadata_catalog.get(occurrence.metadata_id));
             for command in occurrence.command_indices {
-                self.admission_roles.entry(command).or_insert(role);
+                self.admission_kinds.entry(command).or_insert(kind);
             }
         }
         for input in state.input_receipts.drain(..) {
-            let kind = match input.input {
-                PlayerInput::Special => "special",
-                PlayerInput::Dash => "dash",
-                PlayerInput::Arc => "arc",
-                PlayerInput::Jump => "jump",
-            };
             self.player_controls.insert(input.command_index);
-            self.count_action(input.actor_index, kind)?;
+            self.count_action(input.actor_index, player_action_kind(input.input))?;
         }
         let actors = state.actors.len();
         for heal in state.healing_receipts.drain(..) {
@@ -343,15 +336,15 @@ impl BatchReceipts {
             if self.player_controls.contains(&command) {
                 continue;
             }
-            let kind = match self.admission_roles.get(&command).copied().flatten() {
-                Some(PrimaryActionSlot::Normal) => "attack",
-                Some(PrimaryActionSlot::Skill) => "skill",
-                Some(PrimaryActionSlot::Ultimate) => "burst",
-                None => "invoke",
-            };
+            let kind = self
+                .admission_kinds
+                .get(&command)
+                .copied()
+                .unwrap_or("invoke");
             self.count_action(slot, kind)?;
         }
         let mut damage_by_source = BTreeMap::<_, (u128, u64)>::new();
+        let mut action_damage = vec![BTreeMap::new(); self.by_metadata.len()];
         for (actor, sources) in self.by_metadata.into_iter().enumerate() {
             for (metadata_id, (damage, hits)) in sources.into_iter().enumerate() {
                 if hits == 0 {
@@ -362,6 +355,8 @@ impl BatchReceipts {
                     .metadata_catalog
                     .get(metadata_id)
                     .ok_or("invalid damage source metadata")?;
+                let category = damage_action_kind(metadata);
+                add_damage(action_damage[actor].entry(category).or_default(), damage)?;
                 // Different metadata entries can describe one public damage source.
                 let total = damage_by_source
                     .entry((
@@ -388,6 +383,7 @@ impl BatchReceipts {
             bucket_us: self.bucket_us,
             bins: self.bins,
             actions: self.actions,
+            action_damage,
             energy: self
                 .energy
                 .into_iter()
