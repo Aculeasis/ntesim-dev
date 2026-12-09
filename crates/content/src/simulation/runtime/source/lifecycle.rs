@@ -80,7 +80,7 @@ impl Trial<'_> {
             &self.replay_actions,
             &self.occurrences,
             &self.execution.trace,
-            &self.execution.hit_receipts,
+            self.execution.hit_receipts.receipts(),
             &self.execution.rng,
             self.execution.events_processed,
             self.execution.state.current_time_us,

@@ -8,7 +8,7 @@ use super::metadata::{
     ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
     ActionPacketMetadata, DamageElement, InputActionRole, MetadataProvenance, PacketMetadata,
 };
-use super::{GameEventPayload, GameEventReceipt, GameHitReceipt, GameSwitchOrigin};
+use super::{GameEventPayload, GameEventReceipt, GameSwitchOrigin};
 use crate::HypothesisId;
 use crate::execution::CausalPriority;
 use ntesim_core::buffs::dispatch::{

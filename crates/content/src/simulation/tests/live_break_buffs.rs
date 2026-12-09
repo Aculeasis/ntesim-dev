@@ -174,7 +174,7 @@ fn captured_break_packet_survives_source_death_and_strict_admission_requires_the
     let mut state = GameSimulatorState::new(&request);
     let packet = snapshot(&request, &mut state).remove(0);
     state.actors[0].hp = 0;
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     break_damage::settle(
         &mut crate::simulation::context::EventContext {
             request: &request,

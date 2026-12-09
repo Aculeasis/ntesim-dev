@@ -185,7 +185,7 @@ impl BatchReceipts {
     pub(super) fn observe_boundary(
         &mut self,
         state: &mut crate::simulation::state::GameSimulatorState,
-        hits: &[crate::simulation::GameHitReceipt],
+        hits: &[crate::simulation::hit_history::SettledHit],
         trace: &mut Vec<GameEventReceipt>,
         admissions: &mut Vec<crate::simulation::ActionMetadataOccurrence>,
         incoming: &mut Vec<GameActorDamageReceipt>,
@@ -196,7 +196,11 @@ impl BatchReceipts {
             if hit.time_us != time_us {
                 return Err("state timeline differs from hit time".into());
             }
-            crate::simulation::model::validate_hit_parent(hits, index)?;
+            crate::simulation::model::validate_hit_parent(
+                hits,
+                index,
+                crate::simulation::hit_history::SettledHit::parentage,
+            )?;
             let amount = u128::from(hit.rounded_damage);
             count_hit(
                 self.by_actor
@@ -210,17 +214,6 @@ impl BatchReceipts {
                     .ok_or("invalid damage target")?,
                 amount,
             )?;
-            // Every settled hit's source IDs come from its metadata entry.
-            debug_assert_eq!(
-                state.metadata_catalog[hit.metadata_id].action.ability_id,
-                hit.ability_id
-            );
-            debug_assert_eq!(
-                state.metadata_catalog[hit.metadata_id]
-                    .packet
-                    .damage_effect_id,
-                hit.damage_effect_id
-            );
             let actor_sources = &mut self.by_metadata[hit.actor_index];
             if hit.metadata_id >= actor_sources.len() {
                 actor_sources.resize(hit.metadata_id + 1, (0, 0));

@@ -29,7 +29,7 @@ impl Origins {
         &mut self,
         request: &GameScenarioRequest,
         event: GameAutonomousEventReceipt,
-        hits: &[super::GameHitReceipt],
+        hits: &[super::hit_history::SettledHit],
     ) -> Result<usize, String> {
         self.register_checked(request, event, Some(hits))
     }
@@ -38,7 +38,7 @@ impl Origins {
         &mut self,
         request: &GameScenarioRequest,
         event: GameAutonomousEventReceipt,
-        hits: Option<&[super::GameHitReceipt]>,
+        hits: Option<&[super::hit_history::SettledHit]>,
     ) -> Result<usize, String> {
         Self::validate(request)?;
         if event.actor_index >= request.actors.len()

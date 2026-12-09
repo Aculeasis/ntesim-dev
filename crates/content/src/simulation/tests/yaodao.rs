@@ -231,7 +231,7 @@ fn settle_test_parent(
 ) -> (
     GameSimulatorState,
     crate::simulation::timer_queue::EventQueue,
-    Vec<crate::simulation::GameHitReceipt>,
+    crate::simulation::hit_history::HitHistory,
     Result<(), String>,
 ) {
     let mut state = GameSimulatorState::new(req);
@@ -240,7 +240,7 @@ fn settle_test_parent(
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
     let mut trace = Vec::new();
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     let mut rng = None;
     let mut action_metadata_ledger = Vec::new();
     let result = {
@@ -281,7 +281,7 @@ fn settle_test_child(
     req: &GameScenarioRequest,
     state: &mut GameSimulatorState,
     queue: &mut crate::simulation::timer_queue::EventQueue,
-    hits: &mut Vec<crate::simulation::GameHitReceipt>,
+    hits: &mut crate::simulation::hit_history::HitHistory,
 ) {
     let event = queue.pop().expect("tagged parent should enqueue a child");
     let GameEventData::HitDelivery {
@@ -465,9 +465,10 @@ fn yaodao_tagged_connected_packet_emits_separate_ratio_child() {
             settle_test_parent(&req, parry_action_packet(true));
         result.unwrap();
         assert_eq!(hits.len(), 1, "the parent receipt is recorded first");
-        assert_eq!(hits[0].damage_effect_id, "test-parry-parent");
-        assert_eq!(hits[0].damage, ExactFraction::new(1_000, 1).unwrap());
-        let parent_receipt = serde_json::to_value(&hits[0]).unwrap();
+        let parent = &hits.receipts()[0];
+        assert_eq!(parent.damage_effect_id, "test-parry-parent");
+        assert_eq!(parent.damage, ExactFraction::new(1_000, 1).unwrap());
+        let parent_receipt = serde_json::to_value(parent).unwrap();
         let parent_time_us = hits[0].time_us;
         let parent_actor_index = hits[0].actor_index;
         let parent_target_index = hits[0].target_index;
@@ -477,11 +478,11 @@ fn yaodao_tagged_connected_packet_emits_separate_ratio_child() {
         assert!(queue.is_empty());
         assert_eq!(hits.len(), 2);
         assert_eq!(
-            serde_json::to_value(&hits[0]).unwrap(),
+            serde_json::to_value(&hits.receipts()[0]).unwrap(),
             parent_receipt,
             "the triggering receipt stays intact"
         );
-        let child = &hits[1];
+        let child = &hits.receipts()[1];
         assert_eq!(child.time_us, parent_time_us);
         assert_eq!(child.actor_index, parent_actor_index);
         assert_eq!(child.target_index, parent_target_index);
@@ -538,7 +539,7 @@ fn yaodao_requires_configured_proc_and_explicit_action_tag() {
         result.unwrap();
         assert!(queue.is_empty());
         assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].damage_effect_id, "test-parry-parent");
+        assert_eq!(hits.receipts()[0].damage_effect_id, "test-parry-parent");
         assert_eq!(state.hits_settled, 1);
     }
 }
@@ -577,7 +578,7 @@ fn yaodao_input_role_parry_attack_emits_separate_ratio_child() {
     settle_test_child(&req, &mut state, &mut queue, &mut hits);
     assert!(queue.is_empty());
     assert_eq!(hits.len(), 2);
-    let child = &hits[1];
+    let child = &hits.receipts()[1];
     assert_eq!(
         child.damage_effect_id,
         "weapon:fork_yaodao:parry_incantation"

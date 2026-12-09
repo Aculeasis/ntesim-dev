@@ -84,7 +84,7 @@ fn boxing_candy_reads_each_target_independently() {
     let mut sequence = 0;
     let mut trace = Vec::new();
     let mut rng = None;
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     let mut ledger = Vec::new();
     let mut ctx = EventContext {
         request: &req,

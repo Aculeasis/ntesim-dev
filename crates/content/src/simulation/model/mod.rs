@@ -6,7 +6,7 @@ mod energy;
 mod hp_stats;
 mod origin;
 mod parentage;
-pub(crate) use parentage::validate_hit_parent;
+pub(crate) use parentage::{HitParentage, validate_hit_parent};
 mod report;
 mod request;
 mod resources;

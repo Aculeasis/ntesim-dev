@@ -4,7 +4,7 @@ use crate::runtime_api::{
     ActorHitContext, CallbackContext, DamageContext, FinishDamage, FinishHitContext, HitModifiers,
     RecipientContext,
 };
-use crate::simulation::{GameEventPayload, GameEventReceipt, GameHitReceipt, metadata::*};
+use crate::simulation::{GameEventPayload, GameEventReceipt, metadata::*};
 use ntesim_data::reaction_values::ReactionResult;
 
 pub(crate) fn reaction(
@@ -74,7 +74,7 @@ pub(crate) fn ally_modifiers(
 pub(crate) fn observe_ally_hit(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
-    hit: &GameHitReceipt,
+    hit: &crate::simulation::hit_history::SettledHit,
 ) -> Result<(), String> {
     if hit.applied_hp_loss == 0
         || hit.actor_index == owner
@@ -84,7 +84,10 @@ pub(crate) fn observe_ally_hit(
         return Ok(());
     }
     let source = &ctx.state.actors[hit.actor_index];
-    let effect = hit.damage_effect_id.as_str();
+    let effect = ctx.state.metadata_catalog[hit.metadata_id]
+        .packet
+        .damage_effect_id
+        .as_str();
     use crate::characters::{blackbird, haniel, iroi, nanally};
     let instance = match effect {
         blackbird::bird::PACKET => blackbird::bird::summon_instance(source),
@@ -204,7 +207,5 @@ pub(crate) fn finish(
         owner,
         hypothesis: MODEL,
         metadata,
-        ability_id: MELEE,
-        effect_id: EXECUTE,
     }))
 }

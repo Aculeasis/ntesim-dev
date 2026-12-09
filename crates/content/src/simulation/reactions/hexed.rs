@@ -1,11 +1,12 @@
 use super::{
     EventContext, ExactFraction, REACTION_DAMAGE_TAG, REACTION_SOURCE, ReactionSnapshot, trace,
 };
+use crate::simulation::GameEventPayload;
+use crate::simulation::hit_history::{HitDetails, SettledHit};
 use crate::simulation::metadata::{
     ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
     ActionPacketMetadata, DamageElement, InputActionRole, MetadataProvenance, PacketMetadata,
 };
-use crate::simulation::{GameEventPayload, GameHitReceipt};
 use ntesim_core::buffs::dispatch::{
     BuffDefinition, BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
@@ -230,40 +231,42 @@ pub(in crate::simulation) fn on_hp_damage(
         super::HYPOTHESIS_ID.as_str(),
         super::HYPOTHESIS_ID.description(),
     )])?;
-    let (metadata_id, energy_group_id) = ctx.state.intern_action_packet_metadata(&metadata)?;
-    ctx.hits.push(GameHitReceipt {
-        active_actor_index: ctx.state.active_actor_index,
-        parent_hit_index: Some(parent_hit_index),
-        damage_base_override: None,
-        autonomous_event_index,
-        control_applications: Vec::new(),
-        // Follow the damage parent, including Support/Cycle participants;
-        // the Hexed status applier does not replace this causal ownership.
-        switch_origin,
-        break_contribution: None,
-        execution_model_assumption_ids,
-        command_index: report_command_index,
-        time_us: now_us,
-        actor_index,
-        target_index,
-        ability_id: REACTION_SOURCE.into(),
-        damage_effect_id: FOLLOWUP_EFFECT_ID.into(),
-        scaling_stat: super::super::NativeScalingStat::Atk,
-        scaling_rate: crate::formula::Ratio::zero(),
-        metadata_id,
-        energy_group_id,
-        static_general_damage_bonus: zero,
-        static_element_damage_bonus: zero,
-        static_mental_damage_bonus: zero,
-        non_crit_damage: damage_exact,
-        crit_damage: damage_exact,
-        crit_rate: crate::formula::Ratio::zero(),
-        critical: false,
-        damage: damage_exact,
-        rounded_damage: rounded,
-        applied_hp_loss: outcome.hp_lost,
-        crit_sample: None,
-    });
+    let metadata_id = ctx.state.intern_action_packet_metadata(&metadata)?;
+    ctx.hits.push(
+        SettledHit {
+            parent_hit_index: Some(parent_hit_index),
+            autonomous_event_index,
+            switch_origin,
+            command_index: report_command_index,
+            time_us: now_us,
+            actor_index,
+            target_index,
+            metadata_id,
+            rounded_damage: rounded,
+            applied_hp_loss: outcome.hp_lost,
+        },
+        &metadata,
+        || HitDetails {
+            active_actor_index: ctx.state.active_actor_index,
+            damage_base_override: None,
+            control_applications: Vec::new(),
+            // Follow the damage parent, including Support/Cycle participants;
+            // the Hexed status applier does not replace this causal ownership.
+            break_contribution: None,
+            execution_model_assumption_ids,
+            scaling_stat: super::super::NativeScalingStat::Atk,
+            scaling_rate: crate::formula::Ratio::zero(),
+            static_general_damage_bonus: zero,
+            static_element_damage_bonus: zero,
+            static_mental_damage_bonus: zero,
+            non_crit_damage: damage_exact,
+            crit_damage: damage_exact,
+            crit_rate: crate::formula::Ratio::zero(),
+            critical: false,
+            damage: damage_exact,
+            crit_sample: None,
+        },
+    );
     super::damage::trace_damage(
         ctx,
         ctx.hits.len() - 1,

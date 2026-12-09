@@ -1,5 +1,5 @@
 use crate::simulation::context::EventContext;
-use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GameHitReceipt};
+use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 
 mod calculation;
 mod effects;
@@ -151,6 +151,7 @@ pub(super) fn settle(
             },
             trigger_hit_index,
             ctx.hits,
+            delivery.metadata.binding.energy_group_id.as_deref(),
         )?;
     }
     Ok(())

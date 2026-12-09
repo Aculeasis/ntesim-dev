@@ -139,15 +139,16 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 pub(crate) fn connected(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     key: usize,
-    hit: &crate::simulation::GameHitReceipt,
+    event: &crate::simulation::hit_history::ConnectedHit<'_>,
 ) -> Result<(), String> {
+    let hit = event.hit;
     if hit.applied_hp_loss == 0 || !super::skill::evolve_accepted(ctx.request) {
         return Ok(());
     }
     let owner = hit.actor_index;
-    let group = hit.energy_group_id.as_deref();
+    let group = event.energy_group_id;
     let target_index = hit.target_index;
-    let effect = hit.damage_effect_id.as_str();
+    let effect = event.damage_effect_id;
     if let Some(group) = group {
         let pending = ctx.state.actors[owner]
             .character

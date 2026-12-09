@@ -2,11 +2,12 @@
 use super::parameters::PARAMETERS;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+use crate::simulation::hit_history::SettledHit;
 use crate::simulation::metadata::{
     ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
     ActionPacketMetadata, InputActionRole, MetadataProvenance,
 };
-use crate::simulation::{GameAutonomousEventReceipt, GameCausalTrigger, GameHitReceipt};
+use crate::simulation::{GameAutonomousEventReceipt, GameCausalTrigger};
 use ntesim_core::execution::CausalPriority;
 use std::collections::BTreeSet;
 
@@ -25,7 +26,7 @@ pub(crate) fn observe_cycle(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     index: usize,
-    hits: &[GameHitReceipt],
+    hits: &[SettledHit],
 ) -> Result<(), String> {
     let hit = hits
         .get(index)
@@ -86,12 +87,18 @@ pub(crate) fn observe_direct(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     index: usize,
-    hits: &[GameHitReceipt],
+    hits: &[SettledHit],
 ) -> Result<(), String> {
     let hit = hits
         .get(index)
         .ok_or("Nanally direct observer has no settled damage")?;
-    if hit.actor_index != owner || hit.applied_hp_loss == 0 || hit.damage_effect_id != PACKET {
+    if hit.actor_index != owner
+        || hit.applied_hp_loss == 0
+        || ctx.state.metadata_catalog[hit.metadata_id]
+            .packet
+            .damage_effect_id
+            != PACKET
+    {
         return Ok(());
     }
     super::callback::schedule_awakenings(
@@ -108,7 +115,7 @@ fn a3(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     index: usize,
-    hits: &[GameHitReceipt],
+    hits: &[SettledHit],
 ) -> Result<(), String> {
     if !ctx.request.actors[owner].awakening.has_effect(3) || !active(ctx, owner) {
         return Ok(());
@@ -147,7 +154,7 @@ fn emit(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     index: usize,
-    hits: &[GameHitReceipt],
+    hits: &[SettledHit],
     effect: &str,
     ability: &str,
     model: crate::HypothesisId,

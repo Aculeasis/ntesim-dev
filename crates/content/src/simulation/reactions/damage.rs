@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::hit_history::{HitDetails, SettledHit};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReactionSnapshot {
@@ -313,39 +314,42 @@ pub(in crate::simulation) fn settle_damage(
         .state
         .origins
         .identify(ctx.request, snapshot.command_index)?;
-    let (metadata_id, energy_group_id) = ctx.state.intern_action_packet_metadata(metadata)?;
+    let metadata_id = ctx.state.intern_action_packet_metadata(metadata)?;
     let parent_hit_index = ctx.hits.len();
-    ctx.hits.push(GameHitReceipt {
-        active_actor_index: ctx.state.active_actor_index,
-        parent_hit_index: None,
-        damage_base_override: None,
-        autonomous_event_index,
-        control_applications: Vec::new(),
-        switch_origin: snapshot.switch_origin.clone(),
-        break_contribution: None,
-        execution_model_assumption_ids,
-        command_index: report_command_index,
-        time_us: ctx.state.current_time_us,
-        actor_index: snapshot.owner_index,
-        target_index,
-        ability_id: metadata.action.ability_id.clone(),
-        damage_effect_id: metadata.packet.damage_effect_id.clone(),
-        scaling_stat: super::super::NativeScalingStat::Atk,
-        scaling_rate: crate::formula::Ratio::zero(),
-        metadata_id,
-        energy_group_id,
-        static_general_damage_bonus: ExactFraction::new(0, 1)?,
-        static_element_damage_bonus: ExactFraction::new(0, 1)?,
-        static_mental_damage_bonus: ExactFraction::new(0, 1)?,
-        non_crit_damage,
-        crit_damage,
-        crit_rate,
-        critical,
-        damage,
-        rounded_damage: rounded,
-        applied_hp_loss: outcome.hp_lost,
-        crit_sample,
-    });
+    let zero = ExactFraction::new(0, 1)?;
+    ctx.hits.push(
+        SettledHit {
+            parent_hit_index: None,
+            autonomous_event_index,
+            switch_origin: snapshot.switch_origin.clone(),
+            command_index: report_command_index,
+            time_us: ctx.state.current_time_us,
+            actor_index: snapshot.owner_index,
+            target_index,
+            metadata_id,
+            rounded_damage: rounded,
+            applied_hp_loss: outcome.hp_lost,
+        },
+        metadata,
+        || HitDetails {
+            active_actor_index: ctx.state.active_actor_index,
+            damage_base_override: None,
+            control_applications: Vec::new(),
+            break_contribution: None,
+            execution_model_assumption_ids,
+            scaling_stat: super::super::NativeScalingStat::Atk,
+            scaling_rate: crate::formula::Ratio::zero(),
+            static_general_damage_bonus: zero,
+            static_element_damage_bonus: zero,
+            static_mental_damage_bonus: zero,
+            non_crit_damage,
+            crit_damage,
+            crit_rate,
+            critical,
+            damage,
+            crit_sample,
+        },
+    );
     trace_damage(
         ctx,
         parent_hit_index,

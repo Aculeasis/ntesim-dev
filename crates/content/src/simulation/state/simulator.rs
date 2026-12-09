@@ -413,7 +413,7 @@ impl GameSimulatorState {
     pub(crate) fn intern_action_packet_metadata(
         &mut self,
         metadata: &crate::simulation::metadata::SharedPacketMetadata,
-    ) -> Result<(usize, Option<String>), String> {
+    ) -> Result<usize, String> {
         use crate::simulation::metadata::{
             NormalizedActionMetadata, NormalizedActionPacketBinding,
             NormalizedActionPacketMetadata, NormalizedPacketMetadata,
@@ -434,7 +434,7 @@ impl GameSimulatorState {
                         && key.binding.provenance == metadata.binding.provenance)
             })
         }) {
-            return Ok((*index, metadata.binding.energy_group_id.clone()));
+            return Ok(*index);
         }
         let action = NormalizedActionMetadata {
             categories: metadata.action.categories.clone(),
@@ -533,7 +533,7 @@ impl GameSimulatorState {
                 .or_default()
                 .push((metadata.clone(), metadata_id));
         }
-        Ok((metadata_id, metadata.binding.energy_group_id.clone()))
+        Ok(metadata_id)
     }
 }
 

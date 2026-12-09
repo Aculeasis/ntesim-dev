@@ -12,6 +12,7 @@ pub(crate) mod events;
 pub mod export;
 mod fraction;
 mod hit;
+pub(crate) mod hit_history;
 pub(crate) use hit::effective_def;
 mod hp_cost;
 mod incoming;

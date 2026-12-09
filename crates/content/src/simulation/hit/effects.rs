@@ -1,5 +1,6 @@
 use super::calculation::{CalculatedHit, RolledHit};
 use super::*;
+use crate::simulation::hit_history::{ConnectedHit, HitDetails, SettledHit};
 
 pub(super) struct HitOutcome {
     pub hit_index: usize,
@@ -23,7 +24,6 @@ pub(super) fn apply_damage(
         ..
     } = delivery.identity;
     let ability_id = &delivery.ability_id;
-    let damage_effect_id = &delivery.damage_effect_id;
     let atk_rate = delivery.atk_rate;
     let scaling_stat = delivery.scaling_stat;
     let metadata = &delivery.metadata;
@@ -79,40 +79,42 @@ pub(super) fn apply_damage(
     } else {
         super::super::GameSwitchOrigin::support(request, command_index)
     };
-    let (metadata_id, energy_group_id) = state.intern_action_packet_metadata(metadata)?;
-    ctx.hits.push(GameHitReceipt {
-        active_actor_index: state.active_actor_index,
-        parent_hit_index: delivery.identity.parent_hit_index,
-        damage_base_override: calculated.damage_base_override,
-        autonomous_event_index,
-        control_applications: Vec::new(),
-        switch_origin,
-        break_contribution: None,
-        execution_model_assumption_ids: Vec::new(),
-        command_index: report_command_index,
-        static_general_damage_bonus: ExactFraction::from_ratio(
-            actor_config.static_stats.damage_bonus,
-        )?,
-        static_element_damage_bonus: calculated.static_element_bonus,
-        static_mental_damage_bonus: calculated.static_mental_bonus,
-        time_us: state.current_time_us,
-        actor_index,
-        target_index,
-        ability_id: ability_id.clone(),
-        damage_effect_id: damage_effect_id.clone(),
-        scaling_stat,
-        scaling_rate: atk_rate,
-        metadata_id,
-        energy_group_id,
-        non_crit_damage: non_crit,
-        crit_damage,
-        crit_rate: rate,
-        critical,
-        damage: damage_exact,
-        rounded_damage: dmg_u64,
-        applied_hp_loss,
-        crit_sample: rolled.crit_sample,
-    });
+    let metadata_id = state.intern_action_packet_metadata(metadata)?;
+    let static_general_damage_bonus =
+        ExactFraction::from_ratio(actor_config.static_stats.damage_bonus)?;
+    ctx.hits.push(
+        SettledHit {
+            parent_hit_index: delivery.identity.parent_hit_index,
+            autonomous_event_index,
+            switch_origin,
+            command_index: report_command_index,
+            time_us: state.current_time_us,
+            actor_index,
+            target_index,
+            metadata_id,
+            rounded_damage: dmg_u64,
+            applied_hp_loss,
+        },
+        metadata,
+        || HitDetails {
+            active_actor_index: state.active_actor_index,
+            damage_base_override: calculated.damage_base_override,
+            control_applications: Vec::new(),
+            break_contribution: None,
+            execution_model_assumption_ids: Vec::new(),
+            static_general_damage_bonus,
+            static_element_damage_bonus: calculated.static_element_bonus,
+            static_mental_damage_bonus: calculated.static_mental_bonus,
+            scaling_stat,
+            scaling_rate: atk_rate,
+            non_crit_damage: non_crit,
+            crit_damage,
+            crit_rate: rate,
+            critical,
+            damage: damage_exact,
+            crit_sample: rolled.crit_sample,
+        },
+    );
 
     if state.record_detail {
         let stacks = crate::gear::active_stacks(&state.buffs, actor_index);
@@ -255,10 +257,11 @@ pub(super) fn after_damage<'a>(
             actor: &mut state.actors[actor_index],
             trace,
         })?;
-        ctx.hits
-            .get_mut(outcome.hit_index)
-            .ok_or("control callback has no parent hit receipt")?
-            .control_applications = control_applications.clone();
+        if let Some(receipt) = ctx.hits.receipt_mut(outcome.hit_index) {
+            receipt
+                .control_applications
+                .clone_from(&control_applications);
+        }
         let active_actor = ctx.state.active_actor_index;
         let active_gained = ctx.state.actors[active_actor].granted_energy > active_granted_before;
         crate::simulation::energy::notify_active_actor_energy_gain(
@@ -352,16 +355,19 @@ pub(super) fn after_damage<'a>(
                 trace,
             },
             command_index,
-            &ctx.hits[outcome.hit_index],
+            &ConnectedHit {
+                hit: &ctx.hits[outcome.hit_index],
+                damage_effect_id: &delivery.damage_effect_id,
+                energy_group_id: delivery.metadata.binding.energy_group_id.as_deref(),
+            },
         )?;
     }
     let assumption_ids = ctx
         .state
         .record_receipt_assumption_pairs(execution_assumptions.ordered_pairs())?;
-    ctx.hits
-        .get_mut(outcome.hit_index)
-        .expect("delivered hit was recorded")
-        .execution_model_assumption_ids = assumption_ids;
+    if let Some(receipt) = ctx.hits.receipt_mut(outcome.hit_index) {
+        receipt.execution_model_assumption_ids = assumption_ids;
+    }
     Ok(())
 }
 

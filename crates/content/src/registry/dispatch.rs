@@ -1835,11 +1835,12 @@ pub(crate) fn observe_team_direct_hit(
 pub(crate) fn observe_party_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     hit_index: usize,
-    hits: &[crate::simulation::GameHitReceipt],
+    hits: &[crate::simulation::hit_history::SettledHit],
+    packet_group: Option<&str>,
 ) -> Result<(), String> {
     for owner in 0..ctx.request.actors.len() {
         if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
-            kit.observe_party_hit(ctx, owner, hit_index, hits)?;
+            kit.observe_party_hit(ctx, owner, hit_index, hits, packet_group)?;
         }
     }
     Ok(())
@@ -1848,7 +1849,7 @@ pub(crate) fn observe_party_hit(
 pub(crate) fn observe_cycle_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     hit_index: usize,
-    hits: &[crate::simulation::GameHitReceipt],
+    hits: &[crate::simulation::hit_history::SettledHit],
 ) -> Result<(), String> {
     for owner in 0..ctx.request.actors.len() {
         if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
@@ -1879,7 +1880,7 @@ pub(crate) struct BlossomBudPolicy {
 
 pub(crate) fn on_blossom_pistil_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    hits: &[crate::simulation::GameHitReceipt],
+    hits: &[crate::simulation::hit_history::SettledHit],
     hit_index: usize,
     target_index: usize,
 ) -> Result<(), String> {
@@ -1990,9 +1991,9 @@ pub(crate) fn on_vitals_changed(
 pub(crate) fn on_connected_packet(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     key: usize,
-    hit: &crate::simulation::GameHitReceipt,
+    hit: &crate::simulation::hit_history::ConnectedHit<'_>,
 ) -> Result<(), String> {
-    lookup_kit(&ctx.request.actors[hit.actor_index].character_id)
+    lookup_kit(&ctx.request.actors[hit.hit.actor_index].character_id)
         .map_or(Ok(()), |kit| kit.on_connected_packet(ctx, key, hit))
 }
 

@@ -2,14 +2,14 @@ use super::skill::{BURST, FIELD_PULSE, FIELD_PULSE_A4, SYNC_TAG};
 use crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+use crate::simulation::hit_history::SettledHit;
 use crate::simulation::metadata::{
     ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
     ActionPacketMetadata, DamageElement, InputActionRole, PacketMetadata,
 };
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{
-    GameActorConfig, GameAutonomousEventReceipt, GameCausalTrigger, GameHitReceipt,
-    GameScenarioRequest,
+    GameActorConfig, GameAutonomousEventReceipt, GameCausalTrigger, GameScenarioRequest,
 };
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
@@ -354,7 +354,7 @@ fn from_hit(
     owner: usize,
     ability: &str,
     hit_index: usize,
-    hits: &[GameHitReceipt],
+    hits: &[SettledHit],
 ) -> Result<usize, String> {
     ctx.state.origins.register_from_hit(
         ctx.request,
@@ -374,7 +374,7 @@ pub(crate) fn observe_party_hit(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     hit_index: usize,
-    hits: &[GameHitReceipt],
+    hits: &[SettledHit],
 ) -> Result<(), String> {
     let hit = &hits[hit_index];
     let target = hit.target_index;
@@ -383,16 +383,16 @@ pub(crate) fn observe_party_hit(
         return Ok(());
     }
     let target_alive = ctx.state.targets[target].hp_current > 0;
-    let effect = hit.damage_effect_id.as_str();
-    if hit.actor_index == owner && effect == AMBUSH && target_alive {
-        ctx.state.actors[owner].character.linko_mut()?.mark = Some((target, now + 10_000_000));
-        return Ok(());
-    }
     let metadata = ctx
         .state
         .metadata_catalog
         .get(hit.metadata_id)
         .ok_or("Linko hit metadata missing")?;
+    let effect = metadata.packet.damage_effect_id.as_str();
+    if hit.actor_index == owner && effect == AMBUSH && target_alive {
+        ctx.state.actors[owner].character.linko_mut()?.mark = Some((target, now + 10_000_000));
+        return Ok(());
+    }
     let state = ctx.state.actors[owner].character.linko_mut()?;
     let own_sync = hit.actor_index == owner && is_strike(effect) && effect != XIAOZHEN_HIT;
     let converted_support =

@@ -898,8 +898,6 @@ pub(crate) struct FinishDamage {
     pub owner: usize,
     pub hypothesis: HypothesisId,
     pub metadata: crate::simulation::metadata::ActionPacketMetadata,
-    pub effect_id: &'static str,
-    pub ability_id: &'static str,
 }
 
 impl CallbackContext<'_> {

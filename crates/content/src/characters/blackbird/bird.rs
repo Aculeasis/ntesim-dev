@@ -1,7 +1,8 @@
 //! One source/cast controller, with target marks and a shared count/deadline.
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
+use crate::simulation::hit_history::SettledHit;
 use crate::simulation::{
-    GameCausalTrigger, GameHitReceipt, GameScenarioRequest,
+    GameCausalTrigger, GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -86,7 +87,8 @@ pub(crate) fn observe(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     index: usize,
-    hits: &[GameHitReceipt],
+    hits: &[SettledHit],
+    packet_group: Option<&str>,
 ) -> Result<(), String> {
     if !accepted(ctx.request) || ctx.state.actors[owner].hp == 0 {
         return Ok(());
@@ -103,22 +105,24 @@ pub(crate) fn observe(
     {
         return Ok(());
     }
-    let identity = hit
-        .energy_group_id
-        .clone()
-        .unwrap_or_else(|| format!("hit:{index}"));
     let bird = &mut ctx.state.actors[owner].character.blackbird_mut()?.bird;
     let Some(command) = bird.command else {
         return Ok(());
     };
     if bird.accepted >= 5
         || bird.ready_us > now
-        || bird.packets.contains(&identity)
         || bird
             .marks
             .get(&hit.target_index)
             .is_none_or(|&expiry| expiry <= now)
     {
+        return Ok(());
+    }
+    let identity = match packet_group {
+        Some(group) => std::borrow::Cow::Borrowed(group),
+        None => std::borrow::Cow::Owned(format!("hit:{index}")),
+    };
+    if bird.packets.contains(identity.as_ref()) {
         return Ok(());
     }
     let deadline = now
@@ -144,7 +148,7 @@ pub(crate) fn observe(
     let bird = &mut ctx.state.actors[owner].character.blackbird_mut()?.bird;
     bird.accepted += 1;
     bird.ready_us = deadline;
-    bird.packets.insert(identity);
+    bird.packets.insert(identity.into_owned());
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: now,

@@ -677,7 +677,8 @@ impl CharacterKit for ExeKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
         hit_index: usize,
-        hits: &[crate::simulation::GameHitReceipt],
+        hits: &[crate::simulation::hit_history::SettledHit],
+        _packet_group: Option<&str>,
     ) -> Result<(), String> {
         crate::characters::exe::passives::observe_ally_hit(ctx, owner, &hits[hit_index])
     }
@@ -950,14 +951,14 @@ impl CharacterKit for BaicangKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         key: usize,
-        hit: &crate::simulation::GameHitReceipt,
+        hit: &crate::simulation::hit_history::ConnectedHit<'_>,
     ) -> Result<(), String> {
         crate::characters::baicang::fadia_assist::connected(
             ctx,
-            hit.actor_index,
+            hit.hit.actor_index,
             key,
-            hit.energy_group_id.as_deref(),
-            &hit.damage_effect_id,
+            hit.energy_group_id,
+            hit.damage_effect_id,
         )
     }
     fn direct_packet_energy(
@@ -1222,7 +1223,7 @@ impl CharacterKit for BlackbirdKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         key: usize,
-        hit: &crate::simulation::GameHitReceipt,
+        hit: &crate::simulation::hit_history::ConnectedHit<'_>,
     ) -> Result<(), String> {
         crate::characters::blackbird::malice::connected(ctx, key, hit)
     }
@@ -1330,9 +1331,10 @@ impl CharacterKit for BlackbirdKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
         hit_index: usize,
-        hits: &[crate::simulation::GameHitReceipt],
+        hits: &[crate::simulation::hit_history::SettledHit],
+        packet_group: Option<&str>,
     ) -> Result<(), String> {
-        crate::characters::blackbird::bird::observe(ctx, owner, hit_index, hits)
+        crate::characters::blackbird::bird::observe(ctx, owner, hit_index, hits, packet_group)
     }
     fn initialize(
         &self,
@@ -3518,12 +3520,14 @@ impl CharacterKit for JiuyuanKit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         command_index: usize,
-        hit: &crate::simulation::GameHitReceipt,
+        hit: &crate::simulation::hit_history::ConnectedHit<'_>,
     ) -> Result<(), String> {
         if !crate::characters::jiuyuan::pact::accepted(ctx.request) {
             return Ok(());
         }
-        match hit.damage_effect_id.as_str() {
+        let effect = hit.damage_effect_id;
+        let hit = hit.hit;
+        match effect {
             "GE_Player_Kuhara_UltraSkill4_Damage" => {
                 crate::characters::jiuyuan::pact::on_ultra4_hit(
                     ctx,
@@ -3920,7 +3924,8 @@ impl CharacterKit for LinkoKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
         hit_index: usize,
-        hits: &[crate::simulation::GameHitReceipt],
+        hits: &[crate::simulation::hit_history::SettledHit],
+        _packet_group: Option<&str>,
     ) -> Result<(), String> {
         crate::characters::linko::synced::observe_party_hit(ctx, owner, hit_index, hits)
     }
@@ -4298,7 +4303,7 @@ impl CharacterKit for NanallyKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
         hit_index: usize,
-        hits: &[crate::simulation::GameHitReceipt],
+        hits: &[crate::simulation::hit_history::SettledHit],
     ) -> Result<(), String> {
         crate::characters::nanally::fair_duel::observe_cycle(ctx, owner, hit_index, hits)
     }
@@ -4307,7 +4312,8 @@ impl CharacterKit for NanallyKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
         hit_index: usize,
-        hits: &[crate::simulation::GameHitReceipt],
+        hits: &[crate::simulation::hit_history::SettledHit],
+        _packet_group: Option<&str>,
     ) -> Result<(), String> {
         crate::characters::nanally::fair_duel::observe_direct(ctx, owner, hit_index, hits)
     }
@@ -4939,7 +4945,7 @@ impl CharacterKit for ZankouKit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
         hit_index: usize,
-        hits: &[crate::simulation::GameHitReceipt],
+        hits: &[crate::simulation::hit_history::SettledHit],
     ) -> Result<(), String> {
         if hits[hit_index].actor_index == owner
             && ctx.request.actors[owner].awakening.has_resonance_6()

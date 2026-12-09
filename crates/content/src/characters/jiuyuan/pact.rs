@@ -209,7 +209,7 @@ fn project(
 
 pub(crate) fn on_pistil_hit(
     ctx: &mut CallbackContext<'_>,
-    hits: &[crate::simulation::GameHitReceipt],
+    hits: &[crate::simulation::hit_history::SettledHit],
     hit_index: usize,
     target_index: usize,
 ) -> Result<(), String> {

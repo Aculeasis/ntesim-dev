@@ -553,7 +553,7 @@ fn marching_beyond_time_skill_restarts_wastelab_and_rejected_commands_do_not_add
     let mut sequence = 0;
     let mut trace = Vec::new();
     let mut rng = None;
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     let mut ledger = Vec::new();
     let mut ctx = crate::simulation::context::EventContext {
         request: &rejected,

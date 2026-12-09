@@ -297,7 +297,7 @@ fn with_event_context(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     apply: impl FnOnce(&mut EventContext<'_>) -> Result<(), String>,
 ) -> Result<(), String> {
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::default();
     let mut ledger = Vec::new();
     let mut rng = None;
     apply(&mut EventContext {

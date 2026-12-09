@@ -304,6 +304,21 @@ fn blackbird_coordinated_origin_requires_both_actual_parents_and_positive_settle
         serde_json::from_value(report["autonomous_events"][0].clone()).unwrap();
     let hits: Vec<crate::simulation::GameHitReceipt> =
         serde_json::from_value(report["hit_receipts"].clone()).unwrap();
+    let hits: Vec<_> = hits
+        .into_iter()
+        .map(|hit| crate::simulation::hit_history::SettledHit {
+            parent_hit_index: hit.parent_hit_index,
+            autonomous_event_index: hit.autonomous_event_index,
+            switch_origin: hit.switch_origin,
+            command_index: hit.command_index,
+            time_us: hit.time_us,
+            actor_index: hit.actor_index,
+            target_index: hit.target_index,
+            metadata_id: hit.metadata_id,
+            rounded_damage: hit.rounded_damage,
+            applied_hp_loss: hit.applied_hp_loss,
+        })
+        .collect();
     let mut origins = crate::simulation::origin::Origins::default();
     assert!(origins.register(&req, event.clone()).is_err());
     assert!(origins.register_from_hit(&req, event.clone(), &[]).is_err());

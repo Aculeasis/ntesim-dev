@@ -185,7 +185,8 @@ pub(crate) trait CharacterKit: Sync {
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,
         _owner: usize,
         _hit_index: usize,
-        _hits: &[crate::simulation::GameHitReceipt],
+        _hits: &[crate::simulation::hit_history::SettledHit],
+        _packet_group: Option<&str>,
     ) -> Result<(), String> {
         Ok(())
     }
@@ -227,7 +228,7 @@ pub(crate) trait CharacterKit: Sync {
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,
         _owner: usize,
         _hit_index: usize,
-        _hits: &[crate::simulation::GameHitReceipt],
+        _hits: &[crate::simulation::hit_history::SettledHit],
     ) -> Result<(), String> {
         Ok(())
     }
@@ -279,7 +280,7 @@ pub(crate) trait CharacterKit: Sync {
         &self,
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,
         _key: usize,
-        _hit: &crate::simulation::GameHitReceipt,
+        _hit: &crate::simulation::hit_history::ConnectedHit<'_>,
     ) -> Result<(), String> {
         Ok(())
     }

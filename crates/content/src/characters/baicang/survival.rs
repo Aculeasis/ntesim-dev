@@ -205,7 +205,5 @@ pub(crate) fn finishing_damage(
         owner,
         hypothesis: id,
         metadata,
-        ability_id: "GA_Cang_UltraSkill",
-        effect_id: "ntesim.baicang.execute",
     }))
 }

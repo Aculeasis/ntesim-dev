@@ -1145,7 +1145,7 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
                 sequence: &mut sequence,
                 trace: &mut trace,
                 rng: &mut None,
-                hits: &mut Vec::new(),
+                hits: &mut Default::default(),
                 action_metadata_ledger: &mut Vec::new(),
             },
             birth,

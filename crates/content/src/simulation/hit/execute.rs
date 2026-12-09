@@ -1,5 +1,6 @@
 //! Settlement for the owner's true remaining-HP finish; never a second ordinary hit.
 use super::*;
+use crate::simulation::hit_history::{HitDetails, SettledHit};
 
 pub(super) fn after_hit(
     ctx: &mut EventContext<'_>,
@@ -42,42 +43,43 @@ pub(super) fn after_hit(
         .ok_or("execute hit count overflow")?;
     let execution_model_assumption_ids = ctx
         .state
-        .record_receipt_assumptions([(id.as_str().into(), id.description().into())])?;
-    let (metadata_id, energy_group_id) = ctx
-        .state
-        .intern_action_packet_metadata(&finish.metadata.into())?;
+        .record_receipt_assumption_pairs([(id.as_str(), id.description())])?;
+    let metadata = finish.metadata.into();
+    let metadata_id = ctx.state.intern_action_packet_metadata(&metadata)?;
     let hit_index = ctx.hits.len();
-    ctx.hits.push(GameHitReceipt {
-        active_actor_index: ctx.state.active_actor_index,
-        parent_hit_index: None,
-        damage_base_override: None,
-        autonomous_event_index,
-        control_applications: Vec::new(),
-        switch_origin: None,
-        break_contribution: None,
-        execution_model_assumption_ids,
-        command_index: report_command_index,
-        time_us: ctx.state.current_time_us,
-        actor_index: owner,
-        target_index: target,
-        ability_id: finish.ability_id.into(),
-        damage_effect_id: finish.effect_id.into(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        scaling_rate: crate::formula::Ratio::zero(),
-        metadata_id,
-        energy_group_id,
-        static_general_damage_bonus: zero,
-        static_element_damage_bonus: zero,
-        static_mental_damage_bonus: zero,
-        non_crit_damage: damage,
-        crit_damage: damage,
-        crit_rate: crate::formula::Ratio::zero(),
-        critical: false,
-        damage,
-        rounded_damage: remaining,
-        applied_hp_loss: remaining,
-        crit_sample: None,
-    });
+    ctx.hits.push(
+        SettledHit {
+            parent_hit_index: None,
+            autonomous_event_index,
+            switch_origin: None,
+            command_index: report_command_index,
+            time_us: ctx.state.current_time_us,
+            actor_index: owner,
+            target_index: target,
+            metadata_id,
+            rounded_damage: remaining,
+            applied_hp_loss: remaining,
+        },
+        &metadata,
+        || HitDetails {
+            active_actor_index: ctx.state.active_actor_index,
+            damage_base_override: None,
+            control_applications: Vec::new(),
+            break_contribution: None,
+            execution_model_assumption_ids,
+            scaling_stat: crate::simulation::NativeScalingStat::Atk,
+            scaling_rate: crate::formula::Ratio::zero(),
+            static_general_damage_bonus: zero,
+            static_element_damage_bonus: zero,
+            static_mental_damage_bonus: zero,
+            non_crit_damage: damage,
+            crit_damage: damage,
+            crit_rate: crate::formula::Ratio::zero(),
+            critical: false,
+            damage,
+            crit_sample: None,
+        },
+    );
     if ctx.state.record_detail {
         ctx.trace.push(GameEventReceipt {
             time_us: ctx.state.current_time_us,

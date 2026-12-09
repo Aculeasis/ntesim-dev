@@ -122,7 +122,10 @@ fn dotted_horizon_counts_each_recipient_refreshes_at_cap_and_buffs_only_owner_su
         .find(|hit| hit.time_us == 4_000_000 && hit.actor_index == 1)
         .unwrap();
     assert_eq!(ally_summon.rounded_damage, 1622);
-    assert_eq!(hits[0].crit_damage, ExactFraction::new(11392, 5).unwrap());
+    assert_eq!(
+        hits.receipts()[0].crit_damage,
+        ExactFraction::new(11392, 5).unwrap()
+    );
     let tail = &hits[hits.len() - 3..];
     // The cap hit refreshes through 32s. Zero damage does not refresh, and
     // the in-window direct hit remains unmodified by the summon bonus.

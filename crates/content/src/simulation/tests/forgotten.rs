@@ -136,7 +136,7 @@ fn forgotten_def_oracle_composes_static_live_flat_and_weapon_base_percent() {
         let mut sequence = 0;
         let mut trace = Vec::new();
         let mut rng = None;
-        let mut hits = Vec::new();
+        let mut hits = crate::simulation::hit_history::HitHistory::new(true);
         let mut ledger = Vec::new();
         let mut ctx = EventContext {
             request: &local,
@@ -289,7 +289,7 @@ fn forgotten_samples_the_off_field_wearers_live_hp_at_hit_delivery() {
     let (mut queue, mut sequence, _) = crate::simulation::queue::initial_queue(&request, &[], &[]);
     let mut trace = Vec::new();
     let mut rng = None;
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     let mut ledger = Vec::new();
     while let Some(event) = queue.pop() {
         state.advance_unpaused_test_clock(event.time_us);

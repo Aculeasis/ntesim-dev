@@ -490,7 +490,7 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
     let mut sequence = 0;
     let mut trace = Vec::new();
     let mut rng = None;
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     let mut ledger = Vec::new();
     let mut ctx = crate::simulation::context::EventContext {
         request: &req,
@@ -739,7 +739,7 @@ fn adler_def_scaling_reads_live_base_percent_and_flat_buffs_until_expiry() {
     let mut sequence = 0;
     let mut trace = Vec::new();
     let mut rng = None;
-    let mut hits = Vec::new();
+    let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     let mut ledger = Vec::new();
     let mut ctx = crate::simulation::context::EventContext {
         request: &req,

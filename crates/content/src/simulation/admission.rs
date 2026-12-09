@@ -639,7 +639,7 @@ fn admission_receipt(
 ) -> Result<super::ActionMetadataOccurrence, String> {
     let execution_model_assumption_ids =
         state.record_receipt_assumptions(execution_model_assumptions)?;
-    let (metadata_id, energy_group_id) = state.intern_action_packet_metadata(metadata)?;
+    let metadata_id = state.intern_action_packet_metadata(metadata)?;
     Ok(super::ActionMetadataOccurrence {
         switch_origin: super::GameSwitchOrigin::support(request, command_index),
         command_indices: vec![command_index],
@@ -647,7 +647,7 @@ fn admission_receipt(
         ability_id: ability_id.into(),
         damage_effect_id: metadata.packet.damage_effect_id.clone(),
         metadata_id,
-        energy_group_id,
+        energy_group_id: metadata.binding.energy_group_id.clone(),
         execution_model_assumption_ids,
     })
 }

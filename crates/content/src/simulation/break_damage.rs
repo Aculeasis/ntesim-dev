@@ -1,9 +1,10 @@
 use super::events::{GameEventData, ScheduledGameEvent};
 use super::state::GameSimulatorState;
 use super::{
-    ExactFraction as F, GameBreakContribution, GameEventPayload, GameEventReceipt, GameHitReceipt,
+    ExactFraction as F, GameBreakContribution, GameEventPayload, GameEventReceipt,
     GameScenarioRequest,
 };
+use crate::simulation::hit_history::{HitDetails, SettledHit};
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use crate::{HypothesisId, execution::CausalPriority, formula::Ratio};
 use std::collections::BTreeMap;
@@ -209,44 +210,45 @@ pub(super) fn settle(
         .state
         .origins
         .identify(ctx.request, packet.command_index)?;
-    let execution_model_assumption_ids = ctx.state.record_receipt_assumptions([(
-        HYPOTHESIS_ID.as_str().into(),
-        HYPOTHESIS_ID.description().into(),
-    )])?;
-    let (metadata_id, energy_group_id) =
-        ctx.state.intern_action_packet_metadata(&packet.metadata)?;
+    let execution_model_assumption_ids = ctx
+        .state
+        .record_receipt_assumption_pairs([(HYPOTHESIS_ID.as_str(), HYPOTHESIS_ID.description())])?;
+    let metadata_id = ctx.state.intern_action_packet_metadata(&packet.metadata)?;
     let hit_index = ctx.hits.len();
-    ctx.hits.push(GameHitReceipt {
-        active_actor_index: ctx.state.active_actor_index,
-        parent_hit_index: None,
-        damage_base_override: None,
-        autonomous_event_index,
-        control_applications: Vec::new(),
-        switch_origin: super::GameSwitchOrigin::support(ctx.request, packet.command_index),
-        break_contribution: Some(packet.contribution),
-        execution_model_assumption_ids,
-        command_index: report_command_index,
-        time_us: ctx.state.current_time_us,
-        actor_index: packet.actor_index,
-        target_index: packet.target_index,
-        ability_id: "ntesim.break".into(),
-        damage_effect_id: "ntesim.break.contribution".into(),
-        scaling_stat: super::NativeScalingStat::Atk,
-        scaling_rate: Ratio::zero(),
-        metadata_id,
-        energy_group_id,
-        static_general_damage_bonus: F::new(0, 1)?,
-        static_element_damage_bonus: F::new(0, 1)?,
-        static_mental_damage_bonus: F::new(0, 1)?,
-        non_crit_damage: packet.damage,
-        crit_damage: packet.damage,
-        crit_rate: Ratio::zero(),
-        critical: false,
-        damage: packet.damage,
-        rounded_damage: rounded,
-        applied_hp_loss: outcome.hp_lost,
-        crit_sample: None,
-    });
+    let zero = F::new(0, 1)?;
+    ctx.hits.push(
+        SettledHit {
+            parent_hit_index: None,
+            autonomous_event_index,
+            switch_origin: super::GameSwitchOrigin::support(ctx.request, packet.command_index),
+            command_index: report_command_index,
+            time_us: ctx.state.current_time_us,
+            actor_index: packet.actor_index,
+            target_index: packet.target_index,
+            metadata_id,
+            rounded_damage: rounded,
+            applied_hp_loss: outcome.hp_lost,
+        },
+        &packet.metadata,
+        || HitDetails {
+            active_actor_index: ctx.state.active_actor_index,
+            damage_base_override: None,
+            control_applications: Vec::new(),
+            break_contribution: Some(packet.contribution),
+            execution_model_assumption_ids,
+            scaling_stat: super::NativeScalingStat::Atk,
+            scaling_rate: Ratio::zero(),
+            static_general_damage_bonus: zero,
+            static_element_damage_bonus: zero,
+            static_mental_damage_bonus: zero,
+            non_crit_damage: packet.damage,
+            crit_damage: packet.damage,
+            crit_rate: Ratio::zero(),
+            critical: false,
+            damage: packet.damage,
+            crit_sample: None,
+        },
+    );
     ctx.trace.push(GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ReactionOrBreak".into(),

@@ -1,0 +1,146 @@
+use super::{
+    ExactFraction, GameBreakContribution, GameControlApplication, GameHitReceipt, GameSwitchOrigin,
+    NativeScalingStat, metadata::ActionPacketMetadata,
+};
+use crate::{formula::Ratio, rng::Sample};
+
+/// State read by later combat events and the batch accumulator.
+#[cfg_attr(test, derive(Clone))]
+pub(crate) struct SettledHit {
+    pub parent_hit_index: Option<usize>,
+    pub autonomous_event_index: Option<usize>,
+    pub switch_origin: Option<GameSwitchOrigin>,
+    pub command_index: Option<usize>,
+    pub time_us: u64,
+    pub actor_index: usize,
+    pub target_index: usize,
+    pub metadata_id: usize,
+    pub rounded_damage: u64,
+    pub applied_hp_loss: u64,
+}
+
+impl SettledHit {
+    pub(super) fn parentage(&self) -> super::model::HitParentage<'_> {
+        super::model::HitParentage {
+            parent_hit_index: self.parent_hit_index,
+            time_us: self.time_us,
+            actor_index: self.actor_index,
+            target_index: self.target_index,
+            command_index: self.command_index,
+            autonomous_event_index: self.autonomous_event_index,
+            switch_origin: &self.switch_origin,
+        }
+    }
+}
+
+/// A callback for the current packet can borrow its identifiers from delivery.
+pub(crate) struct ConnectedHit<'a> {
+    pub hit: &'a SettledHit,
+    pub damage_effect_id: &'a str,
+    pub energy_group_id: Option<&'a str>,
+}
+
+pub(super) struct HitDetails {
+    pub active_actor_index: usize,
+    pub damage_base_override: Option<ExactFraction>,
+    pub control_applications: Vec<GameControlApplication>,
+    pub break_contribution: Option<GameBreakContribution>,
+    pub execution_model_assumption_ids: Vec<String>,
+    pub scaling_stat: NativeScalingStat,
+    pub scaling_rate: Ratio,
+    pub static_general_damage_bonus: ExactFraction,
+    pub static_element_damage_bonus: ExactFraction,
+    pub static_mental_damage_bonus: ExactFraction,
+    pub non_crit_damage: ExactFraction,
+    pub crit_damage: ExactFraction,
+    pub crit_rate: Ratio,
+    pub critical: bool,
+    pub damage: ExactFraction,
+    pub crit_sample: Option<Sample>,
+}
+
+#[derive(Default)]
+pub(crate) struct HitHistory {
+    settled: Vec<SettledHit>,
+    receipts: Option<Vec<GameHitReceipt>>,
+}
+
+impl HitHistory {
+    pub(super) fn new(record_detail: bool) -> Self {
+        Self {
+            settled: Vec::new(),
+            receipts: record_detail.then(Vec::new),
+        }
+    }
+
+    pub(super) fn push(
+        &mut self,
+        hit: SettledHit,
+        metadata: &ActionPacketMetadata,
+        detail: impl FnOnce() -> HitDetails,
+    ) {
+        if let Some(receipts) = &mut self.receipts {
+            receipts.push(detail().into_receipt(&hit, metadata));
+        }
+        self.settled.push(hit);
+    }
+
+    pub(super) fn receipt_mut(&mut self, index: usize) -> Option<&mut GameHitReceipt> {
+        self.receipts.as_mut().map(|receipts| &mut receipts[index])
+    }
+
+    pub(super) fn into_receipts(self) -> Vec<GameHitReceipt> {
+        self.receipts.expect("full report requires detailed hits")
+    }
+
+    pub(super) fn receipts(&self) -> &[GameHitReceipt] {
+        self.receipts
+            .as_deref()
+            .expect("full report requires detailed hits")
+    }
+}
+
+impl HitDetails {
+    fn into_receipt(self, hit: &SettledHit, metadata: &ActionPacketMetadata) -> GameHitReceipt {
+        let detail = self;
+        GameHitReceipt {
+            active_actor_index: detail.active_actor_index,
+            parent_hit_index: hit.parent_hit_index,
+            damage_base_override: detail.damage_base_override,
+            autonomous_event_index: hit.autonomous_event_index,
+            control_applications: detail.control_applications,
+            switch_origin: hit.switch_origin.clone(),
+            break_contribution: detail.break_contribution,
+            execution_model_assumption_ids: detail.execution_model_assumption_ids,
+            command_index: hit.command_index,
+            time_us: hit.time_us,
+            actor_index: hit.actor_index,
+            target_index: hit.target_index,
+            ability_id: metadata.action.ability_id.clone(),
+            damage_effect_id: metadata.packet.damage_effect_id.clone(),
+            scaling_stat: detail.scaling_stat,
+            scaling_rate: detail.scaling_rate,
+            metadata_id: hit.metadata_id,
+            energy_group_id: metadata.binding.energy_group_id.clone(),
+            static_general_damage_bonus: detail.static_general_damage_bonus,
+            static_element_damage_bonus: detail.static_element_damage_bonus,
+            static_mental_damage_bonus: detail.static_mental_damage_bonus,
+            non_crit_damage: detail.non_crit_damage,
+            crit_damage: detail.crit_damage,
+            crit_rate: detail.crit_rate,
+            critical: detail.critical,
+            damage: detail.damage,
+            rounded_damage: hit.rounded_damage,
+            applied_hp_loss: hit.applied_hp_loss,
+            crit_sample: detail.crit_sample,
+        }
+    }
+}
+
+impl std::ops::Deref for HitHistory {
+    type Target = [SettledHit];
+
+    fn deref(&self) -> &Self::Target {
+        &self.settled
+    }
+}
