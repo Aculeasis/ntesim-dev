@@ -182,10 +182,10 @@ fn captured_break_packet_survives_source_death_and_strict_admission_requires_the
             state: &mut state,
             queue: &mut Default::default(),
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
             rng: &mut None,
             hits: &mut hits,
-            action_metadata_ledger: &mut Vec::new(),
+            action_metadata_ledger: &mut Default::default(),
         },
         packet,
     )

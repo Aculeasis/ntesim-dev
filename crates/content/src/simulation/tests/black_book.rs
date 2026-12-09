@@ -467,7 +467,7 @@ fn black_book_break_damage_callback_delivers_chaos_atk_packet() {
     });
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut sequence = 0;
 
     // Simulate Arc admission at t=200_000, then resolve its .2s startup.

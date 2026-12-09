@@ -145,9 +145,18 @@ fn aurelia_continuing_normal_skill_burst_reconciles_energy_and_post_spend_chain(
     );
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 97);
-    assert_eq!(hits[81]["ability_id"], "GA_Mitsuki_Skill");
-    assert_eq!(hits[82]["ability_id"], "GA_Mitsuki_UltraSkill");
-    assert_eq!(hits[88]["ability_id"], "GA_Mitsuki_Melee");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[81])["action"]["ability_id"],
+        "GA_Mitsuki_Skill"
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[82])["action"]["ability_id"],
+        "GA_Mitsuki_UltraSkill"
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[88])["action"]["ability_id"],
+        "GA_Mitsuki_Melee"
+    );
 
     let packets = aurelia_expected_charge_packets();
     assert_eq!(packets.len(), 91);

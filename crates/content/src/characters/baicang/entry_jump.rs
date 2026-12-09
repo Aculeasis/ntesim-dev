@@ -71,23 +71,25 @@ fn admit(
         .baicang_mut()?
         .entry_jump_pending = true;
     let (_, index) = ctx.state.origins.identify(ctx.request, key)?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
-        time_us: now,
-        phase: "ActionAdmission".into(),
-        event_kind: "baicang_lacrimosa_entry_jump".into(),
-        active_actor: owner,
-        hit_index: None,
-        from_actor: Some(source),
-        to_actor: Some(owner),
-        energy_change: None,
-        energy_fanout: None,
-        data: Some(crate::simulation::GameEventPayload {
-            event_index: index,
-            duration_us: Some(200_000),
-            exact_amount: Some(ExactFraction::new(6, 5)?),
-            ..Default::default()
-        }),
-    });
+    ctx.trace.try_detail(|| {
+        Ok(crate::simulation::GameEventReceipt {
+            time_us: now,
+            phase: "ActionAdmission".into(),
+            event_kind: "baicang_lacrimosa_entry_jump".into(),
+            active_actor: owner,
+            hit_index: None,
+            from_actor: Some(source),
+            to_actor: Some(owner),
+            energy_change: None,
+            energy_fanout: None,
+            data: Some(crate::simulation::GameEventPayload {
+                event_index: index,
+                duration_us: Some(200_000),
+                exact_amount: Some(ExactFraction::new(6, 5)?),
+                ..Default::default()
+            }),
+        })
+    })?;
     Ok(())
 }
 

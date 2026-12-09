@@ -124,7 +124,8 @@ fn worldrain_delayed_hit_retains_wearer_eligibility_after_switching() {
     let off_field_skill = |hit: &&serde_json::Value| {
         hit["actor_index"] == 0
             && hit["active_actor_index"] == 1
-            && hit["ability_id"] == "GA_Female046_Skill"
+            && crate::simulation::tests::support::hit_metadata(&plain, hit)["action"]["ability_id"]
+                == "GA_Female046_Skill"
     };
     let late = native.iter().find(off_field_skill).unwrap();
     let base = bare.iter().find(off_field_skill).unwrap();
@@ -281,9 +282,12 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             .iter()
             .map(|receipt| {
                 (
-                    receipt["damage_effect_id"].as_str().unwrap(),
-                    &receipt["non_crit_damage"],
-                )
+                        crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]
+                            ["damage_effect_id"]
+                            .as_str()
+                            .unwrap(),
+                        &receipt["non_crit_damage"],
+                    )
             })
             .collect();
         assert_eq!(
@@ -302,14 +306,17 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
             damage_by_effect["GE_Player_Female046_Skill4_Damage"],
             &json!(format!("{}/{}", skill4_num, skill4_den))
         );
-        assert_burst_damage(receipts, r);
+        assert_burst_damage(&report, receipts, r);
     }
 }
 
-fn assert_burst_damage(receipts: &[serde_json::Value], bonus: Ratio) {
+fn assert_burst_damage(report: &serde_json::Value, receipts: &[serde_json::Value], bonus: Ratio) {
     let burst = receipts
         .iter()
-        .filter(|receipt| receipt["ability_id"] == "GA_Female046_UltraSkill")
+        .filter(|receipt| {
+            crate::simulation::tests::support::hit_metadata(report, receipt)["action"]["ability_id"]
+                == "GA_Female046_UltraSkill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(burst.len(), 7);
     for (receipt, coefficient) in burst.iter().zip([1327, 53, 53, 53, 53, 1775, 1686]) {

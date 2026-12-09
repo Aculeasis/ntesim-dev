@@ -418,7 +418,7 @@ pub(crate) fn pause(
         .as_ref()
         .is_some_and(|action| matches!(action.kind, Kind::Normal(_)));
     actor.character.chiz_mut()?.clock = Some(clock);
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: if ordinary {

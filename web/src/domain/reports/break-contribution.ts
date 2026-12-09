@@ -17,35 +17,24 @@ export function validateHitCommand(
     | 'command_index'
     | 'autonomous_event_index'
     | 'actor_index'
-    | 'ability_id'
-    | 'damage_effect_id'
     | 'break_contribution'
-    | 'metadata_id'
     | 'switch_origin'
   >,
-  metadataCatalog: ActionPacketMetadataReceipt[],
+  metadata: ActionPacketMetadataReceipt,
 ) {
-  validateBreakContribution(hit, metadataCatalog);
-  validateInitiatingCommand(request, hit);
+  validateBreakContribution(hit, metadata);
+  validateInitiatingCommand(request, hit, metadata.action.ability_id);
 }
 
 function validateBreakContribution(
-  hit: Pick<
-    HitReceipt,
-    | 'command_index'
-    | 'autonomous_event_index'
-    | 'ability_id'
-    | 'damage_effect_id'
-    | 'break_contribution'
-    | 'metadata_id'
-  >,
-  metadataCatalog: ActionPacketMetadataReceipt[],
+  hit: Pick<HitReceipt, 'command_index' | 'autonomous_event_index' | 'break_contribution'>,
+  metadata: ActionPacketMetadataReceipt,
 ) {
   const contribution = hit.break_contribution;
   if (!contribution) return;
   if (
-    hit.ability_id !== 'ntesim.break' ||
-    hit.damage_effect_id !== 'ntesim.break.contribution' ||
+    metadata.action.ability_id !== 'ntesim.break' ||
+    metadata.packet.damage_effect_id !== 'ntesim.break.contribution' ||
     !Number.isSafeInteger(hit.command_index ?? hit.autonomous_event_index) ||
     (hit.command_index ?? hit.autonomous_event_index)! < 0 ||
     !Number.isSafeInteger(contribution.generation) ||
@@ -64,8 +53,6 @@ function validateBreakContribution(
     if (exactFraction(value).numerator < 0n)
       throw new Error('Invalid Break contribution fraction.');
   }
-  const metadata = metadataCatalog[hit.metadata_id];
-  if (!metadata) throw new Error('Break contribution has missing metadata catalog entry.');
   for (const provenance of [
     metadata.action.provenance,
     metadata.packet.provenance,
@@ -100,7 +87,7 @@ export function hasInitiatingOccurrence(
         input.input === 'arc' &&
         input.command_index === hit.command_index &&
         input.actor_index === hit.actor_index &&
-        input.ability_id === hit.ability_id &&
+        input.ability_id === hitMetadata.action.ability_id &&
         input.time_us <= hit.time_us &&
         hitMetadata.binding.kind === 'owner_child' &&
         hitMetadata.binding.initiating_ability_id === input.ability_id,
@@ -116,9 +103,9 @@ export function hasInitiatingOccurrence(
     if (!occurrenceMetadata) return false;
     return (
       occurrence.actor_index === hit.actor_index &&
-      occurrence.ability_id === hit.ability_id &&
+      occurrence.ability_id === hitMetadata.action.ability_id &&
       JSON.stringify(occurrenceMetadata.action) === JSON.stringify(hitMetadata.action) &&
-      (occurrence.damage_effect_id !== hit.damage_effect_id ||
+      (occurrence.damage_effect_id !== hitMetadata.packet.damage_effect_id ||
         occurrence.metadata_id === hit.metadata_id ||
         samePacketIdentity(occurrenceMetadata, hitMetadata))
     );

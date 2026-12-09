@@ -165,7 +165,7 @@ fn blackbird_critical_dodge_pays_stamina_and_selects_exactly_one_native_riposte(
     let hits = report["hit_receipts"].as_array().unwrap();
     let ripostes: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == RIPOSTE)
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == RIPOSTE)
         .collect();
     assert_eq!(ripostes.len(), 3);
     for hit in ripostes {
@@ -180,7 +180,7 @@ fn blackbird_critical_dodge_pays_stamina_and_selects_exactly_one_native_riposte(
     }
     assert_eq!(
         hits.iter()
-            .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Melee1_Damage")
+            .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Melee1_Damage")
             .count(),
         3
     );
@@ -203,13 +203,10 @@ fn blackbird_ordinary_or_failed_dodge_and_intervening_actions_never_create_a_fre
     req.actions[1] = normal(333_716);
     let report = run(&req);
     assert_eq!(report["execution_completed"], true);
-    assert!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|h| h["damage_effect_id"] != RIPOSTE)
-    );
+    assert!(report["hit_receipts"].as_array().unwrap().iter().all(|h| {
+        crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
+            != RIPOSTE
+    }));
     req.actions = vec![dash(0, true), normal(1_004_760)];
     stamina(&mut req, 14);
     let report = run(&req);
@@ -228,7 +225,7 @@ fn blackbird_ordinary_or_failed_dodge_and_intervening_actions_never_create_a_fre
             .as_array()
             .unwrap()
             .iter()
-            .all(|h| h["damage_effect_id"] != RIPOSTE)
+            .all(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] != RIPOSTE)
     );
 }
 
@@ -252,13 +249,10 @@ fn blackbird_riposte_permission_clears_on_exit_and_pending_counter_cancels_on_de
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    assert!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|h| h["damage_effect_id"] != RIPOSTE)
-    );
+    assert!(report["hit_receipts"].as_array().unwrap().iter().all(|h| {
+        crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
+            != RIPOSTE
+    }));
     req.actions = vec![dash(0, true), normal(1_004_760)];
     req.incoming_damage_events
         .push(crate::simulation::GameActorDamageEvent {

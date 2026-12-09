@@ -173,7 +173,7 @@ fn good_boy_delayed_control_keeps_cast_deadline_and_cannot_rearm_an_expired_wind
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["ability_id"] == "GA_Sagiri_Melee")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Sagiri_Melee")
             .unwrap();
         assert_eq!(attack(normal), ExactFraction::new(2000, 1).unwrap());
         assert!(

@@ -4,7 +4,7 @@ use super::execution::PreparedExecution;
 use crate::simulation::{
     GameActorDamageReceipt, GameEnergyReceipt, GameEnergySource, GameEventReceipt,
     GameScenarioRequest, SourceScenarioReport,
-    report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
+    report_actions::{damage_kind, player_action_kind},
 };
 use ntesim_contracts::{Quality, TimeBasisPair};
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,7 +48,9 @@ pub(super) struct BatchReceipts {
     input_time_end_us: u64,
     by_actor: Vec<(u128, u64)>,
     by_target: Vec<u128>,
-    by_metadata: Vec<Vec<(u128, u64)>>,
+    source_by_packet: Vec<Option<usize>>,
+    source_ids: BTreeMap<(String, String, &'static str), usize>,
+    by_source: Vec<Vec<(u128, u64)>>,
     bucket_us: u64,
     bins: Vec<u128>,
     actions: Vec<BTreeMap<&'static str, u64>>,
@@ -95,7 +97,9 @@ impl BatchReceipts {
             input_time_end_us: 0,
             by_actor: vec![(0, 0); actors],
             by_target: vec![0; request.targets.len()],
-            by_metadata: vec![Vec::new(); actors],
+            source_by_packet: Vec::new(),
+            source_ids: BTreeMap::new(),
+            by_source: vec![Vec::new(); actors],
             bucket_us: 1_000_000,
             bins: Vec::new(),
             actions: vec![BTreeMap::new(); actors],
@@ -108,19 +112,13 @@ impl BatchReceipts {
         }
     }
 
-    pub(super) fn observe_input_time(
-        &mut self,
-        interval: &crate::simulation::GameTimeInterval,
-    ) -> Result<(), String> {
-        if interval.start_us != self.input_time_end_us
-            || interval.end_us <= interval.start_us
-            || interval.duration_us != interval.end_us - interval.start_us
-        {
+    pub(super) fn observe_input_time(&mut self, start_us: u64, end_us: u64) -> Result<(), String> {
+        if start_us != self.input_time_end_us || end_us < start_us {
             return Err(
                 "Input-time intervals do not form an exclusive combat-time partition.".into(),
             );
         }
-        self.input_time_end_us = interval.end_us;
+        self.input_time_end_us = end_us;
         Ok(())
     }
 
@@ -184,12 +182,45 @@ impl BatchReceipts {
         }
     }
 
+    fn source_id(
+        &mut self,
+        state: &crate::simulation::state::GameSimulatorState,
+        packet_id: usize,
+    ) -> Result<usize, String> {
+        if packet_id >= self.source_by_packet.len() {
+            self.source_by_packet.resize(packet_id + 1, None);
+        }
+        if let Some(id) = self.source_by_packet[packet_id] {
+            return Ok(id);
+        }
+        let metadata = state
+            .compact_packets
+            .get(packet_id)
+            .ok_or("invalid damage source metadata")?;
+        let category = damage_kind(
+            metadata.packet.packet_kind,
+            metadata.action.input_role,
+            metadata.action.primary_slot,
+        );
+        let next = self.source_ids.len();
+        let id = *self
+            .source_ids
+            .entry((
+                metadata.action.ability_id.clone(),
+                metadata.packet.damage_effect_id.clone(),
+                category,
+            ))
+            .or_insert(next);
+        self.source_by_packet[packet_id] = Some(id);
+        Ok(id)
+    }
+
     pub(super) fn observe_boundary(
         &mut self,
         state: &mut crate::simulation::state::GameSimulatorState,
         hits: &[crate::simulation::hit_history::SettledHit],
-        trace: &mut Vec<GameEventReceipt>,
-        admissions: &mut Vec<crate::simulation::ActionMetadataOccurrence>,
+        trace: &mut crate::simulation::GameTrace,
+        admissions: &mut super::super::context::ActionAdmissions,
         incoming: &mut Vec<GameActorDamageReceipt>,
     ) -> Result<(), String> {
         let time_us = state.current_time_us;
@@ -216,11 +247,12 @@ impl BatchReceipts {
                     .ok_or("invalid damage target")?,
                 amount,
             )?;
-            let actor_sources = &mut self.by_metadata[hit.actor_index];
-            if hit.metadata_id >= actor_sources.len() {
-                actor_sources.resize(hit.metadata_id + 1, (0, 0));
+            let source = self.source_id(state, hit.metadata_id)?;
+            let actor_sources = &mut self.by_source[hit.actor_index];
+            if source >= actor_sources.len() {
+                actor_sources.resize(source + 1, (0, 0));
             }
-            count_hit(&mut actor_sources[hit.metadata_id], amount)?;
+            count_hit(&mut actor_sources[source], amount)?;
             self.fit_bins(time_us)?;
             let bin = (time_us / self.bucket_us) as usize;
             if bin >= self.bins.len() {
@@ -229,14 +261,11 @@ impl BatchReceipts {
             add_damage(&mut self.bins[bin], amount)?;
         }
         self.hits_observed = hits.len();
-        for event in trace.drain(..) {
+        for event in trace.drain() {
             self.record_trace(&event);
         }
-        for occurrence in admissions.drain(..) {
-            let kind = admitted_action_kind(state.metadata_catalog.get(occurrence.metadata_id));
-            for command in occurrence.command_indices {
-                self.admission_kinds.entry(command).or_insert(kind);
-            }
+        for (command, kind) in admissions.compact.drain(..) {
+            self.admission_kinds.entry(command).or_insert(kind);
         }
         for input in state.input_receipts.drain(..) {
             self.player_controls.insert(input.command_index);
@@ -344,26 +373,18 @@ impl BatchReceipts {
             self.count_action(slot, kind)?;
         }
         let mut damage_by_source = BTreeMap::<_, (u128, u64)>::new();
-        let mut action_damage = vec![BTreeMap::new(); self.by_metadata.len()];
-        for (actor, sources) in self.by_metadata.into_iter().enumerate() {
-            for (metadata_id, (damage, hits)) in sources.into_iter().enumerate() {
+        let mut action_damage = vec![BTreeMap::new(); self.by_source.len()];
+        for ((ability, effect, category), source) in self.source_ids {
+            for (actor, sources) in self.by_source.iter().enumerate() {
+                let Some(&(damage, hits)) = sources.get(source) else {
+                    continue;
+                };
                 if hits == 0 {
                     continue;
                 }
-                let metadata = execution
-                    .state
-                    .metadata_catalog
-                    .get(metadata_id)
-                    .ok_or("invalid damage source metadata")?;
-                let category = damage_action_kind(metadata);
                 add_damage(action_damage[actor].entry(category).or_default(), damage)?;
-                // Different metadata entries can describe one public damage source.
                 let total = damage_by_source
-                    .entry((
-                        actor,
-                        metadata.action.ability_id.clone(),
-                        metadata.packet.damage_effect_id.clone(),
-                    ))
+                    .entry((actor, ability.clone(), effect.clone()))
                     .or_default();
                 add_damage(&mut total.0, damage)?;
                 total.1 = total.1.checked_add(hits).ok_or("hit count overflow")?;

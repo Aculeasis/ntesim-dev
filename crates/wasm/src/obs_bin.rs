@@ -3,21 +3,27 @@ use ntesim_contracts::{Quality, TimeBasisPair};
 use ntesim_research::trials::studio::{Observation, Sample};
 use std::collections::{BTreeMap, HashMap};
 
-const MAGIC: &[u8; 8] = b"NTEOBS2\0";
+const MAGIC: &[u8; 8] = b"NTEOBS3\0";
+const MAX_SAMPLE_BYTES: usize = 6 * 8 + 5 * (1 + 2 * 8);
 
 /// Encodes studio trial `Observation` slices into a compact binary framing with
 /// a per-chunk interned UTF-8 string table and lossless fixed-width numbers.
 pub fn encode(observations: &[Observation]) -> Result<Vec<u8>, String> {
     let mut interner = StringInterner::default();
     let mut body = Vec::with_capacity(observations.len().saturating_mul(512));
-    write_usize(&mut body, observations.len())?;
     for obs in observations {
         encode_observation(&mut body, &mut interner, obs)?;
     }
 
     let table_bytes: usize = interner.strings.iter().map(|s| 4 + s.len()).sum();
-    let mut out = Vec::with_capacity(MAGIC.len() + 4 + table_bytes + body.len());
+    let mut out = Vec::with_capacity(
+        MAGIC.len() + 8 + observations.len() * MAX_SAMPLE_BYTES + table_bytes + body.len(),
+    );
     out.extend_from_slice(MAGIC);
+    write_usize(&mut out, observations.len())?;
+    for obs in observations {
+        encode_sample(&mut out, &obs.sample);
+    }
     write_usize(&mut out, interner.strings.len())?;
     for s in &interner.strings {
         write_usize(&mut out, s.len())?;
@@ -34,6 +40,11 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Observation>, String> {
     if magic != MAGIC {
         return Err("invalid binary observation header".to_string());
     }
+    let obs_count = reader.read_usize()?;
+    let mut samples = Vec::with_capacity(obs_count.min(4096));
+    for _ in 0..obs_count {
+        samples.push(decode_sample(&mut reader)?);
+    }
     let str_count = reader.read_usize()?;
     let mut strings = Vec::with_capacity(str_count.min(4096));
     for _ in 0..str_count {
@@ -44,10 +55,9 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Observation>, String> {
         strings.push(text.to_string());
     }
 
-    let obs_count = reader.read_usize()?;
     let mut observations = Vec::with_capacity(obs_count.min(4096));
-    for _ in 0..obs_count {
-        observations.push(decode_observation(&mut reader, &strings)?);
+    for sample in samples {
+        observations.push(decode_observation(&mut reader, &strings, sample)?);
     }
     if !reader.is_empty() {
         return Err("trailing bytes in binary observation payload".to_string());
@@ -81,7 +91,6 @@ fn encode_observation<'a>(
 ) -> Result<(), String> {
     out.push(encode_quality(&obs.quality));
     write_u64(out, obs.bucket_us);
-    encode_sample(out, &obs.sample);
     encode_values(out, interner, &obs.support)?;
 
     write_usize(out, obs.actors.len())?;
@@ -141,10 +150,13 @@ fn encode_observation<'a>(
     Ok(())
 }
 
-fn decode_observation(reader: &mut Reader<'_>, strings: &[String]) -> Result<Observation, String> {
+fn decode_observation(
+    reader: &mut Reader<'_>,
+    strings: &[String],
+    sample: Sample,
+) -> Result<Observation, String> {
     let quality = decode_quality(reader.read_u8()?)?;
     let bucket_us = reader.read_u64()?;
-    let sample = decode_sample(reader)?;
     let support = decode_values(reader, strings)?;
 
     let actor_count = reader.read_usize()?;

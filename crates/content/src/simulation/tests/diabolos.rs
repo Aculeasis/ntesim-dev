@@ -79,7 +79,7 @@ fn direct_damages(report: &Value) -> Vec<Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "caller-effect")
         .map(|hit| hit["non_crit_damage"].clone())
         .collect()
 }
@@ -128,7 +128,7 @@ fn diabolos_chaos_scorch_uses_the_damage_owners_powered_resistance_ignore() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.scorch")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch")
         .collect::<Vec<_>>();
     assert_eq!(ticks.len(), 15);
     for tick in ticks {
@@ -167,7 +167,7 @@ fn diabolos_incoming_participant_does_not_need_reaction_ownership() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
         .unwrap();
     assert_eq!(
         nova["actor_index"], 0,
@@ -294,7 +294,7 @@ fn diabolos_participation_failure_publishes_no_partial_buff_or_receipt() {
     state.advance_unpaused_test_clock(1);
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let result = crate::gear::on_reaction_participation(
         &mut crate::runtime_api::CallbackContext {
             state: &mut state,

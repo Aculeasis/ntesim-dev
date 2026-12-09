@@ -42,7 +42,10 @@ fn shinku_multi_target_skill_and_burst_delivery() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits = hits
         .iter()
-        .filter(|h| h["ability_id"] == "GA_Shinku_Skill")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&report, h)["action"]["ability_id"]
+                == "GA_Shinku_Skill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(skill_hits.len(), 6);
     assert_eq!(
@@ -56,7 +59,10 @@ fn shinku_multi_target_skill_and_burst_delivery() {
 
     let burst_hits = hits
         .iter()
-        .filter(|h| h["ability_id"] == "GA_Shinku_UltraSkill")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&report, h)["action"]["ability_id"]
+                == "GA_Shinku_UltraSkill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(burst_hits.len(), 18);
     assert_eq!(

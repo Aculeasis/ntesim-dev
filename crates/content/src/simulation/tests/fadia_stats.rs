@@ -59,7 +59,7 @@ fn fadia_nova_exact_source_cap_literal_twenty_and_rollback_do_not_heal_or_damage
     let mut state = GameSimulatorState::new(&req);
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = CallbackContext {
         request: &req,
         state: &mut state,
@@ -108,7 +108,7 @@ fn fadia_small_target_limits_grant_before_rounding_and_death_keeps_membership_li
     let mut state = GameSimulatorState::new(&req);
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = CallbackContext {
         request: &req,
         state: &mut state,

@@ -17,22 +17,22 @@ fn assert_chaos_continuation_damage(report: &serde_json::Value) {
     assert_eq!(receipts.len(), 72);
     assert_eq!(receipts[0]["time_us"], 214_573);
     assert_eq!(
-        receipts[65]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(report, &receipts[65])["packet"]["damage_effect_id"],
         "GE_Player_Chaos_QTE1_Damage"
     );
     assert_eq!(receipts[65]["time_us"], SUPPORT_AT + 704_643);
     assert_eq!(receipts[65]["non_crit_damage"], json!("1300/1"));
     assert_eq!(
-        receipts[66]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(report, &receipts[66])["packet"]["damage_effect_id"],
         "GE_Player_Chaos_UltraSkill1_Damage"
     );
     assert_eq!(
-        receipts[70]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(report, &receipts[70])["packet"]["damage_effect_id"],
         "GE_Player_Chaos_UltraSkill2_Damage"
     );
     assert_eq!(receipts[70]["time_us"], BURST_AT + 4_792_259);
     assert_eq!(
-        receipts[71]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(report, &receipts[71])["packet"]["damage_effect_id"],
         "GE_Player_Chaos_Melee1_Damage_Ultra"
     );
     assert_eq!(receipts[71]["time_us"], CONTINUE_AT + 214_573);

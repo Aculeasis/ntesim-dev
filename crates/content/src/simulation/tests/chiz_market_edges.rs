@@ -20,7 +20,7 @@ fn coins(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
         .collect()
 }
 #[test]
@@ -38,7 +38,7 @@ fn chiz_market_negative_return_captures_input_price_and_residual_debt_bounds_nex
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
         .collect();
     assert_eq!(loop_coins.len(), 16);
     for coin in loop_coins {

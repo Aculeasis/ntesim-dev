@@ -181,7 +181,7 @@ pub(crate) fn event(
                 state.gnaw_until_us,
                 Boundary::End,
             )?;
-            ctx.trace.push(crate::simulation::GameEventReceipt {
+            ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: now,
                 phase: "BuffTickOrExpiry".into(),
                 event_kind: "skia_gnaw_enter".into(),

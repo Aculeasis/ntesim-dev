@@ -57,8 +57,9 @@ impl Trial<'_> {
             self.failure_code.clone()
         };
         let loc = self
-            .occurrences
-            .last()
+            .current_occurrence
+            .as_ref()
+            .or_else(|| self.occurrences.last())
             .filter(|record| record.completed_us.is_none())
             .map_or(&self.program.options_location, |record| &record.loc)
             .clone();

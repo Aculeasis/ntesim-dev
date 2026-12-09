@@ -216,7 +216,7 @@ pub(crate) fn process_live_branch(
     pending_energy_wait: Option<&mut PendingLiveEnergyWait>,
     branch_index: usize,
     receipts: &mut Vec<crate::simulation::GameLiveBranchReceipt>,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     let branch = &branches[branch_index];
     let observed_value = match &branch.condition {
@@ -273,7 +273,7 @@ pub(crate) fn process_live_branch(
             Some(state.active_actor_index),
         ),
     };
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "Observation".into(),
         event_kind: "live_branch".into(),

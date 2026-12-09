@@ -74,8 +74,9 @@ fn selected_a6_changes_only_the_actual_enhanced_soulcross_final_contact() {
     let b = run("[6]");
     assert_eq!(a.report.hit_receipts.len(), b.report.hit_receipts.len());
     let mut finals = 0;
-    for (a, b) in a.report.hit_receipts.iter().zip(&b.report.hit_receipts) {
-        let factor = if a.damage_effect_id == "GE_Player_Zankou_Skill3_2_Damage" {
+    for (base, b) in a.report.hit_receipts.iter().zip(&b.report.hit_receipts) {
+        let effect = &a.report.hit_metadata(base).unwrap().packet.damage_effect_id;
+        let factor = if effect == "GE_Player_Zankou_Skill3_2_Damage" {
             finals += 1;
             ExactFraction::new(49, 25).unwrap()
         } else {
@@ -84,10 +85,10 @@ fn selected_a6_changes_only_the_actual_enhanced_soulcross_final_contact() {
         // Ten Heartwrench stacks add1.20 to the existing.25 Hunt zone.
         assert_eq!(
             b.non_crit_damage,
-            a.non_crit_damage.mul(factor).unwrap(),
+            base.non_crit_damage.mul(factor).unwrap(),
             "{} at{}",
-            a.damage_effect_id,
-            a.time_us
+            effect,
+            base.time_us
         );
     }
     assert_eq!(finals, 2);
@@ -129,7 +130,8 @@ fn selected_a6_counts_live_scorch_stacks_per_target() {
                 .iter()
                 .find(|hit| {
                     hit.target_index == target
-                        && hit.damage_effect_id == "GE_Player_Zankou_Skill3_2_Damage"
+                        && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                            == "GE_Player_Zankou_Skill3_2_Damage"
                 })
                 .unwrap()
                 .non_crit_damage
@@ -156,7 +158,7 @@ fn all_packets<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == effect)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
 
@@ -356,7 +358,11 @@ fn current_normal_chains_preserve_independent_totals_and_causal_resources() {
                 .iter()
                 .filter(|h| {
                     h["target_index"] == 0
-                        && h["damage_effect_id"].as_str().unwrap().starts_with(prefix)
+                            && crate::simulation::tests::support::hit_metadata(&report, h)["packet"]
+                                ["damage_effect_id"]
+                                .as_str()
+                                .unwrap()
+                                .starts_with(prefix)
                 })
                 .collect();
             assert_eq!(hits.len(), count);
@@ -439,7 +445,7 @@ fn form_specific_held_attacks_use_current_normal_prerequisites_and_native_a_tale
             .iter()
             .filter(|h| {
                 h["target_index"] == 0
-                    && h["damage_effect_id"].as_str().unwrap().starts_with(effect)
+                    && crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"].as_str().unwrap().starts_with(effect)
             })
             .fold(ExactFraction::new(0, 1).unwrap(), |sum, h| {
                 sum.add(serde_json::from_value(h["non_crit_damage"].clone()).unwrap())
@@ -625,13 +631,24 @@ fn ordinary_dodge_and_critical_dodge_use_their_own_input_gates() {
         if let Some(packet) = packet {
             let first = &result.report.hit_receipts[0];
             assert_eq!(
-                first.damage_effect_id,
+                result
+                    .report
+                    .hit_metadata(first)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id,
                 format!("GE_Player_Zankou_{packet}_Damage")
             );
         }
         assert!(
             result.report.hit_receipts.iter().all(|hit| {
-                hit.damage_effect_id != "GE_Player_Zankou_PerfectEvadeAttack_Damage"
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    != "GE_Player_Zankou_PerfectEvadeAttack_Damage"
             }),
             "{rotation}"
         );
@@ -697,7 +714,13 @@ fn derived_bloodfeast_and_free_inferno_preserve_canonical_identity_and_real_paid
             .report
             .hit_receipts
             .iter()
-            .filter(|h| h.damage_effect_id == "GE_Player_Zankou_ForceUltraSkill1_Damage")
+            .filter(|h| result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Zankou_ForceUltraSkill1_Damage")
             .count(),
         1
     );
@@ -973,7 +996,13 @@ fn a4_uses_paid_readiness_and_bloodfeast_discards_the_current_illusion() {
             .report
             .hit_receipts
             .iter()
-            .filter(|h| h.damage_effect_id == "GE_Player_Zankou_MagicUltraSkill2_Damage")
+            .filter(|h| result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Zankou_MagicUltraSkill2_Damage")
             .count(),
         1
     );
@@ -982,7 +1011,13 @@ fn a4_uses_paid_readiness_and_bloodfeast_discards_the_current_illusion() {
             .report
             .hit_receipts
             .iter()
-            .filter(|h| h.damage_effect_id == "GE_Player_Zankou_ForceUltraSkill2_Damage")
+            .filter(|h| result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Zankou_ForceUltraSkill2_Damage")
             .count(),
         1
     );
@@ -1341,7 +1376,11 @@ fn held_attacks_continue_the_chain_until_the_two_second_idle_boundary() {
                 .iter()
                 .find(|hit| hit["command_index"] == last_command && hit["target_index"] == 0)
                 .unwrap();
-            assert_eq!(first_hit["damage_effect_id"], expected, "{rotation}");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, first_hit)["packet"]["damage_effect_id"],
+                expected,
+                "{rotation}"
+            );
         }
     }
 }

@@ -59,7 +59,7 @@ pub(crate) fn on_hp_consumed(
                 });
         }
         ctx.state.max_proc_depth_reached = ctx.state.max_proc_depth_reached.max(1);
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: "jingmotingyuan_crit_stack".into(),

@@ -76,7 +76,7 @@ fn chiz_paid_held_afterimage_preserves_market_until_expiry_and_reserved_full() {
         let hits = report["hit_receipts"].as_array().unwrap();
         let coins: Vec<&Value> = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
             .collect();
         assert_eq!(coins.len(), 16 * targets);
         assert!(coins.iter().all(|hit| hit["time_us"].as_u64().unwrap()
@@ -86,7 +86,7 @@ fn chiz_paid_held_afterimage_preserves_market_until_expiry_and_reserved_full() {
             .iter()
             .filter(|hit| {
                 matches!(
-                    hit["damage_effect_id"].as_str(),
+                    crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str(),
                     Some(
                         "GE_Player_Chiichan073_Skill3_Damage"
                             | "GE_Player_Chiichan073_Skill4_Damage"

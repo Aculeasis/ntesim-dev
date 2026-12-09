@@ -71,7 +71,7 @@ fn hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == effect)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
 fn crime(report: &Value) -> &Value {
@@ -101,7 +101,10 @@ fn chaos_paid_front_dodge_and_two_ripostes_keep_real_time_single_permission_and_
     assert_eq!(packets[0]["scaling_rate"], json!("53/50"));
     assert_eq!(packets[0]["non_crit_damage"], json!("530/1"));
     assert_eq!(packets[0]["command_index"], 1);
-    assert_eq!(packets[0]["ability_id"], "GA_Chaos071_Melee");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, packets[0])["action"]["ability_id"],
+        "GA_Chaos071_Melee"
+    );
     let packet_meta = support::hit_metadata(&report, packets[0]);
     assert_eq!(
         packet_meta["binding"]["packet_ga_name"],

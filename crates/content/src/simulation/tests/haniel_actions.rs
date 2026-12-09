@@ -131,7 +131,7 @@ fn haniel_normal_chain_damage_multiplicity_loop_and_resonance() {
             .zip(stages)
         {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Haniel_Melee{stage}_Damage")
             );
         }
@@ -198,7 +198,10 @@ fn haniel_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Haniel_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }
@@ -230,7 +233,10 @@ fn haniel_fourth_normal_delivers_the_full_train_through_the_last_contact() {
     assert_eq!(delivered["hits_settled"], 8);
     for hit in &delivered["hit_receipts"].as_array().unwrap()[4..] {
         assert_eq!(hit["actor_index"], 0);
-        assert_eq!(hit["damage_effect_id"], "GE_Player_Haniel_Melee4_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&delivered, hit)["packet"]["damage_effect_id"],
+            "GE_Player_Haniel_Melee4_Damage"
+        );
     }
 }
 
@@ -307,7 +313,7 @@ fn haniel_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
                 json!(format!("{}/{}", expected_num, expected_den))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 "GE_Player_Haniel_Skill1_Damage"
             );
             assert_eq!(

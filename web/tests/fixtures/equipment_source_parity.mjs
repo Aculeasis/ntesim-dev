@@ -141,7 +141,9 @@ export async function verifyEquipmentSourceParity(tiers) {
           'GE_Player_Zankou_MagicUltraSkill2_Damage',
           'GE_Player_Zankou_ForceUltraSkill2_Damage',
         ]) {
-          const hit = report.hit_receipts.find((hit) => hit.damage_effect_id === effect);
+          const hit = report.hit_receipts.find(
+            (hit) => report.metadata_catalog[hit.metadata_id].packet.damage_effect_id === effect,
+          );
           assert.ok(hit);
           const metadata = report.metadata_catalog[hit.metadata_id];
           assert.equal(metadata.packet.damage_effect_id, effect);

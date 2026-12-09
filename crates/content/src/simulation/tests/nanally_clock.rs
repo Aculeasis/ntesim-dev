@@ -46,7 +46,12 @@ fn nanally_source_normal2_waits_for_completion_without_lacrimosa_form_effect() {
     assert_eq!(result.request.actions[1].timestamp_us(), 242_827);
     assert_eq!(result.request.actions[2].timestamp_us(), 1_113_068);
     assert_eq!(
-        result.report.hit_receipts[2].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[2])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_Melee3_Damage"
     );
     super::assert_native_replay(&result);
@@ -242,7 +247,8 @@ fn nanally_clock_interruption_before_contact_cancels_normal_and_unlaunched_cat()
         report
             .hit_receipts
             .iter()
-            .all(|hit| hit.ability_id == "GA_Nanally_UltraSkill")
+            .all(|hit| report.hit_metadata(hit).unwrap().action.ability_id
+                == "GA_Nanally_UltraSkill")
     );
     assert_eq!(report.final_actor_states[0].granted_energy, 0);
 }
@@ -276,7 +282,8 @@ fn nanally_clock_aim_uses_one_recipient_and_can_cancel_before_its_marker() {
         [1_016_958, 1_150_005]
     );
     assert!(report.hit_receipts.iter().all(|hit| hit.target_index == 0
-        && hit.damage_effect_id == "GE_Player_Nanally_BranchPraojectile_Damage"));
+        && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+            == "GE_Player_Nanally_BranchPraojectile_Damage"));
     // Two positive single-recipient Aim packets grant .7 each, without a Cat group.
     assert_eq!(report.final_actor_states[0].granted_energy, 1);
     assert_eq!(

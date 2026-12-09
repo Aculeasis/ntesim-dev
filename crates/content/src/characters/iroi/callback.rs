@@ -73,7 +73,7 @@ fn apply_team_heal_atk(
         "Support" => "support",
         _ => "burst",
     };
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: event_kind.into(),
@@ -181,7 +181,7 @@ pub(crate) fn apply(
             std::collections::BTreeMap::from([("def_ignore".into(), def_ignore)]),
         ),
     )?;
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "iroi_skill_buff".into(),
@@ -211,7 +211,7 @@ pub(crate) fn apply(
                 std::collections::BTreeMap::from([("atk_add".into(), a5_atk)]),
             ),
         )?;
-        trace.push(GameEventReceipt {
+        trace.detail(|| GameEventReceipt {
             time_us: state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: "iroi_a5_atk_buff".into(),
@@ -239,7 +239,7 @@ pub(crate) fn apply_a6_revive(
     let state = &mut *ctx.state;
     let trace = &mut *ctx.trace;
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "iroi_a6_revive_grant".into(),

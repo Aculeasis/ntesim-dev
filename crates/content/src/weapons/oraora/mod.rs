@@ -145,7 +145,7 @@ pub(crate) fn apply(
         })
         .map(|buff| buff.stacks)
         .sum::<u32>();
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: if admitted {

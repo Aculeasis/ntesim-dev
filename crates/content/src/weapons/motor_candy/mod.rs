@@ -45,7 +45,7 @@ fn receipt(
     to_actor: Option<usize>,
     data: Option<GameEventPayload>,
 ) {
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: kind.into(),

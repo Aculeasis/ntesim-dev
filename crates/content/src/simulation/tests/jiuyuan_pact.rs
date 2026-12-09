@@ -27,7 +27,7 @@ fn attachments(report: &Value) -> Vec<&Value> {
         .unwrap()
         .iter()
         .filter(|hit| {
-            crate::characters::jiuyuan::pact::is_packet(hit["damage_effect_id"].as_str().unwrap())
+            crate::characters::jiuyuan::pact::is_packet(crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
         })
         .collect()
 }
@@ -51,7 +51,7 @@ fn jiuyuan_natural_pact_two_off_field_cycles_keep_endpoints_ownership_and_live_n
             .unwrap()
             .iter()
             .filter(|h| {
-                h["damage_effect_id"] == "GE_Player_Kuhara_Skill1_Damage" && h["target_index"] == 0
+                crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Kuhara_Skill1_Damage" && h["target_index"] == 0
             })
             .map(|h| h["time_us"].as_u64().unwrap())
             .collect();
@@ -81,7 +81,7 @@ fn jiuyuan_natural_pact_two_off_field_cycles_keep_endpoints_ownership_and_live_n
                 assert!(!tags.iter().any(|tag| tag == "State.Damage.Dot"));
             }
             assert_eq!(
-                ticks[30]["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, ticks[30])["packet"]["damage_effect_id"],
                 "GE_Player_Kuhara_BudEnd_Damage"
             );
             assert_eq!(
@@ -128,7 +128,7 @@ fn jiuyuan_pact_keeps_its_tick_phase_and_maturity_during_an_ally_cinematic() {
     assert_eq!(hits[3]["time_us"], 8_404_228);
     assert_eq!(hits[30]["time_us"], 34_404_228);
     assert_eq!(
-        hits[30]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, hits[30])["packet"]["damage_effect_id"],
         "GE_Player_Kuhara_BudEnd_Damage"
     );
 }
@@ -225,19 +225,22 @@ fn jiuyuan_burst_settlements_share_final_timing_and_apply_a3_a4_per_recipient() 
     let hits = report["hit_receipts"].as_array().unwrap();
     let slam: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Kuhara_UltraSkill4_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Kuhara_UltraSkill4_Damage")
         .collect();
     assert_eq!(slam.len(), 2);
     assert_eq!(slam[0]["time_us"], 11_283_316);
     assert_eq!(slam[1]["time_us"], slam[0]["time_us"]);
     let booms: Vec<_> = attachments(&report)
         .into_iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Kuhara_BudBoom_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Kuhara_BudBoom_Damage")
         .collect();
     assert_eq!(booms.len(), 4);
     for (hit, target) in booms.into_iter().zip([0, 1, 1, 0]) {
         assert_eq!(hit["target_index"], target);
-        assert_eq!(hit["ability_id"], "GA_Kuhara_UltraSkill");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+            "GA_Kuhara_UltraSkill"
+        );
         assert_eq!(hit["time_us"], 11_383_316);
     }
     let trace = report["trace"].as_array().unwrap();
@@ -251,14 +254,16 @@ fn jiuyuan_burst_settlements_share_final_timing_and_apply_a3_a4_per_recipient() 
     }
     let expected_heals: Vec<_> = (0..2)
         .map(|target| {
-            let pact_damage: u64 = hits
-                .iter()
-                .filter(|hit| {
-                    hit["damage_effect_id"] == "GE_Player_Kuhara_Seed_Damage"
-                        && hit["target_index"] == target
-                })
-                .map(|hit| hit["applied_hp_loss"].as_u64().unwrap())
-                .sum();
+            let pact_damage: u64 =
+                    hits.iter()
+                        .filter(|hit| {
+                            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]
+                                ["damage_effect_id"]
+                                == "GE_Player_Kuhara_Seed_Damage"
+                                && hit["target_index"] == target
+                        })
+                        .map(|hit| hit["applied_hp_loss"].as_u64().unwrap())
+                        .sum();
             (pact_damage + 10) / 20
         })
         .collect();

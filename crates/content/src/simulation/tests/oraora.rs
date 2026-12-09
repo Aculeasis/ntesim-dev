@@ -246,8 +246,8 @@ fn oraora_off_field_delivery_preserves_deadlines_with_live_zankou_team_buffs() {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"] != crate::characters::nanally::support::ENTRY.damage_effect_id
-                && hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != crate::characters::nanally::support::ENTRY.damage_effect_id
+                && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                     != crate::simulation::reactions::hexed::FOLLOWUP_EFFECT_ID
         })
         .collect();
@@ -256,8 +256,8 @@ fn oraora_off_field_delivery_preserves_deadlines_with_live_zankou_team_buffs() {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"] != crate::characters::nanally::support::ENTRY.damage_effect_id
-                && hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&base, hit)["packet"]["damage_effect_id"] != crate::characters::nanally::support::ENTRY.damage_effect_id
+                && crate::simulation::tests::support::hit_metadata(&base, hit)["packet"]["damage_effect_id"]
                     != crate::simulation::reactions::hexed::FOLLOWUP_EFFECT_ID
         })
         .collect();

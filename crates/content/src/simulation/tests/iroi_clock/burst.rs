@@ -29,7 +29,7 @@ fn hits(report: &Value, effect: &str) -> Vec<u64> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == effect && hit["target_index"] == 0)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect && hit["target_index"] == 0)
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect()
 }
@@ -248,7 +248,7 @@ fn iroi_clock_two_bursts_recharge_through_continuing_normals_and_skill_without_r
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == PULSE
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == PULSE
                 && hit["time_us"].as_u64().unwrap() > 30_000_000)
             .all(|hit| hit["command_index"] == 22)
     );

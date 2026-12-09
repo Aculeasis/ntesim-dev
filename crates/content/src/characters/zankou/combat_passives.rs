@@ -158,7 +158,7 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         actor.hp_max,
     )?;
     let heal = ctx.settle_healing(owner, owner, F::new(max.into(), 25)?)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "zankou_a3_heal".into(),
@@ -211,7 +211,7 @@ pub(crate) fn armor_pressure(
         .try_cmp(F::new(1, 1)?)
         .map_err(|e| e.to_string())?
         .is_ge();
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now,
         phase: "SettlementAndDeath".into(),
         event_kind: "zankou_armor_pressure".into(),
@@ -263,7 +263,7 @@ pub(crate) fn impulse(
             true,
             false,
         )?;
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "BuffTickOrExpiry".into(),
             event_kind: "zankou_a5_impulse".into(),

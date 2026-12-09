@@ -30,7 +30,7 @@ pub(crate) fn apply_cosmos_cycle_atk(
             )?;
         }
     }
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "zero_cosmos_cycle_atk".into(),
@@ -108,7 +108,7 @@ pub(crate) fn apply_a5_buff(
             std::collections::BTreeMap::from([("atk_percent".into(), atk_percent)]),
         ),
     )?;
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "zero_a5_atk_buff".into(),
@@ -153,7 +153,7 @@ pub(crate) fn on_charge_grant(
         .mul(super::parameters::PARAMETERS.charge_heal_base_atk)?;
     let settlement = ctx.settle_healing(zero_index, recipient, base_heal)?;
 
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "zero_charge_heal".into(),

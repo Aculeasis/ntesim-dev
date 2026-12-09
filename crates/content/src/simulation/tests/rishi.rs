@@ -360,7 +360,7 @@ fn activate_arc(
             request: req,
             queue: &mut queue,
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
         0,
         duration,
@@ -374,7 +374,7 @@ fn drain_queue(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
 ) -> Vec<crate::simulation::GameEventReceipt> {
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut sequence = 0u64;
     while let Some(scheduled) = queue.pop() {
         let time_us = scheduled.time_us;
@@ -394,7 +394,7 @@ fn drain_queue(
         )
         .unwrap();
     }
-    trace
+    trace.into_events()
 }
 
 fn defeat(
@@ -407,7 +407,7 @@ fn defeat(
     state.advance_unpaused_test_clock(time_us);
     let mut queue = BinaryHeap::new();
     let mut sequence = 0u64;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::gear::on_target_defeated(
         &mut crate::runtime_api::CallbackContext {
             state,

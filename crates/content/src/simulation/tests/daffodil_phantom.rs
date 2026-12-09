@@ -53,7 +53,7 @@ fn effects(report: &serde_json::Value, command: u64, effect: &str) -> Vec<serde_
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["command_index"] == command && hit["damage_effect_id"] == effect)
+        .filter(|hit| hit["command_index"] == command && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .cloned()
         .collect()
 }

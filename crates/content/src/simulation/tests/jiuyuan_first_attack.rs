@@ -93,7 +93,7 @@ fn jiuyuan_earlier_normal_packets_do_not_create_or_refresh_pact() {
     let packets = report["hit_receipts"].as_array().unwrap();
     let settlements: Vec<_> = packets
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Kuhara_BudEnd_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Kuhara_BudEnd_Damage")
         .collect();
     assert_eq!(settlements.len(), 1);
     assert_eq!(settlements[0]["time_us"], 32_999_979);
@@ -108,7 +108,10 @@ fn jiuyuan_fifth_normal_applies_pact_to_living_targets_even_when_damage_is_immun
     req.relative_duration_us = 4_000_000;
     let report = super::edgar_full::run(&req);
     let fifth = &report["hit_receipts"][10];
-    assert_eq!(fifth["damage_effect_id"], "GE_Player_Kuhara_Melee5_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, fifth)["packet"]["damage_effect_id"],
+        "GE_Player_Kuhara_Melee5_Damage"
+    );
     // Effective talent 2 (.821), 1050 ATK, half DEF factor, +8% A5 and
     // negative RES from A6 (×12/11).
     assert_eq!(fifth["non_crit_damage"], "1396521/2750");

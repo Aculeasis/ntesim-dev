@@ -190,7 +190,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
             );
             assert_eq!(
-                report["hit_receipts"][i]["damage_effect_id"],
+                crate::simulation::tests::support::json_hit_at(&report, i)["packet"]["damage_effect_id"],
                 "GE_Player_Skia_Skill1_Damage"
             );
         }
@@ -203,7 +203,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
         assert_eq!(
-            report["hit_receipts"][4]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 4)["packet"]["damage_effect_id"],
             "GE_Player_Skia_Skill2_Damage"
         );
         assert_eq!(
@@ -215,7 +215,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
         assert_eq!(
-            report["hit_receipts"][5]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 5)["packet"]["damage_effect_id"],
             "GE_Player_Skia_Skill3_Damage"
         );
         assert_eq!(
@@ -271,7 +271,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             json!(format!("{}/{}", u1.0, u1.1))
         );
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
             "GE_Player_Skia_UltraSkill1_Damage"
         );
         assert_eq!(
@@ -284,7 +284,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
                 json!(format!("{}/{}", u2.0, u2.1))
             );
             assert_eq!(
-                report["hit_receipts"][i]["damage_effect_id"],
+                crate::simulation::tests::support::json_hit_at(&report, i)["packet"]["damage_effect_id"],
                 "GE_Player_Skia_UltraSkill2_Damage"
             );
             assert_eq!(
@@ -398,7 +398,10 @@ fn skia_a2_crit_rate_buff_expires_after_15s() {
         assert_eq!(hit["crit_rate"], json!("3/20"));
     }
     let last = receipts.last().unwrap();
-    assert_eq!(last["damage_effect_id"], "GE_Player_Skia_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, last)["packet"]["damage_effect_id"],
+        "GE_Player_Skia_Melee1_Damage"
+    );
     assert_eq!(last["crit_rate"], json!("1/20"));
 }
 
@@ -448,7 +451,10 @@ fn skia_a2_crit_rate_buff_reapplies_at_native_skill_readiness() {
     assert_eq!(report["hits_settled"], 27);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let last = receipts.last().unwrap();
-    assert_eq!(last["damage_effect_id"], "GE_Player_Skia_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, last)["packet"]["damage_effect_id"],
+        "GE_Player_Skia_Melee1_Damage"
+    );
     assert_eq!(last["crit_rate"], json!("3/20"));
 }
 
@@ -593,7 +599,7 @@ fn skia_normal_chain_damage_multiplicity_loop_and_resonance() {
             .zip(stages)
         {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Skia_Melee{stage}_Damage")
             );
         }
@@ -640,7 +646,14 @@ fn source_skia_projects_the_grounded_combo_and_skill_gates() {
     assert!(closed.report.execution_completed, "{:?}", closed.diagnostic);
     assert_eq!(closed.request.actions[1].timestamp_us(), 1_023_111);
     assert!(closed.report.hit_receipts.iter().any(|hit| {
-        hit.command_index == Some(1) && hit.damage_effect_id == "GE_Player_Skia_Melee1_Damage"
+        hit.command_index == Some(1)
+            && closed
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Skia_Melee1_Damage"
     }));
     super::assert_native_replay(&closed);
 
@@ -688,13 +701,15 @@ fn source_skia_ordinary_dash_admits_ready_skill_at_the_same_timestamp() {
     .unwrap();
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
     assert_eq!(result.request.actions[1].timestamp_us(), 0);
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Skia_Skill1_Damage")
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Skia_Skill1_Damage"
+    }));
     super::assert_native_replay(&result);
 }
 
@@ -715,7 +730,14 @@ fn source_skia_qte_contact_pauses_recovery_and_direct_switch_separately() {
         .unwrap();
         assert!(result.report.execution_completed, "{:?}", result.diagnostic);
         assert!(result.report.hit_receipts.iter().any(|hit| {
-            hit.damage_effect_id == "GE_Player_Skia_QTE1_Damage" && hit.time_us == 1_077_783
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Skia_QTE1_Damage"
+                && hit.time_us == 1_077_783
         }));
         assert_eq!(result.request.actions[1].timestamp_us(), expected);
         super::assert_native_replay(&result);
@@ -785,7 +807,10 @@ fn skia_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Skia_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }
@@ -826,7 +851,7 @@ fn skia_normal_chain_and_off_field_three_hit_delivery() {
     {
         assert_eq!(hit["actor_index"], 0);
         assert_eq!(
-            hit["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&delivered, hit)["packet"]["damage_effect_id"],
             format!("GE_Player_Skia_Melee{stage}_Damage")
         );
     }
@@ -878,13 +903,13 @@ fn skia_gnaw_retains_lock_and_uses_native_packet_resources() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let shadow_hit = &hits[6];
     assert_eq!(
-        shadow_hit["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, shadow_hit)["packet"]["damage_effect_id"],
         "GE_Player_Skia_SkillShadowAtk_Damage"
     );
     assert_eq!(shadow_hit["time_us"], 1_398_984);
     for (index, hit) in hits[6..].iter().enumerate() {
         assert_eq!(
-            hit["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
             "GE_Player_Skia_SkillShadowAtk_Damage"
         );
         assert_eq!(hit["time_us"], 1_398_984 + index as u64 * 350_000);
@@ -924,7 +949,10 @@ fn skia_melee_exits_gnaw_before_the_first_contact() {
     );
     assert_eq!(report["hits_settled"], 7);
     assert_eq!(report["hit_receipts"][6]["time_us"], 1_350_100);
-    assert_eq!(report["hit_receipts"][6]["ability_id"], "GA_Skia_Melee");
+    assert_eq!(
+        crate::simulation::tests::support::json_hit_at(&report, 6)["action"]["ability_id"],
+        "GA_Skia_Melee"
+    );
     assert_eq!(
         report["final_target_states"][0]["statuses"][0]["id"],
         "skia.fang_thrust"
@@ -968,7 +996,7 @@ fn skia_suppression_reapplies_existing_remora_once_per_skill_lock() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Skia_Skill1_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_Skill1_Damage")
         .unwrap();
     assert_eq!(remora[1]["from_actor"], 1);
     assert_eq!(remora[1]["time_us"], first_skill["time_us"]);
@@ -1025,7 +1053,7 @@ fn skia_gnaw_ratio_uses_a6_and_post_burst_damage_uses_apprehension() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["damage_effect_id"] == "GE_Player_Skia_SkillShadowAtk_Damage")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_SkillShadowAtk_Damage")
             .unwrap();
         assert_eq!(hit["non_crit_damage"], expected);
     }
@@ -1107,7 +1135,7 @@ fn skia_two_continuing_cycles_fixture() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let shadow_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Skia_SkillShadowAtk_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Skia_SkillShadowAtk_Damage")
         .collect();
     assert_eq!(shadow_hits.len(), 19);
     assert_eq!(shadow_hits[0]["time_us"], 1_398_984);
@@ -1115,7 +1143,7 @@ fn skia_two_continuing_cycles_fixture() {
 
     let burst_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Skia_UltraSkill1_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Skia_UltraSkill1_Damage")
         .collect();
     assert_eq!(burst_hits.len(), 2);
     assert_eq!(burst_hits[0]["time_us"], 3_000_100);

@@ -25,7 +25,7 @@ fn followups(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Fork_BlackBook_damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Fork_BlackBook_damage")
         .collect()
 }
 
@@ -232,7 +232,7 @@ fn designation_retargets_only_at_its_five_second_tick_and_stops_on_wearer_death(
     state.advance_unpaused_test_clock(16_100_000);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = CallbackContext {
         request: &req,
         state: &mut state,

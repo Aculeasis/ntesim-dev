@@ -41,6 +41,7 @@ pub(crate) mod state;
 mod support;
 mod talents;
 mod timeline;
+mod trace;
 pub use model::{
     ActiveBuffRef, BuffTimelineDiff, GameActorStateDelta, GameBuffCatalogEntry, GameCyclePool,
     GameHealingReceipt, GameStaminaState, GameStateBoundary, GameStateFrame, GameTimerDefinition,
@@ -48,6 +49,7 @@ pub use model::{
 };
 pub(crate) use talents::project as project_talent_inputs;
 pub(crate) use talents::qte_coordinate;
+pub use trace::GameTrace;
 mod validation;
 pub(crate) mod vitals;
 

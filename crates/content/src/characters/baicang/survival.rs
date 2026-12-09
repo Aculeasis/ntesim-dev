@@ -104,7 +104,7 @@ pub(crate) fn intercept_fatal_hit(
                     ),
                 });
         }
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: now_us,
             phase: "HitDelivery".into(),
             event_kind: "baicang_fatal_hit_intercepted".into(),

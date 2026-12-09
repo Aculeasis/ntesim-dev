@@ -465,13 +465,15 @@ fn source_implicit_switches_use_native_support_and_retain_occurrence_ownership()
             .count(),
         3
     );
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.ability_id.ends_with("QTE"))
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .action
+            .ability_id
+            .ends_with("QTE")
+    }));
     for occurrence in &result.occurrences {
         for index in &occurrence.command_indices {
             assert_eq!(result.action_locations[*index], occurrence.loc);

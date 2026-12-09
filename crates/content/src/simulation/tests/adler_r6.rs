@@ -103,7 +103,7 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&with_shield, hit)["action"]["ability_id"] == "GA_Adler_Melee")
         .unwrap();
     let boosted_damage = &protected_hit["non_crit_damage"];
     assert_eq!(baseline_damage, &json!("651/2"));
@@ -117,7 +117,7 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&no_bonus_report, hit)["action"]["ability_id"] == "GA_Adler_Melee")
         .unwrap();
     assert_eq!(no_bonus_hit["non_crit_damage"], json!("2387/10"));
 }
@@ -259,17 +259,23 @@ fn adler_r6_applies_to_sakiri_after_adler_switches_out() {
         let protected = run(6);
         assert_eq!(baseline["execution_completed"], true);
         assert_eq!(protected["execution_completed"], true);
-        let baseline_hit = baseline["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|hit| hit["actor_index"] == 1 && hit["ability_id"] == "GA_Sagiri_Melee")
-            .unwrap();
+        let baseline_hit =
+            baseline["hit_receipts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|hit| {
+                    hit["actor_index"] == 1
+                        && crate::simulation::tests::support::hit_metadata(&baseline, hit)["action"]
+                            ["ability_id"]
+                            == "GA_Sagiri_Melee"
+                })
+                .unwrap();
         let protected_hit = protected["hit_receipts"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["actor_index"] == 1 && hit["ability_id"] == "GA_Sagiri_Melee")
+            .find(|hit| hit["actor_index"] == 1 && crate::simulation::tests::support::hit_metadata(&protected, hit)["action"]["ability_id"] == "GA_Sagiri_Melee")
             .unwrap();
         let protected_packet = &support::hit_metadata(&protected, protected_hit)["packet"];
         assert_eq!(

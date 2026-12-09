@@ -126,7 +126,7 @@ fn mint_normal_chain_damage_multiplicity_loop_and_resonance() {
             .zip(stages)
         {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Mint_Melee{stage}_Damage_New")
             );
         }
@@ -198,12 +198,15 @@ fn mint_normal_chain_reset_and_noop_boundaries() {
             .unwrap()
             .iter()
             .rfind(|hit| {
-                hit["damage_effect_id"]
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .is_some_and(|packet| packet.starts_with("GE_Player_Mint_Melee"))
             })
             .unwrap();
-        assert_eq!(last_melee["damage_effect_id"], expected);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, last_melee)["packet"]["damage_effect_id"],
+            expected
+        );
     }
 }
 
@@ -222,7 +225,7 @@ fn mint_final_normal_delivers_its_second_contact_at_the_native_boundary() {
     for hit in &delivered["hit_receipts"].as_array().unwrap()[6..] {
         assert_eq!(hit["actor_index"], 0);
         assert!(matches!(
-            hit["damage_effect_id"].as_str(),
+            crate::simulation::tests::support::hit_metadata(&delivered, hit)["packet"]["damage_effect_id"].as_str(),
             Some("GE_Player_Mint_Melee7_Damage_New" | "GE_Player_Mint_Melee8_Damage_New")
         ));
     }
@@ -375,7 +378,7 @@ fn mint_skill_and_burst_packet_totals_follow_independent_source_ratios() {
             assert_eq!(hit["time_us"], BURST_CONTACTS[index]);
             assert_eq!(hit["command_index"], 0);
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Mint_UtraSkill{}_Damage_New", index + 1)
             );
             assert_eq!(
@@ -420,7 +423,10 @@ fn mint_skill_and_burst_packet_totals_follow_independent_source_ratios() {
         assert_eq!(report["hits_settled"], 2);
         for hit in report["hit_receipts"].as_array().unwrap() {
             assert_eq!(hit["non_crit_damage"], damage);
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Mint_Skill1_Damage_New");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Mint_Skill1_Damage_New"
+            );
         }
     }
 }
@@ -762,8 +768,10 @@ fn mint_a5_two_casts_preserve_exact_expiry_and_replay() {
         assert_eq!(report["hits_settled"], 8);
         assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);
         for hit in report["hit_receipts"].as_array().unwrap() {
-            let after_expiry =
-                hit["damage_effect_id"] == "GE_Player_Mint_Melee2_Damage_New" && before_expiry == 0;
+            let after_expiry = crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]
+                ["damage_effect_id"]
+                == "GE_Player_Mint_Melee2_Damage_New"
+                && before_expiry == 0;
             let multiplier = if after_expiry {
                 ExactFraction::new(3, 2).unwrap()
             } else {
@@ -783,7 +791,7 @@ fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_jso
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == effect)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
 

@@ -132,7 +132,7 @@ fn iroi_clock_launched_normal_three_keeps_all_eight_world_contacts_after_cancel(
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee3_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee3_Damage")
             .map(|hit| hit["time_us"].as_u64().unwrap())
             .collect();
         assert_eq!(
@@ -162,7 +162,7 @@ fn iroi_clock_normal_two_retargets_each_projectile_without_becoming_aoe() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee2_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee2_Damage")
         .map(|hit| hit["target_index"].as_u64().unwrap())
         .collect();
     assert_eq!(shots, [1, 0, 0]);
@@ -245,7 +245,7 @@ fn iroi_clock_death_before_actor_birth_or_after_three_ticks_cancels_only_unissue
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee3_Damage")
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee3_Damage")
                 .count(),
             expected
         );

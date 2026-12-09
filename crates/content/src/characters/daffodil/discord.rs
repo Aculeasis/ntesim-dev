@@ -47,7 +47,7 @@ pub(crate) fn on_discord(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     source_actor: usize,
     target_index: usize,
 ) -> Result<bool, String> {
@@ -168,7 +168,7 @@ pub(crate) fn on_discord(
             ),
         });
     }
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: now_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "daffodil_discord_cap_applied".into(),
@@ -194,7 +194,7 @@ pub(crate) fn expire(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     owner: usize,
     target_index: usize,
     generation: u64,
@@ -233,7 +233,7 @@ pub(crate) fn expire(
         target_index,
         original,
     )?;
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "daffodil_discord_cap_expired".into(),

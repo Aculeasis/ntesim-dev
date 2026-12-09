@@ -123,7 +123,7 @@ fn chiz_a5_deposit_during_investment_preserves_capture_and_uses_market_cap_witho
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
         .unwrap();
     assert_eq!(coin["damage_base_override"], json!("27600/1"));
 }

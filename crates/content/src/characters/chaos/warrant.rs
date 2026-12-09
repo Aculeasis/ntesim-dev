@@ -55,7 +55,7 @@ pub(crate) fn apply(
     for target_index in &recipients {
         apply_one(ctx, owner, *target_index)?;
     }
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: if all {
@@ -142,7 +142,7 @@ pub(crate) fn on_party_defeat(
         if let Some(next) = next {
             apply_one(ctx, killer, next)?;
         }
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "SettlementAndDeath".into(),
             event_kind: "chaos_warrant_transfer".into(),

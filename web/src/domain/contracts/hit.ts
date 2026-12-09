@@ -17,8 +17,6 @@ export interface HitReceipt {
   time_us: number;
   actor_index: number;
   target_index: number;
-  ability_id: string;
-  damage_effect_id: string;
   scaling_stat?: NativeScalingStat;
   scaling_rate?: Ratio;
   metadata_id: number;

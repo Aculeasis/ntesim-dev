@@ -79,7 +79,11 @@ fn raging_flames_native_hathor_cycles_keep_additive_zones_and_expire_both_stacks
                         // Full recovery resets the combo: two legal first stages,
                         // seven level-one .429 ATK contacts each. Snapshot Power
                         //4 then6 supplies +60%/+90% base ATK across the periods.
-                        assert_eq!(hit["damage_effect_id"], "GE_Player_Hathor_Skill5_Damage");
+                        assert_eq!(
+                            crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]
+                                ["damage_effect_id"],
+                            "GE_Player_Hathor_Skill5_Damage"
+                        );
                         let atk = if generation == 0 { 1600 } else { 1900 };
                         let expected =
                             ExactFraction::new(429 * atk * (1250 + bonus), 1_000_000).unwrap();

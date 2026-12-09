@@ -170,7 +170,10 @@ fn far_side_of_the_moon_scales_native_daffodil_skill_normal_and_burst_packets_by
             .div(zone)
             .unwrap();
         assert_eq!(exact(&hit["non_crit_damage"]), expected, "packet {hit}");
-        assert_eq!(base["damage_effect_id"], hit["damage_effect_id"]);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, base)["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
+        );
     }
     assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("53/50"));
 }

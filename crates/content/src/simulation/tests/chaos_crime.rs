@@ -188,7 +188,7 @@ fn one_packet_receipt(
     .unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut control_applications = Vec::new();
     for &(target_index, applied_hp_loss) in order {
         let packet = crate::simulation::metadata::resolve_requested_action_packet(

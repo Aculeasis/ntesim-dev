@@ -87,7 +87,7 @@ fn nakupeda_continuing_cycles_settle_both_rolls_and_keep_team_vitals() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Haniel_Ultraskill1_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Haniel_Ultraskill1_Damage")
             .collect();
         assert_eq!(bursts.len(), 2, "tier {tier}");
         assert_eq!(bursts[0]["time_us"], 3_843_514);

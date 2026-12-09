@@ -91,7 +91,7 @@ pub(crate) fn activate(
     let generation = actor.equipment.police_rat.generation;
     let end_time_us = actor.equipment.police_rat.arc_active_until_us;
 
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ActionAdmission".into(),
         event_kind: "police_rat_arc".into(),

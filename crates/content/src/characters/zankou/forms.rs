@@ -323,7 +323,7 @@ fn trace_form(ctx: &mut CallbackContext<'_>, owner: usize, kind: &str) {
     let crate::characters::RuntimeState::Zankou(state) = &ctx.state.actors[owner].character else {
         return;
     };
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "content".into(),
         event_kind: kind.into(),

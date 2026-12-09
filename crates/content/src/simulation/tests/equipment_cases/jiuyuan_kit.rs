@@ -35,7 +35,7 @@ fn jiuyuan_rose_pact_a1_a5_and_resonance_6() {
         ] {
             let hit = hits
                 .iter()
-                .find(|hit| hit["damage_effect_id"] == effect)
+                .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)
                 .unwrap();
             assert_eq!(
                 hit["non_crit_damage"], expected,

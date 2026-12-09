@@ -100,7 +100,7 @@ fn street_boxer_team_stain_and_remora_refresh_living_off_field_wearers_only() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["damage_effect_id"] == "caller-effect")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "caller-effect")
             .unwrap();
         assert_eq!(
             hit["crit_rate"],
@@ -131,7 +131,7 @@ fn street_boxer_adds_the_frozen_powered_bonus_until_exact_expiry() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "caller-effect")
         .map(|hit| hit["crit_rate"].clone())
         .collect();
     assert_eq!(hit_rates, [json!("39/50"), json!("16/25")]);
@@ -149,7 +149,7 @@ fn street_boxer_adds_the_frozen_powered_bonus_until_exact_expiry() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "caller-effect")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "caller-effect")
     {
         assert_eq!(hit["crit_rate"], json!("16/25"));
     }
@@ -177,7 +177,7 @@ fn street_boxer_compiled_baseline_is_only_counted_once_during_the_window() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "caller-effect")
         .map(|hit| hit["crit_rate"].clone())
         .collect();
     assert_eq!(hit_rates, [json!("39/50"), json!("16/25")]);

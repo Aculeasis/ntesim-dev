@@ -70,7 +70,10 @@ fn spider_continuing_cycles_consume_knowledge_stacks_into_team_atk_windows() {
         assert_eq!(hits.len(), baseline.len());
         let mut mint_hits_in_window = [0; 2];
         for (hit, control) in hits.iter().zip(baseline) {
-            assert_eq!(hit["damage_effect_id"], control["damage_effect_id"]);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&bare, hit)["packet"]["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&bare, control)["packet"]["damage_effect_id"]
+            );
             assert_eq!(hit["time_us"], control["time_us"]);
             let damage: ExactFraction =
                 serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
@@ -83,7 +86,7 @@ fn spider_continuing_cycles_consume_knowledge_stacks_into_team_atk_windows() {
             });
             let expected = if let Some(window) = window.filter(|_| {
                 hit["actor_index"] == 1
-                    && hit["damage_effect_id"]
+                    && crate::simulation::tests::support::hit_metadata(&bare, hit)["packet"]["damage_effect_id"]
                         .as_str()
                         .unwrap()
                         .starts_with("GE_Player_Mint_Melee")
@@ -100,7 +103,7 @@ fn spider_continuing_cycles_consume_knowledge_stacks_into_team_atk_windows() {
                 )
                 .unwrap()
             } else if hit["actor_index"] == 1
-                && hit["damage_effect_id"]
+                && crate::simulation::tests::support::hit_metadata(&bare, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .unwrap()
                     .starts_with("GE_Player_Mint_Melee")

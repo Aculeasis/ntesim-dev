@@ -50,7 +50,13 @@ fn source_hathor_party_projection_binds_native_paid_dodges_ripostes_and_default_
                 .hit_receipts
                 .iter()
                 .filter(|hit| matches!(
-                    hit.damage_effect_id.as_str(),
+                    result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .as_str(),
                     "GE_Player_Hathor_PerfectEvadeAttack_Damage"
                         | "GE_Player_Hathor_PerfectEvadeAttack1_Damage"
                 ))
@@ -121,7 +127,13 @@ fn source_dash_direction_uses_live_booleans_actual_command_indices_and_paid_ripo
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Edgar_PerfectEvadeAttack_Damage")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Edgar_PerfectEvadeAttack_Damage")
             .count(),
         2
     );
@@ -161,7 +173,13 @@ fn source_directions_declare_remaining_owner_clocks_before_implicit_entry() {
                 .report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == packet)
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == packet)
                 .count(),
             count,
             "{owner}"

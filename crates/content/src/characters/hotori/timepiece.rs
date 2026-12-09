@@ -296,7 +296,7 @@ pub(crate) fn grant_charge(
     let before = timepiece.pool.current();
     let raw = F::new(raw.into(), 1)?;
     let (applied, overflow) = timepiece.pool.grant(raw)?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ReactionOrBreak".into(),
         event_kind: "hotori_timepiece_charge".into(),
@@ -540,7 +540,7 @@ pub(crate) fn record_trace(
     to_actor: Option<usize>,
     data: Option<crate::simulation::GameEventPayload>,
 ) -> Result<(), String> {
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: phase.into(),
         event_kind: event_kind.into(),
@@ -937,7 +937,7 @@ pub(crate) fn on_team_target_defeated(
     request: &crate::simulation::GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
     target: usize,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     let now_us = state.current_time_us;
     for (owner_idx, (config, actor)) in request
@@ -962,7 +962,7 @@ pub(crate) fn on_team_target_defeated(
         timepiece.settle_to(now_us)?;
         timepiece.kills = timepiece.kills.saturating_add(1);
         let (applied, excess) = timepiece.pool.grant(A4_GAIN)?;
-        trace.push(crate::simulation::GameEventReceipt {
+        trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: now_us,
             phase: "ProcCallback".into(),
             event_kind: "hotori_a4_gain".into(),

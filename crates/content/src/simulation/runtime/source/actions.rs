@@ -160,8 +160,8 @@ impl Trial<'_> {
             actor_index,
             &self.program.config,
         )?;
-        self.occurrences
-            .last_mut()
+        self.current_occurrence
+            .as_mut()
             .expect("current occurrence")
             .action_window = params.window;
         let descriptors = &self.program.config.actors[actor_index]
@@ -181,8 +181,8 @@ impl Trial<'_> {
         if !self.advance_input_delay(press_delay_us, loc)? {
             return Ok(());
         }
-        self.occurrences
-            .last_mut()
+        self.current_occurrence
+            .as_mut()
             .expect("current occurrence")
             .started_us = self.execution.state.current_time_us;
         if switches_actor {

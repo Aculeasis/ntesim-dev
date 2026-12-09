@@ -28,10 +28,13 @@ fn oraora_stacks_have_independent_deadlines_across_field_visits() {
         let mut supports = 0;
         let mut carried_into_return = false;
         for (hit, control) in hits.iter().zip(baseline) {
-            assert_eq!(hit["damage_effect_id"], control["damage_effect_id"]);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&bare, control)["packet"]["damage_effect_id"]
+            );
             assert_eq!(hit["time_us"], control["time_us"]);
             let time = hit["time_us"].as_u64().unwrap();
-            let effect = hit["damage_effect_id"].as_str().unwrap();
+            let effect = crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
             if effect == "ntesim.reaction.hexed_followup" {
                 continue;
             }
@@ -122,7 +125,7 @@ fn oraora_stack_damage_uses_native_tags_before_the_source_category() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["damage_effect_id"] == effect)
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)
             .unwrap();
         // After one normal, the .50 Melee-tagged plunge takes +2%. The
         // 1.00 Skill-tagged branch receives the unmodified damage amount.

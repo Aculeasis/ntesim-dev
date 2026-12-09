@@ -34,7 +34,7 @@ pub(super) fn validate(request: &super::GameScenarioRequest) -> Result<(), Strin
 pub(super) fn settle(
     ctx: &mut CallbackContext<'_>,
     event_index: usize,
-) -> Result<GameActorHpCostReceipt, String> {
+) -> Result<Option<GameActorHpCostReceipt>, String> {
     let event = &ctx.request.hp_cost_events[event_index];
     let config = &ctx.state.actors[event.actor_index];
     let max_hp = crate::simulation::state::effective_hp_max(
@@ -50,7 +50,7 @@ pub(super) fn settle(
     let actual_hp_loss = event.amount.min(hp_before.saturating_sub(1));
     actor.hp -= actual_hp_loss;
     actor.record_hp_loss(actual_hp_loss, max_hp);
-    let receipt = GameActorHpCostReceipt {
+    let receipt = ctx.state.record_detail.then(|| GameActorHpCostReceipt {
         event_index,
         time_us: ctx.state.current_time_us,
         actor_index: event.actor_index,
@@ -59,27 +59,29 @@ pub(super) fn settle(
         hp_before,
         actual_hp_loss,
         hp_after: actor.hp,
-    };
-    ctx.trace.push(GameEventReceipt {
-        time_us: receipt.time_us,
-        phase: "HitDelivery".into(),
-        event_kind: "actor_hp_cost".into(),
-        active_actor: ctx.state.active_actor_index,
-        hit_index: None,
-        from_actor: Some(receipt.actor_index),
-        to_actor: None,
-        energy_change: None,
-        energy_fanout: None,
-        data: Some(GameEventPayload {
-            event_index: Some(event_index),
-            source: Some(receipt.source.clone()),
-            amount: Some(event.amount),
-            hp_before: Some(hp_before),
-            applied: Some(actual_hp_loss),
-            hp_after: Some(receipt.hp_after),
-            ..Default::default()
-        }),
     });
+    if let Some(receipt) = &receipt {
+        ctx.trace.detail(|| GameEventReceipt {
+            time_us: receipt.time_us,
+            phase: "HitDelivery".into(),
+            event_kind: "actor_hp_cost".into(),
+            active_actor: ctx.state.active_actor_index,
+            hit_index: None,
+            from_actor: Some(receipt.actor_index),
+            to_actor: None,
+            energy_change: None,
+            energy_fanout: None,
+            data: Some(GameEventPayload {
+                event_index: Some(event_index),
+                source: Some(receipt.source.clone()),
+                amount: Some(event.amount),
+                hp_before: Some(hp_before),
+                applied: Some(actual_hp_loss),
+                hp_after: Some(receipt.hp_after),
+                ..Default::default()
+            }),
+        });
+    }
     crate::weapons::jingmotingyuan::on_hp_consumed(ctx, event.actor_index, actual_hp_loss)?;
     Ok(receipt)
 }

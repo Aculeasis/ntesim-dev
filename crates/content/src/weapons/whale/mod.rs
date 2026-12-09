@@ -127,7 +127,7 @@ pub(crate) fn apply(
         .hp;
     if before == 0 {
         let gross = base_heal.round_u64()?;
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: "whale_heal".into(),
@@ -150,7 +150,7 @@ pub(crate) fn apply(
     }
     let settlement = ctx.settle_healing(actor_index, actor_index, base_heal)?;
     let gross_heal = settlement.gross;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "whale_heal".into(),

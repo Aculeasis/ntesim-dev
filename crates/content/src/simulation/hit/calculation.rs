@@ -509,13 +509,17 @@ pub(super) fn roll(
     } else if rate.numerator >= rate.denominator {
         true
     } else {
-        let sample = rng
-            .as_mut()
-            .ok_or("research RNG missing")?
-            .uniform(&actor_config.character_id, rate.denominator)?;
-        let rolled = sample.value < rate.numerator;
-        crit_sample = Some(sample);
-        rolled
+        let rng = rng.as_mut().ok_or("research RNG missing")?;
+        let stream = &actor_config.character_id;
+        let value = if ctx.state.record_detail {
+            let sample = rng.uniform(stream, rate.denominator)?;
+            let value = sample.value;
+            crit_sample = Some(sample);
+            value
+        } else {
+            rng.uniform_value(stream, rate.denominator)?
+        };
+        value < rate.numerator
     };
     let damage_exact = if critical {
         calculated.crit_damage

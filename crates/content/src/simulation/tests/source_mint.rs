@@ -130,7 +130,13 @@ fn source_mint_continuing_paid_controls_bind_real_command_indices_and_airborne_p
                 .report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == packet)
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == packet)
                 .count(),
             4
         );
@@ -151,13 +157,15 @@ fn source_mint_parry_yields_at_delayed_back_skill_gate_without_a_free_riposte() 
     assert_eq!(result.request.parry_events.len(), 2);
     assert_eq!(result.occurrences[0].completed_us, Some(468540));
     assert_eq!(result.report.hit_receipts[0].time_us, 668718);
-    assert!(
+    assert!(result.report.hit_receipts.iter().all(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .all(|hit| hit.damage_effect_id != "GE_Player_Mint_PerfectEvadeAttack_Damage")
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            != "GE_Player_Mint_PerfectEvadeAttack_Damage"
+    }));
 }
 
 #[test]
@@ -170,7 +178,13 @@ fn source_mint_approach_continues_to_normal_two_with_contact_pause() {
             .report
             .hit_receipts
             .iter()
-            .find(|hit| hit.damage_effect_id == "GE_Player_Mint_Melee3_Damage_New")
+            .find(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Mint_Melee3_Damage_New")
             .unwrap()
             .time_us,
         471_978
@@ -232,7 +246,15 @@ fn source_mint_qualified_switches_retain_support_and_unfunded_entry_without_hidd
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Mint_QTE1_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Mint_QTE1_Damage"
+        })
         .collect::<Vec<_>>();
     assert_eq!(
         support.iter().map(|hit| hit.time_us).collect::<Vec<_>>(),
@@ -242,7 +264,15 @@ fn source_mint_qualified_switches_retain_support_and_unfunded_entry_without_hidd
         .report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == "GE_Player_Mint_Melee1_Damage_New")
+        .find(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Mint_Melee1_Damage_New"
+        })
         .unwrap();
     assert_eq!(entry.time_us, 10699890);
 }

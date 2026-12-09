@@ -125,11 +125,16 @@ pub(super) fn assert_hit_oracle(
     assert_eq!(receipts.len(), expected.len());
     for (receipt, (ability, effect, numerator, denominator)) in receipts.iter().zip(expected) {
         assert_eq!(
-            receipt["ability_id"], *ability,
+            crate::simulation::tests::support::hit_metadata(report, receipt)["action"]["ability_id"],
+            *ability,
             "command {} at {} expected {effect}",
-            receipt["command_index"], receipt["time_us"]
+            receipt["command_index"],
+            receipt["time_us"]
         );
-        assert_eq!(receipt["damage_effect_id"], *effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, receipt)["packet"]["damage_effect_id"],
+            *effect
+        );
         assert_eq!(
             receipt["non_crit_damage"],
             fraction(*numerator, *denominator),
@@ -636,13 +641,13 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
     assert_eq!(receipts.len(), 132);
     let mut direct = receipts
         .iter()
-        .filter(|hit| hit["damage_effect_id"] != "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != "GE_Player_Lacrimosa_Blood_Damage")
         .collect::<Vec<_>>();
     assert_eq!(direct.len(), 76);
     let charge: Vec<_> = direct
         .iter()
         .filter_map(|hit| {
-            Some(match hit["damage_effect_id"].as_str().unwrap() {
+            Some(match crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap() {
                 "GE_Player_Lacrimosa_Melee1_Damage" => 1428,
                 "GE_Player_Lacrimosa_Melee2_Damage" => 614,
                 "GE_Player_Lacrimosa_Melee3_Damage" => 4386,
@@ -675,11 +680,21 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
     );
     push_packets(&mut expected_direct, "GA_Lacrimosa_UltraSkill", &BURST);
     push_packets(&mut expected_direct, "GA_Lacrimosa_Melee", &NORMAL);
-    direct.sort_by_key(|hit| hit["damage_effect_id"].as_str().unwrap());
+    direct.sort_by_key(|hit| {
+        crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
+            .as_str()
+            .unwrap()
+    });
     expected_direct.sort_by_key(|(_, effect, _, _)| *effect);
     for (hit, (ability, effect, numerator, denominator)) in direct.iter().zip(&expected_direct) {
-        assert_eq!(hit["ability_id"], *ability);
-        assert_eq!(hit["damage_effect_id"], *effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+            *ability
+        );
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            *effect
+        );
         assert_eq!(
             hit["non_crit_damage"],
             fraction(*numerator, *denominator),
@@ -690,7 +705,7 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
 
     let ticks = receipts
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
         .collect::<Vec<_>>();
     assert_eq!(ticks.len(), 56);
     for (index, tick) in ticks.iter().enumerate() {

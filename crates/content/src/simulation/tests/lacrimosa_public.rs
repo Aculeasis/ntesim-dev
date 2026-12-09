@@ -108,7 +108,15 @@ fn lacrimosa_gift_uses_native_skill_packets_and_causal_resource_totals() {
             );
         }
         for hit in hits {
-            assert_eq!(hit.damage_effect_id, effect);
+            assert_eq!(
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id,
+                effect
+            );
             assert_eq!(serde_json::to_value(hit).unwrap()["scaling_rate"], rate);
         }
         let switched = run_gift(
@@ -125,7 +133,18 @@ fn lacrimosa_gift_uses_native_skill_packets_and_causal_resource_totals() {
             assert_eq!(off_field.time_us, on_field.time_us, "{name}");
             assert_eq!(off_field.target_index, on_field.target_index, "{name}");
             assert_eq!(
-                off_field.damage_effect_id, on_field.damage_effect_id,
+                switched
+                    .report
+                    .hit_metadata(off_field)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id,
+                result
+                    .report
+                    .hit_metadata(on_field)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id,
                 "{name}"
             );
             assert_eq!(
@@ -207,7 +226,15 @@ fn lacrimosa_tomato_gift_survives_the_swap_and_ally_skill() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_boss_018_act019_Steal_Dmg_BP")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_boss_018_act019_Steal_Dmg_BP"
+        })
         .collect();
     assert_eq!(missiles.len(), 32);
     assert!(
@@ -229,7 +256,15 @@ fn lacrimosa_rider_requires_normal_input_and_sleep_in_returns_to_morning_tomato(
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_boss_13_act01_Dmg02_Steal_BP")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_boss_13_act01_Dmg02_Steal_BP"
+        })
         .collect();
     assert_eq!(slam.len(), 2);
     assert!(slam.iter().all(|hit| hit.time_us == 2_053_178
@@ -275,7 +310,13 @@ fn lacrimosa_rider_stops_accepting_slam_before_spin_recovery() {
         assert_eq!(result.report.execution_completed, accepted);
         assert_eq!(
             result.report.hit_receipts.iter().any(|hit| {
-                hit.damage_effect_id == "GE_boss_13_act01_Dmg02_Steal_BP"
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_boss_13_act01_Dmg02_Steal_BP"
                     && hit.time_us == 2_053_178
             }),
             accepted
@@ -431,12 +472,12 @@ fn lacrimosa_broken_nightmare_without_discord_does_not_trigger_passive() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert!(
         hits.iter()
-            .any(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage"),
+            .any(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage"),
         "Nightmare DoT must still tick on Broken targets"
     );
     assert_eq!(
         hits.iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
             .count(),
         0,
         "Broken targets without Discord must not trigger Tomato Banquet passive"
@@ -481,7 +522,7 @@ fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target()
             .as_array()
             .unwrap()
             .iter()
-            .any(|hit| { hit["damage_effect_id"] == passive_effect })
+            .any(|hit| { crate::simulation::tests::support::hit_metadata(&intact, hit)["packet"]["damage_effect_id"] == passive_effect })
     );
     assert!(
         intact["trace"]
@@ -512,7 +553,7 @@ fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target()
             .as_array()
             .unwrap()
             .iter()
-            .any(|hit| { hit["damage_effect_id"] == passive_effect })
+            .any(|hit| { crate::simulation::tests::support::hit_metadata(&newly_broken, hit)["packet"]["damage_effect_id"] == passive_effect })
     );
 
     req.actions.insert(
@@ -533,7 +574,7 @@ fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target()
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == passive_effect)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == passive_effect)
         .collect::<Vec<_>>();
     assert_eq!(
         passive_hits.len(),
@@ -584,7 +625,7 @@ fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_tes
     let hits = report["hit_receipts"].as_array().unwrap();
     let blood: Vec<_> = hits
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
         .collect();
     assert_eq!(blood.len(), 28);
     for target in [0, 1] {
@@ -596,7 +637,7 @@ fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_tes
         // coordinate must not substitute Normal1's .060 (which gives 300).
         assert_eq!(first["non_crit_damage"], json!("515/1"));
         assert_eq!(first["time_us"], 1_000_000);
-        assert!(hits.iter().any(|hit| hit["damage_effect_id"]
+        assert!(hits.iter().any(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
             == "GE_Player_Lacrimosa_Skill1_Damage"
             && hit["target_index"] == target));
     }
@@ -617,7 +658,7 @@ fn public_lacrimosa_projectiles_apply_one_nightmare_stack_each() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
         .collect::<Vec<_>>();
     // Stage 1 applies one stack. Stage 2 applies three separately to the
     // same dummy, so the second tick sees four stacks.
@@ -648,11 +689,15 @@ fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
             matches!(action, GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == "GA_Lacrimosa_Melee")
         });
         assert_eq!(normal.map(GameActionCommand::timestamp_us), Some(time));
-        assert!(
-            result.report.hit_receipts.iter().any(|hit| {
-                hit.damage_effect_id == format!("GE_Player_Lacrimosa_{attack}_Damage")
-            })
-        );
+        assert!(result.report.hit_receipts.iter().any(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == format!("GE_Player_Lacrimosa_{attack}_Damage")
+        }));
         super::assert_native_replay(&result);
     }
 }
@@ -742,7 +787,15 @@ fn lacrimosa_support_delays_each_followup_once_across_connected_targets() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Lacrimosa_QTE1_Damage")
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_Player_Lacrimosa_QTE1_Damage"
+            })
             .collect();
         assert_eq!(support.len(), 2);
         assert!(support.iter().all(|hit| hit.time_us == 930_483));

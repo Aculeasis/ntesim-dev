@@ -51,7 +51,15 @@ fn nanally_full_kit_equipped_a0_two_continuing_periods_reconcile_all_native_path
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == packet)
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == packet
+            })
             .count()
     };
     assert_eq!(count("ntesim.reaction.blossom"), 40);
@@ -60,7 +68,13 @@ fn nanally_full_kit_equipped_a0_two_continuing_periods_reconcile_all_native_path
         .hit_receipts
         .iter()
         .find(|hit| {
-            hit.damage_effect_id == "ntesim.reaction.blossom"
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "ntesim.reaction.blossom"
                 && hit.actor_index == 1
                 && hit.active_actor_index == 0
         })

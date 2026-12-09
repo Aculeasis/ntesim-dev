@@ -154,6 +154,13 @@ fn repeated_casts_deduplicate_catalogs_and_group_command_indices() {
     assert_eq!(owned.metadata_catalog.len(), 1);
     assert!(owned.hit_receipts.len() > 1);
     assert!(owned.hit_receipts.iter().all(|hit| hit.metadata_id == 0));
+    for hit in owned_json["hit_receipts"].as_array().unwrap() {
+        assert!(hit.get("ability_id").is_none());
+        assert!(hit.get("damage_effect_id").is_none());
+    }
+    let final_frame = owned.state_timeline.last().unwrap();
+    assert!(final_frame.actors.is_empty() && final_frame.targets.is_empty());
+    assert!(final_frame.buffs.is_none());
     assert_eq!(owned.talent_projection_receipts.len(), 1);
     assert_eq!(
         owned.talent_projection_receipts[0]["command_indices"],

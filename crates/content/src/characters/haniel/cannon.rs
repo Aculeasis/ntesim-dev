@@ -98,7 +98,7 @@ pub(super) fn schedule(ctx: &mut CastContext<'_>) -> Result<(), String> {
     )
 }
 fn trace(ctx: &mut CallbackContext<'_>, owner: usize, ordinal: u8, anchor: usize, remaining: u8) {
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "haniel_cannon_leg".into(),

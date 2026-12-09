@@ -173,7 +173,10 @@ fn chiz_pressed_combo_expiry_is_inclusive_and_other_inputs_reset_only_the_stage(
             "{}",
             report["halt_diagnostic"]
         );
-        assert_eq!(report["hit_receipts"][2]["damage_effect_id"], expected);
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
+            expected
+        );
     }
     for switched in [false, true] {
         let mut req = request(1);
@@ -209,12 +212,12 @@ fn chiz_pressed_combo_expiry_is_inclusive_and_other_inputs_reset_only_the_stage(
             .unwrap()
             .iter()
             .find(|hit| {
-                hit["ability_id"] == "GA_Chiichan073_Skill"
+                crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Chiichan073_Skill"
                     && hit["time_us"].as_u64().unwrap() > 2_000_000
             })
             .unwrap();
         assert_eq!(
-            second["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, second)["packet"]["damage_effect_id"],
             "GE_Player_Chiichan073_Skill1_1Damage"
         );
     }

@@ -23,7 +23,7 @@ fn stamina_nested_owner_suppression_preserves_prior_gate_and_failed_pair_payment
             denominator: 1,
         },
     };
-    let mut pool = CombatStaminaReport::new(&profile);
+    let mut pool = CombatStaminaReport::new(&profile, true);
     pool.suppress_recovery(0, 0, 0, true).unwrap();
     pool.suppress_recovery(1, 1, 0, true).unwrap();
     assert!(pool.try_spend(0, 0, 1_000_000, 2).unwrap());

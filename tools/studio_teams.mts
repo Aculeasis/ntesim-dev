@@ -96,7 +96,10 @@ export function calculateTeam(
       !aggregate.metrics.dps?.relative
     )
       throw new Error("Incomplete or unsupported DPS calculation");
-    entry.dps = { status: "ready", mean: aggregate.metrics.dps.relative.mean };
+    entry.dps = {
+      status: "ready",
+      mean: Math.round(aggregate.metrics.dps.relative.mean),
+    };
   } catch (error) {
     entry.dps = {
       status: "unavailable",
@@ -175,7 +178,7 @@ async function main() {
     );
     catalog.entries.push(result.entry);
     process.stdout.write(
-      `${script.id}: ${result.entry.dps.status === "ready" ? result.entry.dps.mean.toFixed(2) + " DPS" : result.entry.dps.reason}\n`,
+      `${script.id}: ${result.entry.dps.status === "ready" ? result.entry.dps.mean + " DPS" : result.entry.dps.reason}\n`,
     );
   }
   validateTeamCatalog(catalog, presets);

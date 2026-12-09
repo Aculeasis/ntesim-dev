@@ -130,24 +130,26 @@ pub(crate) fn apply_field(ctx: &mut CallbackContext<'_>, actor_index: usize) -> 
     let trace = &mut *ctx.trace;
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
     let eclipse = &state.actors[actor_index].equipment.rishi;
-    trace.push(GameEventReceipt {
-        time_us: state.current_time_us,
-        phase: "ProcCallback".into(),
-        event_kind: "rishi_eclipse_field".into(),
-        active_actor: state.active_actor_index,
-        hit_index: None,
-        from_actor: Some(actor_index),
-        to_actor: None,
-        energy_change: None,
-        energy_fanout: None,
-        data: Some(crate::simulation::GameEventPayload {
-            expires_at_us: Some(eclipse.field_until_us),
-            count: Some(
-                usize::try_from(eclipse.defeats_used).map_err(|_| "Rishi defeats overflow")?,
-            ),
-            ..Default::default()
-        }),
-    });
+    trace.try_detail(|| {
+        Ok(GameEventReceipt {
+            time_us: state.current_time_us,
+            phase: "ProcCallback".into(),
+            event_kind: "rishi_eclipse_field".into(),
+            active_actor: state.active_actor_index,
+            hit_index: None,
+            from_actor: Some(actor_index),
+            to_actor: None,
+            energy_change: None,
+            energy_fanout: None,
+            data: Some(crate::simulation::GameEventPayload {
+                expires_at_us: Some(eclipse.field_until_us),
+                count: Some(
+                    usize::try_from(eclipse.defeats_used).map_err(|_| "Rishi defeats overflow")?,
+                ),
+                ..Default::default()
+            }),
+        })
+    })?;
     Ok(())
 }
 

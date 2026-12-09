@@ -203,6 +203,9 @@ fn chiz_clock_continuity_uses_full_recovery_plus_two_seconds_and_same_actor_swit
             "{} {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hit_receipts"][1]["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
+            effect
+        );
     }
 }

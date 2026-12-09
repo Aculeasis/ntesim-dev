@@ -75,7 +75,7 @@ pub(super) fn hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == effect)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
 

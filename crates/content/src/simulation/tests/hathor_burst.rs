@@ -103,7 +103,7 @@ fn hathor_burst_live_source_atk_matches_damage_zone_and_retains_the_captured_cou
     state.actors[0].locked_until_us = 4_530_561;
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = crate::runtime_api::CallbackContext {
         state: &mut state,
         request: &req,

@@ -149,12 +149,12 @@ fn assert_hotori_playback_grants_and_hits(report: &serde_json::Value) {
     assert_eq!(replayed[1]["time_us"], PLAYBACK_TIME_US + 565_424);
     for (recorded_hit, replay_hit) in authored.iter().zip(replayed) {
         assert_eq!(
-            replay_hit["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(report, replay_hit)["packet"]["damage_effect_id"],
             "GE_Player_Mint_Skill1_Damage_New"
         );
         assert_eq!(
-            replay_hit["damage_effect_id"],
-            recorded_hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(report, replay_hit)["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(report, recorded_hit)["packet"]["damage_effect_id"]
         );
         assert_eq!(
             replay_hit["non_crit_damage"],
@@ -335,7 +335,7 @@ fn hotori_recording_keeps_one_slot_per_owner_and_at_most_three_owners() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|hit| hit["ability_id"] == "GA_Nanally_Skill")
+            .any(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Nanally_Skill")
     );
     assert_eq!(trace_events(&report, "hotori_replay_dispatch").len(), 1);
 
@@ -487,7 +487,7 @@ fn hotori_records_and_replays_engine_dispatched_support_entries() {
         .collect();
     assert_eq!(replay_hits.len(), 1);
     assert_eq!(
-        replay_hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, replay_hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Nanally_QTE1_Damage"
     );
 }

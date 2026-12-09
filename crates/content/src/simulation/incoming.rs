@@ -219,7 +219,7 @@ fn settle_share(
         hp_after: ctx.state.actors[actor_index].hp,
         defeated: settled.defeated,
     };
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "HitDelivery".into(),
         event_kind: "actor_damage".into(),

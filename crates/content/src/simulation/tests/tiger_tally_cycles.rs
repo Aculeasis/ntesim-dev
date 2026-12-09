@@ -140,7 +140,10 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_sequential_decay_and_ener
                 .iter()
                 .zip(plain["hit_receipts"].as_array().unwrap())
             {
-                let effect = hit["damage_effect_id"].as_str().unwrap();
+                let effect = crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]
+                    ["damage_effect_id"]
+                    .as_str()
+                    .unwrap();
                 let time = hit["time_us"].as_u64().unwrap();
                 if hit["actor_index"] != 0 {
                     // Peer damage cannot receive either wearer-only zone.
@@ -208,7 +211,7 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_sequential_decay_and_ener
                     .unwrap()
                     .iter()
                     .find(|hit| {
-                        hit["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage"
+                        crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage"
                             && hit["time_us"].as_u64().unwrap() > *start
                     })
                     .unwrap();
@@ -327,7 +330,7 @@ fn tiger_tally_buff_applies_to_the_native_melee_tagged_branch_and_plunge() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["damage_effect_id"] == effect)
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)
             .unwrap();
         // Both effects carry Melee, so each uses static 25% + one 15% stack.
         let expected = fraction(base, 1)

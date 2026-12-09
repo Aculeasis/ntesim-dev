@@ -17,7 +17,7 @@ pub(crate) const FINAL: &str = "GE_Fork_serenity_Skill2_Damage2";
 #[derive(Clone, Debug)]
 pub(crate) struct State {
     pub(crate) rng: crate::rng::Rng,
-    pub(crate) receipts: Vec<crate::simulation::GameProcSelectionReceipt>,
+    pub(crate) receipts: Option<Vec<crate::simulation::GameProcSelectionReceipt>>,
 }
 
 pub(crate) fn selector(index: usize) -> u64 {
@@ -25,7 +25,7 @@ pub(crate) fn selector(index: usize) -> u64 {
 }
 
 impl State {
-    pub(crate) fn new(seed: u64, actor_index: usize) -> Result<Self, String> {
+    pub(crate) fn new(seed: u64, actor_index: usize, record_detail: bool) -> Result<Self, String> {
         Ok(Self {
             rng: crate::rng::Rng::new(
                 seed,
@@ -34,7 +34,7 @@ impl State {
                     selector(actor_index),
                 )]),
             )?,
-            receipts: Vec::new(),
+            receipts: record_detail.then(Vec::new),
         })
     }
 }
@@ -107,11 +107,10 @@ pub(crate) fn activate(
         .as_mut()
         .ok_or("Silent Garden RNG missing")?;
     let stream = format!("weapon:jingmotingyuan:{actor_index}");
-    let sample = runtime.rng.uniform(&stream, 2)?;
-    let outcome = sample.value;
-    runtime
-        .receipts
-        .push(crate::simulation::GameProcSelectionReceipt {
+    let outcome = if let Some(receipts) = &mut runtime.receipts {
+        let sample = runtime.rng.uniform(&stream, 2)?;
+        let outcome = sample.value;
+        receipts.push(crate::simulation::GameProcSelectionReceipt {
             time_us: ctx.state.current_time_us,
             actor_index,
             stream,
@@ -119,8 +118,12 @@ pub(crate) fn activate(
             sample,
             cooldown_until_us,
         });
+        outcome
+    } else {
+        runtime.rng.uniform_value(&stream, 2)?
+    };
     let hp_after = actor.hp;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ActionAdmission".into(),
         event_kind: "jingmotingyuan_arc".into(),

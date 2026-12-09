@@ -35,7 +35,10 @@ fn hathor_branch_and_airattack_are_bounded_direct_packets() {
             assert_eq!(report["hits_settled"], 1);
             let hit = &report["hit_receipts"][0];
             assert_eq!(hit["time_us"], 100);
-            assert_eq!(hit["damage_effect_id"], damage_effect_id);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                damage_effect_id
+            );
             assert_eq!(
                 super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
                 category
@@ -117,7 +120,7 @@ fn hathor_direct_packets_leave_the_normal_chain_unchanged() {
         assert_eq!(
             receipts
                 .iter()
-                .map(|receipt| receipt["damage_effect_id"].as_str().unwrap())
+                .map(|receipt| crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"].as_str().unwrap())
                 .collect::<Vec<_>>(),
             [
                 "GE_Player_Hathor_Melee1_Damage",

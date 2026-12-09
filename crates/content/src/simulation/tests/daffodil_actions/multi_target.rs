@@ -28,7 +28,10 @@ fn daffodil_multi_target_all_in_range_skill_and_burst() {
         assert_eq!(pair[0]["target_index"], 0);
         assert_eq!(pair[1]["target_index"], 1);
         assert_eq!(pair[0]["time_us"], pair[1]["time_us"]);
-        assert_eq!(pair[0]["damage_effect_id"], pair[1]["damage_effect_id"]);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, &pair[0])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &pair[1])["packet"]["damage_effect_id"]
+        );
     }
 
     // Test Burst across 2 targets: 14 hits each = 28 hits
@@ -52,7 +55,10 @@ fn daffodil_multi_target_all_in_range_skill_and_burst() {
         assert_eq!(pair[0]["target_index"], 0);
         assert_eq!(pair[1]["target_index"], 1);
         assert_eq!(pair[0]["time_us"], pair[1]["time_us"]);
-        assert_eq!(pair[0]["damage_effect_id"], pair[1]["damage_effect_id"]);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report_burst, &pair[0])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report_burst, &pair[1])["packet"]["damage_effect_id"]
+        );
     }
 }
 

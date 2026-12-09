@@ -52,7 +52,7 @@ fn dot_tick_times(report: &Value, target_index: u64) -> Vec<u64> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == DOT && hit["target_index"] == target_index)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == DOT && hit["target_index"] == target_index)
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect()
 }
@@ -90,7 +90,7 @@ fn nest_bird_continuing_cycles_mark_both_dummies_through_two_off_field_bursts() 
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == BURST && hit["target_index"] == 0)
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == BURST && hit["target_index"] == 0)
             .map(|hit| hit["time_us"].as_u64().unwrap())
             .collect();
         assert_eq!(bursts, vec![4_216_667, 71_068_253], "tier {tier}");

@@ -20,7 +20,7 @@ pub(crate) use dispatch::{
     on_target_break_damage, on_target_defeated, on_team_hit, schedule_cast_buff,
 };
 pub(crate) use state::{
-    RuntimeState, initialize, initialize_runtime, proc_rng_receipts, proc_selection_receipts,
+    RuntimeState, initialize, initialize_runtime, proc_rng_receipts, take_proc_selection_receipts,
     validate_rng_selectors,
 };
 pub(crate) use validation::{validate_action_deadlines, validate_config};

@@ -217,7 +217,7 @@ pub(crate) fn mark(
                 )),
             });
         }
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: "fadia_mark_applied".into(),
@@ -424,7 +424,7 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                     }),
                 },
             )?;
-            ctx.trace.push(GameEventReceipt {
+            ctx.trace.detail(|| GameEventReceipt {
                 time_us: ctx.state.current_time_us,
                 phase: "VitalSettlement".into(),
                 event_kind: "fadia_burst_heal".into(),

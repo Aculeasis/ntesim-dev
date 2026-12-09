@@ -105,7 +105,7 @@ fn two_cycles_keep_hp_words_energy_cycle_carry_and_real_field_clocks() {
     );
     let blessings = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
         .collect::<Vec<_>>();
     assert_eq!(blessings.len(), 9);
     let fresh_words = blessings
@@ -137,7 +137,7 @@ fn two_cycles_keep_hp_words_energy_cycle_carry_and_real_field_clocks() {
     ); // All three marks retain their World-clock remainder through the cinematic.
     let ticks = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
         .map(|h| h["time_us"].as_u64().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(

@@ -56,7 +56,7 @@ fn receipt(
     owner: usize,
     data: crate::simulation::GameEventPayload,
 ) {
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ModePause".into(),
         event_kind: kind.into(),

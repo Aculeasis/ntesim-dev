@@ -54,7 +54,10 @@ fn extras(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == PACKET)
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"]
+                == PACKET
+        })
         .collect()
 }
 
@@ -74,7 +77,10 @@ fn blackbird_nova_settles_actual_hp_once_per_generation_and_child_cannot_reapply
         assert_eq!(hit["actor_index"], 0);
         assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", value, 1)));
         assert_eq!(hit["applied_hp_loss"], value);
-        assert_eq!(hit["ability_id"], "GA_BlackBird_Passive_1");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+            "GA_BlackBird_Passive_1"
+        );
         assert_eq!(hit["critical"], false);
         assert!(hit["break_contribution"].is_null());
         assert_eq!(hit["scaling_rate"], json!("0/1"));
@@ -106,7 +112,7 @@ fn blackbird_nova_zero_accumulator_has_two_shared_ticks_and_no_fabricated_fixed_
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
         .collect();
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0]["time_us"], 5_000_000);
@@ -374,8 +380,8 @@ fn blackbird_nova_observes_unrelated_scorch_and_support_hp_in_each_live_generati
             .unwrap()
             .iter()
             .filter(|hit| {
-                (hit["damage_effect_id"] == "ntesim.reaction.scorch"
-                    || hit["ability_id"] == "GA_Adler_QTE")
+                (crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch"
+                    || crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Adler_QTE")
                     && hit["time_us"].as_u64().unwrap() >= start
                     && hit["time_us"].as_u64().unwrap() < until
             })
@@ -412,7 +418,7 @@ fn blackbird_nova_keeps_aurelia_end_callbacks_and_only_child_collects_their_late
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Reaction_4_new_1070_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Reaction_4_new_1070_Damage")
             .count(),
         6
     );

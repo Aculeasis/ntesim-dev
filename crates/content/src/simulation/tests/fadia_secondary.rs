@@ -43,7 +43,10 @@ fn fadia_paid_critical_dodge_consumes_one_token_and_keeps_two_cycle_packet_scope
             (2 * targets, RIPOSTE),
             (3 * targets, "GE_Player_Fadia_Melee1_Damage"),
         ] {
-            assert_eq!(hits[index]["damage_effect_id"], packet);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&r, &hits[index])["packet"]["damage_effect_id"],
+                packet
+            );
         }
         assert_eq!(hits[0]["time_us"], 1207280);
         assert_eq!(hits[targets]["time_us"], 2494439);
@@ -107,8 +110,14 @@ fn fadia_jump_cancel_forfeits_unissued_contact_and_normal_restarts_at_one() {
     let r = super::edgar_full::run(&req);
     let hits = r["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 3);
-    assert_eq!(hits[1]["damage_effect_id"], "GE_Player_Fadia_Melee2_Damage");
-    assert_eq!(hits[2]["damage_effect_id"], "GE_Player_Fadia_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&r, &hits[1])["packet"]["damage_effect_id"],
+        "GE_Player_Fadia_Melee2_Damage"
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&r, &hits[2])["packet"]["damage_effect_id"],
+        "GE_Player_Fadia_Melee1_Damage"
+    );
     assert_eq!(hits[2]["time_us"], 2009470);
     req.actions[2] = jump(1692801);
     let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -146,7 +155,10 @@ fn fadia_qualified_support_is_one_native_aoe_packet_and_unqualified_entry_is_non
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == QTE)
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&r, h)["packet"]["damage_effect_id"]
+                == QTE
+        })
         .collect();
     assert_eq!(hits.len(), 3);
     assert_eq!(hits[0]["time_us"], 685983);
@@ -169,7 +181,7 @@ fn fadia_qualified_support_is_one_native_aoe_packet_and_unqualified_entry_is_non
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == QTE)
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&r, hit)["packet"]["damage_effect_id"] == QTE)
             .count(),
         3
     );
@@ -217,11 +229,14 @@ fn fadia_riposte_preserves_form_permission_and_only_mental_followups_keep_high_q
     let r = super::edgar_full::run(&req);
     let hits = r["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 8);
-    assert_eq!(hits[6]["damage_effect_id"], RIPOSTE);
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&r, &hits[6])["packet"]["damage_effect_id"],
+        RIPOSTE
+    );
     assert_eq!(hits[6]["crit_rate"], json!("1/2"));
     assert_eq!(hits[6]["non_crit_damage"], json!("3051/2"));
     assert_eq!(
-        hits[7]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&r, &hits[7])["packet"]["damage_effect_id"],
         "GE_Player_Fadia_UltraSkillMelee1_Damage"
     );
     assert_eq!(hits[7]["crit_rate"], json!("1/2"));
@@ -237,7 +252,7 @@ fn fadia_back_dodge_distinguishes_ordinary_and_critical_montages() {
     let r = super::edgar_full::run(&req);
     assert_eq!(r["hit_receipts"][0]["time_us"], 699727);
     assert_eq!(
-        r["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&r, 0)["packet"]["damage_effect_id"],
         "GE_Player_Fadia_Melee1_Damage"
     );
 
@@ -271,7 +286,7 @@ fn fadia_skill_can_cancel_riposte_before_its_hit() {
     assert_eq!(r["hits_settled"], 3);
     assert_eq!(r["hit_receipts"][0]["time_us"], 1222235);
     assert_eq!(
-        r["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&r, 0)["packet"]["damage_effect_id"],
         "GE_Player_Fadia_Skill3_Damage"
     );
 }

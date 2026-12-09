@@ -119,10 +119,14 @@ try {
   assert.equal(supportReport.execution_completed, true);
   assert.equal(supportRequest.actors[0].purchased_qte_level, 8);
   const supportHit = supportReport.hit_receipts.find(
-    (hit) => hit.damage_effect_id === 'GE_Player_Daffodill_QTE_Damage',
+    (hit) =>
+      supportReport.metadata_catalog[hit.metadata_id].packet.damage_effect_id ===
+      'GE_Player_Daffodill_QTE_Damage',
   );
   const stepHit = supportReport.hit_receipts.find(
-    (hit) => hit.damage_effect_id === 'GE_Player_Daffodill_EntryAttack1_Damage',
+    (hit) =>
+      supportReport.metadata_catalog[hit.metadata_id].packet.damage_effect_id ===
+      'GE_Player_Daffodill_EntryAttack1_Damage',
   );
   assert.ok(supportHit && stepHit && supportHit.time_us < stepHit.time_us);
   assert.equal(supportHit.command_index, stepHit.command_index);

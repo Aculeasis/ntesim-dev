@@ -228,6 +228,11 @@ async function clockWorkloads() {
       ? null
       : result.report.relative_elapsed_us;
     row.matching_absolute_prefix_us = 120_000_000;
+    const packetId = (hit) =>
+      clockBaseline
+        ? hit.damage_effect_id
+        : result.report.metadata_catalog[hit.metadata_id].packet
+            .damage_effect_id;
     const mix = (through) => {
       const hits = result.report.hit_receipts.filter(
         (hit) => hit.time_us <= through,
@@ -236,11 +241,11 @@ async function clockWorkloads() {
         hits: hits.length,
         damage: hits.reduce((sum, hit) => sum + hit.rounded_damage, 0),
         packets: Object.fromEntries(
-          [...new Set(hits.map((hit) => hit.damage_effect_id))]
+          [...new Set(hits.map(packetId))]
             .sort()
             .map((packet) => [
               packet,
-              hits.filter((hit) => hit.damage_effect_id === packet).length,
+              hits.filter((hit) => packetId(hit) === packet).length,
             ]),
         ),
         trace: Object.fromEntries(

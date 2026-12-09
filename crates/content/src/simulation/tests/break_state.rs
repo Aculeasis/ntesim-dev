@@ -87,7 +87,7 @@ fn incoming_break_efficiency_multiplies_outgoing_once_and_is_target_scoped() {
             .as_mut()
             .unwrap()
             .incoming_efficiency_multiplier = ExactFraction::new(incoming.0, incoming.1).unwrap();
-        let mut trace = Vec::new();
+        let mut trace = crate::simulation::GameTrace::new(true);
         crate::simulation::break_state::apply_unbalance(
             &request,
             &mut state,
@@ -250,7 +250,7 @@ fn live_break_efficiency_honors_addition_recipients_expiry_and_source_lifetime()
             &mut state,
             &mut Default::default(),
             &mut 0,
-            &mut Vec::new(),
+            &mut crate::simulation::GameTrace::new(true),
             0,
             0,
             ExactFraction::new(1, 6).unwrap(),

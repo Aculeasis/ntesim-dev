@@ -50,7 +50,12 @@ fn nanally_dodge_preserves_next_normal_and_rebases_its_idle_window_without_refun
     let result = run("nanally attack; nanally dash; nanally attack;", 5);
     assert_eq!(result.report.hits_settled, 2);
     assert_eq!(
-        result.report.hit_receipts[1].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[1])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_Melee2_Damage"
     );
     assert_eq!(result.report.hit_receipts[1].time_us, 1_320_011);
@@ -72,7 +77,15 @@ fn nanally_dodge_preserves_next_normal_and_rebases_its_idle_window_without_refun
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee6_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Nanally_Melee6_Damage"
+        })
         .collect();
     assert_eq!(fourth.len(), 7);
     assert_eq!(fourth[0].time_us, 3_843_778); // The old Normal3 start was over2s ago.
@@ -154,7 +167,15 @@ fn nanally_dodge_heavy_resume_requires_new_real_hold_and_has_the_selected_idle_b
             7,
         );
         assert_eq!(result.report.hits_settled, count);
-        assert_eq!(result.report.hit_receipts[3].damage_effect_id, effect);
+        assert_eq!(
+            result
+                .report
+                .hit_metadata(&result.report.hit_receipts[3])
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            effect
+        );
         if count == 6 {
             assert_eq!(result.report.hit_receipts[3].time_us, 3_945_293);
         }
@@ -169,7 +190,12 @@ fn nanally_dodge_resumes_third_heavy_without_replaying_previous_sections() {
     );
     assert_eq!(result.report.hits_settled, 7);
     assert_eq!(
-        result.report.hit_receipts[6].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[6])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_ExtraAtkOutro1_Damage"
     );
     assert_eq!(result.report.hit_receipts[6].time_us, 3_350_737);
@@ -190,7 +216,12 @@ fn nanally_dodge_noop_swap_preserves_resume_but_paid_critical_riposte_takes_prio
     );
     assert_eq!(result.report.hits_settled, 6);
     assert_eq!(
-        result.report.hit_receipts[3].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[3])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_ExtraAtkIntro1_Damage"
     );
     assert_eq!(result.report.hit_receipts[3].time_us, 2_445_293);
@@ -200,7 +231,12 @@ fn nanally_dodge_noop_swap_preserves_resume_but_paid_critical_riposte_takes_prio
     );
     assert_eq!(result.report.hits_settled, 4);
     assert_eq!(
-        result.report.hit_receipts[3].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[3])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_PerfectEvadeAttack_Damage"
     );
     assert_eq!(result.report.hit_receipts[3].time_us, 2_283_562);
@@ -211,11 +247,21 @@ fn nanally_dodge_noop_swap_preserves_resume_but_paid_critical_riposte_takes_prio
     );
     assert_eq!(result.report.hits_settled, 5);
     assert_eq!(
-        result.report.hit_receipts[3].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[3])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_Melee1_Damage"
     );
     assert_eq!(
-        result.report.hit_receipts[4].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[4])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_Melee2_Damage"
     );
 }

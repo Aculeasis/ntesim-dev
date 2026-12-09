@@ -49,6 +49,8 @@ pub struct CombatStaminaReport {
     pub recovery_ready_at_us: u64,
     pub updated_at_us: u64,
     pub spends: Vec<CombatStaminaSpend>,
+    #[serde(skip)]
+    record_spends: bool,
     /// Source-owned recovery gates. Removing one cannot release another owner.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub recovery_suppressions: std::collections::BTreeSet<(usize, usize)>,
@@ -76,7 +78,7 @@ impl CombatStaminaReport {
         Ok(())
     }
 
-    pub(crate) fn new(profile: &CombatStaminaProfile) -> Self {
+    pub(crate) fn new(profile: &CombatStaminaProfile, record_spends: bool) -> Self {
         Self {
             profile: profile.clone(),
             current: ExactFraction::from_ratio(profile.initial).expect("validated stamina"),
@@ -85,6 +87,7 @@ impl CombatStaminaReport {
             recovery_ready_at_us: 0,
             updated_at_us: 0,
             spends: Vec::new(),
+            record_spends,
             recovery_suppressions: Default::default(),
         }
     }
@@ -216,14 +219,16 @@ impl CombatStaminaReport {
         let deadline = time_us
             .checked_add(2_000_000)
             .ok_or("combat stamina recovery deadline overflow")?;
-        self.spends.push(CombatStaminaSpend {
-            command_index,
-            actor_index,
-            time_us,
-            amount,
-            before: self.current,
-            after,
-        });
+        if self.record_spends {
+            self.spends.push(CombatStaminaSpend {
+                command_index,
+                actor_index,
+                time_us,
+                amount,
+                before: self.current,
+                after,
+            });
+        }
         self.current = after;
         self.total_spent = total;
         self.recovery_ready_at_us = deadline;

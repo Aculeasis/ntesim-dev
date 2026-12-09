@@ -98,11 +98,11 @@ fn hotori_katana_two_trains_and_breakthrough_finisher_end_time_stop() {
 
     // The initial Burst train is unchanged.
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Jin_UltraSkill1_Damage"
     );
     assert_eq!(
-        hits[9]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[9])["packet"]["damage_effect_id"],
         "GE_Player_Jin_UltraSkill3_Damage"
     );
 
@@ -111,7 +111,8 @@ fn hotori_katana_two_trains_and_breakthrough_finisher_end_time_stop() {
         for (index, effect) in STAGE_PACKETS.iter().enumerate() {
             let hit = &hits[10 + train * 13 + index];
             assert_eq!(
-                hit["damage_effect_id"], *effect,
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                *effect,
                 "train {train} packet {index}"
             );
             assert_eq!(
@@ -162,7 +163,7 @@ fn hotori_katana_two_trains_and_breakthrough_finisher_end_time_stop() {
 
     // B6 replaces the ordinary finisher with the empowered row.
     assert_eq!(
-        hits[36]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[36])["packet"]["damage_effect_id"],
         "GE_Player_Jin_UltraSkillMelee6Pas2_Damage"
     );
     assert_eq!(hits[36]["non_crit_damage"], json!("3000/1"));
@@ -256,7 +257,7 @@ fn hotori_katana_without_breakthrough_four_uses_ordinary_finisher() {
     assert_eq!(report["hits_settled"], 37);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        hits[36]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[36])["packet"]["damage_effect_id"],
         "GE_Player_Jin_UltraSkillMelee6_Damage"
     );
     assert_eq!(hits[36]["non_crit_damage"], json!("3000/1"));
@@ -287,14 +288,14 @@ fn hotori_katana_expiry_finishes_admitted_stage_without_live_bonuses() {
     // the A2 Time Stop bonus and Melee3_1 after it without the bonus.
     let stage3 = &hits[13..17];
     assert_eq!(
-        stage3[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &stage3[0])["packet"]["damage_effect_id"],
         "GE_Player_Jin_UltraSkillMelee3_Damage"
     );
     for hit in &stage3[..3] {
         assert_eq!(hit["non_crit_damage"], json!("276/5"));
     }
     assert_eq!(
-        stage3[3]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &stage3[3])["packet"]["damage_effect_id"],
         "GE_Player_Jin_UltraSkillMelee3_1_Damage"
     );
     assert_eq!(stage3[3]["time_us"], 34_249_835);
@@ -308,7 +309,10 @@ fn hotori_katana_expiry_finishes_admitted_stage_without_live_bonuses() {
 
     // No subsequent Katana input exists after the expiry: the next Basic is an
     // ordinary Entry-stage attack.
-    assert_eq!(hits[17]["damage_effect_id"], "GE_Player_Jin_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[17])["packet"]["damage_effect_id"],
+        "GE_Player_Jin_Melee1_Damage"
+    );
     assert_eq!(hits[17]["time_us"], 35_200_100);
     assert_eq!(hits[17]["non_crit_damage"], json!("100/1"));
 }
@@ -336,7 +340,10 @@ fn hotori_katana_finisher_recovery_switch_and_next_basic_boundaries() {
     );
     assert_eq!(report["hits_settled"], 38);
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits[37]["damage_effect_id"], "GE_Player_Jin_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[37])["packet"]["damage_effect_id"],
+        "GE_Player_Jin_Melee1_Damage"
+    );
     assert_eq!(hits[37]["time_us"], 48_513_763);
 
     // The finisher's 2.160101s switch lock spans its 2.136724s Any recovery.

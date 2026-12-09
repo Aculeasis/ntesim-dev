@@ -68,7 +68,10 @@ fn forgotten_native_hp_thresholds_and_team_healing_keep_live_atk_through_continu
             1200,
             boosted_atk + 200,
         ]) {
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Haniel_Melee1_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Haniel_Melee1_Damage"
+            );
             let expected = ExactFraction::new(atk * 419, 1000).unwrap();
             assert_eq!(
                 hit["non_crit_damage"],

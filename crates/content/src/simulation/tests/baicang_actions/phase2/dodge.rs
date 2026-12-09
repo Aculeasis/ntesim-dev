@@ -90,7 +90,10 @@ fn dodge_derived_choice_expires_two_seconds_after_recovery() {
             ),
         ];
         let report = run(&req);
-        assert_eq!(report["hit_receipts"][0]["damage_effect_id"], packet);
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
+            packet
+        );
         assert_eq!(report["final_actor_states"][0]["hp"], hp);
     }
 }
@@ -103,7 +106,7 @@ fn ordinary_dodge_consumes_the_old_riposte_and_cooldown_rejections_spend_nothing
     req.actions.extend([dash(1000000, false), normal(1500000)]);
     let report = run(&req);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Cang_Melee1_Damage"
     );
     assert_eq!(report["final_actor_states"][0]["hp"], 10000);

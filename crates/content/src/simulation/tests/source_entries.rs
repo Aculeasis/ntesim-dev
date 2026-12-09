@@ -33,7 +33,15 @@ fn source_skia_to_baicang_uses_actual_control_and_continuing_native_entry_state(
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Cang_Skia_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Cang_Skia_Damage"
+        })
         .collect::<Vec<_>>();
     assert_eq!(pulses.len(), 12);
     assert_eq!(
@@ -78,7 +86,13 @@ fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Cang_Skia_Damage")
+            .filter(|hit| implicit
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Cang_Skia_Damage")
             .count(),
         3
     );
@@ -94,7 +108,12 @@ fn source_off_field_baicang_assists_low_hp_fadia_before_any_cast() {
         wait(2);");
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
     assert_eq!(
-        result.report.hit_receipts[0].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Cang_Fadia_Damage"
     );
     assert_eq!(result.report.hit_receipts[0].time_us, 633_912);
@@ -119,7 +138,14 @@ fn source_baicang_support_word_refreshes_existing_scorch() {
         1
     );
     assert!(result.report.hit_receipts.iter().any(|hit| {
-        hit.damage_effect_id == "ntesim.reaction.scorch" && hit.time_us > 15_000_000
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "ntesim.reaction.scorch"
+            && hit.time_us > 15_000_000
     }));
     super::assert_native_replay(&result);
 }
@@ -146,11 +172,16 @@ fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
         incoming baicang at=4 damage=500;
         active baicang; baicang burst; wait_until(8);");
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
-    assert!(
-        result.report.hit_receipts.iter().any(|hit| {
-            hit.damage_effect_id == "ntesim.baicang.execute" && hit.target_index == 0
-        })
-    );
+    assert!(result.report.hit_receipts.iter().any(|hit| {
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "ntesim.baicang.execute"
+            && hit.target_index == 0
+    }));
     assert_eq!(result.report.incoming_damage_receipts[0].hp_after, 1);
     assert_eq!(result.report.incoming_damage_receipts[1].actual_hp_loss, 0);
     super::assert_native_replay(&result);

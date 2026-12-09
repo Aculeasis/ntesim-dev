@@ -501,7 +501,7 @@ fn rose_live_dot_ticks_grant_thorn_stacks_end_to_end() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
         .collect();
     assert_eq!(
         ticks.len(),
@@ -571,7 +571,7 @@ fn blood_ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
         .collect()
 }
 
@@ -673,12 +673,10 @@ fn rose_multi_target_nightmare_runs_two_legal_continuing_energy_cycles() {
     assert!(
         other_target
             .iter()
-            .all(|hit| hit["ability_id"] == "GA_Lacrimosa_UltraSkill")
+            .all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Lacrimosa_UltraSkill")
     );
-    assert!(
-        ticks
-            .iter()
-            .any(|hit| hit["target_index"] == 0 && hit["ability_id"] == "GA_Lacrimosa_Melee")
-    );
+    assert!(ticks.iter().any(|hit| hit["target_index"] == 0
+        && crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+            == "GA_Lacrimosa_Melee"));
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
 }

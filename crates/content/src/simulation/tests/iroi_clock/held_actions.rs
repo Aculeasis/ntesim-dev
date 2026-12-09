@@ -40,10 +40,10 @@ fn held_transform_voluntarily_regresses_allies_commits_cooldown_and_switch_lock(
     // Tap packets should NOT be scheduled
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert!(!receipts.iter().any(
-        |h| h["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Damage"
-            || h["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage"
-            || h["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Syringe_Damage"
-            || h["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Trumpet_Damage"
+        |h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Damage"
+            || crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage"
+            || crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Syringe_Damage"
+            || crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Trumpet_Damage"
     ));
     // Trace should not contain tap heal
     let trace = report["trace"].as_array().unwrap();
@@ -91,7 +91,7 @@ fn held_daydream_stage3_spends_moon_and_delivers_damage() {
     assert!(
         receipts
             .iter()
-            .any(|h| h["damage_effect_id"] == "GE_Player_Oneiroi_Branch3_Damage")
+            .any(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Branch3_Damage")
     );
 }
 
@@ -115,14 +115,15 @@ fn held_daydream_falls_back_to_normal1_when_moon_insufficient() {
     assert!(
         receipts
             .iter()
-            .any(|h| h["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
+            .any(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
     );
     // Should NOT deliver any Branch damage
-    assert!(
-        !receipts
-            .iter()
-            .any(|h| h["damage_effect_id"].as_str().unwrap().contains("Branch"))
-    );
+    assert!(!receipts.iter().any(|h| {
+        crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
+            .as_str()
+            .unwrap()
+            .contains("Branch")
+    }));
 }
 
 #[test]
@@ -145,7 +146,7 @@ fn held_lucid_dream_stage4_spends_10_moon_and_fires_shots() {
     let receipts = report["hit_receipts"].as_array().unwrap();
     let lucid_hits = receipts
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Oneiroi_Branch5_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Branch5_Damage")
         .count();
     // Lucid Dream fires multiple Branch5 shots
     assert!(
@@ -179,13 +180,13 @@ fn held_lucid_dream_falls_back_to_normal1_when_moon_insufficient() {
     // 1st action fell back to Normal1
     let melee1_hits = receipts
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
         .count();
     assert_eq!(melee1_hits, 1);
     assert!(
         !receipts
             .iter()
-            .any(|h| h["damage_effect_id"] == crate::characters::iroi::branch::BRANCH5)
+            .any(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == crate::characters::iroi::branch::BRANCH5)
     );
 }
 
@@ -239,11 +240,11 @@ fn a2_assist_uniform_candidates_heal_team_and_deliver_damage() {
             .unwrap()
             .iter()
             .filter(|hit| {
-                let effect = hit["damage_effect_id"].as_str().unwrap();
+                let effect = crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
                 effect.starts_with("GE_Damage_sheep_") && effect.ends_with("_awaken2")
             })
             .collect::<Vec<_>>();
-        let effect = hits[0]["damage_effect_id"].as_str().unwrap();
+        let effect = crate::simulation::tests::support::hit_metadata(&report, hits[0])["packet"]["damage_effect_id"].as_str().unwrap();
         // +5% DEF ignore from the assist heal gives 20/39 mitigation.
         let (count, damage) = match effect {
             "GE_Damage_sheep_gun_awaken2" | "GE_Damage_sheep_trumpet_awaken2" => (1, "40000/39"),
@@ -253,7 +254,10 @@ fn a2_assist_uniform_candidates_heal_team_and_deliver_damage() {
         assert_eq!(hits.len(), count);
         let first = hits[0]["time_us"].as_u64().unwrap();
         for (index, hit) in hits.into_iter().enumerate() {
-            assert_eq!(hit["damage_effect_id"], effect);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                effect
+            );
             assert_eq!(hit["non_crit_damage"], damage);
             assert_eq!(hit["time_us"], first + index as u64 * 100_000);
         }
@@ -306,7 +310,7 @@ fn qualified_sheep_support_requires_100_cycle_and_delivers_reaction() {
     // Qualified sheep support packet was delivered
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert!(receipts.iter().any(|h| {
-        let id = h["damage_effect_id"].as_str().unwrap();
+        let id = crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"].as_str().unwrap();
         id.contains("Guang") || id.contains("Zhou") || id.contains("AI") || id.contains("Sheep")
     }));
 }

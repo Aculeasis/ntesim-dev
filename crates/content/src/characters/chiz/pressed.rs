@@ -205,7 +205,7 @@ pub(crate) fn refill(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), 
     state.next_refill = None;
     state.stocks.grant(1);
     arm_refill(ctx.request, state, owner, now, ctx.queue, ctx.sequence)?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "chiz_skill_stock_refill".into(),
@@ -579,22 +579,24 @@ pub(crate) fn settle(
     if amount == 0 {
         ctx.queue.retain_raw(|_, event| !matches!(&event.data, GameEventData::HitDelivery {metadata,..} if metadata.binding.energy_group_id.as_ref() == Some(&action.coin_group)));
     }
-    ctx.trace.push(crate::simulation::GameEventReceipt {
-        time_us: ctx.state.current_time_us,
-        phase: "ProcCallback".into(),
-        event_kind: "chiz_press_settlement".into(),
-        active_actor: ctx.state.active_actor_index,
-        hit_index: None,
-        from_actor: Some(owner),
-        to_actor: Some(owner),
-        energy_change: None,
-        energy_fanout: None,
-        data: Some(crate::simulation::GameEventPayload {
-            command_index: Some(command),
-            exact_raw: Some(ExactFraction::new(amount, 1)?),
-            ..Default::default()
-        }),
-    });
+    ctx.trace.try_detail(|| {
+        Ok(crate::simulation::GameEventReceipt {
+            time_us: ctx.state.current_time_us,
+            phase: "ProcCallback".into(),
+            event_kind: "chiz_press_settlement".into(),
+            active_actor: ctx.state.active_actor_index,
+            hit_index: None,
+            from_actor: Some(owner),
+            to_actor: Some(owner),
+            energy_change: None,
+            energy_fanout: None,
+            data: Some(crate::simulation::GameEventPayload {
+                command_index: Some(command),
+                exact_raw: Some(ExactFraction::new(amount, 1)?),
+                ..Default::default()
+            }),
+        })
+    })?;
     Ok(())
 }
 

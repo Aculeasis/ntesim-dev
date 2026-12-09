@@ -78,7 +78,7 @@ pub(crate) fn on_break_reduced(
     request: &crate::simulation::GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
     actor_index: usize,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     for proc in &request.actors[actor_index].gear_procs {
         if !matches!(proc, GearProcConfig::DustbinBreak { .. }) {
@@ -90,7 +90,7 @@ pub(crate) fn on_break_reduced(
             state.mode_clock.relative_us(),
             proc,
         )? {
-            trace.push(crate::simulation::GameEventReceipt {
+            trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: state.current_time_us,
                 phase: "ReactionOrBreak".into(),
                 event_kind: "dustbin_break_intensity_granted".into(),

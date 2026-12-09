@@ -137,7 +137,10 @@ fn chiz_paid_critical_dodge_has_one_two_request_riposte_and_missing_cost_never_a
         let report = run(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 6);
-        assert_eq!(hits[0]["damage_effect_id"], RIPOSTE);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
+            RIPOSTE
+        );
         assert_eq!(hits[0]["time_us"], ready + 150_950);
         assert_eq!(hits[3]["time_us"], ready + 333_387);
         let actor = &report["final_actor_states"][0];
@@ -150,7 +153,7 @@ fn chiz_paid_critical_dodge_has_one_two_request_riposte_and_missing_cost_never_a
         let next = ready + 1_210_147;
         req.actions.push(super::chiz_clock::normal(next));
         assert_eq!(
-            run(&req)["hit_receipts"][6]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&run(&req), 6)["packet"]["damage_effect_id"],
             "GE_Player_Chiichan073_Melee1_Damage"
         );
         stamina(&mut req, 14);
@@ -185,12 +188,12 @@ fn chiz_qualified_support_spends_outgoing_cycle_and_preserves_hermitian_pause_an
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_QTE_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_QTE_Damage")
             .count(),
         3
     );
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Chiichan073_QTE_Damage"
     );
     assert_eq!(report["hit_receipts"][0]["time_us"], 800_160);
@@ -227,7 +230,7 @@ fn chiz_cancelled_riposte_retains_already_connected_pause_in_new_skill_avatar() 
     let report = run(&req);
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Chiichan073_Skill1_1Damage"
     );
 }

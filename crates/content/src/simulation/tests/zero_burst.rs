@@ -107,7 +107,10 @@ fn zero_burst_all_in_range_hits_every_declared_dummy() {
             .collect();
         assert_eq!(target_hits.len(), 7, "target {target_index}");
         for (packet_index, hit) in target_hits.iter().enumerate() {
-            assert_eq!(hit["damage_effect_id"], BURST_PACKETS[packet_index]);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                BURST_PACKETS[packet_index]
+            );
             assert_eq!(hit["time_us"], 100);
             assert_eq!(hit["command_index"], 0);
             let multiplier = if target_index == 0 { 1.25 } else { 0.5 };
@@ -189,7 +192,10 @@ fn zero_burst_train_delivers_each_native_ratio_once_per_declared_multiplicity() 
         let receipts = report["hit_receipts"].as_array().unwrap();
         let mut total = 0;
         for (i, receipt) in receipts.iter().enumerate() {
-            assert_eq!(receipt["damage_effect_id"], BURST_PACKETS[i]);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                BURST_PACKETS[i]
+            );
             assert_eq!(receipt["time_us"], 100);
             assert_eq!(receipt["actor_index"], 0);
             assert_eq!(receipt["target_index"], 0);
@@ -271,11 +277,11 @@ fn zero_burst_train_keeps_pending_dead_postmortem_and_off_field_boundaries() {
         7
     );
     assert_eq!(
-        postmortem["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&postmortem, 0)["packet"]["damage_effect_id"],
         BURST_PACKETS[0]
     );
     assert_eq!(
-        postmortem["hit_receipts"][1]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&postmortem, 1)["packet"]["damage_effect_id"],
         BURST_PACKETS[1]
     );
 

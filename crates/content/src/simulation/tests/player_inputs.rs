@@ -79,7 +79,10 @@ fn player_inputs_lacrimosa_both_forms_switch_damage_and_truck() {
     let direct = report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id != "GE_Player_Lacrimosa_Blood_Damage")
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                != "GE_Player_Lacrimosa_Blood_Damage"
+        })
         .collect::<Vec<_>>();
     assert_eq!(direct.len(), 38);
     assert_eq!(
@@ -92,15 +95,27 @@ fn player_inputs_lacrimosa_both_forms_switch_damage_and_truck() {
     );
     assert_eq!(report.final_actor_states[0].attack_mode, "ranged");
     assert_eq!(
-        direct[0].damage_effect_id,
+        report
+            .hit_metadata(direct[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Lacrimosa_SwitchModB_Damage"
     );
     assert_eq!(
-        direct[1].damage_effect_id,
+        report
+            .hit_metadata(direct[1])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Lacrimosa_B_Melee1_Damage"
     );
     assert_eq!(
-        direct[16].damage_effect_id,
+        report
+            .hit_metadata(direct[16])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Lacrimosa_UltraSkillModB_Damage"
     );
 }
@@ -124,16 +139,26 @@ fn player_inputs_dash_resets_chain_without_resetting_lacrimosa_form() {
     ];
     let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report.final_actor_states[0].attack_mode, "melee");
+    let report = &report;
     let direct = |command| {
         report.hit_receipts.iter().filter(move |hit| {
             hit.command_index == Some(command)
-                && hit.damage_effect_id != "GE_Player_Lacrimosa_Blood_Damage"
+                && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    != "GE_Player_Lacrimosa_Blood_Damage"
         })
     };
     let first = direct(1);
     let after_dash = direct(3);
     let packets = |hit: &crate::simulation::GameHitReceipt| {
-        (hit.damage_effect_id.clone(), hit.non_crit_damage)
+        (
+            report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .clone(),
+            hit.non_crit_damage,
+        )
     };
     assert_eq!(first.clone().count(), 2);
     assert_eq!(
@@ -176,12 +201,26 @@ fn player_inputs_aim_selects_native_shot_and_dash_exits_for_each_owner() {
         ];
         let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
         assert!(report.execution_completed);
-        assert_eq!(report.hit_receipts[0].damage_effect_id, shot);
+        assert_eq!(
+            report
+                .hit_metadata(&report.hit_receipts[0])
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            shot
+        );
         assert_eq!(
             report.hit_receipts[0].non_crit_damage,
             ExactFraction::new(coefficient, 1).unwrap()
         );
-        assert_eq!(report.hit_receipts[1].damage_effect_id, primary);
+        assert_eq!(
+            report
+                .hit_metadata(&report.hit_receipts[1])
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            primary
+        );
         assert_eq!(report.final_actor_states[0].attack_mode, "normal");
     }
 }
@@ -247,10 +286,15 @@ fn player_inputs_skill_and_burst_exit_aim_only_when_admitted() {
         assert_eq!(report.final_actor_states[0].attack_mode, "normal");
         assert_eq!(
             report
-                .hit_receipts
-                .iter()
-                .find(|hit| hit.command_index == Some(2))
+                .hit_metadata(
+                    report
+                        .hit_receipts
+                        .iter()
+                        .find(|hit| hit.command_index == Some(2))
+                        .unwrap()
+                )
                 .unwrap()
+                .packet
                 .damage_effect_id,
             "GE_Player_Nanally_Melee1_Damage"
         );
@@ -286,7 +330,11 @@ fn player_inputs_form_change_preserves_already_scheduled_packet() {
         .find(|hit| hit.command_index == Some(0))
         .unwrap();
     assert_eq!(
-        delayed.damage_effect_id,
+        report
+            .hit_metadata(delayed)
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Lacrimosa_Melee1_Damage"
     );
     assert_eq!(delayed.time_us, 2_000_000);
@@ -296,7 +344,11 @@ fn player_inputs_form_change_preserves_already_scheduled_packet() {
         .find(|hit| hit.command_index == Some(2))
         .unwrap();
     assert_eq!(
-        after_switch.damage_effect_id,
+        report
+            .hit_metadata(after_switch)
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Lacrimosa_B_Melee1_Damage"
     );
     assert_eq!(report.final_actor_states[0].attack_mode, "melee");

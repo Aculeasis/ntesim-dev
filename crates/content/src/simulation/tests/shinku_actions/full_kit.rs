@@ -180,7 +180,15 @@ fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Shinku_Skill1_Rage_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Shinku_Skill1_Rage_Damage"
+        })
         .map(|hit| hit.time_us)
         .collect::<Vec<_>>();
     assert_eq!(
@@ -254,7 +262,7 @@ fn shinku_tidal_assault_scarlet_descent_cd_and_verdict_end_of_stance() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let verdict_flurry = hits
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Shinku_UltraSkill_Rage_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_UltraSkill_Rage_Damage")
         .expect("Verdict flurry hit");
     // Lv9 UltraSkill_Rage (370/1000) * 636 ATK * (1 + 0.30 Surging Crimson + 0.30 R3 + 0.50 Passive 2 = 21/10)
     // * (12/11 A2 -10% Cosmos RES) = 741258/1375!
@@ -315,14 +323,14 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Shinku_QTE_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Shinku_QTE_Damage")
         .expect("Shinku QTE hit");
     assert_eq!(qte_hit["time_us"], 749_846);
     let aoe_hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Shinku_ReactionAOE_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_ReactionAOE_Damage")
         .collect();
     // 2 living targets hit cleanly on the first Charge while Shinku is active.
     assert_eq!(aoe_hits.len(), 2);
@@ -359,7 +367,7 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Shinku_ReactionAOE_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&low_report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_ReactionAOE_Damage")
         .count();
     assert_eq!(low_aoe, 0);
     assert_eq!(low_report["final_actor_states"][0]["energy"], 8);
@@ -450,7 +458,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Shinku_Watch_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&a0_report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_Watch_Damage")
         .expect("Watch hit present");
     // 4 stacks * 1.0 Lv1 ATK * 1000 * 1/2 DEF = 2000/1.
     assert_eq!(watch["non_crit_damage"], json!("2000/1"));
@@ -488,13 +496,13 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Shinku_Watch_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&a4_report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_Watch_Damage")
         .expect("Watch 16-stack hit");
     let watch_ex = a4_report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Shinku_WatchEx_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&a4_report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_WatchEx_Damage")
         .expect("WatchEx 16-stack A4 hit");
     // A4 has A1 (12% DEF ignore -> 25/47) + R3 (+1 level: Watch Lv2 = 1.08, WatchEx Lv2 = 0.216).
     assert_eq!(watch_16["scaling_rate"], json!("432/25")); // 1.08 * 16 = 17.28
@@ -547,20 +555,19 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         wait(3.5);
         shinku attack;",
     );
-    let r0_hit = serde_json::to_value(&watch_rage_a0.report).unwrap()["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Shinku_Watch_Damage")
-        .unwrap()["non_crit_damage"]
-        .clone();
-    let r3_hit = serde_json::to_value(&watch_rage_r3.report).unwrap()["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Shinku_Watch_Damage")
-        .unwrap()["non_crit_damage"]
-        .clone();
+    let watch_damage = |report: &GameScenarioReport| {
+        let hit = report
+            .hit_receipts
+            .iter()
+            .find(|hit| {
+                report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "GE_Player_Shinku_Watch_Damage"
+            })
+            .unwrap();
+        json!(hit.non_crit_damage)
+    };
+    let r0_hit = watch_damage(&watch_rage_a0.report);
+    let r3_hit = watch_damage(&watch_rage_r3.report);
     assert_eq!(r0_hit, json!("636/1")); // 636 * 1.0 * (1 + 0% Rage)
     // 636 * 1.08 (Lv2) * (1 + 0.30 R3 Rage) * (12/11 A2 -10% Cosmos RES) = 1339416/1375
     assert_eq!(r3_hit, json!("1339416/1375"));

@@ -235,7 +235,7 @@ pub(super) fn settle(
             crit_sample: None,
         },
     );
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "break_damage".into(),

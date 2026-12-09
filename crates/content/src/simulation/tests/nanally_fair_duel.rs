@@ -64,7 +64,7 @@ fn fair(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == FAIR)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == FAIR)
         .collect()
 }
 
@@ -107,7 +107,10 @@ fn nanally_fair_duel_uses_normal_talent_and_keeps_both_real_parents_across_two_c
             let parent =
                 &report["hit_receipts"][event["trigger"]["hit_index"].as_u64().unwrap() as usize];
             assert_eq!(parent["time_us"], hit["time_us"]);
-            assert_eq!(parent["damage_effect_id"], "ntesim.reaction.blossom");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, parent)["packet"]["damage_effect_id"],
+                "ntesim.reaction.blossom"
+            );
             assert!(parent["applied_hp_loss"].as_u64().unwrap() > 0);
             assert_eq!(
                 parent["actor_index"],
@@ -192,7 +195,7 @@ fn nanally_fair_duel_can_trigger_a3_without_recursion_or_shared_guard() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == crate::characters::nanally::authority::PACKET)
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == crate::characters::nanally::authority::PACKET)
             .collect::<Vec<_>>();
         // Skill1.4001; own one-second Pistils3..10, or foreign Fair Duel4/6/8/10.
         assert_eq!(a3.len(), if foreign { 5 } else { 9 });
@@ -244,7 +247,13 @@ fn nanally_fair_duel_source_fixture_replays_without_fake_player_commands() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == FAIR)
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == FAIR)
             .count(),
         5
     );
@@ -332,7 +341,7 @@ fn nanally_fair_duel_ordinary_hits_do_not_trigger_it_and_hexed_counts_actual_fol
         .iter()
         .filter(|hit| {
             hit["actor_index"] == 0
-                && (hit["damage_effect_id"] == FAIR
+                && (crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == FAIR
                     || super::support::hit_metadata(&report, hit)["packet"]["semantic_tags"]
                         .as_array()
                         .is_some_and(|tags| tags.iter().any(|tag| tag == "hexed_followup")))

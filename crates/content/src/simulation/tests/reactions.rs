@@ -57,7 +57,7 @@ fn reaction_hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == effect)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
 
@@ -292,7 +292,7 @@ fn blossom_uses_owner_resistance_without_triggering_hexed_followups() {
         let pistils: Vec<_> = hits
             .iter()
             .enumerate()
-            .filter(|(_, hit)| hit["damage_effect_id"] == "ntesim.reaction.blossom")
+            .filter(|(_, hit)| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.blossom")
             .collect();
         assert_eq!(pistils.len(), 3);
         for (pistil_index, pistil) in pistils {
@@ -304,7 +304,7 @@ fn blossom_uses_owner_resistance_without_triggering_hexed_followups() {
             assert_eq!(pistil["non_crit_damage"], expected_damage);
             assert!(
                 !hits.iter().any(|hit| {
-                    hit["damage_effect_id"] == "ntesim.reaction.hexed_followup"
+                    crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.hexed_followup"
                         && hit["parent_hit_index"] == pistil_index
                 }),
                 "{element} pistil created a Hexed follow-up: {pistil}"
@@ -737,7 +737,7 @@ fn hexed_support_followup_preserves_the_parent_switch_and_owner() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let child_index = hits
         .iter()
-        .position(|hit| hit["damage_effect_id"] == "ntesim.reaction.hexed_followup")
+        .position(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.hexed_followup")
         .unwrap();
     let child = &hits[child_index];
     let parent = &hits[child_index - 1];
@@ -826,7 +826,7 @@ fn hexed_followup_damage_matches_independent_ci_oracle() {
     assert_eq!(hits0[0]["rounded_damage"], 200);
     let parent = hits0[0]["parent_hit_index"].as_u64().unwrap() as usize;
     assert_eq!(
-        rep0["hit_receipts"][parent]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&rep0, parent)["packet"]["damage_effect_id"],
         "test-incantation-effect"
     );
 

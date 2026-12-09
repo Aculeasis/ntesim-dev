@@ -210,7 +210,7 @@ fn chaos_ordinary_clock_admits_a_funded_burst() {
     let report = run(&req);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Chaos_UltraSkill1_Damage"
     );
 }

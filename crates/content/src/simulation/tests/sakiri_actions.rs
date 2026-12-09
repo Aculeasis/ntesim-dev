@@ -194,7 +194,7 @@ fn sakiri_normal_chain_native_packet_order_damage_loop_and_resonance() {
                 json!(format!("{}/{}", coefficient / (2 / divisor), divisor))
             );
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Sagiri_Melee{packet}_Damage")
             );
         }
@@ -267,7 +267,10 @@ fn sakiri_normal_chain_reset_boundaries_and_noop_switch() {
             "GE_Player_Sagiri_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }
@@ -374,7 +377,7 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         );
         assert_eq!(report["hits_settled"], 2);
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
             "GE_Player_Sagiri_Skill1_Damage"
         );
         assert_eq!(
@@ -386,7 +389,7 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
         assert_eq!(
-            report["hit_receipts"][1]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
             "GE_Player_Sagiri_Skill2_Damage"
         );
         assert_eq!(
@@ -432,7 +435,7 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         assert_eq!(report["hits_settled"], 6);
         for i in 0..5 {
             assert_eq!(
-                report["hit_receipts"][i]["damage_effect_id"],
+                crate::simulation::tests::support::json_hit_at(&report, i)["packet"]["damage_effect_id"],
                 "GE_Player_Sagiri_UltraSkill1_Damage"
             );
             assert_eq!(
@@ -445,7 +448,7 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             );
         }
         assert_eq!(
-            report["hit_receipts"][5]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 5)["packet"]["damage_effect_id"],
             "GE_Player_Sagiri_UltraSkill2_Damage"
         );
         assert_eq!(
@@ -674,7 +677,7 @@ fn sakiri_ordinary_and_a4_carriers_use_only_source_base_and_leave_break_damage_u
             .unwrap()
             .iter()
             .filter(|h| {
-                h["actor_index"] == 1 && h["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New"
+                h["actor_index"] == 1 && crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New"
             })
             .map(|h| serde_json::from_value::<ExactFraction>(h["non_crit_damage"].clone()).unwrap())
             .collect::<Vec<_>>()
@@ -687,7 +690,7 @@ fn sakiri_ordinary_and_a4_carriers_use_only_source_base_and_leave_break_damage_u
             .as_array()
             .unwrap()
             .iter()
-            .filter(|h| h["damage_effect_id"] == "ntesim.break.contribution")
+            .filter(|h| crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"] == "ntesim.break.contribution")
             .map(|h| h["non_crit_damage"].clone())
             .collect::<Vec<_>>()
     };
@@ -756,7 +759,9 @@ fn sakiri_burst_source_weapon_base_projection_and_rejected_refresh_preserve_both
             .hit_receipts
             .iter()
             .filter(|h| {
-                h.actor_index == 1 && h.damage_effect_id == "GE_Player_Mint_Melee1_Damage_New"
+                h.actor_index == 1
+                    && r.report.hit_metadata(h).unwrap().packet.damage_effect_id
+                        == "GE_Player_Mint_Melee1_Damage_New"
             })
             .map(|h| h.non_crit_damage)
             .collect::<Vec<_>>()
@@ -1053,9 +1058,12 @@ fn sakiri_direct_air_packet_preserves_rates_chain_and_energy_boundary() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(report["hits_settled"], 1);
-        assert_eq!(report["hit_receipts"][0]["ability_id"], "GA_Sagiri_Melee");
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["action"]["ability_id"],
+            "GA_Sagiri_Melee"
+        );
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
             "GE_Player_Sagiri_AirAttack1_Damage"
         );
         assert_eq!(report["hit_receipts"][0]["non_crit_damage"], expected);
@@ -1103,7 +1111,7 @@ fn sakiri_direct_air_packet_preserves_rates_chain_and_energy_boundary() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|receipt| receipt["damage_effect_id"].as_str().unwrap())
+        .map(|receipt| crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect();
     assert_eq!(
         effects,
@@ -1179,7 +1187,10 @@ fn sakiri_skill_and_burst_all_in_range_dummy_multi_target() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits = hits
         .iter()
-        .filter(|h| h["ability_id"] == "GA_Sagiri_Skill")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&report, h)["action"]["ability_id"]
+                == "GA_Sagiri_Skill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(skill_hits.len(), 4);
     assert_eq!(
@@ -1193,7 +1204,10 @@ fn sakiri_skill_and_burst_all_in_range_dummy_multi_target() {
 
     let burst_hits = hits
         .iter()
-        .filter(|h| h["ability_id"] == "GA_Sagiri_UltraSkill")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&report, h)["action"]["ability_id"]
+                == "GA_Sagiri_UltraSkill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(burst_hits.len(), 12);
     assert_eq!(
@@ -1248,12 +1262,12 @@ fn sakiri_held_skill_continues_after_switch_and_cancels_on_source_death() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[0]["actor_index"], 0);
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Sagiri_Skill1_Damage"
     );
     assert_eq!(hits[1]["actor_index"], 0);
     assert_eq!(
-        hits[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
         "GE_Player_Sagiri_Skill2_Damage"
     );
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
@@ -1303,7 +1317,7 @@ wait(0.8); sakiri attack;
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Sagiri_PerfectEvadeAttack_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Sagiri_PerfectEvadeAttack_Damage")
         .collect();
     assert_eq!(hits.len(), 1);
     let riposte_meta = super::support::hit_metadata(&report, hits[0]);
@@ -1321,7 +1335,7 @@ wait(0.8); sakiri attack;
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Sagiri_Melee1_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Sagiri_Melee1_Damage")
         .collect();
     assert_eq!(melee1_hits.len(), 1);
 
@@ -1366,15 +1380,15 @@ fn sakiri_air_skill_eating_delivers_three_packets_and_fans_out() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let s3 = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Sagiri_Skill3_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Sagiri_Skill3_Damage")
         .count();
     let s4 = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Sagiri_Skill4_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Sagiri_Skill4_Damage")
         .count();
     let s5 = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Sagiri_Skill5_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Sagiri_Skill5_Damage")
         .count();
     assert_eq!(s3, 2);
     assert_eq!(s4, 2);
@@ -1467,12 +1481,12 @@ fn sakiri_plunge_damage_and_multi_target_scope() {
 
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Sagiri_AirAttack1_Damage"
     );
     assert_eq!(hits[0]["target_index"], 0);
     assert_eq!(
-        hits[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
         "GE_Player_Sagiri_AirAttack1_Damage"
     );
     assert_eq!(hits[1]["target_index"], 1);
@@ -1536,7 +1550,15 @@ fn sakiri_live_qte_contact_settles_before_its_independent_switch_gate() {
         .report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == "GE_Player_Sagiri_QTE1_Damage")
+        .find(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Sagiri_QTE1_Damage"
+        })
         .unwrap();
     assert_eq!(qte.time_us, 1_249_921);
     assert_eq!(result.request.actions[1].timestamp_us(), 1_722_958);
@@ -1568,16 +1590,24 @@ fn sakiri_live_riposte_reaches_melee_four_or_cancels_pending_contact_with_skill(
         riposte_start + 499_897
     );
     assert_eq!(continued.report.hit_receipts.len(), 4);
-    assert!(
-        continued.report.hit_receipts[1..]
-            .iter()
-            .all(|hit| { hit.damage_effect_id == "GE_Player_Sagiri_Melee5_Damage" })
-    );
+    assert!(continued.report.hit_receipts[1..].iter().all(|hit| {
+        continued
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Sagiri_Melee5_Damage"
+    }));
     super::assert_native_replay(&continued);
 
     let late = run_live_sakiri(&format!("{opening} wait(0.1); sakiri attack;"));
     assert_eq!(
-        late.report.hit_receipts[1].damage_effect_id,
+        late.report
+            .hit_metadata(&late.report.hit_receipts[1])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Sagiri_Melee1_Damage"
     );
     super::assert_native_replay(&late);
@@ -1587,12 +1617,14 @@ fn sakiri_live_riposte_reaches_melee_four_or_cancels_pending_contact_with_skill(
         cancelled.request.actions[1].timestamp_us(),
         cancelled.request.actions[2].timestamp_us()
     );
-    assert!(
+    assert!(cancelled.report.hit_receipts.iter().all(|hit| {
         cancelled
             .report
-            .hit_receipts
-            .iter()
-            .all(|hit| { hit.damage_effect_id != "GE_Player_Sagiri_PerfectEvadeAttack_Damage" })
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            != "GE_Player_Sagiri_PerfectEvadeAttack_Damage"
+    }));
     super::assert_native_replay(&cancelled);
 }

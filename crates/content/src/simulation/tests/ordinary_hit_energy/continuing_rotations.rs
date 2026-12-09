@@ -173,11 +173,20 @@ fn mint_empty_energy_normal_skill_burst_rotation_spends_and_continues() {
     let expected = mint_expected_hit_sequence();
     assert_eq!(expected.len(), receipts.len());
     for (receipt, (ability, effect)) in receipts.iter().zip(expected) {
-        assert_eq!(receipt["ability_id"], ability);
-        assert_eq!(receipt["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, receipt)["action"]["ability_id"],
+            ability
+        );
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+            effect
+        );
     }
     for receipt in &receipts[64..68] {
-        assert_eq!(receipt["ability_id"], "GA_Mint019_Skill");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, receipt)["action"]["ability_id"],
+            "GA_Mint019_Skill"
+        );
     }
     assert_mint_spend_and_remainder(&report);
 }
@@ -323,8 +332,14 @@ fn assert_sakiri_damage_receipts(report: &Value) {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(expected.len(), hits.len());
     for (hit, (ability, effect, numerator, denominator)) in hits.iter().zip(expected) {
-        assert_eq!(hit["ability_id"], ability);
-        assert_eq!(hit["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, hit)["action"]["ability_id"],
+            ability
+        );
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+            effect
+        );
         assert_eq!(
             hit["non_crit_damage"],
             json!(format!("{}/{}", numerator, denominator))

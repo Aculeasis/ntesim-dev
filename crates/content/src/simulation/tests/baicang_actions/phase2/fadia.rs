@@ -54,7 +54,10 @@ fn fadia_autonomous_three_assists_need_no_authored_actions_and_keep_fractional_l
     }
     for hit in report["hit_receipts"].as_array().unwrap() {
         assert!(hit["command_index"].is_null());
-        assert_eq!(hit["ability_id"], "GA_Cang_WorldPas_Fadia");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+            "GA_Cang_WorldPas_Fadia"
+        );
         let event = &events[hit["autonomous_event_index"].as_u64().unwrap() as usize];
         assert_eq!(hit["time_us"], event["time_us"].as_u64().unwrap() + 633_912);
         assert_eq!(
@@ -220,7 +223,7 @@ fn fadia_autonomous_heal_clips_both_healing_zones_once_to_the_captured_recipient
         request: &req,
         queue: &mut Default::default(),
         sequence: &mut 0,
-        trace: &mut Vec::new(),
+        trace: &mut crate::simulation::GameTrace::new(true),
     };
     crate::characters::baicang::fadia_assist::connected(
         &mut ctx,
@@ -271,7 +274,7 @@ fn fadia_autonomous_max_hp_settlement_is_a_causal_callback_and_does_not_touch_sk
         .insert("GA_Cang_Skill".into(), 14_000_000);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut seq = 42;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = crate::runtime_api::CallbackContext {
         state: &mut state,
         request: &req,
@@ -334,7 +337,7 @@ fn fadia_autonomous_word_and_break_descendants_keep_the_event_without_inventing_
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Cang_WorldA_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_WorldA_Damage")
         .unwrap();
     assert_eq!(silence["autonomous_event_index"], 0);
     assert!(silence["command_index"].is_null());

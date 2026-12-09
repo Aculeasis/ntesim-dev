@@ -44,15 +44,21 @@ export function createReplay(
       if (e.admitted && e.owner !== null) lastActions.set(e.owner, e);
       if (e.kind === 'state_boundary') {
         const frame = report.state_timeline[e.frameIndex];
-        for (const actor of frame.actors ?? []) {
-          native.actors[actor.slot] =
-            frame.boundary.kind === 'event'
-              ? applyActorDelta(native.actors[actor.slot], actor)
-              : actorSummaryFromDelta(actor);
+        if (frame.boundary.kind === 'final') {
+          native.actors = [...report.final_actor_states];
+          native.targets = [...report.final_target_states];
+          native.buffs = [...report.final_buff_state.instances];
+        } else {
+          for (const actor of frame.actors ?? []) {
+            native.actors[actor.slot] =
+              frame.boundary.kind === 'event'
+                ? applyActorDelta(native.actors[actor.slot], actor)
+                : actorSummaryFromDelta(actor);
+          }
+          for (const target of frame.targets ?? []) native.targets[target.target_index] = target;
+          if (frame.buffs) native.buffs = [...frame.buffs];
+          else if (frame.buff_diff) native.buffs = applyBuffDiff(native.buffs, frame.buff_diff);
         }
-        for (const target of frame.targets ?? []) native.targets[target.target_index] = target;
-        if (frame.buffs) native.buffs = [...frame.buffs];
-        else if (frame.buff_diff) native.buffs = applyBuffDiff(native.buffs, frame.buff_diff);
         if (frame.stamina !== undefined && frame.stamina !== null) native.stamina = frame.stamina;
         if (frame.timers) native.timers = [...frame.timers];
         Object.assign(native, {

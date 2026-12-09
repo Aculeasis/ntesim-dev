@@ -214,7 +214,7 @@ fn source_support_readiness_matches_the_actual_entry_for_all_released_owners() {
             .report
             .hit_receipts
             .iter()
-            .any(|hit| hit.ability_id == ability);
+            .any(|hit| observed.report.hit_metadata(hit).unwrap().action.ability_id == ability);
         if !ready || !dispatched || !delivered {
             mismatches.push(format!(
                 "{name}: ready={ready}, dispatched={dispatched}, delivered={delivered}"

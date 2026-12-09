@@ -42,7 +42,7 @@ pub(crate) fn heal_tick(
                 .checked_add(1)
                 .ok_or("Edgar healing generation overflow")?;
         }
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "BuffTickOrExpiry".into(),
             event_kind: "edgar_healing_cancelled".into(),
@@ -73,7 +73,7 @@ pub(crate) fn heal_tick(
     let gross_heal = settlement.gross;
     let before = settlement.before_hp;
     if before == 0 {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "BuffTickOrExpiry".into(),
             event_kind: "edgar_healing_tick".into(),
@@ -92,7 +92,7 @@ pub(crate) fn heal_tick(
             }),
         });
     } else {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "BuffTickOrExpiry".into(),
             event_kind: "edgar_healing_tick".into(),

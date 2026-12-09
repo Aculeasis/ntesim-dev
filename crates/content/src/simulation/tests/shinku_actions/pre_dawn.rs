@@ -72,7 +72,9 @@ fn shinku_a2_gate_applies_only_from_prefix_two() {
                     base
                 };
                 assert_eq!(
-                    receipts[index]["damage_effect_id"], packet_id,
+                    crate::simulation::tests::support::hit_metadata(&report, &receipts[index])["packet"]
+                        ["damage_effect_id"],
+                    packet_id,
                     "awakening {awakening} hit {index}"
                 );
                 assert_eq!(
@@ -126,7 +128,9 @@ fn shinku_a2_cosmos_reduction_matches_frozen_resistance_oracle() {
                 base_exact.denominator * factor_den,
             );
             assert_eq!(
-                receipts[index]["damage_effect_id"], packet_id,
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[index])["packet"]
+                    ["damage_effect_id"],
+                packet_id,
                 "hit {index}"
             );
             assert_eq!(receipts[index]["non_crit_damage"], expected, "hit {index}");
@@ -183,7 +187,9 @@ fn shinku_a2_pre_dawn_expires_after_twenty_seconds() {
             };
             assert_eq!(receipts[index]["time_us"], 100, "ult hit {index}");
             assert_eq!(
-                receipts[index]["damage_effect_id"], packet_id,
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[index])["packet"]
+                    ["damage_effect_id"],
+                packet_id,
                 "ult hit {index}"
             );
             assert_eq!(
@@ -202,7 +208,7 @@ fn shinku_a2_pre_dawn_expires_after_twenty_seconds() {
     let skill_receipts: Vec<_> = receipts
         .iter()
         .filter(|r| {
-            r["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, r)["packet"]["damage_effect_id"]
                 .as_str()
                 .unwrap()
                 .starts_with("GE_Player_Shinku_Skill")
@@ -211,7 +217,11 @@ fn shinku_a2_pre_dawn_expires_after_twenty_seconds() {
     for (i, (packet_id, rate_milli)) in skill_packets.into_iter().enumerate() {
         let receipt = skill_receipts[i];
         assert_eq!(receipt["time_us"], 27_250_242, "skill hit {i}");
-        assert_eq!(receipt["damage_effect_id"], packet_id, "skill hit {i}");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+            packet_id,
+            "skill hit {i}"
+        );
         assert_eq!(
             receipt["non_crit_damage"],
             shinku_base_packet_damage(rate_milli, 2),
@@ -289,7 +299,10 @@ fn shinku_a2_pre_dawn_refreshes_on_later_ultimate_hits() {
     let receipts = report["hit_receipts"].as_array().unwrap();
     let ultra_hits: Vec<_> = receipts
         .iter()
-        .filter(|r| r["ability_id"] == "GA_Shinku_UltraSkill")
+        .filter(|r| {
+            crate::simulation::tests::support::hit_metadata(&report, r)["action"]["ability_id"]
+                == "GA_Shinku_UltraSkill"
+        })
         .collect();
     assert_eq!(ultra_hits.len(), 18);
     let mut index = 0;
@@ -309,7 +322,9 @@ fn shinku_a2_pre_dawn_refreshes_on_later_ultimate_hits() {
                     "cast {cast} hit {index}"
                 );
                 assert_eq!(
-                    ultra_hits[index]["damage_effect_id"], packet_id,
+                    crate::simulation::tests::support::hit_metadata(&report, ultra_hits[index])["packet"]
+                        ["damage_effect_id"],
+                    packet_id,
                     "cast {cast} hit {index}"
                 );
                 assert_eq!(
@@ -324,7 +339,7 @@ fn shinku_a2_pre_dawn_refreshes_on_later_ultimate_hits() {
         .iter()
         .filter(|r| {
             r["time_us"] == 25_250_242
-                && r["damage_effect_id"]
+                && crate::simulation::tests::support::hit_metadata(&report, r)["packet"]["damage_effect_id"]
                     .as_str()
                     .unwrap()
                     .starts_with("GE_Player_Shinku_Melee")
@@ -340,7 +355,8 @@ fn shinku_a2_pre_dawn_refreshes_on_later_ultimate_hits() {
         let rage_base = shinku_rage_packet_damage(rate_milli, 2);
         let still_reduced = melee_20s[i];
         assert_eq!(
-            still_reduced["damage_effect_id"], packet_id,
+            crate::simulation::tests::support::hit_metadata(&report, still_reduced)["packet"]["damage_effect_id"],
+            packet_id,
             "melee hit {i}"
         );
         assert_eq!(
@@ -358,7 +374,7 @@ fn shinku_a2_pre_dawn_refreshes_on_later_ultimate_hits() {
         .iter()
         .filter(|r| {
             r["time_us"] == 51_500_484
-                && r["damage_effect_id"]
+                && crate::simulation::tests::support::hit_metadata(&report, r)["packet"]["damage_effect_id"]
                     .as_str()
                     .unwrap()
                     .starts_with("GE_Player_Shinku_Skill")
@@ -367,7 +383,11 @@ fn shinku_a2_pre_dawn_refreshes_on_later_ultimate_hits() {
     for (i, (packet_id, rate_milli)) in skill_packets.into_iter().enumerate() {
         let base = shinku_base_packet_damage(rate_milli, 2);
         let expired = skill_40s[i];
-        assert_eq!(expired["damage_effect_id"], packet_id, "late skill hit {i}");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, expired)["packet"]["damage_effect_id"],
+            packet_id,
+            "late skill hit {i}"
+        );
         assert_eq!(
             expired["non_crit_damage"], base,
             "late skill hit {i}: at exact expiry, must be base damage"
@@ -433,7 +453,9 @@ fn shinku_a2_pre_dawn_applies_only_to_cosmos_hits() {
                 shinku_reduced(base)
             };
             assert_eq!(
-                receipts[index]["damage_effect_id"], packet_id,
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[index])["packet"]
+                    ["damage_effect_id"],
+                packet_id,
                 "ult hit {index}"
             );
             assert_eq!(
@@ -453,7 +475,11 @@ fn shinku_a2_pre_dawn_applies_only_to_cosmos_hits() {
         let receipt = &receipts[9 + i];
         assert_eq!(receipt["time_us"], time, "mint hit {i}");
         assert_eq!(receipt["actor_index"], 1, "mint hit {i}");
-        assert_eq!(receipt["damage_effect_id"], packet_id, "mint hit {i}");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+            packet_id,
+            "mint hit {i}"
+        );
         assert_eq!(
             receipt["non_crit_damage"], expected,
             "mint hit {i}: Nature packet must ignore the Cosmos shred"

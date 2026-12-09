@@ -149,7 +149,7 @@ pub(crate) fn apply_stack(ctx: &mut CallbackContext<'_>, actor_index: usize) -> 
         .iter()
         .find(|buff| buff.id == BUFF_ID && buff.owner_actor == actor_index)
         .map_or(0, |buff| buff.stacks);
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "dotted_horizon_stack".into(),

@@ -202,11 +202,11 @@ pub(in crate::simulation) fn end(
         ctx,
         "reaction_nova_ended",
         Some(event.snapshot.owner_index),
-        Some(GameEventPayload {
+        || GameEventPayload {
             target_index: Some(event.target_index),
             nova_generation: Some(event.generation),
             ..Default::default()
-        }),
+        },
     );
     if reapply && !ctx.state.reactions.nova.contains_key(&event.target_index) {
         apply_with_lineage(
@@ -217,16 +217,13 @@ pub(in crate::simulation) fn end(
             false,
         )?;
         ctx.state.reactions.record_reaction(ReactionKind::Nova);
-        trace(
-            ctx,
-            "reaction_nova_reapplied",
-            Some(owner_index),
-            Some(GameEventPayload {
+        trace(ctx, "reaction_nova_reapplied", Some(owner_index), || {
+            GameEventPayload {
                 target_index: Some(event.target_index),
                 nova_generation: Some(event.generation),
                 ..Default::default()
-            }),
-        );
+            }
+        });
     }
     Ok(())
 }

@@ -224,7 +224,7 @@ pub(crate) fn apply_off_field_stack(
         .map(|buff| buff.stacks)
         .sum::<u32>();
 
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now,
         phase: "ProcCallback".into(),
         event_kind: "bit_game_off_field_stack".into(),
@@ -284,7 +284,7 @@ pub(crate) fn apply_on_field_stack(
         .map(|buff| buff.stacks)
         .sum::<u32>();
 
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now,
         phase: "ProcCallback".into(),
         event_kind: "bit_game_on_field_stack".into(),

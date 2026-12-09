@@ -26,7 +26,7 @@ fn spreads(report: &Value, time: u64) -> Vec<u64> {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["time_us"] == time && hit["damage_effect_id"] == "GE_Player_Skia_UltraSkill1_Damage"
+            hit["time_us"] == time && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_UltraSkill1_Damage"
         })
         .map(|hit| {
             assert_eq!(hit["non_crit_damage"], json!("2902/1"));
@@ -91,7 +91,7 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Skia_UltraSkill2_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_UltraSkill2_Damage")
             .collect();
         assert_eq!(bites.len(), 6);
         assert!(bites.iter().all(|hit| hit["target_index"] == 0));

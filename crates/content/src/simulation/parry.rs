@@ -51,7 +51,7 @@ pub(super) fn validate(request: &super::GameScenarioRequest) -> Result<(), Strin
 pub(super) fn settle(
     ctx: &mut CallbackContext<'_>,
     event_index: usize,
-) -> Result<GameActorParryReceipt, String> {
+) -> Result<Option<GameActorParryReceipt>, String> {
     let actor_index = match ctx.request.parry_events[event_index] {
         super::GameActorParryEvent::At { actor_index, .. } => actor_index,
         super::GameActorParryEvent::AfterAction { command_index } => {
@@ -59,7 +59,7 @@ pub(super) fn settle(
         }
     };
     let receipt = crate::registry::parry_actor(ctx, actor_index, event_index)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "actor_parry".into(),
@@ -76,7 +76,7 @@ pub(super) fn settle(
             ..Default::default()
         }),
     });
-    Ok(receipt)
+    Ok(ctx.state.record_detail.then_some(receipt))
 }
 
 fn action_owner(

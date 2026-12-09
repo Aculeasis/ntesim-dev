@@ -37,7 +37,10 @@ fn s4_four_actor_packets_shared_stats_resources_and_replay() {
                     *counts
                         .entry((
                             hit["actor_index"].as_u64().unwrap(),
-                            hit["damage_effect_id"].as_str().unwrap(),
+                            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]
+                                ["damage_effect_id"]
+                                .as_str()
+                                .unwrap(),
                         ))
                         .or_insert(0) += 1;
                     counts
@@ -52,7 +55,7 @@ fn s4_four_actor_packets_shared_stats_resources_and_replay() {
     // (2332 + 1641/5) * 2.571 * 1.1 * (200/371) * .8.
     let iroi = hits
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage")
         .unwrap();
     assert_eq!(iroi["time_us"], 3_600_000);
     let expected = ExactFraction::new(

@@ -55,6 +55,15 @@ impl Stream {
     }
 
     fn draw(&mut self, name: &str) -> Result<Draw, String> {
+        let (index, value) = self.next_word()?;
+        Ok(Draw {
+            stream: name.into(),
+            index,
+            value,
+        })
+    }
+
+    fn next_word(&mut self) -> Result<(u64, u32), String> {
         let next = self
             .draws
             .checked_add(1)
@@ -62,11 +71,7 @@ impl Stream {
         let index = self.draws;
         let value = self.word();
         self.draws = next;
-        Ok(Draw {
-            stream: name.into(),
-            index,
-            value,
-        })
+        Ok((index, value))
     }
 }
 
@@ -119,30 +124,51 @@ impl Rng {
         self.uniform_with_limit(name, bound, MAX_ATTEMPTS)
     }
 
+    pub fn uniform_value(&mut self, name: &str, bound: u64) -> Result<u64, String> {
+        self.uniform_words(name, bound, MAX_ATTEMPTS, |_, _| {})
+    }
+
     fn uniform_with_limit(
         &mut self,
         name: &str,
         bound: u64,
         limit: usize,
     ) -> Result<Sample, String> {
+        let mut draws = Vec::new();
+        let value = self.uniform_words(name, bound, limit, |index, value| {
+            draws.push(Draw {
+                stream: name.into(),
+                index,
+                value,
+            });
+        })?;
+        Ok(Sample {
+            bound,
+            value,
+            draws,
+        })
+    }
+
+    fn uniform_words(
+        &mut self,
+        name: &str,
+        bound: u64,
+        limit: usize,
+        mut observe: impl FnMut(u64, u32),
+    ) -> Result<u64, String> {
         if !(1..=WORD_RANGE).contains(&bound) {
             return Err("RNG bound must be in 1..=2^32".into());
         }
         let original = self.streams.get_mut(name).ok_or("unknown RNG stream")?;
         let mut candidate = original.clone();
         let threshold = WORD_RANGE % bound;
-        let mut draws = Vec::new();
         for _ in 0..limit {
-            let draw = candidate.draw(name)?;
-            let word = u64::from(draw.value);
-            draws.push(draw);
+            let (index, value) = candidate.next_word()?;
+            let word = u64::from(value);
+            observe(index, value);
             if word >= threshold {
                 *original = candidate;
-                return Ok(Sample {
-                    bound,
-                    value: word % bound,
-                    draws,
-                });
+                return Ok(word % bound);
             }
         }
         Err("RNG rejection attempt limit exceeded".into())

@@ -38,11 +38,11 @@ pub(super) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
 pub(super) fn settle(
     ctx: &mut CallbackContext<'_>,
     event_index: usize,
-) -> Result<GameActorInterruptReceipt, String> {
+) -> Result<Option<GameActorInterruptReceipt>, String> {
     let actor_index = ctx.request.interrupt_events[event_index].actor_index;
     if let Some(receipt) = crate::gear::arc::Arc::interrupt_startup(ctx, actor_index, event_index)?
     {
-        ctx.trace.push(super::GameEventReceipt {
+        ctx.trace.detail(|| super::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "SettlementAndDeath".into(),
             event_kind: "actor_interrupt".into(),
@@ -60,7 +60,7 @@ pub(super) fn settle(
                 ..Default::default()
             }),
         });
-        return Ok(receipt);
+        return Ok(ctx.state.record_detail.then_some(receipt));
     }
     if let Some(pressure) = ctx.request.interrupt_events[event_index].armor_damage
         && ctx.request.actors[actor_index].character_id == "character:1036"
@@ -68,24 +68,27 @@ pub(super) fn settle(
     {
         let actor = &ctx.state.actors[actor_index];
         let cooldown = actor.ability_cooldowns.get("GA_Zankou_Skill").copied();
-        return Ok(GameActorInterruptReceipt {
-            time_us: ctx.state.current_time_us,
-            actor_index,
-            event_index,
-            interrupted_command_index: None,
-            cancelled_hit_deliveries: 0,
-            field_cancelled: false,
-            recovery_before_us: actor.locked_until_us,
-            recovery_after_us: actor.locked_until_us,
-            skill_cooldown_before_us: cooldown,
-            skill_cooldown_after_us: cooldown,
-        });
+        return Ok(ctx
+            .state
+            .record_detail
+            .then_some(GameActorInterruptReceipt {
+                time_us: ctx.state.current_time_us,
+                actor_index,
+                event_index,
+                interrupted_command_index: None,
+                cancelled_hit_deliveries: 0,
+                field_cancelled: false,
+                recovery_before_us: actor.locked_until_us,
+                recovery_after_us: actor.locked_until_us,
+                skill_cooldown_before_us: cooldown,
+                skill_cooldown_after_us: cooldown,
+            }));
     }
     let receipt = crate::registry::interrupt_actor(ctx, actor_index, event_index)?;
     if let Some(command) = receipt.interrupted_command_index {
         super::pause::cancel_cinematic(ctx.state, ctx.queue, actor_index, Some(command))?;
     }
-    ctx.trace.push(super::GameEventReceipt {
+    ctx.trace.detail(|| super::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "SettlementAndDeath".into(),
         event_kind: "actor_interrupt".into(),
@@ -103,5 +106,5 @@ pub(super) fn settle(
             ..Default::default()
         }),
     });
-    Ok(receipt)
+    Ok(ctx.state.record_detail.then_some(receipt))
 }

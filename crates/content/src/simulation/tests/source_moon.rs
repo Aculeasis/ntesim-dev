@@ -81,7 +81,7 @@ fn source_moon_dream_drains_continuously_and_retains_captured_ivory_gate() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_UltraSkill1_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&value, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_UltraSkill1_Damage")
             .count(),
         3
     );
@@ -112,7 +112,7 @@ fn source_moon_horn_threshold_and_a1_entry_initialization() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_UltraSkill1_Damage")
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&value, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_UltraSkill1_Damage")
                 .count(),
             pulses
         );
@@ -210,7 +210,7 @@ fn source_moon_owner_death_ends_dream_and_invalidates_later_pulses() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_UltraSkill1_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&value, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_UltraSkill1_Damage")
             .count(),
         5
     );

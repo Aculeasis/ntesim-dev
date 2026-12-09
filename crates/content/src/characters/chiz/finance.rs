@@ -188,7 +188,7 @@ pub(crate) fn interest(
     }
     let amount = &basis * wide_fraction(super::parameters::PARAMETERS.surplus_interest)?;
     let (_, overflow) = finance.balance_mut().grant(amount.clone())?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "chiz_surplus_interest".into(),

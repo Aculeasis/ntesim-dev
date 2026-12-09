@@ -320,7 +320,7 @@ fn schedule_defeat(
     state: &mut GameSimulatorState,
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     actor_index: usize,
     target_index: usize,
     time_us: u64,
@@ -345,7 +345,7 @@ fn apply_queued_heals(
     state: &mut GameSimulatorState,
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) {
     while let Some(scheduled) = queue.pop() {
         let crate::simulation::events::GameEventData::Content(event) = scheduled.data else {
@@ -378,7 +378,7 @@ fn whale_heals_broken_kill_inside_exact_icd_window_and_isolates_wearers() {
     apply_broken(&mut state.buffs, 0, 120_000_000);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
 
     schedule_defeat(
         &req,
@@ -481,7 +481,7 @@ fn whale_unbroken_defeat_queues_nothing_and_dead_wearer_cannot_revive() {
     let mut state = GameSimulatorState::new(&req);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     schedule_defeat(
         &req,
         &mut state,
@@ -652,7 +652,7 @@ fn whale_teammate_broken_defeat_does_not_reserve_wearer_heal() {
     apply_broken(&mut state.buffs, 0, 30_000_000);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
 
     // The simulator credits the delivering actor for a Broken defeat.
     schedule_defeat(
@@ -681,7 +681,7 @@ fn whale_heal_rounds_fractional_gross_once() {
     apply_broken(&mut state.buffs, 0, 60_000_000);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     schedule_defeat(
         &req,
         &mut state,

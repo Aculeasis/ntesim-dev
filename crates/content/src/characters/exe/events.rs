@@ -495,7 +495,7 @@ pub(super) fn receipt(
     data: GameEventPayload,
 ) {
     if ctx.state.record_detail {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: event.into(),

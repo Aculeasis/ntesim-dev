@@ -242,7 +242,7 @@ struct Pause {
 fn apply(
     actor: &mut crate::simulation::state::ActorRuntime,
     queue: &mut crate::simulation::timer_queue::EventQueue,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     pause: Pause,
 ) -> Result<(), String> {
     let Pause {
@@ -265,7 +265,7 @@ fn apply(
         .map_err(|e| format!("Baicang hitstop: {e:?}"))?;
     project(actor, queue, &mut clock, index, now)?;
     actor.character.baicang_mut()?.clock = clock;
-    trace.push(crate::simulation::GameEventReceipt {
+    trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "baicang_hitstop".into(),

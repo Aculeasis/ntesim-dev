@@ -183,6 +183,10 @@ fn main() -> Result<(), String> {
                 let mut sources = std::collections::BTreeMap::<_, u128>::new();
                 let mut rounded_hits = Vec::new();
                 for hit in &execution.report.hit_receipts {
+                    let metadata = execution
+                        .report
+                        .hit_metadata(hit)
+                        .ok_or("oracle hit metadata missing")?;
                     let damage = u128::from(hit.rounded_damage);
                     total = total.checked_add(damage).ok_or("oracle damage overflow")?;
                     actors[hit.actor_index] = actors[hit.actor_index]
@@ -197,8 +201,8 @@ fn main() -> Result<(), String> {
                     let value = sources
                         .entry((
                             hit.actor_index,
-                            hit.ability_id.clone(),
-                            hit.damage_effect_id.clone(),
+                            metadata.action.ability_id.clone(),
+                            metadata.packet.damage_effect_id.clone(),
                         ))
                         .or_default();
                     *value = value.checked_add(damage).ok_or("oracle source overflow")?;

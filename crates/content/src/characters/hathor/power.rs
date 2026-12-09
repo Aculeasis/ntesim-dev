@@ -109,7 +109,7 @@ pub(super) fn grant(
         None
     };
     if let Some(blocked) = blocked {
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: phase.into(),
             event_kind: "hathor_power_rejected".into(),
@@ -243,7 +243,7 @@ pub(crate) fn defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), 
     if let Some(power) = &mut state.power {
         let removed = power.pool.spend_up_to(power.pool.current())?;
         state.express_delivery_power = 0;
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "SettlementAndDeath".into(),
             event_kind: "hathor_power_death".into(),

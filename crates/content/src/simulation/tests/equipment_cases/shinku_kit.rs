@@ -106,7 +106,7 @@ fn shinku_surging_crimson_a1_a2_a6_and_resonance_6() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+        .map(|hit| crate::simulation::tests::support::hit_metadata(&report_a6, hit)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect();
     assert_eq!(
         packet_ids,
@@ -144,7 +144,7 @@ fn shinku_surging_crimson_a1_a2_a6_and_resonance_6() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+        .map(|hit| crate::simulation::tests::support::hit_metadata(&report_a0, hit)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect();
     assert_eq!(packet_ids_a0, packet_ids);
 }

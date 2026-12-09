@@ -74,7 +74,7 @@ fn gold_wool_native_lakshana_packets_keep_one_refreshed_crit_window_through_swit
             if hit["actor_index"] != 0 {
                 continue;
             }
-            let effect = hit["damage_effect_id"].as_str().unwrap();
+            let effect = crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"].as_str().unwrap();
             let coefficient = match effect.strip_suffix("_Ultra").unwrap_or(effect) {
                 "GE_Player_Chaos_Melee1_Damage" => 182,
                 "GE_Player_Chaos_Skill1_Damage" => 825,

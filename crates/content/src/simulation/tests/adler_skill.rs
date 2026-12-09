@@ -62,7 +62,10 @@ fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits = hits
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Adler_Skill")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Adler_Skill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(skill_hits.len(), 26);
     // Both casts use .7 × 1200 DEF × half mitigation × 1.5 additive damage.
@@ -72,7 +75,7 @@ fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
             .iter()
             .filter(|hit| {
                 hit["command_index"] == command
-                    && hit["damage_effect_id"] != "GE_Player_Adler_Skill_Damage"
+                    && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != "GE_Player_Adler_Skill_Damage"
             })
             .collect();
         assert_eq!(direct.len(), 3);
@@ -80,7 +83,10 @@ fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
     }
     let normal = hits
         .iter()
-        .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+        .find(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Adler_Melee"
+        })
         .unwrap();
     assert_eq!(normal["non_crit_damage"], json!("603/4"));
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
@@ -147,8 +153,8 @@ fn selected_effects_bind_individual_adler_effects_and_count_only_resonance() {
             .unwrap()
             .iter()
             .find(|hit| {
-                hit["ability_id"] == "GA_Adler_Skill"
-                    && hit["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
+                crate::simulation::tests::support::hit_metadata(report, hit)["action"]["ability_id"] == "GA_Adler_Skill"
+                    && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
             })
             .unwrap()["non_crit_damage"]
             .clone()
@@ -195,7 +201,7 @@ fn adler_aim_and_normal_grant_distinct_karma_before_the_next_skill() {
             .iter()
             .find(|h| {
                 h["command_index"] == count
-                    && h["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
+                    && crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
             })
             .unwrap();
         // B4 raises DEF to 1200. Skill2 deals .7 × 1200 × .5 before Karma.
@@ -229,14 +235,11 @@ fn adler_skill_ticks_continue_off_field_and_stop_after_owner_or_target_defeat() 
     off_field.relative_duration_us = 1_683_512;
     let report = run_game_scenario(&off_field, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
-    assert!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|h| h["damage_effect_id"] == "GE_Player_Adler_Skill_Damage"
-                && h["actor_index"] == 0)
-    );
+    assert!(report["hit_receipts"].as_array().unwrap().iter().any(|h| {
+        crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
+            == "GE_Player_Adler_Skill_Damage"
+            && h["actor_index"] == 0
+    }));
 
     for (owner_dies, target_dies) in [(true, false), (false, true)] {
         let mut req = request();
@@ -271,7 +274,7 @@ fn adler_skill_ticks_continue_off_field_and_stop_after_owner_or_target_defeat() 
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|h| h["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
+                .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
                 .count(),
             usize::from(owner_dies),
             "owner_dies={owner_dies} target_dies={target_dies}"
@@ -292,13 +295,10 @@ fn adler_skill_train_keeps_unexpired_ticks_pending_at_a_short_horizon() {
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true);
     assert!(report["pending_events"].as_u64().unwrap() > 0);
-    assert!(
-        !report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|h| h["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
-    );
+    assert!(!report["hit_receipts"].as_array().unwrap().iter().any(|h| {
+        crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
+            == "GE_Player_Adler_Skill_Damage"
+    }));
 }
 
 #[test]
@@ -358,8 +358,8 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
         let initial = hits
             .iter()
             .filter(|hit| {
-                hit["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
-                    || hit["damage_effect_id"] == "GE_Player_Adler_Skill3_Damage"
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage"
+                    || crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill3_Damage"
             })
             .collect::<Vec<_>>();
         assert_eq!(initial.len(), 3);
@@ -370,7 +370,7 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
         }
         let ticks = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), 10);
         assert!(ticks.iter().enumerate().all(|(index, hit)| {
@@ -415,7 +415,10 @@ fn adler_skill_groups_area_contacts_and_grants_energy_once() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits = hits
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Adler_Skill")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Adler_Skill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(skill_hits.len(), 26);
     assert_eq!(
@@ -427,7 +430,7 @@ fn adler_skill_groups_area_contacts_and_grants_energy_once() {
     );
     let tick_hits = skill_hits
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
         .collect::<Vec<_>>();
     assert_eq!(tick_hits.len(), 20);
     for pair in tick_hits.as_chunks::<2>().0 {
@@ -445,7 +448,7 @@ fn adler_skill_groups_area_contacts_and_grants_energy_once() {
         assert_eq!(
             target_hits[..3]
                 .iter()
-                .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+                .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
                 .collect::<Vec<_>>(),
             [
                 "GE_Player_Adler_Skill3_Damage",
@@ -455,7 +458,7 @@ fn adler_skill_groups_area_contacts_and_grants_energy_once() {
         );
         let ticks = target_hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), 10);
         assert!(ticks.iter().enumerate().all(|(index, hit)| {
@@ -498,7 +501,10 @@ fn adler_skill_stops_only_the_defeated_targets_periodic_stream() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits = hits
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Adler_Skill")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Adler_Skill"
+        })
         .collect::<Vec<_>>();
     assert_eq!(
         skill_hits
@@ -536,11 +542,14 @@ fn adler_skill_recast_starts_a_fresh_stream_for_each_target() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Adler_Skill")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Adler_Skill"
+        })
         .collect::<Vec<_>>();
     let ticks = skill_hits
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill_Damage")
         .collect::<Vec<_>>();
     assert_eq!(ticks.len(), 22);
     assert!(ticks[..20].iter().all(|hit| hit["command_index"] == 0));

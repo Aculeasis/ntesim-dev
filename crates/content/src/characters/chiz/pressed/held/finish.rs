@@ -230,7 +230,7 @@ pub(super) fn release_before_loop(
             state.active = None;
         }
     }
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "chiz_release_before_loop".into(),
@@ -312,7 +312,7 @@ pub(super) fn start_full(
         ctx.queue,
         now,
     )?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "chiz_held_full_start".into(),

@@ -148,7 +148,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         actor_index,
         state.actors[actor_index].hp_max,
     )?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "hp_suit_max_hp_stack".into(),

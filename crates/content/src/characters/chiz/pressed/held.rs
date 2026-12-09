@@ -396,28 +396,30 @@ fn tick(
             .loop_coins
             .insert(group, ExactFraction::new(base, 1)?);
     }
-    ctx.trace.push(crate::simulation::GameEventReceipt {
-        time_us: ctx.state.current_time_us,
-        phase: "ModePause".into(),
-        event_kind: if terminal {
-            "chiz_held_terminal_spend"
-        } else {
-            "chiz_held_loop_spend"
-        }
-        .into(),
-        active_actor: ctx.state.active_actor_index,
-        hit_index: None,
-        from_actor: Some(owner),
-        to_actor: Some(owner),
-        energy_change: None,
-        energy_fanout: None,
-        data: Some(crate::simulation::GameEventPayload {
-            command_index: Some(command),
-            wide_amount: Some(ntesim_core::kernel::state::WideFraction::from(&actual)),
-            exact_raw: Some(ExactFraction::new(base, 1)?),
-            ..Default::default()
-        }),
-    });
+    ctx.trace.try_detail(|| {
+        Ok(crate::simulation::GameEventReceipt {
+            time_us: ctx.state.current_time_us,
+            phase: "ModePause".into(),
+            event_kind: if terminal {
+                "chiz_held_terminal_spend"
+            } else {
+                "chiz_held_loop_spend"
+            }
+            .into(),
+            active_actor: ctx.state.active_actor_index,
+            hit_index: None,
+            from_actor: Some(owner),
+            to_actor: Some(owner),
+            energy_change: None,
+            energy_fanout: None,
+            data: Some(crate::simulation::GameEventPayload {
+                command_index: Some(command),
+                wide_amount: Some(ntesim_core::kernel::state::WideFraction::from(&actual)),
+                exact_raw: Some(ExactFraction::new(base, 1)?),
+                ..Default::default()
+            }),
+        })
+    })?;
     if full {
         finish::start_full(ctx, owner, source, activate)?;
     }

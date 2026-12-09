@@ -147,7 +147,7 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         atk_percent: snapshot,
         hybrid_burst_recovery: Some(recovery),
     });
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ActionAdmission".into(),
         event_kind: "hathor_emergency".into(),
@@ -187,7 +187,7 @@ pub(super) fn clear_with_phase(
         .as_mut()
         && b.delivery.take().is_some()
     {
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: phase.into(),
             event_kind: "hathor_emergency_end".into(),
@@ -232,7 +232,7 @@ pub(crate) fn expire(ctx: &mut CallbackContext<'_>, event: Expiry) -> Result<(),
             now.checked_add(2_000_000)
                 .ok_or("Hathor pending ATK overflow")?,
         );
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: now,
             phase: "ModePause".into(),
             event_kind: "hathor_emergency_state_end".into(),

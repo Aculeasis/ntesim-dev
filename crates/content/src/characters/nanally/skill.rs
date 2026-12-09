@@ -132,7 +132,7 @@ pub(crate) fn on_field_exit(
         .ok_or("Nanally field exit actor missing")?;
     let state = actor.character.nanally_mut()?;
     if state.authority_until_us > ctx.state.current_time_us {
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ActionAdmission".into(),
             event_kind: "nanally_authority_end".into(),

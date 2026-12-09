@@ -95,7 +95,10 @@ fn nanally_skill_clock_interruption_keeps_only_reached_cooldown_damage_and_autho
             report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_Skill1_Damage")
+                .filter(
+                    |hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                        == "GE_Player_Nanally_Skill1_Damage"
+                )
                 .count(),
             hits as usize,
             "interrupt {at}"
@@ -114,7 +117,10 @@ fn nanally_skill_clock_interruption_keeps_only_reached_cooldown_damage_and_autho
         let probe = report
             .hit_receipts
             .iter()
-            .find(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage")
+            .find(|hit| {
+                report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "GE_Player_Nanally_Melee1_Damage"
+            })
             .unwrap();
         assert_eq!(
             probe.crit_damage,
@@ -164,7 +170,10 @@ fn nanally_skill_clock_a6_captures_combat_state_at_actual_authority_application(
     let probe = report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage")
+        .find(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Nanally_Melee1_Damage"
+        })
         .unwrap();
     // Exit after E commitment but before Authority application chooses20s, not15s.
     assert_eq!(probe.crit_damage, ExactFraction::new(1332, 5).unwrap());

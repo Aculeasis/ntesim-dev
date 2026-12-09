@@ -67,18 +67,11 @@ pub(in crate::simulation) fn on_dot_delivery(
 ) -> Result<(), String> {
     let trigger = &ctx.hits[trigger_hit_index];
     let target_index = trigger.target_index;
-    let packet = &ctx
+    let packet = ctx
         .state
-        .metadata_catalog
-        .get(trigger.metadata_id)
-        .ok_or_else(|| format!("missing metadata_catalog entry {}", trigger.metadata_id))?
-        .packet;
-    let Some(owner_index) = owner(
-        ctx,
-        target_index,
-        &packet.damage_effect_id,
-        &packet.semantic_tags,
-    ) else {
+        .hit_packet(trigger.metadata_id)
+        .ok_or_else(|| format!("missing hit metadata entry {}", trigger.metadata_id))?;
+    let Some(owner_index) = owner(ctx, target_index, packet.effect, packet.tags) else {
         return Ok(());
     };
     let current = &ctx.state.reactions.scorch[&target_index];
@@ -121,11 +114,11 @@ pub(in crate::simulation) fn on_dot_delivery(
         ctx,
         "reaction_scorch_replacement",
         Some(owner_index),
-        Some(GameEventPayload {
+        || GameEventPayload {
             target_index: Some(target_index),
             parent_hit_index: Some(trigger_hit_index),
             ..Default::default()
-        }),
+        },
     );
     Ok(())
 }

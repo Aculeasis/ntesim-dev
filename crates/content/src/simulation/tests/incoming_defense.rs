@@ -139,7 +139,7 @@ fn incoming_defense_samples_live_base_zone_then_shields_and_expiry_without_polli
         });
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = crate::runtime_api::CallbackContext {
         request: &req,
         state: &mut state,

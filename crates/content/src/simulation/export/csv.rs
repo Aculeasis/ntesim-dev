@@ -68,15 +68,19 @@ fn damage(export: &SourceReportExport) -> Result<String, String> {
             "receipt_json",
         ],
     );
-    for (i, hit) in export.execution.report.hit_receipts.iter().enumerate() {
+    let report = &export.execution.report;
+    for (i, hit) in report.hit_receipts.iter().enumerate() {
+        let metadata = report
+            .hit_metadata(hit)
+            .ok_or("invalid damage source metadata")?;
         table.push(vec![
             i.to_string(),
             hit.time_us.to_string(),
             hit.actor_index.to_string(),
             hit.active_actor_index.to_string(),
             hit.target_index.to_string(),
-            hit.ability_id.clone(),
-            hit.damage_effect_id.clone(),
+            metadata.action.ability_id.clone(),
+            metadata.packet.damage_effect_id.clone(),
             hit.damage.numerator.to_string(),
             hit.damage.denominator.to_string(),
             hit.rounded_damage.to_string(),

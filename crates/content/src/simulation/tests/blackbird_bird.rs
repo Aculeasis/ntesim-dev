@@ -48,7 +48,10 @@ fn birds(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == PACKET)
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"]
+                == PACKET
+        })
         .collect()
 }
 fn run(req: &GameScenarioRequest) -> Value {
@@ -177,7 +180,7 @@ fn blackbird_bird_recast_rearms_once_and_retains_new_cast_causality() {
             .filter(|hit| { hit["time_us"].as_u64().unwrap() >= 16_000_000 })
             .map(|hit| (
                 &hit["time_us"],
-                &hit["damage_effect_id"],
+                &crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 &hit["actor_index"]
             ))
             .collect::<Vec<_>>()
@@ -211,7 +214,7 @@ fn blackbird_bird_ignores_native_burst_ticks_after_their_owner_leaves() {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage"
+            crate::simulation::tests::support::hit_metadata(&off_field, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage"
                 && hit["time_us"].as_u64().unwrap() > 5_000_000
         })
         .collect::<Vec<_>>();

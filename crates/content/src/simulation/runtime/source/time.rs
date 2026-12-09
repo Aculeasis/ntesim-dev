@@ -61,13 +61,22 @@ impl Trial<'_> {
         context: GameTimeContextKind,
         loc: &SourceLocation,
     ) -> usize {
-        let index = self.request.input_time_contexts.len();
+        let contexts = &mut self.request.input_time_contexts;
+        if !self.execution.state.record_detail && contexts.len() > 1 {
+            // Victory stopping needs the last nonempty context after source exhaustion.
+            contexts.drain(..contexts.len() - 1);
+        }
+        let index = contexts.len();
         self.request.input_time_contexts.push(GameTimeContext {
             start_us: self.execution.state.current_time_us,
             end_us: self.request.absolute_limit_us,
             actor_index: self.execution.state.active_actor_index,
             source: GameTimeSource {
-                occurrence_index: self.occurrences.last().expect("current occurrence").index,
+                occurrence_index: self
+                    .current_occurrence
+                    .as_ref()
+                    .expect("current occurrence")
+                    .index,
                 loc: loc.clone(),
             },
             context,

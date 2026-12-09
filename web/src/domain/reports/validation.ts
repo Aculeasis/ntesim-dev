@@ -87,12 +87,9 @@ export function validateObservations(
       false,
       hit.autonomous_event_index !== undefined,
     );
-    if (
-      metadata.action.ability_id !== hit.ability_id ||
-      metadata.packet.damage_effect_id !== hit.damage_effect_id
-    )
-      throw new Error('Hit receipt metadata does not match its ability and packet owner.');
-    if (!validateDamageParent(report, hitIndex)) validateHitCommand(request, hit, metadataCatalog);
+    if ('ability_id' in hit || 'damage_effect_id' in hit)
+      throw new Error('Hit receipt duplicates its catalog identity.');
+    if (!validateDamageParent(report, hitIndex)) validateHitCommand(request, hit, metadata);
     validateReactionOrigin(report, hitIndex);
 
     validateEnergyGroupId(hit.energy_group_id);
@@ -135,12 +132,9 @@ export function validateObservations(
         {
           command_index: commandIndex,
           actor_index: occurrence.actor_index,
-          ability_id: occurrence.ability_id,
-          damage_effect_id: occurrence.damage_effect_id,
-          metadata_id: occurrence.metadata_id,
           switch_origin: occurrence.switch_origin,
         },
-        metadataCatalog,
+        metadata,
       );
       const declaration = request.action_metadata?.[String(commandIndex)];
       if (binding.kind === 'research_declared') {

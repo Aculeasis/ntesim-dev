@@ -170,7 +170,7 @@ fn zero_a3_crit_rate_a4_damage_bonus_and_a5_self_atk_buff() {
 
     assert_eq!(
         hits.iter()
-            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
             .collect::<Vec<_>>(),
         vec![
             "GE_Player_Female046_QTE1_Damage",

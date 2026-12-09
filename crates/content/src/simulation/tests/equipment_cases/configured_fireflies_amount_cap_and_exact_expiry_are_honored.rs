@@ -120,7 +120,7 @@ fn drive_team_hit(
     state.advance_unpaused_test_clock(time_us);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0u64;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     // The runner only reaches on_team_hit for connected (nonzero-damage) hits;
     // see hit/effects.rs. The synthetic packet stands in for such a hit here.
     crate::sets::fireflies::hit::on_team_hit(
@@ -152,7 +152,7 @@ fn drive_team_hit(
         )
         .unwrap();
     }
-    (state, trace)
+    (state, trace.into_events())
 }
 
 #[test]

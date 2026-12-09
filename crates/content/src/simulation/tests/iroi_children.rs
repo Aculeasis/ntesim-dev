@@ -6,7 +6,7 @@ fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_jso
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == effect)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
 
@@ -60,7 +60,7 @@ fn iroi_skill_train_follows_talents_resonance_and_a2_native_constant() {
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), if assist { 11 } else { 10 });
         assert_eq!(
-            hits[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
             "GE_Player_Oneiroi_Skill_Damage"
         );
         assert_eq!(hits[0]["time_us"], 498_799);
@@ -550,9 +550,9 @@ fn iroi_a2_ally_trigger_registers_autonomous_event() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let a2_hit = hits.iter().find(|h| {
         h["actor_index"] == 0
-            && (h["damage_effect_id"] == "GE_Damage_sheep_gun_awaken2"
-                || h["damage_effect_id"] == "GE_Damage_sheep_syringe_awaken2"
-                || h["damage_effect_id"] == "GE_Damage_sheep_trumpet_awaken2")
+            && (crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Damage_sheep_gun_awaken2"
+                || crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Damage_sheep_syringe_awaken2"
+                || crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Damage_sheep_trumpet_awaken2")
     });
     assert!(a2_hit.is_some(), "expected an A2 sheep damage hit");
     let a2_hit = a2_hit.unwrap();

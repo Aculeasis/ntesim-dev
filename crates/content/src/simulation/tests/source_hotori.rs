@@ -84,7 +84,13 @@ fn source_hotori_jump_uses_outgoing_input_gate_without_consuming_katana_count() 
         assert_eq!(times(&result, "jump"), [start]);
         if opening == "hotori burst; hotori attack;" {
             assert!(result.report.hit_receipts.iter().any(|hit| {
-                hit.damage_effect_id == "GE_Player_Jin_UltraSkillMelee2_Damage"
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_Player_Jin_UltraSkillMelee2_Damage"
                     && hit.time_us == start + 158_106
             }));
         }
@@ -105,13 +111,16 @@ fn source_hotori_adjacent_plunge_uses_ordinary_recovery_in_both_modes() {
         let adjacent = run(&format!("{opening} hotori attack; {plunge}"));
         completed(&adjacent);
         assert_eq!(adjacent.occurrences.last().unwrap().started_us, start);
-        assert!(
+        assert!(adjacent.report.hit_receipts.iter().any(|hit| {
             adjacent
                 .report
-                .hit_receipts
-                .iter()
-                .any(|hit| { hit.damage_effect_id == packet && hit.time_us == start + 282_851 })
-        );
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == packet
+                && hit.time_us == start + 282_851
+        }));
     }
 }
 
@@ -132,7 +141,15 @@ fn source_hotori_plunge_and_held_input_preserve_katana_count_and_finisher() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id.contains("AirAttack_Damage"))
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .contains("AirAttack_Damage")
+        })
         .collect();
     assert_eq!(hits.len(), 2);
     assert!(hits.iter().all(|hit| hit.scaling_rate
@@ -140,10 +157,23 @@ fn source_hotori_plunge_and_held_input_preserve_katana_count_and_finisher() {
             numerator: 18,
             denominator: 25
         }));
-    assert_eq!(hits[0].damage_effect_id, "GE_Player_Jin_AirAttack_Damage");
+    assert_eq!(
+        result
+            .report
+            .hit_metadata(hits[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
+        "GE_Player_Jin_AirAttack_Damage"
+    );
     assert_eq!(hits[0].time_us, 282_851);
     assert_eq!(
-        hits[1].damage_effect_id,
+        result
+            .report
+            .hit_metadata(hits[1])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Jin_UltraAirAttack_Damage"
     );
     let cycle = result.report.final_actor_states[0].cycle.as_ref().unwrap();
@@ -221,7 +251,15 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Jin_Melee1_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Jin_Melee1_Damage"
+        })
         .collect();
     assert_eq!(ordinary.len(), 1);
     assert!(ordinary[0].time_us > 11_834_793);
@@ -232,13 +270,15 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
         times(&full_recovery, "hotori_time_stop_expired"),
         [14_183_333]
     );
-    assert!(
+    assert!(full_recovery.report.hit_receipts.iter().any(|hit| {
         full_recovery
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Jin_Melee1_Damage")
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Jin_Melee1_Damage"
+    }));
 }
 
 #[test]
@@ -280,7 +320,11 @@ fn source_hotori_explicit_waits_consume_real_mode_budget_without_extra_attacks()
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
                 .damage_effect_id
                 .starts_with("GE_Player_Jin_UltraSkillMelee"))
             .count(),
@@ -309,7 +353,15 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "ntesim.reaction.blossom")
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "ntesim.reaction.blossom"
+            })
             .map(|hit| hit.time_us)
             .collect();
         let expected: Vec<_> = if level == 30 {

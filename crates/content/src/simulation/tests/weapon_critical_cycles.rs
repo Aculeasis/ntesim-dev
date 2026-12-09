@@ -71,7 +71,7 @@ fn check_native_cycles(source: &str, oracle: CriticalStackOracle<'_>) {
             }
             last_group = Some(time);
         }
-        let effect = hit["damage_effect_id"].as_str().unwrap();
+        let effect = crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"].as_str().unwrap();
         if time >= crescendo_until {
             crescendo = 0;
         }

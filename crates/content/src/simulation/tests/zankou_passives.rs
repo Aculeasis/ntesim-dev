@@ -189,7 +189,7 @@ fn a5_team_break_bonus_is_fourfold_for_each_living_recipient_and_ends_with_sourc
                     .unwrap()
                     .iter()
                     .find(|h| {
-                        h["damage_effect_id"] == "ntesim.break.contribution"
+                        crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"] == "ntesim.break.contribution"
                             && h["actor_index"] == owner
                     })
                     .unwrap()["non_crit_damage"]
@@ -357,7 +357,7 @@ fn crimson_reverie_self_ci_does_not_change_twinflight_nova_captures_or_child() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
             .collect();
         assert_eq!(hits.len(), 3);
         for hit in hits {

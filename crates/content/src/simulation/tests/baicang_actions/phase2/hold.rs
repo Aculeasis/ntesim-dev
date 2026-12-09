@@ -60,7 +60,10 @@ fn live_normal_stage_selects_heavy_and_retains_release_time_and_three_explosions
         held(&mut req, time, 200_000, false);
         let report = run(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
-        assert_eq!(hits[stage]["damage_effect_id"], expected);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, &hits[stage])["packet"]["damage_effect_id"],
+            expected
+        );
         assert_eq!(hits[stage]["time_us"], time + 200_000 + impact);
         assert_eq!(hits.len(), stage + 4);
         assert_eq!(
@@ -86,7 +89,10 @@ fn short_holds_remain_taps_and_the_threshold_selects_heavy() {
         let mut req = phase2_request();
         req.actions = vec![normal(0)];
         held(&mut req, 1_000_000, duration, false);
-        assert_eq!(run(&req)["hit_receipts"][1]["damage_effect_id"], packet);
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&run(&req), 1)["packet"]["damage_effect_id"],
+            packet
+        );
     }
 }
 
@@ -102,9 +108,12 @@ fn dodge_heavy_selects_movement_pays_only_one_dodge_and_discards_riposte() {
         held(&mut req, 500_000, 200_000, moving);
         req.actions.push(normal(2_500_000));
         let report = run(&req);
-        assert_eq!(report["hit_receipts"][0]["damage_effect_id"], packet);
         assert_eq!(
-            report["hit_receipts"][4]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
+            packet
+        );
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&report, 4)["packet"]["damage_effect_id"],
             "GE_Player_Cang_Melee1_Damage"
         );
         assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
@@ -185,7 +194,7 @@ fn invalid_selector_fails_atomically_instead_of_inventing_a_heavy() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .all(|hit| !hit["damage_effect_id"].as_str().unwrap().contains("Branch"))
+                .all(|hit| !crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap().contains("Branch"))
         );
     }
 }

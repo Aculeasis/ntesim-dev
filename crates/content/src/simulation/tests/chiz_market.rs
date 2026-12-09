@@ -64,7 +64,7 @@ fn chiz_market_input_prices_settle_once_cap_proceeds_and_repay_with_recipient_sh
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
             .collect();
         for (index, group) in hits.chunks(targets).enumerate() {
             assert_eq!(

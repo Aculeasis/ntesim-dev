@@ -110,7 +110,9 @@ fn twinbirds_native_blackbird_cycles_keep_psyche_and_team_self_critical_zones_se
             assert_eq!(value("crit_damage"), critical, "T{tier}: {hit}");
             assert_eq!(hit["critical"], true);
             assert_eq!(hit["rounded_damage"], critical.round_u64().unwrap());
-            if hit["damage_effect_id"] == "GE_Player_BlackBird_UltraSkill_Damage" {
+            if crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"]
+                == "GE_Player_BlackBird_UltraSkill_Damage"
+            {
                 // Nine level-one0.467 ATK packets, live base-ATK team20%,
                 // additive general/Psyche and separate additional CRIT DMG.
                 assert_eq!(

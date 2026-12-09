@@ -25,7 +25,7 @@ fn scorch(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.scorch")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch")
         .collect()
 }
 
@@ -247,7 +247,7 @@ fn silent_sunset_dot_ticks_do_not_retrigger_discord_against_active_nova() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
         .collect();
     assert_eq!(
         tomato_hits.len(),

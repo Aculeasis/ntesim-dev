@@ -169,7 +169,7 @@ pub(super) fn admit(
     if critical_success {
         dispatch_critical_dodge(ctx, command_index, actor_index)?;
     }
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ActionAdmission".into(),
         event_kind: key.into(),
@@ -350,7 +350,7 @@ fn admit_arc(
         actor_index,
         PlayerInput::Arc,
     )?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ActionAdmission".into(),
         event_kind: "arc".into(),

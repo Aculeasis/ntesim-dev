@@ -399,7 +399,7 @@ fn jiaojuan_broken_scenario_end_to_end() {
         .collect::<Vec<_>>();
     let packets = hit_receipts
         .iter()
-        .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+        .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(
         packets,

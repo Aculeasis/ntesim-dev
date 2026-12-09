@@ -34,7 +34,7 @@ fn times(report: &Value, effect: &str) -> Vec<u64> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["target_index"] == 0 && h["damage_effect_id"] == effect)
+        .filter(|h| h["target_index"] == 0 && crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"] == effect)
         .map(|h| h["time_us"].as_u64().unwrap())
         .collect()
 }

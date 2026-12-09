@@ -32,11 +32,11 @@ fn daffodil_jump_at_the_live_stage_gate_cancels_unreached_requests_and_resets_no
             .filter(|h| h["target_index"] == 0)
             .collect();
         assert_eq!(
-            hits[1]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits[1])["packet"]["damage_effect_id"],
             "GE_Player_Daffodill_Melee2_Damage"
         );
         assert_eq!(
-            hits[2]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits[2])["packet"]["damage_effect_id"],
             "GE_Player_Daffodill_Melee1_Damage"
         );
         assert_eq!(hits[2]["time_us"], 1_385_308);

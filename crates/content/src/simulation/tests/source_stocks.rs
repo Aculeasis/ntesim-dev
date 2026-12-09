@@ -98,7 +98,13 @@ fn source_chiz_separate_third_input_buffers_held_full_without_terminal_grain_spe
             .filter(|hit| {
                 hit.command_index == Some(command)
                     && matches!(
-                        hit.damage_effect_id.as_str(),
+                        result
+                            .report
+                            .hit_metadata(hit)
+                            .unwrap()
+                            .packet
+                            .damage_effect_id
+                            .as_str(),
                         "GE_Player_Chiichan073_Skill3_Damage"
                             | "GE_Player_Chiichan073_Skill4_Damage"
                     )
@@ -189,7 +195,13 @@ fn source_chiz_reserves_native_stocks_and_continues_refills_and_debt_between_cyc
             .filter(|hit| {
                 hit.command_index == Some(command)
                     && matches!(
-                        hit.damage_effect_id.as_str(),
+                        result
+                            .report
+                            .hit_metadata(hit)
+                            .unwrap()
+                            .packet
+                            .damage_effect_id
+                            .as_str(),
                         "GE_Player_Chiichan073_Skill3_Damage"
                             | "GE_Player_Chiichan073_Skill4_Damage"
                     )

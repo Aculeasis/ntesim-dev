@@ -110,7 +110,7 @@ pub(super) fn apply_damage(
 
     if state.record_detail {
         let stacks = crate::gear::active_stacks(&state.buffs, actor_index);
-        trace.push(GameEventReceipt {
+        trace.detail(|| GameEventReceipt {
             time_us: state.current_time_us,
             phase: "HitDelivery".into(),
             event_kind: "hit_damage".into(),

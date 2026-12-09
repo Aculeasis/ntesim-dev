@@ -7,10 +7,20 @@ use super::{
 };
 
 pub fn admitted_action_kind(metadata: Option<&NormalizedActionPacketMetadata>) -> &'static str {
-    if metadata.is_some_and(|item| item.action.input_role == Some(InputActionRole::Qte)) {
+    admitted_kind(
+        metadata.and_then(|item| item.action.input_role),
+        metadata.and_then(|item| item.action.primary_slot),
+    )
+}
+
+pub(crate) fn admitted_kind(
+    role: Option<InputActionRole>,
+    slot: Option<PrimaryActionSlot>,
+) -> &'static str {
+    if role == Some(InputActionRole::Qte) {
         return "qte";
     }
-    match metadata.and_then(|item| item.action.primary_slot) {
+    match slot {
         Some(PrimaryActionSlot::Normal) => "attack",
         Some(PrimaryActionSlot::Skill) => "skill",
         Some(PrimaryActionSlot::Ultimate) => "burst",
@@ -19,10 +29,22 @@ pub fn admitted_action_kind(metadata: Option<&NormalizedActionPacketMetadata>) -
 }
 
 pub fn damage_action_kind(metadata: &NormalizedActionPacketMetadata) -> &'static str {
-    if metadata.packet.packet_kind == PacketClassification::ArcChain {
+    damage_kind(
+        metadata.packet.packet_kind,
+        metadata.action.input_role,
+        metadata.action.primary_slot,
+    )
+}
+
+pub(crate) fn damage_kind(
+    packet: PacketClassification,
+    role: Option<InputActionRole>,
+    slot: Option<PrimaryActionSlot>,
+) -> &'static str {
+    if packet == PacketClassification::ArcChain {
         "arc"
     } else {
-        admitted_action_kind(Some(metadata))
+        admitted_kind(role, slot)
     }
 }
 

@@ -142,7 +142,7 @@ fn daffodil_r6_existing_snapshot_follows_rose_extension_after_source_death() {
     let mut state = GameSimulatorState::new(&req);
     let mut queue = Default::default();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     assert!(
         break_state::apply_unbalance(
             &req,
@@ -282,7 +282,7 @@ fn daffodil_r6_has_no_fresh_dead_provider_no_bar_or_zero_efficiency_fallback() {
             &mut state,
             &mut Default::default(),
             &mut 0,
-            &mut Vec::new(),
+            &mut crate::simulation::GameTrace::new(true),
             1,
             0,
             ExactFraction::new(1, 1).unwrap(),

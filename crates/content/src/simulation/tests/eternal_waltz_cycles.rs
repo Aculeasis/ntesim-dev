@@ -51,7 +51,7 @@ fn eternal_waltz_native_mental_bursts_keep_hp_scaling_and_wearer_scope_for_two_p
         let references = plain["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), references.len());
         for (hit, reference) in hits.iter().zip(references) {
-            let coefficient = match hit["damage_effect_id"].as_str().unwrap() {
+            let coefficient = match crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"].as_str().unwrap() {
                 "GE_Player_Fadia_UltraSkill1_Damage" => 67,
                 "GE_Player_Fadia_UltraSkill2_Damage" => 21,
                 "GE_Player_Fadia_UltraSkill3_Damage" => 108,

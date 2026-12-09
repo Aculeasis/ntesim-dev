@@ -124,7 +124,7 @@ export function validateInitiatingOccurrences(report: ScenarioReport) {
       )
     )
       throw new Error(
-        `Hit receipt has no admitted action metadata occurrence (${hit.damage_effect_id}, command ${hit.command_index ?? 'none'}).`,
+        `Hit receipt has no admitted action metadata occurrence (${report.metadata_catalog?.[hit.metadata_id]?.packet.damage_effect_id ?? 'unknown packet'}, command ${hit.command_index ?? 'none'}).`,
       );
   }
 }

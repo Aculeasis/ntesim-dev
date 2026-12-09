@@ -33,7 +33,7 @@ pub(crate) fn observe_admission(
     actor_index: usize,
     _ability: &str,
     metadata: &crate::simulation::metadata::ActionMetadata,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     effects::observe_support(request, state, actor_index, metadata, trace)
 }

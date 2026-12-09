@@ -5,11 +5,7 @@ import { createReplay } from '../src/domain/replay/model.ts';
 import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
 import { stackedBars } from './render-helpers.tsx';
 import { eventLocation } from '../src/domain/replay/source.ts';
-import {
-  actorSummaryFromDelta,
-  applyActorDelta,
-  applyBuffDiff,
-} from '../src/domain/reports/timeline-fold.ts';
+import { applyActorDelta, applyBuffDiff } from '../src/domain/reports/timeline-fold.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
 import {
@@ -113,9 +109,13 @@ for (const preset of ['s1', 's2', 's3'])
               applyBuffDiff(beforeBoundary.native.buffs, recorded.buff_diff),
             );
         } else {
-          for (const actor of recorded.actors ?? [])
-            assert.deepEqual(boundary.native.actors[actor.slot], actorSummaryFromDelta(actor));
-          assert.deepEqual(boundary.native.buffs, recorded.buffs);
+          assert.equal(recorded.boundary.kind, 'final');
+          assert.equal(recorded.actors, undefined);
+          assert.equal(recorded.targets, undefined);
+          assert.equal(recorded.buffs, undefined);
+          assert.deepEqual(boundary.native.actors, report.final_actor_states);
+          assert.deepEqual(boundary.native.targets, report.final_target_states);
+          assert.deepEqual(boundary.native.buffs, report.final_buff_state.instances);
         }
         for (const target of recorded.targets ?? [])
           assert.deepEqual(boundary.native.targets[target.target_index], target);
@@ -169,11 +169,17 @@ for (const preset of SCRIPT_PRESETS) {
   }
   if (['akane-stain', 'shinku-elyms'].includes(preset.id)) {
     const elymsBurstHits = execution.report.hit_receipts.filter((hit) =>
-      hit.damage_effect_id.startsWith('GE_Player_Elyms_UltraSkill'),
+      execution.report.metadata_catalog[hit.metadata_id].packet.damage_effect_id.startsWith(
+        'GE_Player_Elyms_UltraSkill',
+      ),
     );
     assert.ok(elymsBurstHits.length > 0, `${preset.id} must reach Elyms's Burst`);
     assert.ok(
-      elymsBurstHits.every((hit) => hit.damage_effect_id.startsWith('GE_Player_Elyms_UltraSkillB')),
+      elymsBurstHits.every((hit) =>
+        execution.report.metadata_catalog[hit.metadata_id].packet.damage_effect_id.startsWith(
+          'GE_Player_Elyms_UltraSkillB',
+        ),
+      ),
       `${preset.id} must reach Medium Connection before Elyms's Burst on one target`,
     );
   }
@@ -281,20 +287,25 @@ const jiuyuanExecution = engine.runSourceSample({ compiled: jiuyuanCompiled, see
 const jiuyuanReport = jiuyuanExecution.report;
 assert.equal(jiuyuanReport.execution_completed, true, jiuyuanReport.halt_diagnostic);
 for (const effect of ['GE_Player_Kuhara_SeedReaction_Damage', 'GE_Player_Kuhara_BudBoom_Damage']) {
-  const hit = jiuyuanReport.hit_receipts.find((hit) => hit.damage_effect_id === effect);
+  const hit = jiuyuanReport.hit_receipts.find(
+    (hit) => jiuyuanReport.metadata_catalog[hit.metadata_id].packet.damage_effect_id === effect,
+  );
   assert.ok(hit, effect);
   const { packet } = jiuyuanReport.metadata_catalog[hit.metadata_id];
   assert.ok(packet.semantic_tags.includes('ntesim.damage.attachment'), effect);
   assert.equal(packet.semantic_provenance?.kind, 'modeled', effect);
 }
 const followup = jiuyuanReport.hit_receipts.find(
-  (hit) => hit.damage_effect_id === 'GE_Player_Kuhara_SeedReaction_Damage',
+  (hit) =>
+    jiuyuanReport.metadata_catalog[hit.metadata_id].packet.damage_effect_id ===
+    'GE_Player_Kuhara_SeedReaction_Damage',
 );
 const cause = jiuyuanReport.autonomous_events[followup.autonomous_event_index];
 assert.equal(cause.actor_index, followup.actor_index);
 assert.equal(cause.trigger.kind, 'settled_hit');
 assert.equal(
-  jiuyuanReport.hit_receipts[cause.trigger.hit_index].damage_effect_id,
+  jiuyuanReport.metadata_catalog[jiuyuanReport.hit_receipts[cause.trigger.hit_index].metadata_id]
+    .packet.damage_effect_id,
   'ntesim.reaction.blossom',
 );
 const jiuyuanReplay = createReplay(jiuyuanExecution.request, jiuyuanReport);

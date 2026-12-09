@@ -12,7 +12,7 @@ pub(super) fn settle_adler_callback(
 ) -> Vec<crate::simulation::GameEventReceipt> {
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::characters::adler::skill::apply_blessing_shield(
         &mut crate::runtime_api::CallbackContext {
             state,
@@ -31,7 +31,7 @@ pub(super) fn settle_adler_callback(
         },
     )
     .unwrap();
-    trace
+    trace.into_events()
 }
 
 pub(super) fn settle_incoming_event(
@@ -46,7 +46,7 @@ pub(super) fn settle_incoming_event(
 ) {
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let receipt = crate::simulation::incoming::settle(
         &mut crate::runtime_api::CallbackContext {
             state,
@@ -60,7 +60,7 @@ pub(super) fn settle_incoming_event(
         delivered_damage,
     )
     .unwrap();
-    (receipt, trace)
+    (receipt, trace.into_events())
 }
 
 #[test]
@@ -279,15 +279,15 @@ fn adler_blessing_snapshots_live_def_at_its_native_marker() {
             request: &req,
             queue: &mut queue,
             sequence: &mut sequence,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
     )
     .unwrap();
-    // At Blessing the live DEF is 1000 × (1 + .2 B4 + .5 buff) + 100.
+    // At Blessing the live DEF is 1000 Ã— (1 + .2 B4 + .5 buff) + 100.
     // Expiring the DEF buff preserves the captured shield capacity.
     assert_eq!(state.actors[0].shields[0].max_hp, 2280);
     state.advance_unpaused_test_clock(2_000_000);
-    state.expire_buffs(&mut Vec::new());
+    state.expire_buffs(&mut crate::simulation::GameTrace::new(true));
     assert_eq!(state.actors[0].shields[0].max_hp, 2280);
 }
 
@@ -332,7 +332,7 @@ fn adler_recast_preserves_other_shields_and_death_lifecycle() {
             .any(|shield| shield.id == "adler.blessing:0" && shield.remaining_hp > 0)
     );
     state.actors[1].hp = 0;
-    state.actors[1].expire_shields(1);
+    state.actors[1].expire_shields(1, |_, _| {});
     assert!(state.actors[1].shields.is_empty());
 
     for dead_index in [0, 1] {
@@ -460,7 +460,7 @@ fn adler_blessing_adds_static_and_live_efficiency_once() {
         .unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::characters::adler::skill::apply_blessing_shield(
         &mut crate::runtime_api::CallbackContext {
             state: &mut state,
@@ -523,7 +523,7 @@ fn adler_rainman_shield_uses_additive_grant_snapshot_and_living_wearer() {
     assert_eq!(trace[0].event_kind, "adler_blessing_shield");
     settled_state.actors[0].hp = 500;
     settled_state.advance_unpaused_test_clock(10);
-    settled_state.expire_buffs(&mut Vec::new());
+    settled_state.expire_buffs(&mut crate::simulation::GameTrace::new(true));
     assert_eq!(settled_state.actors[0].shields[0].max_hp, 2880);
 
     let mut max_hp_state = crate::simulation::state::GameSimulatorState::new(&req);
@@ -573,7 +573,7 @@ fn adler_rainman_shield_uses_additive_grant_snapshot_and_living_wearer() {
     settle_adler_callback(&req, &mut max_hp_state, 0, 0, 1800);
     assert_eq!(max_hp_state.actors[0].shields[0].max_hp, 2700);
     max_hp_state.advance_unpaused_test_clock(10);
-    max_hp_state.expire_buffs(&mut Vec::new());
+    max_hp_state.expire_buffs(&mut crate::simulation::GameTrace::new(true));
     assert_eq!(max_hp_state.actors[0].hp, 501);
     assert_eq!(
         crate::simulation::state::effective_hp_max(
@@ -671,7 +671,10 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
     let hits = report["hit_receipts"].as_array().unwrap();
     let normal_hits = hits
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Adler_Melee")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Adler_Melee"
+        })
         .collect::<Vec<_>>();
     assert_eq!(normal_hits.len(), 2);
     assert_eq!(normal_hits[0]["non_crit_damage"], json!("21909/50"));
@@ -736,7 +739,7 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&expiry_report, hit)["action"]["ability_id"] == "GA_Adler_Melee")
         .unwrap();
     assert_eq!(expiry_melee["non_crit_damage"], json!("201/1"));
     assert!(

@@ -67,11 +67,16 @@ fn guarded_and_delayed_normals_continue_the_same_open_section() {
                 "{owner}: {next}"
             );
             assert!(
-                result
-                    .report
-                    .hit_receipts
-                    .iter()
-                    .any(|hit| { hit.command_index == Some(1) && hit.damage_effect_id == packet }),
+                result.report.hit_receipts.iter().any(|hit| {
+                    hit.command_index == Some(1)
+                        && result
+                            .report
+                            .hit_metadata(hit)
+                            .unwrap()
+                            .packet
+                            .damage_effect_id
+                            == packet
+                }),
                 "{owner}: {next}"
             );
             super::assert_native_replay(&result);
@@ -88,7 +93,14 @@ fn haniel_second_section_closes_before_ordinary_recovery() {
     assert!(inside.report.execution_completed, "{:?}", inside.diagnostic);
     assert_eq!(inside.request.actions[2].timestamp_us(), 305_512 + 620_062);
     assert!(inside.report.hit_receipts.iter().any(|hit| {
-        hit.command_index == Some(2) && hit.damage_effect_id == "GE_Player_Haniel_Melee3_Damage"
+        hit.command_index == Some(2)
+            && inside
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Haniel_Melee3_Damage"
     }));
     let closed = run(&format!("{opening} delay(18659us); haniel attack;"));
     let rejected = serde_json::to_value(&closed.report.rejected_action).unwrap();
@@ -118,7 +130,15 @@ fn aurelia_riposte_opens_the_third_legato_section_before_ordinary_recovery() {
     let contacts = &result.report.hit_receipts[1..];
     assert_eq!(contacts.len(), 3);
     for (hit, offset) in contacts.iter().zip([151_628, 290_798, 461_245]) {
-        assert_eq!(hit.damage_effect_id, "GE_Player_Mitsuki_Melee3_Damage");
+        assert_eq!(
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            "GE_Player_Mitsuki_Melee3_Damage"
+        );
         assert_eq!(hit.time_us, gate + offset);
     }
     super::assert_native_replay(&result);
@@ -160,8 +180,18 @@ fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.ability_id == "GA_Mint019_Melee")
-        .map(|hit| hit.damage_effect_id.as_str())
+        .filter(|hit| {
+            result.report.hit_metadata(hit).unwrap().action.ability_id == "GA_Mint019_Melee"
+        })
+        .map(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .as_str()
+        })
         .collect();
     assert_eq!(
         normals,

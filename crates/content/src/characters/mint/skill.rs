@@ -53,7 +53,7 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
             let state = ctx.actor.character.mint_mut()?;
             state.a1_guard_until_us =
                 Some(ctx.time_us + super::parameters::PARAMETERS.a1_guard_duration_us);
-            ctx.trace.push(crate::simulation::GameEventReceipt {
+            ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: ctx.time_us,
                 phase: "HitSettlement".into(),
                 event_kind: "mint_a1_skill_cooldown_reset".into(),
@@ -119,7 +119,7 @@ pub(crate) fn on_field_entry(
                 ctx.state.mode_clock.relative_us(),
             )
             .map_err(|e| format!("Mint passive 2 buff failed: {e:?}"))?;
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ActionAdmission".into(),
             event_kind: "mint_passive2_entry".into(),

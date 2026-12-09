@@ -232,13 +232,21 @@ fn published_shinku_skill_uses_native_three_packet_train_and_research_rules() {
         let shinku_hits = report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.actor_index == 0 && hit.ability_id == "GA_Shinku_Skill")
+            .filter(|hit| {
+                hit.actor_index == 0
+                    && report.hit_metadata(hit).unwrap().action.ability_id == "GA_Shinku_Skill"
+            })
             .collect::<Vec<_>>();
         assert_eq!(shinku_hits.len(), 3);
         assert_eq!(
             shinku_hits
                 .iter()
-                .map(|hit| hit.damage_effect_id.as_str())
+                .map(|hit| report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .as_str())
                 .collect::<Vec<_>>(),
             packet_ids
         );
@@ -301,7 +309,15 @@ fn published_shinku_skill_uses_native_three_packet_train_and_research_rules() {
         let stochastic_skill_hits = stochastic_report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.actor_index == 0 && hit.ability_id == "GA_Shinku_Skill")
+            .filter(|hit| {
+                hit.actor_index == 0
+                    && stochastic_report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .action
+                        .ability_id
+                        == "GA_Shinku_Skill"
+            })
             .collect::<Vec<_>>();
         assert_eq!(stochastic_skill_hits.len(), 3);
         assert!(

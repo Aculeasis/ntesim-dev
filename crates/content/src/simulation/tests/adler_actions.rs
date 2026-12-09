@@ -186,17 +186,17 @@ fn adler_direct_skill_and_burst_use_def_independently_of_atk() {
         );
         assert_eq!(report["hits_settled"], 23);
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
             "GE_Player_Adler_Skill3_Damage"
         );
         let burst_packet = report["hit_receipts"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["ability_id"] == "GA_Adler_UltraSkill")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Adler_UltraSkill")
             .unwrap();
         assert_eq!(
-            burst_packet["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, burst_packet)["packet"]["damage_effect_id"],
             "GE_Player_Adler_UltraSkill_Damage"
         );
         assert_eq!(report["hit_receipts"][0]["scaling_stat"], "def");
@@ -209,7 +209,7 @@ fn adler_direct_skill_and_burst_use_def_independently_of_atk() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["ability_id"] == "GA_Adler_UltraSkill")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Adler_UltraSkill")
             .unwrap();
         assert_eq!(
             burst_hit["non_crit_damage"],
@@ -290,12 +290,14 @@ fn adler_burst_counts_living_targets_and_uses_effective_def_per_strike() {
                     .unwrap();
             for hit in hits {
                 assert_eq!(hit["actor_index"], 0);
-                let expected_time =
-                    if hit["damage_effect_id"] == "GE_Player_Adler_UltraSkill_Damage1" {
-                        2_343_074
-                    } else {
-                        2_185_103
-                    };
+                let expected_time = if crate::simulation::tests::support::hit_metadata(&report, hit)
+                    ["packet"]["damage_effect_id"]
+                    == "GE_Player_Adler_UltraSkill_Damage1"
+                {
+                    2_343_074
+                } else {
+                    2_185_103
+                };
                 assert_eq!(hit["time_us"], expected_time);
                 counts[hit["target_index"].as_u64().unwrap() as usize] += 1;
                 assert_eq!(hit["scaling_stat"], "def");
@@ -346,7 +348,7 @@ fn adler_burst_uses_population_after_earlier_hits_and_keeps_pending_train() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Adler_Skill")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&skill_report, hit)["action"]["ability_id"] == "GA_Adler_Skill")
         .collect::<Vec<_>>();
     assert_eq!(skill_hits.len(), 4);
     assert_eq!(
@@ -456,10 +458,10 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
         .unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut rng = None;
     let mut hits = crate::simulation::hit_history::HitHistory::new(true);
-    let mut ledger = Vec::new();
+    let mut ledger = crate::simulation::context::ActionAdmissions::default();
     let mut ctx = crate::simulation::context::EventContext {
         request: &req,
         prepared_packets: &prepared_packets,
@@ -544,7 +546,10 @@ fn adler_delayed_def_packets_keep_off_field_owner_at_horizon_and_skip_defeated_t
     assert_eq!(hits.len(), 2);
     assert_eq!(req.actions[1].timestamp_us(), 108_602);
     for (hit, (time, hp_loss)) in hits.iter().zip([(84_078, 1008), (333_907, 492)]) {
-        assert_eq!(hit["damage_effect_id"], "GE_Player_Adler_Skill3_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            "GE_Player_Adler_Skill3_Damage"
+        );
         assert_eq!(hit["actor_index"], 0);
         assert_eq!(hit["scaling_stat"], "def");
         assert_eq!(hit["time_us"], time);
@@ -613,10 +618,10 @@ fn adler_def_scaling_reads_live_base_percent_and_flat_buffs_until_expiry() {
         .unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut rng = None;
     let mut hits = crate::simulation::hit_history::HitHistory::new(true);
-    let mut ledger = Vec::new();
+    let mut ledger = crate::simulation::context::ActionAdmissions::default();
     let mut ctx = crate::simulation::context::EventContext {
         request: &req,
         prepared_packets: &prepared_packets,
@@ -710,30 +715,33 @@ fn adler_normal_chain_settles_thirteen_hits_and_loops_at_levels_one_and_eight() 
 
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(
-            receipts[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee1_Damage"
         );
         assert_eq!(
-            receipts[1]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee2_Damage"
         );
         for item in &receipts[2..9] {
-            assert_eq!(item["damage_effect_id"], "GE_Player_Adler_Melee3_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, item)["packet"]["damage_effect_id"],
+                "GE_Player_Adler_Melee3_Damage"
+            );
         }
         assert_eq!(
-            receipts[9]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[9])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee4_1_Damage"
         );
         assert_eq!(
-            receipts[10]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[10])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee4_2_Damage"
         );
         assert_eq!(
-            receipts[11]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[11])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee4_3_Damage"
         );
         assert_eq!(
-            receipts[12]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[12])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee5_Damage"
         );
 
@@ -746,7 +754,7 @@ fn adler_normal_chain_settles_thirteen_hits_and_loops_at_levels_one_and_eight() 
             json!(format!("{}/{}", expected_6_num, expected_6_den))
         );
         assert_eq!(
-            loop_report["hit_receipts"][13]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&loop_report, 13)["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee1_Damage"
         );
     }
@@ -812,15 +820,15 @@ fn adler_normal_chain_resets_on_ability_gap_and_field_exit() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["ability_id"] == "GA_Adler_Melee")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Adler_Melee")
             .collect();
         assert_eq!(normals.len(), 2);
         assert_eq!(
-            normals[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, normals[0])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee1_Damage"
         );
         assert_eq!(
-            normals[1]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, normals[1])["packet"]["damage_effect_id"],
             format!("GE_Player_Adler_Melee{expected}_Damage")
         );
     }
@@ -897,7 +905,7 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     assert_eq!(report["hits_settled"], 2);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Adler_PerfectEvadeAttack_Damage"
     );
     assert_eq!(
@@ -905,7 +913,10 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
         "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Z"
     );
     assert_eq!(hits[0]["non_crit_damage"], json!("3016/1"));
-    assert_eq!(hits[1]["damage_effect_id"], "GE_Player_Adler_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
+        "GE_Player_Adler_Melee1_Damage"
+    );
     assert_eq!(report["final_actor_states"][0]["energy"], 5);
     assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 9);
     assert_eq!(report["final_actor_states"][0]["cycle"]["carry"], "79/200");
@@ -933,11 +944,23 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     let hits = &result.report.hit_receipts;
     assert_eq!(hits.len(), 4);
     assert!(hits[..2].iter().all(|hit| {
-        hit.damage_effect_id == "GE_Player_Adler_PerfectEvadeAttack_Damage"
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Adler_PerfectEvadeAttack_Damage"
             && hit.time_us == hits[0].time_us
     }));
     assert!(hits[2..].iter().all(|hit| {
-        hit.damage_effect_id == "GE_Player_Adler_Melee1_Damage"
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Adler_Melee1_Damage"
             && hit.time_us == hits[0].time_us + 1_159_639
     }));
 }
@@ -970,7 +993,10 @@ fn adler_plunge_damage_category_energy_and_karma() {
     );
     assert_eq!(report["hits_settled"], 1);
     let hit = &report["hit_receipts"][0];
-    assert_eq!(hit["damage_effect_id"], "GE_Player_Adler_AirAttack_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+        "GE_Player_Adler_AirAttack_Damage"
+    );
     assert_eq!(
         super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
         "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_X"
@@ -1038,8 +1064,21 @@ fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.ability_id == "GA_Adler_Skill")
-        .map(|hit| (hit.time_us, hit.damage_effect_id.as_str()))
+        .filter(|hit| {
+            result.report.hit_metadata(hit).unwrap().action.ability_id == "GA_Adler_Skill"
+        })
+        .map(|hit| {
+            (
+                hit.time_us,
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .as_str(),
+            )
+        })
         .collect::<Vec<_>>();
     let skill_start = result.request.actions[5].timestamp_us();
     assert_eq!(skill_start, 3_184_653);
@@ -1107,12 +1146,15 @@ fn adler_burst_interval_volleys_and_callbacks() {
     let hits = report["hit_receipts"].as_array().unwrap();
     for hit in &hits[0..5] {
         assert_eq!(hit["time_us"], 3_185_103);
-        assert_eq!(hit["damage_effect_id"], "GE_Player_Adler_UltraSkill_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            "GE_Player_Adler_UltraSkill_Damage"
+        );
     }
     for hit in &hits[5..10] {
         assert_eq!(hit["time_us"], 3_343_074);
         assert_eq!(
-            hit["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
             "GE_Player_Adler_UltraSkill_Damage1"
         );
     }

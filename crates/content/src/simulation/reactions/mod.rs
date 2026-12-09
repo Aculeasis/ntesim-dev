@@ -244,7 +244,7 @@ pub(super) fn try_discord_pair(
 
     ctx.state.reactions.record_reaction(ReactionKind::Discord);
 
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "reaction_discord_triggered".into(),
@@ -338,9 +338,19 @@ impl ReactionRuntime {
         Ok(self.rng.as_mut().expect("reaction RNG initialized"))
     }
 
-    fn sample_scorch(&mut self, owner_index: usize) -> Result<crate::rng::Sample, String> {
-        self.reaction_rng()?
-            .uniform(&format!("scorch:{owner_index}"), 2)
+    fn sample_scorch(
+        &mut self,
+        owner_index: usize,
+        record_detail: bool,
+    ) -> Result<(bool, Option<crate::rng::Sample>), String> {
+        let rng = self.reaction_rng()?;
+        let stream = format!("scorch:{owner_index}");
+        if record_detail {
+            let sample = rng.uniform(&stream, 2)?;
+            Ok((sample.value == 0, Some(sample)))
+        } else {
+            Ok((rng.uniform_value(&stream, 2)? == 0, None))
+        }
     }
 
     pub(super) fn rng_audit(&self) -> Result<Option<serde_json::Value>, String> {
@@ -406,9 +416,9 @@ fn trace(
     ctx: &mut EventContext<'_>,
     event_kind: &str,
     from_actor: Option<usize>,
-    data: Option<GameEventPayload>,
+    data: impl FnOnce() -> GameEventPayload,
 ) {
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: event_kind.into(),
@@ -418,7 +428,7 @@ fn trace(
         to_actor: None,
         energy_change: None,
         energy_fanout: None,
-        data,
+        data: Some(data()),
     });
 }
 

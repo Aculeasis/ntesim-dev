@@ -32,11 +32,11 @@ fn qte_generated_word_captures_burst_talent_and_retains_native_ability_identity(
     let hits = report["hit_receipts"].as_array().unwrap();
     let qte = hits
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Cang_QTE_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_QTE_Damage")
         .unwrap();
     let word = hits
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Cang_WorldA_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_WorldA_Damage")
         .unwrap();
     assert_eq!(qte["scaling_rate"], json!("2/1"));
     assert_eq!(word["scaling_rate"], json!("5553/1000"));
@@ -47,7 +47,7 @@ fn qte_generated_word_captures_burst_talent_and_retains_native_ability_identity(
     assert_eq!(word_meta["binding"]["kind"], "owner_child");
     let burst = hits
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Cang_UltraSkill2_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill2_Damage")
         .unwrap();
     assert_eq!(
         word_meta["action"],

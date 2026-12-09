@@ -141,7 +141,7 @@ fn shadow_creed_preserves_off_field_delivery_without_buffing_the_active_ally() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "caller-effect")
         .collect();
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0]["non_crit_damage"], "1000/1");

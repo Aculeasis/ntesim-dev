@@ -102,7 +102,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if marked {
         state.crime_a1_packets.insert(group.into());
     }
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.time_us,
         phase: "HitDelivery".into(),
         event_kind: "chaos_crime_gain".into(),

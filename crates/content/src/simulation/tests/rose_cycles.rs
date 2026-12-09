@@ -35,7 +35,7 @@ fn rose_native_redirect_dot_and_break_extension_keep_two_live_refinement_cycles(
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
             .collect();
         assert_eq!(ticks.len(), 56);
         for cycle in ticks.as_chunks::<28>().0 {

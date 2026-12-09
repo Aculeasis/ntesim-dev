@@ -56,7 +56,7 @@ fn whale_native_broken_defeat_cycles_preserve_zones_and_exact_thirty_second_heal
                 .iter()
                 .find(|hit| {
                     hit["time_us"] == time
-                        && hit["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage"
+                        && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage"
                 })
                 .unwrap();
             let bonus = if time % 30_000_000 == 2_216_746 {
@@ -156,7 +156,7 @@ fn whale_native_broken_defeat_cycles_preserve_zones_and_exact_thirty_second_heal
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage")
         {
             assert_eq!(
                 exact(&hit["non_crit_damage"]),

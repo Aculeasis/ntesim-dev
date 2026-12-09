@@ -575,6 +575,7 @@ pub struct GameBuffStateSummary {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct GameHitReceipt {
     /// Captured at settlement, independently of damage ownership or cast time.
     pub active_actor_index: usize,
@@ -596,8 +597,6 @@ pub struct GameHitReceipt {
     pub time_us: u64,
     pub actor_index: usize,
     pub target_index: usize,
-    pub ability_id: String,
-    pub damage_effect_id: String,
     #[serde(default)]
     pub scaling_stat: NativeScalingStat,
     #[serde(default = "Ratio::zero")]

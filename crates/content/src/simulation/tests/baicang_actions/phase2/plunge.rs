@@ -55,7 +55,10 @@ fn height_scales_each_native_packet_once_without_multiplying_resources_or_resett
                 hit["non_crit_damage"],
                 json!(format!("{}/{}", numerator, denominator))
             );
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Cang_AirAttack_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Cang_AirAttack_Damage"
+            );
         }
         let actor = &report["final_actor_states"][0];
         assert_eq!(
@@ -139,12 +142,12 @@ fn explicit_plunge_preserves_its_profile_and_discards_unused_critical_riposte() 
     req.actions.push(normal(1_500_000));
     let report = run(&req);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Cang_AirAttack_Damage"
     );
     assert_eq!(report["hit_receipts"][0]["time_us"], 1_349_876);
     assert_eq!(
-        report["hit_receipts"][2]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
         "GE_Player_Cang_Melee1_Damage"
     );
 }

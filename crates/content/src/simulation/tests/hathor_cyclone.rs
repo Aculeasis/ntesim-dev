@@ -31,7 +31,7 @@ fn hathor_cyclone_spends_one_two_three_and_preserves_real_connected_chain() {
     let cyclone: Vec<_> = hits
         .iter()
         .filter(|h| {
-            crate::characters::hathor::cyclone::packet(h["damage_effect_id"].as_str().unwrap())
+            crate::characters::hathor::cyclone::packet(crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"].as_str().unwrap())
         })
         .collect();
     assert_eq!(cyclone.len(), 12);
@@ -108,7 +108,7 @@ fn hathor_cyclone_a4_counts_completed_positive_stages_once_and_snapshots_previou
         .unwrap()
         .iter()
         .filter(|h| {
-            crate::characters::hathor::cyclone::packet(h["damage_effect_id"].as_str().unwrap())
+            crate::characters::hathor::cyclone::packet(crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"].as_str().unwrap())
         })
         .collect();
     for (index, hit) in hits.iter().enumerate() {
@@ -327,7 +327,7 @@ fn hathor_cyclone_aoe_success_is_one_increment_per_stage_and_total_cr_clamps() {
         .unwrap()
         .iter()
         .filter(|h| {
-            crate::characters::hathor::cyclone::packet(h["damage_effect_id"].as_str().unwrap())
+            crate::characters::hathor::cyclone::packet(crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"].as_str().unwrap())
         })
         .collect();
     assert_eq!(hits.len(), 36);

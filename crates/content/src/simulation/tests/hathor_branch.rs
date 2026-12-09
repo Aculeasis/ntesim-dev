@@ -31,7 +31,7 @@ fn effects(report: &Value) -> Vec<&str> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+        .map(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect()
 }
 fn times(report: &Value) -> Vec<u64> {
@@ -96,7 +96,7 @@ fn hathor_branch_launchable_lands_once_after_delivered_stage_contact_and_lock_in
     let continued = run(&req);
     assert_eq!(continued["hits_settled"], 3);
     assert_eq!(
-        continued["hit_receipts"][2]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&continued, 2)["packet"]["damage_effect_id"],
         "GE_Player_Hathor_Melee1_Damage"
     );
 }
@@ -115,7 +115,7 @@ fn hathor_branch_skill_is_rejected_until_the_landing_lock_ends() {
     // Only the stage contact delivered before admission; the landing was cancelled.
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Hathor_Melee1_Damage"
     );
 }

@@ -46,7 +46,7 @@ fn source_bullets_keeps_two_normal_marker_cycles_and_cap_without_rng_draws() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"]
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&value, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .is_some_and(|id| id.starts_with("GE_Player_Kuhara_Melee")))
                 .count(),
@@ -73,7 +73,15 @@ fn jiuyuan_source_normal_uses_separate_hits_and_contact_dependent_recovery() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id.starts_with("GE_Player_Kuhara_Melee"))
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .starts_with("GE_Player_Kuhara_Melee")
+            })
             .map(|hit| hit.time_us)
             .collect();
         assert_eq!(
@@ -110,7 +118,12 @@ fn jiuyuan_source_normal_interruption_cancels_only_pending_damage_and_bullet() {
         let hits = &result.report.hit_receipts;
         assert_eq!(hits.len(), damage_count + 1);
         assert_eq!(
-            hits.last().unwrap().damage_effect_id,
+            result
+                .report
+                .hit_metadata(hits.last().unwrap())
+                .unwrap()
+                .packet
+                .damage_effect_id,
             "GE_Player_Kuhara_Melee1_Damage"
         );
         replay(&result);
@@ -154,7 +167,13 @@ fn jiuyuan_source_skill_projects_only_reached_contact_pauses() {
             .iter()
             .filter(|hit| {
                 matches!(
-                    hit.damage_effect_id.as_str(),
+                    result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .as_str(),
                     "GE_Player_Kuhara_Skill2_Damage" | "GE_Player_Kuhara_Skill3_Damage"
                 )
             })
@@ -176,16 +195,16 @@ fn jiuyuan_source_burst_swap_uses_its_own_endpoint_after_cinematic_release() {
     let result = run(&rotation);
     assert_eq!(result.occurrences[0].completed_us, Some(5_599_719));
     assert_eq!(result.occurrences[1].started_us, 5_599_719);
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(
-                |hit| hit.damage_effect_id == "GE_Player_Kuhara_UltraSkill4_Damage"
-                    && hit.time_us == 5_283_316
-            )
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Kuhara_UltraSkill4_Damage"
+            && hit.time_us == 5_283_316
+    }));
     replay(&result);
 
     let mut early = result.request.clone();

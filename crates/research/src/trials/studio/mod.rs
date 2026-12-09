@@ -258,7 +258,11 @@ impl Collector {
     }
 
     pub fn samples(&self) -> Vec<Sample> {
-        self.rows.iter().map(|row| row.sample.clone()).collect()
+        self.samples_from(0).cloned().collect()
+    }
+
+    pub fn samples_from(&self, offset: usize) -> impl Iterator<Item = &Sample> {
+        self.rows[offset..].iter().map(|row| &row.sample)
     }
 
     fn stats_into(&self, buf: &mut Vec<f64>, get: impl Fn(&Observation) -> f64) -> Statistics {

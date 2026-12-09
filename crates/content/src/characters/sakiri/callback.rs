@@ -33,7 +33,7 @@ pub(crate) fn apply(
             )?;
         }
     }
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "sakiri_atk_buff".into(),

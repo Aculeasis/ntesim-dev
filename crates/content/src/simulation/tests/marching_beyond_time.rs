@@ -315,8 +315,14 @@ fn marching_beyond_time_native_hotori_burst_train_keeps_crit_and_samples_def_ign
         "GE_Player_Jin_UltraSkill3_Damage",
     ];
     for ((first_hit, second_hit), packet) in first.iter().zip(&second).zip(expected_packets) {
-        assert_eq!(first_hit["damage_effect_id"], packet);
-        assert_eq!(second_hit["damage_effect_id"], packet);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, first_hit)["packet"]["damage_effect_id"],
+            packet
+        );
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, second_hit)["packet"]["damage_effect_id"],
+            packet
+        );
         assert_eq!(first_hit["critical"], true);
         assert_eq!(second_hit["critical"], true);
         let first_crit = serde_json::from_value::<ExactFraction>(first_hit["crit_damage"].clone())
@@ -413,12 +419,15 @@ fn marching_beyond_time_wastetime_crit_covers_the_katana_family_until_mode_end()
         assert!(
             (crit_ratio(hit) - 1.98).abs() < 1e-12,
             "packet {} misses the consumed family bonus",
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
         );
     }
     // A Basic after the finisher ended the mode samples no family bonus.
     let next = hits.iter().find(|hit| hit["command_index"] == 18).unwrap();
-    assert_eq!(next["damage_effect_id"], "GE_Player_Jin_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, next)["packet"]["damage_effect_id"],
+        "GE_Player_Jin_Melee1_Damage"
+    );
     assert!((crit_ratio(next) - 1.5).abs() < 1e-12);
 }
 
@@ -531,10 +540,10 @@ fn marching_beyond_time_skill_restarts_wastelab_and_rejected_commands_do_not_add
     let mut state = crate::simulation::state::GameSimulatorState::new(&rejected);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut rng = None;
     let mut hits = crate::simulation::hit_history::HitHistory::new(true);
-    let mut ledger = Vec::new();
+    let mut ledger = crate::simulation::context::ActionAdmissions::default();
     let mut ctx = crate::simulation::context::EventContext {
         request: &rejected,
         prepared_packets: &prepared,

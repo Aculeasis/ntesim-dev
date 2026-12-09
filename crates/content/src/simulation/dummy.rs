@@ -38,7 +38,7 @@ pub(super) fn validate(req: &GameScenarioRequest, limits: &ExecutionLimits) -> R
 
 pub(super) fn settle(ctx: &mut CallbackContext<'_>, index: usize) -> Result<(), String> {
     let event = &ctx.request.dummy_combat_events[index];
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: match event {
             GameDummyCombatEvent::Proximity { .. } => "ModePause",

@@ -48,11 +48,11 @@ pub(super) fn apply(ctx: &mut EventContext<'_>, snapshot: ReactionSnapshot) -> R
         ctx,
         "reaction_stain_applied",
         Some(snapshot.owner_index),
-        Some(GameEventPayload {
+        || GameEventPayload {
             target_index: Some(target),
             duration_us: Some(duration_us),
             ..Default::default()
-        }),
+        },
     );
     Ok(())
 }

@@ -142,7 +142,7 @@ pub(crate) fn check(
             },
         )?;
     }
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ProcCallback".into(),
         event_kind: "baicang_fadia_assist".into(),
@@ -198,7 +198,7 @@ pub(crate) fn connected(
             hp_after: heal.after_hp,
         },
     )?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "VitalSettlement".into(),
         event_kind: "baicang_fadia_heal".into(),

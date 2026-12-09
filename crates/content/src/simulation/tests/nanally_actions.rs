@@ -131,17 +131,17 @@ fn nanally_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Skill1_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Skill1_Damage")
         {
             assert_eq!(
                 hit["non_crit_damage"],
                 json!(format!("{}/{}", expected_primary_num, expected_primary_den))
             );
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Nanally_Skill1_Damage");
+            assert_eq!(crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"], "GE_Player_Nanally_Skill1_Damage");
         }
         if expected_hits == 6 {
             assert_eq!(
-                report["hit_receipts"][2]["damage_effect_id"],
+                crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
                 "GE_Nanally010_Lv3_Damage"
             );
             assert_eq!(report["hit_receipts"][2]["non_crit_damage"], json!("270/1"));
@@ -238,7 +238,11 @@ fn nanally_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         assert_eq!(report["pending_events"], 0);
         for (index, (effect, numerator, denominator)) in expected.iter().enumerate() {
             let hit = &report["hit_receipts"][index];
-            assert_eq!(hit["damage_effect_id"], *effect, "packet {index}");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                *effect,
+                "packet {index}"
+            );
             assert_eq!(hit["actor_index"], 0, "packet {index}");
             assert_eq!(
                 hit["time_us"],
@@ -370,7 +374,7 @@ fn nanally_burst_train_keeps_off_field_owner_and_respects_horizon_and_lethal_tar
     let lethal = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(lethal["hits_settled"], 1);
     assert_eq!(
-        lethal["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&lethal, 0)["packet"]["damage_effect_id"],
         "GE_Player_Nanally_UltraSkill1_Damage"
     );
 
@@ -433,7 +437,7 @@ fn nanally_five_skill_hits_keep_one_awakening_follow_up_and_one_callback_pair() 
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Skill1_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Skill1_Damage")
         .collect();
     for (index, hit) in direct.into_iter().enumerate() {
         // First two L2 E hits precede the A3/A5 callback; later E hits sample +2% base ATK.
@@ -547,7 +551,7 @@ fn nanally_authority_crit_ends_on_field_exit_and_expiry_and_recast_rejects() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Melee1_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&off_field, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Melee1_Damage")
         .unwrap();
     assert_eq!(normal["crit_damage"], json!("7178/25"));
     assert!(
@@ -578,7 +582,7 @@ fn nanally_authority_crit_ends_on_field_exit_and_expiry_and_recast_rejects() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Melee1_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Melee1_Damage")
         .unwrap();
     assert_eq!(normal["crit_damage"], json!("8288/25"));
     let mut expired = initial.clone();
@@ -711,7 +715,8 @@ fn nanally_normal_chain_damage_multiplicity_loop_and_resonance() {
         let receipts = report["hit_receipts"].as_array().unwrap();
         for (i, (expected_effect, exp_num, exp_den)) in expected_hits.iter().enumerate() {
             assert_eq!(
-                receipts[i]["damage_effect_id"], *expected_effect,
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[i])["packet"]["damage_effect_id"],
+                *expected_effect,
                 "hit {i} effect mismatch"
             );
             assert_eq!(
@@ -765,11 +770,11 @@ fn nanally_normal_chain_resets_and_strict() {
     assert_eq!(report["hits_settled"], 2);
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
         "GE_Player_Nanally_Melee1_Damage"
     );
     assert_eq!(
-        receipts[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
         "GE_Player_Nanally_Melee1_Damage"
     );
 
@@ -812,14 +817,14 @@ fn nanally_normal_chain_resets_and_strict() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Melee1_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&swap_report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Melee1_Damage")
         .collect();
     assert_eq!(
-        swap_receipts[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&swap_report, swap_receipts[0])["packet"]["damage_effect_id"],
         "GE_Player_Nanally_Melee1_Damage"
     );
     assert_eq!(
-        swap_receipts[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&swap_report, swap_receipts[1])["packet"]["damage_effect_id"],
         "GE_Player_Nanally_Melee1_Damage"
     );
 

@@ -95,7 +95,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let group_id = group.to_owned();
     let (gain, overflow) = pool.grant(ExactFraction::new(millionths, 1_000_000)?)?;
     state.malice_packets.insert(group.into());
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.time_us,
         phase: "HitDelivery".into(),
         event_kind: "blackbird_malice_gain".into(),
@@ -172,7 +172,7 @@ pub(crate) fn connected(
         return Ok(());
     }
     let remaining = pool.current();
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "HitDelivery".into(),
         event_kind: "blackbird_malice_spend".into(),

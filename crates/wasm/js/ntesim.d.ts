@@ -54,7 +54,6 @@ export declare class NtesimWasm {
   }): {
     first_execution: any;
     failure: any;
-    samples: any[];
     observations_bin: Uint8Array;
   };
   addSourceObservationsBin(

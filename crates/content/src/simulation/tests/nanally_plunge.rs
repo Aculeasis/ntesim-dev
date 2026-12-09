@@ -141,7 +141,7 @@ fn nanally_plunge_aoe_shares_contact_and_charge_and_uses_separate_cancel_gates()
         let landings: Vec<_> = report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == PACKET)
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == PACKET)
             .collect();
         assert_eq!(landings.len(), 2);
         assert!(landings.iter().all(|hit| hit.time_us == 850_170));
@@ -196,7 +196,11 @@ fn nanally_plunge_before_landing_interruption_cancels_damage_cat_and_charge() {
     assert_eq!(reached.hit_receipts[7].time_us, 4_850_170);
     assert_eq!(reached.hit_receipts[8].time_us, 4_850_170);
     assert_eq!(
-        reached.hit_receipts[8].damage_effect_id,
+        reached
+            .hit_metadata(&reached.hit_receipts[8])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_Cat_AirAttack_Damage"
     );
     assert_eq!(reached.final_actor_states[0].granted_energy, 2);
@@ -279,7 +283,10 @@ fn nanally_plunge_cat_uses_burst_talent_without_height_and_counts_one_group_for_
     let cat: Vec<_> = report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_Cat_AirAttack_Damage")
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Nanally_Cat_AirAttack_Damage"
+        })
         .collect();
     assert_eq!(cat.len(), 2);
     assert!(cat.iter().all(|hit| hit.time_us == 4_850_170
@@ -299,12 +306,10 @@ fn nanally_plunge_cat_uses_burst_talent_without_height_and_counts_one_group_for_
     req.relative_duration_us = 11_000_000;
     let expired = run(&req);
     assert!(expired.success && expired.execution_completed);
-    assert!(
-        !expired
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Nanally_Cat_AirAttack_Damage")
-    );
+    assert!(!expired.hit_receipts.iter().any(|hit| {
+        expired.hit_metadata(hit).unwrap().packet.damage_effect_id
+            == "GE_Player_Nanally_Cat_AirAttack_Damage"
+    }));
     assert_eq!(expired.final_actor_states[0].granted_energy, 2);
 }
 

@@ -145,7 +145,6 @@ struct ChunkRequest {
 struct ChunkResponse {
     first_execution: Option<Box<SourceScenarioReport>>,
     failure: Option<Box<SourceScenarioReport>>,
-    samples: Vec<Sample>,
     observations: Vec<Observation>,
 }
 
@@ -153,7 +152,6 @@ struct ChunkResponse {
 struct ChunkMetaResponse {
     first_execution: Option<Box<SourceScenarioReport>>,
     failure: Option<Box<SourceScenarioReport>>,
-    samples: Vec<Sample>,
 }
 
 #[derive(Deserialize)]
@@ -170,14 +168,12 @@ struct AddObservationsRequest {
 struct Step {
     offset: u64,
     count: u32,
-    elapsed_ms: f64,
 }
 
 #[derive(Serialize)]
 struct Update {
     first_execution: Option<Box<SourceScenarioReport>>,
     samples_delta: Vec<Sample>,
-    aggregate: Option<Aggregate>,
     failure: Option<Box<SourceScenarioReport>>,
 }
 
@@ -202,7 +198,6 @@ struct SampleRequest {
 struct Resume {
     compiled: CompiledSourceProgram,
     samples: Vec<Sample>,
-    elapsed_ms: f64,
 }
 
 #[derive(Serialize)]
@@ -262,12 +257,8 @@ pub(super) fn dispatch_with<R>(
         "resume_source_trials" => {
             SESSION.with(|session| *session.borrow_mut() = None);
             let input: Resume = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
-            if input.samples.is_empty()
-                || input.samples.len() as u64 >= input.compiled.trials
-                || !input.elapsed_ms.is_finite()
-                || input.elapsed_ms < 0.
-            {
-                return Err("resume requires an incomplete prefix and finite elapsed time".into());
+            if input.samples.is_empty() || input.samples.len() as u64 >= input.compiled.trials {
+                return Err("resume requires an incomplete prefix".into());
             }
             start_source_trials_artifact(input.compiled)?;
             let update = SESSION.with(|cell| {
@@ -290,13 +281,12 @@ pub(super) fn dispatch_with<R>(
                     }
                 }
                 // Aggregate data always comes from reproduced reports, never the caller.
-                if session.collector.samples() != input.samples {
+                if session.collector.samples_from(0).ne(&input.samples) {
                     return Err("retained sample mismatch".into());
                 }
                 let update = Update {
                     first_execution,
-                    samples_delta: session.collector.samples(),
-                    aggregate: Some(session.collector.snapshot(input.elapsed_ms)?),
+                    samples_delta: Vec::new(),
                     failure: None,
                 };
                 *cell.borrow_mut() = Some(session);
@@ -373,10 +363,8 @@ fn step_source_trials(payload: &[u8]) -> Result<Update, String> {
             || offset
                 .checked_add(u64::from(step.count))
                 .is_none_or(|end| end > session.total)
-            || !step.elapsed_ms.is_finite()
-            || step.elapsed_ms < 0.
         {
-            return Err("invalid source trial offset/count/state/time".into());
+            return Err("invalid source trial offset/count/state".into());
         }
         let mut first_execution = None;
         let mut failure = None;
@@ -406,15 +394,9 @@ fn step_source_trials(payload: &[u8]) -> Result<Update, String> {
             failure,
             samples_delta: session
                 .collector
-                .samples()
-                .into_iter()
-                .skip(offset as usize)
+                .samples_from(offset as usize)
+                .cloned()
                 .collect(),
-            aggregate: if session.collector.completed() > 0 {
-                Some(session.collector.snapshot(step.elapsed_ms)?)
-            } else {
-                None
-            },
         })
     })
 }
@@ -435,7 +417,6 @@ fn execute_chunk_from_json(payload: &[u8]) -> Result<ChunkResponse, String> {
     }
     let mut first_execution = None;
     let mut failure = None;
-    let mut samples = Vec::with_capacity(input.count as usize);
     let mut observations = Vec::with_capacity(input.count as usize);
 
     for i in 0..input.count {
@@ -452,13 +433,11 @@ fn execute_chunk_from_json(payload: &[u8]) -> Result<ChunkResponse, String> {
                 break;
             }
         };
-        samples.push(row.sample.clone());
         observations.push(row);
     }
     Ok(ChunkResponse {
         first_execution,
         failure,
-        samples,
         observations,
     })
 }
@@ -468,7 +447,6 @@ pub(super) fn run_source_chunk_bin(input: &[u8], json: bool) -> Result<Vec<u8>, 
     let meta = ChunkMetaResponse {
         first_execution: chunk.first_execution,
         failure: chunk.failure,
-        samples: chunk.samples,
     };
     let meta_bytes = super::dispatch::encode_invoke_ok("run_source_chunk", &meta, json)?;
     let obs_bytes = super::obs_bin::encode(&chunk.observations)?;

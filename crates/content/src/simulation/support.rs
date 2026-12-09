@@ -149,7 +149,7 @@ pub(super) fn dispatch_owner_entry(
     let now = ctx.state.current_time_us;
     let config = &ctx.request.actors[actor_index];
     if ctx.state.actors[actor_index].locked_until_us > now {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: now,
             phase: "ActionAdmission".into(),
             event_kind: "owner_entry_skipped".into(),
@@ -208,7 +208,7 @@ pub(super) fn dispatch_owner_entry(
             },
         ),
     };
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now,
         phase: "ActionAdmission".into(),
         event_kind: kind.into(),
@@ -233,7 +233,7 @@ fn dispatch_entry(
     let config = &request.actors[actor_index];
     let now_us = ctx.state.current_time_us;
     let skip = |ctx: &mut EventContext<'_>, reason: String| {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: now_us,
             phase: "ActionAdmission".into(),
             event_kind: "support_dispatch_skipped".into(),
@@ -280,7 +280,7 @@ fn dispatch_entry(
     };
     match admit_support(ctx, command_index, &command, metadata) {
         Ok(None) => {
-            ctx.trace.push(GameEventReceipt {
+            ctx.trace.detail(|| GameEventReceipt {
                 time_us: now_us,
                 phase: "ActionAdmission".into(),
                 event_kind: "support_dispatch".into(),

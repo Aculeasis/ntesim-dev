@@ -41,7 +41,7 @@ fn prokaryon_uses_native_source_tags_for_nanally_plunge_and_linko_branch() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["damage_effect_id"] == packet)
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == packet)
             .unwrap();
         // Nanally's .50 landing coefficient takes the 12% bonus, while Linko's 1.00 branch does not.
         let damage =
@@ -87,10 +87,10 @@ fn prokaryon_native_chains_preserve_support_exclusion_at_every_refinement() {
             .unwrap()
             .iter()
             .filter(|hit| {
-                hit["actor_index"] == 0 && hit["damage_effect_id"] != "ntesim.reaction.blossom"
+                hit["actor_index"] == 0 && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != "ntesim.reaction.blossom"
             })
         {
-            let effect = hit["damage_effect_id"].as_str().unwrap();
+            let effect = crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
             let expected = if effect == "GE_Player_Nanally_QTE1_Damage" {
                 supports += 1;
                 ExactFraction::new(2500, 1).unwrap()

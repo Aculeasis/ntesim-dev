@@ -365,7 +365,7 @@ pub(crate) fn apply_blessing_shield(
         amount,
         duration_us,
     )?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now_us,
         phase: "ProcCallback".into(),
         event_kind: "adler_blessing_shield".into(),

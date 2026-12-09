@@ -74,7 +74,7 @@ fn reached_normal4_actor_survives_montage_exit_but_not_later_source_death() {
         state.current_time_us = now + 1;
         let request = req.clone();
         let mut seq = 10;
-        let mut trace = Vec::new();
+        let mut trace = crate::simulation::GameTrace::new(true);
         exit(
             &mut CallbackContext {
                 state: &mut state,

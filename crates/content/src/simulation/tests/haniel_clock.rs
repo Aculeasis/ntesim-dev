@@ -110,7 +110,7 @@ fn haniel_clock_normal_idle_and_other_action_reset_without_a_two_second_guess() 
     let r = run(&req);
     for index in [0, 1, 4] {
         assert_eq!(
-            r["hit_receipts"][index]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&r, index)["packet"]["damage_effect_id"],
             "GE_Player_Haniel_Melee1_Damage"
         );
     }
@@ -262,7 +262,10 @@ fn haniel_clock_field_exit_preserves_owned_ensemble_coordinate_and_live_aura() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Haniel_Skill2_Damage")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&r, h)["packet"]["damage_effect_id"]
+                == "GE_Player_Haniel_Skill2_Damage"
+        })
         .collect();
     assert_eq!(ensemble.len(), 1);
     assert_eq!(ensemble[0]["actor_index"], 0);

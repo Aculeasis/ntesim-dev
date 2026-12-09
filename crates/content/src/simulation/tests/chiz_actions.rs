@@ -165,31 +165,31 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
 
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(
-            receipts[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
             "GE_Player_Chiichan073_Melee1_Damage"
         );
         for item in &receipts[1..4] {
             assert_eq!(
-                item["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, item)["packet"]["damage_effect_id"],
                 "GE_Player_Chiichan073_Melee2_Damage"
             );
         }
         assert_eq!(
-            receipts[4]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[4])["packet"]["damage_effect_id"],
             "GE_Player_Chiichan073_Melee3_Damage"
         );
         for item in &receipts[5..10] {
             assert_eq!(
-                item["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, item)["packet"]["damage_effect_id"],
                 "GE_Player_Chiichan073_Melee4_Damage"
             );
         }
         assert_eq!(
-            receipts[10]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[10])["packet"]["damage_effect_id"],
             "GE_Player_Chiichan073_Melee5_Damage"
         );
         assert_eq!(
-            receipts[11]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[11])["packet"]["damage_effect_id"],
             "GE_Player_Chiichan073_Melee5_Damage"
         );
 
@@ -206,7 +206,7 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
             json!(six_hits_damage)
         );
         assert_eq!(
-            loop_report["hit_receipts"][12]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&loop_report, 12)["packet"]["damage_effect_id"],
             "GE_Player_Chiichan073_Melee1_Damage"
         );
     }
@@ -249,8 +249,8 @@ fn chiz_normal_chain_resets_on_ability_gap_and_field_exit() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["ability_id"] == "GA_Chiichan073_Melee")
-            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Chiichan073_Melee")
+            .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
             .collect::<Vec<_>>();
         assert_eq!(packets, expected);
     }
@@ -290,7 +290,10 @@ fn chiz_pressed_skill_delivers_both_native_packets_to_each_dummy() {
             ("GE_Player_Chiichan073_Skill1_Damage", 779_558),
         ]) {
             for (target_index, hit) in pair.iter().enumerate() {
-                assert_eq!(hit["damage_effect_id"], effect);
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                    effect
+                );
                 assert_eq!(hit["time_us"], time);
                 assert_eq!(hit["target_index"], target_index);
             }

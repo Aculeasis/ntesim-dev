@@ -206,7 +206,7 @@ pub(super) fn read(
         launch(ctx, owner, pending)?;
     }
     ctx.state.actors[owner].character.chaos_mut()?.verdict = None;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "chaos_verdict_read".into(),

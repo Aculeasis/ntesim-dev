@@ -224,7 +224,10 @@ fn knight_candy_delayed_off_field_hits_keep_wearer_stacks_and_do_not_buff_allies
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] != "GA_Sagiri_QTE")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                != "GA_Sagiri_QTE"
+        })
         .collect();
     assert_eq!(hits[0]["rounded_damage"], 1000);
     assert_eq!(hits[1]["actor_index"], 1);

@@ -104,7 +104,7 @@ fn bittercake_damage_proc_has_native_def_oracle_expiry_and_exact_cooldown() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
         hits.iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage")
             .map(|hit| hit["non_crit_damage"].as_str().unwrap())
             .collect::<Vec<_>>(),
         ["1190/1", "1008/1"]

@@ -316,7 +316,7 @@ fn apply_remora_from_owner_with_retrigger_control_applies_remora_status() {
     let limits = ExecutionLimits::default();
     let _ = crate::simulation::validation::validate_and_resolve(&req, &limits).unwrap();
     let mut exec = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut cb = crate::runtime_api::CallbackContext {
         state: &mut exec.state,
         request: &req,

@@ -69,7 +69,7 @@ fn change_actor(
         runtime.hp_max,
     )?;
     runtime.hp = runtime.hp.min(after);
-    if before != after || hp_before != runtime.hp {
+    if ctx.state.record_detail && (before != after || hp_before != runtime.hp) {
         ctx.state
             .structural_hp_changes
             .push(GameStructuralHpChange {
@@ -210,18 +210,20 @@ fn target(
     let hp_before = runtime.hp_current;
     runtime.hp_max = after;
     runtime.hp_current = runtime.hp_current.min(after);
-    ctx.state
-        .structural_hp_changes
-        .push(GameStructuralHpChange {
-            time_us: ctx.state.current_time_us,
-            source_actor_index: owner,
-            recipient: Recipient::Target(target),
-            cause,
-            max_hp_before: before,
-            max_hp_after: after,
-            hp_before,
-            hp_after: runtime.hp_current,
-        });
+    if ctx.state.record_detail {
+        ctx.state
+            .structural_hp_changes
+            .push(GameStructuralHpChange {
+                time_us: ctx.state.current_time_us,
+                source_actor_index: owner,
+                recipient: Recipient::Target(target),
+                cause,
+                max_hp_before: before,
+                max_hp_after: after,
+                hp_before,
+                hp_after: runtime.hp_current,
+            });
+    }
     Ok(())
 }
 pub(crate) fn nova_end(

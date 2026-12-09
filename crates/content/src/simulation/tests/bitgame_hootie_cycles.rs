@@ -51,7 +51,7 @@ fn bitgame_refinements_use_real_off_field_ensembles_across_continuing_cycles() {
         let hits = report["hit_receipts"].as_array().unwrap();
         let ensemble: Vec<_> = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == crate::characters::haniel::hootie::ENSEMBLE)
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == crate::characters::haniel::hootie::ENSEMBLE)
             .collect();
         assert_eq!(ensemble.len(), 8); // Four uncapped two-recipient packets, two per speaker.
         for hit in ensemble {

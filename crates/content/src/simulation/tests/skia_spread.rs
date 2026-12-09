@@ -37,7 +37,7 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
             let hits = report["hit_receipts"].as_array().unwrap();
             let spread_targets: Vec<_> = hits
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == "GE_Player_Skia_UltraSkill1_Damage")
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_UltraSkill1_Damage")
                 .map(|hit| hit["target_index"].as_u64().unwrap())
                 .collect();
             assert_eq!(
@@ -51,7 +51,7 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
             for (index, hit) in hits.iter().enumerate() {
                 let is_spread = index < spread_targets.len();
                 assert_eq!(
-                    hit["damage_effect_id"],
+                    crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                     if is_spread {
                         "GE_Player_Skia_UltraSkill1_Damage"
                     } else {

@@ -7,7 +7,7 @@ fn packets<'a>(report: &'a Value, prefix: &str) -> Vec<&'a Value> {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .unwrap()
                 .starts_with(prefix)
@@ -173,7 +173,7 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         let hits = packets(&report, "GE_Player_Kuhara_Skill");
         assert_eq!(hits.len(), 6);
         assert_eq!(
-            hits[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits[0])["packet"]["damage_effect_id"],
             "GE_Player_Kuhara_Skill1_Damage"
         );
         assert_eq!(
@@ -185,14 +185,17 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
         for hit in &hits[1..=4] {
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Kuhara_Skill2_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Kuhara_Skill2_Damage"
+            );
             assert_eq!(
                 super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
             );
         }
         assert_eq!(
-            hits[5]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits[5])["packet"]["damage_effect_id"],
             "GE_Player_Kuhara_Skill3_Damage"
         );
         assert_eq!(
@@ -258,7 +261,7 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         let hits = packets(&report, "GE_Player_Kuhara_UltraSkill");
         assert_eq!(hits.len(), 12);
         assert_eq!(
-            hits[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits[0])["packet"]["damage_effect_id"],
             "GE_Player_Kuhara_UltraSkill1_Damage"
         );
         assert_eq!(
@@ -271,7 +274,7 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         );
         for hit in &hits[1..=3] {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 "GE_Player_Kuhara_UltraSkill2_Damage"
             );
             assert_eq!(
@@ -281,7 +284,7 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         }
         for hit in &hits[4..=10] {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 "GE_Player_Kuhara_UltraSkill3_Damage"
             );
             assert_eq!(
@@ -290,7 +293,7 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             );
         }
         assert_eq!(
-            hits[11]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits[11])["packet"]["damage_effect_id"],
             "GE_Player_Kuhara_UltraSkill4_Damage"
         );
         assert_eq!(
@@ -501,7 +504,10 @@ fn jiuyuan_normal_chain_damage_multiplicity_loop_and_resonance() {
         assert_eq!(hits.len(), 12);
         let mut total = ExactFraction::new(0, 1).unwrap();
         for (hit, (packet, num, den)) in hits.into_iter().zip(expected_hits) {
-            assert_eq!(hit["damage_effect_id"], packet);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                packet
+            );
             total = total
                 .add(serde_json::from_value(hit["non_crit_damage"].clone()).unwrap())
                 .unwrap();
@@ -574,7 +580,10 @@ fn jiuyuan_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Kuhara_Melee1_Damage"
         };
         assert_eq!(
-            packets(&report, "GE_Player_Kuhara_Melee").last().unwrap()["damage_effect_id"],
+            super::support::hit_metadata(
+                &report,
+                packets(&report, "GE_Player_Kuhara_Melee").last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }

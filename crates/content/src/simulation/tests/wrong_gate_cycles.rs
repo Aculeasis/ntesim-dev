@@ -36,7 +36,7 @@ fn wrong_gate_five_refinements_use_real_iroi_heals_and_two_half_open_buff_window
         let hits = report["hit_receipts"].as_array().unwrap();
         let gun: Vec<_> = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage")
             .collect();
         assert_eq!(gun.len(), 2);
         // Under native action clock, Skill heal callback fires at 498,799 us,
@@ -50,7 +50,7 @@ fn wrong_gate_five_refinements_use_real_iroi_heals_and_two_half_open_buff_window
         }
         let normals: Vec<_> = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
             .collect();
         assert_eq!(normals.len(), 2);
         // Later owner Normal: .760 * 1160 * 1.30 = 1146.08, without ally .15.
@@ -65,7 +65,7 @@ fn wrong_gate_five_refinements_use_real_iroi_heals_and_two_half_open_buff_window
             .iter()
             .filter(|hit| {
                 hit["actor_index"] == 1
-                    && hit["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New"
+                    && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New"
             })
             .collect();
         assert_eq!(mint.len(), 4); // First packet of each stage-one input (.104 ATK).

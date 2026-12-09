@@ -43,8 +43,9 @@ export function validateHitCommand(
   request: ScenarioRequest,
   hit: Pick<
     ScenarioReport['hit_receipts'][number],
-    'command_index' | 'actor_index' | 'ability_id' | 'break_contribution' | 'switch_origin'
+    'command_index' | 'actor_index' | 'break_contribution' | 'switch_origin'
   >,
+  abilityId: string,
 ) {
   if (hit.command_index === undefined) {
     if (hit.switch_origin) throw new Error('Switch effect has no initiating command.');
@@ -91,7 +92,7 @@ export function validateHitCommand(
     (!hit.break_contribution && command.actor_index !== hit.actor_index) ||
     (!hit.break_contribution &&
       command.kind === 'invoke_ability' &&
-      command.ability_id !== hit.ability_id)
+      command.ability_id !== abilityId)
   )
     throw new Error('Hit receipt command identity differs from its initiating action.');
 }

@@ -95,7 +95,7 @@ fn words_charge_current_hp_once_per_connected_input() {
         .unwrap()
         .iter()
         .filter(|h| {
-            h["target_index"] == 0 && h["damage_effect_id"] == "GE_Player_Cang_Melee4_Damage"
+            h["target_index"] == 0 && crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_Melee4_Damage"
         })
         .map(|h| h["time_us"].as_u64().unwrap())
         .collect::<Vec<_>>();
@@ -140,12 +140,13 @@ fn branches_keep_three_slots_and_derive_one_shared_skill() {
         let hits = report["hit_receipts"].as_array().unwrap();
         let explosion_times = hits
             .iter()
-            .filter(|h| h["target_index"] == 0 && h["damage_effect_id"] == explosion)
+            .filter(|h| h["target_index"] == 0 && crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == explosion)
             .map(|h| h["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>();
         assert_eq!(explosion_times, times);
         assert_eq!(
-            hits.last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits.last().unwrap())["packet"]
+                ["damage_effect_id"],
             "GE_Player_Cang_SkillB_Damage"
         );
         assert_eq!(hits.last().unwrap()["time_us"], recovery + 666652);
@@ -222,7 +223,7 @@ fn capped_normal_and_skill_keep_the_living_aim_target() {
     ] {
         let recipients = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == effect)
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)
             .map(|hit| hit["target_index"].as_u64().unwrap())
             .collect::<std::collections::BTreeSet<_>>();
         assert_eq!(recipients, (1..cap).chain([21]).collect());
@@ -256,18 +257,18 @@ fn riposte_consumes_critical_success_once_and_plunge_is_aoe() {
     req.aim_targets.insert(1, 1);
     let report = run(&req);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Cang_PerfectEvadeAttack_Damage"
     );
     assert_eq!(
-        report["hit_receipts"][2]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
         "GE_Player_Cang_Melee1_Damage"
     );
     let bless = report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
         .unwrap();
     assert_eq!(bless["target_index"], 1);
     let mut req = phase2_request();
@@ -297,14 +298,14 @@ fn field_marker_activates_retained_words_and_heals_once() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let c = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
         .collect::<Vec<_>>();
     assert_eq!(c.len(), 1);
     assert_eq!(c[0]["time_us"], 6964744);
     assert_eq!(report["final_actor_states"][0]["hp"], 10000);
     assert_eq!(
         hits.iter()
-            .filter(|h| h["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+            .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
             .count(),
         12
     );
@@ -342,7 +343,7 @@ fn execute_is_separate_true_remaining_hp_damage() {
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(
             hits.iter()
-                .any(|h| h["damage_effect_id"] == "ntesim.baicang.execute"),
+                .any(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "ntesim.baicang.execute"),
             executed,
             "boss={boss} hp={hp}"
         );

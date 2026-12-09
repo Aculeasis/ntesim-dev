@@ -127,13 +127,15 @@ fn source_daffodil_held_combo_uses_the_native_jump_gate_and_cancels_only_future_
     assert_eq!(result.occurrences[2].started_us, 415_335);
     assert_eq!(result.occurrences[2].completed_us, Some(1_967_458));
     assert_eq!(result.report.hit_receipts.len(), 44);
-    assert!(
-        !result
+    assert!(!result.report.hit_receipts.iter().any(|hit| {
+        result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| { hit.damage_effect_id == "GE_Player_Daffodill_Melee2_1_Damage" })
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Daffodill_Melee2_1_Damage"
+    }));
     for occurrence in [&result.occurrences[2], &result.occurrences[6]] {
         let command = occurrence.command_indices[0];
         let hits: Vec<_> = result
@@ -171,7 +173,12 @@ fn source_daffodil_front_dodge_preserves_normal_progress_without_an_unrelated_ho
             .collect();
         assert_eq!(hits.len(), 2);
         assert_eq!(
-            hits[1].damage_effect_id,
+            result
+                .report
+                .hit_metadata(hits[1])
+                .unwrap()
+                .packet
+                .damage_effect_id,
             "GE_Player_Daffodill_Melee2_1_Damage"
         );
         // The Dodge adds exactly its1.014541s pause to the already admitted packet.
@@ -219,16 +226,23 @@ fn source_daffodil_jump_ends_suspension_without_delivering_the_cancelled_normal_
     assert_eq!(result.occurrences[2].completed_us, Some(497_879));
     assert_eq!(result.occurrences[3].started_us, 497_879);
     assert_eq!(result.report.hit_receipts.len(), 12);
-    assert!(
-        !result
+    assert!(!result.report.hit_receipts.iter().any(|hit| {
+        result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| { hit.damage_effect_id == "GE_Player_Daffodill_Melee2_1_Damage" })
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Daffodill_Melee2_1_Damage"
+    }));
     assert_eq!(result.report.hit_receipts[4].time_us, 683_187);
     assert_eq!(
-        result.report.hit_receipts[4].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[4])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Daffodill_Melee1_Damage"
     );
     completed(&run(include_str!(
@@ -266,7 +280,12 @@ fn source_daffodil_neutral_dodge_uses_the_ordinary_montage_in_both_directions() 
         assert_eq!(attack.occurrences[1].started_us, recovery_us);
         assert_eq!(attack.report.hit_receipts[0].time_us, recovery_us + 185_308);
         assert_eq!(
-            attack.report.hit_receipts[0].damage_effect_id,
+            attack
+                .report
+                .hit_metadata(&attack.report.hit_receipts[0])
+                .unwrap()
+                .packet
+                .damage_effect_id,
             "GE_Player_Daffodill_Melee1_Damage"
         );
 
@@ -298,6 +317,14 @@ fn source_daffodil_neutral_dodge_uses_the_ordinary_montage_in_both_directions() 
         .iter()
         .find(|hit| hit.command_index == Some(attack.command_indices[0]))
         .unwrap();
-    assert_eq!(hit.damage_effect_id, "GE_Player_Daffodill_Melee1_Damage");
+    assert_eq!(
+        after_recovery
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id,
+        "GE_Player_Daffodill_Melee1_Damage"
+    );
     assert_eq!(hit.time_us, attack.started_us + 185_308);
 }

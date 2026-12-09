@@ -97,13 +97,9 @@ export class NtesimWasm {
   startSourceTrials(compiled: CompiledSourceProgram): void {
     this.invoke('start_source_trials', compiled);
   }
-  resumeSourceTrials(
-    compiled: CompiledSourceProgram,
-    samples: TrialSample[],
-    elapsedMs: number,
-  ): SourceTrialUpdate {
+  resumeSourceTrials(compiled: CompiledSourceProgram, samples: TrialSample[]): SourceTrialUpdate {
     return (
-      this.invoke('resume_source_trials', { compiled, samples, elapsed_ms: elapsedMs }) as {
+      this.invoke('resume_source_trials', { compiled, samples }) as {
         data: SourceTrialUpdate;
       }
     ).data;
@@ -111,9 +107,9 @@ export class NtesimWasm {
   snapshotSourceTrials(elapsedMs: number): TrialAggregate {
     return (this.invoke('snapshot_source_trials', elapsedMs) as { data: TrialAggregate }).data;
   }
-  stepSourceTrials(offset: number, count: number, elapsedMs: number): SourceTrialUpdate {
+  stepSourceTrials(offset: number, count: number): SourceTrialUpdate {
     return (
-      this.invoke('step_source_trials', { offset, count, elapsed_ms: elapsedMs }) as {
+      this.invoke('step_source_trials', { offset, count }) as {
         data: SourceTrialUpdate;
       }
     ).data;

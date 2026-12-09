@@ -161,7 +161,7 @@ fn apply_to_target(
                 },
             });
     }
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "reaction_remora_applied".into(),

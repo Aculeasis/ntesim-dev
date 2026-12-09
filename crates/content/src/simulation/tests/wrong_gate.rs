@@ -259,7 +259,7 @@ fn synthetic_damage(
             .iter()
             .find(|hit| {
                 hit["actor_index"] == actor
-                    && hit["damage_effect_id"] == effect_id
+                    && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect_id
                     && hit["time_us"] == time_us
             })
             .unwrap()["non_crit_damage"]
@@ -714,7 +714,10 @@ fn equipped_iroi_skill_then_single_burst_heal_caps_hp_but_wrong_gate_uses_gross(
         .position(|event| {
             event["event_kind"] == "hit_damage"
                 && event["hit_index"].as_u64().is_some_and(|hit_index| {
-                    hits[hit_index as usize]["damage_effect_id"]
+                    crate::simulation::tests::support::hit_metadata(
+                        &report,
+                        &hits[hit_index as usize],
+                    )["packet"]["damage_effect_id"]
                         == "GE_Player_Oneiroi_UltraSkill_Damage"
                 })
         })

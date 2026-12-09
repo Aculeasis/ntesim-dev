@@ -18,7 +18,7 @@ fn iroi_clock_two_taps_keep_real_actor_clocks_carrier_charge_and_overlapping_pau
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["target_index"] == 0 && hit["damage_effect_id"] == effect)
+                .filter(|hit| hit["target_index"] == 0 && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)
                 .map(|hit| hit["time_us"].as_u64().unwrap())
                 .collect::<Vec<_>>()
         };
@@ -84,14 +84,14 @@ fn iroi_clock_late_gun_slows_the_next_montage_without_delaying_its_world_contact
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage")
         .unwrap();
     assert_eq!(normal["time_us"], 1856572);
     let gun = report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Gun_Damage")
         .unwrap();
     assert_eq!(gun["time_us"], 1698827);
     req.actions[1] = action(1449904, "GA_Oneiroi_Melee");
@@ -118,11 +118,11 @@ fn iroi_clock_tap_skill_jump_keeps_the_gun_but_cancels_unissued_actors() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_Skill_Damage"
     );
     assert_eq!(
-        hits[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_Skill_Gun_Damage"
     );
     assert_eq!(hits[1]["time_us"], 1_698_827);
@@ -142,7 +142,7 @@ fn iroi_clock_tiny_carrier_does_not_double_charge_when_integer_hp_loss_is_positi
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Damage")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Skill_Damage")
             .unwrap();
         assert_eq!(tiny["applied_hp_loss"], if atk == 1000 { 0 } else { 50 });
         assert_eq!(report["final_actor_states"][0]["energy"], 14);
@@ -201,7 +201,7 @@ fn iroi_clock_skill_interruption_keeps_started_cd_and_only_launched_actors() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == effect)
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)
                 .count(),
             count
         );

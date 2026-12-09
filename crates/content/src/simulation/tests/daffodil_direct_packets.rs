@@ -43,7 +43,10 @@ fn daffodil_branch_and_entry_packets_are_bounded_direct_inputs() {
             assert_eq!(report["hits_settled"], 1);
             let hit = &report["hit_receipts"][0];
             assert_eq!(hit["time_us"], 100);
-            assert_eq!(hit["damage_effect_id"], damage_effect_id);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                damage_effect_id
+            );
             assert_eq!(
                 super::support::hit_metadata(&report, hit)["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
@@ -127,7 +130,7 @@ fn daffodil_direct_branch_packet_does_not_change_normal_chain_stage() {
     assert_eq!(
         receipts
             .iter()
-            .map(|receipt| receipt["damage_effect_id"].as_str().unwrap())
+            .map(|receipt| crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"].as_str().unwrap())
             .collect::<Vec<_>>(),
         [
             "GE_Player_Daffodill_Melee1_Damage",

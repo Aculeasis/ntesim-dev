@@ -55,7 +55,7 @@ fn chaos_jump_normal_gate_includes_only_reached_pause_and_resets_chain_without_f
             assert_eq!(report["hits_settled"], 6);
             assert_eq!(crime(&report)["current"], json!("44/1"));
             assert_eq!(
-                report["hit_receipts"][3]["damage_effect_id"],
+                crate::simulation::tests::support::json_hit_at(&report, 3)["packet"]["damage_effect_id"],
                 "GE_Player_Chaos_Melee1_Damage"
             );
             assert_eq!(report["hit_receipts"][3]["time_us"], 498_100);
@@ -133,7 +133,7 @@ fn chaos_transformed_normal_two_combo_uses_its_own_point_sixty_four_predicate() 
                 .as_array()
                 .unwrap()
                 .iter()
-                .find(|hit| hit["damage_effect_id"] == "GE_Player_Chaos_Branch1_Damage_Ultra")
+                .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chaos_Branch1_Damage_Ultra")
                 .unwrap();
             assert_eq!(branch["time_us"], 6_347_059);
         }
@@ -238,17 +238,17 @@ fn chaos_combo_predicate_keeps_old_montage_form_but_new_branch_uses_live_form_af
         report["halt_diagnostic"], report["rejected_action"]
     );
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert!(hits.iter().any(|hit| hit["damage_effect_id"]
+    assert!(hits.iter().any(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
         == "GE_Player_Chaos_Melee3_Damage_Ultra"
         && hit["time_us"] == 16_925_650));
     let branch = hits
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Chaos_Branch1_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chaos_Branch1_Damage")
         .unwrap();
     assert_eq!(branch["time_us"], 17_170_097);
     assert!(
         !hits
             .iter()
-            .any(|hit| hit["damage_effect_id"] == "GE_Player_Chaos_Branch1_Damage_Ultra")
+            .any(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chaos_Branch1_Damage_Ultra")
     );
 }

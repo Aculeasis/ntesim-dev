@@ -17,7 +17,7 @@ pub(crate) fn apply_a1_karma(
     }
     let adler = actor.character.adler_mut()?;
     adler.karma_stacks = adler.karma_stacks.saturating_add(20).min(20);
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "adler_a1_karma_grant".into(),

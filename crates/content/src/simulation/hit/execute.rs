@@ -71,7 +71,7 @@ pub(super) fn after_hit(
         },
     );
     if ctx.state.record_detail {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "SettlementAndDeath".into(),
             event_kind: "hp_finish".into(),

@@ -215,7 +215,7 @@ fn actor_hits<'a>(report: &'a Value, actor_index: u64, prefix: &str) -> Vec<&'a 
         .iter()
         .filter(|hit| {
             hit["actor_index"] == actor_index
-                && hit["damage_effect_id"]
+                && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .is_some_and(|fx| fx.starts_with(prefix))
         })
@@ -236,20 +236,20 @@ fn assert_skill_packets(report: &Value, tier: u32) {
     for (effect, count) in SKILL_PACKETS {
         assert_eq!(
             hits.iter()
-                .filter(|hit| hit["damage_effect_id"] == effect)
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
                 .count(),
             2 * count as usize,
             "{effect}"
         );
     }
     for time in SKILL_CASTS {
-        assert!(hits.iter().any(|hit| hit["damage_effect_id"]
+        assert!(hits.iter().any(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
             == "GE_Player_Daffodill_Skill1_Damage"
             && hit["time_us"] == time + 196_675));
     }
     let zone = DAMAGE_TIERS[(tier - 1) as usize];
     for hit in hits {
-        let effect = hit["damage_effect_id"].as_str().unwrap();
+        let effect = crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
         let time = hit["time_us"].as_u64().unwrap();
         assert_eq!(hit["critical"], false);
         let expected = if time < 17_000_000 {
@@ -282,7 +282,7 @@ fn assert_wearer_windows(report: &Value, tier: u32) {
     for (effect, count) in expected {
         assert_eq!(
             hits.iter()
-                .filter(|hit| hit["damage_effect_id"] == effect)
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
                 .count(),
             count as usize,
             "tier {tier} {effect}"
@@ -292,7 +292,7 @@ fn assert_wearer_windows(report: &Value, tier: u32) {
     let mut expired = 0;
     for hit in hits {
         let time = hit["time_us"].as_u64().unwrap();
-        let effect = hit["damage_effect_id"].as_str().unwrap();
+        let effect = crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
         let inside = SKILL_CASTS
             .iter()
             .any(|start| time >= *start && time < start + 15_000_000);
@@ -313,7 +313,7 @@ fn assert_wearer_windows(report: &Value, tier: u32) {
         actor_hits(report, 0, "GE_Player_Daffodill_Melee")
             .iter()
             .any(|hit| hit["time_us"] == 15_000_000
-                && hit["damage_effect_id"] == "GE_Player_Daffodill_Melee2_Damage")
+                && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Daffodill_Melee2_Damage")
     );
 }
 
@@ -353,7 +353,11 @@ fn assert_peer_chains(report: &Value, req: &GameScenarioRequest, tier: u32) {
     assert_eq!(hits.len(), expected.len(), "tier {tier} peer packets");
     for (hit, (time, effect)) in hits.iter().zip(expected.iter()) {
         assert_eq!(hit["time_us"].as_u64().unwrap(), *time, "tier {tier}");
-        assert_eq!(hit["damage_effect_id"], *effect, "tier {tier}");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+            *effect,
+            "tier {tier}"
+        );
         let base =
             ExactFraction::new(u128::from(base_damage(&PEER_BASE_DAMAGE, effect)), 1).unwrap();
         assert_eq!(

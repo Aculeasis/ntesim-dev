@@ -684,7 +684,7 @@ fn chaos_qualified_support_grants_exact_charge_and_can_fund_burst() {
             .unwrap()
             .iter()
             .any(|hit| {
-                hit["damage_effect_id"] == "GE_Player_Chaos_QTE1_Damage"
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chaos_QTE1_Damage"
                     && hit["switch_origin"]["kind"] == "support"
             })
     );
@@ -879,7 +879,7 @@ fn lacrimosa_melee_projectile_energy_retains_owner_after_switch() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_B_Melee3_Explode_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_B_Melee3_Explode_Damage")
         .unwrap();
     assert_eq!(last["time_us"], projectile["time_us"]);
     assert_eq!(projectile["actor_index"], 0);

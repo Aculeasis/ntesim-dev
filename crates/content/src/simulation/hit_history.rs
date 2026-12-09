@@ -114,8 +114,6 @@ impl HitDetails {
             time_us: hit.time_us,
             actor_index: hit.actor_index,
             target_index: hit.target_index,
-            ability_id: metadata.action.ability_id.clone(),
-            damage_effect_id: metadata.packet.damage_effect_id.clone(),
             scaling_stat: detail.scaling_stat,
             scaling_rate: detail.scaling_rate,
             metadata_id: hit.metadata_id,

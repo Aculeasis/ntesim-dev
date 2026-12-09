@@ -37,13 +37,25 @@ fn source_hathor_branch_keeps_launchable_and_fallback_routes_across_continuing_c
     let hits = &result.report.hit_receipts;
     assert_eq!(
         hits.iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Hathor_Branch_Damage")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Hathor_Branch_Damage")
             .count(),
         4
     );
     assert_eq!(
         hits.iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Hathor_AirAttack_Damage")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Hathor_AirAttack_Damage")
             .count(),
         4
     );

@@ -7,7 +7,7 @@ fn count(report: &serde_json::Value, packet: &str) -> usize {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == packet)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == packet)
         .count()
 }
 
@@ -92,7 +92,7 @@ fn dead_mark_does_not_retarget_words_or_cancel_owner_healing_and_other_domain_ta
             .as_array()
             .unwrap()
             .iter()
-            .filter(|h| h["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+            .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
             .all(|h| h["target_index"] == 1)
     );
 }
@@ -111,7 +111,7 @@ fn callback(
             request: req,
             queue: &mut Default::default(),
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
     )
     .unwrap();
@@ -269,7 +269,7 @@ fn defeat_clears_owner_ledgers_and_invalidates_pending_field_callbacks() {
             request: &req,
             queue: &mut Default::default(),
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
         0,
     )

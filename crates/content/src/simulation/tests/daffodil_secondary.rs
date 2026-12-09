@@ -64,12 +64,18 @@ fn daffodil_paid_front_back_dodge_grants_exactly_one_next_normal_close_call() {
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 6);
         for hit in &hits[..3] {
-            assert_eq!(hit["damage_effect_id"], RIPOSTE);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                RIPOSTE
+            );
             assert_eq!(hit["time_us"], recovery + 229_761);
             assert_eq!(hit["non_crit_damage"], json!("891/1"));
         }
         for hit in &hits[3..] {
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Daffodill_Melee1_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Daffodill_Melee1_Damage"
+            );
         }
         assert_eq!(report["final_actor_states"][0]["energy"], 3);
         assert_eq!(
@@ -88,13 +94,10 @@ fn daffodil_dodge_requires_the_declared_paid_profile_and_non_normal_action_consu
     let mut req = request(1);
     req.actions = vec![dash(0, true), skill(333_754), normal(1_591_746)];
     let report = run(&req);
-    assert!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|h| h["damage_effect_id"] != RIPOSTE)
-    );
+    assert!(report["hit_receipts"].as_array().unwrap().iter().all(|h| {
+        crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
+            != RIPOSTE
+    }));
     stamina(&mut req, 14);
     let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(rejected["execution_completed"], false);
@@ -179,7 +182,7 @@ fn daffodil_actual_qualified_supports_capture_echoes_and_a1_replaces_each_stack_
             .as_array()
             .unwrap()
             .iter()
-            .filter(|h| h["actor_index"] == 0 && h["damage_effect_id"] == QTE)
+            .filter(|h| h["actor_index"] == 0 && crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == QTE)
             .collect();
         assert_eq!(own.len(), 4);
         assert_eq!(own[0]["time_us"], 745_033);

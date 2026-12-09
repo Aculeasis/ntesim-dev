@@ -65,7 +65,7 @@ pub(crate) fn apply(
         ),
     )?;
 
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "lunarphase_proc".into(),

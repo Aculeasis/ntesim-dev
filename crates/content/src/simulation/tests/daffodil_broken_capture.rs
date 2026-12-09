@@ -13,7 +13,7 @@ fn daffodil_r6_a4_a5_capture_coexists_with_a6_and_other_elemental_contributors()
     }
     let mut queue = Default::default();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     assert!(
         break_state::apply_unbalance(
             &req,

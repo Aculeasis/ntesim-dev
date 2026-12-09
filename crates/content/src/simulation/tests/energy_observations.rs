@@ -407,7 +407,7 @@ fn mind_royale_living_off_field_recipient_keeps_efficiency_carry_and_overflow() 
     let mut state = super::super::state::GameSimulatorState::new(&request);
     state.active_actor_index = 1;
     state.actors[0].charge_remainder = ExactFraction::new(1, 3).unwrap();
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::MindRoyaleEnergyGrant {
             actor_index: 0,
@@ -469,7 +469,7 @@ fn active_actor_energy_gain_observer_tracks_combat_grants_and_ignores_start_and_
     );
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut seq = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     // Off-field weapon grant to actor 1 while actor 0 is active does not increment.
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::MindRoyaleEnergyGrant {

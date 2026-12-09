@@ -67,7 +67,7 @@ pub(super) fn admit_authored(
         .as_mut()
         .unwrap()
         .gauge = after;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ActionAdmission".into(),
         event_kind: "target_break_gauge_authored".into(),
@@ -191,7 +191,7 @@ pub(crate) fn apply_unbalance(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     actor_index: usize,
     target_index: usize,
     change: impl Into<GaugeChange>,
@@ -258,7 +258,7 @@ pub(crate) fn apply_unbalance(
     };
     break_state.gauge = after;
 
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "target_break_gauge_reduced".into(),
@@ -301,7 +301,7 @@ pub(crate) fn change_capacity(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     actor_index: usize,
     target_index: usize,
     capacity: ExactFraction,
@@ -331,7 +331,7 @@ pub(crate) fn change_capacity(
     if !is_broken {
         break_state.gauge = new_gauge;
     }
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "target_break_capacity_changed".into(),
@@ -372,7 +372,7 @@ pub(crate) fn apply_discord_gauge_loss(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     actor_index: usize,
     target_index: usize,
     fraction: ExactFraction,
@@ -389,7 +389,7 @@ pub(crate) fn apply_discord_gauge_loss(
     };
     let original_capacity = break_state.original_capacity;
     if break_state.broken_until_us.is_some() {
-        trace.push(GameEventReceipt {
+        trace.detail(|| GameEventReceipt {
             time_us: state.current_time_us,
             phase: "ReactionOrBreak".into(),
             event_kind: "target_discord_gauge_ignored_broken".into(),
@@ -424,7 +424,7 @@ pub(crate) fn apply_discord_gauge_loss(
         before.sub(loss)?
     };
     break_state.gauge = after;
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "target_discord_gauge_reduced".into(),
@@ -497,7 +497,7 @@ fn enter_broken_if_depleted(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     actor_index: usize,
     target_index: usize,
 ) -> Result<bool, String> {
@@ -548,7 +548,7 @@ fn enter_broken_if_depleted(
         },
         DecayPolicy::AllAtOnce,
     )?;
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "target_broken".into(),
@@ -586,7 +586,7 @@ pub(crate) fn extend_broken_for_rose(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     target_index: usize,
     extension_us: u64,
 ) -> Result<bool, String> {
@@ -642,7 +642,7 @@ pub(crate) fn extend_broken_for_rose(
         .expect("active break state was checked above");
     break_state.broken_until_us = Some(extended_deadline_us);
     break_state.rose_extension_used = true;
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ReactionOrBreak".into(),
         event_kind: "target_broken_duration_extended".into(),
@@ -679,7 +679,7 @@ pub(crate) fn extend_broken_for_rose(
 
 pub(crate) fn recover(
     state: &mut GameSimulatorState,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     target_index: usize,
     generation: u64,
 ) -> Result<(), String> {
@@ -700,7 +700,7 @@ pub(crate) fn recover(
     break_state.broken_by_actor = None;
     break_state.rose_extension_used = false;
     crate::characters::team::on_target_recovered(state, target_index);
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "target_break_recovered".into(),

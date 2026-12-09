@@ -10,11 +10,11 @@ const SHIELD_ID: &str = "weapon:fork_Nakupeda:shield";
 pub(crate) struct State {
     pub(crate) ready_at_us: u64,
     pub(crate) rng: crate::rng::Rng,
-    pub(crate) receipts: Vec<crate::simulation::GameProcSelectionReceipt>,
+    pub(crate) receipts: Option<Vec<crate::simulation::GameProcSelectionReceipt>>,
 }
 
 impl State {
-    pub(crate) fn new(seed: u64, actor_index: usize) -> Result<Self, String> {
+    pub(crate) fn new(seed: u64, actor_index: usize, record_detail: bool) -> Result<Self, String> {
         let selector = rng_selector(actor_index)?;
         let rng = crate::rng::Rng::new(
             seed,
@@ -26,7 +26,7 @@ impl State {
         Ok(Self {
             ready_at_us: 0,
             rng,
-            receipts: Vec::new(),
+            receipts: record_detail.then(Vec::new),
         })
     }
 }
@@ -97,11 +97,10 @@ pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(
         .ok_or("Nacupeda cooldown deadline overflow")?;
     runtime.ready_at_us = ready_at_us;
     let stream = format!("weapon:nakupeda:{}", ctx.actor_index);
-    let sample = runtime.rng.uniform(&stream, 3)?;
-    let outcome_index = sample.value;
-    runtime
-        .receipts
-        .push(crate::simulation::GameProcSelectionReceipt {
+    let outcome_index = if let Some(receipts) = &mut runtime.receipts {
+        let sample = runtime.rng.uniform(&stream, 3)?;
+        let outcome_index = sample.value;
+        receipts.push(crate::simulation::GameProcSelectionReceipt {
             time_us: ctx.time_us,
             actor_index: ctx.actor_index,
             stream,
@@ -109,6 +108,10 @@ pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(
             sample,
             cooldown_until_us: ready_at_us,
         });
+        outcome_index
+    } else {
+        runtime.rng.uniform_value(&stream, 3)?
+    };
     let (recipients, ratio) = match outcome_index {
         0 => {
             let Some(recipient) = lowest_hp_recipient(ctx.team_hp_snapshot) else {
@@ -181,7 +184,7 @@ pub(crate) fn apply(
     }
     ctx.state.max_proc_depth_reached = ctx.state.max_proc_depth_reached.max(1);
     if ctx.state.actors[actor_index].hp == 0 {
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: "nakupeda_cancelled".into(),
@@ -219,7 +222,7 @@ fn apply_healing(
             continue;
         }
         let result = ctx.settle_healing(actor_index, recipient_index, base_heal)?;
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: "nakupeda_heal".into(),
@@ -276,7 +279,7 @@ fn apply_shield(
         amount,
         shield_duration_us,
     )?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now_us,
         phase: "ProcCallback".into(),
         event_kind: "nakupeda_shield".into(),

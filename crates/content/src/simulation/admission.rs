@@ -217,7 +217,7 @@ fn apply_actor_admission_lock(
 }
 
 fn record_admission_trace(
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     time_us: u64,
     active_actor: usize,
     spend: EnergySpendTrace<'_>,
@@ -547,14 +547,24 @@ fn finish_admission(
             )?;
         }
     }
-    ctx.action_metadata_ledger.push(admission_receipt(
-        request,
-        state,
-        command_index,
-        cmd.actor_idx,
-        &cmd.ability_id,
-        metadata,
-    )?);
+    if state.record_detail {
+        ctx.action_metadata_ledger.detail.push(admission_receipt(
+            request,
+            state,
+            command_index,
+            cmd.actor_idx,
+            &cmd.ability_id,
+            metadata,
+        )?);
+    } else {
+        ctx.action_metadata_ledger.compact.push((
+            command_index,
+            super::report_actions::admitted_kind(
+                metadata.action.input_role,
+                metadata.action.primary_slot,
+            ),
+        ));
+    }
     if cmd.utility.is_some() {
         return Ok(None);
     }

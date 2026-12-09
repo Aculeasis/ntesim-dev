@@ -76,7 +76,7 @@ pub(crate) fn start(
     request: &GameScenarioRequest,
     state: &mut GameSimulatorState,
     target: usize,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     let end = deadline(state, target)?;
     for (owner, config) in request.actors.iter().enumerate() {
@@ -87,13 +87,7 @@ pub(crate) fn start(
             continue;
         }
         apply(state, target, owner, end)?;
-        trace.push(receipt(
-            state,
-            target,
-            owner,
-            end,
-            "daffodil_broken_chaos_applied",
-        ));
+        trace.detail(|| receipt(state, target, owner, end, "daffodil_broken_chaos_applied"));
     }
     Ok(())
 }
@@ -101,7 +95,7 @@ pub(crate) fn start(
 pub(crate) fn extend(
     state: &mut GameSimulatorState,
     target: usize,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     let end = deadline(state, target)?;
     let status_id = id(target);
@@ -118,13 +112,7 @@ pub(crate) fn extend(
         .collect();
     for owner in owners {
         apply(state, target, owner, end)?;
-        trace.push(receipt(
-            state,
-            target,
-            owner,
-            end,
-            "daffodil_broken_chaos_extended",
-        ));
+        trace.detail(|| receipt(state, target, owner, end, "daffodil_broken_chaos_extended"));
     }
     Ok(())
 }

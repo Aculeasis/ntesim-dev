@@ -45,7 +45,7 @@ fn branch_hits(report: &Value) -> Vec<&Value> {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .unwrap()
                 .contains("_Branch")
@@ -129,7 +129,7 @@ fn chaos_full_verdict_spends_once_across_targets_and_cannot_repeat_without_new_c
         assert_eq!(hits.len(), 6 * targets);
         let full: Vec<_> = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chaos_Branch2_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chaos_Branch2_Damage")
             .collect();
         assert_eq!(full.len(), 2 * targets);
         assert_eq!(
@@ -211,7 +211,7 @@ fn chaos_captured_transformed_verdict_continues_after_natural_expiry_and_retains
     );
     for hit in &hits {
         assert!(
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .unwrap()
                 .ends_with("_Ultra")

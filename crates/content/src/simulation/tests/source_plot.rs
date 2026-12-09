@@ -72,7 +72,15 @@ fn source_haniel_native_cycles_fund_two_bursts_and_fast_cannons_from_empty_energ
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == crate::characters::haniel::cannon::PACKET)
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == crate::characters::haniel::cannon::PACKET
+        })
         .collect();
     // First capture is Plot0; the continuing speaker/Ensembles fill Plot4
     // before period two. One primary plus four two-dummy ricochets is nine.
@@ -101,11 +109,13 @@ fn source_haniel_native_cycles_fund_two_bursts_and_fast_cannons_from_empty_energ
         crate::characters::haniel::hootie::EXTRA,
     ] {
         assert!(
-            result
+            result.report.hit_receipts.iter().any(|hit| result
                 .report
-                .hit_receipts
-                .iter()
-                .any(|hit| hit.damage_effect_id == effect),
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == effect),
             "{effect}"
         );
     }

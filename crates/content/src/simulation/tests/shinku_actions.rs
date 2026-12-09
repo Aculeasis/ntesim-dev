@@ -169,7 +169,10 @@ fn shinku_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         };
         for ((receipt, (packet_id, _)), rate) in receipts.iter().zip(skill_packets).zip(skill_rates)
         {
-            assert_eq!(receipt["damage_effect_id"], packet_id);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                packet_id
+            );
             assert_eq!(receipt["actor_index"], 0);
             assert_eq!(
                 receipt["non_crit_damage"],
@@ -235,7 +238,10 @@ fn shinku_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             for _ in 0..multiplicity {
                 let receipt = &receipts[receipt_index];
                 receipt_index += 1;
-                assert_eq!(receipt["damage_effect_id"], packet_id);
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                    packet_id
+                );
                 assert_eq!(receipt["actor_index"], 0);
                 let base_damage = shinku_ultra_rage_packet_damage(rate, awakening);
                 let expected_damage = if awakening >= 2 && receipt_index > 1 {
@@ -289,7 +295,10 @@ fn shinku_a6_applies_defense_ignore_and_rage_skill_ratio_bonus() {
         ("GE_Player_Shinku_Skill1_2_Damage", 428),
         ("GE_Player_Shinku_Skill1_3_Damage", 1473),
     ]) {
-        assert_eq!(receipt["damage_effect_id"], packet_id);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+            packet_id
+        );
         assert_eq!(
             receipt["non_crit_damage"],
             fraction_json(rate_milli * 100, 173)
@@ -338,7 +347,10 @@ fn shinku_burst_applies_a2_resistance_reduction_after_its_first_same_time_hit() 
                 fraction_json(base.numerator * 12, base.denominator * 11)
             };
             assert_eq!(receipt["time_us"], 100);
-            assert_eq!(receipt["damage_effect_id"], packet_id);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                packet_id
+            );
             assert_eq!(receipt["non_crit_damage"], expected);
             index += 1;
         }
@@ -381,7 +393,10 @@ fn shinku_off_field_delivery_and_target_boundary_checks() {
         "GE_Player_Shinku_Skill1_3_Damage",
     ]) {
         assert_eq!(receipt["actor_index"], 0);
-        assert_eq!(receipt["damage_effect_id"], packet_id);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+            packet_id
+        );
     }
 
     let mut dead_target_req = request();
@@ -510,7 +525,11 @@ fn shinku_normal_chain_damage_multiplicity_loop_and_resonance() {
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 11);
         for (i, (expected_packet, exp_num, exp_den)) in expected_hits.iter().enumerate() {
-            assert_eq!(receipts[i]["damage_effect_id"], *expected_packet, "hit {i}");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[i])["packet"]["damage_effect_id"],
+                *expected_packet,
+                "hit {i}"
+            );
             assert_eq!(
                 receipts[i]["non_crit_damage"],
                 json!(format!("{}/{}", exp_num, exp_den)),
@@ -562,11 +581,11 @@ fn shinku_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report["hits_settled"], 2);
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
     assert_eq!(
-        receipts[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
 
@@ -593,15 +612,18 @@ fn shinku_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report_cont["hits_settled"], 3);
     let receipts_cont = report_cont["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts_cont[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_cont, &receipts_cont[0])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
     assert_eq!(
-        receipts_cont[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_cont, &receipts_cont[1])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_2_Damage"
     );
     assert_eq!(
-        receipts_cont[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_cont, &receipts_cont[2])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_2_1_Damage"
     );
 
@@ -636,23 +658,28 @@ fn shinku_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report_skill["hits_settled"], 5);
     let receipts_skill = report_skill["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts_skill[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[0])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
     assert_eq!(
-        receipts_skill[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[1])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Skill1_1_Damage"
     );
     assert_eq!(
-        receipts_skill[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[2])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Skill1_2_Damage"
     );
     assert_eq!(
-        receipts_skill[3]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[3])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Skill1_3_Damage"
     );
     assert_eq!(
-        receipts_skill[4]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[4])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
 
@@ -684,15 +711,18 @@ fn shinku_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report_noop["hits_settled"], 3);
     let receipts_noop = report_noop["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts_noop[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_noop, &receipts_noop[0])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
     assert_eq!(
-        receipts_noop[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_noop, &receipts_noop[1])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_2_Damage"
     );
     assert_eq!(
-        receipts_noop[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_noop, &receipts_noop[2])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_2_1_Damage"
     );
 
@@ -733,11 +763,13 @@ fn shinku_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report_exit["hits_settled"], 2);
     let receipts_exit = report_exit["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts_exit[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts_exit[0])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
     assert_eq!(
-        receipts_exit[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts_exit[1])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Shinku_Melee1_1_Damage"
     );
 }
@@ -786,19 +818,19 @@ fn shinku_normal_chain_strict_and_pending_final_stage() {
         assert_eq!(receipt["actor_index"], 0);
     }
     assert_eq!(
-        receipts[3]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts[3])["packet"]["damage_effect_id"],
         "GE_Player_Shinku_Melee1_3_Damage"
     );
     assert_eq!(
-        receipts[4]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts[4])["packet"]["damage_effect_id"],
         "GE_Player_Shinku_Melee1_3_1_Damage"
     );
     assert_eq!(
-        receipts[5]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts[5])["packet"]["damage_effect_id"],
         "GE_Player_Shinku_Melee1_3_2_Damage"
     );
     assert_eq!(
-        receipts[6]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts[6])["packet"]["damage_effect_id"],
         "GE_Player_Shinku_Melee1_3_3_Damage"
     );
 }
@@ -854,10 +886,13 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
             );
             assert_eq!(report["hits_settled"], 1);
             assert_eq!(
-                report["hit_receipts"][0]["ability_id"],
+                crate::simulation::tests::support::json_hit_at(&report, 0)["action"]["ability_id"],
                 "GA_Shinku_UltraSkill"
             );
-            assert_eq!(report["hit_receipts"][0]["damage_effect_id"], packet_id);
+            assert_eq!(
+                crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
+                packet_id
+            );
             // Passive 2 Wrathscale (BT >= 4 non-boss): +50% DMG on UltraSkill packets -> (3/2) * (1/2) DEF = 3/4
             assert_eq!(
                 report["hit_receipts"][0]["non_crit_damage"],
@@ -905,7 +940,7 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
     );
     assert_eq!(report["hits_settled"], 11);
     assert_eq!(
-        report["hit_receipts"][9]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 9)["packet"]["damage_effect_id"],
         "GE_Player_Shinku_UltraSkillPre_Rage_Damage"
     );
     // Surging Crimson (+30%) + Passive 2 non-boss (+50%) = +80% (9/5), over 1/2 DEF = 9/10.
@@ -914,7 +949,7 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
         fraction_json(600 * 9, 10)
     );
     assert_eq!(
-        report["hit_receipts"][10]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 10)["packet"]["damage_effect_id"],
         "GE_Player_Shinku_UltraSkill_Rage_Damage"
     );
     assert_eq!(
@@ -1065,7 +1100,7 @@ fn shinku_surging_crimson_full_rotation_loop() {
     let receipts = report["hit_receipts"].as_array().unwrap();
     let finisher = receipts
         .iter()
-        .find(|h| h["damage_effect_id"] == "GE_Player_Shinku_UltraSkill2_Rage_Damage")
+        .find(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_UltraSkill2_Rage_Damage")
         .expect("finisher nuke packet present");
     assert_eq!(finisher["scaling_rate"], "1371/200");
 }
@@ -1199,7 +1234,7 @@ fn shinku_a6_boosts_only_rage_skill_and_rage_burst_packets_and_skill_uses_3s_cd(
         receipts
             .iter()
             .find(|h| {
-                h["damage_effect_id"] == effect_id && h["time_us"].as_u64().unwrap() >= min_time
+                crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == effect_id && h["time_us"].as_u64().unwrap() >= min_time
             })
             .expect(effect_id)["non_crit_damage"]
             .clone()

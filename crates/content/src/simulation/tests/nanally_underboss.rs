@@ -43,7 +43,7 @@ fn children(report: &Value) -> Vec<&Value> {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .is_some_and(crate::characters::nanally::underboss::is_coordinated_packet)
         })
@@ -55,7 +55,7 @@ fn air_attacks(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Cat_AirAttack_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Cat_AirAttack_Damage")
         .collect()
 }
 
@@ -193,12 +193,12 @@ fn underboss_full_normal_chain_and_skill_capture_burst_talent_without_team_charg
     assert!(
         hits[..9]
             .iter()
-            .all(|hit| hit["ability_id"] == "GA_Nanally_Melee")
+            .all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Nanally_Melee")
     );
     assert!(
         hits[9..]
             .iter()
-            .all(|hit| hit["ability_id"] == "GA_Nanally_Skill")
+            .all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Nanally_Skill")
     );
     assert_eq!(report["hits_settled"], 40); // Burst7, then14 Normal +5 Skill +14 later Cat packets.
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);

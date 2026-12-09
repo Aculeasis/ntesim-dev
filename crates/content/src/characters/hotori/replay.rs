@@ -116,7 +116,7 @@ fn qualifies(origin: AdmissionOrigin, role: Option<InputActionRole>) -> bool {
 pub(crate) fn observe_admission(
     request: &GameScenarioRequest,
     state: &mut GameSimulatorState,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     origin: AdmissionOrigin,
     action: crate::registry::RecordedAdmission<'_>,
 ) -> Result<(), String> {
@@ -178,7 +178,7 @@ pub(crate) fn observe_admission(
             );
             position
         };
-        trace.push(GameEventReceipt {
+        trace.detail(|| GameEventReceipt {
             time_us: now_us,
             phase: "ActionAdmission".into(),
             event_kind: "hotori_record_slot".into(),

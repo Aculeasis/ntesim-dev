@@ -157,7 +157,7 @@ pub(crate) fn on_scorch_target_defeated(
         .r6_enhancement_until_us = now_us
         .checked_add(60_000_000)
         .ok_or("Zankou R6 enhancement overflow")?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now_us,
         phase: "TargetDefeated".into(),
         event_kind: "zankou_r6_scorch_kill_enhancement".into(),
@@ -204,7 +204,7 @@ pub(crate) fn on_reaction_participation(
             .kindling_stacks
             .saturating_add(1)
             .min(super::passives::KINDLING_CAP);
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ReactionParticipation".into(),
             event_kind: "zankou_a2_kindling_generated".into(),

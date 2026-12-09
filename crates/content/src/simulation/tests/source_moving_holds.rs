@@ -48,13 +48,15 @@ fn source_baicang_heavy_sections_continue_into_the_bound_ground_normal() {
         ));
         assert!(result.report.execution_completed, "{:?}", result.diagnostic);
         assert_eq!(result.occurrences[2].started_us, start);
-        assert!(
+        assert!(result.report.hit_receipts.iter().any(|hit| {
             result
                 .report
-                .hit_receipts
-                .iter()
-                .any(|hit| hit.damage_effect_id == packet)
-        );
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == packet
+        }));
         super::assert_native_replay(&result);
     }
 }
@@ -86,7 +88,13 @@ fn source_moving_heavy_inputs_select_native_branches_and_keep_two_paid_cycles() 
                 .report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == packet)
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == packet)
                 .count(),
             count,
             "{packet}"
@@ -195,7 +203,13 @@ fn source_remaining_neutral_holds_use_owner_packets_and_continuing_native_state(
                 .report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == packet)
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == packet)
                 .count(),
             count,
             "{owner}"
@@ -204,7 +218,15 @@ fn source_remaining_neutral_holds_use_owner_packets_and_continuing_native_state(
             .report
             .hit_receipts
             .iter()
-            .find(|hit| hit.damage_effect_id == packet)
+            .find(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == packet
+            })
             .unwrap();
         assert_eq!(
             first.time_us,

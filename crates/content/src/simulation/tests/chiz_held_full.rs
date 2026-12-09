@@ -22,7 +22,7 @@ fn full_hits(report: &Value) -> Vec<&Value> {
         .iter()
         .filter(|hit| {
             matches!(
-                hit["damage_effect_id"].as_str(),
+                crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str(),
                 Some("GE_Player_Chiichan073_Skill3_Damage" | "GE_Player_Chiichan073_Skill4_Damage")
             )
         })
@@ -173,7 +173,7 @@ fn chiz_reserved_full_keeps_same_time_terminal_coin_capture_and_release_cancels_
         .iter()
         .find(|hit| {
             hit["time_us"] == 6_046_469
-                && hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage"
+                && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage"
         })
         .unwrap();
     assert_eq!(terminal["damage_base_override"], json!("3654/1"));
@@ -183,7 +183,7 @@ fn chiz_reserved_full_keeps_same_time_terminal_coin_capture_and_release_cancels_
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill1_CoinDamage")
             .count(),
         1
     );

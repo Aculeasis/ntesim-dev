@@ -126,7 +126,7 @@ fn zero_first_hit_eligibility_survives_overlapping_casts_and_off_field_delivery(
             .unwrap()
             .iter()
             .filter(|hit| hit["actor_index"] == 0
-                && hit["damage_effect_id"] != "ntesim.reaction.blossom")
+                && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != "ntesim.reaction.blossom")
             .map(|hit| hit["command_index"].as_u64().unwrap())
             .collect::<Vec<_>>(),
         vec![1, 1, 1, 1, 1, 0, 0, 0, 0, 0]
@@ -170,7 +170,7 @@ fn zero_skill_cannon_hits_all_dummies_and_a1_selects_only_the_first_eligible_tar
         assert_eq!(hits.len(), 7);
         let recipients = |effect: &str| {
             hits.iter()
-                .filter(|hit| hit["damage_effect_id"] == effect)
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)
                 .map(|hit| hit["target_index"].as_u64().unwrap())
                 .collect::<Vec<_>>()
         };

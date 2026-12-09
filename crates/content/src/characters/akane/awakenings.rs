@@ -204,7 +204,7 @@ pub(crate) fn apply_synced_buffs(
         let base_atk = ExactFraction::new(u128::from(base_atk_raw), 1)?;
         let raw_heal = base_atk.mul(PARAMETERS.a1_heal_base_atk_ratio)?;
         let settlement = ctx.settle_healing(owner, owner, raw_heal)?;
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: now,
             phase: "ProcCallback".into(),
             event_kind: "akane_a1_heal".into(),

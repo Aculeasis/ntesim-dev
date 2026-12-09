@@ -180,18 +180,17 @@ impl ActorRuntime {
             .retain(|shield| shield.remaining_hp > 0 && shield.expires_at_us > now_us);
     }
 
-    pub(crate) fn expire_shields(&mut self, now_us: u64) -> Vec<(String, u64)> {
-        let expired = self
-            .shields
-            .iter()
-            .filter(|shield| shield.expires_at_us <= now_us)
-            .map(|shield| (shield.id.clone(), shield.expires_at_us))
-            .collect();
-        self.shields.retain(|shield| shield.expires_at_us > now_us);
+    pub(crate) fn expire_shields(&mut self, now_us: u64, mut observe: impl FnMut(&str, u64)) {
+        self.shields.retain(|shield| {
+            let expired = shield.expires_at_us <= now_us;
+            if expired {
+                observe(&shield.id, shield.expires_at_us);
+            }
+            !expired
+        });
         if self.hp == 0 {
             self.shields.clear();
         }
-        expired
     }
 }
 

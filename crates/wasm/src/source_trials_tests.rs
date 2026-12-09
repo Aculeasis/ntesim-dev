@@ -22,11 +22,7 @@ fn compiled(rotation: &str) -> Value {
 fn chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures() {
     let artifact = compiled("while .time < 3 { mint attack; wait(1); }");
     call("start_source_trials", artifact.clone()).unwrap();
-    let first = call(
-        "step_source_trials",
-        json!({"offset":0,"count":1,"elapsed_ms":0}),
-    )
-    .unwrap();
+    let first = call("step_source_trials", json!({"offset":0,"count":1})).unwrap();
     assert_eq!(first["samples_delta"].as_array().unwrap().len(), 1);
     let execution: ntesim_content::simulation::SourceScenarioReport =
         serde_json::from_value(first["first_execution"].clone()).unwrap();
@@ -39,49 +35,35 @@ fn chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures()
         serde_json::to_value(native).unwrap(),
         serde_json::to_value(execution.report).unwrap()
     );
-    assert!(
-        call(
-            "step_source_trials",
-            json!({"offset":0,"count":1,"elapsed_ms":0})
-        )
-        .is_err()
-    );
-    let tail = call(
-        "step_source_trials",
-        json!({"offset":1,"count":2,"elapsed_ms":0}),
-    )
-    .unwrap();
+    assert!(call("step_source_trials", json!({"offset":0,"count":1})).is_err());
+    let tail = call("step_source_trials", json!({"offset":1,"count":2})).unwrap();
+    let tail_aggregate = call("snapshot_source_trials", json!(0)).unwrap();
     let sample = call("run_source_sample", json!({"compiled":artifact,"seed":43})).unwrap();
     assert_eq!(sample["report"]["seed"], 43);
     assert_eq!(sample["source"], artifact["input"]["source"]);
     call("start_source_trials", artifact.clone()).unwrap();
-    let whole = call(
-        "step_source_trials",
-        json!({"offset":0,"count":3,"elapsed_ms":0}),
-    )
-    .unwrap();
-    assert_eq!(tail["aggregate"], whole["aggregate"]);
+    let whole = call("step_source_trials", json!({"offset":0,"count":3})).unwrap();
+    let whole_aggregate = call("snapshot_source_trials", json!(0)).unwrap();
+    assert_eq!(tail_aggregate, whole_aggregate);
+    assert!(whole.get("aggregate").is_none());
     let mut samples = first["samples_delta"].as_array().unwrap().clone();
     samples.extend(tail["samples_delta"].as_array().unwrap().iter().cloned());
     assert_eq!(samples, *whole["samples_delta"].as_array().unwrap());
     let restored = call(
         "resume_source_trials",
-        json!({"compiled":artifact,"samples":first["samples_delta"],"elapsed_ms":0}),
+        json!({"compiled":artifact,"samples":first["samples_delta"]}),
     )
     .unwrap();
-    assert_eq!(restored, first);
-    let resumed = call(
-        "step_source_trials",
-        json!({"offset":1,"count":1,"elapsed_ms":0}),
-    )
-    .unwrap();
+    assert_eq!(restored["first_execution"], first["first_execution"]);
+    assert!(restored["samples_delta"].as_array().unwrap().is_empty());
+    let resumed = call("step_source_trials", json!({"offset":1,"count":1})).unwrap();
     assert_eq!(resumed["samples_delta"][0], whole["samples_delta"][1]);
-    let finished = call(
-        "step_source_trials",
-        json!({"offset":2,"count":1,"elapsed_ms":0}),
-    )
-    .unwrap();
-    assert_eq!(finished["aggregate"], whole["aggregate"]);
+    let finished = call("step_source_trials", json!({"offset":2,"count":1})).unwrap();
+    assert_eq!(finished["samples_delta"][0], whole["samples_delta"][2]);
+    assert_eq!(
+        call("snapshot_source_trials", json!(0)).unwrap(),
+        whole_aggregate
+    );
     let mut tampered = first["samples_delta"].clone();
     tampered[0]["events"] = json!(999);
     let mut tampered_shp_superseded = first["samples_delta"].clone();
@@ -93,48 +75,25 @@ fn chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures()
     let mut stale = artifact.clone();
     stale["engine_source_sha256"] = json!("stale");
     for payload in [
-        json!({"compiled":artifact,"samples":tampered,"elapsed_ms":0}),
-        json!({"compiled":artifact,"samples":tampered_shp_superseded,"elapsed_ms":0}),
-        json!({"compiled":artifact,"samples":tampered_shp_value,"elapsed_ms":0}),
-        json!({"compiled":artifact,"samples":tampered_dps_value,"elapsed_ms":0}),
-        json!({"compiled":stale,"samples":first["samples_delta"],"elapsed_ms":0}),
-        json!({"compiled":artifact,"samples":[],"elapsed_ms":0}),
-        json!({"compiled":artifact,"samples":whole["samples_delta"],"elapsed_ms":0}),
-        json!({"compiled":artifact,"samples":first["samples_delta"],"elapsed_ms":-1}),
+        json!({"compiled":artifact,"samples":tampered}),
+        json!({"compiled":artifact,"samples":tampered_shp_superseded}),
+        json!({"compiled":artifact,"samples":tampered_shp_value}),
+        json!({"compiled":artifact,"samples":tampered_dps_value}),
+        json!({"compiled":stale,"samples":first["samples_delta"]}),
+        json!({"compiled":artifact,"samples":[]}),
+        json!({"compiled":artifact,"samples":whole["samples_delta"]}),
     ] {
         assert!(call("resume_source_trials", payload).is_err());
-        assert!(
-            call(
-                "step_source_trials",
-                json!({"offset":0,"count":1,"elapsed_ms":0})
-            )
-            .is_err()
-        );
+        assert!(call("step_source_trials", json!({"offset":0,"count":1})).is_err());
     }
     call("start_source_trials", compiled("mint burst;")).unwrap();
-    let failed = call(
-        "step_source_trials",
-        json!({"offset":0,"count":1,"elapsed_ms":0}),
-    )
-    .unwrap();
-    assert!(failed["aggregate"].is_null());
+    let failed = call("step_source_trials", json!({"offset":0,"count":1})).unwrap();
+    assert!(call("snapshot_source_trials", json!(0)).is_err());
     assert_eq!(failed["failure"]["diagnostic"]["code"], "admission");
     assert!(failed["samples_delta"].as_array().unwrap().is_empty());
-    assert!(
-        call(
-            "step_source_trials",
-            json!({"offset":0,"count":1,"elapsed_ms":0})
-        )
-        .is_err()
-    );
+    assert!(call("step_source_trials", json!({"offset":0,"count":1})).is_err());
     assert!(call("start_source_trials", json!({})).is_err());
-    assert!(
-        call(
-            "step_source_trials",
-            json!({"offset":0,"count":1,"elapsed_ms":0})
-        )
-        .is_err()
-    );
+    assert!(call("step_source_trials", json!({"offset":0,"count":1})).is_err());
 
     // On the real compile/start path, a warm prepared program must not make
     // the original source text a substitute for validating the artifact.
@@ -164,11 +123,7 @@ fn chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures()
     let mut bounded_artifact = artifact.clone();
     bounded_artifact["input"]["limits"]["maxSteps"] = json!(1);
     call("start_source_trials", bounded_artifact).unwrap();
-    let bounded = call(
-        "step_source_trials",
-        json!({"offset":0,"count":1,"elapsed_ms":0}),
-    )
-    .unwrap();
+    let bounded = call("step_source_trials", json!({"offset":0,"count":1})).unwrap();
     assert!(
         bounded["failure"]["diagnostic"]["message"]
             .as_str()
@@ -329,9 +284,17 @@ fn binary_chunk_and_program_key_match_json_aggregation_parity() {
         meta0["data"]["first_execution"],
         chunk_json_0["first_execution"]
     );
-    assert_eq!(meta0["data"]["samples"], chunk_json_0["samples"]);
+    assert!(meta0["data"].get("samples").is_none());
+    assert_eq!(
+        serde_json::to_value(super::obs_bin::decode(&obs_bin0).unwrap()).unwrap(),
+        chunk_json_0["observations"]
+    );
     assert!(meta1["data"]["first_execution"].is_null());
-    assert_eq!(meta1["data"]["samples"], chunk_json_1["samples"]);
+    assert!(meta1["data"].get("samples").is_none());
+    assert_eq!(
+        serde_json::to_value(super::obs_bin::decode(&obs_bin1).unwrap()).unwrap(),
+        chunk_json_1["observations"]
+    );
 
     assert!(
         super::source_trials::run_source_chunk_bin(

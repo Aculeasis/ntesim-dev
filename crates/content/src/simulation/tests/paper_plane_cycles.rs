@@ -36,7 +36,7 @@ fn paper_plane_native_two_cycle_packets_use_only_wearer_anima_e_and_q() {
             ] {
                 assert_eq!(hit[key], base[key]);
             }
-            let effect = hit["damage_effect_id"].as_str().unwrap();
+            let effect = crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"].as_str().unwrap();
             let eligible = hit["actor_index"] == 0
                 && (effect == "GE_Player_Mint_Skill1_Damage_New"
                     || effect.starts_with("GE_Player_Mint_UtraSkill"));

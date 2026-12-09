@@ -35,7 +35,7 @@ fn haniel_nova_base_capture_source_cap_and_rollback_are_exact_and_not_combat_los
     let mut state = GameSimulatorState::new(&req);
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
-    let mut trace = vec![];
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = CallbackContext {
         request: &req,
         state: &mut state,
@@ -97,7 +97,7 @@ fn haniel_nova_target_cap_is_twenty_percent_and_source_cap_does_not_reset_on_tar
     let mut state = GameSimulatorState::new(&req);
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
-    let mut trace = vec![];
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = CallbackContext {
         request: &req,
         state: &mut state,
@@ -257,7 +257,10 @@ fn haniel_nova_flat_grant_changes_live_damage_without_reapplying_static_atk_perc
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["ability_id"] == "GA_Haniel_Melee")
+        .find(|hit| {
+            crate::simulation::tests::support::hit_metadata(&r, hit)["action"]["ability_id"]
+                == "GA_Haniel_Melee"
+        })
         .unwrap();
     // Static2400 + captured base1000*.08 =2480; .419 coefficient, half DEF, zero RES.
     assert_eq!(hit["non_crit_damage"], json!("12989/25"));
@@ -273,7 +276,7 @@ fn haniel_nova_multiple_sources_share_target_loss_limit_and_rollback_only_their_
     let mut state = GameSimulatorState::new(&req);
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
-    let mut trace = vec![];
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = CallbackContext {
         request: &req,
         state: &mut state,

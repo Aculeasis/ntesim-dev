@@ -64,21 +64,23 @@ pub(crate) fn on_damage_received(
         .equipment
         .bittercake
         .next_trigger_us = Some(ready_at);
-    ctx.trace.push(GameEventReceipt {
-        time_us: ctx.state.current_time_us,
-        phase: "HitDelivery".into(),
-        event_kind: "bittercake_defense".into(),
-        active_actor: ctx.state.active_actor_index,
-        hit_index: None,
-        from_actor: Some(actor_index),
-        to_actor: Some(actor_index),
-        energy_change: None,
-        energy_fanout: None,
-        data: Some(GameEventPayload {
-            def_percent: Some(ExactFraction::from_ratio(def_bonus)?),
-            duration_us: Some(duration_us),
-            ..Default::default()
-        }),
-    });
+    ctx.trace.try_detail(|| {
+        Ok(GameEventReceipt {
+            time_us: ctx.state.current_time_us,
+            phase: "HitDelivery".into(),
+            event_kind: "bittercake_defense".into(),
+            active_actor: ctx.state.active_actor_index,
+            hit_index: None,
+            from_actor: Some(actor_index),
+            to_actor: Some(actor_index),
+            energy_change: None,
+            energy_fanout: None,
+            data: Some(GameEventPayload {
+                def_percent: Some(ExactFraction::from_ratio(def_bonus)?),
+                duration_us: Some(duration_us),
+                ..Default::default()
+            }),
+        })
+    })?;
     Ok(())
 }

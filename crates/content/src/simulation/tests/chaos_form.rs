@@ -73,7 +73,7 @@ fn chaos_primary_form_has_sixty_world_ticks_and_final_endpoint_precedes_form_cle
             .find(|hit| hit["command_index"] == 1)
             .unwrap();
         assert_eq!(
-            hit["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
             if time == 16_802_492 {
                 "GE_Player_Chaos_Melee1_Damage_Ultra"
             } else {
@@ -119,7 +119,7 @@ fn chaos_transformed_chain_swaps_stage2_rows_and_preserves_all_four_resource_cha
             .filter(|hit| hit["command_index"] == 2 && hit["target_index"] == 0)
             .collect();
         assert_eq!(
-            stage2[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, stage2[0])["packet"]["damage_effect_id"],
             "GE_Player_Chaos_Melee2_Damage_Ultra"
         );
         assert_eq!(stage2[0]["non_crit_damage"], json!("507/2"));
@@ -147,7 +147,7 @@ fn chaos_transformed_chain_swaps_stage2_rows_and_preserves_all_four_resource_cha
             })
             .unwrap();
         assert_eq!(
-            last["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, last)["packet"]["damage_effect_id"],
             "GE_Player_Chaos_Melee5_1_Damage_Ultra"
         );
     }

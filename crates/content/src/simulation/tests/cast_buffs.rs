@@ -212,7 +212,10 @@ fn speedy_hedgehog_ultimate_refreshes_nonstacking_team_atk_until_expiry() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] != "GA_Sagiri_QTE")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                != "GA_Sagiri_QTE"
+        })
         .map(|h| h["rounded_damage"].as_u64().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(

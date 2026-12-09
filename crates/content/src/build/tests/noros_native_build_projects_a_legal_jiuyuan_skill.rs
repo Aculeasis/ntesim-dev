@@ -56,7 +56,7 @@ fn noros_native_build_projects_a_legal_jiuyuan_skill() {
         .iter()
         .filter(|hit| {
             matches!(
-                hit["damage_effect_id"].as_str(),
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str(),
                 Some(
                     "GE_Player_Kuhara_Skill1_Damage"
                         | "GE_Player_Kuhara_Skill2_Damage"

@@ -168,8 +168,9 @@ Generation processes one scenario at a time under the four-CPU wrapper and
 reuses matching results in `cache/studio-teams/`. Add `--fresh` to the `teams`
 command to calculate every entry without reading that cache. Raw calculation
 outcomes remain in `cache/`; only deterministic display fields are bundled.
-The mean comes directly from Rust, with the script's authored iterations, seed
-sequence, crit mode, targets and stop/duration conditions. Curated teams share
+Rust computes the mean with the script's authored iterations, seed sequence,
+crit mode, targets and stop/duration conditions. The catalog and `teams` output
+round the mean to the nearest integer. Curated teams share
 1,000 iterations, 120 relative seconds and the documented
 [comparison profile](../presets/studio/teams.md), including fifteen useful console
 substat lines per character. Nanally Blossom is the default Studio script.

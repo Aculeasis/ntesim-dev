@@ -7,7 +7,7 @@ struct Fixture {
     state: GameSimulatorState,
     queue: BinaryHeap,
     sequence: u64,
-    trace: Vec<crate::simulation::GameEventReceipt>,
+    trace: crate::simulation::GameTrace,
 }
 
 #[test]
@@ -88,7 +88,7 @@ impl Fixture {
             state,
             queue: BinaryHeap::new(),
             sequence: 0,
-            trace: Vec::new(),
+            trace: crate::simulation::GameTrace::new(true),
         }
     }
     fn context(&mut self) -> CallbackContext<'_> {

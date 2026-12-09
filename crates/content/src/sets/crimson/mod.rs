@@ -107,7 +107,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         .filter(|buff| buff.id == BUFF_ID && buff.owner_actor == actor_index)
         .map(|buff| buff.stacks)
         .sum();
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "crimson_atk_stack".into(),

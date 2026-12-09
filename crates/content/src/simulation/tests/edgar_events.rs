@@ -185,11 +185,14 @@ fn edgar_paid_critical_dodge_grants_one_riposte_and_can_queue_normal_five() {
     let hits = r["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 4);
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&r, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Edgar_PerfectEvadeAttack_Damage"
     );
     assert_eq!(hits[0]["time_us"], 550_731);
-    assert_eq!(hits[2]["damage_effect_id"], "GE_Player_Edgar_Melee5_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&r, &hits[2])["packet"]["damage_effect_id"],
+        "GE_Player_Edgar_Melee5_Damage"
+    );
     assert_eq!(r["final_actor_states"][0]["hp"], 800);
     let stamina = &r["combat_stamina"];
     assert_eq!(stamina["spends"].as_array().unwrap().len(), 1);
@@ -200,7 +203,7 @@ fn edgar_paid_critical_dodge_grants_one_riposte_and_can_queue_normal_five() {
     req.actions[1] = normal(1_004_913);
     let late = run(&req);
     assert_eq!(
-        late["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&late, 0)["packet"]["damage_effect_id"],
         "GE_Player_Edgar_Melee1_Damage"
     );
 }
@@ -423,7 +426,7 @@ fn edgar_loss_listener_ignores_stat_clamps_and_retains_healed_costs_at_each_loss
     crate::registry::initialize_actor(&req.actors[0], &mut state.actors[0], &req).unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut snapshot = Snapshot::default();
     snapshot.capture(&state).unwrap();
     state.actors[0].hp_max_base = ExactFraction::new(8000, 1).unwrap();

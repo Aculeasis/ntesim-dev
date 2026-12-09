@@ -113,12 +113,12 @@ pub(in crate::simulation) fn create_blossom(
             ctx,
             "reaction_blossom_created",
             Some(snapshot.owner_index),
-            Some(GameEventPayload {
+            || GameEventPayload {
                 bud_id: Some(bud_id),
                 level: Some(snapshot.level),
                 exact_amount: Some(snapshot.cycle_intensity),
                 ..Default::default()
-            }),
+            },
         );
     }
     Ok(())

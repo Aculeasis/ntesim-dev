@@ -116,11 +116,14 @@ impl GameScenarioReport {
             }
             *remaining -= hit.applied_hp_loss;
             total.add(hit)?;
+            let metadata = self
+                .hit_metadata(hit)
+                .ok_or("invalid damage source metadata")?;
             let key = (
                 hit.actor_index,
                 hit.target_index,
-                hit.ability_id.as_str(),
-                hit.damage_effect_id.as_str(),
+                metadata.action.ability_id.as_str(),
+                metadata.packet.damage_effect_id.as_str(),
                 hit.actor_index == hit.active_actor_index,
             );
             groups

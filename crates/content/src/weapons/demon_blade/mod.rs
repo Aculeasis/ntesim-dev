@@ -118,7 +118,7 @@ pub(crate) fn apply(
         .filter(|b| b.id == BUFF_ID && b.source == SOURCE && b.owner_actor == actor_index)
         .map(|b| b.stacks)
         .sum::<u32>();
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "demon_blade_crit_stack".into(),

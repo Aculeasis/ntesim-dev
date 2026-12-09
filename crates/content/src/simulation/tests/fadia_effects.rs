@@ -91,12 +91,12 @@ fn fadia_lilith_keeps_all_thirteen_packets_and_captured_final_section_past_form_
     let hits = r["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[18]["time_us"], 9507199);
     assert_eq!(
-        hits[18]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&r, &hits[18])["packet"]["damage_effect_id"],
         "GE_Player_Fadia_UltraSkillMelee8_Damage"
     );
     assert_eq!(hits[18]["damage"], json!("14443/10"));
     assert_eq!(
-        hits[19]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&r, &hits[19])["packet"]["damage_effect_id"],
         "GE_Player_Fadia_Melee1_Damage"
     );
 }
@@ -144,7 +144,10 @@ fn fadia_skill_notifies_mark_highest_max_hp_and_transfer_bypasses_ordinary_zones
     assert_eq!(r["hits_settled"], 10);
     assert_eq!(serde_json::json!(formula_damage_total(&r)), json!("5489/2"));
     let hits = r["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits[0]["damage_effect_id"], "GE_Player_Fadia_Skill3_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&r, &hits[0])["packet"]["damage_effect_id"],
+        "GE_Player_Fadia_Skill3_Damage"
+    );
     assert_eq!(hits[0]["time_us"], 215663);
     assert_eq!(hits[3]["time_us"], 778126);
     assert_eq!(hits[6]["time_us"], 955868);
@@ -179,7 +182,10 @@ fn fadia_a2_expiry_pays_remaining_budget_once_and_source_death_cancels_it() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Fadia_ZhouYin_Damage")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&r, h)["packet"]["damage_effect_id"]
+                == "GE_Player_Fadia_ZhouYin_Damage"
+        })
         .collect();
     assert_eq!(transfers.len(), 2);
     assert_eq!(transfers[0]["damage"], json!("1800/1"));
@@ -241,7 +247,10 @@ fn fadia_a6_independent_marks_snapshot_hp_and_combat_exit_purges_only_unspent_bu
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Fadia_ZhouYin_Damage")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&r, h)["packet"]["damage_effect_id"]
+                == "GE_Player_Fadia_ZhouYin_Damage"
+        })
         .collect();
     assert_eq!(hits.len(), 20);
     for index in 0..10 {

@@ -86,7 +86,7 @@ fn daffodil_qtes(report: &Value) -> Vec<&Value> {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["actor_index"] == 0 && hit["target_index"] == 0 && hit["damage_effect_id"] == QTE
+            hit["actor_index"] == 0 && hit["target_index"] == 0 && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == QTE
         })
         .collect()
 }
@@ -191,7 +191,7 @@ fn daffodil_live_break_during_a_funded_arc_emits_the_designated_black_tome_hit()
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Fork_BlackBook_damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Fork_BlackBook_damage")
         .collect();
     assert!(
         !book_hits.is_empty(),
@@ -216,7 +216,7 @@ fn daffodil_live_break_during_a_funded_arc_emits_the_designated_black_tome_hit()
             .unwrap()
             .iter()
             .any(|hit| {
-                hit["ability_id"] == "ntesim.break"
+                crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "ntesim.break"
                     && hit["actor_index"] == 0
                     && hit["break_contribution"].is_object()
             })

@@ -35,7 +35,7 @@ fn ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.scorch")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch")
         .collect()
 }
 

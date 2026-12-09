@@ -77,13 +77,13 @@ fn baicang_zero_start_rotation_actions() -> Vec<GameActionCommand> {
 }
 
 fn assert_baicang_rotation_damage(report: &serde_json::Value) {
-    let hits = report["hit_receipts"].as_array().unwrap();
-    assert_baicang_normal_packet_damage(hits);
-    assert_baicang_skill_packet_damage(hits);
-    assert_baicang_burst_packet_damage(hits);
+    let hits = crate::simulation::tests::support::json_hits(report);
+    assert_baicang_normal_packet_damage(&hits);
+    assert_baicang_skill_packet_damage(&hits);
+    assert_baicang_burst_packet_damage(&hits);
 }
 
-fn assert_baicang_normal_packet_damage(hits: &[serde_json::Value]) {
+fn assert_baicang_normal_packet_damage(hits: &[crate::simulation::tests::support::JsonHit<'_>]) {
     // Level 8, A0, 1200 ATK including ETD-4, zero RES, half DEF.
     // Each Normal chain contributes 3808.2 across seven packets.
     let normal_packet_damage = [
@@ -114,7 +114,7 @@ fn assert_baicang_normal_packet_damage(hits: &[serde_json::Value]) {
     }
 }
 
-fn assert_baicang_skill_packet_damage(hits: &[serde_json::Value]) {
+fn assert_baicang_skill_packet_damage(hits: &[crate::simulation::tests::support::JsonHit<'_>]) {
     for hit in hits
         .iter()
         .filter(|hit| hit["ability_id"] == "GA_Cang_Skill")
@@ -129,7 +129,7 @@ fn assert_baicang_skill_packet_damage(hits: &[serde_json::Value]) {
     );
 }
 
-fn assert_baicang_burst_packet_damage(hits: &[serde_json::Value]) {
+fn assert_baicang_burst_packet_damage(hits: &[crate::simulation::tests::support::JsonHit<'_>]) {
     let burst_hits = hits
         .iter()
         .filter(|hit| hit["ability_id"] == "GA_Cang_UltraSkill")

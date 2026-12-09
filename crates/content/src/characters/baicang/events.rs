@@ -83,7 +83,7 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
                     100,
                 )?,
             )?;
-            ctx.trace.push(crate::simulation::GameEventReceipt {
+            ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: ctx.state.current_time_us,
                 phase: "VitalSettlement".into(),
                 event_kind: "baicang_word_heal".into(),
@@ -125,7 +125,7 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
                     let paid = actor.hp;
                     actor.hp = 0;
                     actor.record_hp_loss(paid, max_hp);
-                    ctx.trace.push(crate::simulation::GameEventReceipt {
+                    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                         time_us: ctx.state.current_time_us,
                         phase: "VitalSettlement".into(),
                         event_kind: "actor_defeated".into(),
@@ -145,7 +145,7 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
                 } else {
                     actor.hp -= amount;
                     actor.record_hp_loss(amount, max_hp);
-                    ctx.trace.push(crate::simulation::GameEventReceipt {
+                    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                         time_us: ctx.state.current_time_us,
                         phase: "VitalSettlement".into(),
                         event_kind: "fatal_debt_installment".into(),

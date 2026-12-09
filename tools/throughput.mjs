@@ -7,6 +7,7 @@ import { Session } from "node:inspector/promises";
 import path from "node:path";
 import { SimulationController } from "../web/src/infrastructure/worker/controller.ts";
 import { sendWorkerRequest } from "../web/src/infrastructure/worker/parallel_transport.ts";
+import { decodeObservationSamples } from "../web/src/infrastructure/wasm/observation-samples.ts";
 const [
   mode,
   sourceFile,
@@ -163,14 +164,15 @@ if (mode === "chunks") {
             type: "RUN_SOURCE_CHUNK",
             payload: { compiled, start_offset: current, count: size },
           });
-          if (chunk.failure || chunk.samples.length !== size)
-            throw new Error("failed or incomplete chunk");
           if (!(chunk.observations_bin instanceof Uint8Array))
             throw new Error("Worker returned no binary observations");
+          const samples = decodeObservationSamples(chunk.observations_bin);
+          if (chunk.failure || samples.length !== size)
+            throw new Error("failed or incomplete chunk");
           chunks.push({
             start_offset: current,
             count: size,
-            samples: chunk.samples,
+            samples,
             observations_bin: chunk.observations_bin,
           });
         }
@@ -375,7 +377,6 @@ if (mode === "chunks") {
     const update = invoke("step_source_trials", {
       offset,
       count: offset === 0 ? 1 : Math.min(25, count - offset),
-      elapsed_ms: 0,
     });
     if (update.failure || !update.samples_delta.length)
       throw new Error("failed or incomplete trial");

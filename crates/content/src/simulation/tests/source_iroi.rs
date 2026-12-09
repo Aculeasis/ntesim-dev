@@ -49,10 +49,34 @@ fn source_iroi_voluntary_regression_held_skill_spends_cooldown_and_switch_lock()
     // Verify tap skill packets were not delivered
     let receipts = &result.report.hit_receipts;
     assert!(!receipts.iter().any(|h| {
-        h.damage_effect_id == "GE_Player_Oneiroi_Skill_Damage"
-            || h.damage_effect_id == "GE_Player_Oneiroi_Skill_Gun_Damage"
-            || h.damage_effect_id == "GE_Player_Oneiroi_Skill_Syringe_Damage"
-            || h.damage_effect_id == "GE_Player_Oneiroi_Skill_Trumpet_Damage"
+        result
+            .report
+            .hit_metadata(h)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Oneiroi_Skill_Damage"
+            || result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_Skill_Gun_Damage"
+            || result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_Skill_Syringe_Damage"
+            || result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_Skill_Trumpet_Damage"
     }));
 
     // Verify early switch before 600ms is rejected
@@ -88,11 +112,15 @@ fn source_iroi_daydream_stage3_spends_moon_and_delivers_branch_damage() {
     completed(&result);
 
     let receipts = &result.report.hit_receipts;
-    assert!(
-        receipts
-            .iter()
-            .any(|h| h.damage_effect_id == "GE_Player_Oneiroi_Branch3_Damage")
-    );
+    assert!(receipts.iter().any(|h| {
+        result
+            .report
+            .hit_metadata(h)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Oneiroi_Branch3_Damage"
+    }));
 }
 
 #[test]
@@ -103,16 +131,24 @@ fn source_iroi_daydream_falls_back_to_normal1_when_moon_insufficient() {
     completed(&result);
 
     let receipts = &result.report.hit_receipts;
-    assert!(
-        receipts
-            .iter()
-            .any(|h| h.damage_effect_id == "GE_Player_Oneiroi_Melee1_Damage")
-    );
-    assert!(
-        !receipts
-            .iter()
-            .any(|h| h.damage_effect_id.contains("Branch"))
-    );
+    assert!(receipts.iter().any(|h| {
+        result
+            .report
+            .hit_metadata(h)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Oneiroi_Melee1_Damage"
+    }));
+    assert!(!receipts.iter().any(|h| {
+        result
+            .report
+            .hit_metadata(h)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            .contains("Branch")
+    }));
 }
 
 #[test]
@@ -125,7 +161,15 @@ fn source_iroi_lucid_dream_stage4_spends_10_moon_and_fires_lucid_shots() {
     let receipts = &result.report.hit_receipts;
     let lucid_hits = receipts
         .iter()
-        .filter(|h| h.damage_effect_id == "GE_Player_Oneiroi_Branch5_Damage")
+        .filter(|h| {
+            result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_Branch5_Damage"
+        })
         .count();
     assert!(
         lucid_hits > 1,
@@ -146,11 +190,27 @@ fn source_iroi_dash_critical_riposte_and_jump_plunge() {
     let receipts = &result.report.hit_receipts;
     let riposte = receipts
         .iter()
-        .find(|h| h.damage_effect_id == "GE_Player_Oneiroi_PerfectEvadeAttack_Damage")
+        .find(|h| {
+            result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_PerfectEvadeAttack_Damage"
+        })
         .unwrap();
     let plunge = receipts
         .iter()
-        .find(|h| h.damage_effect_id == "GE_Player_Oneiroi_AirAttack_Damage")
+        .find(|h| {
+            result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_AirAttack_Damage"
+        })
         .unwrap();
     let actions = &result.request.actions;
     let riposte_start = actions[riposte.command_index.unwrap()].timestamp_us();
@@ -181,11 +241,15 @@ fn source_iroi_riposte_skill_and_jump_cancel_unissued_impact() {
             .filter(|command| !matches!(command, GameActionCommand::Wait { .. }))
             .collect::<Vec<_>>();
         assert_eq!(inputs[1].timestamp_us(), inputs[2].timestamp_us());
-        assert!(
-            !result.report.hit_receipts.iter().any(|hit| {
-                hit.damage_effect_id == "GE_Player_Oneiroi_PerfectEvadeAttack_Damage"
-            })
-        );
+        assert!(!result.report.hit_receipts.iter().any(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_PerfectEvadeAttack_Damage"
+        }));
     }
 }
 
@@ -208,10 +272,34 @@ fn source_iroi_qualified_sheep_support_on_switch_to_regressed_ally() {
     // Sheep support reaction hit delivered
     let receipts = &result.report.hit_receipts;
     assert!(receipts.iter().any(|h| {
-        h.damage_effect_id.contains("Guang")
-            || h.damage_effect_id.contains("Zhou")
-            || h.damage_effect_id.contains("AI")
-            || h.damage_effect_id.contains("Sheep")
+        result
+            .report
+            .hit_metadata(h)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            .contains("Guang")
+            || result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .contains("Zhou")
+            || result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .contains("AI")
+            || result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .contains("Sheep")
     }));
 }
 
@@ -262,11 +350,25 @@ fn source_iroi_ivory_revival_on_switch_in_ivory_dream() {
         .report
         .hit_receipts
         .iter()
-        .find(|hit| hit.time_us >= end.time_us && hit.damage_effect_id.contains("GunAI"))
+        .find(|hit| {
+            hit.time_us >= end.time_us
+                && result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .contains("GunAI")
+        })
         .unwrap();
     // The old timer would reach the restored ally before this new 1.5-second cooldown.
     assert_eq!(
-        first_post_dream_hit.damage_effect_id,
+        result
+            .report
+            .hit_metadata(first_post_dream_hit)
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Oneiroi_GunAI_Skill1_Damage"
     );
     assert_eq!(first_post_dream_hit.time_us, end.time_us + 1_500_000);
@@ -299,7 +401,15 @@ fn source_iroi_regression_lamb_ai_and_qte_use_skill_talent_and_single_moon() {
         .report
         .hit_receipts
         .iter()
-        .filter(|h| h.damage_effect_id == "GE_Player_Oneiroi_GunAI_Skill1_Damage")
+        .filter(|h| {
+            result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Oneiroi_GunAI_Skill1_Damage"
+        })
         .collect();
     assert_eq!(gun1.len(), 2); // 1 shot across 2 living dummies
     assert_eq!(
@@ -317,8 +427,20 @@ fn source_iroi_regression_lamb_ai_and_qte_use_skill_talent_and_single_moon() {
         .hit_receipts
         .iter()
         .filter(|h| {
-            h.damage_effect_id.contains("AI_QTE_Guang_Damage")
-                || h.damage_effect_id.contains("AI_QTE_Zhou_Damage")
+            result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .contains("AI_QTE_Guang_Damage")
+                || result
+                    .report
+                    .hit_metadata(h)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .contains("AI_QTE_Zhou_Damage")
         })
         .collect();
     assert_eq!(qte.len(), 2); // 1 sheep QTE across 2 living dummies
@@ -331,7 +453,15 @@ fn source_iroi_regression_lamb_ai_and_qte_use_skill_talent_and_single_moon() {
             panic!("a lamb summon tag needs native asset evidence");
         };
         let evidence = &result.report.evidence_catalog[evidence_id];
-        assert_eq!(evidence.row, hit.damage_effect_id);
+        assert_eq!(
+            evidence.row,
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+        );
         assert!(
             evidence
                 .pointer

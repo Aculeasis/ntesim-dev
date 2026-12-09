@@ -27,7 +27,15 @@ fn source_set_menacing_gaze_preserves_passive_timing_and_feeds_the_next_hit() {
         .report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == "GE_Player_Shinku_Watch_Damage")
+        .find(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Shinku_Watch_Damage"
+        })
         .unwrap();
     assert_eq!(
         super::ExactFraction::from_ratio(hit.scaling_rate).unwrap(),
@@ -47,13 +55,15 @@ fn source_set_menacing_gaze_checks_presence_field_and_selected_awakenings() {
         shinku swap; shinku attack;";
     let result = run(script);
     assert!(result.report.success, "{:?}", result.diagnostic);
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| { hit.damage_effect_id == "GE_Player_Shinku_WatchEx_Damage" })
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Shinku_WatchEx_Damage"
+    }));
     super::assert_native_replay(&result);
 
     for (nodes, stacks, diagnostic) in [
@@ -195,7 +205,15 @@ fn source_chaos_native_periods_preserve_paid_verdicts_across_form_expiry() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Chaos_Branch2_Damage_Ultra")
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_Player_Chaos_Branch2_Damage_Ultra"
+            })
             .collect();
         assert_eq!(full.len(), 4 * periods);
         for period in 0..periods {
@@ -290,7 +308,15 @@ fn source_blackbird_selects_transformed_plunge_skill_and_finisher_over_two_cycle
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_BlackBird_Evolve_AirAttack_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_BlackBird_Evolve_AirAttack_Damage"
+        })
         .collect();
     assert_eq!(plunges.len(), 2);
     for hit in plunges {
@@ -305,7 +331,13 @@ fn source_blackbird_selects_transformed_plunge_skill_and_finisher_over_two_cycle
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_BlackBird_Evolve_UltraSkill_Damage")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_BlackBird_Evolve_UltraSkill_Damage")
             .count(),
         14
     );

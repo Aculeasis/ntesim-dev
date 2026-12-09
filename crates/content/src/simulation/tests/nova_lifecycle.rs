@@ -21,7 +21,7 @@ fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
             .collect();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0]["time_us"], 5_000_000);
@@ -59,7 +59,7 @@ fn nova_refresh_after_fired_damage_still_ends_once_without_duplicate_or_stale_cl
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
         .collect();
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0]["time_us"], 5_000_000);
@@ -88,7 +88,7 @@ fn nova_removal_listeners_follow_settled_damage_and_dead_targets_have_no_end_dam
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Reaction_4_new_1070_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Reaction_4_new_1070_Damage")
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect();
     assert_eq!(times, [5_400_000, 5_700_000, 6_000_000]);

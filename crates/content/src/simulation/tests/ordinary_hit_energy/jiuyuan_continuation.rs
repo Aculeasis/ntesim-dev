@@ -108,7 +108,7 @@ fn jiuyuan_zero_start_skill_burst_and_continuation_rotation() {
     let direct = receipts
         .iter()
         .filter(|hit| {
-            let effect = hit["damage_effect_id"].as_str().unwrap();
+            let effect = crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
             effect.starts_with("GE_Player_Kuhara_Melee")
                 || effect.starts_with("GE_Player_Kuhara_Skill")
                 || effect.starts_with("GE_Player_Kuhara_UltraSkill")
@@ -117,8 +117,14 @@ fn jiuyuan_zero_start_skill_burst_and_continuation_rotation() {
     assert_eq!(direct.len(), expected_hits.len());
     let mut total = ExactFraction::new(0, 1).unwrap();
     for (hit, (ability, effect, numerator, denominator)) in direct.into_iter().zip(expected_hits) {
-        assert_eq!(hit["ability_id"], ability);
-        assert_eq!(hit["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+            ability
+        );
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            effect
+        );
         assert_eq!(hit["non_crit_damage"], fraction(numerator, denominator));
         total = total
             .add(serde_json::from_value(hit["non_crit_damage"].clone()).unwrap())
@@ -128,7 +134,7 @@ fn jiuyuan_zero_start_skill_burst_and_continuation_rotation() {
     assert!(
         receipts
             .iter()
-            .any(|hit| hit["damage_effect_id"] == "GE_Player_Kuhara_BudBoom_Damage")
+            .any(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Kuhara_BudBoom_Damage")
     );
     assert_one_burst_spend(&report, 28_000_000, 100);
     let boom = report["trace"]

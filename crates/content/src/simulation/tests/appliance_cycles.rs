@@ -23,7 +23,7 @@ fn appliance_native_redirect_hits_add_bonus_without_boosting_paid_bursts() {
             if receipt["actor_index"] != 0 {
                 continue;
             }
-            let effect = receipt["damage_effect_id"].as_str().unwrap();
+            let effect = crate::simulation::tests::support::hit_metadata(&result, receipt)["packet"]["damage_effect_id"].as_str().unwrap();
             let expected = if effect == "GE_Player_Mint_Skill1_Damage_New" {
                 redirect_hits += 1;
                 // .900 * 1000 * (1 + .25 + [.12,.13,.14,.15,.16]).

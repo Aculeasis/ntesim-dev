@@ -120,7 +120,7 @@ fn noros_off_field_hits_sample_self_buff_and_switching_keeps_cooldown() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["ability_id"] != "GA_Sagiri_QTE")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] != "GA_Sagiri_QTE")
             .map(|hit| hit["rounded_damage"].as_u64().unwrap())
             .collect::<Vec<_>>(),
         vec![1000, 1060, 1000, 1000, 1060]

@@ -1,3 +1,4 @@
+use super::super::metadata::{DamageElement, InputActionRole};
 use super::actor::*;
 use super::status::*;
 use super::target::*;
@@ -6,9 +7,16 @@ use crate::simulation::{
     ExactFraction, GameActorStateSummary, GameEventPayload, GameEventReceipt, GameScenarioRequest,
     GameTargetStateSummary,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::BuildHasher;
 use std::sync::Arc;
+
+pub(crate) struct HitPacketView<'a> {
+    pub effect: &'a str,
+    pub tags: &'a BTreeSet<String>,
+    pub role: Option<InputActionRole>,
+    pub element: Option<&'a DamageElement>,
+}
 
 type PacketMetadataIds =
     ntesim_core::FastHashMap<u64, Vec<(crate::simulation::metadata::SharedPacketMetadata, usize)>>;
@@ -41,6 +49,7 @@ pub(crate) struct GameSimulatorState {
     pub(crate) evidence_catalog: Arc<Vec<ntesim_data::native_action_metadata::NativeEvidence>>,
     pub(crate) metadata_catalog:
         Arc<Vec<crate::simulation::metadata::NormalizedActionPacketMetadata>>,
+    pub(crate) compact_packets: Arc<Vec<crate::simulation::metadata::SharedPacketMetadata>>,
     // Per-run normalized IDs are assigned on first use. The lookup key keeps
     // the complete source metadata except for the separately returned group.
     packet_metadata_ids: Arc<PacketMetadataIds>,
@@ -368,6 +377,15 @@ impl GameSimulatorState {
         }) {
             return Ok(*index);
         }
+        if !self.record_detail {
+            let index = self.compact_packets.len();
+            Arc::make_mut(&mut self.compact_packets).push(metadata.clone());
+            Arc::make_mut(&mut self.packet_metadata_ids)
+                .entry(hash)
+                .or_default()
+                .push((metadata.clone(), index));
+            return Ok(index);
+        }
         let action = NormalizedActionMetadata {
             categories: metadata.action.categories.clone(),
             gameplay_tags: metadata.action.gameplay_tags.clone(),
@@ -467,15 +485,37 @@ impl GameSimulatorState {
         }
         Ok(metadata_id)
     }
+
+    pub(crate) fn hit_packet(&self, id: usize) -> Option<HitPacketView<'_>> {
+        if self.record_detail {
+            self.metadata_catalog.get(id).map(|metadata| HitPacketView {
+                effect: &metadata.packet.damage_effect_id,
+                tags: &metadata.packet.semantic_tags,
+                role: metadata.action.input_role,
+                element: metadata.packet.element.as_ref(),
+            })
+        } else {
+            self.compact_packets.get(id).map(|metadata| HitPacketView {
+                effect: &metadata.packet.damage_effect_id,
+                tags: &metadata.packet.semantic_tags,
+                role: metadata.action.input_role,
+                element: metadata.packet.element.as_ref(),
+            })
+        }
+    }
 }
 
 impl GameSimulatorState {
     #[cfg(test)]
     pub(crate) fn new(request: &GameScenarioRequest) -> Self {
-        Self::new_with_seed(request, request.seed)
+        Self::new_with_seed(request, request.seed, true)
     }
 
-    pub(crate) fn new_with_seed(request: &GameScenarioRequest, seed: u64) -> Self {
+    pub(crate) fn new_with_seed(
+        request: &GameScenarioRequest,
+        seed: u64,
+        record_detail: bool,
+    ) -> Self {
         let mut actors = Vec::with_capacity(request.actors.len());
         for a in &request.actors {
             let (hp_max_base, hp_max_static_bonus) = super::actor::initial_hp_projection(a)
@@ -513,7 +553,7 @@ impl GameSimulatorState {
                 field_time_absolute_us: 0,
                 field_time_relative_us: 0,
                 character: crate::characters::RuntimeState::new(&a.character_id),
-                equipment: crate::gear::initialize_runtime(a, actors.len(), seed)
+                equipment: crate::gear::initialize_runtime(a, actors.len(), seed, record_detail)
                     .expect("validated equipment runtime initialization must succeed"),
                 initial_energy: ordinary_energy,
                 packet_energy_groups: Default::default(),
@@ -580,7 +620,7 @@ impl GameSimulatorState {
         }
 
         Self {
-            record_detail: true,
+            record_detail,
             healing_receipts: Vec::new(),
             seed,
             damage_bonuses: None,
@@ -588,14 +628,15 @@ impl GameSimulatorState {
             input_receipts: Vec::new(),
             evidence_catalog: Default::default(),
             metadata_catalog: Default::default(),
+            compact_packets: Default::default(),
             packet_metadata_ids: Default::default(),
             combat_stamina: request
                 .combat_stamina
                 .as_ref()
-                .map(crate::simulation::CombatStaminaReport::new),
+                .map(|profile| crate::simulation::CombatStaminaReport::new(profile, record_detail)),
             current_time_us: 0,
             action_timing: request.action_timing,
-            mode_clock: Default::default(),
+            mode_clock: ntesim_core::kernel::timing::RuntimeModeClock::new(record_detail),
             cinematic_casts: Default::default(),
             replay_clocks: Default::default(),
             timer_bindings: Default::default(),
@@ -615,17 +656,18 @@ impl GameSimulatorState {
         }
     }
 
-    pub(crate) fn expire_buffs(&mut self, trace: &mut Vec<GameEventReceipt>) {
+    pub(crate) fn expire_buffs(&mut self, trace: &mut crate::simulation::GameTrace) {
         let mut expired_shields = Vec::new();
         for (actor_index, actor) in self.actors.iter_mut().enumerate() {
-            let expired = actor.expire_shields(self.current_time_us);
-            for (shield_id, expires_at_us) in expired {
-                expired_shields.push((expires_at_us, actor_index, shield_id));
-            }
+            actor.expire_shields(self.current_time_us, |shield_id, expires_at_us| {
+                if self.record_detail {
+                    expired_shields.push((expires_at_us, actor_index, shield_id.to_owned()));
+                }
+            });
         }
         expired_shields.sort();
         for (time_us, actor_index, shield_id) in expired_shields {
-            trace.push(GameEventReceipt {
+            trace.detail(|| GameEventReceipt {
                 time_us,
                 phase: "BuffTickOrExpiry".into(),
                 event_kind: "actor_shield_expired".into(),
@@ -645,7 +687,9 @@ impl GameSimulatorState {
         if !self.buffs.has_due_expiry(world_us) {
             return;
         }
-        let gear_tracker = crate::gear::pre_expire_gear_buffs(&self.buffs, self.actors.len());
+        let gear_tracker = self
+            .record_detail
+            .then(|| crate::gear::pre_expire_gear_buffs(&self.buffs, self.actors.len()));
         let has_hp_suit_buff = self
             .buffs
             .instances()
@@ -666,13 +710,15 @@ impl GameSimulatorState {
             }
         }
         self.buffs.advance_time(world_us);
-        crate::gear::post_expire_gear_buffs(
-            gear_tracker,
-            &self.buffs,
-            self.current_time_us,
-            self.active_actor_index,
-            trace,
-        );
+        if let Some(gear_tracker) = gear_tracker {
+            crate::gear::post_expire_gear_buffs(
+                gear_tracker,
+                &self.buffs,
+                self.current_time_us,
+                self.active_actor_index,
+                trace,
+            );
+        }
         if has_hp_suit_buff {
             let count = self.actors.len().min(4);
             for (actor, &before) in max_hp_before.iter().enumerate().take(count) {
@@ -688,7 +734,7 @@ impl GameSimulatorState {
                 };
                 if effective < before && self.actors[actor].hp > effective {
                     self.actors[actor].hp = effective;
-                    trace.push(GameEventReceipt {
+                    trace.detail(|| GameEventReceipt {
                         time_us: self.current_time_us,
                         phase: "BuffTickOrExpiry".into(),
                         event_kind: "max_hp_stack_expired".into(),

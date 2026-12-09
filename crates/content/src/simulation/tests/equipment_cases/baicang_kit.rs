@@ -41,13 +41,13 @@ fn baicang_resonance_6_boosts_the_active_ally_only_during_the_domain() {
         let hits = report["hit_receipts"].as_array().unwrap();
         let ticks = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), if awakening == 6 { 8 } else { 6 });
         assert!(ticks.iter().all(|hit| hit["actor_index"] == 0));
         let normals = hits
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New")
             .collect::<Vec<_>>();
         assert_eq!(normals.len(), 2);
         assert_eq!(

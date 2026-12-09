@@ -77,7 +77,8 @@ export function EventLog({ playback: p }: { playback: Playback }) {
         e.action,
         logTypeLabel(e.kind),
         e.kind,
-        e.hit?.damage_effect_id ?? e.trace?.data?.damage_effect_id,
+        (e.hit && m.report.metadata_catalog?.[e.hit.metadata_id]?.packet.damage_effect_id) ??
+          e.trace?.data?.damage_effect_id,
         e.trace?.data?.ability_id,
         e.trace?.data?.buff_id,
         e.trace?.data?.utility_id,
@@ -90,7 +91,7 @@ export function EventLog({ playback: p }: { playback: Playback }) {
       filtered,
       actors.map(({ slot }) => slot),
     );
-  }, [m.events, types, actors, query, actor, type]);
+  }, [m.events, m.report.metadata_catalog, types, actors, query, actor, type]);
 
   useLayoutEffect(() => {
     const el = containerRef.current;

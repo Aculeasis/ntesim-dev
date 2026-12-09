@@ -94,7 +94,15 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
             .report
             .hit_receipts
             .iter()
-            .find(|hit| hit.damage_effect_id == "GE_Player_Female046_Skill4_Damage")
+            .find(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_Player_Female046_Skill4_Damage"
+            })
             .unwrap();
         assert_eq!(
             (
@@ -227,13 +235,15 @@ fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
             .spent,
         100
     );
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Cang_QTE_Damage")
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Cang_QTE_Damage"
+    }));
 }
 
 #[test]
@@ -252,7 +262,13 @@ fn source_hold_window_preserves_contact_hitlag_and_two_paid_time_roostcalls() {
         .hit_receipts
         .iter()
         .filter(|hit| {
-            hit.damage_effect_id == crate::characters::blackbird::branches::ROOSTCALL_PACKET
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == crate::characters::blackbird::branches::ROOSTCALL_PACKET
         })
         .collect();
     assert_eq!(hits.len(), 4);
@@ -291,7 +307,15 @@ fn source_evolved_hold_windows_keep_committed_extras_and_replace_grace_with_tidi
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == effect)
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == effect
+            })
             .count()
     };
     assert_eq!(
@@ -342,7 +366,15 @@ fn source_jump_keeps_an_already_spawned_train_after_montage_cancellation() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_BlackBird_Evolve_Melee5_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_BlackBird_Evolve_Melee5_Damage"
+        })
         .collect();
     assert_eq!(packets.len(), 12);
     assert_eq!(result.occurrences[5].completed_us, Some(start + 524_134));

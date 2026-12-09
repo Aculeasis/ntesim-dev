@@ -401,7 +401,7 @@ pub(crate) fn domain_tick(
                 .checked_add(1)
                 .ok_or("Baicang domain generation overflow")?;
         }
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "BuffTickOrExpiry".into(),
             event_kind: "baicang_domain_cancelled".into(),

@@ -79,7 +79,7 @@ fn schedule(
         .checked_add(INTERVAL)
         .ok_or("Hathor Gaze deadline overflow")?;
     entry.deadline = Some(due);
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now,
         phase: phase.into(),
         event_kind: "hathor_gaze_deadline".into(),
@@ -123,7 +123,7 @@ fn trace(
     mark: Mark,
     action: &str,
 ) {
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: phase.into(),
         event_kind: "hathor_gaze".into(),

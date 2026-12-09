@@ -85,7 +85,12 @@ export function replayEvents(report: ScenarioReport): ReplayEvent[] {
         fanout,
         primarySlot: action?.primary_slot,
         inputRole: action?.input_role,
-        ...english.event(trace, report.final_actor_states, linkedHit),
+        ...english.event(
+          trace,
+          report.final_actor_states,
+          linkedHit,
+          linkedHit ? catalog[linkedHit.metadata_id]?.action.ability_id : undefined,
+        ),
         ...(input
           ? { action: inputLabel(input.input) }
           : admitted
@@ -108,10 +113,10 @@ export function replayEvents(report: ScenarioReport): ReplayEvent[] {
           ? 'Break'
           : input
             ? inputLabel(input.input)
-            : actionLabel(hit.ability_id, hitMetadata?.action.input_role),
+            : actionLabel(hitMetadata.action.ability_id, hitMetadata.action.input_role),
         primarySlot: hitMetadata?.action.primary_slot,
         inputRole: hitMetadata?.action.input_role,
-        detail: `${hit.damage_effect_id} · target ${hit.target_index + 1} · exact ${hit.damage}`,
+        detail: `${hitMetadata.packet.damage_effect_id} · target ${hit.target_index + 1} · exact ${hit.damage}`,
       });
     }
     events.push({

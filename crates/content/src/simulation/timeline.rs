@@ -174,23 +174,38 @@ impl Recorder {
         trace_end: usize,
     ) -> Result<(), String> {
         let healing_end = state.healing_receipts.len();
-        let actors = state.actor_summaries(request)?;
-        let targets = state.target_summaries()?;
-        let buffs = self.encode_buffs(state.buffs.instances());
         let stamina = state.combat_stamina.as_ref().map(|s| GameStaminaState {
             current: s.current,
             spent: s.total_spent,
             recovered: s.total_recovered,
             recovery_ready_at_us: s.recovery_ready_at_us,
         });
-        let meta = (state.active_actor_index, hits_end, healing_end, trace_end);
         let timers = self.encode_timers(state)?;
+        if boundary == GameStateBoundary::Final {
+            // The final boundary resolves its state from the report's final summaries.
+            self.frames.push(GameStateFrame {
+                time_us: state.current_time_us,
+                boundary,
+                active_actor_index: state.active_actor_index,
+                actors: Vec::new(),
+                initial_cycle: Vec::new(),
+                targets: Vec::new(),
+                buffs: None,
+                buff_diff: None,
+                stamina,
+                timers: Some(timers),
+                hits_end,
+                healing_end,
+                trace_end,
+            });
+            return Ok(());
+        }
+        let actors = state.actor_summaries(request)?;
+        let targets = state.target_summaries()?;
+        let buffs = self.encode_buffs(state.buffs.instances());
+        let meta = (state.active_actor_index, hits_end, healing_end, trace_end);
 
-        if matches!(
-            boundary,
-            GameStateBoundary::Initial | GameStateBoundary::Final
-        ) || self.frames.is_empty()
-        {
+        if boundary == GameStateBoundary::Initial || self.frames.is_empty() {
             let initial_cycle = if matches!(boundary, GameStateBoundary::Initial) {
                 state
                     .actors
@@ -613,16 +628,8 @@ impl super::GameScenarioReport {
             .buffs
             .as_ref()
             .ok_or("initial state frame is missing buffs snapshot")?;
-        let final_buffs = last
-            .buffs
-            .as_ref()
-            .ok_or("final state frame is missing buffs snapshot")?;
+        let final_buffs = &self.final_buff_state.instances;
         let initial_actors = first
-            .actors
-            .iter()
-            .map(GameActorStateDelta::into_summary)
-            .collect::<Result<Vec<_>, _>>()?;
-        let final_actors = last
             .actors
             .iter()
             .map(GameActorStateDelta::into_summary)
@@ -633,6 +640,7 @@ impl super::GameScenarioReport {
             || last.boundary != GameStateBoundary::Final
             || last.time_us != self.absolute_elapsed_us
             || last.time_us != self.final_buff_state.time_us
+            || last.buffs.is_some()
             || last.buff_diff.is_some()
             || initial_actors.len() != n_actors
             || initial_actors.iter().enumerate().any(|(i, a)| a.slot != i)
@@ -642,9 +650,8 @@ impl super::GameScenarioReport {
                 .iter()
                 .enumerate()
                 .any(|(j, t)| t.target_index != j)
-            || final_actors != self.final_actor_states
-            || last.targets != self.final_target_states
-            || final_buffs != &self.final_buff_state.instances
+            || !last.actors.is_empty()
+            || !last.targets.is_empty()
             || last.active_actor_index != self.final_buff_state.active_actor_index
             || last.hits_end != self.hit_receipts.len()
             || last.healing_end != self.healing_receipts.len()

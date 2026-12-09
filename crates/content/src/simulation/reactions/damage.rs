@@ -220,7 +220,7 @@ pub(super) fn trace_damage(
     data: Option<GameEventPayload>,
 ) {
     if ctx.state.record_detail {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ReactionOrBreak".into(),
             event_kind: "reaction_damage".into(),

@@ -231,7 +231,7 @@ fn lacrimosa_entry_jump_preserves_a_qualified_support() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["ability_id"] == "GA_Cang_QTE")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Cang_QTE")
             .count(),
         1
     );

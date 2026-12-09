@@ -59,8 +59,9 @@ export class Localization {
     ev: TraceEvent,
     states: Pick<ActorState, 'slot' | 'character_id'>[] = [],
     hit?: HitReceipt,
+    hitAbilityId?: string,
   ) {
-    return formatTraceEvent(this, ev, states, hit);
+    return formatTraceEvent(this, ev, states, hit, hitAbilityId);
   }
 }
 

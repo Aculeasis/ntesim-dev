@@ -71,12 +71,18 @@ fn haniel_secondary_paid_dodge_fires_one_riposte_and_grants_resources_once() {
         let r = run(&req);
         let hits = r["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), targets + 1);
-        assert_eq!(hits[0]["damage_effect_id"], RIPOSTE);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&r, &hits[0])["packet"]["damage_effect_id"],
+            RIPOSTE
+        );
         assert_eq!(hits[0]["target_index"], 0);
         assert_eq!(hits[0]["time_us"], 1_236_769);
         assert_eq!(hits[0]["non_crit_damage"], json!("1803/2"));
         for hit in &hits[1..] {
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Haniel_Melee1_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&r, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Haniel_Melee1_Damage"
+            );
         }
         for target in 0..targets {
             assert_eq!(
@@ -114,13 +120,10 @@ fn haniel_secondary_recovery_is_per_connected_packet_and_another_action_consumes
         normal(1_642_965),
     ];
     let r = run(&req);
-    assert!(
-        r["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|h| h["damage_effect_id"] != RIPOSTE)
-    );
+    assert!(r["hit_receipts"].as_array().unwrap().iter().all(|h| {
+        crate::simulation::tests::support::hit_metadata(&r, h)["packet"]["damage_effect_id"]
+            != RIPOSTE
+    }));
     super::blackbird_secondary::stamina(&mut req, 14);
     let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(r["execution_completed"], false);
@@ -160,7 +163,7 @@ fn haniel_secondary_only_critical_dodge_uses_the_perfect_dodge_skill_and_jump_ga
     let r = run(&req);
     assert_eq!(r["hits_settled"], 2);
     assert_eq!(
-        r["hit_receipts"][1]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&r, 1)["packet"]["damage_effect_id"],
         "GE_Player_Haniel_Melee1_Damage"
     );
     req.actions = vec![skill(0), jump(1_229_058), normal(1_229_058)];
@@ -259,13 +262,19 @@ fn haniel_secondary_support_is_engine_qualified_and_ordinary_entry_has_no_attack
         }];
         let r = run(&req);
         if cycle == 100 {
-            assert_eq!(r["hit_receipts"][0]["damage_effect_id"], QTE);
+            assert_eq!(
+                crate::simulation::tests::support::json_hit_at(&r, 0)["packet"]["damage_effect_id"],
+                QTE
+            );
             assert_eq!(r["hit_receipts"][0]["time_us"], 708_202);
             let hits = r["hit_receipts"].as_array().unwrap();
             assert_eq!(hits.len(), 12);
             for (target, hit) in hits.iter().enumerate() {
                 assert_eq!(hit["target_index"], target);
-                assert_eq!(hit["damage_effect_id"], QTE);
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&r, hit)["packet"]["damage_effect_id"],
+                    QTE
+                );
                 assert_eq!(hit["time_us"], 708_202);
             }
             assert_eq!(
@@ -287,7 +296,7 @@ fn haniel_secondary_support_is_engine_qualified_and_ordinary_entry_has_no_attack
             req.actions.push(normal(0));
             let manual = run(&req);
             assert_eq!(
-                manual["hit_receipts"][0]["damage_effect_id"],
+                crate::simulation::tests::support::json_hit_at(&manual, 0)["packet"]["damage_effect_id"],
                 "GE_Player_Haniel_Melee1_Damage"
             );
         }
@@ -308,11 +317,18 @@ fn haniel_secondary_critical_dodge_riposte_window_opens_by_direction_and_expires
         let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(early["rejected_action"]["reason"]["until_us"], open);
         req.actions[1] = normal(open);
-        let hit = &run(&req)["hit_receipts"][0];
-        assert_eq!(hit["damage_effect_id"], RIPOSTE);
+        let report = run(&req);
+        let hit = &report["hit_receipts"][0];
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            RIPOSTE
+        );
         assert_eq!(hit["time_us"], open + 400_000);
         req.actions[1] = normal(close - 1);
-        assert_eq!(run(&req)["hit_receipts"][0]["damage_effect_id"], RIPOSTE);
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&run(&req), 0)["packet"]["damage_effect_id"],
+            RIPOSTE
+        );
         req.actions[1] = normal(close);
         if back {
             let closed = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -320,7 +336,7 @@ fn haniel_secondary_critical_dodge_riposte_window_opens_by_direction_and_expires
             req.actions[1] = normal(recovery);
         }
         assert_eq!(
-            run(&req)["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&run(&req), 0)["packet"]["damage_effect_id"],
             "GE_Player_Haniel_Melee1_Damage"
         );
     }
@@ -341,10 +357,13 @@ fn haniel_secondary_riposte_skill_and_jump_can_cancel_before_projectile_emission
                 .as_array()
                 .unwrap()
                 .iter()
-                .all(|hit| hit["damage_effect_id"] != RIPOSTE)
+                .all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != RIPOSTE)
         );
         req.actions[2] = skill(650_001);
-        assert_eq!(run(&req)["hit_receipts"][0]["damage_effect_id"], RIPOSTE);
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&run(&req), 0)["packet"]["damage_effect_id"],
+            RIPOSTE
+        );
     }
 }
 
@@ -362,13 +381,16 @@ fn haniel_secondary_source_and_replay_use_critical_dodge_and_riposte_gates() {
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
     assert_eq!(result.request.actions[1].timestamp_us(), 500_000);
     assert_eq!(result.request.actions[2].timestamp_us(), 500_000);
-    assert!(
-        result
-            .report
-            .hit_receipts
-            .iter()
-            .all(|hit| { hit.command_index == Some(2) && hit.damage_effect_id != RIPOSTE })
-    );
+    assert!(result.report.hit_receipts.iter().all(|hit| {
+        hit.command_index == Some(2)
+            && result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                != RIPOSTE
+    }));
     assert_eq!(result.report.hit_receipts.len(), 2);
     super::assert_native_replay(&result);
 }
@@ -403,7 +425,7 @@ fn haniel_secondary_field_exit_clears_response_and_reentry_uses_normal_one() {
         .collect();
     assert_eq!(owned.len(), 1);
     assert_eq!(
-        owned[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&r, owned[0])["packet"]["damage_effect_id"],
         "GE_Player_Haniel_Melee1_Damage"
     );
     assert_eq!(owned[0]["command_index"], 3);
@@ -426,7 +448,7 @@ fn haniel_secondary_bond_requires_breakthrough_four_without_disabling_ensemble()
             .as_array()
             .unwrap()
             .iter()
-            .filter(|h| h["damage_effect_id"] == "GE_Player_Haniel_Skill2_Damage")
+            .filter(|h| crate::simulation::tests::support::hit_metadata(&r, h)["packet"]["damage_effect_id"] == "GE_Player_Haniel_Skill2_Damage")
             .count(),
         2
     );

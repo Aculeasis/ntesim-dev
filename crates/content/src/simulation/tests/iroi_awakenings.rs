@@ -103,7 +103,7 @@ fn run_skill_heal(
 ) -> Vec<crate::simulation::GameEventReceipt> {
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::IroiSkillHeal {
             source_actor_index: 0,
@@ -119,7 +119,7 @@ fn run_skill_heal(
         },
     )
     .unwrap();
-    trace
+    trace.into_events()
 }
 
 #[test]

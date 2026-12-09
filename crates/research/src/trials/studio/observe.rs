@@ -309,8 +309,8 @@ fn accumulate_hits(report: &GameScenarioReport, row: &mut Observation) -> Result
         let source = sources
             .entry((
                 hit.actor_index,
-                hit.ability_id.as_str(),
-                hit.damage_effect_id.as_str(),
+                metadata.action.ability_id.as_str(),
+                metadata.packet.damage_effect_id.as_str(),
             ))
             .or_default();
         add(&mut source.0, amount)?;

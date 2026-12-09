@@ -55,7 +55,10 @@ fn nanally_support_clock_projects_one_delayed_contact_pause_and_distinct_switch_
         let hits: Vec<_> = report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_QTE1_Damage")
+            .filter(|hit| {
+                report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "GE_Player_Nanally_QTE1_Damage"
+            })
             .collect();
         assert_eq!(hits.len(), 2);
         assert!(hits.iter().all(|hit| hit.time_us == 666_410));
@@ -103,7 +106,7 @@ fn nanally_support_clock_interruption_retains_the_actual_switch_parent_and_cance
         report
             .hit_receipts
             .iter()
-            .all(|hit| hit.ability_id != "GA_Nanally_QTE")
+            .all(|hit| report.hit_metadata(hit).unwrap().action.ability_id != "GA_Nanally_QTE")
     );
     assert_eq!(report.final_actor_states[0].granted_energy, 0);
     let report = serde_json::to_value(report).unwrap();
@@ -182,18 +185,14 @@ fn nanally_riposte_clock_skill_can_cancel_before_contact_but_cannot_reuse_permis
         "{:?}",
         report.halt_diagnostic
     );
-    assert!(
-        report
-            .hit_receipts
-            .iter()
-            .all(|hit| hit.damage_effect_id != "GE_Player_Nanally_PerfectEvadeAttack_Damage")
-    );
-    assert!(
-        report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage")
-    );
+    assert!(report.hit_receipts.iter().all(|hit| {
+        report.hit_metadata(hit).unwrap().packet.damage_effect_id
+            != "GE_Player_Nanally_PerfectEvadeAttack_Damage"
+    }));
+    assert!(report.hit_receipts.iter().any(|hit| {
+        report.hit_metadata(hit).unwrap().packet.damage_effect_id
+            == "GE_Player_Nanally_Melee1_Damage"
+    }));
 }
 
 #[test]
@@ -210,7 +209,10 @@ fn nanally_support_clock_settled_contact_pause_continues_after_interruption() {
     let hits: Vec<_> = report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage")
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Nanally_Melee1_Damage"
+        })
         .collect();
     assert_eq!(hits.len(), 2);
     // The issued pause[.726410,.976410) at rate.2 contributes200ms to the new action.
@@ -240,7 +242,8 @@ fn nanally_clock_interrupt_retains_paid_dodge_command_and_already_granted_permis
     assert_eq!(report.interrupt_receipts[0].recovery_before_us, 500_000);
     assert_eq!(report.hit_receipts.len(), 2);
     assert!(report.hit_receipts.iter().all(|hit| hit.time_us == 467_562
-        && hit.damage_effect_id == "GE_Player_Nanally_PerfectEvadeAttack_Damage"));
+        && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+            == "GE_Player_Nanally_PerfectEvadeAttack_Damage"));
     let report = serde_json::to_value(report).unwrap();
     assert_eq!(
         report["combat_stamina"]["total_spent"],
@@ -274,7 +277,13 @@ fn nanally_secondary_clock_native_source_keeps_two_periods_and_full_report_repla
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_QTE1_Damage")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Nanally_QTE1_Damage")
             .count(),
         2
     );
@@ -283,7 +292,13 @@ fn nanally_secondary_clock_native_source_keeps_two_periods_and_full_report_repla
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_PerfectEvadeAttack_Damage")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Nanally_PerfectEvadeAttack_Damage")
             .count(),
         2
     );

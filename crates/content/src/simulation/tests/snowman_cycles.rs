@@ -152,7 +152,7 @@ fn actor_hits<'a>(report: &'a Value, actor_index: u64, prefix: &str) -> Vec<&'a 
         .iter()
         .filter(|hit| {
             hit["actor_index"] == actor_index
-                && hit["damage_effect_id"]
+                && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .is_some_and(|fx| fx.starts_with(prefix))
         })
@@ -187,7 +187,11 @@ fn assert_wearer_melee_windows(report: &Value, tier: u32) {
         } else {
             assert_eq!(time, *boundary, "tier {tier}");
         }
-        assert_eq!(hit["damage_effect_id"], *effect, "tier {tier}");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+            *effect,
+            "tier {tier}"
+        );
         assert_eq!(hit["critical"], false, "tier {tier}");
         let base = u128::from(base_damage(&MELEE_BASE_DAMAGE, effect));
         let expected_damage = if *shielded {
@@ -223,7 +227,10 @@ fn assert_def_scaled_skill_packets(report: &Value) {
     assert_eq!(hits.len(), expected.len(), "def-scaled skill packets");
     for (hit, (time, effect, multiplier)) in hits.iter().zip(expected.iter()) {
         assert_eq!(hit["time_us"].as_u64().unwrap(), *time);
-        assert_eq!(hit["damage_effect_id"], *effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+            *effect
+        );
         assert_eq!(hit["critical"], false);
         let base = base_damage(&SKILL_BASE_DAMAGE, effect);
         // The shielded ATK zone never touches DEF-scaled packets; only the
@@ -274,7 +281,10 @@ fn assert_peer_chains(report: &Value) {
         for (hit, (effect, base)) in cycle.iter().zip(PEER_BASE_DAMAGE) {
             let time = hit["time_us"].as_u64().unwrap();
             assert!((boundary - 8_000_000..boundary).contains(&time));
-            assert_eq!(hit["damage_effect_id"], effect);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+                effect
+            );
             assert_eq!(hit["critical"], false);
             assert_eq!(
                 exact(&hit["non_crit_damage"]),

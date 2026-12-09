@@ -129,7 +129,7 @@ pub(crate) fn apply(
         });
     }
     let fraction = ExactFraction::from_ratio(stack_amount)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "gold_record_stack".into(),

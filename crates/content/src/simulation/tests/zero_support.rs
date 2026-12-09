@@ -27,7 +27,10 @@ fn hits(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Female046_QTE")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(report, hit)["action"]["ability_id"]
+                == "GA_Female046_QTE"
+        })
         .collect()
 }
 
@@ -163,7 +166,9 @@ fn zero_source_support_separates_swap_release_from_attack() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.ability_id == "GA_Female046_QTE")
+            .filter(|hit| {
+                result.report.hit_metadata(hit).unwrap().action.ability_id == "GA_Female046_QTE"
+            })
             .map(|hit| hit.time_us)
             .collect();
         assert_eq!(contacts, [633_333, 883_333]);

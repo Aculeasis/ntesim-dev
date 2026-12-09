@@ -46,7 +46,10 @@ fn lunarphase_native_shinku_cycles_separate_base_atk_cosmos_and_defense_zones() 
                 serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
             let base: ExactFraction =
                 serde_json::from_value(reference["non_crit_damage"].clone()).unwrap();
-            if hit["actor_index"] != 0 || hit["ability_id"] == "ntesim.reaction" {
+            if hit["actor_index"] != 0
+                || crate::simulation::tests::support::hit_metadata(&plain, hit)["action"]["ability_id"]
+                    == "ntesim.reaction"
+            {
                 assert_eq!(actual, base);
                 continue;
             }
@@ -62,7 +65,8 @@ fn lunarphase_native_shinku_cycles_separate_base_atk_cosmos_and_defense_zones() 
             // mint swap immediately after Burst ends Surging Crimson (CHANGE_ROLE_OUT), so only
             // the Burst hits themselves (time == *start) receive Surging Crimson.
             let surging = grants.contains(&time);
-            let is_ultra = hit["ability_id"] == "GA_Shinku_UltraSkill";
+            let is_ultra = crate::simulation::tests::support::hit_metadata(&plain, hit)["action"]["ability_id"]
+                == "GA_Shinku_UltraSkill";
             let damage_zone = if surging { 1550 } else { 1250 } + if is_ultra { 500 } else { 0 };
             // The unconditional ATK is base1000*p, not static1500*p.
             let mut expected = base
@@ -77,7 +81,9 @@ fn lunarphase_native_shinku_cycles_separate_base_atk_cosmos_and_defense_zones() 
                     .unwrap();
             }
             assert_eq!(actual, expected, "T{tier}: {hit}");
-            if hit["damage_effect_id"] == "GE_Player_Shinku_UltraSkill1_Damage" {
+            if crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"]
+                == "GE_Player_Shinku_UltraSkill1_Damage"
+            {
                 initial_bursts += 1;
                 assert_eq!(
                     actual,

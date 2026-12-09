@@ -207,7 +207,7 @@ fn land(ctx: &mut CallbackContext<'_>, event: &Event) -> Result<(), String> {
         ctx.queue,
         ctx.state.current_time_us,
     )?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: if matches!(event.boundary, Boundary::Cost(_)) {
             "ActionAdmission"

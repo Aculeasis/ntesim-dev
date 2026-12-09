@@ -455,7 +455,7 @@ pub(crate) fn apply_a5_heal(ctx: &mut CallbackContext<'_>, owner: usize) -> Resu
         1,
     )?;
     let settlement = ctx.settle_healing(owner, owner, base_heal)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "shinku_a5_scarlet_descent_heal".into(),
@@ -569,7 +569,7 @@ fn grant_gauges_on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
             .ok_or("Shinku Fading Reason pool missing")?;
         let (applied, _) = pool.grant(amount)?;
         if !applied.is_zero() {
-            ctx.trace.push(GameEventReceipt {
+            ctx.trace.detail(|| GameEventReceipt {
                 time_us: ctx.time_us,
                 phase: "HitDelivery".into(),
                 event_kind: "shinku_fading_reason_grant".into(),

@@ -64,8 +64,7 @@ pub(crate) fn observe_team_admission(
         .a2_rng
         .as_mut()
         .unwrap()
-        .uniform(&stream, 3)?
-        .value as usize;
+        .uniform_value(&stream, 3)? as usize;
 
     let delay = match choice {
         0 => 1_200_000,
@@ -121,7 +120,7 @@ pub(super) fn creation(
         return Err("Iroi A2 autonomous identity missing".into());
     };
 
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "iroi_a2_assist".into(),

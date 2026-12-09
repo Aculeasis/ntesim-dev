@@ -135,7 +135,7 @@ pub(crate) fn leave_grant(
             .as_mut()
             .ok_or("combat Malice pool missing")?
             .grant(ExactFraction::new(20, 1)?)?;
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "BuffTickOrExpiry".into(),
             event_kind: "blackbird_leave_malice".into(),

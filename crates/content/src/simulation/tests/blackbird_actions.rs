@@ -167,7 +167,7 @@ fn blackbird_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
                 json!(format!("{}/{}", expected_num, expected_den))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 "GE_Player_BlackBird_Skill_Damage"
             );
             assert_eq!(
@@ -220,7 +220,7 @@ fn blackbird_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
                 json!(format!("{}/{}", expected_num, expected_den))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 "GE_Player_BlackBird_UltraSkill_Damage"
             );
             assert_eq!(
@@ -402,7 +402,7 @@ fn blackbird_empty_start_normal_skill_burst_rotation_reconciles_damage_and_energ
         .iter()
         .zip(expected_effects.iter().zip(expected_damage))
     {
-        assert_eq!(hit["damage_effect_id"].as_str().unwrap(), effect.as_str());
+        assert_eq!(crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap(), effect.as_str());
         assert_eq!(
             hit["non_crit_damage"],
             serde_json::to_value(ExactFraction::new(numerator, denominator).unwrap()).unwrap()
@@ -537,7 +537,7 @@ fn blackbird_normal_chain_damage_multiplicity_loop_and_resonance() {
             .zip(stages)
         {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_BlackBird_Melee{stage}_Damage")
             );
         }
@@ -607,7 +607,10 @@ fn blackbird_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_BlackBird_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }
@@ -630,7 +633,10 @@ fn blackbird_fourth_normal_has_five_timed_contacts_at_purchased_level() {
     let hits = delivered["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 12);
     for hit in &hits[7..] {
-        assert_eq!(hit["damage_effect_id"], "GE_Player_BlackBird_Melee4_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&delivered, hit)["packet"]["damage_effect_id"],
+            "GE_Player_BlackBird_Melee4_Damage"
+        );
         assert_eq!(hit["command_index"], 3);
     }
 }

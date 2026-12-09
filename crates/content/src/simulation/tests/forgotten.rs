@@ -129,10 +129,10 @@ fn forgotten_def_oracle_composes_static_live_flat_and_weapon_base_percent() {
             .unwrap();
         let mut queue = crate::simulation::timer_queue::EventQueue::new();
         let mut sequence = 0;
-        let mut trace = Vec::new();
+        let mut trace = crate::simulation::GameTrace::new(true);
         let mut rng = None;
         let mut hits = crate::simulation::hit_history::HitHistory::new(true);
-        let mut ledger = Vec::new();
+        let mut ledger = crate::simulation::context::ActionAdmissions::default();
         let mut ctx = EventContext {
             request: &local,
             prepared_packets: &prepared,
@@ -271,10 +271,10 @@ fn forgotten_samples_the_off_field_wearers_live_hp_at_hit_delivery() {
             .unwrap();
     let mut state = GameSimulatorState::new(&request);
     let (mut queue, mut sequence, _) = crate::simulation::queue::initial_queue(&request, &[], &[]);
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut rng = None;
     let mut hits = crate::simulation::hit_history::HitHistory::new(true);
-    let mut ledger = Vec::new();
+    let mut ledger = crate::simulation::context::ActionAdmissions::default();
     while let Some(event) = queue.pop() {
         state.advance_unpaused_test_clock(event.time_us);
         if matches!(
@@ -375,7 +375,7 @@ fn forgotten_samples_the_off_field_wearers_live_hp_at_hit_delivery() {
 
 #[test]
 fn forgotten_atk_branch_applies_above_half_on_atk_packets() {
-    // Hand-derived (T1 atk_bonus = 1/5, base-scaled per damage-and-stat-zones §1):
+    // Hand-derived (T1 atk_bonus = 1/5, base-scaled per damage-and-stat-zones Â§1):
     // hp=1500/2000 -> ATK branch -> ATK_live = 1000 + 1000*1/5 = 1200.
     // hp=1000/2000 -> equality -> no branch -> 1000.
     // hp=999/2000 -> DEF branch -> ATK-scaled packet untouched -> 1000.

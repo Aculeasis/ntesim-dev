@@ -3,7 +3,7 @@ use super::modifiers::HealingSettlement;
 use crate::simulation::ExactFraction;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use crate::simulation::{
-    GameActorConfig, GameEventReceipt, GameScenarioRequest,
+    GameActorConfig, GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
     state::{ActorRuntime, GameSimulatorState, TargetRuntime},
 };
@@ -790,7 +790,7 @@ pub(crate) struct CallbackContext<'a> {
     pub(crate) request: &'a GameScenarioRequest,
     pub(crate) queue: &'a mut BinaryHeap,
     pub(crate) sequence: &'a mut u64,
-    pub(crate) trace: &'a mut Vec<GameEventReceipt>,
+    pub(crate) trace: &'a mut crate::simulation::GameTrace,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -822,7 +822,7 @@ pub(crate) struct IncomingHpContext<'a> {
     pub state: &'a mut GameSimulatorState,
     pub queue: &'a mut BinaryHeap,
     pub sequence: &'a mut u64,
-    pub trace: &'a mut Vec<GameEventReceipt>,
+    pub trace: &'a mut crate::simulation::GameTrace,
     pub actor_index: usize,
     pub hp_before: u64,
     pub residual: u64,
@@ -1083,7 +1083,7 @@ pub struct ActorHitContext<'a> {
     pub(crate) target_airborne: bool,
     pub(crate) buffs: &'a mut ntesim_core::buffs::dispatch::BuffManager,
     pub(crate) actor: &'a mut ActorRuntime,
-    pub(crate) trace: &'a mut Vec<GameEventReceipt>,
+    pub(crate) trace: &'a mut crate::simulation::GameTrace,
 }
 
 impl DamageContext<'_> {

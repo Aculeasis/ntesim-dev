@@ -28,7 +28,7 @@ pub(crate) fn observe_admission(
     state: &mut GameSimulatorState,
     actor_index: usize,
     metadata: &crate::simulation::metadata::ActionMetadata,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     if metadata.input_role != Some(InputActionRole::Qte)
         || metadata.native_ability_index != Some(4)
@@ -43,7 +43,7 @@ pub(crate) fn observe_admission(
         let owner = state.actors[index].character.daffodil_mut()?;
         let before = owner.resonance_stacks;
         owner.resonance_stacks = before.saturating_add(1).min(CAPACITY);
-        trace.push(GameEventReceipt {
+        trace.detail(|| GameEventReceipt {
             time_us: state.current_time_us,
             phase: "ActionAdmission".into(),
             event_kind: "daffodil_resonance_granted".into(),

@@ -59,12 +59,14 @@ fn nanally_burst_clock_seven_source_markers_keep_independent_damage_and_no_free_
     );
     assert_eq!(report.final_actor_states[0].spent_energy, 100);
     assert_eq!(report.final_actor_states[0].granted_energy, 0);
-    assert!(
-        report
-            .hit_receipts
-            .iter()
-            .all(|hit| !hit.damage_effect_id.contains("Cat_"))
-    );
+    assert!(report.hit_receipts.iter().all(|hit| {
+        !report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            .contains("Cat_")
+    }));
 }
 
 #[test]
@@ -82,16 +84,19 @@ fn nanally_burst_clock_interrupt_before_birth_cancels_only_unissued_hits_and_kee
         report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.ability_id == "GA_Nanally_UltraSkill")
+            .filter(|hit| report.hit_metadata(hit).unwrap().action.ability_id
+                == "GA_Nanally_UltraSkill")
             .count(),
         2
     );
-    assert!(
-        report
-            .hit_receipts
-            .iter()
-            .all(|hit| !hit.damage_effect_id.contains("Cat_"))
-    );
+    assert!(report.hit_receipts.iter().all(|hit| {
+        !report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            .contains("Cat_")
+    }));
     assert_eq!(report.interrupt_receipts[0].cancelled_hit_deliveries, 5);
     assert_eq!(
         report.interrupt_receipts[0].interrupted_command_index,
@@ -119,7 +124,12 @@ fn nanally_burst_clock_birth_precedes_equal_time_interrupt_and_cooldown_survives
             report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id.contains("Cat_"))
+                .filter(|hit| report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .contains("Cat_"))
                 .count(),
             usize::from(cat)
         );

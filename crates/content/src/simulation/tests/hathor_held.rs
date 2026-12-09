@@ -347,7 +347,7 @@ fn hathor_held_incoming_shield_contact_consumes_exactly_once() {
         });
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut ctx = crate::runtime_api::CallbackContext {
         state: &mut state,
         request: &req,

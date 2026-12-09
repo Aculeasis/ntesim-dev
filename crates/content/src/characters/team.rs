@@ -21,7 +21,7 @@ pub(crate) fn observe_admission(
     command_index: usize,
     ability: &str,
     metadata: &crate::simulation::metadata::ActionMetadata,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
 ) -> Result<(), String> {
@@ -72,7 +72,7 @@ pub(crate) fn on_target_defeated(
     request: &crate::simulation::GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
     target_index: usize,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     crate::characters::daffodil::insight::clear_target(
         &mut state.buffs,
@@ -93,7 +93,7 @@ pub(crate) fn on_target_broken(
     request: &crate::simulation::GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
     target_index: usize,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     crate::characters::daffodil::broken::start(request, state, target_index, trace)
 }
@@ -101,7 +101,7 @@ pub(crate) fn on_target_broken(
 pub(crate) fn on_broken_extended(
     state: &mut crate::simulation::state::GameSimulatorState,
     target_index: usize,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     crate::characters::daffodil::broken::extend(state, target_index, trace)
 }

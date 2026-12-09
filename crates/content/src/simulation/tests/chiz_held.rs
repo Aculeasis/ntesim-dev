@@ -55,7 +55,7 @@ fn chiz_two_stock_hold_uses_sixteen_fixed_exact_loan_spends_and_finite_real_cloc
         let loops: Vec<_> = hits
             .iter()
             .filter(|hit| {
-                hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_Damage"
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_Damage"
                     && hit["target_index"] == 0
             })
             .map(|hit| hit["time_us"].as_u64().unwrap())
@@ -94,7 +94,7 @@ fn chiz_two_continuing_held_periods_repay_existing_debt_and_never_reset_availabl
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
         .collect();
     assert_eq!(coins.len(), 32);
     for (index, coin) in coins.iter().enumerate() {
@@ -154,7 +154,7 @@ fn chiz_zero_remaining_credit_still_emits_plain_loop_packets_and_empty_terminal_
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_CoinDamage")
             .count(),
         16
     );

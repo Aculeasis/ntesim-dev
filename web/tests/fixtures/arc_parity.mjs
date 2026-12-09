@@ -19,7 +19,9 @@ export function arcCycleSources(tier) {
 export function verifyArcOrigins(request, report) {
   if (!report.action_metadata_ledger?.length) return;
   const index = report.hit_receipts.findIndex((hit) =>
-    report.player_input_receipts?.some((input) => input.ability_id === hit.ability_id),
+    report.player_input_receipts?.some(
+      (input) => input.ability_id === report.metadata_catalog[hit.metadata_id].action.ability_id,
+    ),
   );
   if (index < 0) return;
   const parent = report.player_input_receipts.findIndex(

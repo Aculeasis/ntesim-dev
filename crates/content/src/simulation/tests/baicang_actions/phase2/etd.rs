@@ -37,7 +37,7 @@ fn pulses(report: &serde_json::Value) -> Vec<&serde_json::Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_Skia_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_Skia_Damage")
         .collect()
 }
 
@@ -146,7 +146,10 @@ fn forged_proactive_packet_rejects_and_retained_gnaw_respects_time_stop() {
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 7);
     assert_eq!(
-        report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(
+            &report,
+            report["hit_receipts"].as_array().unwrap().last().unwrap()
+        )["packet"]["damage_effect_id"],
         "GE_Player_Skia_SkillShadowAtk_Damage"
     );
     assert_eq!(

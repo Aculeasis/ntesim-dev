@@ -32,7 +32,7 @@ fn noros_native_pact_reads_live_base_atk_windows_and_continuing_independent_icd(
         let mut expired_ticks = 0;
         let mut settlements = 0;
         for hit in result["hit_receipts"].as_array().unwrap() {
-            let effect = hit["damage_effect_id"].as_str().unwrap();
+            let effect = crate::simulation::tests::support::hit_metadata(&result, hit)["packet"]["damage_effect_id"].as_str().unwrap();
             let coefficient = match effect {
                 "GE_Player_Kuhara_Seed_Damage" => 15,
                 "GE_Player_Kuhara_BudEnd_Damage" => {

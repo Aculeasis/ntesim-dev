@@ -91,7 +91,10 @@ fn jump_cancel_preserves_spawned_heavy_explosions_and_arms_the_correct_derived_s
                         .collect::<Vec<_>>(),
                     times
                 );
-                assert_eq!(hits[4]["damage_effect_id"], "GE_Player_Cang_SkillB_Damage");
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&report, &hits[4])["packet"]["damage_effect_id"],
+                    "GE_Player_Cang_SkillB_Damage"
+                );
                 assert_eq!(report["final_actor_states"][0]["hp"], 9700);
                 assert!(report["combat_stamina"].is_null());
             }
@@ -106,8 +109,14 @@ fn default_skill_actor_survives_jump_and_still_owns_its_original_cooldown() {
     let report = run(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
-    assert_eq!(hits[0]["damage_effect_id"], "GE_Player_Cang_Melee1_Damage");
-    assert_eq!(hits[1]["damage_effect_id"], "GE_Player_Cang_Skill_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
+        "GE_Player_Cang_Melee1_Damage"
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
+        "GE_Player_Cang_Skill_Damage"
+    );
     assert_eq!(hits[1]["time_us"], 668_070);
     req.actions.push(skill(13_999_999));
     let failed = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -131,7 +140,7 @@ fn derived_skill_projectiles_and_one_word_survive_jump_without_a_second_stamina_
     assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        hits.last().unwrap()["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, hits.last().unwrap())["packet"]["damage_effect_id"],
         "GE_Player_Cang_SkillA_Damage1"
     );
     assert_eq!(hits.last().unwrap()["time_us"], 1_016_575);
@@ -211,6 +220,9 @@ fn held_branch_jump_counts_hold_time_and_ends_derived_selection_persistence_at_j
         );
         let report = run(&req);
         assert_eq!(report["hit_receipts"][1]["time_us"], 1_616_667);
-        assert_eq!(report["hit_receipts"][5]["damage_effect_id"], packet);
+        assert_eq!(
+            crate::simulation::tests::support::json_hit_at(&report, 5)["packet"]["damage_effect_id"],
+            packet
+        );
     }
 }

@@ -69,7 +69,7 @@ impl TimedBuffGrant {
         for decl in &self.declarations {
             ctx.state.apply_buff(self.actor_index, decl.clone())?;
         }
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: format!("{:?}", self.phase),
             event_kind: self.event_kind.clone(),

@@ -199,7 +199,7 @@ fn assert_damage_packets(report: &Value) {
     let normal_hits = hits
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .is_some_and(|id| id.starts_with("GE_Player_Nanally_Melee"))
         })
@@ -223,7 +223,7 @@ fn assert_damage_packets(report: &Value) {
     ];
     for (index, hit) in normal_hits.iter().enumerate() {
         assert_eq!(
-            hit["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
             normal_effects[index % normal_effects.len()]
         );
         assert_eq!(
@@ -238,7 +238,7 @@ fn assert_damage_packets(report: &Value) {
 
     let skill_hits = hits
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Skill1_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Skill1_Damage")
         .collect::<Vec<_>>();
     assert_eq!(skill_hits.len(), 10);
     assert!(
@@ -250,7 +250,7 @@ fn assert_damage_packets(report: &Value) {
     let burst_hits = hits
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .is_some_and(|id| id.starts_with("GE_Player_Nanally_UltraSkill"))
         })
@@ -268,13 +268,16 @@ fn assert_damage_packets(report: &Value) {
     ];
     for ((hit, coefficient), effect) in burst_hits.iter().zip(burst_coefficients).zip(burst_effects)
     {
-        assert_eq!(hit["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+            effect
+        );
         assert_eq!(damage(hit), ExactFraction::new(coefficient, 2).unwrap());
     }
 
     let air_attacks = hits
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Cat_AirAttack_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Cat_AirAttack_Damage")
         .collect::<Vec<_>>();
     assert_eq!(air_attacks.len(), 0);
     assert!(
@@ -286,7 +289,7 @@ fn assert_damage_packets(report: &Value) {
     let coordinated_normal = hits
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .is_some_and(|id| id.starts_with("GE_Player_Nanally_Cat_Melee"))
         })
@@ -308,13 +311,16 @@ fn assert_damage_packets(report: &Value) {
         .zip([428, 386, 728, 686, 543, 543, 543, 771, 1_028])
         .zip(coordinated_effects)
     {
-        assert_eq!(hit["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+            effect
+        );
         assert_eq!(damage(hit), ExactFraction::new(coefficient, 2).unwrap());
     }
 
     let coordinated_skill = hits
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Nanally_Cat_Skill_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Cat_Skill_Damage")
         .collect::<Vec<_>>();
     assert_eq!(coordinated_skill.len(), 5);
     assert!(

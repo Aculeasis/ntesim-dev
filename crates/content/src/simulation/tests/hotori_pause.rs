@@ -107,7 +107,7 @@ fn hotori_time_stop_pauses_enemy_schedules_for_the_actual_interval() {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .unwrap()
                 .starts_with("GE_Player_Jin_UltraSkill")
@@ -209,7 +209,7 @@ fn hotori_time_stop_pauses_vita_buds_only_without_b2() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.blossom")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.blossom")
             .map(|hit| hit["time_us"].as_u64().unwrap())
             .collect();
         assert_eq!(pistils, expected, "breakthrough cap {max_level}");
@@ -239,13 +239,16 @@ fn hotori_pause_b2_buds_cannot_farm_charge_or_defer_energy() {
         .find(|pause| pause.kind == ntesim_core::kernel::timing::ModePauseKind::ActiveStop)
         .unwrap();
     let inside = |time| time >= stop.start_absolute_us && time < stop.end_absolute_us;
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "ntesim.reaction.blossom" && inside(hit.time_us))
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "ntesim.reaction.blossom"
+            && inside(hit.time_us)
+    }));
     assert!(!result.report.trace.iter().any(|event| matches!(
         event.event_kind.as_str(),
         "reaction_charge_energy" | "hotori_timepiece_charge"

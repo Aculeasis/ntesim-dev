@@ -173,7 +173,11 @@ impl PreparedSourceScenario {
         let mut initial_cache = ntesim_core::fast_hash::FastHashMap::default();
         let mut descriptor_ids = Vec::with_capacity(config.actors.len());
         let initial_state = (!required_actions.is_empty()).then(|| {
-            crate::simulation::state::GameSimulatorState::new_with_seed(&request, request.seed)
+            crate::simulation::state::GameSimulatorState::new_with_seed(
+                &request,
+                request.seed,
+                true,
+            )
         });
         for (actor_index, actor) in config.actors.iter().enumerate() {
             let mut ids = std::collections::BTreeMap::new();
@@ -573,6 +577,7 @@ impl PreparedSourceScenario {
             self.config
                 .incoming_damage
                 .iter()
+                .filter(|_| record_timeline)
                 .map(|(_, loc)| loc.clone())
                 .collect()
         };
@@ -590,6 +595,7 @@ impl PreparedSourceScenario {
             incoming_locations,
             replay_actions: Vec::new(),
             occurrences: Vec::new(),
+            current_occurrence: None,
             pending_delay_us: 0,
             has_player_input: false,
             diagnostic: None,
@@ -656,6 +662,7 @@ struct Trial<'a> {
     locations: Vec<SourceLocation>,
     incoming_locations: Vec<SourceLocation>,
     occurrences: Vec<SourceOccurrence>,
+    current_occurrence: Option<SourceOccurrence>,
     pending_delay_us: u64,
     has_player_input: bool,
     diagnostic: Option<Diagnostic>,
@@ -678,7 +685,7 @@ impl Trial<'_> {
                 self.request.source_exhausted = true;
                 break;
             }
-            if boundary(self)? {
+            if self.execution.state.record_detail && boundary(self)? {
                 break;
             }
             let host = observation::Observation {
@@ -721,7 +728,7 @@ impl Trial<'_> {
                 action_window: None,
                 command_indices: Vec::new(),
             };
-            self.occurrences.push(record);
+            self.current_occurrence = Some(record);
             let first_command = self.request.actions.len();
             self.failure_code = DiagnosticCode::Evaluation;
             if let Err(message) = self.input(&occurrence, &rotation) {
@@ -731,13 +738,19 @@ impl Trial<'_> {
                     loc: occurrence.loc.clone(),
                 });
             }
-            let record = self.occurrences.last_mut().expect("current occurrence");
-            record.command_indices = (first_command..self.request.actions.len()).collect();
-            if !self.execution.success || !self.execution.execution_completed {
+            let completed = self.execution.success && self.execution.execution_completed;
+            if !completed {
                 self.ensure_failure_diagnostic();
+            }
+            let mut record = self.current_occurrence.take().expect("current occurrence");
+            if self.execution.state.record_detail {
+                record.command_indices = (first_command..self.request.actions.len()).collect();
+                record.completed_us = completed.then_some(self.execution.state.current_time_us);
+                self.occurrences.push(record);
+            }
+            if !completed {
                 break;
             }
-            record.completed_us = Some(self.execution.state.current_time_us);
         }
         Ok(())
     }

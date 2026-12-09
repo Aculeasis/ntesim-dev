@@ -87,7 +87,11 @@ export async function instrument(context) {
           ) {
             observationCounts.set(
               data.result.observations_bin,
-              data.result.samples.length,
+              new DataView(
+                data.result.observations_bin.buffer,
+                data.result.observations_bin.byteOffset,
+                data.result.observations_bin.byteLength,
+              ).getUint32(8, true),
             );
           }
           if (data.type === "UPDATE")

@@ -247,7 +247,7 @@ fn explicit_all_hit_wildcard_includes_new_packets_and_content_child_hits() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
         hits.iter()
-            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
             .collect::<BTreeSet<_>>(),
         BTreeSet::from([
             "GE_Player_Female046_Skill1_Damage",

@@ -115,7 +115,7 @@ fn aurelia_normal_chain_damage_multiplicity_loop_and_resonance() {
             .zip(stages)
         {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Mitsuki_Melee{stage}_Damage")
             );
         }
@@ -139,7 +139,10 @@ fn aurelia_normal_chain_reset_and_noop_boundaries() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             format!("GE_Player_Mitsuki_Melee{next_stage}_Damage"),
             "{between}"
         );
@@ -160,7 +163,10 @@ fn aurelia_fourth_normal_delivers_the_full_train_through_the_last_contact() {
     assert_eq!(delivered["hits_settled"], 9);
     for hit in &delivered["hit_receipts"].as_array().unwrap()[5..] {
         assert_eq!(hit["actor_index"], 0);
-        assert_eq!(hit["damage_effect_id"], "GE_Player_Mitsuki_Melee4_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&delivered, hit)["packet"]["damage_effect_id"],
+            "GE_Player_Mitsuki_Melee4_Damage"
+        );
     }
 }
 
@@ -189,7 +195,10 @@ fn aurelia_normal_chain_samples_cadenza_crit_at_delivery_expiry() {
         ("GE_Player_Mitsuki_Melee3_Damage", "1/20", "303/2"),
         ("GE_Player_Mitsuki_Melee3_Damage", "1/20", "153/1"),
     ]) {
-        assert_eq!(bullet["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, bullet)["packet"]["damage_effect_id"],
+            effect
+        );
         assert_eq!(bullet["crit_rate"], rate);
         assert_eq!(bullet["non_crit_damage"], damage);
     }
@@ -316,7 +325,7 @@ fn aurelia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
                 json!(format!("{}/{}", u1.0, u1.1))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 "GE_Player_Mitsuki_UltraSkill_Damage"
             );
             assert_eq!(
@@ -329,7 +338,7 @@ fn aurelia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             json!(format!("{}/{}", u2.0, u2.1))
         );
         assert_eq!(
-            receipts[5]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[5])["packet"]["damage_effect_id"],
             "GE_Player_Mitsuki_UltraSkill_Damage2"
         );
         assert_eq!(
@@ -502,8 +511,14 @@ fn aurelia_air_and_evade_packets_match_rates_energy_and_plunge_resets_legato() {
                 .iter()
                 .enumerate()
             {
-                assert_eq!(hit["ability_id"], "GA_Mitsuki_Melee");
-                assert_eq!(hit["damage_effect_id"], packet_id);
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+                    "GA_Mitsuki_Melee"
+                );
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                    packet_id
+                );
                 let expected =
                     ExactFraction::new(u128::from(rate) * (100 + index as u128), 200).unwrap();
                 assert_eq!(hit["non_crit_damage"], json!(expected));
@@ -528,7 +543,7 @@ fn aurelia_air_and_evade_packets_match_rates_energy_and_plunge_resets_legato() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|receipt| receipt["damage_effect_id"].as_str().unwrap())
+        .map(|receipt| crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect();
     assert_eq!(
         effects,
@@ -669,7 +684,7 @@ fn aurelia_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     assert_eq!(report["hits_settled"], 2);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Mitsuki_PerfectEvadeAtk_Damage"
     );
     assert_eq!(
@@ -680,7 +695,7 @@ fn aurelia_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     assert_eq!(hits[0]["non_crit_damage"], json!("3342/1"));
     // Consumed once: second normal reverts to Melee1
     assert_eq!(
-        hits[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
         "GE_Player_Mitsuki_Melee1_Damage"
     );
     // Energy: 6.500 from riposte + 2.168 from Melee1 = 8.668 -> 8 whole units, carry 668/1000 (167/250)
@@ -720,7 +735,7 @@ fn aurelia_plunge_damage_and_energy() {
     assert_eq!(report["hits_settled"], 1);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Mitsuki_AirAttack_Damage"
     );
     assert_eq!(
@@ -767,7 +782,10 @@ fn aurelia_stage_3_power_selection_and_all_target_aoe() {
     for (hit, (numerator, denominator)) in
         hits[4..].iter().zip([(514, 1), (25957, 50), (13107, 25)])
     {
-        assert_eq!(hit["damage_effect_id"], "GE_Player_Mitsuki_Melee3_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            "GE_Player_Mitsuki_Melee3_Damage"
+        );
         assert_eq!(hit["target_index"], 0);
         assert_eq!(
             hit["non_crit_damage"],
@@ -783,7 +801,7 @@ fn aurelia_stage_3_power_selection_and_all_target_aoe() {
     let hits2 = report2["hit_receipts"].as_array().unwrap();
     let power_hits: Vec<_> = hits2
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Mitsuki_Melee3_Power_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report2, h)["packet"]["damage_effect_id"] == "GE_Player_Mitsuki_Melee3_Power_Damage")
         .collect();
     assert_eq!(power_hits.len(), 6);
     let t0_count = power_hits.iter().filter(|h| h["target_index"] == 0).count();
@@ -825,7 +843,10 @@ fn aurelia_crescendo_b4_stacks_increase_later_bullet_damage() {
     for (bullet, (numerator, denominator)) in
         bullets.iter().zip([(514, 1), (25957, 50), (13107, 25)])
     {
-        assert_eq!(bullet.damage_effect_id, "GE_Player_Mitsuki_Melee3_Damage");
+        assert_eq!(
+            report.hit_metadata(bullet).unwrap().packet.damage_effect_id,
+            "GE_Player_Mitsuki_Melee3_Damage"
+        );
         // The level 8 coefficient is .514. The three bullets use 1000, 1010 and 1020 ATK.
         assert_eq!(
             bullet.non_crit_damage,
@@ -870,7 +891,7 @@ fn aurelia_harmonics_b2_triggers_on_nova_removal() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let harmonics_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Reaction_4_new_1070_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Reaction_4_new_1070_Damage")
         .collect();
     assert_eq!(harmonics_hits.len(), 3);
     for hit in &harmonics_hits {
@@ -1088,7 +1109,7 @@ fn aurelia_crescendo_requires_b4_and_resets_7s_extension_after_expiry() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Mitsuki_AirAttack_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&b4_report, h)["packet"]["damage_effect_id"] == "GE_Player_Mitsuki_AirAttack_Damage")
         .map(|h| serde_json::from_value(h["non_crit_damage"].clone()).unwrap())
         .collect();
     assert_eq!(probes.len(), 3);

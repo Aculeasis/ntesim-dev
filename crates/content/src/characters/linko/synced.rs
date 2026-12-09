@@ -373,21 +373,22 @@ pub(crate) fn observe_party_hit(
         return Ok(());
     }
     let target_alive = ctx.state.targets[target].hp_current > 0;
-    let metadata = ctx
+    let packet = ctx
         .state
-        .metadata_catalog
-        .get(hit.metadata_id)
+        .hit_packet(hit.metadata_id)
         .ok_or("Linko hit metadata missing")?;
-    let effect = metadata.packet.damage_effect_id.as_str();
+    let effect = packet.effect;
     if hit.actor_index == owner && effect == AMBUSH && target_alive {
         ctx.state.actors[owner].character.linko_mut()?.mark = Some((target, now + 10_000_000));
         return Ok(());
     }
-    let state = ctx.state.actors[owner].character.linko_mut()?;
     let own_sync = hit.actor_index == owner && is_strike(effect) && effect != XIAOZHEN_HIT;
-    let converted_support =
-        hit.actor_index != owner && metadata.packet.semantic_tags.contains(SYNC_TAG);
-    let baicang = if target_alive && own_sync && effect == STRIKE {
+    let converted_support = hit.actor_index != owner && packet.tags.contains(SYNC_TAG);
+    let own_strike = own_sync && effect == STRIKE;
+    let redirect = packet.role == Some(InputActionRole::RedirectSkill) || effect == FIELD_PULSE_A4;
+    let element = packet.element.cloned();
+    let state = ctx.state.actors[owner].character.linko_mut()?;
+    let baicang = if target_alive && own_strike {
         if let Some((cause, partner)) = state.charged_partner {
             let (_, event) = ctx.state.origins.identify(ctx.request, cause)?;
             (event == hit.autonomous_event_index
@@ -406,9 +407,6 @@ pub(crate) fn observe_party_hit(
             hit.actor_index,
             (hit.command_index, hit.autonomous_event_index),
         ) != Some((hit.command_index, hit.autonomous_event_index));
-    let redirect = metadata.action.input_role == Some(InputActionRole::RedirectSkill)
-        || effect == FIELD_PULSE_A4;
-    let element = metadata.packet.element.clone();
     if target_alive
         && redirect
         && state

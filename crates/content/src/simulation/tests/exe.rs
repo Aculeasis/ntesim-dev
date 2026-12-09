@@ -38,7 +38,7 @@ fn exe_continuing_nova_rotation_spends_twice_and_keeps_each_summon_source() {
         report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == effect)
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect)
             .count()
     };
     // UltraSkill1 uses four trigger actors with 3 + 3 + 4 + 3 contacts.
@@ -53,7 +53,7 @@ fn exe_continuing_nova_rotation_spends_twice_and_keeps_each_summon_source() {
         report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == exe::QTE)
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == exe::QTE)
             .all(|hit| hit.actor_index == 2 && hit.switch_origin.is_some())
     );
     let draws = report
@@ -124,7 +124,7 @@ fn exe_can_cut_a_normal_tail_and_resolve_a_held_finish_against_one_dummy() {
     let finish = report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == exe::EXECUTE)
+        .find(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == exe::EXECUTE)
         .unwrap();
     assert_eq!(finish.target_index, 0);
     let finish_event = report
@@ -145,10 +145,12 @@ fn exe_can_cut_a_normal_tail_and_resolve_a_held_finish_against_one_dummy() {
     assert_eq!(start[2] - start[1], 200_001);
     assert_eq!(finish.time_us - start[2], 566_439);
     assert!(
-        !report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == exe::NORMAL)
+        !report.hit_receipts.iter().any(|hit| report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == exe::NORMAL)
     );
     crate::simulation::tests::assert_native_replay(&result);
 }
@@ -174,14 +176,16 @@ fn exe_authored_plunge_height_doubles_the_landing_hit_and_dodge_arms_one_riposte
              active exe; exe plunge[airtime=500ms,height_bonus%={height}];"
         ))
         .report
-        .hit_receipts
     };
     let baseline = plunge(0);
     let highest = plunge(1);
-    assert_eq!(baseline.len(), 2);
-    assert_eq!(highest.len(), 2);
-    for (base, high) in baseline.iter().zip(&highest) {
-        assert_eq!(base.damage_effect_id, exe::PLUNGE);
+    assert_eq!(baseline.hit_receipts.len(), 2);
+    assert_eq!(highest.hit_receipts.len(), 2);
+    for (base, high) in baseline.hit_receipts.iter().zip(&highest.hit_receipts) {
+        assert_eq!(
+            baseline.hit_metadata(base).unwrap().packet.damage_effect_id,
+            exe::PLUNGE
+        );
         assert_eq!(base.time_us, 633_270);
         assert_eq!(high.time_us, base.time_us);
         assert_eq!(high.target_index, base.target_index);
@@ -199,7 +203,15 @@ fn exe_authored_plunge_height_doubles_the_landing_hit_and_dodge_arms_one_riposte
         .report
         .hit_receipts
         .iter()
-        .map(|hit| hit.damage_effect_id.as_str())
+        .map(|hit| {
+            dodge
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .as_str()
+        })
         .collect::<Vec<_>>();
     assert_eq!(contacts, [exe::RIPOSTE, exe::RIPOSTE, exe::NORMAL]);
     let riposte_start = dodge.request.actions[1].timestamp_us();
@@ -226,13 +238,15 @@ fn exe_riposte_cancel_checks_the_spawn_before_the_first_contact() {
             result.request.actions[2].timestamp_us(),
             result.request.actions[1].timestamp_us()
         );
-        assert!(
+        assert!(result.report.hit_receipts.iter().all(|hit| {
             result
                 .report
-                .hit_receipts
-                .iter()
-                .all(|hit| hit.damage_effect_id != exe::RIPOSTE)
-        );
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                != exe::RIPOSTE
+        }));
         crate::simulation::tests::assert_native_replay(&result);
     }
 
@@ -254,7 +268,9 @@ fn exe_riposte_cancel_checks_the_spawn_before_the_first_contact() {
             report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == exe::RIPOSTE)
+                .filter(
+                    |hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == exe::RIPOSTE
+                )
                 .count(),
             expected
         );
@@ -349,12 +365,26 @@ fn exe_branch_locks_lowest_hp_before_checking_the_execute_threshold() {
     let hits = &result.report.hit_receipts;
     assert_eq!(
         hits.iter()
-            .find(|hit| hit.damage_effect_id == exe::BRANCH)
+            .find(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == exe::BRANCH)
             .unwrap()
             .target_index,
         1
     );
-    assert!(!hits.iter().any(|hit| hit.damage_effect_id == exe::EXECUTE));
+    assert!(!hits.iter().any(|hit| {
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == exe::EXECUTE
+    }));
 }
 
 #[test]
@@ -459,10 +489,26 @@ fn exe_echoes_do_not_feed_hootie_and_a_refresh_does_not_restore_its_stack_allowa
         repeat 4 { repeat 5 { exe attack; } }");
     use crate::characters::haniel::hootie::{ENSEMBLE, EXTRA};
     let hits = &result.report.hit_receipts;
-    assert!(hits.iter().any(|hit| hit.damage_effect_id == exe::ECHO));
+    assert!(hits.iter().any(|hit| {
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == exe::ECHO
+    }));
     let ensembles = hits
         .iter()
-        .filter(|hit| hit.damage_effect_id == ENSEMBLE)
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == ENSEMBLE
+        })
         .map(|hit| hit.command_index)
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(
@@ -470,14 +516,40 @@ fn exe_echoes_do_not_feed_hootie_and_a_refresh_does_not_restore_its_stack_allowa
         2,
         "Harmony should trigger both before and after the refresh"
     );
-    for hit in hits
-        .iter()
-        .filter(|hit| matches!(hit.damage_effect_id.as_str(), ENSEMBLE | EXTRA))
-    {
-        assert!(hits.iter().any(|source| source.time_us == hit.time_us
-            && source.active_actor_index == source.actor_index
-            && !exe::is_echo(&source.damage_effect_id)
-            && !matches!(source.damage_effect_id.as_str(), ENSEMBLE | EXTRA)));
+    for hit in hits.iter().filter(|hit| {
+        matches!(
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .as_str(),
+            ENSEMBLE | EXTRA
+        )
+    }) {
+        assert!(hits.iter().any(|source| {
+            source.time_us == hit.time_us
+                && source.active_actor_index == source.actor_index
+                && !exe::is_echo(
+                    &result
+                        .report
+                        .hit_metadata(source)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id,
+                )
+                && !matches!(
+                    result
+                        .report
+                        .hit_metadata(source)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .as_str(),
+                    ENSEMBLE | EXTRA
+                )
+        }));
     }
     assert_eq!(
         result
@@ -510,7 +582,12 @@ fn exe_interruption_cancels_the_ultimate_before_trigger_spawn_and_keeps_spawned_
                 .hit_receipts
                 .iter()
                 .filter(|hit| matches!(
-                    hit.damage_effect_id.as_str(),
+                    report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .as_str(),
                     exe::ULTIMATE | exe::ULTIMATE_END
                 ))
                 .count(),
@@ -535,17 +612,19 @@ fn exe_six_awakenings_extend_shader_only_for_the_boss_below_five_percent() {
     let finish = report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == exe::EXECUTE)
+        .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == exe::EXECUTE)
         .map(|hit| hit.target_index)
         .collect::<Vec<_>>();
     assert_eq!(finish, [0]);
     assert!(report.final_target_states[1].hp_current > 0);
     assert!(report.final_target_states[2].hp_current > 0);
     assert!(
-        report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == exe::SHOCKWAVE)
+        report.hit_receipts.iter().any(|hit| report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == exe::SHOCKWAVE)
     );
 }
 
@@ -624,7 +703,15 @@ fn exe_uses_the_strict_hp_threshold_at_the_mark_and_extends_shader_once() {
             .report
             .hit_receipts
             .iter()
-            .find(|hit| hit.damage_effect_id == exe::BRANCH)
+            .find(|hit| {
+                calibration
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == exe::BRANCH
+            })
             .unwrap()
             .time_us
             - 50_497;
@@ -645,7 +732,13 @@ fn exe_uses_the_strict_hp_threshold_at_the_mark_and_extends_shader_once() {
                     .report
                     .hit_receipts
                     .iter()
-                    .filter(|hit| hit.damage_effect_id == exe::EXECUTE)
+                    .filter(|hit| result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        == exe::EXECUTE)
                     .count(),
                 usize::from(finished)
             );
@@ -671,7 +764,15 @@ fn exe_six_awakenings_unlock_omega_and_triple_the_first_normal_frame_gain() {
          if .exe.res.frames != 1.2 { let failure=1/0; }",
     );
     assert_eq!(result.report.hit_receipts.len(), 1);
-    assert_eq!(result.report.hit_receipts[0].damage_effect_id, exe::NORMAL);
+    assert_eq!(
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
+        exe::NORMAL
+    );
 }
 
 #[test]

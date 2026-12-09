@@ -57,7 +57,7 @@ fn blood_ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
         .iter()
         .filter(|hit| {
             matches!(
-                hit["damage_effect_id"].as_str(),
+                crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str(),
                 Some("GE_Player_Lacrimosa_Blood_Damage" | "GE_Player_Lacrimosa_Blood_Damage_LV6")
             )
         })
@@ -206,7 +206,7 @@ fn all_target_skill_damage_precedes_living_recipient_selection() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_Skill1_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Skill1_Damage")
         .collect();
     assert_eq!(skill.len(), 2);
     let ticks = blood_ticks(&report);
@@ -449,7 +449,10 @@ fn lacrimosa_dot_tick_carries_dot_tag_and_native_coefficient() {
     let ticks = blood_ticks(&report);
     let tick = ticks[0];
     assert_eq!(tick["actor_index"], 0);
-    assert_eq!(tick["ability_id"], "GA_Lacrimosa_Skill");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, tick)["action"]["ability_id"],
+        "GA_Lacrimosa_Skill"
+    );
     assert_eq!(tick["time_us"], 1_000_000);
     // Native per-stack ratio at Normal 8 rides on the tick; the stack
     // multiplier is added in the coefficient-addition zone at settle time.

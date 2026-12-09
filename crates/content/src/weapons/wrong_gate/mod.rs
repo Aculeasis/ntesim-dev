@@ -93,7 +93,7 @@ pub(crate) fn on_healing(
     let expires_at_us = time_us
         .checked_add(*duration_us)
         .ok_or("The Wrong Gate deadline overflow")?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us,
         phase: "ProcCallback".into(),
         event_kind: "the_wrong_gate_triggered".into(),

@@ -109,7 +109,15 @@ fn source_chaos_continuation_keeps_the_old_form_gate_but_uses_the_live_new_row()
         .filter(|hit| hit.command_index == Some(command) && hit.target_index == 0)
         .collect();
     assert_eq!(hits.len(), 2);
-    assert_eq!(hits[0].damage_effect_id, "GE_Player_Chaos_Branch1_Damage");
+    assert_eq!(
+        result
+            .report
+            .hit_metadata(hits[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
+        "GE_Player_Chaos_Branch1_Damage"
+    );
     assert_eq!(hits[0].time_us, 17_496_649);
     let value = serde_json::to_value(&result.report).unwrap();
     assert_eq!(

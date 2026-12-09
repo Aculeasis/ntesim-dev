@@ -190,14 +190,14 @@ impl PreparedExecution {
                 }
             }
         }
-        let mut now = self.state.current_time_us;
-        while now < end_us {
-            let mut interval = self.time_interval(request, now, end_us)?;
-            interval.duration_us = interval.end_us - now;
-            now = interval.end_us;
-            if let Some(batch) = &mut self.batch {
-                batch.observe_input_time(&interval)?;
-            } else {
+        if let Some(batch) = &mut self.batch {
+            batch.observe_input_time(from_us, end_us)?;
+        } else {
+            let mut now = from_us;
+            while now < end_us {
+                let mut interval = self.time_interval(request, now, end_us)?;
+                interval.duration_us = interval.end_us - now;
+                now = interval.end_us;
                 self.input_time.push(interval);
             }
         }

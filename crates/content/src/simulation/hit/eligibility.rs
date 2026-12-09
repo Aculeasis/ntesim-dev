@@ -33,7 +33,7 @@ pub(super) fn can_deliver(
                 metadata.packet.damage_effect_id
             ));
         }
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "HitDelivery".into(),
             event_kind: "hit_owner_unavailable".into(),
@@ -65,7 +65,7 @@ pub(super) fn can_deliver(
     let target = &ctx.state.targets[target_index];
     let target_was_alive = target.hp_current > 0;
     if !target_was_alive {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "HitDelivery".into(),
             event_kind: "hit_target_unavailable".into(),

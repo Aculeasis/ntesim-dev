@@ -62,7 +62,7 @@ pub(super) fn damages(report: &Value) -> Vec<Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "caller-effect")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "caller-effect")
         .map(|hit| hit["non_crit_damage"].clone())
         .collect()
 }
@@ -93,7 +93,7 @@ fn stain_uses_damage_actor_live_intensity_in_a_separate_zone_and_expires_exactly
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.stain")
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.stain")
                 .count(),
             0,
             "Stain creates no own packet"

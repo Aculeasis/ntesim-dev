@@ -43,14 +43,14 @@ pub(crate) fn post_expire_gear_buffs(
     buffs: &ntesim_core::buffs::dispatch::BuffManager,
     current_time_us: u64,
     active_actor_index: usize,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) {
     let count = tracker.actors_count.min(4);
     for (actor, &before) in tracker.fireflies_before.iter().enumerate().take(count) {
         if before > 0 {
             let remaining = active_stacks(buffs, actor);
             if remaining < before {
-                trace.push(crate::simulation::GameEventReceipt {
+                trace.detail(|| crate::simulation::GameEventReceipt {
                     time_us: current_time_us,
                     phase: "BuffTickOrExpiry".into(),
                     event_kind: "fireflies_stack_expired".into(),

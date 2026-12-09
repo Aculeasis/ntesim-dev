@@ -71,7 +71,7 @@ fn chaos_back_dash_pays_stamina_and_keeps_two_real_critical_riposte_cycles() {
     assert_eq!(hits[3]["time_us"], 3_045_352);
     assert!(
         hits.iter()
-            .all(|hit| hit["damage_effect_id"] == "GE_Player_Chaos_PerfectEvadeAttack1_Damage")
+            .all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chaos_PerfectEvadeAttack1_Damage")
     );
     assert_eq!(report["combat_stamina"]["current"], json!("70/1"));
     assert_eq!(

@@ -52,8 +52,8 @@ for (const level of [79, 80, 81]) {
   assert.deepEqual(report, native(input, `level-${level}`));
   assert.equal(report.hits_settled, level <= 80 ? 5 : 4);
   const receipts = report.hit_receipts;
-  assert.deepEqual(receipts.slice(0, 4).map((hit) => hit.damage_effect_id), skillPackets);
-  assert.equal(receipts.filter((hit) => hit.damage_effect_id.startsWith('GE_Player_Female046_Skill_Kill_Damage')).length, level <= 80 ? 1 : 0);
+  assert.deepEqual(receipts.slice(0, 4).map((hit) => report.metadata_catalog[hit.metadata_id].packet.damage_effect_id), skillPackets);
+  assert.equal(receipts.filter((hit) => report.metadata_catalog[hit.metadata_id].packet.damage_effect_id.startsWith('GE_Player_Female046_Skill_Kill_Damage')).length, level <= 80 ? 1 : 0);
   const expectedCoefficients = [0.2, 0.2, 1.256, 1.344];
   const actor = input.actors[0];
   const bonus =
@@ -77,13 +77,13 @@ const supportHits = report.hit_receipts.filter((hit) => hit.actor_index === 1);
 assert.deepEqual(zeroHits.map((hit) => hit.command_index), [1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
 assert.equal(supportHits.length, 1);
 assert.equal(supportHits[0].command_index, 2);
-assert.equal(supportHits[0].damage_effect_id, 'GE_Player_Mint_QTE1_Damage');
+assert.equal(report.metadata_catalog[supportHits[0].metadata_id].packet.damage_effect_id, 'GE_Player_Mint_QTE1_Damage');
 assert.equal(supportHits[0].switch_origin.kind, 'support');
 assert.equal(report.hits_settled, zeroHits.length + supportHits.length);
 for (const commandIndex of [0, 1]) {
   const hits = zeroHits.filter((hit) => hit.command_index === commandIndex);
-  assert.deepEqual(hits.slice(0, 4).map((hit) => hit.damage_effect_id), skillPackets);
-  assert.equal(hits.filter((hit) => hit.damage_effect_id.startsWith('GE_Player_Female046_Skill_Kill_Damage')).length, 1);
+  assert.deepEqual(hits.slice(0, 4).map((hit) => report.metadata_catalog[hit.metadata_id].packet.damage_effect_id), skillPackets);
+  assert.equal(hits.filter((hit) => report.metadata_catalog[hit.metadata_id].packet.damage_effect_id.startsWith('GE_Player_Female046_Skill_Kill_Damage')).length, 1);
 }
 assert.deepEqual(report, wasm.simulateGame(overlapping));
 const wrongCommand = structuredClone(report);

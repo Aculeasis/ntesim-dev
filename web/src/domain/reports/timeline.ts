@@ -136,10 +136,9 @@ export function validateStateTimeline(report: ScenarioReport) {
   const clocks = new ClockIndex(report);
   if (!Array.isArray(first.timers) || !Array.isArray(last.timers))
     throw new Error('Initial and final frames require native timer snapshots.');
-  if (!Array.isArray(first.buffs) || !Array.isArray(last.buffs))
-    throw new Error('Initial and final state frames require buffs snapshot.');
-  const initialActors = (first.actors ?? []).map(actorSummaryFromDelta),
-    finalActors = (last.actors ?? []).map(actorSummaryFromDelta);
+  if (!Array.isArray(first.buffs) || !Array.isArray(report.final_buff_state.instances))
+    throw new Error('Initial and final buff snapshots are required.');
+  const initialActors = (first.actors ?? []).map(actorSummaryFromDelta);
   if (
     first.boundary.kind !== 'initial' ||
     first.time_us !== 0 ||
@@ -147,14 +146,14 @@ export function validateStateTimeline(report: ScenarioReport) {
     last.boundary.kind !== 'final' ||
     last.time_us !== report.absolute_elapsed_us ||
     last.time_us !== report.final_buff_state.time_us ||
+    last.buffs != null ||
     last.buff_diff ||
     initialActors.length !== nActors ||
     initialActors.some((a, i) => a.slot !== i) ||
     (first.targets ?? []).length !== nTargets ||
     (first.targets ?? []).some((t, j) => t.target_index !== j) ||
-    !sameObservation(finalActors, report.final_actor_states) ||
-    !sameObservation(last.targets ?? [], report.final_target_states) ||
-    !sameObservation(last.buffs, report.final_buff_state.instances) ||
+    (last.actors?.length ?? 0) !== 0 ||
+    (last.targets?.length ?? 0) !== 0 ||
     last.active_actor_index !== report.final_buff_state.active_actor_index ||
     last.hits_end !== report.hit_receipts.length ||
     last.healing_end !== report.healing_receipts.length ||
@@ -178,7 +177,7 @@ export function validateStateTimeline(report: ScenarioReport) {
   )
     throw new Error('State timeline contains invalid initial Cycle pools.');
   validateUniqueBuffs(first.buffs, catalog, nActors);
-  validateUniqueBuffs(last.buffs, catalog, nActors);
+  validateUniqueBuffs(report.final_buff_state.instances, catalog, nActors);
 
   const foldedActors = initialActors,
     foldedTargets = structuredClone(first.targets ?? []);

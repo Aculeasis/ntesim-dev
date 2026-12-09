@@ -37,8 +37,8 @@ fn blackbird_qualified_support_and_form_keep_their_own_awakened_damage_rules() {
             .unwrap()
             .iter()
             .filter(|hit| {
-                hit["damage_effect_id"] != "GE_Player_BlackBird_SkillAssist_Damage"
-                    && hit["damage_effect_id"]
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != "GE_Player_BlackBird_SkillAssist_Damage"
+                    && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                         .as_str()
                         .unwrap()
                         .starts_with("GE_Player_BlackBird_")
@@ -51,7 +51,7 @@ fn blackbird_qualified_support_and_form_keep_their_own_awakened_damage_rules() {
             hits.iter()
                 .map(|hit| (
                     &hit["command_index"],
-                    &hit["damage_effect_id"],
+                    &crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                     &hit["non_crit_damage"]
                 ))
                 .collect::<Vec<_>>()

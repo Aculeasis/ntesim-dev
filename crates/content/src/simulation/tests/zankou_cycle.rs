@@ -69,6 +69,6 @@ fn zankou_ordinary_skill_cycle_is_packet_scoped_without_invented_periodic_cycle(
             .as_array()
             .unwrap()
             .iter()
-            .any(|hit| hit["damage_effect_id"] == "GE_Player_Zankou_DotDamage")
+            .any(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Zankou_DotDamage")
     );
 }

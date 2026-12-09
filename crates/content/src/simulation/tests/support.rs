@@ -1,5 +1,47 @@
 use super::*;
 
+pub(crate) fn json_hit_at(report: &serde_json::Value, index: usize) -> &serde_json::Value {
+    hit_metadata(report, &report["hit_receipts"][index])
+}
+
+#[derive(Debug)]
+pub(crate) struct JsonHit<'a> {
+    receipt: &'a serde_json::Value,
+    metadata: &'a serde_json::Value,
+}
+
+impl std::ops::Index<&str> for JsonHit<'_> {
+    type Output = serde_json::Value;
+
+    fn index(&self, key: &str) -> &Self::Output {
+        match key {
+            "ability_id" => &self.metadata["action"][key],
+            "damage_effect_id" => &self.metadata["packet"][key],
+            _ => &self.receipt[key],
+        }
+    }
+}
+
+impl std::ops::Deref for JsonHit<'_> {
+    type Target = serde_json::Value;
+
+    fn deref(&self) -> &Self::Target {
+        self.receipt
+    }
+}
+
+pub(crate) fn json_hits(report: &serde_json::Value) -> Vec<JsonHit<'_>> {
+    report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|receipt| JsonHit {
+            receipt,
+            metadata: hit_metadata(report, receipt),
+        })
+        .collect()
+}
+
 /// Preserve independently authored fractional formula oracles after changing
 /// primary statistics. The extra raw sum exists only in tests; also reconcile
 /// the public integer total against the settled receipt ledger.
@@ -569,7 +611,7 @@ pub(super) fn gear_zone_modifiers_for_element(
 
 pub(crate) fn hit_metadata<'a>(
     report: &'a serde_json::Value,
-    hit: &'a serde_json::Value,
+    hit: &serde_json::Value,
 ) -> &'a serde_json::Value {
     let id = hit["metadata_id"]
         .as_u64()

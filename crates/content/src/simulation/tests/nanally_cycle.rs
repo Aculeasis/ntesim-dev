@@ -188,19 +188,25 @@ fn nanally_cycle_a3_and_all_heavy_cat_callbacks_do_not_create_cycle() {
         "{:?}",
         result.diagnostic
     );
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Nanally010_Lv3_Damage")
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Nanally010_Lv3_Damage"
+    }));
     assert_eq!(
         result
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
                 .damage_effect_id
                 .starts_with("GE_Player_Nanally_Cat_Branch"))
             .count(),
@@ -245,7 +251,13 @@ fn nanally_cycle_natural_qualified_spend_keeps_overflow_carry_and_new_generation
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "ntesim.reaction.blossom")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "ntesim.reaction.blossom")
             .count(),
         20
     );

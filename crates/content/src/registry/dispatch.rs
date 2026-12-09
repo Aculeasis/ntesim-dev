@@ -899,7 +899,7 @@ pub(crate) struct RecordedAdmission<'a> {
 pub(crate) fn observe_recorded_admission(
     request: &GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     origin: crate::simulation::admission::AdmissionOrigin,
     admission: RecordedAdmission<'_>,
 ) -> Result<(), String> {

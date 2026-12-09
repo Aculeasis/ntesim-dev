@@ -124,7 +124,7 @@ fn fadia_normal_chain_uses_native_published_coefficients_and_loops() {
                 json!(format!("{}/{}", numerator, denominator))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 format!("GE_Player_Fadia_Melee{effect}_Damage")
             );
             let packet = &support::hit_metadata(&report, receipt)["packet"];
@@ -182,8 +182,8 @@ fn fadia_normal_chain_damage_ignores_hp_current_hp_and_character_defense() {
             report["hit_receipts"][0]["non_crit_damage"]
         );
         assert_eq!(
-            baseline["hit_receipts"][0]["damage_effect_id"],
-            report["hit_receipts"][0]["damage_effect_id"]
+            crate::simulation::tests::support::json_hit_at(&baseline, 0)["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"]
         );
     }
 }
@@ -211,7 +211,10 @@ fn fadia_normal_chain_delivers_at_native_contacts_and_blocks_early_switch() {
     ]) {
         assert_eq!(receipt["actor_index"], 0);
         assert_eq!(receipt["time_us"], time);
-        assert_eq!(receipt["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&delivered, receipt)["packet"]["damage_effect_id"],
+            effect
+        );
     }
     req.actions[1] = GameActionCommand::SwitchActor {
         timestamp_us: 1_212_789,
@@ -237,11 +240,11 @@ fn fadia_normal_chain_drops_later_packets_after_target_defeat() {
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(receipts.len(), 2);
     assert_eq!(
-        receipts[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
         "GE_Player_Fadia_Melee1_Damage"
     );
     assert_eq!(
-        receipts[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
         "GE_Player_Fadia_Melee2_Damage"
     );
 }
@@ -255,7 +258,7 @@ fn fadia_normal_chain_gap_boundary_resets_only_after_two_seconds() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|receipt| receipt["damage_effect_id"].as_str().unwrap())
+        .map(|receipt| crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(
         effects,
@@ -292,7 +295,7 @@ fn fadia_full_hp_initial_burst_uses_hp_coefficients_and_enters_lilith_window() {
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(
             hits.iter()
-                .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+                .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
                 .collect::<Vec<_>>(),
             [
                 "GE_Player_Fadia_UltraSkill1_Damage",
@@ -533,8 +536,8 @@ fn fadia_burst_multi_target_all_in_range() {
     for contacts in receipts.as_chunks::<2>().0 {
         assert_eq!(contacts[0]["time_us"], contacts[1]["time_us"]);
         assert_eq!(
-            contacts[0]["damage_effect_id"],
-            contacts[1]["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, &contacts[0])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &contacts[1])["packet"]["damage_effect_id"]
         );
         assert_eq!(contacts[0]["target_index"], 0);
         assert_eq!(contacts[1]["target_index"], 1);

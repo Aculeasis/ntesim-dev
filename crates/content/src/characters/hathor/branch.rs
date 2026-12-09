@@ -203,7 +203,7 @@ pub(super) fn gate(
             due,
         )?;
     }
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "hathor_branch_gate".into(),
@@ -249,7 +249,7 @@ fn land(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Result<(
         return Ok(());
     };
     finish(ctx, owner, command)?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ModePause".into(),
         event_kind: "hathor_branch_landing".into(),
@@ -283,7 +283,7 @@ fn fallback(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Resu
         return air_land(ctx, owner, command);
     }
     super::air::begin_loop(ctx, owner, command, now, branch.landing)?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "hathor_branch_fallback".into(),
@@ -335,7 +335,7 @@ pub(super) fn air_land(
         return Ok(());
     };
     finish(ctx, owner, command)?;
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "hathor_branch_fallback_landing".into(),
@@ -448,7 +448,7 @@ fn deliver(
         });
     }
     ctx.queue.extend(events);
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "HitDelivery".into(),
         event_kind: "hathor_branch_packet_scheduled".into(),

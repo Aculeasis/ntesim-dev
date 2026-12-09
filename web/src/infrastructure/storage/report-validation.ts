@@ -196,10 +196,7 @@ export function validateReportBundle(
     array(report[key]);
   record(report.final_buff_state);
   array(record(report.final_buff_state).instances);
-  for (const hit of array(report.hit_receipts)) {
-    const row = record(hit);
-    if (typeof row.ability_id !== 'string') throw invalid();
-  }
+  for (const hit of array(report.hit_receipts)) count(record(hit).metadata_id);
   const statistics = (value: unknown) => {
     const stats = record(value);
     for (const key of ['count', 'mean', 'min', 'max', 'std', 'p25', 'p50', 'p75'])

@@ -334,7 +334,7 @@ fn settle_cost(
             request: &request,
             queue: &mut crate::simulation::timer_queue::EventQueue::new(),
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
         0,
     )
@@ -842,11 +842,12 @@ fn jingmotingyuan_consumption_bypasses_shields_and_buffs_the_off_field_payer_onl
             request: &req,
             queue: &mut crate::simulation::timer_queue::EventQueue::new(),
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
         0,
     )
     .unwrap();
+    let receipt = receipt.unwrap();
     assert_eq!(receipt.hp_before, 1000);
     assert_eq!(receipt.hp_after, 950);
     assert_eq!(state.actors[0].shields[0].remaining_hp, 500);

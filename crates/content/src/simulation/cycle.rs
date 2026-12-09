@@ -193,7 +193,7 @@ pub(super) fn on_packet(
     if let Some(id) = group {
         ledger.groups.insert(id.to_owned());
     }
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "HitDelivery".into(),
         event_kind: "packet_cycle_grant".into(),

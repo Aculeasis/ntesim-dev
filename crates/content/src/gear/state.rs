@@ -45,6 +45,7 @@ pub(crate) fn initialize_runtime(
     config: &crate::simulation::GameActorConfig,
     actor_index: usize,
     seed: u64,
+    record_detail: bool,
 ) -> Result<RuntimeState, String> {
     let mut runtime = RuntimeState::default();
     if config
@@ -52,7 +53,11 @@ pub(crate) fn initialize_runtime(
         .iter()
         .any(|proc| matches!(proc, GearProcConfig::Nakupeda { .. }))
     {
-        runtime.nakupeda = Some(crate::weapons::nakupeda::State::new(seed, actor_index)?);
+        runtime.nakupeda = Some(crate::weapons::nakupeda::State::new(
+            seed,
+            actor_index,
+            record_detail,
+        )?);
     }
     if config
         .gear_procs
@@ -62,6 +67,7 @@ pub(crate) fn initialize_runtime(
         runtime.jingmotingyuan = Some(crate::weapons::jingmotingyuan::arc::State::new(
             seed,
             actor_index,
+            record_detail,
         )?);
     }
     Ok(runtime)
@@ -134,27 +140,27 @@ pub(crate) fn proc_rng_receipts(
         .collect()
 }
 
-pub(crate) fn proc_selection_receipts(
-    actors: &[crate::simulation::state::ActorRuntime],
+pub(crate) fn take_proc_selection_receipts(
+    actors: &mut [crate::simulation::state::ActorRuntime],
 ) -> Vec<crate::simulation::GameProcSelectionReceipt> {
     let mut receipts = actors
-        .iter()
+        .iter_mut()
         .flat_map(|actor| {
             [
                 actor
                     .equipment
                     .nakupeda
-                    .as_ref()
-                    .map(|state| state.receipts.as_slice()),
+                    .as_mut()
+                    .and_then(|state| state.receipts.take()),
                 actor
                     .equipment
                     .jingmotingyuan
-                    .as_ref()
-                    .map(|state| state.receipts.as_slice()),
+                    .as_mut()
+                    .and_then(|state| state.receipts.take()),
             ]
             .into_iter()
             .flatten()
-            .flat_map(|receipts| receipts.iter().cloned())
+            .flatten()
         })
         .collect::<Vec<_>>();
     receipts.sort_by_key(|receipt| (receipt.time_us, receipt.actor_index));

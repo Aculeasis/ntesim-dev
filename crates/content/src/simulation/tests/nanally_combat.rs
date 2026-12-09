@@ -71,7 +71,10 @@ fn nanally_combat_a6_captures_fifteen_twenty_fifteen_seconds_without_transition_
     let normals: Vec<_> = report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage")
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Nanally_Melee1_Damage"
+        })
         .collect();
     assert_eq!(normals.len(), 6);
     // Normal1=.296*1000*1/2=148; CRIT1.5 normally,1.8 during Authority.
@@ -99,11 +102,10 @@ fn nanally_combat_without_a6_keeps_twelve_seconds_outside_combat() {
     let mut req = request();
     req.actors[0].awakening = Default::default();
     let report = run(&req);
-    for hit in report
-        .hit_receipts
-        .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage")
-    {
+    for hit in report.hit_receipts.iter().filter(|hit| {
+        report.hit_metadata(hit).unwrap().packet.damage_effect_id
+            == "GE_Player_Nanally_Melee1_Damage"
+    }) {
         // Every selected Normal falls beyond its12s application deadline.
         assert_eq!(hit.crit_damage, ExactFraction::new(222, 1).unwrap());
     }
@@ -166,7 +168,9 @@ fn nanally_combat_exit_clears_a5_and_outside_hits_cannot_regrant_the_stack_pool(
         .hit_receipts
         .iter()
         .find(|hit| {
-            hit.time_us == 7_191_054 && hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage"
+            hit.time_us == 7_191_054
+                && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "GE_Player_Nanally_Melee1_Damage"
         })
         .unwrap();
     assert_eq!(outside.non_crit_damage, ExactFraction::new(148, 1).unwrap());

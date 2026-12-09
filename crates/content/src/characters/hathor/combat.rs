@@ -45,7 +45,7 @@ pub(crate) fn transition(
             let lost = power.pool.spend_up_to(power.pool.current())?;
             power.earned = 0;
             power.a1_used = false;
-            ctx.trace.push(crate::simulation::GameEventReceipt {
+            ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: ctx.state.current_time_us,
                 phase: "ProcCallback".into(),
                 event_kind: "hathor_power_combat_exit".into(),

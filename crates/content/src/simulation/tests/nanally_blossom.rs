@@ -31,7 +31,9 @@ fn pistils(report: &GameScenarioReport) -> Vec<&GameHitReceipt> {
     report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "ntesim.reaction.blossom")
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id == "ntesim.reaction.blossom"
+        })
         .collect()
 }
 
@@ -169,19 +171,19 @@ fn jiuyuan_second_blossom_passive_plants_once_then_adds_own_attachment_damage() 
         .collect();
     assert_eq!(
         hits.iter()
-            .filter(|hit| hit.damage_effect_id == seed)
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == seed)
             .count(),
         30
     );
     assert_eq!(
         hits.iter()
-            .filter(|hit| hit.damage_effect_id == followup)
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == followup)
             .count(),
         19
     );
     assert!(
         hits.iter()
-            .filter(|hit| hit.damage_effect_id == followup)
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == followup)
             .all(|hit| {
                 ExactFraction::from_ratio(hit.scaling_rate).unwrap()
                     == ExactFraction::new(3, 20).unwrap()

@@ -72,7 +72,7 @@ pub(crate) fn apply(
                     existing.snapshot.clone(),
                 )?;
             }
-            ctx.trace.push(crate::simulation::GameEventReceipt {
+            ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: now_us,
                 phase: "CallbackDispatch".into(),
                 event_kind: "zankou_scorch_spread".into(),
@@ -96,7 +96,7 @@ pub(crate) fn apply(
         copied += 1;
     }
     if copied > 0 {
-        ctx.trace.push(crate::simulation::GameEventReceipt {
+        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: now_us,
             phase: "CallbackDispatch".into(),
             event_kind: "zankou_dot_spread".into(),

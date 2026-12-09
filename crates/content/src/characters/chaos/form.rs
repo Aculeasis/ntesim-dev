@@ -208,7 +208,7 @@ fn trace(
     owner: usize,
     data: Option<crate::simulation::GameEventPayload>,
 ) {
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ModePause".into(),
         event_kind: kind.into(),

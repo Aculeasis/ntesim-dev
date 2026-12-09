@@ -33,20 +33,15 @@ pub(crate) fn observe_cycle(
     if hit.applied_hp_loss == 0 || ctx.state.actors[owner].hp == 0 {
         return Ok(());
     }
-    let metadata = ctx
+    let packet = ctx
         .state
-        .metadata_catalog
-        .get(hit.metadata_id)
+        .hit_packet(hit.metadata_id)
         .ok_or("Nanally Cycle observer missing hit metadata")?;
-    if !metadata
-        .packet
-        .semantic_tags
-        .contains("State.Damage.Reaction")
-    {
+    if !packet.tags.contains("State.Damage.Reaction") {
         return Ok(());
     }
     if hit.actor_index == owner {
-        let is_hexed_followup = metadata.packet.semantic_tags.contains("hexed_followup");
+        let is_hexed_followup = packet.tags.contains("hexed_followup");
         if is_hexed_followup
             && (ctx.request.actors[owner].awakening.has_effect(1)
                 || ctx.request.actors[owner].awakening.has_effect(5))
@@ -92,9 +87,11 @@ pub(crate) fn observe_direct(
         .ok_or("Nanally direct observer has no settled damage")?;
     if hit.actor_index != owner
         || hit.applied_hp_loss == 0
-        || ctx.state.metadata_catalog[hit.metadata_id]
-            .packet
-            .damage_effect_id
+        || ctx
+            .state
+            .hit_packet(hit.metadata_id)
+            .ok_or("Nanally direct hit metadata missing")?
+            .effect
             != PACKET
     {
         return Ok(());

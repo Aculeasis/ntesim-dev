@@ -608,16 +608,31 @@ fn echoes_on_hold_counts_native_off_field_packets_once_per_fanout() {
         .iter()
         .filter(|hit| {
             matches!(
-                hit["damage_effect_id"].as_str(),
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str(),
                 Some(ENSEMBLE | SYMPHONY | EXTRA)
             )
         })
         .collect();
-    assert_eq!(follow_ups[0]["damage_effect_id"], ENSEMBLE);
-    assert_eq!(follow_ups[1]["damage_effect_id"], ENSEMBLE);
-    assert_eq!(follow_ups[2]["damage_effect_id"], SYMPHONY);
-    assert_eq!(follow_ups[3]["damage_effect_id"], SYMPHONY);
-    assert_eq!(follow_ups[4]["damage_effect_id"], EXTRA);
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, follow_ups[0])["packet"]["damage_effect_id"],
+        ENSEMBLE
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, follow_ups[1])["packet"]["damage_effect_id"],
+        ENSEMBLE
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, follow_ups[2])["packet"]["damage_effect_id"],
+        SYMPHONY
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, follow_ups[3])["packet"]["damage_effect_id"],
+        SYMPHONY
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, follow_ups[4])["packet"]["damage_effect_id"],
+        EXTRA
+    );
     assert_eq!(follow_ups[0]["time_us"], follow_ups[3]["time_us"]);
     assert_ne!(follow_ups[0]["target_index"], follow_ups[1]["target_index"]);
     assert_ne!(follow_ups[2]["target_index"], follow_ups[3]["target_index"]);

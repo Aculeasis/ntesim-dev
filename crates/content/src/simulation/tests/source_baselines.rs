@@ -196,7 +196,13 @@ fn source_s5_opening_and_second_skill_apply_zero_defense_ignore() {
     // and 5% Iroi support apply. It must not fail the exact formula at 105%.
     assert!(result.report.hit_receipts.iter().any(|hit| {
         hit.actor_index == 2
-            && hit.damage_effect_id == "GE_Player_Female046_Skill_Kill_Damage_lv1"
+            && result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Female046_Skill_Kill_Damage_lv1"
             && hit.command_index == Some(casts[1])
     }));
     super::assert_native_replay(&result);

@@ -117,13 +117,13 @@ fn new_status_records_share_target_scope_refresh_and_expiry_without_id_branches(
         0
     );
     state.advance_unpaused_test_clock(10);
-    state.expire_buffs(&mut Vec::new());
+    state.expire_buffs(&mut crate::simulation::GameTrace::new(true));
     assert_eq!(
         crate::simulation::state::target_status_count(&state.buffs, 0),
         1
     );
     state.advance_unpaused_test_clock(13);
-    state.expire_buffs(&mut Vec::new());
+    state.expire_buffs(&mut crate::simulation::GameTrace::new(true));
     assert_eq!(
         crate::simulation::state::target_status_count(&state.buffs, 0),
         0
@@ -430,7 +430,7 @@ fn successful_sparse_run_expires_statuses_at_horizon_without_synthetic_events() 
     let hits = report["hit_receipts"].as_array().unwrap();
     let settlement = hits.last().unwrap();
     assert_eq!(
-        settlement["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, settlement)["packet"]["damage_effect_id"],
         "GE_Player_Kuhara_BudEnd_Damage"
     );
     assert_eq!(settlement["time_us"], 30_000_000);
@@ -712,7 +712,7 @@ fn team_buff_damage_uses_each_recipients_base_atk_in_actual_execution() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .find(|hit| hit["damage_effect_id"] == "new_test_effect")
+                .find(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "new_test_effect")
                 .unwrap();
             serde_json::from_value::<ExactFraction>(hit["non_crit_damage"].clone()).unwrap()
         };

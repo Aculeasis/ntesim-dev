@@ -37,10 +37,10 @@ fn boxing_candy_native_chains_select_each_live_target_hp_branch_without_stacking
             .unwrap()
             .iter()
             .filter(|hit| {
-                hit["actor_index"] == 0 && hit["damage_effect_id"] != "ntesim.reaction.blossom"
+                hit["actor_index"] == 0 && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] != "ntesim.reaction.blossom"
             })
         {
-            let coefficient = match hit["damage_effect_id"].as_str().unwrap() {
+            let coefficient = match crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap() {
                 "GE_Player_Nanally_Melee1_Damage" => 296,
                 "GE_Player_Nanally_Melee2_Damage" => 388,
                 "GE_Player_Nanally_Melee3_Damage" => 122,

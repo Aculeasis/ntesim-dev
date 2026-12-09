@@ -78,7 +78,7 @@ fn worldrain_native_refinement_ci_refresh_changes_real_blossom_ownership_and_dam
                     .unwrap()
                     .iter()
                     .filter(|hit| {
-                        hit["damage_effect_id"]
+                        crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                             .as_str()
                             .unwrap()
                             .starts_with("ntesim.reaction.blossom")

@@ -132,7 +132,7 @@ fn hotori_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             json!(format!("{}/{}", hit0_num, hit0_den))
         );
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
             "GE_Player_Jin_Skill3_Damage"
         );
         assert_eq!(
@@ -150,7 +150,10 @@ fn hotori_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         .enumerate()
         {
             let receipt = &report["hit_receipts"][index + 1];
-            assert_eq!(receipt["damage_effect_id"], *effect);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                *effect
+            );
             assert_eq!(
                 receipt["non_crit_damage"],
                 json!(format!("{}/{}", hit0_num, hit0_den))
@@ -161,7 +164,7 @@ fn hotori_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             );
         }
         assert_eq!(
-            report["hit_receipts"][6]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 6)["packet"]["damage_effect_id"],
             "GE_Player_Jin_Skill2_Damage"
         );
         assert_eq!(
@@ -228,7 +231,7 @@ fn hotori_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         );
         assert_eq!(report["hits_settled"], 10);
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
             "GE_Player_Jin_UltraSkill1_Damage"
         );
         assert_eq!(
@@ -250,19 +253,19 @@ fn hotori_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             );
         }
         assert_eq!(
-            report["hit_receipts"][6]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 6)["packet"]["damage_effect_id"],
             "GE_Player_Jin_UltraSkill2_Damage"
         );
         assert_eq!(
-            report["hit_receipts"][7]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 7)["packet"]["damage_effect_id"],
             "GE_Player_Jin_UltraSkill4_Damage"
         );
         assert_eq!(
-            report["hit_receipts"][8]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 8)["packet"]["damage_effect_id"],
             "GE_Player_Jin_UltraSkill3_Damage"
         );
         assert_eq!(
-            report["hit_receipts"][9]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 9)["packet"]["damage_effect_id"],
             "GE_Player_Jin_UltraSkill3_Damage"
         );
 
@@ -528,7 +531,10 @@ fn hotori_normal_chain_damage_multiplicity_loop_and_resonance() {
             .iter()
             .zip(expected_hits)
         {
-            assert_eq!(hit["damage_effect_id"], packet);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                packet
+            );
             assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", num, den)));
         }
         assert_eq!(
@@ -598,7 +604,10 @@ fn hotori_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Jin_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }
@@ -681,7 +690,10 @@ fn hotori_multi_target_all_in_range_skill_and_burst() {
     for pair in receipts.chunks(2) {
         assert_eq!(pair[0]["target_index"], 0);
         assert_eq!(pair[1]["target_index"], 1);
-        assert_eq!(pair[0]["damage_effect_id"], pair[1]["damage_effect_id"]);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, &pair[0])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &pair[1])["packet"]["damage_effect_id"]
+        );
     }
 
     // Burst across 2 targets: 10 packets x 2 recipients = 20 hits.
@@ -710,7 +722,10 @@ fn hotori_multi_target_all_in_range_skill_and_burst() {
     for pair in receipts_burst.chunks(2) {
         assert_eq!(pair[0]["target_index"], 0);
         assert_eq!(pair[1]["target_index"], 1);
-        assert_eq!(pair[0]["damage_effect_id"], pair[1]["damage_effect_id"]);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report_burst, &pair[0])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report_burst, &pair[1])["packet"]["damage_effect_id"]
+        );
     }
 }
 

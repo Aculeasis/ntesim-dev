@@ -316,7 +316,10 @@ fn spider_team_atk_buff_applies_to_ally() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] != "GA_Sagiri_QTE")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                != "GA_Sagiri_QTE"
+        })
         .collect();
     assert_eq!(hits.len(), 6);
     let ally_hit = hits.iter().find(|hit| hit["actor_index"] == 1).unwrap();

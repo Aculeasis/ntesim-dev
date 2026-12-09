@@ -69,7 +69,7 @@ fn bittercake_native_def_damage_and_shields_keep_hp_loss_icd_and_expiry_through_
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Adler_Skill2_Damage")
             .map(|hit| hit["rounded_damage"].as_u64().unwrap())
             .collect();
         // .7 times DEF (1000 + 240 flat + 200 Righteous Heart + the weapon grant).

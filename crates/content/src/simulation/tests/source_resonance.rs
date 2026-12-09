@@ -57,7 +57,15 @@ fn source_daffodil_native_cycles_pay_finale_and_keep_phantom_entry_without_inter
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == crate::characters::daffodil::phantom::ENTRY1)
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == crate::characters::daffodil::phantom::ENTRY1
+        })
         .collect();
     assert_eq!(entries.len(), 4);
     assert_eq!(
@@ -78,7 +86,15 @@ fn source_daffodil_native_cycles_pay_finale_and_keep_phantom_entry_without_inter
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Daffodill_UltraSkill1_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Daffodill_UltraSkill1_Damage"
+        })
         .collect();
     assert_eq!(finale_openers.len(), 4);
     for hit in finale_openers {

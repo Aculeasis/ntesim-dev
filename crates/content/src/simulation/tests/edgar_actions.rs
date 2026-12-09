@@ -128,7 +128,7 @@ fn edgar_normal_chain_uses_all_stages_and_loops_with_independent_totals() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
             .collect();
         assert_eq!(
             packets,
@@ -215,7 +215,10 @@ fn edgar_normal_chain_resets_after_gap_other_ability_and_field_exit() {
             report["halt_diagnostic"], report["rejected_action"]
         );
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             "GE_Player_Edgar_Melee1_Damage"
         );
     }
@@ -241,7 +244,7 @@ fn edgar_normal_chain_preserves_noop_switch_and_exact_gap_boundary() {
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(
-        report["hit_receipts"][1]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
         "GE_Player_Edgar_Melee2_Damage"
     );
 }
@@ -262,7 +265,10 @@ fn edgar_third_normal_delivers_the_second_projectile_after_hit_pause() {
     assert_eq!(delivered["hits_settled"], 4);
     for hit in &delivered["hit_receipts"].as_array().unwrap()[2..] {
         assert_eq!(hit["actor_index"], 0);
-        assert_eq!(hit["damage_effect_id"], "GE_Player_Edgar_Melee3_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&delivered, hit)["packet"]["damage_effect_id"],
+            "GE_Player_Edgar_Melee3_Damage"
+        );
     }
 }
 
@@ -342,7 +348,10 @@ fn edgar_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
                 receipt["non_crit_damage"],
                 json!(format!("{}/{}", expected_num, expected_den))
             );
-            assert_eq!(receipt["damage_effect_id"], "GE_Player_Edgar_Skill_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                "GE_Player_Edgar_Skill_Damage"
+            );
             assert_eq!(
                 super::support::hit_metadata(&report, receipt)["packet"]["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
@@ -488,12 +497,15 @@ fn edgar_teammate_support_grants_a1_key_and_shares_the_held_skill_and_burst_path
             .collect();
         assert_eq!(hits.len(), 8);
         for hit in &hits[..7] {
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Edgar_Skill_Damage");
-            // Level 8 Skill with A4 is .5 DEF × 1.371 × 1000 ATK × 1.5.
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Edgar_Skill_Damage"
+            );
+            // Level 8 Skill with A4 is .5 DEF Ã— 1.371 Ã— 1000 ATK Ã— 1.5.
             assert_eq!(hit["non_crit_damage"], json!("4113/4"));
         }
         assert_eq!(
-            hits[7]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hits[7])["packet"]["damage_effect_id"],
             "GE_Player_Edgar_UltraSkill_Damage"
         );
         assert_eq!(hits[7]["non_crit_damage"], json!("2000/1"));
@@ -939,7 +951,7 @@ fn edgar_healing_callback_cannot_revive_a_dead_source_or_recipient() {
     }
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         event.clone(),
         &mut crate::runtime_api::CallbackContext {
@@ -963,7 +975,7 @@ fn edgar_healing_callback_cannot_revive_a_dead_source_or_recipient() {
     if let crate::characters::RuntimeState::Edgar(edgar) = &mut state.actors[0].character {
         edgar.healing_generation = 1;
     }
-    trace.clear();
+    trace.truncate(0);
     queue.clear();
     crate::callbacks::apply(
         event,
@@ -1011,7 +1023,7 @@ fn edgar_healing_callback_samples_live_source_max_hp_and_applies_healing_modifie
     }
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         event.clone(),
         &mut crate::runtime_api::CallbackContext {
@@ -1046,7 +1058,7 @@ fn edgar_healing_callback_samples_live_source_max_hp_and_applies_healing_modifie
     }
     let mut fractional_queue = crate::simulation::timer_queue::EventQueue::new();
     let mut fractional_sequence = 0;
-    let mut fractional_trace = Vec::new();
+    let mut fractional_trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         event.clone(),
         &mut crate::runtime_api::CallbackContext {
@@ -1090,7 +1102,7 @@ fn edgar_healing_callback_samples_live_source_max_hp_and_applies_healing_modifie
         }
         let mut queue = crate::simulation::timer_queue::EventQueue::new();
         let mut sequence = 0;
-        let mut trace = Vec::new();
+        let mut trace = crate::simulation::GameTrace::new(true);
         crate::callbacks::apply(
             event.clone(),
             &mut crate::runtime_api::CallbackContext {
@@ -1159,7 +1171,7 @@ fn edgar_heal_uses_stacked_source_outgoing_and_recipient_incoming_only() {
 
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::EdgarHealTick {
             actor_index: 0,
@@ -1278,7 +1290,7 @@ fn edgar_healing_samples_off_field_source_current_recipient_expiry_and_source_li
     );
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut tick = |state: &mut crate::simulation::state::GameSimulatorState,
                     time_us: u64,
                     active_actor_index: usize| {

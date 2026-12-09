@@ -12,6 +12,7 @@ import {
 import { SourceTrialError } from './controller';
 import { cancelParallelRequests, sendWorkerRequest } from './parallel_transport';
 import { assembleTrialResult } from './trial_result';
+import { decodeObservationSamples } from '../wasm/observation-samples';
 
 let nextRunKeyId = 1;
 
@@ -209,7 +210,7 @@ export async function executeParallelNte(options: {
       const hasCachedProgram = cachedWorkers.has(worker);
       const chunkStarted = performance.now();
       try {
-        const res = await sendWorkerRequest<ChunkResult>(
+        const chunk = await sendWorkerRequest<Omit<ChunkResult, 'samples'>>(
           worker,
           {
             type: 'RUN_SOURCE_CHUNK',
@@ -228,12 +229,14 @@ export async function executeParallelNte(options: {
           cachedWorkers.add(worker);
         }
 
-        const validObs =
-          res.observations_bin instanceof Uint8Array
-            ? res.observations_bin.byteLength >= 16
-            : Array.isArray(res.observations) && res.observations.length === res.samples.length;
+        const samples =
+          chunk.observations_bin instanceof Uint8Array
+            ? decodeObservationSamples(chunk.observations_bin)
+            : chunk.observations?.map((row) => row.sample);
+        const res = { ...chunk, samples: samples ?? [] };
         if (
-          !validObs ||
+          !samples ||
+          samples.some((sample) => !sample) ||
           (res.failure ? res.samples.length >= count : res.samples.length !== count)
         ) {
           throw new Error('Worker returned an invalid trial chunk');

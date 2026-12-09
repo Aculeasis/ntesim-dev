@@ -63,7 +63,7 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
                     continue;
                 }
                 let attachment = crate::characters::jiuyuan::pact::is_packet(
-                    hit["damage_effect_id"].as_str().unwrap(),
+                    crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"].as_str().unwrap(),
                 );
                 let time = hit["time_us"].as_u64().unwrap();
                 let active = (2_000_000..13_599_441).contains(&time)
@@ -79,10 +79,15 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
                     fraction(&hit["non_crit_damage"]),
                     fraction(&base["non_crit_damage"]).mul(factor).unwrap(),
                     "T{tier}, {time}, {}",
-                    hit["damage_effect_id"]
+                    crate::simulation::tests::support::hit_metadata(&plain, hit)["packet"]["damage_effect_id"]
                 );
                 if attachment {
-                    let independent_base = match hit["damage_effect_id"].as_str().unwrap() {
+                    let independent_base = match crate::simulation::tests::support::hit_metadata(
+                        &plain, hit,
+                    )["packet"]["damage_effect_id"]
+                        .as_str()
+                        .unwrap()
+                    {
                         "GE_Player_Kuhara_Seed_Damage" => {
                             if empowered {
                                 514
@@ -178,7 +183,7 @@ fn butterfly_rejected_and_foreign_ultimates_cannot_open_the_attachment_window() 
         if hit["actor_index"] == 0
             && (2_000_000..10_000_000).contains(&time)
             && crate::characters::jiuyuan::pact::is_packet(
-                hit["damage_effect_id"].as_str().unwrap(),
+                crate::simulation::tests::support::hit_metadata(&control, hit)["packet"]["damage_effect_id"].as_str().unwrap(),
             )
         {
             observed += 1;

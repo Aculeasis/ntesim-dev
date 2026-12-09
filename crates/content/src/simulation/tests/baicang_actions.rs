@@ -260,7 +260,7 @@ fn baicang_domain_packet_train_uses_effective_coordinate_and_native_metadata() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), expected_ticks);
         assert_eq!(ticks.first().unwrap()["time_us"], 4_854_959);
@@ -341,7 +341,7 @@ fn baicang_domain_validates_admission_and_resolves_live_execute_and_fatal_hit() 
             .as_array()
             .unwrap()
             .iter()
-            .any(|hit| { hit["damage_effect_id"] == "ntesim.baicang.execute" })
+            .any(|hit| { crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.baicang.execute" })
     );
 
     let mut execute_after_tick = request();
@@ -359,8 +359,8 @@ fn baicang_domain_validates_admission_and_resolves_live_execute_and_fatal_hit() 
             .unwrap()
             .windows(2)
             .any(|hits| {
-                hits[0]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage"
-                    && hits[1]["damage_effect_id"] == "ntesim.baicang.execute"
+                crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage"
+                    && crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"] == "ntesim.baicang.execute"
                     && hits[0]["time_us"] == hits[1]["time_us"]
             })
     );
@@ -427,7 +427,7 @@ fn baicang_domain_endpoint_owner_death_cancels_the_due_tick() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
         .collect::<Vec<_>>();
     assert_eq!(ticks.len(), 5);
     assert_eq!(ticks.last().unwrap()["time_us"], 12_854_959);
@@ -524,7 +524,7 @@ fn baicang_skill_switch_domain_ownership_and_defeated_targets() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&off_field, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
         .collect::<Vec<_>>();
     assert_eq!(off_field_ticks.len(), 6);
     assert!(off_field_ticks.iter().all(|hit| hit["actor_index"] == 0));
@@ -553,12 +553,17 @@ fn baicang_skill_switch_domain_ownership_and_defeated_targets() {
         ),
     ];
     let dead_domain_target = run_game_scenario(&target_dies, &ExecutionLimits::default()).unwrap();
-    let dot_hits = dead_domain_target["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
-        .count();
+    let dot_hits =
+        dead_domain_target["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| {
+                crate::simulation::tests::support::hit_metadata(&dead_domain_target, hit)["packet"]
+                    ["damage_effect_id"]
+                    == "GE_Player_Cang_UltraSkill_Damage"
+            })
+            .count();
     assert_eq!(dot_hits, 1);
     assert_eq!(
         dead_domain_target["final_target_states"][0]["hp_current"],
@@ -592,7 +597,7 @@ fn baicang_domain_recast_and_live_power_word_atk_are_sampled_at_each_tick() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(
@@ -618,7 +623,7 @@ fn baicang_domain_recast_and_live_power_word_atk_are_sampled_at_each_tick() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
         .collect::<Vec<_>>();
     assert_eq!(ticks.len(), 6);
     // The third Normal grants one +6% ATK Word at 1930256. The cinematic pauses its World timer.
@@ -658,7 +663,7 @@ fn baicang_normal_chain_damage_multiplicity_loop_and_resonance() {
                 };
             let damage = ExactFraction::new(atk * coefficients[stage], 2000).unwrap();
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Cang_Melee{}_Damage", stage + 1)
             );
             assert_eq!(hit["non_crit_damage"], json!(damage));
@@ -731,7 +736,10 @@ fn baicang_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Cang_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }

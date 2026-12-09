@@ -89,7 +89,7 @@ fn repeated_qualified_support_uses_two_paid_reactions_without_its_own_cooldown()
             assert!(
                 hits.iter().any(|hit| {
                     hit["actor_index"] == 1
-                        && hit["ability_id"] == ability
+                        && crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == ability
                         && hit["time_us"] == time
                         && hit["switch_origin"]
                             == json!({"kind":"support","incoming_actor_index":1})
@@ -312,7 +312,10 @@ fn iroi_support_damage_cap_and_heal_share_qte_level_but_use_separate_events() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Oneiroi_QTE")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Oneiroi_QTE"
+        })
         .collect::<Vec<_>>();
     assert_eq!(hits.len(), 12);
     assert!(hits.iter().any(|hit| hit["target_index"] == 12));

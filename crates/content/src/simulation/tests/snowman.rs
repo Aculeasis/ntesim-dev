@@ -331,7 +331,10 @@ fn snowman_shielded_scenario_adds_base_atk_scaled_bonus() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+        .find(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Adler_Melee"
+        })
         .unwrap();
     // Hand-derived: live ATK = 2000 + 1000 * 9/50 = 2180, and the frozen
     // Melee1 coefficient at talent level 1 is 201/1000, so the shielded hit is

@@ -160,22 +160,21 @@ fn nanally_held_fourth_normal_enters_fifth_before_heavy_and_cancels_its_unissued
         report.halt_diagnostic
     );
     assert_eq!(report.hits_settled, 19);
-    assert!(
-        report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee9_Damage")
-    );
-    assert!(
-        !report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Nanally_Melee10_Damage")
-    );
+    assert!(report.hit_receipts.iter().any(|hit| {
+        report.hit_metadata(hit).unwrap().packet.damage_effect_id
+            == "GE_Player_Nanally_Melee9_Damage"
+    }));
+    assert!(!report.hit_receipts.iter().any(|hit| {
+        report.hit_metadata(hit).unwrap().packet.damage_effect_id
+            == "GE_Player_Nanally_Melee10_Damage"
+    }));
     let first_heavy = report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == "GE_Player_Nanally_ExtraAtk1_Damage")
+        .find(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Nanally_ExtraAtk1_Damage"
+        })
         .unwrap();
     assert_eq!(first_heavy.time_us, 4_413_771);
 }
@@ -206,7 +205,10 @@ fn nanally_held_second_and_third_prefixes_keep_distinct_position_gates_and_conta
             report
                 .hit_receipts
                 .iter()
-                .find(|hit| hit.damage_effect_id == "GE_Player_Nanally_ExtraAtk1_Damage")
+                .find(
+                    |hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                        == "GE_Player_Nanally_ExtraAtk1_Damage"
+                )
                 .unwrap()
                 .time_us,
             heavy_at
@@ -281,7 +283,10 @@ fn nanally_held_cannot_enter_from_aim_or_override_movement_stocks_or_packet_stag
     let tap = run(&req);
     assert!(tap.success && tap.execution_completed);
     assert_eq!(
-        tap.hit_receipts[0].damage_effect_id,
+        tap.hit_metadata(&tap.hit_receipts[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_BranchPraojectile_Damage"
     );
     let mut req = request(3_000_000);
@@ -340,7 +345,11 @@ fn nanally_held_cat_heavy_groups_use_burst_curve_and_share_one_callback_across_r
         .hit_receipts
         .iter()
         .filter(|hit| {
-            hit.damage_effect_id
+            report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
                 .starts_with("GE_Player_Nanally_Cat_Branch")
         })
         .collect();
@@ -360,7 +369,11 @@ fn nanally_held_cat_heavy_groups_use_burst_curve_and_share_one_callback_across_r
         .hit_receipts
         .iter()
         .filter(|hit| {
-            hit.damage_effect_id
+            enhanced
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
                 .starts_with("GE_Player_Nanally_Cat_Branch")
         })
         .try_fold(ExactFraction::new(0, 1).unwrap(), |sum, hit| {
@@ -443,7 +456,12 @@ fn nanally_held_paid_riposte_prefix_retains_one_input_identity_through_heavy_sec
             .all(|hit| hit.command_index == Some(1))
     );
     assert_eq!(
-        result.report.hit_receipts[0].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Nanally_PerfectEvadeAttack_Damage"
     );
     assert_eq!(result.report.hit_receipts[6].time_us, 4_018_019);
@@ -509,7 +527,13 @@ fn nanally_held_source_profiles_follow_actual_indices_after_automatic_support() 
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.ability_id.starts_with("GA_Nanally_"))
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .action
+                .ability_id
+                .starts_with("GA_Nanally_"))
             .count(),
         15
     );

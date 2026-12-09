@@ -65,7 +65,10 @@ fn shots(r: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == PACKET)
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(r, h)["packet"]["damage_effect_id"]
+                == PACKET
+        })
         .collect()
 }
 
@@ -98,7 +101,7 @@ fn haniel_cannon_preloaded_plot_is_captured_twice_without_spending_or_ensemble()
                 .as_array()
                 .unwrap()
                 .iter()
-                .all(|hit| hit["damage_effect_id"] != crate::characters::haniel::hootie::ENSEMBLE)
+                .all(|hit| crate::simulation::tests::support::hit_metadata(&result, hit)["packet"]["damage_effect_id"] != crate::characters::haniel::hootie::ENSEMBLE)
         );
     }
 }
@@ -183,7 +186,10 @@ fn haniel_cannon_connected_pause_extends_recovery_once_per_leg_and_next_normal_r
     let r = run(&req);
     assert_eq!(shots(&r).len(), 5);
     assert_eq!(
-        r["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(
+            &r,
+            r["hit_receipts"].as_array().unwrap().last().unwrap()
+        )["packet"]["damage_effect_id"],
         "GE_Player_Haniel_Melee1_Damage"
     );
 }

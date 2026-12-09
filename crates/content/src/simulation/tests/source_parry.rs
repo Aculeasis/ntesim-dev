@@ -133,20 +133,37 @@ fn source_parry_qualified_support_settles_the_finisher_then_phantom_step() {
             .collect();
         assert_eq!(
             hits.iter()
-                .filter(|hit| hit.damage_effect_id == crate::characters::daffodil::phantom::QTE)
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == crate::characters::daffodil::phantom::QTE)
                 .count(),
             recipients
         );
         assert_eq!(
             hits.iter()
-                .filter(|hit| hit.damage_effect_id
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
                     == crate::characters::daffodil::phantom::APPEAR_SUCCESS)
                 .count(),
             recipients
         );
         assert_eq!(
             hits.iter()
-                .filter(|hit| hit.damage_effect_id == crate::characters::daffodil::phantom::ENTRY1)
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == crate::characters::daffodil::phantom::ENTRY1)
                 .count(),
             recipients
         );
@@ -235,7 +252,15 @@ fn source_parry_daffodil_entry_retains_two_paid_bursts_and_four_charge_backed_fi
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == crate::characters::daffodil::phantom::APPEAR_SUCCESS)
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == crate::characters::daffodil::phantom::APPEAR_SUCCESS
+        })
         .collect();
     assert_eq!(finishers.len(), 8);
     let value = serde_json::to_value(&result.report).unwrap();

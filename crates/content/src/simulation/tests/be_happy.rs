@@ -67,7 +67,7 @@ fn schedule_defeat(
     time_us: u64,
 ) {
     state.advance_unpaused_test_clock(time_us);
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::gear::on_target_defeated(
         &mut crate::runtime_api::CallbackContext {
             state,
@@ -87,7 +87,7 @@ fn apply_queued_heals(
     state: &mut crate::simulation::state::GameSimulatorState,
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
-    trace: &mut Vec<crate::simulation::GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) {
     while let Some(scheduled) = queue.pop() {
         let crate::simulation::events::GameEventData::Content(event) = scheduled.data else {
@@ -121,7 +121,7 @@ fn be_happy_captures_live_max_hp_on_defeat_before_callback_changes() {
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::sets::hp_suit::apply(
         &mut crate::runtime_api::CallbackContext {
             state: &mut state,
@@ -381,7 +381,7 @@ fn actual_defeat_handler_and_heal_callback_reserve_full_hp_cd_and_isolate_wearer
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
 
     schedule_defeat(&req, &mut state, &mut queue, &mut sequence, 0, 4, 0);
     schedule_defeat(&req, &mut state, &mut queue, &mut sequence, 0, 5, 0);
@@ -460,7 +460,7 @@ fn be_happy_applies_static_source_healing_bonus() {
     state.actors[0].hp = 50;
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::BeHappyHeal {
             actor_index: 0,
@@ -491,7 +491,7 @@ fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
     state.actors[0].hp = 50;
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::BeHappyHeal {
             actor_index: 0,
@@ -554,7 +554,7 @@ fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
             Some((4, 4))
         );
         state.buffs = Default::default();
-        trace.clear();
+        trace.truncate(0);
     }
 
     state.actors[0].hp = 40;

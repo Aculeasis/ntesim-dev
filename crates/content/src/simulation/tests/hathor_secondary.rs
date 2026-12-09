@@ -32,10 +32,16 @@ fn hathor_secondary_paid_dodge_arms_one_two_contact_riposte_and_preserves_exact_
     let report = run(&r);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 3);
-    assert_eq!(hits[0]["damage_effect_id"], RIPOSTE);
-    assert_eq!(hits[1]["damage_effect_id"], RIPOSTE2);
     assert_eq!(
-        hits[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
+        RIPOSTE
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
+        RIPOSTE2
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[2])["packet"]["damage_effect_id"],
         "GE_Player_Hathor_Melee1_Damage"
     );
     assert_eq!(hits[0]["time_us"], 1_337_680);
@@ -102,7 +108,7 @@ fn hathor_secondary_jump_cancels_unissued_riposte_without_refund_or_reward_and_s
     let report = run(&r);
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Hathor_Melee1_Damage"
     );
     assert_eq!(power(&report)["granted"], json!("0/1"));
@@ -184,8 +190,14 @@ fn hathor_secondary_support_is_qualified_and_keeps_both_packets_and_native_qte_t
             let hits = report["hit_receipts"].as_array().unwrap();
             if cycle == 100 {
                 assert_eq!(hits.len(), 2);
-                assert_eq!(hits[0]["damage_effect_id"], QTE);
-                assert_eq!(hits[1]["damage_effect_id"], QTE2);
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
+                    QTE
+                );
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
+                    QTE2
+                );
                 assert_eq!(hits[0]["time_us"], 633_462);
                 assert_eq!(hits[1]["time_us"], 1_144_235);
                 assert_eq!(
@@ -207,7 +219,7 @@ fn hathor_secondary_support_is_qualified_and_keeps_both_packets_and_native_qte_t
                 r.actions.push(normal(0));
                 let report = run(&r);
                 assert_eq!(
-                    report["hit_receipts"][0]["damage_effect_id"],
+                    crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
                     "GE_Player_Hathor_Melee1_Damage"
                 );
             }
@@ -239,9 +251,12 @@ fn hathor_secondary_qte_interruption_preserves_real_point_two_dilation_until_its
     let report = run(&r);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
-    assert_eq!(hits[0]["damage_effect_id"], QTE);
     assert_eq!(
-        hits[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
+        QTE
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
         "GE_Player_Hathor_Melee1_Damage"
     );
     // Remaining233461us at rate.2 gives46692.2 actor us, then170053.8us at1.
@@ -280,7 +295,10 @@ fn hathor_secondary_dodge_recovery_and_parry_window_share_continuing_owner_dilat
     }];
     let report = run(&r);
     assert_eq!(report["hits_settled"], 3);
-    assert_eq!(report["hit_receipts"][1]["damage_effect_id"], RIPOSTE);
+    assert_eq!(
+        crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
+        RIPOSTE
+    );
     assert_eq!(power(&report)["granted"], json!("1/1"));
     r.actions[2] = normal(1_367_642);
     assert_eq!(

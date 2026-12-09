@@ -142,7 +142,7 @@ pub(crate) fn apply_ultimate(
     );
     declaration.refresh_policy = RefreshPolicy::Disallow;
     state.apply_buff(actor_index, declaration)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "raging_flames_window".into(),
@@ -187,7 +187,7 @@ pub(crate) fn apply_skill_stack(
     declaration.refresh_policy = RefreshPolicy::Reset;
     declaration.decay_policy = DecayPolicy::AllAtOnce;
     state.apply_buff(actor_index, declaration)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "raging_flames_skill_stack".into(),

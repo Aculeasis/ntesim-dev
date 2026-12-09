@@ -33,7 +33,10 @@ fn aurelia_cadenza_a1_a3_a5_and_resonance_6() {
         let expected = |coefficient: u128, stats: u128, bonus: u128| {
             json!(ExactFraction::new(coefficient * stats * bonus, 20_000).unwrap())
         };
-        assert_eq!(hits[0]["ability_id"], "GA_Mitsuki_Skill");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, &hits[0])["action"]["ability_id"],
+            "GA_Mitsuki_Skill"
+        );
         assert_eq!(hits[0]["non_crit_damage"], expected(skill, 100, psyche));
         assert_eq!(hits[0]["crit_rate"], cadenza_crit);
         // A6's Skill finish contributes ten Crescendo stacks to the Burst.
@@ -41,7 +44,10 @@ fn aurelia_cadenza_a1_a3_a5_and_resonance_6() {
             .iter()
             .zip([chorus, chorus, chorus, chorus, chorus, finale])
         {
-            assert_eq!(hit["ability_id"], "GA_Mitsuki_UltraSkill");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+                "GA_Mitsuki_UltraSkill"
+            );
             assert_eq!(
                 hit["non_crit_damage"],
                 expected(coefficient, atk_pct, burst_bonus)

@@ -32,10 +32,10 @@ export async function runScript(
   if (retained) {
     if (payload.source !== retained.compiled.input.source)
       throw new Error('Resume source differs from the executed source.');
-    const restored = wasm.resumeSourceTrials(retained.compiled, retained.samples, elapsed());
+    const restored = wasm.resumeSourceTrials(retained.compiled, retained.samples);
     compiled = retained.compiled;
     first = restored.first_execution;
-    samples = restored.samples_delta;
+    samples = retained.samples.slice();
   } else wasm.startSourceTrials(compiled);
   for (let offset = samples.length; offset < compiled.trials;) {
     const remaining = compiled.trials - offset;
@@ -47,7 +47,7 @@ export async function runScript(
             Math.min(25, remaining, Math.round(TARGET_STEP_MS / Math.max(emaMsPerTrial, 0.1))),
           );
     const stepStarted = performance.now();
-    const update = wasm.stepSourceTrials(offset, count, elapsed());
+    const update = wasm.stepSourceTrials(offset, count);
     if (offset > 0 && update.samples_delta.length > 0 && !update.failure) {
       const perTrial = (performance.now() - stepStarted) / update.samples_delta.length;
       emaMsPerTrial = emaMsPerTrial === null ? perTrial : emaMsPerTrial * 0.6 + perTrial * 0.4;
@@ -57,50 +57,46 @@ export async function runScript(
     offset += update.samples_delta.length;
     const now = performance.now();
     let flushed = false;
-    if (first && update.aggregate) {
+    const isDue =
+      offset === 1 ||
+      offset === compiled.trials ||
+      update.failure != null ||
+      now - lastUpdate >= flushInterval;
+    if (first && isDue) {
+      const flushStart = performance.now();
       result = assembleTrialResult({
         party,
         compiled,
         execution: first,
         samples,
         trials: compiled.trials,
-        aggregate: update.aggregate,
+        aggregate: wasm.snapshotSourceTrials(elapsed()),
         partial: offset < compiled.trials,
       });
-      const isDue =
-        offset === 1 ||
-        offset === compiled.trials ||
-        update.failure != null ||
-        now - lastUpdate >= flushInterval;
-
-      if (isDue) {
-        const flushStart = performance.now();
-        result.aggregate = wasm.snapshotSourceTrials(elapsed());
-        const { samples: _, ...snapshot } = result;
-        post({
-          id,
-          type: 'UPDATE',
-          result: {
-            ...snapshot,
-            samples_delta: samples.slice(delivered),
-            sample_offset: delivered,
-          },
-        });
-        delivered = samples.length;
-        post({
-          id,
-          type: 'PROGRESS',
-          progress: Math.floor((100 * offset) / compiled.trials),
-          stage: `Running ${offset} / ${compiled.trials}`,
-        });
-        const flushCost = performance.now() - flushStart;
-        flushInterval = Math.min(
-          Math.max(flushCost * FLUSH_COST_RATIO, MIN_FLUSH_INTERVAL),
-          MAX_FLUSH_INTERVAL,
-        );
-        lastUpdate = performance.now();
-        flushed = true;
-      }
+      const { samples: _, ...snapshot } = result;
+      post({
+        id,
+        type: 'UPDATE',
+        result: {
+          ...snapshot,
+          samples_delta: samples.slice(delivered),
+          sample_offset: delivered,
+        },
+      });
+      delivered = samples.length;
+      post({
+        id,
+        type: 'PROGRESS',
+        progress: Math.floor((100 * offset) / compiled.trials),
+        stage: `Running ${offset} / ${compiled.trials}`,
+      });
+      const flushCost = performance.now() - flushStart;
+      flushInterval = Math.min(
+        Math.max(flushCost * FLUSH_COST_RATIO, MIN_FLUSH_INTERVAL),
+        MAX_FLUSH_INTERVAL,
+      );
+      lastUpdate = performance.now();
+      flushed = true;
     }
     if (update.failure) {
       const failure = update.failure;

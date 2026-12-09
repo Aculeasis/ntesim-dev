@@ -77,10 +77,10 @@ fn boxing_candy_reads_each_target_independently() {
     let mut state = GameSimulatorState::new(&req);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut rng = None;
     let mut hits = crate::simulation::hit_history::HitHistory::new(true);
-    let mut ledger = Vec::new();
+    let mut ledger = crate::simulation::context::ActionAdmissions::default();
     let mut ctx = EventContext {
         request: &req,
         prepared_packets: &packets,

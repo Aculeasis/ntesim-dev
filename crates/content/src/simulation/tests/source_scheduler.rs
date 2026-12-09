@@ -146,7 +146,13 @@ fn source_next_normal_follows_the_native_evolved_blackbird_chain() {
                     .hit_receipts
                     .iter()
                     .filter(|hit| hit.command_index == Some(index + 1)
-                        && hit.damage_effect_id == effect)
+                        && result
+                            .report
+                            .hit_metadata(hit)
+                            .unwrap()
+                            .packet
+                            .damage_effect_id
+                            == effect)
                     .count(),
                 count,
                 "{effect}"

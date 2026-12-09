@@ -71,13 +71,10 @@ fn daffodil_combo_held_normal_starts_at_jump_gate_and_cancels_unreached_normal_p
     hold(&mut req, 2);
     let report = run(&req);
     assert_eq!(report["hits_settled"], 11);
-    assert!(
-        !report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|h| h["damage_effect_id"] == "GE_Player_Daffodill_Melee2_1_Damage")
-    );
+    assert!(!report["hit_receipts"].as_array().unwrap().iter().any(|h| {
+        crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
+            == "GE_Player_Daffodill_Melee2_1_Damage"
+    }));
     req.actions[2] = normal(1_164_545);
     let rejected = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(rejected["execution_completed"], false);
@@ -101,12 +98,12 @@ fn daffodil_displaced_edge_preserves_remaining_normal_progress_without_replaying
         .collect();
     assert_eq!(hits.len(), 9);
     assert_eq!(
-        hits[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, hits[2])["packet"]["damage_effect_id"],
         "GE_Player_Daffodill_Melee2_1_Damage"
     );
     assert_eq!(hits[2]["time_us"], 2_363_006);
     assert_eq!(
-        hits[3]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, hits[3])["packet"]["damage_effect_id"],
         "GE_Player_Daffodill_Melee3_Damage"
     );
     assert_eq!(hits[3]["time_us"], 2_919_026);
@@ -169,7 +166,7 @@ fn daffodil_cancelling_displaced_edge_drops_future_normal_and_remaining_dodge_ti
     let report = run(&req);
     assert_eq!(report["hits_settled"], 3);
     assert_eq!(
-        report["hit_receipts"][2]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
         "GE_Player_Daffodill_Melee1_Damage"
     );
     assert_eq!(report["hit_receipts"][2]["time_us"], 1_432_398);

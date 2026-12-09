@@ -6,9 +6,9 @@ fn direct_hits(report: &serde_json::Value) -> impl Iterator<Item = &serde_json::
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| {
+        .filter(move |hit| {
             !matches!(
-                hit["damage_effect_id"].as_str(),
+                super::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str(),
                 Some("GE_Player_Lacrimosa_Blood_Damage" | "GE_Player_Lacrimosa_Blood_Damage_LV6")
             )
         })
@@ -284,7 +284,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
 
         for i in 0..4 {
             assert_eq!(
-                report["hit_receipts"][i]["damage_effect_id"],
+                crate::simulation::tests::support::json_hit_at(&report, i)["packet"]["damage_effect_id"],
                 "GE_Player_Lacrimosa_UltraSkill1_Damage"
             );
             assert_eq!(
@@ -297,7 +297,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
             );
         }
         assert_eq!(
-            report["hit_receipts"][4]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 4)["packet"]["damage_effect_id"],
             "GE_Player_Lacrimosa_UltraSkill2_Damage"
         );
         assert_eq!(
@@ -362,7 +362,10 @@ fn lacrimosa_a2_damage_buff_after_qte() {
         );
         let packets: Vec<_> = direct_hits(&report).collect();
         assert_eq!(packets.len(), 2);
-        assert_eq!(packets[1]["ability_id"], "GA_Lacrimosa_Skill");
+        assert_eq!(
+            super::support::hit_metadata(&report, packets[1])["action"]["ability_id"],
+            "GA_Lacrimosa_Skill"
+        );
         assert_eq!(packets[1]["non_crit_damage"], expected);
     }
 }
@@ -397,9 +400,15 @@ fn lacrimosa_off_field_delivery_and_target_boundary_checks() {
     );
     let packets = report["hit_receipts"].as_array().unwrap();
     assert_eq!(packets.len(), 15);
-    assert_eq!(packets[0]["ability_id"], "GA_Lacrimosa_Skill");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &packets[0])["action"]["ability_id"],
+        "GA_Lacrimosa_Skill"
+    );
     for hit in &packets[1..] {
-        assert_eq!(hit["damage_effect_id"], "GE_Player_Lacrimosa_Blood_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            "GE_Player_Lacrimosa_Blood_Damage"
+        );
         assert_eq!(hit["actor_index"], 0);
     }
 
@@ -526,7 +535,7 @@ fn lacrimosa_normal_chain_damage_multiplicity_and_loop() {
         let stages = [1, 2, 2, 2, 3, 4, 4, 4, 6, 5, 1];
         for (hit, stage) in packets.iter().zip(stages) {
             assert_eq!(
-                hit["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
                 format!("GE_Player_Lacrimosa_Melee{stage}_Damage")
             );
         }
@@ -591,11 +600,15 @@ fn lacrimosa_normal_chain_reset_and_noop_boundaries() {
         } else {
             "GE_Player_Lacrimosa_Melee1_Damage"
         };
+        let last = direct_hits(&report)
+            .filter(|hit| {
+                super::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                    == "GA_Lacrimosa_Melee"
+            })
+            .last()
+            .unwrap();
         assert_eq!(
-            direct_hits(&report)
-                .filter(|hit| hit["ability_id"] == "GA_Lacrimosa_Melee")
-                .last()
-                .unwrap()["damage_effect_id"],
+            super::support::hit_metadata(&report, last)["packet"]["damage_effect_id"],
             expected
         );
     }
@@ -636,7 +649,7 @@ fn lacrimosa_normal_chain_and_off_field_four_hit_delivery() {
     {
         assert_eq!(hit["actor_index"], 0);
         assert_eq!(
-            hit["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&delivered, hit)["packet"]["damage_effect_id"],
             format!("GE_Player_Lacrimosa_Melee{stage}_Damage")
         );
     }
@@ -839,13 +852,16 @@ fn lacrimosa_two_continuing_cycles_preserve_resources_and_state() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_B_Melee3_Explode_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_B_Melee3_Explode_Damage")
         .collect::<Vec<_>>();
     // One third-section projectile shatter in each melee chain. Broken
     // ranged sections and Skill contacts produce zero additional explosions.
     assert_eq!(explosions.len(), 2);
     for (hit, time) in explosions.into_iter().zip([13_000_100, 88_000_100]) {
-        assert_eq!(hit["ability_id"], "GA_Lacrimosa_Melee");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+            "GA_Lacrimosa_Melee"
+        );
         assert_eq!(hit["time_us"], time);
     }
 }

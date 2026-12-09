@@ -155,18 +155,20 @@ pub(crate) fn nova_end(
     ledger.gain = gain;
     ledger.reductions.insert(target, reduction);
     ctx.state.targets[target].attack = Some(after);
-    ctx.state.atk_transfers.push(GameAtkTransferReceipt {
-        time_us: ctx.state.current_time_us,
-        source_actor_index: owner,
-        target_index: target,
-        cause: Cause::NovaEnd,
-        nova_generation: Some(generation),
-        captured_base_atk: member.base,
-        party_flat_atk_before: member.gain,
-        party_flat_atk_after: gain,
-        target_atk_before: before,
-        target_atk_after: after,
-    });
+    if ctx.state.record_detail {
+        ctx.state.atk_transfers.push(GameAtkTransferReceipt {
+            time_us: ctx.state.current_time_us,
+            source_actor_index: owner,
+            target_index: target,
+            cause: Cause::NovaEnd,
+            nova_generation: Some(generation),
+            captured_base_atk: member.base,
+            party_flat_atk_before: member.gain,
+            party_flat_atk_after: gain,
+            target_atk_before: before,
+            target_atk_after: after,
+        });
+    }
     Ok(())
 }
 
@@ -186,18 +188,20 @@ pub(crate) fn leave(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
             .ok_or("Haniel target ATK missing")?;
         let after = before.add(drain)?;
         let next_gain = gain.sub(drain.mul(F::new(2, 1)?)?)?;
-        ctx.state.atk_transfers.push(GameAtkTransferReceipt {
-            time_us: ctx.state.current_time_us,
-            source_actor_index: owner,
-            target_index: target,
-            cause: Cause::CombatExit,
-            nova_generation: None,
-            captured_base_atk: member.base,
-            party_flat_atk_before: gain,
-            party_flat_atk_after: next_gain,
-            target_atk_before: before,
-            target_atk_after: after,
-        });
+        if ctx.state.record_detail {
+            ctx.state.atk_transfers.push(GameAtkTransferReceipt {
+                time_us: ctx.state.current_time_us,
+                source_actor_index: owner,
+                target_index: target,
+                cause: Cause::CombatExit,
+                nova_generation: None,
+                captured_base_atk: member.base,
+                party_flat_atk_before: gain,
+                party_flat_atk_after: next_gain,
+                target_atk_before: before,
+                target_atk_after: after,
+            });
+        }
         ctx.state.targets[target].attack = Some(after);
         gain = next_gain;
     }

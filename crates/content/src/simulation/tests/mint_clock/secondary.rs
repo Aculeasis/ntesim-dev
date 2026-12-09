@@ -30,7 +30,7 @@ fn hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["target_index"] == 0 && h["damage_effect_id"] == effect)
+        .filter(|h| h["target_index"] == 0 && crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
 fn plunge(req: &mut GameScenarioRequest, time: u64, height: Ratio) {
@@ -272,13 +272,14 @@ fn mint_secondary_approach_replaces_normal_one_and_advances_the_real_chain() {
         );
         held.actions[1] = action(1100000, "GA_Mint019_Melee");
         let report = run(&held);
+        let hit = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|h| h["command_index"] == 1)
+            .unwrap();
         assert_eq!(
-            report["hit_receipts"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|h| h["command_index"] == 1)
-                .unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
             next
         );
     }

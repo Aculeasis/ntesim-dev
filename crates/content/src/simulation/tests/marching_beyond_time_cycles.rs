@@ -64,7 +64,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             .iter()
             .filter(|hit| {
                 hit["actor_index"] == 0
-                    && hit["damage_effect_id"]
+                    && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                         .as_str()
                         .unwrap()
                         .contains("UltraSkill")
@@ -82,7 +82,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             let mut initial = 0;
             let mut final_pair = 0;
             for hit in burst {
-                let effect = hit["damage_effect_id"].as_str().unwrap();
+                let effect = crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
                 // Independent talent-one native coefficients. Six distinct
                 // initial petals, one Ultra2, one Ultra4 and two Ultra3 packets.
                 let base = if effect.starts_with("GE_Player_Jin_UltraSkill1") {
@@ -118,7 +118,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
         // The Ultimate-only Crit DMG modifier does not apply to ordinary packets.
         for hit in hits.iter().filter(|hit| {
             hit["actor_index"] == 0
-                && !hit["damage_effect_id"]
+                && !crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .unwrap()
                     .contains("UltraSkill")
@@ -133,7 +133,10 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
                 .iter()
                 .find(|hit| hit["actor_index"] == 0 && hit["time_us"] == time)
                 .unwrap();
-            assert_eq!(hit["damage_effect_id"], "GE_Player_Jin_Melee1_Damage");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                "GE_Player_Jin_Melee1_Damage"
+            );
             assert_eq!(
                 exact(&hit["non_crit_damage"]),
                 fraction(200, 1)

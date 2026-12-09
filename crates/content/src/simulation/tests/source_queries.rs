@@ -130,7 +130,7 @@ fn source_zero_skill_funds_two_real_blossoms_with_authored_intensity() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.blossom")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.blossom")
             .collect();
         assert_eq!(pistils.len(), 10);
         assert!(
@@ -202,7 +202,14 @@ fn source_zero_r6_buffs_party_on_qualified_support_and_expires_on_time() {
             .hit_receipts
             .iter()
             .filter(|hit| {
-                hit.actor_index == 1 && hit.damage_effect_id.starts_with("GE_Player_Mint_Melee")
+                hit.actor_index == 1
+                    && result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .starts_with("GE_Player_Mint_Melee")
             })
             .map(|hit| (hit.time_us, hit.non_crit_damage))
             .collect::<Vec<_>>()
@@ -564,13 +571,15 @@ fn source_nanally_states_follow_two_continuing_cast_cycles_without_free_burst_da
     );
     // Per cycle:42 Normal,5 Skill,7 Burst and10 Cat packets before the six-second deadline.
     assert_eq!(result.report.hits_settled, 128);
-    assert!(
+    assert!(result.report.hit_receipts.iter().all(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .all(|hit| hit.damage_effect_id != "GE_Player_Nanally_Cat_AirAttack_Damage")
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            != "GE_Player_Nanally_Cat_AirAttack_Damage"
+    }));
     super::assert_native_replay(&result);
 }
 
@@ -650,7 +659,13 @@ fn source_aurelia_burst_leaves_cadenza_inactive_and_projects_harmonics_at_b2() {
                 .report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == crate::characters::aurelia::harmonics::PACKET)
+                .filter(|hit| result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == crate::characters::aurelia::harmonics::PACKET)
                 .count(),
             expected_harmonics
         );
@@ -675,12 +690,26 @@ fn source_aurelia_contact_times_split_powered_slots_and_settle_shared_resources(
     let hits = &result.report.hit_receipts;
     let projectiles: Vec<_> = hits
         .iter()
-        .filter(|hit| hit.damage_effect_id.contains("Mitsuki_Melee3"))
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .contains("Mitsuki_Melee3")
+        })
         .map(|hit| {
             (
                 hit.time_us,
                 hit.target_index,
-                hit.damage_effect_id.ends_with("Power_Damage"),
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .ends_with("Power_Damage"),
             )
         })
         .collect();
@@ -696,11 +725,20 @@ fn source_aurelia_contact_times_split_powered_slots_and_settle_shared_resources(
     let burst = result.request.actions.last().unwrap().timestamp_us();
     let burst_hits: Vec<_> = hits
         .iter()
-        .filter(|hit| hit.ability_id == "GA_Mitsuki_UltraSkill" && hit.target_index == 0)
+        .filter(|hit| {
+            result.report.hit_metadata(hit).unwrap().action.ability_id == "GA_Mitsuki_UltraSkill"
+                && hit.target_index == 0
+        })
         .map(|hit| {
             (
                 hit.time_us - burst,
-                hit.damage_effect_id.ends_with("Damage2"),
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .ends_with("Damage2"),
             )
         })
         .collect();
@@ -752,7 +790,12 @@ fn source_aurelia_plunge_and_paid_critical_dodge_bind_secondary_packets() {
     let hits = &result.report.hit_receipts;
     assert_eq!(hits.len(), 2);
     assert_eq!(
-        hits[0].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&hits[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Mitsuki_AirAttack_Damage"
     );
     assert_eq!(hits[0].time_us, 550_169);
@@ -764,7 +807,12 @@ fn source_aurelia_plunge_and_paid_critical_dodge_bind_secondary_packets() {
         }
     );
     assert_eq!(
-        hits[1].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&hits[1])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Mitsuki_PerfectEvadeAtk_Damage"
     );
     let actor = &result.report.final_actor_states[0];
@@ -1089,7 +1137,12 @@ fn source_fadia_burst_opens_five_second_lilith_window() {
         result.diagnostic
     );
     assert_eq!(
-        result.report.hit_receipts.last().unwrap().damage_effect_id,
+        result
+            .report
+            .hit_metadata(result.report.hit_receipts.last().unwrap())
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Fadia_Melee1_Damage"
     );
     super::assert_native_replay(&result);
@@ -1129,7 +1182,15 @@ fn source_linko_two_cycles_keep_battle_clock_and_off_field_marks() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Xiaozhen_Skill1_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Xiaozhen_Skill1_Damage"
+        })
         .count();
     assert_eq!(pulse_count, 2);
     super::assert_native_replay(&result);
@@ -1153,12 +1214,14 @@ fn source_linko_defeat_clears_live_permission_and_cancels_pending_companion_puls
         result.diagnostic,
         result.report.halt_diagnostic
     );
-    assert!(
+    assert!(result.report.hit_receipts.iter().all(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .all(|hit| hit.damage_effect_id != "GE_Xiaozhen_Skill1_Damage")
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            != "GE_Xiaozhen_Skill1_Damage"
+    }));
     super::assert_native_replay(&result);
 }

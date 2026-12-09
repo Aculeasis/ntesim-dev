@@ -1,7 +1,7 @@
 import type { ScenarioRequest } from './scenario';
 import type { ScenarioReport } from './report';
 import type { CompiledSourceProgram, ScriptDiagnostic, SourceLocation } from './script';
-import type { TrialAggregate, TrialSample } from './trials';
+import type { TrialSample } from './trials';
 
 export interface SourceOccurrence {
   index: number;
@@ -32,7 +32,6 @@ export interface SourceExecution {
 export interface SourceTrialUpdate {
   first_execution: SourceExecution | null;
   samples_delta: TrialSample[];
-  aggregate: TrialAggregate | null;
   failure: SourceExecution | null;
 }
 export interface SourceSampleRequest {

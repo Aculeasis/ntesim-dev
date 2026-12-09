@@ -305,7 +305,10 @@ fn zankou_normal_chain_uses_native_published_coefficients_and_loops() {
                 receipt["non_crit_damage"],
                 json!(format!("{}/{}", numerator, denominator))
             );
-            assert_eq!(receipt["damage_effect_id"], effect);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                effect
+            );
             let meta = super::support::hit_metadata(&report, receipt);
             assert_eq!(
                 meta["packet"]["native_damage_source_category"],
@@ -359,8 +362,8 @@ fn zankou_normal_chain_damage_ignores_hp_current_hp_and_character_defense() {
             report["hit_receipts"][0]["non_crit_damage"]
         );
         assert_eq!(
-            baseline["hit_receipts"][0]["damage_effect_id"],
-            report["hit_receipts"][0]["damage_effect_id"]
+            crate::simulation::tests::support::json_hit_at(&baseline, 0)["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"]
         );
     }
 }
@@ -406,7 +409,7 @@ fn zankou_normal_chain_drops_later_packets_after_target_defeat() {
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(receipts.len(), 1);
     assert_eq!(
-        receipts[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
         "GE_Player_Zankou_Melee1_Damage"
     );
 }
@@ -420,7 +423,7 @@ fn zankou_normal_chain_gap_boundary_resets_only_after_two_seconds() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|receipt| receipt["damage_effect_id"].as_str().unwrap())
+        .map(|receipt| crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"].as_str().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(
         effects,
@@ -473,7 +476,7 @@ fn zankou_scorch_spread_on_multi_target() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.scorch")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch")
         .collect();
     let targets_with_scorch: std::collections::BTreeSet<u64> = scorch_hits
         .iter()
@@ -520,7 +523,10 @@ fn spread_scorch_preserves_ownership_replacement_cause_across_recipients() {
         let trigger = &hits[trigger_index];
         assert!(trigger["time_us"].as_u64().unwrap() <= hit["time_us"].as_u64().unwrap());
         assert_eq!(hit["actor_index"], 0);
-        assert_eq!(hit["damage_effect_id"], "ntesim.reaction.scorch");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            "ntesim.reaction.scorch"
+        );
         crossed_targets |= trigger["target_index"] != hit["target_index"];
     }
     let recipients = hits
@@ -605,10 +611,16 @@ fn zankou_r6_scorch_kill_uses_the_damage_owner_and_applies_on_her_dot() {
         .unwrap();
     assert_eq!(grant.from_actor, Some(0));
     assert_eq!(grant.data.as_ref().unwrap().duration_us, Some(60_000_000));
-    let mut scorch =
-        result.report.hit_receipts.iter().filter(|hit| {
-            hit.target_index == 1 && hit.damage_effect_id == "ntesim.reaction.scorch"
-        });
+    let mut scorch = result.report.hit_receipts.iter().filter(|hit| {
+        hit.target_index == 1
+            && result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "ntesim.reaction.scorch"
+    });
     let new_scorch = scorch.next().unwrap();
     assert_eq!(new_scorch.actor_index, 0);
     assert!(new_scorch.switch_origin.is_none());
@@ -678,9 +690,33 @@ fn zankou_a2_a4_share_one_capture_across_two_actual_ultimate_pairs() {
             .hit_receipts
             .iter()
             .filter(|h| {
-                h.damage_effect_id.contains("UltraSkill") && !h.damage_effect_id.contains("Dot")
+                result
+                    .report
+                    .hit_metadata(h)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .contains("UltraSkill")
+                    && !result
+                        .report
+                        .hit_metadata(h)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .contains("Dot")
             })
-            .map(|h| (h.damage_effect_id.clone(), h.non_crit_damage))
+            .map(|h| {
+                (
+                    result
+                        .report
+                        .hit_metadata(h)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .clone(),
+                    h.non_crit_damage,
+                )
+            })
             .collect::<Vec<_>>()
     };
     let a = packets(&baseline);
@@ -739,9 +775,31 @@ fn zankou_without_a4_preserves_kindling_for_the_free_inferno_only() {
             .hit_receipts
             .iter()
             .filter(|h| {
-                h.damage_effect_id.contains("UltraSkill") && !h.damage_effect_id.contains("Dot")
+                r.report
+                    .hit_metadata(h)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .contains("UltraSkill")
+                    && !r
+                        .report
+                        .hit_metadata(h)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .contains("Dot")
             })
-            .map(|h| (h.damage_effect_id.clone(), h.non_crit_damage))
+            .map(|h| {
+                (
+                    r.report
+                        .hit_metadata(h)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .clone(),
+                    h.non_crit_damage,
+                )
+            })
             .collect::<Vec<_>>()
     };
     let a = direct(&baseline);

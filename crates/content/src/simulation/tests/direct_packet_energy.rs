@@ -234,7 +234,7 @@ fn exact_direct_inputs_use_owner_scoped_chargeadd_and_shared_team_settlement() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+                .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
                 .collect::<Vec<_>>(),
             expected_hits
         );

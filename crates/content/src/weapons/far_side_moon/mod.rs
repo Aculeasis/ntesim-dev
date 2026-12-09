@@ -172,7 +172,7 @@ pub(crate) fn apply(
             data: GameEventData::Content(ContentEvent::BuffLifecycleExpiry),
         });
     }
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "BuffTickOrExpiry".into(),
         event_kind: "far_side_moon_redirect_window".into(),
@@ -234,7 +234,7 @@ pub(crate) fn apply_skill_stack(
         .filter(|b| b.id == STACK_BUFF_ID && b.source == SOURCE && b.owner_actor == actor_index)
         .map(|b| b.stacks)
         .sum::<u32>();
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "far_side_moon_skill_stack".into(),

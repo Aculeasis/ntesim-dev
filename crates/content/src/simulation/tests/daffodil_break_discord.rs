@@ -39,7 +39,7 @@ fn discord_gauge_loss_scales_only_by_target_acceptance() {
             .as_mut()
             .unwrap()
             .incoming_efficiency_multiplier = ExactFraction::new(incoming.0, incoming.1).unwrap();
-        let mut trace = Vec::new();
+        let mut trace = crate::simulation::GameTrace::new(true);
         let broke = crate::simulation::break_state::apply_discord_gauge_loss(
             &req,
             &mut state,
@@ -72,7 +72,7 @@ fn daffodil_discord_b2_has_separate_strict_acceptance() {
             &mut accepted,
             &mut Default::default(),
             &mut 0,
-            &mut Vec::new(),
+            &mut crate::simulation::GameTrace::new(true),
             0,
             0,
         )
@@ -108,7 +108,7 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
         .collect::<Vec<_>>();
     assert!(
         passive_hits.is_empty(),
@@ -195,7 +195,7 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.scorch")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch")
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(scorch_ticks.first(), Some(&990_000));
@@ -231,7 +231,7 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage")
         .collect::<Vec<_>>();
     assert_eq!(passive_hits.len(), 2);
     for (hit, expected_command) in passive_hits.iter().zip([2, 3]) {

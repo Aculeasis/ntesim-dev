@@ -27,7 +27,7 @@ fn followups(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == crate::characters::nanally::authority::PACKET)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == crate::characters::nanally::authority::PACKET)
         .collect()
 }
 
@@ -66,7 +66,7 @@ fn authority_a3_uses_normal_talent_on_skill_normal_burst_and_exact_icd_boundary(
         );
         assert_eq!(
             hits.iter()
-                .map(|hit| hit["ability_id"].as_str().unwrap())
+                .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"].as_str().unwrap())
                 .collect::<Vec<_>>(),
             if accepted {
                 vec![

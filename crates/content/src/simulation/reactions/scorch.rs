@@ -151,7 +151,7 @@ pub(super) fn apply_scorch_with_application(
         ctx,
         "reaction_scorch_applied",
         Some(snapshot.owner_index),
-        Some(GameEventPayload {
+        || GameEventPayload {
             target_index: Some(target_index),
             scorch_generation: Some(generation),
             discord_generation: Some(discord_generation),
@@ -159,7 +159,7 @@ pub(super) fn apply_scorch_with_application(
             phase_origin_us: Some(phase_origin_us),
             exact_amount: Some(snapshot.cycle_intensity),
             ..Default::default()
-        }),
+        },
     );
     use crate::characters::adler::temperance;
     if !resonance_refresh && let Some(adler) = temperance::owner(ctx.request, &ctx.state.actors)? {
@@ -167,15 +167,15 @@ pub(super) fn apply_scorch_with_application(
             .state
             .reactions
             .reaction_rng()?
-            .uniform(temperance::RNG_STREAM, 3)?;
+            .uniform_value(temperance::RNG_STREAM, 3)?;
         let id = temperance::apply(
             &mut ctx.state.buffs,
             adler,
             target_index,
             ctx.state.mode_clock.relative_us(),
-            outcome.value,
+            outcome,
         )?;
-        if outcome.value == 0 {
+        if outcome == 0 {
             // Report live target ATK even when its expiry falls in an idle gap.
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
@@ -185,17 +185,14 @@ pub(super) fn apply_scorch_with_application(
                 data: GameEventData::Content(crate::callbacks::ContentEvent::BuffLifecycleExpiry),
             });
         }
-        trace(
-            ctx,
-            "adler_temperance_applied",
-            Some(adler),
-            Some(GameEventPayload {
+        trace(ctx, "adler_temperance_applied", Some(adler), || {
+            GameEventPayload {
                 target_index: Some(target_index),
                 buff_id: Some(id.into()),
                 duration_us: Some(temperance::DURATION_US),
                 ..Default::default()
-            }),
-        );
+            }
+        });
     }
     super::try_discord_pair(
         ctx,
@@ -227,11 +224,11 @@ pub(in crate::simulation) fn refresh_scorch_from_word(
         ctx,
         "baicang_scorch_refresh",
         Some(source_actor_index),
-        Some(GameEventPayload {
+        || GameEventPayload {
             target_index: Some(target_index),
             word_generation: Some(word_generation),
             ..Default::default()
-        }),
+        },
     );
     Ok(())
 }
@@ -287,7 +284,7 @@ fn with_event_context(
     apply: impl FnOnce(&mut EventContext<'_>) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut hits = crate::simulation::hit_history::HitHistory::default();
-    let mut ledger = Vec::new();
+    let mut ledger = crate::simulation::context::ActionAdmissions::default();
     let mut rng = None;
     apply(&mut EventContext {
         request: ctx.request,
@@ -345,8 +342,10 @@ pub(in crate::simulation) fn settle_scorch_tick(
         .mul(scorch_final_multiplier)?;
     // Fixed-50 crit samples each tick with the captured crit damage,
     // regardless of the owner's ordinary crit rate.
-    let sample = ctx.state.reactions.sample_scorch(snapshot.owner_index)?;
-    let critical = sample.value < 1;
+    let (critical, sample) = ctx
+        .state
+        .reactions
+        .sample_scorch(snapshot.owner_index, ctx.state.record_detail)?;
     let damage_type_ex: std::borrow::Cow<'static, str> = match snapshot.element_key.as_str() {
         "INCANTATION" => "EExecutionDamageTypeEX::DAMAGE_TYPE_INCANTATION".into(),
         "CHAOS" => "EExecutionDamageTypeEX::DAMAGE_TYPE_CHAOS".into(),
@@ -380,7 +379,7 @@ pub(in crate::simulation) fn settle_scorch_tick(
             ..Default::default()
         },
         critical,
-        Some(sample),
+        sample,
         crate::formula::Ratio {
             numerator: 1,
             denominator: 2,

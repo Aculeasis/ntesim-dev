@@ -8,8 +8,8 @@ fn run_script(source: &str) -> SourceScenarioReport {
         .unwrap()
 }
 
-fn hits(report: &Value) -> &Vec<Value> {
-    report["hit_receipts"].as_array().unwrap()
+fn hits(report: &Value) -> Vec<super::support::JsonHit<'_>> {
+    super::support::json_hits(report)
 }
 
 #[test]
@@ -157,7 +157,15 @@ fn akane_directional_dodge_binds_melee_pre_and_critical_riposte() {
         assert!(result.report.execution_completed, "{:?}", result.diagnostic);
         assert_eq!(result.occurrences.last().unwrap().started_us, attack_us);
         let first = &result.report.hit_receipts[0];
-        assert_eq!(first.damage_effect_id, packet);
+        assert_eq!(
+            result
+                .report
+                .hit_metadata(first)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            packet
+        );
         assert_eq!(first.time_us, attack_us + hit_offset);
         super::assert_native_replay(&result);
     }
@@ -180,11 +188,15 @@ fn akane_riposte_skill_and_jump_can_cancel_before_contact() {
         assert!(result.report.execution_completed, "{:?}", result.diagnostic);
         assert_eq!(result.occurrences.last().unwrap().started_us, followup_us);
         assert_eq!(
-            result
-                .report
-                .hit_receipts
-                .iter()
-                .any(|hit| { hit.damage_effect_id == "GE_Player_Akane_PerfectEvadeAttack_Damage" }),
+            result.report.hit_receipts.iter().any(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_Player_Akane_PerfectEvadeAttack_Damage"
+            }),
             riposte_connects
         );
         super::assert_native_replay(&result);
@@ -214,7 +226,7 @@ fn akane_stage_two_jump_waits_for_cinematic_release() {
             .unwrap();
         let json = serde_json::to_value(&result.report).unwrap();
         let stage_two_hit = hits(&json)
-            .iter()
+            .into_iter()
             .find(|hit| hit["damage_effect_id"] == "GE_Player_Akane_UltraSkill2_Damage")
             .unwrap();
         let cast_start = stage_two_hit["time_us"].as_u64().unwrap() - 948_097;
@@ -460,7 +472,14 @@ fn akane_synced_resonance_jump_releases_outgoing_switch_lock() {
         .unwrap();
     assert_eq!(swap.time_us, jump.time_us);
     assert!(result.report.hit_receipts.iter().any(|hit| {
-        hit.damage_effect_id == "GE_Player_Akane_UpgradeSkill_Damage" && hit.time_us < swap.time_us
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Akane_UpgradeSkill_Damage"
+            && hit.time_us < swap.time_us
     }));
     super::assert_native_replay(&result);
 }
@@ -794,7 +813,12 @@ fn akane_overtone_damage_bonus_expires_on_world_pause_boundary() {
     let last_with_pause = with_pause.report.hit_receipts.last().unwrap();
     let plain_melee = no_mode.report.hit_receipts.last().unwrap();
     assert_eq!(
-        last_with_pause.damage_effect_id,
+        with_pause
+            .report
+            .hit_metadata(last_with_pause)
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Akane_Melee1_Damage"
     );
     assert_eq!(last_with_pause.non_crit_damage, plain_melee.non_crit_damage);

@@ -117,7 +117,7 @@ pub(crate) fn apply_a5_buff(
     let atk_percent = ExactFraction::from_ratio(PARAMETERS.a5_atk_per_stack)?
         .mul(ExactFraction::new(stacks.into(), 1)?)?;
 
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "nanally_a5_atk_buff".into(),

@@ -77,8 +77,6 @@ const hitWithReceipt = english.event(
     time_us: 200,
     actor_index: 0,
     target_index: 0,
-    ability_id: 'GA_1075_Nor_01_Ability',
-    damage_effect_id: 'GE_1075_Nor_01',
     metadata_id: 0,
     non_crit_damage: '1200/1',
     crit_damage: '2400/1',
@@ -88,6 +86,7 @@ const hitWithReceipt = english.event(
     rounded_damage: 1200,
     applied_hp_loss: 1200,
   },
+  'GA_1075_Nor_01_Ability',
 );
 assert.equal(hitWithReceipt.actor, english.character('character:1075'));
 assert.equal(hitWithReceipt.action, 'Hit');

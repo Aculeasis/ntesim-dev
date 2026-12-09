@@ -295,7 +295,7 @@ fn baicang_selected_a5_extends_domain_tick_train_without_count_fallback() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Cang_UltraSkill_Damage")
                 .count(),
             expected_ticks
         );

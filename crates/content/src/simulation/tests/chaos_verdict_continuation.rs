@@ -97,7 +97,7 @@ fn chaos_transformed_continuation_uses_point_one_hold_and_keeps_later_live_crime
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0]["time_us"], 13_200_196);
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Chaos_Branch1_Damage_Ultra"
     );
     assert_eq!(report["final_actor_states"][0]["energy"], 16);
@@ -130,7 +130,7 @@ fn chaos_continuation_keeps_captured_old_form_predicate_and_selects_new_live_bra
     let hits = branch(&report, 2);
     assert_eq!(hits[0]["time_us"], 19_080_254);
     assert_eq!(
-        hits[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, hits[0])["packet"]["damage_effect_id"],
         "GE_Player_Chaos_Branch1_Damage"
     );
 }

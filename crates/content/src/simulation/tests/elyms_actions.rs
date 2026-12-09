@@ -8,8 +8,8 @@ fn run_script(source: &str) -> SourceScenarioReport {
         .unwrap()
 }
 
-fn hits(report: &Value) -> &Vec<Value> {
-    report["hit_receipts"].as_array().unwrap()
+fn hits(report: &Value) -> Vec<super::support::JsonHit<'_>> {
+    super::support::json_hits(report)
 }
 
 #[test]
@@ -208,7 +208,13 @@ fn elyms_normal_four_jump_cancels_only_its_unissued_contacts() {
         .iter()
         .filter(|hit| {
             matches!(
-                hit.damage_effect_id.as_str(),
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .as_str(),
                 "GE_Player_Elyms_Melee4_Damage" | "GE_Player_Elyms_Melee4_1_Damage"
             )
         })
@@ -236,7 +242,12 @@ fn elyms_perfect_evade_jump_and_burst_use_distinct_input_windows() {
     assert!(burst.report.execution_completed, "{:?}", burst.diagnostic);
     let riposte = &burst.report.hit_receipts[0];
     assert_eq!(
-        riposte.damage_effect_id,
+        burst
+            .report
+            .hit_metadata(riposte)
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Elyms_PerfectEvadeAttack_Damage"
     );
     let GameActionCommand::InvokeAbility {
@@ -275,7 +286,12 @@ fn elyms_switch_after_qte_uses_lock_end_and_projects_hitpause_once() {
     assert_eq!(swaps.len(), 2);
     assert_eq!(swaps[1] - swaps[0], 1_015_589 + 18_000);
     assert_eq!(
-        result.report.hit_receipts[0].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Elyms_QTE_Damage"
     );
     super::assert_native_replay(&result);
@@ -451,16 +467,34 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
         after_scan.diagnostic
     );
     let hits = &after_scan.report.hit_receipts;
-    assert!(hits.iter().any(
-        |hit| hit.target_index == 1 && hit.damage_effect_id == "GE_Player_Elyms_Skill2_Damage"
-    ));
-    assert!(
-        hits.iter()
-            .any(|hit| hit.damage_effect_id == "GE_Player_Elyms_UltraSkillA1_Damage")
-    );
+    assert!(hits.iter().any(|hit| {
+        hit.target_index == 1
+            && after_scan
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Elyms_Skill2_Damage"
+    }));
+    assert!(hits.iter().any(|hit| {
+        after_scan
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Elyms_UltraSkillA1_Damage"
+    }));
     assert_eq!(
         hits.iter()
-            .filter(|hit| hit.damage_effect_id == "GE_Player_Elyms_XieTongSkillA1_Damage")
+            .filter(|hit| after_scan
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Elyms_XieTongSkillA1_Damage")
             .count(),
         24
     );
@@ -595,7 +629,10 @@ fn elyms_passive2_awakenings_and_resonances_r3_r6() {
         .report
         .hit_receipts
         .iter()
-        .find(|h| h.damage_effect_id == "GE_Player_Elyms_UltraSkillB3_Damage")
+        .find(|h| {
+            c6.report.hit_metadata(h).unwrap().packet.damage_effect_id
+                == "GE_Player_Elyms_UltraSkillB3_Damage"
+        })
         .unwrap();
     assert_eq!(
         burst_hit.crit_damage.numerator * 5 * burst_hit.non_crit_damage.denominator,
@@ -670,7 +707,7 @@ fn elyms_two_cycle_manual_oracle_and_dsl_queries() {
     assert!(oracle.report.execution_completed, "{:?}", oracle.diagnostic);
     let json = serde_json::to_value(&oracle.report).unwrap();
     let xietong: Vec<_> = hits(&json)
-        .iter()
+        .into_iter()
         .filter(|h| h["damage_effect_id"] == "GE_Player_Elyms_XieTongSkillB1_Damage")
         .collect();
     assert_eq!(

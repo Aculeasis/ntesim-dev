@@ -766,7 +766,7 @@ fn tiger_tally_arc_bonus_is_additive_boss_gated_and_cannot_rearm_until_expiry() 
             request: &req,
             queue: &mut BinaryHeap::new(),
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
         0,
         0,
@@ -916,7 +916,7 @@ fn tiger_tally_equipped_native_casts_use_scenario_boss_flag_at_all_refinements()
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage")
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Hathor_Melee1_Damage")
                 .map(|hit| {
                     serde_json::from_value::<ExactFraction>(hit["non_crit_damage"].clone()).unwrap()
                 })

@@ -60,7 +60,7 @@ fn film_three_equipped_break_cycles_keep_owner_intensity_and_additive_broken_bon
             .unwrap()
             .iter()
             .filter(|hit| {
-                hit["damage_effect_id"]
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .unwrap()
                     .starts_with("GE_Player_Edgar_")
@@ -102,7 +102,7 @@ fn film_three_equipped_break_cycles_keep_owner_intensity_and_additive_broken_bon
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.blossom")
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.blossom")
             .collect();
         assert_eq!(blossoms.len(), 5);
         assert!(
@@ -127,7 +127,7 @@ fn film_three_equipped_break_cycles_keep_owner_intensity_and_additive_broken_bon
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|hit| hit["damage_effect_id"] == "GE_Player_Mint_QTE1_Damage")
+                .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Mint_QTE1_Damage")
                 .count(),
             1
         );

@@ -91,7 +91,10 @@ fn hathor_clock_early_input_diagnoses_and_explicit_idle_resets_chain() {
     let r = run(&req);
     assert_eq!(r["hits_settled"], 7);
     assert_eq!(
-        r["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(
+            &r,
+            r["hit_receipts"].as_array().unwrap().last().unwrap()
+        )["packet"]["damage_effect_id"],
         "GE_Player_Hathor_Melee1_Damage"
     );
 }
@@ -108,7 +111,7 @@ fn hathor_clock_interruption_cancels_future_contacts_and_does_not_invent_their_r
     assert_eq!(r["hits_settled"], 4);
     assert_eq!(r["interrupt_receipts"][0]["cancelled_hit_deliveries"], 3);
     assert_eq!(
-        r["hit_receipts"][3]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&r, 3)["packet"]["damage_effect_id"],
         "GE_Player_Hathor_Melee1_Damage"
     );
     assert_eq!(r["hit_receipts"][3]["time_us"], 1_816_747);

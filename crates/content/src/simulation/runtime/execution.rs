@@ -35,8 +35,8 @@ pub(crate) struct PreparedExecution {
     pub(crate) combat_transition_receipts: Vec<crate::simulation::GameActorCombatTransitionReceipt>,
     pub(crate) live_branch_receipts: Vec<crate::simulation::GameLiveBranchReceipt>,
     pub(crate) live_energy_wait_receipts: Vec<crate::simulation::GameLiveEnergyWaitReceipt>,
-    pub(crate) action_metadata_ledger: Vec<crate::simulation::ActionMetadataOccurrence>,
-    pub(crate) trace: Vec<GameEventReceipt>,
+    pub(super) action_metadata_ledger: crate::simulation::context::ActionAdmissions,
+    pub(crate) trace: crate::simulation::GameTrace,
     pub(crate) pending_events: usize,
     pub(crate) halt_diagnostic: Option<String>,
     pub(crate) rejected_action: Option<crate::simulation::GameRejectedAction>,
@@ -69,7 +69,7 @@ impl PreparedExecution {
             .as_ref()
             .map(|policy| Rng::new(seed, policy.actor_sequences.clone()))
             .transpose()?;
-        let mut state = GameSimulatorState::new_with_seed(request, seed);
+        let mut state = GameSimulatorState::new_with_seed(request, seed, record_timeline);
         for (config, actor) in request.actors.iter().zip(&mut state.actors) {
             crate::registry::initialize_actor(config, actor, request)?;
         }
@@ -81,13 +81,11 @@ impl PreparedExecution {
                 request,
             )?;
         }
-        state.record_detail = record_timeline;
-        state.mode_clock = ntesim_core::kernel::timing::RuntimeModeClock::new(record_timeline);
         state.verify_invariants()?;
 
         let (mut queue, mut seq, parked_energy_actions) =
             crate::simulation::queue::initial_queue(request, branches, energy_waits);
-        let mut trace = Vec::new();
+        let mut trace = crate::simulation::GameTrace::new(record_timeline);
         crate::gear::initialize(&mut crate::runtime_api::CallbackContext {
             state: &mut state,
             request,
@@ -147,7 +145,7 @@ impl PreparedExecution {
             combat_transition_receipts: Vec::new(),
             live_branch_receipts: Vec::new(),
             live_energy_wait_receipts: Vec::new(),
-            action_metadata_ledger: Vec::new(),
+            action_metadata_ledger: Default::default(),
             trace,
             pending_events: 0,
             halt_diagnostic: None,
@@ -533,17 +531,17 @@ impl PreparedExecution {
                 self.settle_owner_event(request, event_index, false)?
             }
             GameEventData::HpCost { event_index } => {
-                self.hp_cost_receipts
-                    .push(crate::simulation::hp_cost::settle(
-                        &mut crate::runtime_api::CallbackContext {
-                            state: &mut self.state,
-                            request,
-                            queue: &mut self.queue,
-                            sequence: &mut self.seq,
-                            trace: &mut self.trace,
-                        },
-                        event_index,
-                    )?);
+                let receipt = crate::simulation::hp_cost::settle(
+                    &mut crate::runtime_api::CallbackContext {
+                        state: &mut self.state,
+                        request,
+                        queue: &mut self.queue,
+                        sequence: &mut self.seq,
+                        trace: &mut self.trace,
+                    },
+                    event_index,
+                )?;
+                self.hp_cost_receipts.extend(receipt);
             }
             GameEventData::LiveBranch { branch_index } => process_live_branch(
                 &self.state,
@@ -616,11 +614,11 @@ impl PreparedExecution {
             trace: &mut self.trace,
         };
         if parry {
-            self.parry_receipts
-                .push(crate::simulation::parry::settle(&mut ctx, event_index)?);
+            let receipt = crate::simulation::parry::settle(&mut ctx, event_index)?;
+            self.parry_receipts.extend(receipt);
         } else {
-            self.combat_transition_receipts
-                .push(crate::simulation::combat::settle(&mut ctx, event_index)?);
+            let receipt = crate::simulation::combat::settle(&mut ctx, event_index)?;
+            self.combat_transition_receipts.extend(receipt);
         }
         Ok(())
     }
@@ -640,7 +638,7 @@ impl PreparedExecution {
             },
             event_index,
         )?;
-        self.interrupt_receipts.push(receipt);
+        self.interrupt_receipts.extend(receipt);
         Ok(())
     }
 
@@ -844,7 +842,7 @@ impl PreparedExecution {
             if !self.parry_switch_admission(request, command_index, target_actor_index, None) {
                 return Ok(false);
             }
-            self.trace.push(GameEventReceipt {
+            self.trace.detail(|| GameEventReceipt {
                 time_us: self.state.current_time_us,
                 phase: "ActionAdmission".into(),
                 event_kind: "switch_actor_noop".into(),
@@ -923,7 +921,7 @@ impl PreparedExecution {
         )?;
         self.queue.sync(&self.state.mode_clock)?;
         self.state.active_actor_index = target_actor_index;
-        self.trace.push(GameEventReceipt {
+        self.trace.detail(|| GameEventReceipt {
             time_us: self.state.current_time_us,
             phase: "ActionAdmission".into(),
             event_kind: "switch_actor".into(),
@@ -1194,7 +1192,7 @@ impl PreparedExecution {
             reaction_result,
         )?;
 
-        self.trace.push(GameEventReceipt {
+        self.trace.detail(|| GameEventReceipt {
             time_us: now,
             phase: "ActionAdmission".into(),
             event_kind: "iroi_sheep_support".into(),
@@ -1270,7 +1268,7 @@ impl PreparedExecution {
                 source_line: instruction.source_line,
                 source_column: instruction.source_column,
             });
-        self.trace.push(GameEventReceipt {
+        self.trace.detail(|| GameEventReceipt {
             time_us: self.state.current_time_us,
             phase: "Observation".into(),
             event_kind: "live_energy_wait_started".into(),
@@ -1354,7 +1352,7 @@ impl PreparedExecution {
             .ok_or("live energy wait receipt was lost")?;
         receipt.resumed_time_us = Some(self.state.current_time_us);
         receipt.energy_at_resume = Some(energy_at_resume);
-        self.trace.push(GameEventReceipt {
+        self.trace.detail(|| GameEventReceipt {
             time_us: self.state.current_time_us,
             phase: "Observation".into(),
             event_kind: "live_energy_wait_resumed".into(),
@@ -1541,7 +1539,7 @@ impl PreparedExecution {
         }
         let mut action_metadata_ledger: Vec<crate::simulation::ActionMetadataOccurrence> =
             Vec::new();
-        for entry in self.action_metadata_ledger.drain(..) {
+        for entry in self.action_metadata_ledger.detail.drain(..) {
             if let Some(existing) = action_metadata_ledger.iter_mut().find(|existing| {
                 existing.switch_origin == entry.switch_origin
                     && existing.actor_index == entry.actor_index
@@ -1563,7 +1561,8 @@ impl PreparedExecution {
             self.hit_receipts.len(),
             self.trace.len(),
         )?;
-        let proc_selection_receipts = crate::gear::proc_selection_receipts(&self.state.actors);
+        let proc_selection_receipts =
+            crate::gear::take_proc_selection_receipts(&mut self.state.actors);
         let invariants_passed = self.state.verify_invariants().is_ok();
         self.input_time.finish();
         let quality = source_quality(request);
@@ -1650,15 +1649,15 @@ impl PreparedExecution {
             action_metadata_ledger,
             talent_projection_receipts: Vec::new(),
             final_actor_states: self.state.actor_summaries(request)?,
-            structural_hp_changes: self.state.structural_hp_changes.clone(),
-            atk_transfers: self.state.atk_transfers.clone(),
+            structural_hp_changes: std::mem::take(&mut self.state.structural_hp_changes),
+            atk_transfers: std::mem::take(&mut self.state.atk_transfers),
             final_target_states: self.state.target_summaries()?,
             final_buff_state: crate::simulation::model::GameBuffStateSummary {
                 time_us: self.state.current_time_us,
                 active_actor_index: self.state.active_actor_index,
                 instances: final_buffs,
             },
-            trace: self.trace,
+            trace: self.trace.into_events(),
             halt_diagnostic: self.halt_diagnostic,
             rejected_action: self.rejected_action,
             available_shield_hp,

@@ -84,7 +84,7 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         }
         _ => return Err("Mint tenacity received a montage marker".into()),
     };
-    ctx.trace.push(crate::simulation::GameEventReceipt {
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),
         event_kind: "mint_tenacity_cue".into(),

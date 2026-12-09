@@ -104,14 +104,14 @@ fn edgar_a6_def_window_runs_native_adler_skill_and_burst_damage() {
         let hits = report["hit_receipts"].as_array().unwrap();
         let first = hits
             .iter()
-            .find(|hit| hit["ability_id"] == "GA_Adler_Skill")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Adler_Skill")
             .unwrap();
         assert_eq!(first["time_us"], 3_584_078);
         // 1440 live DEF before Edgar's +150, with the .7 Skill coefficient and no mitigation.
         assert_eq!(first["non_crit_damage"], skill_damage);
         let burst = hits
             .iter()
-            .find(|hit| hit["ability_id"] == "GA_Adler_UltraSkill")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Adler_UltraSkill")
             .unwrap();
         assert_eq!(burst["non_crit_damage"], "1440/1");
         assert!(field_buffs(&report).is_empty());

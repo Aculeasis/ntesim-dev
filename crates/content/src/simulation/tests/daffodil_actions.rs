@@ -133,7 +133,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
                 json!(format!("{}/{}", s1.0, s1.1))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 "GE_Player_Daffodill_Skill1_Damage"
             );
             assert_eq!(
@@ -147,7 +147,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
                 json!(format!("{}/{}", s2.0, s2.1))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 format!("GE_Player_Daffodill_Skill{row}_Damage")
             );
             assert_eq!(
@@ -160,7 +160,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
             json!(format!("{}/{}", s5.0, s5.1))
         );
         assert_eq!(
-            receipts[7]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[7])["packet"]["damage_effect_id"],
             "GE_Player_Daffodill_Skill5_Damage"
         );
         assert_eq!(
@@ -245,7 +245,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
                 json!(format!("{}/{}", u1.0, u1.1))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 format!("GE_Player_Daffodill_UltraSkill{row}_Damage")
             );
             assert_eq!(
@@ -260,7 +260,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
                 json!(format!("{}/{}", expected.0, expected.1))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 format!("GE_Player_Daffodill_UltraSkill{row}_Damage")
             );
             assert_eq!(
@@ -274,7 +274,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
                 json!(format!("{}/{}", u4.0, u4.1))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 "GE_Player_Daffodill_UltraSkill4_Damage"
             );
             assert_eq!(
@@ -287,7 +287,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
             json!(format!("{}/{}", u5.0, u5.1))
         );
         assert_eq!(
-            receipts[13]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[13])["packet"]["damage_effect_id"],
             "GE_Player_Daffodill_UltraSkill5_Damage"
         );
         assert_eq!(
@@ -461,7 +461,11 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 20);
         for (i, (expected_packet, exp_num, exp_den)) in expected_hits.iter().enumerate() {
-            assert_eq!(receipts[i]["damage_effect_id"], *expected_packet, "hit {i}");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[i])["packet"]["damage_effect_id"],
+                *expected_packet,
+                "hit {i}"
+            );
             assert_eq!(
                 receipts[i]["non_crit_damage"],
                 json!(format!("{}/{}", exp_num, exp_den)),
@@ -530,8 +534,8 @@ fn daffodil_normal_chain_reset_boundaries_and_noop_switch() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|hit| hit["ability_id"] == "GA_Daffodill_Melee")
-            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Daffodill_Melee")
+            .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
             .collect::<Vec<_>>();
         assert_eq!(normals, expected);
     }
@@ -556,7 +560,7 @@ fn daffodil_purchased_level_keeps_final_chain_packets_pending_until_contact() {
     assert_eq!(last["time_us"], 5_563_916);
     assert_eq!(last["actor_index"], 0);
     assert_eq!(
-        last["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&arrived, last)["packet"]["damage_effect_id"],
         "GE_Player_Daffodill_Melee5_1_Damage"
     );
 }

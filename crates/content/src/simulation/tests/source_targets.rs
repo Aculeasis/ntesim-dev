@@ -94,7 +94,13 @@ fn source_aim_preserves_ordinary_owner_packet_trains_and_area_counts() {
                 .map(|hit| {
                     (
                         hit.time_us,
-                        hit.damage_effect_id.clone(),
+                        result
+                            .report
+                            .hit_metadata(hit)
+                            .unwrap()
+                            .packet
+                            .damage_effect_id
+                            .clone(),
                         hit.damage.numerator,
                         hit.damage.denominator,
                     )
@@ -135,7 +141,15 @@ fn source_aim_is_retained_by_skia_delayed_gnaw_and_its_command_identity() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == "GE_Player_Skia_SkillShadowAtk_Damage")
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Skia_SkillShadowAtk_Damage"
+        })
         .collect();
     assert_eq!(shadows.len(), 28);
     for hit in shadows {
@@ -193,7 +207,15 @@ fn source_aim_preserves_iroi_twenty_target_cap_and_autonomous_pulse_selection() 
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == packet)
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == packet
+            })
             .map(|hit| hit.target_index)
             .collect::<std::collections::BTreeSet<_>>()
     };
@@ -264,7 +286,13 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
                 .map(|hit| {
                     (
                         hit.time_us,
-                        hit.damage_effect_id.clone(),
+                        report
+                            .report
+                            .hit_metadata(hit)
+                            .unwrap()
+                            .packet
+                            .damage_effect_id
+                            .clone(),
                         hit.damage.numerator,
                         hit.damage.denominator,
                     )
@@ -300,7 +328,13 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
                     .report
                     .hit_receipts
                     .iter()
-                    .filter(|hit| hit.damage_effect_id == packet)
+                    .filter(|hit| result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        == packet)
                     .all(|hit| hit.target_index == 1),
                 "{old}/{new}: {packet}"
             );
@@ -310,7 +344,15 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
                 .report
                 .hit_receipts
                 .iter()
-                .filter(|hit| hit.damage_effect_id == "ntesim.reaction.blossom")
+                .filter(|hit| {
+                    result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        == "ntesim.reaction.blossom"
+                })
                 .collect();
             assert_eq!(hits.len(), 20);
             assert_eq!(hits.iter().filter(|hit| hit.target_index == 0).count(), 10);
@@ -347,13 +389,16 @@ fn source_targeted_switch_admits_blackbird_support_when_only_aimed_dummy_is_aliv
         .unwrap();
     assert_eq!(support.command_indices.len(), 1);
     assert_eq!(result.request.aim_targets[&support.command_indices[0]], 1);
-    assert!(
+    assert!(result.report.hit_receipts.iter().any(|hit| {
         result
             .report
-            .hit_receipts
-            .iter()
-            .any(|hit| hit.damage_effect_id == "ntesim.reaction.nova" && hit.target_index == 1)
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "ntesim.reaction.nova"
+            && hit.target_index == 1
+    }));
     super::assert_native_replay(&result);
 }
 
@@ -379,7 +424,15 @@ fn source_switch_aim_keeps_overlapping_remora_removal_callbacks_per_target() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.damage_effect_id == crate::characters::chaos::remora::PACKET)
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == crate::characters::chaos::remora::PACKET
+        })
         .collect();
     assert_eq!(hits.len(), 2);
     for (target, hit) in hits.iter().enumerate() {

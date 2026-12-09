@@ -84,11 +84,12 @@ pub(crate) fn observe_ally_hit(
         return Ok(());
     }
     let source = &ctx.state.actors[hit.actor_index];
-    let effect = ctx.state.metadata_catalog[hit.metadata_id]
-        .packet
-        .damage_effect_id
-        .as_str();
+    let packet = ctx
+        .state
+        .hit_packet(hit.metadata_id)
+        .ok_or("Exe hit metadata missing")?;
     use crate::characters::{blackbird, haniel, iroi, nanally};
+    let effect = packet.effect;
     let instance = match effect {
         blackbird::bird::PACKET => blackbird::bird::summon_instance(source),
         haniel::hootie::ENSEMBLE => haniel::hootie::summon_instance(source),
@@ -131,7 +132,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         } else {
             "launched"
         };
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.time_us,
             phase: "ProcCallback".into(),
             event_kind: "exe_remote_control".into(),

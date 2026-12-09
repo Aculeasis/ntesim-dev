@@ -43,23 +43,34 @@ fn thief_candy_continuing_cycles_pin_critical_dodge_windows_around_chain_visits(
         let second_window_end = 29_771_914;
         for (hit, control) in report.hit_receipts.iter().zip(&bare.hit_receipts) {
             assert_eq!(hit.time_us, control.time_us);
-            assert_eq!(hit.damage_effect_id, control.damage_effect_id);
+            assert_eq!(
+                report.hit_metadata(hit).unwrap().packet.damage_effect_id,
+                bare.hit_metadata(control).unwrap().packet.damage_effect_id
+            );
             assert_ne!(
-                hit.damage_effect_id,
+                report.hit_metadata(hit).unwrap().packet.damage_effect_id,
                 "GE_Player_Sagiri_PerfectEvadeAttack_Damage"
             );
             assert_eq!(hit.actor_index, control.actor_index);
-            if hit.damage_effect_id == "ntesim.reaction.hexed_followup" {
+            if report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "ntesim.reaction.hexed_followup"
+            {
                 continue;
             }
-            let wearer =
-                hit.actor_index == 0 && hit.damage_effect_id.starts_with("GE_Player_Sagiri_");
+            let wearer = hit.actor_index == 0
+                && report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .starts_with("GE_Player_Sagiri_");
             let first_window = (1_000_000..first_window_end).contains(&hit.time_us);
             let second_window = (19_771_914..second_window_end).contains(&hit.time_us);
             let bonus_active = wearer && (first_window || second_window);
             if bonus_active {
                 boosted[usize::from(second_window)] += 1;
-                boosted_support |= hit.damage_effect_id == "GE_Player_Sagiri_QTE1_Damage";
+                boosted_support |= report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "GE_Player_Sagiri_QTE1_Damage";
             } else if wearer && (first_window_end..19_771_914).contains(&hit.time_us) {
                 between_windows += 1;
             } else if hit.actor_index == 1 {
@@ -71,7 +82,7 @@ fn thief_candy_continuing_cycles_pin_critical_dodge_windows_around_chain_visits(
                 hit.non_crit_damage,
                 control.non_crit_damage.mul(factor).unwrap(),
                 "T{tier} {} at {}",
-                hit.damage_effect_id,
+                report.hit_metadata(hit).unwrap().packet.damage_effect_id,
                 hit.time_us
             );
         }

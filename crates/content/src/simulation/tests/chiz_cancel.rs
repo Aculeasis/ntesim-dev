@@ -133,7 +133,7 @@ fn chiz_jump_cancels_half_future_hp_and_financial_snapshots_remain_owned_by_actu
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_2Damage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chiichan073_Skill2_2Damage")
         .collect();
     assert_eq!(halves.len(), 1);
     assert_eq!(
@@ -152,7 +152,7 @@ fn chiz_jump_cancels_half_future_hp_and_financial_snapshots_remain_owned_by_actu
         .find(|hit| hit["command_index"] == 3)
         .unwrap();
     assert_eq!(
-        next["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, next)["packet"]["damage_effect_id"],
         "GE_Player_Chiichan073_Skill1_1Damage"
     );
 }

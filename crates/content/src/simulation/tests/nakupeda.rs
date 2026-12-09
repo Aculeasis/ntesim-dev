@@ -674,7 +674,7 @@ fn nakupeda_healing_separates_zones_caps_overheal_and_never_revives() {
         .unwrap();
     for (hp, expected, excess) in [(100, 364, 0), (990, 1000, 254), (1000, 1000, 264)] {
         state.actors[1].hp = hp;
-        let mut trace = Vec::new();
+        let mut trace = crate::simulation::GameTrace::new(true);
         crate::weapons::nakupeda::apply(
             &mut crate::runtime_api::CallbackContext {
                 state: &mut state,
@@ -703,7 +703,7 @@ fn nakupeda_healing_separates_zones_caps_overheal_and_never_revives() {
             request: &req,
             queue: &mut crate::simulation::timer_queue::EventQueue::new(),
             sequence: &mut 0,
-            trace: &mut Vec::new(),
+            trace: &mut crate::simulation::GameTrace::new(true),
         },
         0,
         0,
@@ -786,7 +786,7 @@ fn nakupeda_shield_sums_static_and_live_granter_bonus_before_final_rounding() {
             ),
         )
         .unwrap();
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::weapons::nakupeda::apply(
         &mut crate::runtime_api::CallbackContext {
             state: &mut state,

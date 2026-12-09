@@ -233,10 +233,10 @@ fn settle_test_parent(
     state.advance_unpaused_test_clock(1_000_000);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut hits = crate::simulation::hit_history::HitHistory::new(true);
     let mut rng = None;
-    let mut action_metadata_ledger = Vec::new();
+    let mut action_metadata_ledger = crate::simulation::context::ActionAdmissions::default();
     let result = {
         let mut ctx = crate::simulation::context::EventContext {
             request: req,
@@ -299,9 +299,9 @@ fn settle_test_child(
     ));
     assert_eq!(event.time_us, 1_000_000);
     state.advance_unpaused_test_clock(event.time_us);
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let mut rng = None;
-    let mut action_metadata_ledger = Vec::new();
+    let mut action_metadata_ledger = crate::simulation::context::ActionAdmissions::default();
     let mut sequence = 1;
     {
         let mut ctx = crate::simulation::context::EventContext {
@@ -460,7 +460,12 @@ fn yaodao_tagged_connected_packet_emits_separate_ratio_child() {
         result.unwrap();
         assert_eq!(hits.len(), 1, "the parent receipt is recorded first");
         let parent = &hits.receipts()[0];
-        assert_eq!(parent.damage_effect_id, "test-parry-parent");
+        assert_eq!(
+            state.metadata_catalog[parent.metadata_id]
+                .packet
+                .damage_effect_id,
+            "test-parry-parent"
+        );
         assert_eq!(parent.damage, ExactFraction::new(1_000, 1).unwrap());
         let parent_receipt = serde_json::to_value(parent).unwrap();
         let parent_time_us = hits[0].time_us;
@@ -481,7 +486,9 @@ fn yaodao_tagged_connected_packet_emits_separate_ratio_child() {
         assert_eq!(child.actor_index, parent_actor_index);
         assert_eq!(child.target_index, parent_target_index);
         assert_eq!(
-            child.damage_effect_id,
+            state.metadata_catalog[child.metadata_id]
+                .packet
+                .damage_effect_id,
             "weapon:fork_yaodao:parry_incantation"
         );
         assert_eq!(child.scaling_stat, NativeScalingStat::Atk);
@@ -514,7 +521,12 @@ fn yaodao_requires_configured_proc_and_explicit_action_tag() {
         result.unwrap();
         assert!(queue.is_empty());
         assert_eq!(hits.len(), 1);
-        assert_eq!(hits.receipts()[0].damage_effect_id, "test-parry-parent");
+        assert_eq!(
+            state.metadata_catalog[hits.receipts()[0].metadata_id]
+                .packet
+                .damage_effect_id,
+            "test-parry-parent"
+        );
         assert_eq!(state.hits_settled, 1);
     }
 }
@@ -539,7 +551,9 @@ fn yaodao_input_role_parry_attack_emits_separate_ratio_child() {
     assert_eq!(hits.len(), 2);
     let child = &hits.receipts()[1];
     assert_eq!(
-        child.damage_effect_id,
+        state.metadata_catalog[child.metadata_id]
+            .packet
+            .damage_effect_id,
         "weapon:fork_yaodao:parry_incantation"
     );
     assert_eq!(
@@ -628,7 +642,7 @@ fn yaodao_refinement_scaling_and_continuing_cycles_t1_through_t5() {
 
         let child_hits: Vec<_> = hits
             .iter()
-            .filter(|h| h["damage_effect_id"] == "weapon:fork_yaodao:parry_incantation")
+            .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "weapon:fork_yaodao:parry_incantation")
             .collect();
         assert_eq!(child_hits.len(), 2);
 

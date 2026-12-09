@@ -123,15 +123,15 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 3);
         assert_eq!(
-            receipts[0]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
             "GE_Player_Hathor_Skill1_Damage"
         );
         assert_eq!(
-            receipts[1]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
             "GE_Player_Hathor_Skill1_Damage"
         );
         assert_eq!(
-            receipts[2]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[2])["packet"]["damage_effect_id"],
             "GE_Player_Hathor_Skill11_Damage"
         );
         for receipt in receipts {
@@ -201,7 +201,7 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
                 json!(format!("{}/{}", u1.0, u1.1))
             );
             assert_eq!(
-                receipt["damage_effect_id"],
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
                 "GE_Player_Hathor_UltraSkill1_Damage"
             );
             assert_eq!(
@@ -214,7 +214,7 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             json!(format!("{}/{}", u2.0, u2.1))
         );
         assert_eq!(
-            receipts[2]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[2])["packet"]["damage_effect_id"],
             "GE_Player_Hathor_UltraSkill2_Damage"
         );
         assert_eq!(
@@ -555,7 +555,10 @@ fn hathor_normal_chain_damage_multiplicity_loop_and_resonance() {
             .iter()
             .zip(expected_hits)
         {
-            assert_eq!(hit["damage_effect_id"], packet);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+                packet
+            );
             assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", num, den)));
         }
         assert_eq!(
@@ -628,7 +631,10 @@ fn hathor_normal_chain_reset_and_noop_boundaries() {
             "GE_Player_Hathor_Melee1_Damage"
         };
         assert_eq!(
-            report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(
+                &report,
+                report["hit_receipts"].as_array().unwrap().last().unwrap()
+            )["packet"]["damage_effect_id"],
             expected
         );
     }

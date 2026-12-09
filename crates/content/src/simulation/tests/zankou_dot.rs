@@ -53,13 +53,16 @@ fn dot_ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "GE_Player_Zankou_DotUltraDamage")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Zankou_DotUltraDamage")
         .collect()
 }
 
 fn assert_tick_shape(report: &serde_json::Value, tick: &serde_json::Value) {
     assert_eq!(tick["actor_index"], 0);
-    assert_eq!(tick["ability_id"], "GA_Zankou_UltraSkill");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(report, tick)["action"]["ability_id"],
+        "GA_Zankou_UltraSkill"
+    );
     let tags = super::support::hit_metadata(report, tick)["packet"]["semantic_tags"]
         .as_array()
         .unwrap();

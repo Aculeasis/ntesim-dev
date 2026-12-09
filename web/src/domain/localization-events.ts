@@ -161,6 +161,7 @@ function formatFallbackDetail(
   ev: TraceEvent,
   states: ActorStates,
   hit?: HitReceipt,
+  hitAbilityId?: string,
   actionLabel?: string,
 ) {
   const parts: string[] = [];
@@ -171,7 +172,7 @@ function formatFallbackDetail(
   }
   if (hit) {
     parts.push(
-      `${ctx.skill(hit.ability_id)} on target ${hit.target_index + 1} (${hit.rounded_damage})`,
+      `${ctx.skill(hitAbilityId ?? '')} on target ${hit.target_index + 1} (${hit.rounded_damage})`,
     );
   }
   if (ev.data) pushPayloadSummary(ctx, ev.data, states, parts);
@@ -184,6 +185,7 @@ export function formatTraceEvent(
   ev: TraceEvent,
   states: ActorStates = [],
   hit?: HitReceipt,
+  hitAbilityId?: string,
 ) {
   const actor = resolveActorLabel(ctx, ev, states, hit);
   const action = resolveActionLabel(ctx, ev);
@@ -202,7 +204,7 @@ export function formatTraceEvent(
     });
   } else if (ev.event_kind === 'hit_damage' && hit) {
     detail = ctx.text('hitDetail', {
-      skill: ctx.skill(hit.ability_id),
+      skill: ctx.skill(hitAbilityId ?? ''),
       target: hit.target_index + 1,
       nonCrit: formatScalar(hit.non_crit_damage),
       crit: formatScalar(hit.crit_damage),
@@ -328,7 +330,7 @@ export function formatTraceEvent(
       carry: energy.charge_remainder_after ?? '0',
     });
   } else {
-    detail = formatFallbackDetail(ctx, ev, states, hit, action);
+    detail = formatFallbackDetail(ctx, ev, states, hit, hitAbilityId, action);
   }
 
   return { actor, detail, action };

@@ -76,7 +76,7 @@ fn iroi_awakening_team_buff_changes_ally_damage_and_burst_grants_revive() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Mint_Melee1_Damage_New")
         .unwrap();
     // (1000 + 200 base Skill ATK + 150 A5 ATK) * .104 * 20/39.
     assert_eq!(ally_hit["non_crit_damage"], "72/1");

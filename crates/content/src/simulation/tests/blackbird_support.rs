@@ -45,7 +45,10 @@ fn qte(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == PACKET)
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(report, h)["packet"]["damage_effect_id"]
+                == PACKET
+        })
         .collect()
 }
 fn marker_times(report: &Value) -> Vec<u64> {

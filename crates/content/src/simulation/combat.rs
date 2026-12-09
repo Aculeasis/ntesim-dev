@@ -32,10 +32,10 @@ pub(super) fn validate(request: &super::GameScenarioRequest) -> Result<(), Strin
 pub(super) fn settle(
     ctx: &mut CallbackContext<'_>,
     event_index: usize,
-) -> Result<GameActorCombatTransitionReceipt, String> {
+) -> Result<Option<GameActorCombatTransitionReceipt>, String> {
     let actor_index = ctx.request.combat_transition_events[event_index].actor_index;
     let receipt = crate::registry::combat_transition(ctx, actor_index, event_index)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: receipt.time_us,
         phase: "ProcCallback".into(),
         event_kind: "combat_transition".into(),
@@ -55,5 +55,5 @@ pub(super) fn settle(
             ..Default::default()
         }),
     });
-    Ok(receipt)
+    Ok(ctx.state.record_detail.then_some(receipt))
 }

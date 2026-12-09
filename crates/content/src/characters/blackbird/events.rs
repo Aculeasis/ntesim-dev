@@ -118,7 +118,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                     .checked_add(30_000_000)
                     .ok_or("permission deadline overflow")?,
             );
-            ctx.trace.push(crate::simulation::GameEventReceipt {
+            ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: ctx.state.current_time_us,
                 phase: "BuffTickOrExpiry".into(),
                 event_kind: "blackbird_skill_permission".into(),
@@ -175,7 +175,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 .ok_or("Blackbird QTE marker has no exact Malice pool")?;
             let (applied, overflow) = pool.grant(crate::simulation::ExactFraction::new(20, 1)?)?;
             state.qte_malice_commands.insert(command_index);
-            ctx.trace.push(crate::simulation::GameEventReceipt {
+            ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: ctx.state.current_time_us,
                 phase: "BuffTickOrExpiry".into(),
                 event_kind: "blackbird_qte_malice".into(),

@@ -470,7 +470,7 @@ fn snowman_no_longer_sees_blessing_after_a4_prevents_hp_loss() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["ability_id"] == "GA_Adler_Melee")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Adler_Melee")
             .unwrap();
         // A4's R3 gives the .217 Normal coefficient, using 2000 ATK after Blessing breaks.
         assert_eq!(normal["non_crit_damage"], "434/1");

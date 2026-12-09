@@ -269,7 +269,10 @@ fn raging_flames_uses_native_nanally_packets_with_delivery_time_categories_and_c
 
     for (base, actual) in base_hits.iter().zip(&weapon_hits) {
         assert_eq!(base["command_index"], actual["command_index"]);
-        assert_eq!(base["damage_effect_id"], actual["damage_effect_id"]);
+        assert_eq!(
+            super::support::hit_metadata(&baseline, base)["packet"]["damage_effect_id"],
+            super::support::hit_metadata(&equipped, actual)["packet"]["damage_effect_id"]
+        );
         let time = actual["time_us"].as_u64().unwrap();
         let actual_meta = super::support::hit_metadata(&equipped, actual);
         let role: InputActionRole =
@@ -495,13 +498,21 @@ linko burst; linko skill[sync="xiaozhen"]; linko attack[hold=300ms];"#;
         .report
         .hit_receipts
         .iter()
-        .find(|hit| hit.damage_effect_id == effect)
+        .find(|hit| {
+            executed
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == effect
+        })
         .unwrap();
     let base = control["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == effect)
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&control, hit)["packet"]["damage_effect_id"] == effect)
         .unwrap();
     let expected = exact(&base["non_crit_damage"])
         .mul(ExactFraction::new(23, 20).unwrap())

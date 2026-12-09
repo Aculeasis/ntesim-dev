@@ -169,7 +169,9 @@ fn nanally_removal_preserves_a5_and_underboss_without_admitting_an_extra_cat_gro
         .hit_receipts
         .iter()
         .find(|hit| {
-            hit.time_us == 10_773_194 && hit.damage_effect_id == "GE_Player_Nanally_Melee1_Damage"
+            hit.time_us == 10_773_194
+                && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "GE_Player_Nanally_Melee1_Damage"
         })
         .unwrap();
     assert_eq!(after.non_crit_damage, ExactFraction::new(3774, 25).unwrap()); //148*(1+.02).

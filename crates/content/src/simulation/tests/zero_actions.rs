@@ -135,7 +135,9 @@ fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
         .report
         .hit_receipts
         .iter()
-        .filter(|hit| hit.ability_id == "GA_Female046_Skill")
+        .filter(|hit| {
+            result.report.hit_metadata(hit).unwrap().action.ability_id == "GA_Female046_Skill"
+        })
         .map(|hit| (hit.time_us, hit.actor_index, hit.command_index))
         .collect();
     assert_eq!(
@@ -187,7 +189,7 @@ fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.ability_id == ability)
+            .filter(|hit| result.report.hit_metadata(hit).unwrap().action.ability_id == ability)
             .map(|hit| hit.time_us - cast)
             .collect::<Vec<_>>()
     };
@@ -368,7 +370,7 @@ fn zero_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+                .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
                 .collect::<Vec<_>>(),
             vec![
                 "GE_Player_Female046_Skill1_Damage",
@@ -502,7 +504,10 @@ fn zero_skill_train_matches_all_four_native_packets_and_resonance_projection() {
             .iter()
             .zip(expected)
         {
-            assert_eq!(receipt["damage_effect_id"], packet);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                packet
+            );
             assert_eq!(
                 receipt["non_crit_damage"],
                 json!(format!("{}/{}", numerator, denominator))
@@ -603,10 +608,10 @@ fn zero_off_field_delivery_and_dead_target_boundary() {
             .unwrap()
             .iter()
             .filter(|receipt| receipt["actor_index"] == 0
-                && receipt["damage_effect_id"] != "ntesim.reaction.blossom")
+                && crate::simulation::tests::support::hit_metadata(&off_field, receipt)["packet"]["damage_effect_id"] != "ntesim.reaction.blossom")
             .all(|receipt| {
                 receipt["actor_index"] == 0
-                    && receipt["ability_id"] == "GA_Female046_Skill"
+                    && crate::simulation::tests::support::hit_metadata(&off_field, receipt)["action"]["ability_id"] == "GA_Female046_Skill"
                     && receipt["target_index"] == 0
             })
     );
@@ -702,7 +707,11 @@ fn zero_normal_chain_damage_multiplicity_loop_and_resonance() {
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 10);
         for (i, (expected_packet, exp_num, exp_den)) in expected_hits.iter().enumerate() {
-            assert_eq!(receipts[i]["damage_effect_id"], *expected_packet, "hit {i}");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[i])["packet"]["damage_effect_id"],
+                *expected_packet,
+                "hit {i}"
+            );
             assert_eq!(
                 receipts[i]["non_crit_damage"],
                 json!(format!("{}/{}", exp_num, exp_den)),
@@ -754,11 +763,11 @@ fn zero_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report["hits_settled"], 2);
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
     assert_eq!(
-        receipts[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
 
@@ -785,15 +794,18 @@ fn zero_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report_cont["hits_settled"], 3);
     let receipts_cont = report_cont["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts_cont[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_cont, &receipts_cont[0])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
     assert_eq!(
-        receipts_cont[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_cont, &receipts_cont[1])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee2_1_Damage"
     );
     assert_eq!(
-        receipts_cont[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_cont, &receipts_cont[2])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee2_Damage"
     );
 
@@ -828,27 +840,33 @@ fn zero_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report_skill["hits_settled"], 6);
     let receipts_skill = report_skill["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts_skill[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[0])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
     assert_eq!(
-        receipts_skill[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[1])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Skill1_Damage"
     );
     assert_eq!(
-        receipts_skill[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[2])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Skill2_Damage"
     );
     assert_eq!(
-        receipts_skill[3]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[3])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Skill3_Damage"
     );
     assert_eq!(
-        receipts_skill[4]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[4])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Skill4_Damage"
     );
     assert_eq!(
-        receipts_skill[5]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_skill, &receipts_skill[5])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
 
@@ -880,15 +898,18 @@ fn zero_normal_chain_reset_boundaries_and_noop_switch() {
     assert_eq!(report_noop["hits_settled"], 3);
     let receipts_noop = report_noop["hit_receipts"].as_array().unwrap();
     assert_eq!(
-        receipts_noop[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_noop, &receipts_noop[0])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
     assert_eq!(
-        receipts_noop[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_noop, &receipts_noop[1])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee2_1_Damage"
     );
     assert_eq!(
-        receipts_noop[2]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_noop, &receipts_noop[2])["packet"]
+            ["damage_effect_id"],
         "GE_Player_Female046_Melee2_Damage"
     );
 
@@ -932,15 +953,15 @@ fn zero_normal_chain_reset_boundaries_and_noop_switch() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Female046_Melee")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report_exit, hit)["action"]["ability_id"] == "GA_Female046_Melee")
         .collect();
     assert_eq!(receipts_exit.len(), 2);
     assert_eq!(
-        receipts_exit[0]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, receipts_exit[0])["packet"]["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
     assert_eq!(
-        receipts_exit[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, receipts_exit[1])["packet"]["damage_effect_id"],
         "GE_Player_Female046_Melee1_Damage"
     );
 }
@@ -1003,15 +1024,15 @@ fn zero_normal_chain_strict_and_pending_final_stage() {
         assert_eq!(receipt["actor_index"], 0);
     }
     assert_eq!(
-        receipts[3]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts[3])["packet"]["damage_effect_id"],
         "GE_Player_Female046_Melee3_Damage"
     );
     assert_eq!(
-        receipts[4]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts[4])["packet"]["damage_effect_id"],
         "GE_Player_Female046_Melee4_Damage"
     );
     assert_eq!(
-        receipts[5]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report_exit, &receipts[5])["packet"]["damage_effect_id"],
         "GE_Player_Female046_Melee5_Damage"
     );
 }
@@ -1052,7 +1073,7 @@ fn zero_awakenings_use_selected_effects_and_keep_resonance_distinct() {
     let a1_a6_report = run_game_scenario(&a1_a6, &ExecutionLimits::default()).unwrap();
     assert_eq!(a1_a6_report["hits_settled"], 5);
     assert_eq!(
-        a1_a6_report["hit_receipts"][4]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&a1_a6_report, 4)["packet"]["damage_effect_id"],
         "GE_Player_Female046_Skill_Kill_Damage_lv2"
     );
     assert_eq!(
@@ -1205,14 +1226,20 @@ fn zero_burst_delivery_and_recipient_limits_under_dummy_model() {
     let receipts = report["hit_receipts"].as_array().unwrap();
     let melee_hits: Vec<_> = receipts
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Female046_Melee")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Female046_Melee"
+        })
         .collect();
     assert_eq!(melee_hits.len(), 1);
     assert_eq!(melee_hits[0]["target_index"], 0);
 
     let skill_hits: Vec<_> = receipts
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Female046_Skill")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Female046_Skill"
+        })
         .collect();
     assert_eq!(skill_hits.len(), 5);
     assert!(skill_hits[..4].iter().all(|hit| hit["target_index"] == 0));
@@ -1220,7 +1247,10 @@ fn zero_burst_delivery_and_recipient_limits_under_dummy_model() {
 
     let burst_hits: Vec<_> = receipts
         .iter()
-        .filter(|hit| hit["ability_id"] == "GA_Female046_UltraSkill")
+        .filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]
+                == "GA_Female046_UltraSkill"
+        })
         .collect();
     assert_eq!(burst_hits.len(), 14);
     assert!(burst_hits.iter().all(|hit| hit["target_index"] != 1));
@@ -1459,7 +1489,7 @@ fn zero_two_continuing_cycles_preserve_resources_passives_and_burst_delivery() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_Female046_Skill_Kill_Damage_lv1")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Female046_Skill_Kill_Damage_lv1")
         .count();
     assert_eq!(a1_hits, 9);
 
@@ -1468,7 +1498,10 @@ fn zero_two_continuing_cycles_preserve_resources_passives_and_burst_delivery() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h["ability_id"] == "GA_Female046_UltraSkill")
+        .filter(|h| {
+            crate::simulation::tests::support::hit_metadata(&report, h)["action"]["ability_id"]
+                == "GA_Female046_UltraSkill"
+        })
         .count();
     assert_eq!(burst_hits, 21);
 }
@@ -1523,7 +1556,10 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
     ];
     assert_eq!(hits.len(), expected.len());
     for (hit, (effect, target, time, rate)) in hits.iter().zip(expected) {
-        assert_eq!(hit["damage_effect_id"], effect);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
+            effect
+        );
         assert_eq!(hit["target_index"], target);
         assert_eq!(hit["time_us"], time);
         assert_eq!(hit["scaling_rate"], rate);
@@ -1557,13 +1593,15 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
         "{:?}",
         early_jump.diagnostic
     );
-    assert!(
+    assert!(early_jump.report.hit_receipts.iter().all(|hit| {
         early_jump
             .report
-            .hit_receipts
-            .iter()
-            .all(|hit| { hit.damage_effect_id != "GE_Player_Female046_PerfectEvadeAttack_Damage" })
-    );
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            != "GE_Player_Female046_PerfectEvadeAttack_Damage"
+    }));
     super::assert_native_replay(&early_jump);
 
     let without_jump = source.replace("zero jump; ", "");

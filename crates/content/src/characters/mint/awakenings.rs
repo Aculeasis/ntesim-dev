@@ -88,7 +88,7 @@ pub(crate) fn on_reaction(
             actor,
             ctx.state.mode_clock.relative_us(),
         )?;
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ReactionOrBreak".into(),
             event_kind: "mint_a3_attendance_bonus_applied".into(),

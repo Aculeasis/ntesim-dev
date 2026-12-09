@@ -34,7 +34,10 @@ fn haniel_a3_a5_and_resonance_6() {
             ("GA_Haniel_Skill", skill),
             ("GA_Haniel_Skill", skill),
         ]) {
-            assert_eq!(hit["ability_id"], ability);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"],
+                ability
+            );
             assert_eq!(
                 hit["non_crit_damage"],
                 json!(ExactFraction::new(expected, 1).unwrap())

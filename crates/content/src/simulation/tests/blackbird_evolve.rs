@@ -156,23 +156,23 @@ fn blackbird_evolve_melee_chain_multiplicities_and_extra_packets() {
     // Verify multiplicities of primary packets: [2, 5, 6, 1, 6]
     let m1_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Damage")
         .collect();
     let m2_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee2_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee2_Damage")
         .collect();
     let m3_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee3_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee3_Damage")
         .collect();
     let m4_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee4_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee4_Damage")
         .collect();
     let m5_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee5_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee5_Damage")
         .collect();
 
     assert_eq!(m1_hits.len(), 2, "Stage 1 must have 2 primary hits");
@@ -190,23 +190,23 @@ fn blackbird_evolve_melee_chain_multiplicities_and_extra_packets() {
     // Each primary hit spawns an extra packet consuming Malice
     let m1_extra: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Extra_Damage")
         .collect();
     let m2_extra: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee2_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee2_Extra_Damage")
         .collect();
     let m3_extra: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee3_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee3_Extra_Damage")
         .collect();
     let m4_extra: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee4_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee4_Extra_Damage")
         .collect();
     let m5_extra: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee5_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee5_Extra_Damage")
         .collect();
 
     assert_eq!(m1_extra.len(), 2);
@@ -252,7 +252,7 @@ fn blackbird_evolve_skill_permission_requirement_consumption_and_a2_heal() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Skill_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Skill_Damage")
         .collect();
     assert_eq!(skill_hits.len(), 4, "Evolve Skill delivers 4 hits");
 
@@ -262,7 +262,7 @@ fn blackbird_evolve_skill_permission_requirement_consumption_and_a2_heal() {
     // exhausting Malice. Hit 4 spends 0, so exactly 3 extra packets are scheduled.
     let skill_extras: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Skill_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Skill_Extra_Damage")
         .collect();
     assert_eq!(
         skill_extras.len(),
@@ -332,7 +332,7 @@ fn blackbird_evolve_ultraskill_finisher_cost_form_removal_and_a1_spend() {
     let hits = report["hit_receipts"].as_array().unwrap();
     let finisher_hits: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_UltraSkill_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_UltraSkill_Damage")
         .collect();
     assert_eq!(finisher_hits.len(), 7, "Finisher delivers 7 primary hits");
 
@@ -346,7 +346,7 @@ fn blackbird_evolve_ultraskill_finisher_cost_form_removal_and_a1_spend() {
     // Hits 2..7 conserve Malice and spawn NO extra packets.
     let finisher_extras: Vec<_> = hits
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_UltraSkill_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_UltraSkill_Extra_Damage")
         .collect();
     assert_eq!(
         finisher_extras.len(),
@@ -376,7 +376,7 @@ fn blackbird_evolve_ultraskill_finisher_cost_form_removal_and_a1_spend() {
     let hits_a0 = report_a0["hit_receipts"].as_array().unwrap();
     let extras_a0: Vec<_> = hits_a0
         .iter()
-        .filter(|h| h["damage_effect_id"] == "GE_Player_BlackBird_Evolve_UltraSkill_Extra_Damage")
+        .filter(|h| crate::simulation::tests::support::hit_metadata(&report_a0, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_UltraSkill_Extra_Damage")
         .collect();
     assert_eq!(extras_a0.len(), 0, "A0 finisher spawns 0 extras");
     let malice_a0 = &report_a0["final_actor_states"][0]["fractional_resources"]["blackbird.malice"];
@@ -430,7 +430,7 @@ fn blackbird_malice_curves_use_effective_normal_talent_and_individual_a3() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|hit| hit["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Extra_Damage")
+            .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Extra_Damage")
             .unwrap();
         // Native spend .541591 times k8+k3_8=.719806, k9+k3_9=.777390,
         // or k9=.518260 when three selected effects omit individual A3.
@@ -464,7 +464,7 @@ fn blackbird_malice_extra_shares_captured_partial_spend_across_all_connected_rec
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .unwrap()
                 .ends_with("_Extra_Damage")

@@ -320,7 +320,7 @@ pub(crate) fn ordinary_hit_grants(
     applied_hp_loss: u64,
     resource_multiplier: u32,
     metadata: &ActionPacketMetadata,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     time_us: u64,
 ) -> Result<bool, String> {
     let owner = match ORDINARY_HIT_ENERGY_OWNERS

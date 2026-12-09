@@ -59,7 +59,7 @@ fn actor_hits<'a>(report: &'a Value, actor_index: u64, prefix: &str) -> Vec<&'a 
         .iter()
         .filter(|hit| {
             hit["actor_index"] == actor_index
-                && hit["damage_effect_id"]
+                && crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
                     .as_str()
                     .is_some_and(|fx| fx.starts_with(prefix))
         })
@@ -118,7 +118,11 @@ fn assert_arc_trains(report: &Value, tier: u32) {
     for hit in &arc_hits {
         let time = hit["time_us"].as_u64().unwrap();
         let arc = usize::from(time >= 25_000_000);
-        let expected = match hit["damage_effect_id"].as_str().unwrap() {
+        let expected = match crate::simulation::tests::support::hit_metadata(report, hit)["packet"]
+            ["damage_effect_id"]
+            .as_str()
+            .unwrap()
+        {
             crate::weapons::jingmotingyuan::arc::HARSH => 200 + 40 * u64::from(tier),
             crate::weapons::jingmotingyuan::arc::NAGGING => 150 + 30 * u64::from(tier),
             _ => 2 * (150 + 30 * u64::from(tier)),
@@ -163,7 +167,11 @@ fn assert_continuing_chain_cycles(report: &Value, tier: u32) {
             };
             for hit_offset in offsets {
                 let hit = hits.next().expect("chain packet present");
-                assert_eq!(hit["damage_effect_id"], fx, "tier {tier} cycle {cycle}");
+                assert_eq!(
+                    crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"],
+                    fx,
+                    "tier {tier} cycle {cycle}"
+                );
                 assert_eq!(hit["time_us"], delay + offset + hit_offset);
                 assert_eq!(
                     hit["non_crit_damage"],
@@ -180,12 +188,18 @@ fn assert_continuing_chain_cycles(report: &Value, tier: u32) {
         assert!(hits.next().is_none());
     }
     assert_eq!(cang[14]["time_us"], 31_184_377);
-    assert_eq!(cang[14]["damage_effect_id"], "GE_Player_Cang_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(report, cang[14])["packet"]["damage_effect_id"],
+        "GE_Player_Cang_Melee1_Damage"
+    );
     // The off-field peer keeps its own identical cycles in both windows.
     let mint = actor_hits(report, 1, "GE_Player_Mint_Melee");
     assert_eq!(mint.len(), 16, "tier {tier}");
     for (first, second) in mint[..8].iter().zip(&mint[8..]) {
-        assert_eq!(first["damage_effect_id"], second["damage_effect_id"]);
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(report, first)["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(report, second)["packet"]["damage_effect_id"]
+        );
         assert_eq!(
             second["time_us"].as_u64().unwrap() - first["time_us"].as_u64().unwrap(),
             44_609_492
@@ -290,7 +304,7 @@ fn silent_garden_cycles_sample_both_trains_across_seeds() {
                 .iter()
                 .filter(|hit| {
                     hit["time_us"] == time
-                        && hit["damage_effect_id"]
+                        && crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                             .as_str()
                             .unwrap()
                             .starts_with("GE_Fork_serenity_Skill")
@@ -355,7 +369,7 @@ fn silent_garden_cycles_cost_stacks_buff_only_live_packets_in_each_window() {
         .unwrap()
         .iter()
         .filter(|hit| {
-            hit["damage_effect_id"]
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
                 .as_str()
                 .unwrap()
                 .starts_with("GE_Fork_serenity_Skill")

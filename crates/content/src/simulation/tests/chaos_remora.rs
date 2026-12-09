@@ -51,7 +51,7 @@ fn hits(report: &Value) -> Vec<&Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == crate::characters::chaos::remora::PACKET)
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == crate::characters::chaos::remora::PACKET)
         .collect()
 }
 fn run(req: &GameScenarioRequest, removal: Option<u64>) -> Value {

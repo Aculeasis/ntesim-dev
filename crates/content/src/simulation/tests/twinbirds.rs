@@ -60,7 +60,7 @@ fn nova_hit(report: &serde_json::Value) -> &serde_json::Value {
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
         .unwrap()
 }
 
@@ -170,7 +170,7 @@ fn twinbirds_ci_persists_through_two_continuing_cycles_without_duplicate_grants(
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["damage_effect_id"] == "ntesim.reaction.nova")
+        .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
         .collect();
     // Two authored generations and Blackbird's one child of the latest one;
     // the earlier refreshed generation cannot create a competing child.
@@ -333,7 +333,7 @@ fn twinbirds_buffs_active_ally_crit_damage_and_retains_self_bonus_for_wearer() {
     // Ally hit under team 16% CRIT DMG without Psyche bonus: 1000 * 0.5 * 1.16 = 580.
     let ally_receipt = hits
         .iter()
-        .find(|h| h["actor_index"] == 1 && h["ability_id"] != "GA_Sagiri_QTE")
+        .find(|h| h["actor_index"] == 1 && crate::simulation::tests::support::hit_metadata(&report, h)["action"]["ability_id"] != "GA_Sagiri_QTE")
         .unwrap();
     assert_eq!(ally_receipt["rounded_damage"], 580);
     // Wearer hit after switch-back: 888.

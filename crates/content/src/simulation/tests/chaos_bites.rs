@@ -62,8 +62,14 @@ fn chaos_two_bites_use_frozen_talent_coefficients_and_one_admission() {
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
             );
         }
-        assert_eq!(hits[0]["damage_effect_id"], "GE_Player_Chaos_Skill1_Damage");
-        assert_eq!(hits[1]["damage_effect_id"], "GE_Player_Chaos_Skill2_Damage");
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
+            "GE_Player_Chaos_Skill1_Damage"
+        );
+        assert_eq!(
+            crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
+            "GE_Player_Chaos_Skill2_Damage"
+        );
         assert_eq!(
             report["trace"]
                 .as_array()

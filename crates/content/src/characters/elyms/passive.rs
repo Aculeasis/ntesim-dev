@@ -39,7 +39,7 @@ pub(crate) fn on_active_actor_energy_gain(
         decl.max_stacks = PARAMETERS.passive1_cosmos_max_stacks;
         decl.decay_policy = DecayPolicy::AllAtOnce;
         ctx.state.apply_buff(owner, decl)?;
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ProcCallback".into(),
             event_kind: "elyms_charge_enhancement".into(),
@@ -154,7 +154,7 @@ pub(crate) fn on_delayed_remora(
     crate::simulation::reactions::apply_remora_from_owner_with_retrigger_control(
         ctx, owner, target, key, false,
     )?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "elyms_remora_enhancement".into(),

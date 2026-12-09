@@ -72,12 +72,12 @@ The action router supports `version`, `simulate_rotation`, `simulate_game`, `sim
 `compile_source` artifact and replaces the instance's prepared trial session.
 Failed initialization clears the previous session. Trial counts and the complete
 seed interval must be JavaScript safe integers; there is no application trial
-cap. `step_source_trials` accepts `{offset,count,elapsed_ms}` with a contiguous
+cap. `step_source_trials` accepts `{offset,count}` with a contiguous
 completed offset and a transport chunk of 1..25 trials. Each seed executes the
 authored live program in fresh combat state; chunking never precompiles branches.
 
-The response contains the first complete source execution, sample deltas,
-Rust-owned aggregate observations and an optional failed source execution.
+The response contains the first complete source execution when first delivered,
+the new sample delta and an optional failed source execution.
 Failure seals the session and never enters statistics. The completed prefix
 remains observable. Worker cancellation destroys the instance; the session is
 not a serialized combat checkpoint. `aggregate_trials` exposes the same Rust
@@ -93,17 +93,25 @@ schedule for identity.
 execution with its own actual request/occurrences. It does not modify the active
 trial session or reuse the first seed's generated commands.
 `snapshot_source_trials(elapsed_ms)` reads the admitted prefix without running
-another seed. The Worker supplies its measured wall time after a completed chunk
-so throughput includes that chunk's execution; Rust computes the summary.
+another seed. The Worker requests a snapshot when publishing results and supplies
+the measured wall time after the last included chunk. Rust computes the summary.
 
-`resume_source_trials` accepts `{compiled,samples,elapsed_ms}` for a nonempty,
+`resume_source_trials` accepts `{compiled,samples}` for a nonempty,
 incomplete delivered prefix. It clears any previous session, validates the
 compiled identity, reruns the retained seeds, compares every sample field—including
 paired relative and absolute rates and shield capacity—and rebuilds the collector
-from native reports. The ordinary update shape returns the reproduced prefix and
-first execution. Altered values or superseded single-scalar shapes are rejected
+from native reports. The update returns the first execution with an empty sample
+delta because the caller already has the verified samples. Altered values or
+superseded single-scalar shapes are rejected
 without leaving an active session. Resume does not accept caller-authored aggregates
 or serialize in-flight combat state; see [browser lifecycle](../../../docs/BROWSER_LIFECYCLE.md).
+
+Parallel chunks put first execution and failure metadata in the regular wire
+envelope and transfer a single `NTEOBS3` buffer for successful observations. The
+buffer begins with the completed count and ordered samples, then stores the
+interned string table and corresponding aggregate inputs. The coordinator reads
+the sample table from the same buffer it forwards to the Rust collector. The
+JSON chunk response exposes the samples within its observation rows.
 
 `search_source_reports` accepts `{request,checkpoint_json?,max_new_trials}` and
 uses the same bounded authored source search as the CLI. It returns `search`,
@@ -127,6 +135,12 @@ verifies a portable export (up to 64 MiB), retaining failed/incomplete status.
 Its shared Rust verification response is identical to native `replay-script`,
 including source/input/request identities, success/completion, quality and
 exact damage analysis.
+
+Detailed hit receipts refer to their canonical ability and effect identifiers by
+`metadata_id`. The final timeline boundary references the report's final actor,
+target and buff summaries and retains its own timer, stamina and receipt-prefix
+observations. CSV exports resolve human-readable packet identifiers from the
+catalog.
 `compare_source_reports({baseline,candidate,request})` uses the native bounded
 source comparison and returns `comparison` plus exact `report_json`. Shared
 seeds, context checks, combined budgets and failed-run exclusion are unchanged;

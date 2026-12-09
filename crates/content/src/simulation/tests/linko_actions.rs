@@ -126,7 +126,10 @@ fn skill_uses_linkos_support_level_element_choice_and_native_break() {
         assert_eq!(hit["time_us"], time);
     }
     let strike = &hits[4];
-    assert_eq!(strike["damage_effect_id"], STRIKE);
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, strike)["packet"]["damage_effect_id"],
+        STRIKE
+    );
     assert_eq!(strike["actor_index"], 0);
     assert_eq!(strike["active_actor_index"], 0);
     assert!(strike.get("command_index").is_none());
@@ -136,7 +139,10 @@ fn skill_uses_linkos_support_level_element_choice_and_native_break() {
         origin["trigger"],
         json!({"kind": "action", "command_index": 0})
     );
-    assert_eq!(origin["ability_id"], strike["ability_id"]);
+    assert_eq!(
+        origin["ability_id"],
+        crate::simulation::tests::support::hit_metadata(&report, strike)["action"]["ability_id"]
+    );
     assert_eq!(strike["time_us"], 1_600_826);
     assert_eq!(strike["scaling_rate"], "8569/1000");
     assert_eq!(strike["non_crit_damage"], "42845/4");
@@ -190,14 +196,20 @@ fn solo_oversync_skips_strikes_and_settles_six_waves_then_explosion_per_target()
         let hits = actions(&report);
         assert_eq!(hits.len(), 14);
         assert_eq!(hits[0]["time_us"], 4_328_235);
-        assert!(hits[..12].iter().all(|hit| hit["damage_effect_id"] == WAVE));
+        assert!(hits[..12].iter().all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == WAVE));
         assert_eq!(hits[12]["time_us"], 5_154_017);
         assert_ne!(hits[12]["target_index"], hits[13]["target_index"]);
         if awakening.is_empty() {
-            assert_eq!(hits[12]["damage_effect_id"], FINISH);
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, &hits[12])["packet"]["damage_effect_id"],
+                FINISH
+            );
             assert_eq!(hits[12]["non_crit_damage"], "7353/2");
         } else {
-            assert_eq!(hits[12]["damage_effect_id"], format!("{FINISH}_level2"));
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, &hits[12])["packet"]["damage_effect_id"],
+                format!("{FINISH}_level2")
+            );
             assert_eq!(hits[12]["non_crit_damage"], "9559/2");
         }
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
@@ -218,12 +230,18 @@ fn oversync_runs_the_author_selected_order_and_one_field_pulse_per_strike() {
     assert_eq!(hits.len(), 11);
     assert_eq!(hits[0]["time_us"], 3_617_401);
     assert_eq!(hits[2]["time_us"], 4_619_617);
-    assert_eq!(hits[0]["damage_effect_id"], STRIKE);
     assert_eq!(
-        hits[1]["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
+        STRIKE
+    );
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[1])["packet"]["damage_effect_id"],
         "GE_Player_Radio072_UltralSkillLTE_AOE_Damage"
     );
-    assert_eq!(hits[2]["damage_effect_id"], STRIKE);
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[2])["packet"]["damage_effect_id"],
+        STRIKE
+    );
     assert_eq!(
         hit_metadata(&report, &hits[0])["packet"]["element"],
         "chaos"
@@ -283,14 +301,27 @@ linko attack;
     let result = run_source(source);
     let hits = &result.report.hit_receipts;
     assert_eq!(hits.len(), 7);
-    assert_eq!(hits[1].damage_effect_id, "GE_Player_Radio072_Branch_Damage");
+    assert_eq!(
+        result
+            .report
+            .hit_metadata(&hits[1])
+            .unwrap()
+            .packet
+            .damage_effect_id,
+        "GE_Player_Radio072_Branch_Damage"
+    );
     // Branch Jump can start after contact and before the delayed caster pause.
     assert_eq!(
         result.request.actions[2].timestamp_us(),
         result.request.actions[1].timestamp_us() + 300_000 + 398_500
     );
     assert_eq!(
-        hits[2].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&hits[2])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Radio072_AirAttack_Damage"
     );
     assert_eq!(
@@ -300,13 +331,22 @@ linko attack;
             denominator: 40
         }
     );
-    assert!(
-        hits[3..6]
-            .iter()
-            .all(|hit| hit.damage_effect_id == "GE_Player_Radio072_PerfectEvadeAttack_Damage")
-    );
+    assert!(hits[3..6].iter().all(|hit| {
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Radio072_PerfectEvadeAttack_Damage"
+    }));
     assert_eq!(
-        hits[6].damage_effect_id,
+        result
+            .report
+            .hit_metadata(&hits[6])
+            .unwrap()
+            .packet
+            .damage_effect_id,
         "GE_Player_Radio072_PerfectEvadeAttack_1_Damage"
     );
     super::assert_native_replay(&result);
@@ -368,7 +408,15 @@ fn linko_source_barrage_jump_keeps_only_the_released_rocket() {
     );
     assert_eq!(result.request.actions[1].timestamp_us(), 178_339);
     assert_eq!(result.report.hit_receipts.len(), 1);
-    assert_eq!(result.report.hit_receipts[0].damage_effect_id, ROCKET);
+    assert_eq!(
+        result
+            .report
+            .hit_metadata(&result.report.hit_receipts[0])
+            .unwrap()
+            .packet
+            .damage_effect_id,
+        ROCKET
+    );
     assert_eq!(result.report.hit_receipts[0].time_us, 130_542);
     super::assert_native_replay(&result);
 
@@ -396,7 +444,14 @@ fn linko_source_switch_uses_qte_and_burst_release_gates() {
         let result = run_source(&format!("{qte} {input};"));
         assert_eq!(result.request.actions[1].timestamp_us(), gate + 120_000);
         assert!(result.report.hit_receipts.iter().any(|hit| {
-            hit.damage_effect_id == "GE_Player_Radio072_QTE_Damage" && hit.time_us == 817_401
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Radio072_QTE_Damage"
+                && hit.time_us == 817_401
         }));
         super::assert_native_replay(&result);
     }
@@ -414,11 +469,16 @@ fn linko_source_switch_uses_qte_and_burst_release_gates() {
         burst.request.actions[1].timestamp_us(),
         final_start + 2_566_559 + 280_000
     );
-    let finisher_hits = burst
-        .report
-        .hit_receipts
-        .iter()
-        .filter(|hit| hit.damage_effect_id == FINISH && hit.time_us == final_start + 2_354_017);
+    let finisher_hits = burst.report.hit_receipts.iter().filter(|hit| {
+        burst
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == FINISH
+            && hit.time_us == final_start + 2_354_017
+    });
     assert_eq!(finisher_hits.count(), 2);
     super::assert_native_replay(&burst);
 }

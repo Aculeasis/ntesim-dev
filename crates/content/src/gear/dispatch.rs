@@ -72,7 +72,7 @@ pub(crate) fn on_reaction_participation(
             reaction,
             &mut buffs,
         )?;
-        if participant_triggered || team_triggered {
+        if (participant_triggered || team_triggered) && ctx.trace.detailed() {
             receipts.push(crate::simulation::GameEventReceipt {
                 time_us: ctx.state.current_time_us,
                 phase: "ReactionOrBreak".into(),
@@ -93,7 +93,7 @@ pub(crate) fn on_reaction_participation(
     if let Cow::Owned(buffs) = buffs {
         ctx.state.buffs = buffs;
     }
-    ctx.trace.extend(receipts);
+    ctx.trace.extend_details(receipts);
     Ok(())
 }
 

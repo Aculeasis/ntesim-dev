@@ -250,7 +250,7 @@ fn iroi_normal_chain_uses_all_five_native_stages_and_loops() {
         hits.sort_by_key(|hit| hit["command_index"].as_u64().unwrap());
         let packet_ids: Vec<_> = hits
             .iter()
-            .map(|hit| hit["damage_effect_id"].as_str().unwrap())
+            .map(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"].as_str().unwrap())
             .collect();
         let expected_stage_packets = [
             "GE_Player_Oneiroi_Melee1_Damage",
@@ -328,7 +328,7 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
     let report = run_game_scenario(&exact_gap, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hits_settled"], 4);
     assert_eq!(
-        report["hit_receipts"][1]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_Melee2_Damage"
     );
 
@@ -359,7 +359,7 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
             .as_array()
             .unwrap()
             .iter()
-            .all(|hit| { hit["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage" })
+            .all(|hit| { crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Oneiroi_Melee1_Damage" })
     );
 
     let mut req = request();
@@ -392,7 +392,10 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
-        report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(
+            &report,
+            report["hit_receipts"].as_array().unwrap().last().unwrap()
+        )["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_Melee1_Damage"
     );
 
@@ -431,7 +434,10 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
-        report["hit_receipts"].as_array().unwrap().last().unwrap()["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(
+            &report,
+            report["hit_receipts"].as_array().unwrap().last().unwrap()
+        )["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_Melee1_Damage"
     );
 
@@ -462,7 +468,7 @@ fn iroi_normal_chain_resets_at_gap_ability_and_field_exit_but_not_noop_switch() 
     ];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
-        report["hit_receipts"][1]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_Melee2_Damage"
     );
 }
@@ -683,7 +689,7 @@ fn iroi_skill_healing_uses_shared_outgoing_and_incoming_modifiers() {
         .unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::IroiSkillHeal {
             source_actor_index: 0,
@@ -828,7 +834,7 @@ fn iroi_plunge_damage_category_and_moon() {
     assert_eq!(report["hits_settled"], 1);
     let hit = &report["hit_receipts"][0];
     assert_eq!(
-        hit["damage_effect_id"],
+        crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_AirAttack_Damage"
     );
     assert_eq!(
@@ -858,7 +864,7 @@ fn iroi_daydream_branch_spends_moon_and_falls_back_on_insufficient_moon() {
     );
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(
-        report["hit_receipts"][0]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
         "GE_Player_Oneiroi_Melee1_Damage"
     );
 
@@ -973,7 +979,13 @@ fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
             .report
             .hit_receipts
             .iter()
-            .filter(|hit| hit.damage_effect_id == "ntesim.reaction.blossom")
+            .filter(|hit| result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "ntesim.reaction.blossom")
             .count(),
         25
     );
@@ -1057,7 +1069,7 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     let snapshot = crate::simulation::reactions::ReactionSnapshot {
         command_index: 0,
         switch_origin: Some(crate::simulation::GameSwitchOrigin::EsperCycle {
@@ -1083,7 +1095,7 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
                 trace: &mut trace,
                 rng: &mut None,
                 hits: &mut Default::default(),
-                action_metadata_ledger: &mut Vec::new(),
+                action_metadata_ledger: &mut Default::default(),
             },
             birth,
             snapshot.clone(),

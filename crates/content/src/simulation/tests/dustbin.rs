@@ -387,7 +387,7 @@ fn dustbin_partial_off_field_reduction_grants_only_its_owner_at_settlement() {
     let mut state = GameSimulatorState::new(&request);
     state.active_actor_index = 1;
     state.advance_unpaused_test_clock(2_000_000);
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     assert!(
         !crate::simulation::break_state::apply_unbalance(
             &request,

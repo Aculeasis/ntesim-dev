@@ -20,7 +20,7 @@ fn request() -> GameScenarioRequest {
 fn heal(req: &GameScenarioRequest, state: &mut GameSimulatorState) -> Vec<GameEventReceipt> {
     let mut queue = BinaryHeap::new();
     let mut sequence = 0;
-    let mut trace = Vec::new();
+    let mut trace = crate::simulation::GameTrace::new(true);
     crate::callbacks::apply(
         crate::callbacks::ContentEvent::IroiSkillHeal {
             source_actor_index: 0,
@@ -36,7 +36,7 @@ fn heal(req: &GameScenarioRequest, state: &mut GameSimulatorState) -> Vec<GameEv
         },
     )
     .unwrap();
-    trace
+    trace.into_events()
 }
 
 #[test]

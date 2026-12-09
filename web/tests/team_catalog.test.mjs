@@ -64,6 +64,7 @@ assert.ok(
 const curated = presets.scripts.filter((s) => s.selectable);
 assert.equal(curated.length, 25);
 assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
+assert.ok(catalog.entries.every((entry) => Number.isInteger(entry.dps.mean)));
 const rosters = new Set();
 const standard = new Set(['baicang', 'daffodil', 'jiuyuan', 'sakiri', 'fadia', 'hathor']);
 for (const script of curated) {
@@ -178,6 +179,14 @@ assert.deepEqual(
   zero,
   'Cache-free generation is deterministic',
 );
+const attack = calculateTeam(engine, {
+  id: 'attack',
+  label: 'Single attack',
+  source: source.replace('wait(0.1);', 'mint attack;'),
+});
+const rawMean = attack.raw.metrics.dps.relative.mean;
+assert.notEqual(Math.trunc(rawMean), Math.round(rawMean));
+assert.deepEqual(attack.entry.dps, { status: 'ready', mean: Math.round(rawMean) });
 const failed = calculateTeam(engine, {
   id: 'failed',
   label: 'Failed',
@@ -186,5 +195,5 @@ const failed = calculateTeam(engine, {
 assert.equal(failed.entry.dps.status, 'unavailable');
 assert.ok(failed.entry.dps.reason.length > 0);
 console.log(
-  'Team catalog: current identity, invalidation, fresh Rust session parity, zero, failure and deterministic projection passed',
+  'Team catalog: identity, cache invalidation, zero, rounded DPS, failure and deterministic projection passed',
 );

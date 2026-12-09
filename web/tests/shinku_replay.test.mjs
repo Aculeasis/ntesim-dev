@@ -31,16 +31,24 @@ assert.equal(execution.report.execution_completed, true, execution.report.halt_d
 const replay = createReplay(execution.request, execution.report);
 assert.equal(replay.stateAt(replay.horizon).hits, execution.report.hits_settled);
 assert.ok(
-  execution.report.hit_receipts.some((h) => h.damage_effect_id === 'GE_Player_Shinku_Watch_Damage'),
-);
-assert.ok(
   execution.report.hit_receipts.some(
-    (h) => h.damage_effect_id === 'GE_Player_Shinku_WatchEx_Damage',
+    (h) =>
+      execution.report.metadata_catalog[h.metadata_id].packet.damage_effect_id ===
+      'GE_Player_Shinku_Watch_Damage',
   ),
 );
 assert.ok(
   execution.report.hit_receipts.some(
-    (h) => h.damage_effect_id === 'GE_Player_Shinku_ReactionAOE_Damage',
+    (h) =>
+      execution.report.metadata_catalog[h.metadata_id].packet.damage_effect_id ===
+      'GE_Player_Shinku_WatchEx_Damage',
+  ),
+);
+assert.ok(
+  execution.report.hit_receipts.some(
+    (h) =>
+      execution.report.metadata_catalog[h.metadata_id].packet.damage_effect_id ===
+      'GE_Player_Shinku_ReactionAOE_Damage',
   ),
 );
 console.log('Shinku replay: Watch/WatchEx and Passive 1 ReactionAOE OwnerChild provenance passed');

@@ -166,7 +166,7 @@ fn chaos_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
         );
         assert_eq!(report["hits_settled"], 2);
         assert_eq!(
-            report["hit_receipts"][0]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
             "GE_Player_Chaos_Skill1_Damage"
         );
         assert_eq!(
@@ -178,7 +178,7 @@ fn chaos_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"
         );
         assert_eq!(
-            report["hit_receipts"][1]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
             "GE_Player_Chaos_Skill2_Damage"
         );
         assert_eq!(
@@ -222,7 +222,11 @@ fn chaos_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             } else {
                 ("GE_Player_Chaos_UltraSkill2_Damage", final_num, final_den)
             };
-            assert_eq!(receipt["damage_effect_id"], packet, "hit {index}");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, receipt)["packet"]["damage_effect_id"],
+                packet,
+                "hit {index}"
+            );
             assert_eq!(
                 receipt["non_crit_damage"],
                 json!(format!("{}/{}", expected_num, expected_den)),
@@ -423,7 +427,11 @@ fn chaos_normal_chain_damage_multiplicity_loop_and_resonance() {
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 13);
         for (i, (expected_packet, exp_num, exp_den)) in expected_hits.iter().enumerate() {
-            assert_eq!(receipts[i]["damage_effect_id"], *expected_packet, "hit {i}");
+            assert_eq!(
+                crate::simulation::tests::support::hit_metadata(&report, &receipts[i])["packet"]["damage_effect_id"],
+                *expected_packet,
+                "hit {i}"
+            );
             assert_eq!(
                 receipts[i]["non_crit_damage"],
                 json!(format!("{}/{}", exp_num, exp_den)),
@@ -487,13 +495,16 @@ fn chaos_normal_chain_reset_boundaries_and_noop_switch() {
     let report = super::edgar_full::run(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 4);
-    assert_eq!(hits[3]["damage_effect_id"], "GE_Player_Chaos_Melee1_Damage");
+    assert_eq!(
+        crate::simulation::tests::support::hit_metadata(&report, &hits[3])["packet"]["damage_effect_id"],
+        "GE_Player_Chaos_Melee1_Damage"
+    );
 
     req.actions = vec![normal(0), super::reactions::switch(READY, 0), normal(READY)];
     let report = super::edgar_full::run(&req);
     assert_eq!(report["hits_settled"], 3);
     assert_eq!(
-        report["hit_receipts"][2]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
         "GE_Player_Chaos_Melee2_1_Damage"
     );
 
@@ -518,7 +529,7 @@ fn chaos_normal_chain_reset_boundaries_and_noop_switch() {
     let report = super::edgar_full::run(&req);
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(
-        report["hit_receipts"][1]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
         "GE_Player_Chaos_Melee1_Damage"
     );
 }
@@ -538,7 +549,7 @@ fn chaos_normal_chain_uses_purchased_talent_and_leaves_later_packets_pending() {
     let delivered = super::edgar_full::run(&req);
     assert_eq!(delivered["hits_settled"], 9);
     assert_eq!(
-        delivered["hit_receipts"][8]["damage_effect_id"],
+        crate::simulation::tests::support::json_hit_at(&delivered, 8)["packet"]["damage_effect_id"],
         "GE_Player_Chaos_Melee4_2_Damage"
     );
     assert_eq!(delivered["hit_receipts"][8]["time_us"], 2_907_616);

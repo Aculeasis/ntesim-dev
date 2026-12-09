@@ -4,6 +4,9 @@ impl GameScenarioReport {
     /// Validate concrete damage-parent links without inferring a missing cast.
     pub fn validate_damage_parentage(&self) -> Result<(), String> {
         for index in 0..self.hit_receipts.len() {
+            if self.hit_metadata(&self.hit_receipts[index]).is_none() {
+                return Err("Hit receipt has no catalog entry.".into());
+            }
             validate_hit_parent(&self.hit_receipts, index, |hit| HitParentage {
                 parent_hit_index: hit.parent_hit_index,
                 time_us: hit.time_us,

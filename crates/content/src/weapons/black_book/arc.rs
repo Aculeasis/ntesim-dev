@@ -166,7 +166,7 @@ pub(crate) fn activate(
             },
         ),
     });
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now_us,
         phase: "ActionAdmission".into(),
         event_kind: "black_book_arc_startup".into(),
@@ -211,7 +211,7 @@ pub(crate) fn startup_complete(
         .black_book
         .pending_startup = None;
     if ctx.state.actors[actor_index].hp == 0 {
-        ctx.trace.push(GameEventReceipt {
+        ctx.trace.detail(|| GameEventReceipt {
             time_us: ctx.state.current_time_us,
             phase: "ActionAdmission".into(),
             event_kind: "black_book_arc_startup_cancelled".into(),
@@ -252,7 +252,7 @@ pub(crate) fn startup_complete(
         state.chaos_damage_bonus = parameters.chaos_damage_bonus;
         state.break_attack_ratio = parameters.break_attack_ratio;
     }
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: start_us,
         phase: "ActionAdmission".into(),
         event_kind: "black_book_arc".into(),
@@ -326,7 +326,7 @@ pub(crate) fn interrupt_startup(
             ) if *queued_actor == actor_index && *generation == pending.generation
         )
     });
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "SettlementAndDeath".into(),
         event_kind: "black_book_arc_startup_cancelled".into(),

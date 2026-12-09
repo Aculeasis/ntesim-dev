@@ -28,7 +28,7 @@ pub(crate) fn observe_support(
     state: &mut GameSimulatorState,
     actor: usize,
     metadata: &crate::simulation::metadata::ActionMetadata,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
 ) -> Result<(), String> {
     if state.actors[actor].hp == 0
         || metadata.input_role != Some(crate::simulation::metadata::InputActionRole::Qte)
@@ -53,7 +53,7 @@ pub(crate) fn observe_support(
 fn grant_key(
     state: &mut GameSimulatorState,
     owner: usize,
-    trace: &mut Vec<GameEventReceipt>,
+    trace: &mut crate::simulation::GameTrace,
     reason: &str,
 ) -> Result<(), String> {
     let keys = &mut state.actors[owner].character.edgar_mut()?.keys_of_truth;
@@ -61,7 +61,7 @@ fn grant_key(
     *keys = before
         .saturating_add(1)
         .min(super::awakenings::KEYS_CAPACITY);
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: "edgar_key_of_truth_granted".into(),
@@ -119,7 +119,7 @@ fn heal(
         base = base.mul(ExactFraction::new(23, 20)?)?;
     }
     let settlement = ctx.settle_healing(owner, recipient, base)?;
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ProcCallback".into(),
         event_kind: if skill {
@@ -247,7 +247,7 @@ pub(crate) fn spawn(
             BuffSourceLifetime::WhileAlive,
         )?;
     }
-    ctx.trace.push(GameEventReceipt {
+    ctx.trace.detail(|| GameEventReceipt {
         time_us: now,
         phase: "ProcCallback".into(),
         event_kind: "edgar_field_spawned".into(),
