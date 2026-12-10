@@ -430,7 +430,7 @@ try {
   ).version;
   const environment = JSON.parse(
     execFileSync(
-      "python",
+      process.platform === "win32" ? "python" : "python3",
       [
         "-c",
         'import sys,json; sys.path.insert(0, sys.argv[1]); from cargo import engine_source_sha256; from cpu_limit import limit_cpus; print(json.dumps({"engine":engine_source_sha256(),"cpus":limit_cpus(4)}))',

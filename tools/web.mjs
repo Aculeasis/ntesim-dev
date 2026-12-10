@@ -6,6 +6,7 @@ import { runLogged } from "./tool_output.mjs";
 import { selectWebTests } from "./web_tests.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const python = process.platform === "win32" ? "python" : "python3";
 const modules = path.join(root, "cache/web/node_modules");
 const command = process.argv[2] || "check";
 const extra = process.argv.slice(3);
@@ -155,7 +156,7 @@ const args = {
   ],
 }[command];
 if (command === "test" && selection.needsBuild) {
-  const build = run("python", [
+  const build = run(python, [
     path.join(root, "tools/cpu_limit.py"),
     "--",
     process.execPath,
@@ -166,7 +167,7 @@ if (command === "test" && selection.needsBuild) {
 }
 const result = run(
   ["test", "verify-trials", "teams", "teams-check"].includes(command)
-    ? "python"
+    ? python
     : process.execPath,
   ["test", "verify-trials", "teams", "teams-check"].includes(command)
     ? [

@@ -29,7 +29,7 @@ export function teamGeneratorHash() {
 }
 export function currentEngineHash() {
   return execFileSync(
-    "python",
+    process.platform === "win32" ? "python" : "python3",
     [
       "-c",
       "import sys; sys.path.insert(0, 'tools'); from cargo import engine_source_sha256; print(engine_source_sha256())",

@@ -65,14 +65,18 @@ class CargoToolchainTests(unittest.TestCase):
         self.assertTrue(all(call.args[0][1] == "which" for call in run.call_args_list))
 
     def test_offline_missing_or_wrong_version_never_installs(self):
+        env = {"RUSTUP_AUTO_INSTALL": "1"}
         for found, version in ((False, ""), (True, "rustc 0.0.0 (fixture)")):
             with self.subTest(found=found):
                 result = subprocess.CompletedProcess([], 0 if found else 1, "other/bin/rustc" if found else "")
                 with patch.object(cargo.subprocess, "run", return_value=result) as run:
                     with patch.object(cargo.subprocess, "check_output", return_value=version):
                         with self.assertRaisesRegex(RuntimeError, "offline mode forbids"):
-                            cargo.resolve_toolchain({}, offline=True)
+                            cargo.resolve_toolchain(env, offline=True)
                 self.assertTrue(all(call.args[0][1] == "which" for call in run.call_args_list))
+                self.assertTrue(all(call.kwargs["env"]["RUSTUP_AUTO_INSTALL"] == "0"
+                                    for call in run.call_args_list))
+        self.assertEqual(env["RUSTUP_AUTO_INSTALL"], "1")
 
     def test_online_install_uses_only_local_home_and_is_verified(self):
         installed = False

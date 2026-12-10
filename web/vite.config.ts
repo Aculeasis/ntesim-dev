@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from '../cache/web/node_modules/vite/dist/node/index.js';
 import react from '../cache/web/node_modules/@vitejs/plugin-react/dist/index.js';
 import { presetDirectory, syncStudioPresets, checkTeamCatalog } from '../tools/studio_presets.mjs';
+const python = process.platform === 'win32' ? 'python' : 'python3';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   modules = path.join(root, 'cache/web/node_modules'),
   out = path.join(root, 'target/web');
 const studioBuild = JSON.parse(
-  execFileSync('python', [path.join(root, 'tools/studio_build.py')], {
+  execFileSync(python, [path.join(root, 'tools/studio_build.py')], {
     cwd: root,
     encoding: 'utf8',
   }),
@@ -63,7 +64,7 @@ function offline(): Plugin {
   return {
     name: 'ntesim-offline',
     closeBundle() {
-      execFileSync('python', [path.join(root, 'tools/browser_distribution.py'), 'stage', out], {
+      execFileSync(python, [path.join(root, 'tools/browser_distribution.py'), 'stage', out], {
         cwd: root,
         stdio: 'inherit',
         env: {

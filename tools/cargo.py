@@ -18,10 +18,11 @@ PIN = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["ch
 
 def find_compiler(env):
     """Read installed toolchains without asking a rustup shim to install one."""
+    discovery_env = {**env, "RUSTUP_AUTO_INSTALL": "0"}
     for toolchain in (PIN, "stable"):
         found = subprocess.run(
             ["rustup", "which", "--toolchain", toolchain, "rustc"],
-            env=env, capture_output=True, text=True,
+            env=discovery_env, capture_output=True, text=True,
         )
         if found.returncode == 0:
             compiler = found.stdout.strip()
