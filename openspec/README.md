@@ -2,7 +2,7 @@
 
 Accepted requirements live in `specs/<capability>/spec.md`. Detailed interface references stay with their capability; mechanics evidence remains under [docs/mechanics](../docs/mechanics/README.md). Requirements are not a declaration that every scenario currently passes.
 
-Tracked changes keep their proposal, design, specification deltas and verifiable tasks in `changes/<name>/`. Completed tracked changes go to `changes/archive/`. Obsolete pre-migration queues and completion logs are deleted. The [direct workflow](../docs/DEVELOPMENT.md#direct-fixes) covers local corrections.
+Tracked changes keep their proposal, design, specification deltas and verifiable tasks in `changes/<name>/`. Completed tracked changes go to `changes/archive/`. The [direct workflow](../docs/DEVELOPMENT.md#direct-workflow) covers audits, maintenance, behavior-preserving refactors, and local corrections.
 
 ## Working with changes
 

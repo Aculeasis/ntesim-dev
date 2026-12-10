@@ -26,9 +26,9 @@ On Windows, `npm.cmd` also works from PowerShell. The global install writes outs
 
 Agents run the CLI examples inside generated skills through `python tools/openspec.py`, retaining the original arguments. This enforces the pin and four-CPU process limit without modifying upstream skills. The plain global command remains available for discovery and manual invocation.
 
-For new capabilities, simulation mechanics changes, and material changes to behavior, public contracts, architecture, or tooling, use a tracked change. For local corrections, see [Direct fixes](#direct-fixes).
+Use a tracked change for new capabilities, simulation mechanics changes, and material changes to behavior, public contracts, architecture, or tooling. Use the [direct workflow](#direct-workflow) for open-ended maintenance and local corrections.
 
-1. Select the user's requested change, or resume the saved selected change. With several open changes and no selection, ask which one; with none, await a real request instead of inventing a backlog.
+1. Select the user's requested change or resume the saved selected change. Ask which one if the user requests continuation and the intended change is ambiguous.
 2. Explore only the relevant capability, detailed reference, mechanics evidence and current implementation. Draft a focused proposal, behavioral delta, design and verifiable tasks using the standard `spec-driven` schema. `$openspec-propose` is planning-only; use `$openspec-apply-change` when implementation is authorized. A user request to perform the full work already supplies that authorization.
 3. Implement the tasks and keep their checkboxes and artifacts current. Update a requirement's complete block and scenarios under `MODIFIED`; keep supporting reference edits in the same change. Pure refactors/tooling/docs without behavioral changes can declare `skip_specs: true` in `.openspec.yaml`. Do not manufacture requirements for a typo or implementation-only edit.
 4. Run the applicable existing tests and review the diff. `python tools/openspec.py validate --all --strict --no-interactive --concurrency 4` checks documents; `python tools/checkpoint.py run` checks the affected integration boundary. Requirements are not proof of passing tests or verified game facts.
@@ -36,11 +36,11 @@ For new capabilities, simulation mechanics changes, and material changes to beha
 
 Use short behavior requirements with concrete GIVEN/WHEN/THEN scenarios. Keep public formats/limits in a capability's detailed reference, decisions in design/ADRs and source facts/uncertainty/independent calculations in mechanics references. Delete obsolete documents and repair links. Archived OpenSpec changes preserve actual work; do not import pre-migration completion prose as fictional changes.
 
-### Direct fixes
+### Direct workflow
 
-Small, local corrections within an existing capability can be made directly when they require no design decision or coordination across components. Examples include fixing copy, correcting a catalog label, and sorting an existing UI list by display name.
+Start requested audits, documentation maintenance, behavior-preserving refactors, and local fixes directly. Scope may span components and emerge from the review. Apply confirmed edits in increments that can be reviewed and verified independently. If a finding calls for a material change to architecture, tooling, a public contract, or behavior, use a tracked change for that work and continue independent maintenance directly.
 
-Edit the affected files, run the focused checks for that behavior, and review the diff. If the fix needs a new or revised requirement, update its capability spec directly and run strict OpenSpec validation. Run the normal checkpoint. Direct fixes require no proposal, design, task list, or archive.
+Correct accepted requirements and references in place when the intended contract is established. Use code and checks to verify the implementation, and source evidence to resolve mechanics claims. Run the focused checks and review the diff. Run strict OpenSpec validation for spec edits and the normal checkpoint for delivery. Temporary file inventories and findings belong under `cache/`.
 
 ## Evidence and modeling
 
