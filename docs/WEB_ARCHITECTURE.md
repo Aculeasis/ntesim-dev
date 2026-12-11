@@ -38,14 +38,11 @@ Run, preserving the executed identity of any previous Results/Sample. Active
 execution permits browsing but disables team loading. Filters survive reopening
 within the app session and do not extend stored-draft contracts.
 
-The offline `tools/studio_teams.mts` generator consumes Rust inspection and native
-streaming trial aggregates through the existing WASM client. TypeScript only
-projects display metadata; Rust owns per-trial rates and mean DPS. The build/check
-boundary validates exact source, current engine/WASM and generator identity;
-stale values require regeneration. Raw outcomes and reusable calculation cache
-stay in `cache/studio-teams/`. See
-[Team list generation](DEVELOPMENT.md#studio-team-list-generation) for commands
-and the intentionally different authored scenario conditions.
+The offline `tools/studio_teams.mts` generator uses the WASM client to read the
+party and mean DPS from Rust. Ordinary builds and checks validate the catalog
+structure. Studio displays the last saved calculation. See
+[Team list generation](DEVELOPMENT.md#studio-team-list-generation) for manual
+refresh, cache reuse and release preparation.
 
 Domain code cannot import React, features or infrastructure. Infrastructure cannot import features or components. Components receive data and callbacks; they do not run the engine. Engine requests/reports use explicit contracts; dynamic expressions and unconsumed engine metadata use `unknown` with guards. The architecture regression rejects application JavaScript, untyped escape hatches, HTML injection and handwritten modules/styles longer than 350 lines. Generated JSON and universal WASM glue are outside that limit. Prefer one responsibility per file; the limit is a guard, not a target.
 
@@ -72,15 +69,7 @@ Before aggregation the Rust collector rejects failed or incomplete executions, m
 
 ## Toolchain and build
 
-Use Node 24 LTS and npm. From the repository root:
-
-```sh
-node tools/web.mjs install
-node tools/web.mjs check
-node tools/web.mjs format-check
-node tools/web.mjs test
-node tools/web.mjs dev
-```
+Follow the [Local Studio setup](../README.md#local-studio) for the first build and the [Runbook](RUNBOOK.md#browser-and-wasm) for native/WASM rebuilds and web checks.
 
 `install` copies the committed manifest/lock into `cache/web` and runs `npm ci --ignore-scripts`. Integrity hashes and versions come from `web/package-lock.json`. Dependencies and npm/Vite caches stay in `cache/`; the launcher resolves them without another `node_modules` directory. The runtime test configuration resolves React's JavaScript exports; strict checking resolves its declarations. `dev` serves localhost:5173. `test` first makes a fresh production build for the offline manifest regression.
 
@@ -96,7 +85,7 @@ The editor and Worker share the pointer-free client and NTE wire v1 decoder desc
 
 Serve `.wasm` with `Content-Type: application/wasm`. The editor and Worker instantiate the fetched Response with `WebAssembly.instantiateStreaming`, preserving the asset URL for browser debuggers. Hosts with other MIME types or runtimes without streaming fall back to bytes; those loads may retain Firefox's synthetic WASM URL and its source-map warning. HTTP and compilation failures remain visible.
 
-`tools/build_web_names.mjs` and `tools/build_studio_catalog.mjs` produce display JSON from the frozen package. Do not regenerate frozen evidence to change display code. Builds/tests require no game installation, upstream checkout or acquisition tools. [Portable distribution](BROWSER_DISTRIBUTION.md) ships identity illustrations and original SVG icons; source-site descriptions and acquisition evidence remain excluded. The typed UI artwork map resolves canonical display IDs to bundled files without reconstructing mechanics.
+Studio reads the checked-in [display catalog](../web/src/generated/catalog.json) and [localized names](../web/src/generated/names.json). Builds/tests require no game installation, upstream checkout or acquisition tools. [Portable distribution](BROWSER_DISTRIBUTION.md) ships identity illustrations and original SVG icons; source-site descriptions and acquisition evidence remain excluded. The typed UI artwork map resolves canonical display IDs to bundled files without reconstructing mechanics.
 
 The pinned gcsim v2.47.2 tree (`caf738dc807a646e2eee7e7b572f225dd6deb510`) was read as architectural evidence. Its tagged license is MIT; this refactor copies no upstream implementation. Dependency licensing remains separate from game artwork ownership; see `NOTICE` and the generated production `licenses/runtime.txt`.
 

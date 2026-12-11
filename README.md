@@ -14,7 +14,7 @@ The engine advances an event-driven combat clock and keeps state across actions.
 
 ## Getting started
 
-Run the commands below from the repository root. Native development requires Python 3.11+ and rustup on PATH. The Rust version is pinned in [rust-toolchain.toml](rust-toolchain.toml). Local Studio development also requires Node.js 22.12+ and npm. The simulator runs without an installed game client.
+Run the commands below from the repository root. Native development requires Python 3.11+ and rustup on PATH. On Linux and WSL, install a C linker and libc development files (`build-essential` on Ubuntu). The Rust version is pinned in [rust-toolchain.toml](rust-toolchain.toml). For local Studio development, use Node.js 24 and npm. The simulator runs without an installed game client.
 
 ### Native CLI
 
@@ -32,13 +32,15 @@ The resulting binary is `target/debug/ntesim.exe` on Windows and `target/debug/n
 
 ### Local Studio
 
-Install the WASM target into the rustup home used by the Cargo wrapper. If the wrapper installed Rust under `cache/rustup`, point `RUSTUP_HOME` at that directory when running `rustup target add`.
+On a fresh checkout, use the project's Rust cache for both rustup and the Cargo wrapper. From the repository root, set `export RUSTUP_HOME="$PWD/cache/rustup"` in Bash or `$env:RUSTUP_HOME = Join-Path (Get-Location) 'cache/rustup'` in PowerShell. If the wrapper already uses a matching system toolchain, keep that rustup home instead.
+
+Run the following in the same shell. The first build downloads the pinned tools and dependencies.
 
 ```sh
-node tools/web.mjs install
-rustup target add wasm32-unknown-unknown
 python tools/cargo.py install wasm-bindgen-cli --version 0.2.128 --locked --root cache/wasm-bindgen --jobs 4
+rustup target add wasm32-unknown-unknown
 python tools/cargo.py build -p ntesim-wasm --release --target wasm32-unknown-unknown --locked
+node tools/web.mjs install
 node tools/web.mjs dev
 ```
 

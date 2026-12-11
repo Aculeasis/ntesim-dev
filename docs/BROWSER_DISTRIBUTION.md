@@ -7,9 +7,8 @@ It needs no game installation, research package or backend. The
 
 ## Build and exercise
 
-Use the pinned Rust/toolchain and WASM generator from the [runbook](RUNBOOK.md),
-Python 3.11+, Node 22.12+ and npm. Install the web lockfile with
-`node tools/web.mjs install`, then:
+Use the [Local Studio setup](../README.md#local-studio) to install the pinned
+Rust toolchain, WASM generator and web dependencies. From the prepared checkout:
 
 ```sh
 python tools/browser_distribution.py build --output target/distribution/studio.zip

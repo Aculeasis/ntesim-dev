@@ -504,6 +504,35 @@ class CheckpointTests(unittest.TestCase):
             self.assertIn("ntesim-research", calls[2])
             self.assertNotIn("ntesim-content", calls[2])
 
+    def test_game_script_checks_use_present_gameplay_sources_and_follow_native_build(self):
+        edited = "presets/studio/team rotation.nte"
+        added = "examples/baselines/new.nte"
+        deleted = "presets/native/old.nte"
+        synthetic = "examples/synthetic-rotation.nte"
+        ignored = "presets/studio/scratch.nte"
+        for name in (edited, added, deleted, synthetic, ignored):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("test input", encoding="utf-8")
+        self.git("add", edited, deleted, synthetic)
+        (self.root / deleted).unlink()
+        with (self.root / ".gitignore").open("a", encoding="utf-8") as ignore:
+            ignore.write(ignored + "\n")
+
+        plan = checkpoint.check_plan(self.root, [edited, deleted, synthetic])
+        names = [item["name"] for item in plan]
+        self.assertLess(names.index("native-build"), names.index("validate-script:" + edited))
+        focused = [item for item in plan if item["name"].startswith("validate-script:")]
+        self.assertEqual([item["command"][1:] for item in focused], [["validate-script", edited]])
+
+        compiler = "crates/content/src/dsl/parser/statements.rs"
+        for changed, full in (([], True), ([compiler], False)):
+            checks = checkpoint.game_script_checks(self.root, changed, full=full)
+            self.assertEqual([item["command"][-1] for item in checks], [added, edited])
+            self.assertIn(focused[0], checks)
+        self.assertEqual(checkpoint.game_script_checks(self.root, [compiler.replace(".rs", "_tests.rs")],
+                                                       full=False), [])
+
     def test_native_build_caching_and_artifact_invalidation(self):
         self.change_readme()
         native = self.root / ("target/debug/ntesim.exe" if os.name == "nt" else "target/debug/ntesim")
@@ -560,7 +589,8 @@ class CheckSelectionTests(unittest.TestCase):
             (("tools/browser_distribution.py",), {"web-tests", "wasm-build", "python-tests"}, {"rust-quality"}),
             (("tools/native_distribution.py",), {"web-tests", "wasm-build", "python-tests"}, {"rust-quality"}),
             (("licenses/pcg32-NOTICE.txt",), {"web-tests", "wasm-build"}, {"rust-quality"}),
-            (("presets/studio/s1.nte",), {"native-build"}, {"wasm-build", "web-tests"}),
+            (("presets/studio/s1.nte",), {"native-build", "validate-script:presets/studio/s1.nte"},
+             {"wasm-build", "web-tests", "validate-script:presets/studio/s2.nte"}),
             (("crates/wasm/js/wire.js",), {"web-tests", "wasm-build", "native-wasm-parity"}, set()),
             (("Cargo.lock",), {"wasm-build", "wasm-smoke"}, {"web-tests"}),
         ]

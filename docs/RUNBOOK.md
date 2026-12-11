@@ -57,9 +57,9 @@ python tools/checkpoint.py run --extra-checks cache/checkpoint/extra-checks.json
 python tools/checkpoint.py install-hook
 ```
 
-`plan` prints the changed paths and required commands without running checks. `run` executes or reuses individually fingerprinted successful [boundary checks](DEVELOPMENT.md#choosing-checks) and writes a receipt only when all pass for unchanged inputs. `verify` is silent on success and rejects stale/missing checks or a staged tree different from the tested tree. A failed rerun removes the receipt and preserves the failing exit code; passing earlier checks remain reusable only for unchanged dependencies. `--fresh` clears reuse, `--full` selects all workspace/data/browser boundaries. Finish edits/review before the ordinary run; after a failure use focused checks then rerun once. Add independent task checks as a JSON array of argument arrays, for example `[["python", "tools/cargo.py", "test", "-p", "ntesim-content", "mint", "--locked", "--offline"]]`; the runner resolves `python` to its own interpreter and executes without shell expansion. Source checks remain silent on success with full logs under `cache/tool-logs/`.
+`plan` prints the changed paths and required commands without running checks. `run` executes or reuses individually fingerprinted successful [boundary checks](DEVELOPMENT.md#choosing-checks) and writes a receipt only when all pass for unchanged inputs. `verify` is silent on success and rejects stale/missing checks or a staged tree different from the tested tree. A failed rerun removes the receipt and preserves the failing exit code; passing earlier checks remain reusable only for unchanged dependencies. `--fresh` clears reuse. `--full` selects the workspace regression suite. Finish edits/review before the ordinary run; after a failure use focused checks then rerun once. Add independent task checks as a JSON array of argument arrays, for example `[["python", "tools/cargo.py", "test", "-p", "ntesim-content", "mint", "--locked", "--offline"]]`; the runner resolves `python` to its own interpreter and executes without shell expansion. Source checks remain silent on success with full logs under `cache/tool-logs/`.
 
-Native mechanics work uses Rust/native checks. Source/report/WASM changes add bounded WASM/Worker smoke checks; web/JS edits and run --full retain full native/WASM/Worker parity and browser checks. [Check selection](DEVELOPMENT.md#choosing-checks) owns exact paths and reuse semantics.
+Native mechanics work uses Rust/native checks. Source/report/WASM changes add bounded WASM/Worker smoke checks. Web/JS edits and `run --full` select native/WASM parity and the web regression suite. Chrome acceptance and verification of packaged ZIPs are separate commands. See [check selection](DEVELOPMENT.md#choosing-checks) for their entry points and checkpoint reuse.
 
 `run` also saves per-command elapsed seconds and exit codes to `cache/checkpoint/timings.json`, including completed checks in a failed batch and `reused: true` for cache hits. Input mutation reports changed paths and retains only independently unchanged successes, but never issues a receipt. This diagnostic file does not authorize a commit; only the unchanged-input receipt does. Compare warm runs separately from first builds after changing compiler profiles, and avoid concurrent measurements when comparing elapsed times.
 
@@ -68,7 +68,6 @@ Native mechanics work uses Rust/native checks. Source/report/WASM changes add bo
 ```sh
 python tools/cargo.py test --workspace --locked --offline
 python tools/cargo.py fmt --all -- --check
-python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D warnings
 python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D warnings
 python tools/check.py -- python -m unittest discover -s tests
 python tools/check.py -- python tools/python_tests.py
@@ -176,21 +175,23 @@ These commands consume current typed content and maintained research inputs. Som
 
 ## Browser and WASM
 
+Start with the [Local Studio setup](../README.md#local-studio) on a fresh checkout.
+For routine web checks, build the native CLI used by the integration tests and
+rebuild WASM after Rust changes, then run:
+
 ```sh
-node tools/web.mjs install
+python tools/cargo.py build -p ntesim-cli --locked --offline
 python tools/cargo.py build -p ntesim-wasm --release --target wasm32-unknown-unknown --locked --offline
 node tools/web.mjs check
-python tools/check.py -- node tools/build_studio_scenarios.mjs
 node tools/web.mjs format-check
 node tools/web.mjs test
-node tools/web.mjs dev
 ```
 
-install uses the committed lockfile under cache/web. The studio generators require a current native CLI: stats use the audited frozen catalog; scenarios execute the active examples before generating browser inputs. Historical review receipts are not active templates. test rebuilds production assets when the selection includes offline tests. dev serves localhost:5173 and does not register a Service Worker.
+`test` rebuilds production assets when the selection includes offline tests. `dev` serves localhost:5173. Regenerate structured browser scenarios with `python tools/check.py -- node tools/build_studio_scenarios.mjs` after changing their native example inputs.
 
-Install the pinned binding generator once: `python tools/cargo.py install wasm-bindgen-cli --version 0.2.128 --locked --root cache/wasm-bindgen --jobs 4`. The Cargo helper generates version-matched glue and declarations in `target/wasm-bindgen/` after every successful WASM build. The studio and Node tests load `target/wasm-bindgen/ntesim_wasm_bg.wasm`; raw Cargo WASM is only a generator input. Rebuild after Rust changes. Vite bundles the processed binary and generated glue into `target/web/assets/`. Shared authored transport sources live in `crates/wasm/js/`; generated files remain untracked.
+The Cargo helper uses the pinned binding generator to produce version-matched glue and declarations in `target/wasm-bindgen/` after every successful WASM build. Studio and Node tests load `target/wasm-bindgen/ntesim_wasm_bg.wasm`. Vite bundles the processed binary and generated glue into `target/web/assets/`. Shared authored transport sources live in `crates/wasm/js/`.
 
-Measure full S5 batches in an isolated Node Worker with `python tools/cpu_limit.py -- node tools/benchmark_wasm_transport.mjs`. Seven alternating warm measurements compare binary with lossless JSON on the same engine, seeds and full reports; `	arget/verification/wasm-transport.json` records medians, byte sizes, artifact identities and exact equality. This transport benchmark does not establish gameplay coverage or browser UI throughput.
+Measure full S5 batches in an isolated Node Worker with `python tools/cpu_limit.py -- node tools/benchmark_wasm_transport.mjs`. Seven alternating warm measurements compare binary with lossless JSON on the same engine, seeds and full reports. The benchmark writes medians, byte sizes, artifact identities and exact equality to `cache/verification/wasm-transport.json`.
 
 Focused tests accept repository-relative `web/tests/...` or web-relative `tests/...` paths; omitted paths run the full suite. Node test flags use `--flag=value` syntax. The runner uses four file workers, a 120-second deadline per file and a 180-second overall deadline (`NTESIM_TEST_TIMEOUT_MS` overrides the latter). Full logs and individual test durations remain in `cache/tool-logs/`.
 
@@ -207,7 +208,7 @@ Build current native/WASM artifacts before boundary tests. The source contract s
 
 The CLI `run-game-suite SCENARIOS.json` accepts an array of 1–512 independent game requests (16 MiB maximum). It returns ordered `reports`, shared current-content/request identities and the hash of the complete request array. Failed execution receipts remain visible and produce exit 2; scenario validation errors include their array index. `project-studio-actors REQUESTS.json` similarly projects 1–512 actor requests (4 MiB maximum) with one current-content projection. Single-request commands retain their contracts.
 
-Web commands automatically bundle the authored [studio scripts](../presets/studio/README.md) and their catalog. Edit `presets/studio/*.nte` and `index.json`; no manual generator or TypeScript edits are needed to add a menu preset. Development watches these inputs. Native request fixtures remain separate.
+Web commands automatically bundle the authored [Studio scripts](../presets/studio/README.md) from `presets/studio/*.nte` and `index.json`. Development watches these inputs. When adding a selectable preset, run the [Team list generator](DEVELOPMENT.md#studio-team-list-generation) to include its row in the saved catalog.
 
 ```sh
 python tools/cargo.py build -p ntesim-wasm --release --target wasm32-unknown-unknown --locked --offline
@@ -242,10 +243,11 @@ dependency licenses using the [native distribution workflow](NATIVE_DISTRIBUTION
 It uses the pinned toolchain/lockfile and excludes browser artwork and research
 data packages. Publication remains separately authorized.
 
-Build and verify a static Studio archive through the
-[browser distribution workflow](BROWSER_DISTRIBUTION.md). It retains exact
-runtime notices and SVG visuals, excludes game artwork and exercises the
-relocated application in Chrome. No deployment or publication is implicit.
+The static Studio archive includes third-party game illustrations in WebP format,
+original SVG icons and attribution in `site/NOTICE`. The
+[browser distribution workflow](BROWSER_DISTRIBUTION.md) covers packaging and
+verification of the relocated application in Chrome. Deployment and publication
+require explicit authorization.
 
 Save exact engine/data/input identities, seeds, hypotheses, budgets, reports and commands. Use independent verifiers appropriate to the mechanic; existing reviews are historical evidence, not checks rerun for a new commit. Benchmarks are optional measured workloads, not gameplay validation.
 

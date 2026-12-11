@@ -212,6 +212,23 @@ def browser_boundaries(changed, *, full=False, wasm_smoke=False):
     return browser, browser or wasm_smoke or api or toolchain or bundled
 
 
+def game_script_checks(root, changed, *, full):
+    compiler_changed = any(name.startswith("crates/content/src/dsl/") and name.endswith(".rs")
+                           and "/tests/" not in name and not name.endswith(("/tests.rs", "_tests.rs"))
+                           for name in changed)
+    if full or compiler_changed:
+        listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                     "--", "examples/*.nte", "presets/*.nte")
+        candidates = [path.decode("utf-8") for path in listed.split(b"\0") if path]
+    else:
+        candidates = changed
+    cli = root / "target/debug" / ("ntesim.exe" if os.name == "nt" else "ntesim")
+    return [check(f"validate-script:{path}", [str(cli), "validate-script", path])
+            for path in sorted(candidates)
+            if path.startswith(("examples/", "presets/")) and path.endswith(".nte")
+            and not re.fullmatch(r"examples/synthetic-[^/]*\.nte", path) and (root / path).is_file()]
+
+
 def check_plan(root, changed, *, full=False, wasm_smoke=False):
     # Deletions still need a static pass: removing Markdown can leave inbound links broken.
     docs = [name for name in changed if name.lower().endswith(".md")]
@@ -291,6 +308,7 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
                                                    "--all-targets", "--locked", "--offline", "--", "-D", "warnings"]))
     if runtime or data or scenarios or wasm:
         commands.append(check("native-build", ["python", "tools/cargo.py", "build", "-p", "ntesim-cli", "--locked", "--offline"]))
+        commands.extend(game_script_checks(root, changed, full=full))
     if wasm:
         commands.append(check("wasm-build", ["python", "tools/cargo.py", "build", "-p", "ntesim-wasm", "--release",
                                             "--target", "wasm32-unknown-unknown", "--locked", "--offline"]))

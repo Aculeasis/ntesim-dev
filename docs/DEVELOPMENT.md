@@ -4,7 +4,7 @@
 
 ## OpenSpec workflow
 
-Use Node.js >=22.12.0 and Python 3.11+. Install the repository-pinned CLI into the ignored cache:
+The OpenSpec CLI requires Node.js >=22.12.0 and the wrapper requires Python 3.11+. For Studio development, follow the [Local Studio setup](../README.md#local-studio). Install the repository-pinned OpenSpec CLI into the ignored cache:
 
 ```sh
 python tools/openspec.py setup
@@ -147,14 +147,15 @@ python tools/check.py -- node tools/web.mjs teams-check
 python tools/check.py -- node tools/web.mjs build
 ```
 
-Refresh explicitly when a new DPS calculation is wanted. Local source edits,
-WASM rebuilds, ordinary builds and routine checks retain the last calculation;
-they neither recalculate DPS nor reject a catalog solely for differing source
-identities. Structure and exact source loading remain checked. An explicit
-refresh requires current WASM and records its real engine/source/generator
-identities. Matching requested calculations may reuse `cache/studio-teams/`;
-changed calculation inputs cannot reuse an old result. Format the generator
-before explicit refresh. No previous calculation cache is required.
+Studio loads the current preset text and shows the DPS from the last refresh.
+After editing a rotation or the engine, leave `team-list.json` as it is until
+you want new DPS values. If selectable preset IDs, labels or their order change,
+run `teams` to synchronize the catalog rows with the menu.
+
+An explicit refresh requires a current WASM build. The saved hashes identify
+the script, engine source, WASM binary and generator used for the calculation.
+The generator reuses results in `cache/studio-teams/` when the inputs match
+and calculates the rest. Format the generator before explicit refresh.
 
 For explicit release preparation, build with `python tools/browser_distribution.py build
 --release --output target/ntesim-browser-release.zip --offline`. This explicit
@@ -311,11 +312,13 @@ Run the focused existing owner/crate/transport check while implementing. Finish 
 
 Maintained `presets/research/` CSV/conditions changes select affected Rust consumers, native/WASM rebuilds and minimal Worker smoke without the full browser suite. Crate-local CSV fixtures select their owning existing tests. Check fingerprints include these inputs; Cargo identities include maintained bundled research inputs. A changed CSV must not reuse a stale test success or old bundled artifact.
 
+After the native build, checkpoint runs `validate-script` on added or edited gameplay `.nte` files in `examples/` and `presets/`. Changes to production Rust files in `crates/content/src/dsl/` and `run --full` select the complete gameplay script set. This checks compilation without running trials or refreshing Team list DPS. The `examples/synthetic-*.nte` files use the [synthetic rotation language](../openspec/specs/synthetic-rotations/reference.md).
+
 Core mechanics and independent numeric/causal expectations belong in Rust. Remove duplicate tests and obsolete verifiers; consolidate related cases in existing boundaries. Keep distinct transport, replay, package and UI checks where those risks exist. Local Team list validation is structural and never performs full DPS recalculation. Explicit refresh and release preparation own calculation freshness.
 
 The baseline validates privacy, Markdown links/anchors and JSON/TOML syntax. OpenSpec changes run strict active and archived validation. Tooling changes run isolated Python files sharing four logical CPUs. Rust source changes run the Python module-boundary checks through the focused architecture test file or through the full Python suite when selected. Quality uses `python tools/cargo.py fmt --all -- --check` and `python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D warnings`; Java/PMD and quality baselines are retired.
 
-Use `python tools/checkpoint.py run --wasm-smoke` at native integration milestones. `run --full` is for explicit complete integration/distribution acceptance. Production browser lifecycle/performance uses `node tools/web.mjs verify-trials --browser`; see [browser performance](BROWSER_PERFORMANCE.md). Ordinary checkpoints do not prepare a release or recalculate Team list DPS.
+Use `python tools/checkpoint.py run --wasm-smoke` at native integration milestones. `run --full` selects workspace tests, native/WASM parity, Worker and web regression checks. To exercise production Studio in Chrome, run `node tools/web.mjs verify-trials --browser` with the [browser prerequisites](BROWSER_PERFORMANCE.md#reproduce). To verify the actual release archives, run the [native](NATIVE_DISTRIBUTION.md) and [Studio](BROWSER_DISTRIBUTION.md#build-and-exercise) distribution checks against the built ZIPs. These commands can be included in the checkpoint with [`--extra-checks`](BROWSER_DISTRIBUTION.md#acceptance).
 
 Successful checks and builds are cached individually under `cache/checkpoint/successes.json`, binding dependency bytes, modes, commands, environment, executables and consumed artifacts. Rust package tests track individual upstream dependency closures, skipping unchanged passing packages when downstream crates or unrelated tests are edited. Builds (`native-build`, `wasm-build`) reuse previous successes when their dependency closures and binary artifacts are unchanged. Failures are never cached. Static and privacy checks run fresh; unknown checks are uncached. A receipt binds the complete unchanged worktree and HEAD; partial staging or edits during checks fail. `run --fresh` forces selected checks to run again. Never edit receipts/cache records to claim success. Read `cache/checkpoint/timings.json` for scope, elapsed times and reuse markers, separating build costs from test execution.
 
