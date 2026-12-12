@@ -7,11 +7,11 @@ use crate::formula::Ratio;
 mod normal_input;
 mod utility;
 
-/// Whether an admitted invocation came from the rotation or from the
-/// engine-owned Support dispatch on a switch.
+/// The route that admitted the invocation, independent of the packet it delivers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AdmissionOrigin {
     Authored,
+    PlayerInput,
     SupportDispatch,
 }
 
@@ -222,7 +222,7 @@ fn record_admission_trace(
     active_actor: usize,
     spend: EnergySpendTrace<'_>,
 ) {
-    trace.push(GameEventReceipt {
+    trace.detail(|| GameEventReceipt {
         time_us,
         phase: "ActionAdmission".into(),
         event_kind: if spend.utility_id.is_some() {
@@ -556,9 +556,10 @@ fn finish_admission(
             &cmd.ability_id,
             metadata,
         )?);
-    } else {
+    } else if cmd.utility.is_none() && origin != AdmissionOrigin::PlayerInput {
+        // A control's own invocation is counted by its player receipt.
         ctx.action_metadata_ledger.compact.push((
-            command_index,
+            cmd.actor_idx,
             super::report_actions::admitted_kind(
                 metadata.action.input_role,
                 metadata.action.primary_slot,

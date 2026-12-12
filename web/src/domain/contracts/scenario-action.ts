@@ -18,13 +18,15 @@ export interface InvokeAction {
   hit_delay_us: number;
 }
 
+export type PlayerInput = 'special' | 'dash' | 'arc' | 'jump';
+
 export type Action =
   | InvokeAction
   | {
       kind: 'player_input';
       timestamp_us: number;
       actor_index: number;
-      input: 'special' | 'dash' | 'arc';
+      input: PlayerInput;
       /** Older serialized requests omit this flag; the runner treats omission as false. */
       critical_success?: boolean;
     }

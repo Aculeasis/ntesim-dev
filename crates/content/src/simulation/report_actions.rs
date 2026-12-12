@@ -6,11 +6,8 @@ use super::{
     },
 };
 
-pub fn admitted_action_kind(metadata: Option<&NormalizedActionPacketMetadata>) -> &'static str {
-    admitted_kind(
-        metadata.and_then(|item| item.action.input_role),
-        metadata.and_then(|item| item.action.primary_slot),
-    )
+pub fn admitted_action_kind(metadata: &NormalizedActionPacketMetadata) -> &'static str {
+    admitted_kind(metadata.action.input_role, metadata.action.primary_slot)
 }
 
 pub(crate) fn admitted_kind(

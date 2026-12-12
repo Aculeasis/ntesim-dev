@@ -106,7 +106,7 @@ pub(crate) fn finish_callback(
 fn qualifies(origin: AdmissionOrigin, role: Option<InputActionRole>) -> bool {
     match origin {
         AdmissionOrigin::SupportDispatch => role == Some(InputActionRole::Qte),
-        AdmissionOrigin::Authored => matches!(
+        AdmissionOrigin::Authored | AdmissionOrigin::PlayerInput => matches!(
             role,
             Some(InputActionRole::RedirectSkill | InputActionRole::Qte)
         ),

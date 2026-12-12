@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { importReportFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 import { mock } from 'node:test';
 import { resumablePrefix } from '../src/features/simulation/useSimulation.ts';
 import { validateChunk } from '../src/infrastructure/worker/parallel_schedule.ts';
@@ -239,5 +240,35 @@ export async function checkBufferedCancellation(controller, delivery, source, se
     oldWorker.onerror({ message: 'obsolete crash' });
     assert.deepEqual(withoutTiming(await replacement), withoutTiming(sequential));
     assert.deepEqual(callbacks, before);
+  }
+}
+
+export async function checkSharedSwitchReport(controller, engine, source) {
+  // The Worker aggregates binary chunks. Compare with the JSON report path,
+  // then restore the delivered means and the underlying damage shares.
+  const scorchSource = engine.editOptions(source, { iteration: 2 });
+  const scorch = await controller.execute('SIMULATE_NTE', { source: scorchSource });
+  const json = engine.invoke('aggregate_trials', {
+    request: scorch.compiled.request,
+    total: 2,
+    reports: [42, 43].map(
+      (seed) => engine.runSourceSample({ compiled: scorch.compiled, seed }).report,
+    ),
+    elapsed_ms: 0,
+  }).data;
+  const text = serializeReportBundle(
+    { source: scorchSource, result: scorch, status: 'complete', failure: null, failedTrial: null },
+    true,
+  );
+  const restored = await importReportFile(new File([text], 'scorch.json'), engine);
+  const expected = json.aggregate.actors[3];
+  assert.equal(expected.actions.qte.mean, 3);
+  assert.equal(expected.actions.invoke.mean, 3);
+  assert.ok(expected.action_damage.qte > 0 && expected.action_damage.invoke > 0);
+  for (const run of [scorch, restored.result]) {
+    const actor = run.aggregate.actors[3];
+    assert.deepEqual(actor.actions, expected.actions);
+    assert.deepEqual(actor.action_damage, expected.action_damage);
+    assert.equal(actor.damage.mean, expected.damage.mean);
   }
 }

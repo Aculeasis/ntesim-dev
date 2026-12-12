@@ -7,7 +7,7 @@ use crate::simulation::{
     report_actions::{damage_kind, player_action_kind},
 };
 use ntesim_contracts::{Quality, TimeBasisPair};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 // Keep the regular batch result inline to avoid an allocation for every seed.
 #[allow(clippy::large_enum_variant)]
@@ -54,9 +54,6 @@ pub(super) struct BatchReceipts {
     bucket_us: u64,
     bins: Vec<u128>,
     actions: Vec<BTreeMap<&'static str, u64>>,
-    admission_kinds: BTreeMap<usize, &'static str>,
-    invocations: Vec<(usize, usize)>,
-    player_controls: BTreeSet<usize>,
     energy: BTreeMap<(usize, GameEnergySource), BTreeMap<String, (f64, f64, f64)>>,
     healing: [f64; 3],
     absorbed: f64,
@@ -103,9 +100,6 @@ impl BatchReceipts {
             bucket_us: 1_000_000,
             bins: Vec::new(),
             actions: vec![BTreeMap::new(); actors],
-            admission_kinds: BTreeMap::new(),
-            invocations: Vec::new(),
-            player_controls: BTreeSet::new(),
             energy: BTreeMap::new(),
             healing: [0.; 3],
             absorbed: 0.,
@@ -173,12 +167,6 @@ impl BatchReceipts {
             for grant in fanout.grants() {
                 self.energy_grant(&event.event_kind, &grant);
             }
-        }
-        if let Some(spend) = event.energy_spend()
-            && event.event_kind == "invoke_ability"
-        {
-            self.invocations
-                .push((spend.command_index, spend.recipient_actor_index));
         }
     }
 
@@ -264,11 +252,10 @@ impl BatchReceipts {
         for event in trace.drain() {
             self.record_trace(&event);
         }
-        for (command, kind) in admissions.compact.drain(..) {
-            self.admission_kinds.entry(command).or_insert(kind);
+        for (actor, kind) in admissions.compact.drain(..) {
+            self.count_action(actor, kind)?;
         }
         for input in state.input_receipts.drain(..) {
-            self.player_controls.insert(input.command_index);
             self.count_action(input.actor_index, player_action_kind(input.input))?;
         }
         let actors = state.actors.len();
@@ -360,17 +347,6 @@ impl BatchReceipts {
             || self.hits_observed != execution.state.hits_settled
         {
             return Err("damage bins and hit count differ from settlement ledger".into());
-        }
-        for (command, slot) in std::mem::take(&mut self.invocations) {
-            if self.player_controls.contains(&command) {
-                continue;
-            }
-            let kind = self
-                .admission_kinds
-                .get(&command)
-                .copied()
-                .unwrap_or("invoke");
-            self.count_action(slot, kind)?;
         }
         let mut damage_by_source = BTreeMap::<_, (u128, u64)>::new();
         let mut action_damage = vec![BTreeMap::new(); self.by_source.len()];

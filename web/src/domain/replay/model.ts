@@ -10,12 +10,17 @@ export function createReplay(
   report: ScenarioReport,
   liveProgram?: LiveProgramDeclarations,
 ) {
-  validateObservations(request, report, liveProgram?.branches, liveProgram?.energy_waits);
+  const admissions = validateObservations(
+    request,
+    report,
+    liveProgram?.branches,
+    liveProgram?.energy_waits,
+  );
   const clocks = new ClockIndex(report);
   const initial = report.state_timeline[0];
   if (!initial || initial.boundary.kind !== 'initial')
     throw new Error('Missing recorded initial state.');
-  const events = replayEvents(report),
+  const events = replayEvents(report, admissions),
     horizon = report.absolute_elapsed_us,
     segments = fieldSegments(request, events, horizon);
   const stateAt = (time: number, limit = Infinity) => {

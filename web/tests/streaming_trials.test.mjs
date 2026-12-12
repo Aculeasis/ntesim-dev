@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import { SimulationController } from '../src/infrastructure/worker/controller.ts';
 import {
   checkChunkRanges,
+  checkSharedSwitchReport,
   checkBufferedCancellation,
   checkOrderedFailures,
   stopWithGap,
   withoutTiming,
 } from './parallel-trial-cases.mjs';
-import { engine } from './native-compiler.ts';
+import { engine, getPresetSource } from './native-compiler.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { installControlledTrialWorker } from './fixtures/controlled_trial_worker.mjs';
 
@@ -81,6 +82,7 @@ try {
   assert.deepEqual(result.report, direct[0].report);
   assert.deepEqual(result.occurrences, direct[0].occurrences);
   assert.equal(result.compiled.input.source, source);
+  await checkSharedSwitchReport(controller, engine, getPresetSource('baicang-scorch'));
   const sample = await controller.execute('SOURCE_SAMPLE', { compiled: result.compiled, seed: 48 });
   assert.deepEqual(sample, direct[6]);
   const replay = createReplay(sample.request, sample.report);

@@ -1,6 +1,7 @@
 import type { ScenarioRequest } from '../contracts/scenario';
 import type {
-  ActionPacketMetadataReceipt,
+  ActionMetadataReceipt,
+  PlayerInputReceipt,
   EnergyFanout,
   EnergyGrant,
   EnergySpend,
@@ -35,19 +36,24 @@ export interface ReplayEvent {
   action: string;
 }
 
-export function replayEvents(report: ScenarioReport): ReplayEvent[] {
+const inputLabels: Record<PlayerInputReceipt['input'], string> = {
+  arc: 'Arc',
+  special: 'Special (G)',
+  dash: 'Dash',
+  jump: 'Jump',
+};
+
+export function replayEvents(
+  report: ScenarioReport,
+  admissions: ReadonlyMap<EnergySpend, ActionMetadataReceipt>,
+): ReplayEvent[] {
   const catalog = report.metadata_catalog ?? [];
-  const metadata = new Map<number, ActionPacketMetadataReceipt['action']>();
-  for (const entry of report.action_metadata_ledger ?? []) {
-    const item = catalog[entry.metadata_id];
-    if (!item) continue;
-    for (const commandIndex of entry.command_indices) {
-      if (!metadata.has(commandIndex)) metadata.set(commandIndex, item.action);
-    }
-  }
   const inputs = new Map(report.player_input_receipts?.map((e) => [e.command_index, e]));
-  const inputLabel = (input: 'arc' | 'special' | 'dash') =>
-    input === 'arc' ? 'Arc' : input === 'special' ? 'Special (G)' : 'Dash';
+  function boundInput(command: number, actor: number, ability: string) {
+    const input = inputs.get(command);
+    if (input?.actor_index !== actor) return;
+    if (input.ability_id === ability || input.input === 'special') return input;
+  }
   const events: ReplayEvent[] = [];
   let traceEnd = 0,
     hitsEnd = 0;
@@ -62,8 +68,10 @@ export function replayEvents(report: ScenarioReport): ReplayEvent[] {
       const fanout = trace.energy_fanout;
       const linkedHit =
         trace.hit_index === undefined ? undefined : report.hit_receipts[trace.hit_index];
-      const action = admitted ? metadata.get(admitted.command_index) : undefined;
-      const input = admitted ? inputs.get(admitted.command_index) : undefined;
+      const action = admitted ? admissions.get(admitted) : undefined;
+      const input = admitted
+        ? boundInput(admitted.command_index, admitted.recipient_actor_index, admitted.ability_id)
+        : undefined;
       const owner =
         trace.event_kind === 'switch_actor'
           ? trace.active_actor
@@ -92,15 +100,18 @@ export function replayEvents(report: ScenarioReport): ReplayEvent[] {
           linkedHit ? catalog[linkedHit.metadata_id]?.action.ability_id : undefined,
         ),
         ...(input
-          ? { action: inputLabel(input.input) }
+          ? { action: inputLabels[input.input] }
           : admitted
             ? { action: actionLabel(admitted.ability_id, action?.input_role) }
             : {}),
       });
     }
     for (const hit of report.hit_receipts.slice(hitsEnd, frame.hits_end)) {
-      const input = hit.command_index === undefined ? undefined : inputs.get(hit.command_index);
       const hitMetadata = catalog[hit.metadata_id];
+      const input =
+        hit.command_index === undefined
+          ? undefined
+          : boundInput(hit.command_index, hit.actor_index, hitMetadata.action.ability_id);
       events.push({
         frameIndex,
         index: events.length,
@@ -112,7 +123,7 @@ export function replayEvents(report: ScenarioReport): ReplayEvent[] {
         action: hit.break_contribution
           ? 'Break'
           : input
-            ? inputLabel(input.input)
+            ? inputLabels[input.input]
             : actionLabel(hitMetadata.action.ability_id, hitMetadata.action.input_role),
         primarySlot: hitMetadata?.action.primary_slot,
         inputRole: hitMetadata?.action.input_role,

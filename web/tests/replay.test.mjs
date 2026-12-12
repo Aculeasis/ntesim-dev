@@ -10,6 +10,8 @@ import { applyActorDelta, applyBuffDiff } from '../src/domain/reports/timeline-f
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
 import {
+  checkJumpControl,
+  checkSharedSwitch,
   checkReplayMeters,
   checkReplayStateValidation,
   checkStudioReplayValidation,
@@ -62,13 +64,6 @@ for (const preset of ['s1', 's2', 's3'])
         assert.throws(
           () => createReplay({ ...request, seed }, emptyIndices),
           /at least one command index/,
-        );
-        const dupIndices = structuredClone(report);
-        const firstIdx = dupIndices.action_metadata_ledger[0].command_indices[0];
-        dupIndices.action_metadata_ledger[0].command_indices = [firstIdx, firstIdx];
-        assert.throws(
-          () => createReplay({ ...request, seed }, dupIndices),
-          /duplicate command indices/,
         );
       }
       const replay = createReplay({ ...request, seed }, report),
@@ -185,6 +180,7 @@ for (const preset of SCRIPT_PRESETS) {
     );
   }
   const playback = createReplay(execution.request, execution.report);
+  if (preset.id === 'baicang-scorch') checkSharedSwitch(execution, playback);
   const hits = playback.events.filter((e) => e.hit);
   if (hits.length) {
     const best = hits.reduce((a, b) =>
@@ -293,6 +289,8 @@ for (const event of liveReplay.events.filter(
   assert.match(liveSource.slice(loc.offset, loc.offset + loc.length), /attack/);
 }
 assert.equal(eventLocation(liveExecution, null), null);
+
+checkJumpControl(engine);
 
 const jiuyuanSource = `
   options duration=12 crit=fixed;

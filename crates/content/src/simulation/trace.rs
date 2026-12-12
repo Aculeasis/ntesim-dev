@@ -42,7 +42,6 @@ impl GameTrace {
         if self.detailed
             || matches!(event.energy_change, Some(GameEnergyReceipt::Grant(_)))
             || event.energy_fanout.is_some()
-            || (event.event_kind == "invoke_ability" && event.energy_spend().is_some())
         {
             self.events.push(event);
         }

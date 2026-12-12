@@ -18,6 +18,7 @@ pub(super) struct EventContext<'a> {
 #[derive(Default)]
 pub(in crate::simulation) struct ActionAdmissions {
     pub detail: Vec<ActionMetadataOccurrence>,
+    /// One (actor, category) per invocation counted independently of player controls.
     pub compact: Vec<(usize, &'static str)>,
 }
 

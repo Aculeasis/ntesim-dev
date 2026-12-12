@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { applyActorDelta } from '../src/domain/reports/timeline-fold.ts';
+import { actionMarker } from '../src/features/playback/RotationLanes';
 import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
 import { usePlayback } from '../src/features/playback/usePlayback.ts';
 
@@ -175,4 +176,54 @@ export function checkStudioReplayValidation(presetId, execution) {
       /Hit receipt command identity differs/,
     );
   }
+}
+
+export function checkSharedSwitch({ request, report }, playback) {
+  const reversed = createReplay(request, {
+    ...report,
+    action_metadata_ledger: report.action_metadata_ledger.toReversed(),
+  });
+  for (const model of [playback, reversed]) {
+    const switchCasts = model.events.filter((event) => event.admitted?.command_index === 93);
+    assert.deepEqual(
+      switchCasts.map((event) => [event.owner, event.admitted.ability_id, actionMarker(event)]),
+      [
+        [3, 'GA_Daffodill_QTE', 'Q'],
+        [3, 'GA_Daffodill_Melee', '·'],
+      ],
+    );
+  }
+  const conflicting = structuredClone(report);
+  const qte = conflicting.action_metadata_ledger.find(
+    (entry) => entry.ability_id === 'GA_Daffodill_QTE' && entry.command_indices.includes(93),
+  );
+  qte.command_indices.push(93);
+  assert.throws(
+    () => createReplay(request, conflicting),
+    /Missing admitted energy cost observation/,
+  );
+  qte.command_indices.pop();
+  const other = structuredClone(conflicting.metadata_catalog[qte.metadata_id]);
+  other.action.input_role = 'other';
+  conflicting.action_metadata_ledger.push({
+    ...qte,
+    command_indices: [93],
+    metadata_id: conflicting.metadata_catalog.push(other) - 1,
+  });
+  assert.throws(() => createReplay(request, conflicting), /Conflicting admitted action/);
+}
+
+export function checkJumpControl(engine) {
+  const jump = engine.runSourceSample({
+    compiled: engine.compileSource(
+      `options duration=5 seed=42 crit=fixed;
+    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    target hp=100000000 def=0 resist%=0; active mint; mint jump;`,
+    ).compiled,
+    seed: 42,
+  });
+  assert.equal(jump.report.player_input_receipts[0].input, 'jump');
+  const jumpReplay = createReplay(jump.request, jump.report);
+  assert.equal(jumpReplay.events.find((event) => event.kind === 'jump').action, 'Jump');
+  assert.ok(!jumpReplay.events.some((event) => event.admitted));
 }

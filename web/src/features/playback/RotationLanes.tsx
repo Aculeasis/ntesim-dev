@@ -16,7 +16,7 @@ const markerLabels = {
 };
 type Marker = keyof typeof markerLabels;
 
-function actionMarker(event: ReplayEvent): Marker {
+export function actionMarker(event: ReplayEvent): Marker {
   if (event.inputRole === 'qte') return 'Q';
   if (event.primarySlot === 'normal') return 'A';
   if (event.primarySlot === 'skill') return 'S';

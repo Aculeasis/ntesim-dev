@@ -1,4 +1,9 @@
-import type { EnergyGrant, ScenarioReport } from '../contracts/report';
+import type {
+  ActionMetadataReceipt,
+  EnergyGrant,
+  EnergySpend,
+  ScenarioReport,
+} from '../contracts/report';
 import type { ScenarioRequest } from '../contracts/scenario';
 import { exactFraction, equalExact, expectedActionTime } from './validation-support';
 import { energySourceDetails } from './energy-sources';
@@ -83,24 +88,44 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
       },
     ]),
   );
-  const admissionKey = (commandIndex: number, abilityId: string) => `${commandIndex}:${abilityId}`;
-  const admittedCommands = new Set<string>();
+  const admissionKey = (command: number, actor: number, ability: string) =>
+    `${command}:${actor}:${ability}`;
+  // Carry the validated match into replay for each individual trace receipt.
+  const admitted = new Map<EnergySpend, ActionMetadataReceipt>();
   const entryTimes = new Map<string, number>();
-  for (const event of report.trace ?? []) {
+  for (const event of report.trace) {
     if (
       event.event_kind === 'owner_entry' &&
       event.data?.command_index !== undefined &&
       event.data.ability_id !== undefined
-    )
-      entryTimes.set(admissionKey(event.data.command_index, event.data.ability_id), event.time_us);
+    ) {
+      const key = admissionKey(event.data.command_index, event.active_actor, event.data.ability_id);
+      if (entryTimes.has(key) && entryTimes.get(key) !== event.time_us)
+        throw new Error('Conflicting owner entry times.');
+      entryTimes.set(key, event.time_us);
+    }
   }
   const occurrences = new Map<
     string,
-    NonNullable<ScenarioReport['action_metadata_ledger']>[number]
+    { action: ActionMetadataReceipt; support: boolean; remaining: number }
   >();
   for (const entry of report.action_metadata_ledger ?? []) {
-    for (const commandIndex of entry.command_indices) {
-      occurrences.set(admissionKey(commandIndex, entry.ability_id), entry);
+    const action = report.metadata_catalog?.[entry.metadata_id]?.action;
+    if (!action) throw new Error('Missing admitted action metadata.');
+    const support = entry.switch_origin?.kind === 'support';
+    for (const command of entry.command_indices) {
+      const key = admissionKey(command, entry.actor_index, entry.ability_id);
+      const previous = occurrences.get(key);
+      if (!previous) occurrences.set(key, { action, support, remaining: 1 });
+      else {
+        if (
+          previous.support !== support ||
+          previous.action.input_role !== action.input_role ||
+          previous.action.primary_slot !== action.primary_slot
+        )
+          throw new Error('Conflicting admitted action metadata.');
+        previous.remaining++;
+      }
     }
   }
   const branchReceipts = report.live_branch_receipts ?? [],
@@ -190,10 +215,13 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
       const carryBefore = chargeRemainder(change.charge_remainder_before),
         carryAfter = chargeRemainder(change.charge_remainder_after);
       const command = request.actions[change.command_index];
-      const key = admissionKey(change.command_index, change.ability_id);
+      const key = admissionKey(
+        change.command_index,
+        change.recipient_actor_index,
+        change.ability_id,
+      );
       const occurrence = occurrences.get(key);
-      const supportSwitch =
-        command?.kind === 'switch_actor' && occurrence?.switch_origin?.kind === 'support';
+      const supportSwitch = command?.kind === 'switch_actor' && occurrence?.support;
       const commandActor =
         command?.kind === 'switch_actor'
           ? command.target_actor_index
@@ -214,7 +242,6 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         ].every((value) => Number.isSafeInteger(value) && value >= 0) ||
         !command ||
         (command.kind !== 'invoke_ability' && command.kind !== 'player_input' && !supportSwitch) ||
-        admittedCommands.has(key) ||
         commandActor !== change.recipient_actor_index ||
         change.source_actor_index !== change.recipient_actor_index ||
         event.active_actor !== change.recipient_actor_index ||
@@ -224,8 +251,7 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
           ((supportSwitch ? entryTimes.get(key) : undefined) ??
             expectedActionTime(request, report, change.command_index)) ||
         !occurrence ||
-        occurrence.actor_index !== change.recipient_actor_index ||
-        occurrence.ability_id !== change.ability_id ||
+        occurrence.remaining === 0 ||
         change.energy_before !== before ||
         !equalExact(carryBefore, actor.chargeRemainder) ||
         !equalExact(carryAfter, actor.chargeRemainder) ||
@@ -235,7 +261,8 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         change.energy_after !== before - change.spent
       )
         throw new Error('Invalid admitted energy cost receipt.');
-      admittedCommands.add(key);
+      occurrence.remaining--;
+      admitted.set(change, occurrence.action);
       actor.energy = change.energy_after;
       actor.spent += change.spent;
       continue;
@@ -284,13 +311,9 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
     throw new Error('Live energy wait resume markers do not match receipt count.');
   if (hasTargetHpBranch && hitMarkerIndex !== report.hit_receipts.length)
     throw new Error('Target HP branch hit markers do not match hit receipt count.');
-  if (
-    report.action_metadata_ledger?.some((entry) =>
-      entry.command_indices.some(
-        (commandIndex) => !admittedCommands.has(admissionKey(commandIndex, entry.ability_id)),
-      ),
-    )
-  )
-    throw new Error('Missing admitted energy cost observation.');
+  for (const occurrence of occurrences.values()) {
+    if (occurrence.remaining) throw new Error('Missing admitted energy cost observation.');
+  }
   validateFinalEnergy(report.final_actor_states, pools);
+  return admitted;
 }

@@ -1,3 +1,4 @@
+import type { PlayerInput } from './scenario-action';
 import type { HitReceipt } from './hit';
 export type { HitReceipt } from './hit';
 import type { AutonomousEventReceipt } from './autonomous';
@@ -161,7 +162,7 @@ export interface PlayerInputReceipt {
   actor_index: number;
   ability_id?: string;
   time_us: number;
-  input: 'special' | 'dash' | 'arc';
+  input: PlayerInput;
   /** Older serialized receipts omit this flag; validation treats omission as false. */
   critical_success?: boolean;
   attack_mode_before: ActorState['attack_mode'];

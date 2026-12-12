@@ -110,8 +110,7 @@ export function validateObservations(
   for (const occurrence of actionLedger || []) {
     if (!Array.isArray(occurrence.command_indices) || occurrence.command_indices.length === 0)
       throw new Error('Action metadata occurrence must have at least one command index.');
-    if (new Set(occurrence.command_indices).size !== occurrence.command_indices.length)
-      throw new Error('Action metadata occurrence contains duplicate command indices.');
+    // Matching energy spends below establish multiplicity, even for a repeated command.
 
     validateEnergyGroupId(occurrence.energy_group_id);
     const metadata = resolveCatalogMetadata(occurrence.metadata_id, true);
@@ -156,7 +155,8 @@ export function validateObservations(
   if (!Number.isFinite(exactAsNumber) || report.total_damage_dealt !== exactAsNumber)
     throw new Error('Rounded total damage differs from the exact hit receipt ledger.');
   validateTraceTimes(report);
-  validateEnergy(request, report);
+  const admissions = validateEnergy(request, report);
   validateRejectedAction(request, report);
   validateStateTimeline(report);
+  return admissions;
 }

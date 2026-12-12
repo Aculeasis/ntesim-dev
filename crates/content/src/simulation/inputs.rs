@@ -133,7 +133,7 @@ pub(super) fn admit(
             command_index,
             &command,
             Some(metadata.into()),
-            super::admission::AdmissionOrigin::Authored,
+            super::admission::AdmissionOrigin::PlayerInput,
         )?;
         if result.is_none() {
             record(

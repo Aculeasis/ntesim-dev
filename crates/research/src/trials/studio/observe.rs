@@ -1,6 +1,6 @@
 use super::model::{Observation, Sample, Values};
 use ntesim_content::simulation::{
-    CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest,
+    CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest, PlayerInput,
     report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
 };
 use std::collections::BTreeMap;
@@ -97,6 +97,79 @@ fn values(values: impl IntoIterator<Item = (&'static str, f64)>) -> Values {
         .collect()
 }
 
+fn count_actions(report: &GameScenarioReport, row: &mut Observation) -> Result<(), String> {
+    // Grouped ledger rows describe categories. Only the spend stream gives
+    // the number of invocations, including repetitions of the same key.
+    let mut admissions = ntesim_core::FastHashMap::default();
+    for entry in &report.action_metadata_ledger {
+        let metadata = report
+            .action_metadata(entry)
+            .filter(|item| item.action.ability_id == entry.ability_id)
+            .ok_or("invalid admitted ability metadata")?;
+        let kind = admitted_action_kind(metadata);
+        for &command in &entry.command_indices {
+            let key = (command, entry.actor_index, entry.ability_id.as_str());
+            if let Some(previous) = admissions.insert(key, kind)
+                && previous != kind
+            {
+                return Err(format!("conflicting admission categories for {key:?}"));
+            }
+        }
+    }
+    let mut controls = ntesim_core::FastHashSet::default();
+    for input in &report.player_input_receipts {
+        let key = player_action_kind(input.input);
+        *row.actions
+            .get_mut(input.actor_index)
+            .ok_or("invalid player input actor")?
+            .entry(key.into())
+            .or_default() += 1.;
+
+        // Arc records its ability. A Special can bind one direct invocation
+        // or just change mode. Movement never consumes a cast.
+        let ability = if input.input == PlayerInput::Special {
+            let mut candidates = admissions.keys().filter(|(command, actor, _)| {
+                *command == input.command_index && *actor == input.actor_index
+            });
+            let ability = candidates.next().map(|key| key.2);
+            if candidates.next().is_some() {
+                return Err("ambiguous special input binding".into());
+            }
+            ability
+        } else {
+            input.ability_id.as_deref()
+        };
+        if let Some(ability) = ability {
+            controls.insert((
+                (input.command_index, input.actor_index, ability),
+                input.time_us,
+            ));
+        }
+    }
+    for event in &report.trace {
+        if let Some(spend) = event.energy_spend()
+            && event.event_kind == "invoke_ability"
+        {
+            let identity = (
+                spend.command_index,
+                spend.recipient_actor_index,
+                spend.ability_id.as_str(),
+            );
+            let kind = admissions
+                .get(&identity)
+                .ok_or_else(|| format!("missing admission metadata for {identity:?}"))?;
+            if !controls.remove(&(identity, event.time_us)) {
+                *row.actions
+                    .get_mut(spend.recipient_actor_index)
+                    .ok_or("invalid admitted actor")?
+                    .entry((*kind).into())
+                    .or_default() += 1.;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn observe(
     request: &GameScenarioRequest,
     report: &GameScenarioReport,
@@ -186,41 +259,12 @@ pub fn observe(
             energy.1 += grant.retained as f64;
             energy.2 += grant.overflow as f64;
         }
-        if let Some(spend) = event.energy_spend()
-            && event.event_kind == "invoke_ability"
-        {
-            let occurrence = report
-                .action_metadata_ledger
-                .iter()
-                .find(|entry| entry.command_indices.contains(&spend.command_index));
-            let key =
-                admitted_action_kind(occurrence.and_then(|entry| report.action_metadata(entry)));
-            // Player controls have their own receipts, not a second cast count.
-            if !report
-                .player_input_receipts
-                .iter()
-                .any(|input| input.command_index == spend.command_index)
-            {
-                *row.actions
-                    .get_mut(spend.recipient_actor_index)
-                    .ok_or("invalid admitted actor")?
-                    .entry(key.into())
-                    .or_default() += 1.;
-            }
-        }
     }
     for ((recipient, source, kind), values) in energy_acc {
         row.energy
             .insert((recipient, source, kind.to_string()), values);
     }
-    for input in &report.player_input_receipts {
-        let key = player_action_kind(input.input);
-        *row.actions
-            .get_mut(input.actor_index)
-            .ok_or("invalid player input actor")?
-            .entry(key.into())
-            .or_default() += 1.;
-    }
+    count_actions(report, &mut row)?;
     settle_energy(&mut row, request, report, relative_duration, duration)?;
     // Autonomous healing has a second causal receipt, but settles through this canonical ledger.
     let (gross, applied, excess) =
