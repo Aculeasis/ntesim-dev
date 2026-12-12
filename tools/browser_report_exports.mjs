@@ -343,7 +343,11 @@ export async function portableReportAcceptance(page, root, output) {
 
   // A normal raster without metadata gets a specific error, preserving draft
   // and results; malformed bundles follow the same atomic UI boundary.
+  await source(page, text + "\n# keep this draft on rejection");
+  await page.locator("#tab-results").click();
   const beforeSource = await page.locator("#script-input").inputValue();
+  const duplicate = structuredClone(expected);
+  duplicate.samples[1].seed = duplicate.samples[0].seed;
   const corruptContainer = Buffer.from(compressed.buffer);
   corruptContainer[16] ^= 1;
   const plain = {
@@ -353,6 +357,7 @@ export async function portableReportAcceptance(page, root, output) {
   for (const payload of [
     plain,
     { name: "corrupt.nter", buffer: corruptContainer },
+    { name: "duplicate.json", buffer: Buffer.from(JSON.stringify(duplicate)) },
     {
       name: "invalid.json",
       buffer: Buffer.from(

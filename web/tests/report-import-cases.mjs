@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { checkTrialIdentity } from './report-trial-cases.mjs';
+import { restoredStatus, resumablePrefix } from '../src/features/simulation/useSimulation.ts';
 import {
   importFile,
   importReportFile,
@@ -18,9 +20,8 @@ import { createReplay } from '../src/domain/replay/model.ts';
 import { sameObservation } from '../src/domain/reports/identity.ts';
 
 // Shared cases stay within the existing report-controls and Studio boundaries.
-export async function checkPortableReportImports(reportState, importedReport, engine, execution) {
-  const healingSource = reportState.source,
-    artifact = reportState.result.compiled;
+export async function checkPortableReportImports(reportState, importedReport, engine) {
+  const healingSource = reportState.source;
   await init();
   const loadCodec = async () => ({ compress, decompress });
   const decode = (bytes) => decodeContainer(bytes, loadCodec);
@@ -140,29 +141,11 @@ export async function checkPortableReportImports(reportState, importedReport, en
     importReportFile(new File([JSON.stringify(missingActionDamage)], 'old.json'), engine),
     /missing the action damage breakdown/i,
   );
-  const failed = {
-    ...reportState,
-    status: 'failed',
-    failure: 'source failure',
-    failedTrial: {
-      compiled: artifact,
-      execution: {
-        ...execution,
-        diagnostic: {
-          code: 'admission',
-          message: 'source failure',
-          loc: { line: 1, column: 1, offset: 0, length: 1 },
-        },
-        failure_context: { occurrence_index: 0, command_index: null },
-      },
-    },
-  };
-  assert.equal(
-    (await importReportFile(new File([serializeReportBundle(failed)], 'failed.json'), engine))
-      .failure,
-    'source failure',
-  );
-  for (const state of [failed, reportState]) {
+  const { completed, failed, pending } = await checkTrialIdentity(engine);
+  const running = { ...reportState, status: 'running' };
+  const transport = { ...reportState, status: 'failed', failure: 'Worker disconnected' };
+  const earlier = { ...failed, result: failed.first };
+  for (const state of [completed, running, reportState, failed, earlier, pending, transport]) {
     const json = serializeReportBundle(state, true);
     const container = await encodeContainer(new TextEncoder().encode(json), loadCodec);
     for (const [name, payload] of [
@@ -171,10 +154,17 @@ export async function checkPortableReportImports(reportState, importedReport, en
       ['status.png', attachPngReport(png, container)],
     ]) {
       const restored = await importReportFile(new File([payload], name), engine, decode);
+      const status = restoredStatus(restored);
+      assert.equal(status, state === running ? 'partial' : state.status);
+      assert.equal(
+        resumablePrefix(status, restored.result),
+        state.status === 'stopped' ? restored.result : null,
+      );
       assert.equal(restored.failure, state.failure);
       assert.equal(restored.cancelled, state.status === 'stopped');
       assert.deepEqual(restored.failedTrial, state.failedTrial);
-      assert.equal(restored.result.partial, true);
+      assert.equal(restored.result.partial, state.result.partial);
+      assert.deepEqual(restored.result.samples, state.result.samples);
       assert.deepEqual(restored.result.aggregate, state.result.aggregate);
     }
   }

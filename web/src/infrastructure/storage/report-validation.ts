@@ -1,66 +1,111 @@
 // Validate the current bundle contract before any UI state is replaced. This
 // boundary does not infer successful observations or rebuild missing run data.
-import { ClockIndex } from '../../domain/reports/clocks';
+import { sameObservation } from '../../domain/reports/identity';
 import type { ScenarioReport } from '../../domain/contracts/report';
 import type { ScenarioRequest } from '../../domain/contracts/scenario';
 import { validateObservations } from '../../domain/reports/validation';
 import { CLOCK_CONTRACT, TIMER_POLICY } from '../../domain/contracts/clocks';
 
-export function validateReportBundle(
-  target: Record<string, unknown>,
-  bundle: Record<string, unknown>,
+const invalid = () => new Error('Missing or invalid simulation report data.');
+const record = (value: unknown): Record<string, unknown> => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid();
+  return value as Record<string, unknown>;
+};
+const array = (value: unknown): unknown[] => {
+  if (!Array.isArray(value)) throw invalid();
+  return value;
+};
+const count = (value: unknown) => {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw invalid();
+  return value;
+};
+
+const MAX_SEED = (1n << 64n) - 1n;
+
+function seed(value: unknown): bigint {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+  if (typeof value === 'string' && /^(0|[1-9]\d{0,19})$/.test(value)) {
+    const exact = BigInt(value);
+    if (exact <= MAX_SEED) return exact;
+  }
+  throw invalid();
+}
+
+function validateExecution(
+  compiled: Record<string, unknown>,
+  request: Record<string, unknown>,
+  report: Record<string, unknown>,
 ) {
-  const invalid = () => new Error('Missing or invalid simulation report data.');
-  const record = (value: unknown): Record<string, unknown> => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid();
-    return value as Record<string, unknown>;
-  };
-  const array = (value: unknown): unknown[] => {
-    if (!Array.isArray(value)) throw invalid();
-    return value;
-  };
-  const count = (value: unknown) => {
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw invalid();
-    return value;
-  };
+  const base = record(compiled.request);
+  const binding = record(request.source_replay_binding);
+  if (
+    report.engine_version !== compiled.engine_version ||
+    report.engine_source_sha256 !== compiled.engine_source_sha256 ||
+    report.combat_setup_sha256 !== record(base.source_replay_binding).program_sha256 ||
+    binding.program_sha256 !== report.combat_setup_sha256 ||
+    binding.replay_seed !== request.seed ||
+    report.seed !== request.seed ||
+    !sameObservation(report.stochastic_crit, request.stochastic_crit) ||
+    (report.rng != null && record(report.rng).seed !== request.seed) ||
+    typeof report.success !== 'boolean' ||
+    report.status !== (report.success ? 'ok' : 'failed')
+  )
+    throw invalid();
+
+  // Live actions and sampled incoming damage can differ between trials.
+  for (const key of [
+    'schema_version',
+    'content_id',
+    'clock_contract',
+    'timer_policy',
+    'absolute_limit_us',
+    'relative_duration_us',
+    'stop',
+    'active_actor_index',
+    'actors',
+    'targets',
+    'combat_stamina',
+    'stochastic_crit',
+    'action_admission_order',
+    'action_timing',
+  ])
+    if (!sameObservation(base[key], request[key])) throw invalid();
+  validateObservations(request as unknown as ScenarioRequest, report as unknown as ScenarioReport);
+}
+
+export function validateReportBundle(bundle: Record<string, unknown>) {
   if (bundle.schema_version !== 1 || typeof bundle.source !== 'string' || !bundle.source.trim())
+    throw invalid();
+  const aggregate = record(bundle.aggregate),
+    report = record(bundle.report),
+    request = record(bundle.request),
+    compiled = record(bundle.compiled),
+    party = record(bundle.party),
+    samples = array(bundle.samples);
+  const completed = count(aggregate.completed),
+    requested = count(aggregate.requested),
+    firstSeed = seed(request.seed),
+    lastSeed = firstSeed + BigInt(requested) - 1n,
+    partial = completed < requested;
+  if (
+    !completed ||
+    completed > requested ||
+    samples.length !== completed ||
+    bundle.trials !== requested ||
+    compiled.trials !== requested ||
+    record(compiled.input).source !== bundle.source ||
+    seed(record(compiled.request).seed) !== firstSeed ||
+    lastSeed > MAX_SEED ||
+    bundle.partial !== partial
+  )
     throw invalid();
   if (
     typeof bundle.cancelled !== 'boolean' ||
-    !(bundle.failure === null || typeof bundle.failure === 'string')
+    (bundle.cancelled && !partial) ||
+    (bundle.failure !== null &&
+      (typeof bundle.failure !== 'string' || !bundle.failure.trim() || bundle.cancelled))
   )
     throw invalid();
-  if (bundle.failed_trial !== null) {
-    const failed = record(bundle.failed_trial),
-      execution = record(failed.execution);
-    record(record(failed.compiled).input);
-    record(execution.request);
-    record(execution.report);
-    new ClockIndex(execution.report as unknown as ScenarioReport);
-    array(execution.action_locations);
-    array(execution.occurrences);
-    if (typeof execution.source !== 'string') throw invalid();
-    if (execution.diagnostic !== null) record(execution.diagnostic);
-    if (execution.failure_context !== null) record(execution.failure_context);
-  }
-  const aggregate = record(target.aggregate),
-    report = record(target.report),
-    request = record(target.request);
-  const compiled = record(target.compiled),
-    party = record(target.party);
-  if (
-    typeof target.partial !== 'boolean' ||
-    typeof compiled.input !== 'object' ||
-    record(compiled.input).source !== bundle.source
-  )
-    throw invalid();
-  if (
-    count(aggregate.completed) > count(aggregate.requested) ||
-    count(target.trials) !== aggregate.requested
-  )
-    throw invalid();
-  if (array(target.samples).length !== aggregate.completed) throw invalid();
-  if (aggregate.completed !== aggregate.requested && !target.partial) throw invalid();
   for (const key of ['quality', 'game_dps_computed']) {
     if (
       typeof aggregate[key] !== (key === 'quality' ? 'string' : 'boolean') ||
@@ -73,14 +118,6 @@ export function validateReportBundle(
   const metrics = record(aggregate.metrics);
   if (request.clock_contract !== CLOCK_CONTRACT || request.timer_policy !== TIMER_POLICY)
     throw new Error('Unsupported combat clock contract or timer policy. Regenerate this report.');
-  new ClockIndex(report as unknown as ScenarioReport);
-  if (
-    report.clock_contract !== request.clock_contract ||
-    report.timer_policy !== request.timer_policy ||
-    report.absolute_limit_us !== request.absolute_limit_us ||
-    report.relative_duration_us !== request.relative_duration_us
-  )
-    throw invalid();
   for (const key of [
     'damage',
     'duration',
@@ -96,17 +133,12 @@ export function validateReportBundle(
     for (const field of ['mean', 'min', 'max', 'std'])
       if (typeof stats[field] !== 'number' || !Number.isFinite(stats[field])) throw invalid();
   }
-  for (const sample of array(target.samples)) {
+  for (const [index, sample] of samples.entries()) {
     const row = record(sample);
-    if (
-      !(typeof row.seed === 'number' && Number.isSafeInteger(row.seed) && row.seed >= 0) &&
-      !(
-        typeof row.seed === 'string' &&
-        /^(0|[1-9]\d*)$/.test(row.seed) &&
-        BigInt(row.seed) <= 18446744073709551615n
-      )
-    )
-      throw invalid();
+    if (seed(row.seed) !== firstSeed + BigInt(index))
+      throw new Error(
+        'Invalid simulation report data: samples are outside the requested seed sequence.',
+      );
     for (const key of ['damage', 'relative_elapsed_us', 'absolute_elapsed_us', 'hits', 'events'])
       if (typeof row[key] !== 'number' || !Number.isFinite(row[key])) throw invalid();
     const relative = count(row.relative_elapsed_us),
@@ -142,12 +174,12 @@ export function validateReportBundle(
     if (absolute > 0 && dpsPair.absolute !== (row.damage as number) / (absolute / 1e6))
       throw invalid();
   }
-  const firstSample = record(array(target.samples)[0]);
+  // Compare playback against the already validated first row, including both SHP rates.
+  const firstSample = record(samples[0]);
   const firstSampleDps = record(firstSample.dps);
   const firstSampleShp = record(firstSample.shp);
   const reportShp = record(report.available_shield_hp);
   if (
-    String(firstSample.seed) !== String(report.seed) ||
     firstSample.relative_elapsed_us !== report.relative_elapsed_us ||
     firstSample.absolute_elapsed_us !== report.absolute_elapsed_us ||
     firstSample.damage !== report.total_damage_dealt ||
@@ -158,28 +190,8 @@ export function validateReportBundle(
     firstSampleShp.absolute !== reportShp.absolute
   )
     throw invalid();
-  if (report.relative_elapsed_us === 0) {
-    if (reportShp.relative !== null) throw invalid();
-  } else {
-    if (
-      typeof reportShp.relative !== 'number' ||
-      !Number.isFinite(reportShp.relative) ||
-      (reportShp.relative as number) < 0
-    )
-      throw invalid();
-  }
-  if (report.absolute_elapsed_us === 0) {
-    if (reportShp.absolute !== null) throw invalid();
-  } else {
-    if (
-      typeof reportShp.absolute !== 'number' ||
-      !Number.isFinite(reportShp.absolute) ||
-      (reportShp.absolute as number) < 0
-    )
-      throw invalid();
-  }
   const extent =
-    array(target.samples).reduce<number>(
+    samples.reduce<number>(
       (max, sample) => Math.max(max, count(record(sample).absolute_elapsed_us)),
       0,
     ) / 1e6;
@@ -207,9 +219,7 @@ export function validateReportBundle(
     const cacheKey = `${key}:${b}`;
     const cached = availabilityCache.get(cacheKey);
     if (cached !== undefined) return cached;
-    const available = array(target.samples).every(
-      (sample) => record(record(sample)[key])[b] !== null,
-    );
+    const available = samples.every((sample) => record(record(sample)[key])[b] !== null);
     availabilityCache.set(cacheKey, available);
     return available;
   };
@@ -290,16 +300,44 @@ export function validateReportBundle(
   for (const actor of array(request.actors)) record(record(actor).static_stats);
   for (const target of array(request.targets)) record(target);
   array(request.actions);
-  array(record(compiled.request).actors);
-  array(record(compiled.request).targets);
-  for (const key of ['actionLocations', 'occurrences', 'warnings']) array(target[key]);
+  for (const key of ['actionLocations', 'occurrences', 'warnings']) array(bundle[key]);
   if (
-    report.schema_version !== 1 ||
+    compiled.schema_version !== 1 ||
     request.schema_version !== 1 ||
-    typeof report.engine_source_sha256 !== 'string' ||
+    typeof compiled.engine_version !== 'string' ||
+    typeof compiled.engine_source_sha256 !== 'string' ||
     typeof report.combat_setup_sha256 !== 'string' ||
-    !/^[0-9a-f]{64}$/.test(report.combat_setup_sha256)
+    !/^[0-9a-f]{64}$/.test(report.combat_setup_sha256) ||
+    report.success !== true ||
+    report.execution_completed !== true
   )
     throw invalid();
-  validateObservations(request as unknown as ScenarioRequest, report as unknown as ScenarioReport);
+  validateExecution(compiled, request, report);
+
+  if (bundle.failed_trial !== null) {
+    const failed = record(bundle.failed_trial),
+      execution = record(failed.execution),
+      failedRequest = record(execution.request),
+      failedReport = record(execution.report),
+      failedSeed = seed(failedRequest.seed);
+    // A snapshot can omit unpublished successes before the failed trial.
+    // Pending energy gates can have success=true with incomplete execution.
+    if (
+      !bundle.failure ||
+      !partial ||
+      !sameObservation(failed.compiled, compiled) ||
+      execution.source !== bundle.source ||
+      failedSeed < firstSeed + BigInt(completed) ||
+      failedSeed > lastSeed ||
+      failedReport.execution_completed !== false ||
+      failedReport.game_dps_computed !== false
+    )
+      throw new Error('Invalid simulation report data: failed trial does not match the run.');
+    array(execution.action_locations);
+    array(execution.occurrences);
+    array(failedRequest.actions);
+    if (execution.diagnostic !== null) record(execution.diagnostic);
+    if (execution.failure_context !== null) record(execution.failure_context);
+    validateExecution(compiled, failedRequest, failedReport);
+  }
 }

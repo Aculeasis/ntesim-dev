@@ -5,9 +5,17 @@ import {
   SourceTrialError,
 } from '../../infrastructure/worker/controller';
 import type { FailedSourceTrial } from '../../domain/contracts/source';
+import type { ImportedReportBundle } from '../../infrastructure/storage/files';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { errorMessage } from '../../components/ui/format';
-export type RunStatus = 'idle' | 'running' | 'completed' | 'stopped' | 'failed';
+export type RunStatus = 'idle' | 'running' | 'completed' | 'partial' | 'stopped' | 'failed';
+
+export function restoredStatus({ failure, cancelled, result }: ImportedReportBundle): RunStatus {
+  if (failure) return 'failed';
+  if (cancelled) return 'stopped';
+  return result.partial ? 'partial' : 'completed';
+}
+
 export function resumablePrefix(status: RunStatus, result: TrialResult | null) {
   return status === 'stopped' && result?.partial && result.samples.length > 0 ? result : null;
 }
@@ -88,24 +96,21 @@ export function useSimulation() {
       busy.current = false;
     }
   };
-  const loadReport = (
-    nextSource: string,
-    nextResult: TrialResult,
-    nextFailure?: string | null,
-    nextFailedTrial?: FailedSourceTrial | null,
-  ) => {
-    setSource(nextSource);
+  const loadReport = (bundle: ImportedReportBundle) => {
+    const { source, result, failure, failedTrial } = bundle;
+    const status = restoredStatus(bundle);
+    const counts = `${result.aggregate.completed} / ${result.trials} iterations`;
+    setSource(source);
     setRunId((v) => v + 1);
-    setResult(nextResult);
-    setStatus(nextFailure ? 'failed' : nextResult.partial ? 'stopped' : 'completed');
-    setFailure(nextFailure ?? null);
-    setFailedTrial(nextFailedTrial ?? null);
-    setProgress(100);
-    setStage(
-      nextFailure
-        ? 'Execution failed: ' + nextFailure
-        : `Completed ${nextResult.aggregate.completed} / ${nextResult.trials} iterations`,
-    );
+    setResult(result);
+    setStatus(status);
+    setFailure(failure);
+    setFailedTrial(failedTrial);
+    setProgress(Math.floor((100 * result.aggregate.completed) / result.trials));
+    if (failure) setStage('Execution failed: ' + failure);
+    else if (status === 'stopped') setStage(`Simulation stopped · ${counts}`);
+    else if (status === 'partial') setStage(`Partial results · ${counts}`);
+    else setStage(`Completed ${counts}`);
   };
   return {
     result,

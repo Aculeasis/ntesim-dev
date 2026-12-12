@@ -199,12 +199,7 @@ export function App() {
                     if (!config.canLeave()) return;
                     sharedScenario.clear();
                     config.setLocalSource(bundle.source, 'Imported report');
-                    run.loadReport(
-                      bundle.source,
-                      bundle.result,
-                      bundle.failure,
-                      bundle.failedTrial,
-                    );
+                    run.loadReport(bundle);
                     setView('results');
                     setDialog(null);
                   }}

@@ -266,7 +266,7 @@ const importedReport = await importReportFile(
 assert.equal(importedReport.source, healingSource);
 assert.ok(importedReport.result.aggregate);
 
-await checkPortableReportImports(reportState, importedReport, engine, execution);
+await checkPortableReportImports(reportState, importedReport, engine);
 await checkFieldTimeControls(execution, support, engine, exportedReportJson);
 
 const baseRun = {

@@ -15,9 +15,9 @@ import { validateReportBundle } from './report-validation';
 export interface ImportedReportBundle {
   source: string;
   result: TrialResult;
-  failure?: string | null;
-  failedTrial?: FailedSourceTrial | null;
-  cancelled?: boolean;
+  failure: string | null;
+  failedTrial: FailedSourceTrial | null;
+  cancelled: boolean;
 }
 
 export async function importFile(file: Pick<File, 'size' | 'name' | 'text'>): Promise<string> {
@@ -80,17 +80,16 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
   }
   const wasm = engine ?? (await loadEngine());
   const value = object(raw);
-  const target = value;
   if (typeof value.source !== 'string')
     throw new Error('Report JSON does not contain the simulation source script.');
 
-  if (!target.aggregate || typeof target.aggregate !== 'object') {
+  if (!value.aggregate || typeof value.aggregate !== 'object') {
     throw new Error(
       "File does not contain simulation report data. Use 'Import script' to import a script only.",
     );
   }
 
-  validateReportBundle(target, value);
+  validateReportBundle(value);
   const source = normalizeSource(value.source, wasm);
   const {
     party,
@@ -104,7 +103,7 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
     aggregate,
     warnings,
     partial,
-  } = target as unknown as TrialResult;
+  } = value as unknown as TrialResult;
   const result: TrialResult = {
     party,
     report,
@@ -118,8 +117,6 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
     warnings,
     partial,
   };
-  if (value.cancelled && !result.partial)
-    throw new Error('Invalid simulation report data: cancelled results must remain partial.');
 
   return {
     source,

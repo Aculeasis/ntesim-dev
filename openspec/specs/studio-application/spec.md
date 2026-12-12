@@ -636,7 +636,7 @@ Export report SHALL offer exactly JSON, Compressed report and PNG with report in
 
 ### Requirement: Portable report restoration
 
-JSON, Zstandard level-9 compressed reports and report-bearing PNGs SHALL carry the same complete executed report bundle. Import report SHALL restore its source, request, aggregates, samples, playback report and failure/cancellation context without simulation, precision loss or duplicate sample execution payloads. Draft edits SHALL NOT change exported execution identity.
+JSON, Zstandard level-9 compressed reports and report-bearing PNGs SHALL carry the same complete executed report bundle. Import report SHALL restore its source, request, aggregates, samples, playback report and failure/cancellation context without simulation, precision loss or duplicate sample execution payloads. Draft edits SHALL NOT change exported execution identity. Import SHALL verify each sample seed in sequence and match any failed trial to the run and its status.
 
 #### Scenario: Restore each exported format
 - **GIVEN** a completed run with exact values outside JavaScript's safe-integer range
@@ -654,6 +654,15 @@ JSON, Zstandard level-9 compressed reports and report-bearing PNGs SHALL carry t
 - **WHEN** its report is exported and imported in any of the three formats
 - **THEN** completed/requested counts, failure details, cancellation context and partial/evidence status retain their recorded meanings
 - **AND** the import does not promote the run to a successful complete comparison
+
+#### Scenario: An inconsistent bundle is opened
+- **GIVEN** a report contains a duplicate or out-of-sequence sample, a foreign failed trial or a successful result presented with failed-trial evidence
+- **WHEN** the user imports the report
+- **THEN** Studio rejects the bundle before replacing the current source or result and without running a simulation
+
+#### Scenario: A valid failure follows delivered samples
+- **WHEN** a partial bundle records the executed source and a matching failed seed after a delivered prefix
+- **THEN** the prefix remains available separately from the failed execution and the failure cannot be resumed as a stopped success
 
 ### Requirement: Faithful report image with embedded data
 
