@@ -132,6 +132,10 @@ If a sandbox prevents a documented command, obtain a narrowly scoped local grant
 for that machine; do not commit its absolute paths or another user's approval.
 The normal formatter entry point is `node tools/web.mjs format`.
 
+### Studio language help
+
+Edit [the DSL reference](NTE_DSL.md) to update Studio help. Vite parses it during development and production builds. Use document anchors for cross-references and relative links to selectable Studio scripts for examples. The build resolves those filenames through [the preset catalog](../presets/studio/index.json) and checks link targets. Changing the reference selects browser checks at checkpoint.
+
 ### Studio Team list generation
 
 Studio preset definitions are maintained in `presets/studio/index.json` and its

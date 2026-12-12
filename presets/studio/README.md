@@ -8,13 +8,14 @@ entry to expose another preset; no TypeScript changes are required.
 catalog and exact source texts into `web/src/generated/script-presets.json`.
 Development also watches these files for changes. The generated JSON is a
 bundling artifact; edit the `.nte` files and catalog rather than its contents.
-The editor, language reference, default draft and Worker tests use this bundle.
+The editor, default draft and Worker tests use this bundle.
 Saved user drafts remain their own source artifacts.
 
 Team list contains complete four-character compositions, with Nanally Blossom
 as the default preset. S5 is a non-selectable historical control. Older partial
-S1/S2/S3 and Baicang examples remain non-selectable regression sources. The
-language reference is also outside the menu. Native request fixtures in
+S1/S2/S3 and Baicang examples remain non-selectable regression sources. Rust tests
+use `language-reference.nte` as a non-selectable regression script. Studio
+builds its help from the [DSL reference](../../docs/NTE_DSL.md). Native request fixtures in
 `examples/*game-scenario.json` do not generate these scripts or define the menu.
 
 The curated scripts use 1,000 iterations, 120 relative seconds, `swap_delay=200ms`,

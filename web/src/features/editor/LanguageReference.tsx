@@ -1,53 +1,201 @@
-import { getPresetSource } from '../../domain/presets';
+import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import reference from '../../../../docs/NTE_DSL.md';
+import type { ReferenceNode } from '../../../reference';
+import { Dialog } from '../../components/ui/Dialog';
+import { highlightTokens } from './highlight';
+import { ReferenceSearch } from './ReferenceSearch';
 
-export function LanguageReference() {
+const sections = reference.content.flatMap((node) =>
+  typeof node !== 'string' && node.tag === 'section' ? [{ id: node.id, title: node.title }] : [],
+);
+sections.push({ id: 'editor-shortcuts', title: 'Editor shortcuts' });
+
+function jump(id: string) {
+  const target = document.getElementById('dsl-' + id)!;
+  target.focus({ preventScroll: true });
+  if (id === sections[0].id) target.parentElement!.scrollTop = 0;
+  else target.scrollIntoView({ block: 'start' });
+}
+
+function Sample({ source, language }: { source: string; language: string }) {
+  const tokens = useMemo(
+    () => (language === 'nte' ? highlightTokens(source) : null),
+    [source, language],
+  );
+  const [status, setStatus] = useState('Copy');
+  const code = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (status === 'Copy') return;
+    const timeout = setTimeout(() => setStatus('Copy'), 3000);
+    return () => clearTimeout(timeout);
+  }, [status]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      setStatus('Copied');
+    } catch {
+      if (!code.current) return;
+      window.getSelection()?.selectAllChildren(code.current);
+      setStatus('Select and copy manually');
+    }
+  };
   return (
-    <>
-      <p>
-        Declare options, builds, targets and the initial active character, then write the rotation.
-      </p>
-      <pre>{getPresetSource('language-reference')}</pre>
-      <p>
-        Actions include attack, skill, burst, swap, special (G), dash, arc, jump and plunge. Commas
-        execute actions in order, and :N repeats an input. Off-field actions swap automatically.
-        Sequential attack inputs use the character model.
-      </p>
-      <p>
-        special enters aiming for Adler, Elyms, Nanally and Jiuyuan. attack then fires a shot. Dash,
-        skill and burst exit aiming. Lacrimosa special deals damage and switches her persistent
-        ranged/melee form. attack and burst follow that form.
-      </p>
-      <p>
-        Time uses seconds by default and accepts s, ms and us. Use <code>delay(20ms)</code> for
-        hesitation between button presses. Use <code>wait()</code> for an idle interval after the
-        action completes. <code>wait_until()</code> waits until an absolute time. Set{' '}
-        <code>rotation_timing=full_recovery</code> in options to wait for recovery between inputs.
-      </p>
-      <p>
-        Variables use let or const, conditions use if/else, and loops use repeat, while or for let.
-        Use <code>for i in 0..6</code> for counters 0 through 5 and <code>for i in 1..=6</code> for
-        1 through 6. Numeric built-ins include min, max, clamp, abs, floor and ceil.
-      </p>
-      <p>
-        Use the lowercase catalog identifier for each character, weapon and cartridge. Repeated add
-        stats rows sum contributions. Percentage keys end in %, and cr%=0.3 adds 30 percentage
-        points to critical rate. HP and Energy start full. The declaration parameter
-        +params=[start_hp=1000,start_energy=20] changes those starting values. Use start_hp%=0.5 for
-        half of final projected Max HP; the exact decimal ratio is multiplied once and floored, and
-        a result below 1 HP is rejected. start_hp and start_hp% cannot be combined. awakening=3
-        equals awakening=[1,2,3].
-      </p>
-      <p>
-        ce%=0.12 adds 12 percentage points to Charge Efficiency. It scales character and equipment
-        energy grants that support efficiency.
-      </p>
-      <p>
-        Declare each dummy’s hp, def and resist%. Optional element fields such as psyche% override
-        the common resistance. Read Cycle with <code>.mint.res.cycle</code> and assign it with{' '}
-        <code>set mint.res.cycle = 100;</code>. Break a dummy with a Break profile using{' '}
-        <code>set target.t0.break_gauge = 0;</code>.
-      </p>
-      <p>Ctrl+Enter runs, Ctrl+K opens action search, Ctrl+/ toggles comments, and Tab indents.</p>
-    </>
+    <div className="dsl-sample">
+      <div>
+        <span>{language.toUpperCase()}</span>
+        <button onClick={copy} aria-live="polite">
+          {status}
+        </button>
+      </div>
+      <pre>
+        <code ref={code}>
+          {tokens
+            ? tokens.map(({ type, text }, i) =>
+                type ? (
+                  <span key={i} className={'tok-' + type}>
+                    {text}
+                  </span>
+                ) : (
+                  text
+                ),
+              )
+            : source}
+        </code>
+      </pre>
+    </div>
+  );
+}
+
+function render(node: ReferenceNode, key: number): ReactNode {
+  if (typeof node === 'string') return node;
+  if (node.tag === 'sample')
+    return <Sample key={key} source={node.source} language={node.language} />;
+  const children = node.children.map(render);
+  switch (node.tag) {
+    case 'section':
+    case 'subsection':
+      return createElement(
+        node.tag === 'section' ? 'h3' : 'h4',
+        {
+          key,
+          id: 'dsl-' + node.id,
+          tabIndex: -1,
+        },
+        children,
+      );
+    case 'jump':
+      return (
+        <button key={key} className="text-button" onClick={() => jump(node.id)}>
+          {children}
+        </button>
+      );
+    case 'team':
+      return (
+        <a
+          key={key}
+          href={'#t/' + node.id}
+          target="_blank"
+          rel="noopener"
+          title="Open in a new Studio tab"
+        >
+          {children} <span aria-hidden="true">↗</span>
+        </a>
+      );
+    case 'table':
+      return (
+        <div key={key} className="dsl-table">
+          <table>{children}</table>
+        </div>
+      );
+    default:
+      return createElement(node.tag, { key }, children);
+  }
+}
+
+export function LanguageReference({ onClose }: { onClose: () => void }) {
+  const content = useMemo(() => reference.content.map(render), []);
+  const reader = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(sections[0].id);
+  const updateSection = () => {
+    const article = reader.current!;
+    const start = article.getBoundingClientRect().top + article.clientHeight / 3 + 1;
+    const end = article.scrollTop + article.clientHeight >= article.scrollHeight - 1;
+    const section = end
+      ? sections.at(-1)
+      : sections.findLast(
+          ({ id }) => document.getElementById('dsl-' + id)!.getBoundingClientRect().top <= start,
+        );
+    setActive(section?.id ?? sections[0].id);
+  };
+  useEffect(() => {
+    document.querySelector('#language-dialog [aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+  return (
+    <Dialog id="language-dialog" title={reference.title} onClose={onClose} customHeading>
+      <div className="dsl-header">
+        <h2 id="language-dialog-title" tabIndex={-1}>
+          <svg
+            width="23"
+            height="23"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+          </svg>
+          {reference.title}
+        </h2>
+        <ReferenceSearch reader={reader} />
+        <button className="dialog-close" aria-label="Close reference" onClick={onClose}>
+          ×
+        </button>
+      </div>
+      <nav aria-label="Reference sections">
+        {sections.map(({ id, title }) => (
+          <button
+            key={id}
+            aria-current={id === active ? 'location' : undefined}
+            onClick={() => jump(id)}
+          >
+            {title}
+          </button>
+        ))}
+      </nav>
+      <select
+        aria-label="Go to section"
+        value={active}
+        onChange={(event) => jump(event.target.value)}
+      >
+        {sections.map(({ id, title }) => (
+          <option key={id} value={id}>
+            {title}
+          </option>
+        ))}
+      </select>
+      <article ref={reader} onScroll={updateSection} tabIndex={0} aria-label="Language guide">
+        {content}
+        <h3 id="dsl-editor-shortcuts" tabIndex={-1}>
+          Editor shortcuts
+        </h3>
+        <ul>
+          <li>
+            <kbd>Ctrl + Enter</kbd> Run the simulation
+          </li>
+          <li>
+            <kbd>Ctrl + K</kbd> Search actions
+          </li>
+          <li>
+            <kbd>Ctrl + /</kbd> Toggle line comments
+          </li>
+          <li>
+            <kbd>Tab</kbd> Indent
+          </li>
+        </ul>
+      </article>
+    </Dialog>
   );
 }

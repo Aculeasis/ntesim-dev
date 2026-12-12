@@ -7,6 +7,7 @@ import {
   compress,
   decompress,
 } from '../../cache/web/node_modules/@bokuweb/zstd-wasm/dist/common/index.node.js';
+import { buildReference } from '../reference.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets.ts';
 import { copyShareLink, ShareLinkNotice } from '../src/features/import-export/ShareLinkNotice.tsx';
 import { ToolsDialog } from '../src/features/import-export/ToolsDialog.tsx';
@@ -51,6 +52,23 @@ test('team links resolve selectable presets by their existing IDs', () => {
   }
   assert.equal(readShareLink(`${base}#main-content`), null);
   assert.equal(readShareLink(base), null);
+});
+
+test('reference links use selectable catalog IDs even when filenames differ', () => {
+  const script = { file: 'example.nte', id: 'public-team', selectable: true };
+  const doc = '# Guide\n\n[Example](../presets/studio/example.nte)';
+  const { content } = buildReference(doc, [script]);
+  const link = content.find((n) => n.tag === 'p').children[0];
+  assert.equal(link.tag, 'team');
+  assert.equal(link.id, script.id);
+  assert.throws(
+    () => buildReference(doc, [{ ...script, selectable: false }]),
+    /Unknown Studio team/,
+  );
+  assert.throws(
+    () => buildReference('# Guide\n\n[Link](#missing)', []),
+    /Unknown DSL reference anchor/,
+  );
 });
 
 test('copying waits for clipboard confirmation and offers manual fallback', async () => {

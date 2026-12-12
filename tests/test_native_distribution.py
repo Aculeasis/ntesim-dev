@@ -123,12 +123,13 @@ class BrowserDistributionTests(unittest.TestCase):
         self.assertLess(actions["actions/upload-pages-artifact"], actions["actions/deploy-pages"])
         self.assertTrue(all("if" not in step and "continue-on-error" not in step for step in steps))
 
-    def test_build_helper_changes_distribution_identity(self):
+    def test_build_helper_and_bundled_reference_change_distribution_identity(self):
         before = browser.source_identity()
         read = Path.read_bytes
-        with patch.object(Path, "read_bytes", lambda path: read(path) + (
-                b"\n# changed" if path == ROOT / "tools/studio_build.py" else b"")):
-            self.assertNotEqual(browser.source_identity()["inputs_sha256"], before["inputs_sha256"])
+        for source in ("tools/studio_build.py", "docs/NTE_DSL.md"):
+            with self.subTest(source=source), patch.object(Path, "read_bytes", lambda path: read(path) + (
+                    b"\n# changed" if path == ROOT / source else b"")):
+                self.assertNotEqual(browser.source_identity()["inputs_sha256"], before["inputs_sha256"])
 
     def test_browser_build_prefetches_workspace_dependencies_only_online(self):
         vite = ["node", "tools/web.mjs", "build"]

@@ -566,6 +566,7 @@ class CheckSelectionTests(unittest.TestCase):
 
     def test_boundary_matrix_separates_native_api_smoke_and_full_browser(self):
         cases = [
+            (("docs/NTE_DSL.md",), {"local-links-and-formats", "web-tests"}, {"rust-tests"}),
             (("docs/DEVELOPMENT.md",), {"local-links-and-formats"}, {"rust-tests", "web-tests"}),
             (("tools/checkpoint.py",), {"python-tests"}, {"rust-quality", "web-tests"}),
             ((".github/workflows/deploy-pages.yml",), {"python-tests"}, {"rust-tests", "web-tests"}),
@@ -699,7 +700,7 @@ class CheckSelectionTests(unittest.TestCase):
 
     def test_dependency_scopes_keep_unknown_checks_uncached_and_include_new_paths(self):
         files = {name: {"sha256": name} for name in ("crates/core/src/lib.rs", "web/src/App.tsx",
-                 "data/package.json", "crates/research/tests/fixtures/profile-variants.csv", "presets/research/variants.csv", "README.md", "tools/checkpoint.py", "tools/browser_distribution.py", "tools/studio_teams.mts",
+                 "docs/NTE_DSL.md", "data/package.json", "crates/research/tests/fixtures/profile-variants.csv", "presets/research/variants.csv", "README.md", "tools/checkpoint.py", "tools/browser_distribution.py", "tools/studio_teams.mts",
                  "tools/native_distribution.py", "tools/studio_build.py", "tools/pages_deploy.py",
                  ".github/workflows/deploy-pages.yml", "LICENSE", "licenses/pcg32-NOTICE.txt")}
         runtime = checkpoint.check_inputs(checkpoint.check("rust-tests", ["python"]), files)
@@ -716,7 +717,7 @@ class CheckSelectionTests(unittest.TestCase):
         self.assertIn("tools/studio_build.py", browser)
         self.assertNotIn("crates/core/src/lib.rs", browser)
         execution = checkpoint.check_inputs(checkpoint.check("web-tests", ["node"]), files)
-        for path in ("tools/browser_distribution.py", "tools/native_distribution.py", "tools/studio_build.py", "LICENSE",
+        for path in ("docs/NTE_DSL.md", "tools/browser_distribution.py", "tools/native_distribution.py", "tools/studio_build.py", "LICENSE",
                      "licenses/pcg32-NOTICE.txt"):
             self.assertIn(path, execution)
         tooling = checkpoint.check_inputs(checkpoint.check("python-tests", ["python"]), files)

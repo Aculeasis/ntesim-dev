@@ -12,6 +12,7 @@ Team cards and editor diagnostics consume the shared [Rust script API](../script
 - Simulator shows the draft; Results and Sample bind the executed source/request and delivered observations. Editing the draft never alters an executed result. Team cards expose recorded total/additive stats; snapshots cannot fabricate equipment-only decomposition.
 - Native elements, names and packet labels are presentation metadata. English fallback labels and readable event templates retain raw identifiers/receipts in exports. Unknown observations are unavailable, not zero.
 - Keyboard/focus/hover card details, editor search, responsive layout and reduced-motion behavior remain usable across Simulator/Results/Sample.
+- The **Language & supported mechanics** dialog bundles the [DSL reference](../../../docs/NTE_DSL.md) for offline use. Section links navigate within the dialog, preserving the current scenario URL. Search matches prose, table entries and code. Enter moves to the next match and Shift+Enter moves back. Team examples open selectable presets as shared drafts in new Studio tabs.
 
 ## Worker and trial lifecycle
 

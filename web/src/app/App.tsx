@@ -63,6 +63,7 @@ export function App() {
   }, [available]);
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
+      if (dialog?.kind === 'language') return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         start();
@@ -75,7 +76,7 @@ export function App() {
     };
     document.addEventListener('keydown', handle);
     return () => document.removeEventListener('keydown', handle);
-  }, [start]);
+  }, [start, dialog]);
   useEffect(() => {
     // Keep the actions in the header until it scrolls away, then float them.
     const header = actionsHeader.current;
@@ -128,6 +129,7 @@ export function App() {
               Configure an NTE team, run trials, inspect every event.{' '}
               <button
                 id="language-help"
+                aria-haspopup="dialog"
                 className="text-button"
                 onClick={() => setDialog({ kind: 'language' })}
               >

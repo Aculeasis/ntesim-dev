@@ -1,3 +1,8 @@
+html:has(dialog:modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 dialog {
   color: var(--text);
   background: #302a33;

@@ -20,6 +20,72 @@ async function waitForCopyToast(page) {
   );
 }
 
+async function checkLanguageReference(page, base, root) {
+  const url = page.url();
+  const draft = await page.locator("#script-input").inputValue();
+  await page.evaluate(() => window.scrollTo({ top: 32, behavior: "instant" }));
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const initialY = await scrollY();
+  assert.ok(initialY > 0);
+  await page.locator("#language-help").click();
+  const dialog = page.locator("#language-dialog");
+  await page.mouse.move(2, 2);
+  await page.mouse.wheel(0, -180);
+  await dialog.locator("article").hover();
+  await page.mouse.wheel(0, 180);
+  await page.waitForFunction(
+    () => document.querySelector("#language-dialog article").scrollTop > 0,
+  );
+  assert.equal(await scrollY(), initialY, "Only the modal content scrolls");
+  await dialog
+    .getByRole("button", { name: "Action parameters" })
+    .first()
+    .click();
+  await page.waitForFunction(
+    () => document.activeElement.id === "dsl-action-parameters",
+  );
+  const search = dialog.getByRole("searchbox");
+  await search.fill("start_hp%");
+  await dialog
+    .getByRole("status")
+    .filter({ hasText: /^1 \/ / })
+    .waitFor();
+  await search.press("Enter");
+  await dialog
+    .getByRole("status")
+    .filter({ hasText: /^2 \/ / })
+    .waitFor();
+  await search.fill("");
+  await dialog.getByRole("navigation").getByText("Examples").click();
+  const [example] = await Promise.all([
+    page.waitForEvent("popup"),
+    dialog.getByRole("link").first().click(),
+  ]);
+  const link = new URL(example.url());
+  assert.equal(example.url(), base + link.hash);
+  assert.match(link.hash, /^#t\/[a-z0-9-]+$/);
+  const preset = JSON.parse(
+    fs.readFileSync(path.join(root, "presets/studio/index.json"), "utf8"),
+  ).scripts.find((s) => s.selectable && s.id === link.hash.slice(3));
+  assert.ok(preset);
+  const source = fs
+    .readFileSync(path.join(root, "presets/studio", preset.file), "utf8")
+    .replace(/\r\n?/g, "\n");
+  await example.waitForFunction(
+    (text) => document.querySelector("#script-input")?.value === text,
+    source,
+  );
+  await example.getByRole("button", { name: "Save as local draft" }).waitFor();
+  await example.close();
+  assert.equal(page.url(), url);
+  assert.equal(await page.locator("#script-input").inputValue(), draft);
+  await dialog.getByRole("button", { name: "Close reference" }).click();
+  assert.equal(await scrollY(), initialY);
+  await page.mouse.move(2, 2);
+  await page.mouse.wheel(0, -180);
+  await page.waitForFunction(() => window.scrollY === 0);
+}
+
 export async function shareLinksAcceptance(browser, base, root) {
   const sender = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -31,6 +97,17 @@ export async function shareLinksAcceptance(browser, base, root) {
     });
     const from = await sender.newPage();
     await from.goto(base);
+    await from.locator("#language-help").click();
+    const reference = from.locator("#language-dialog");
+    await reference.getByLabel("Go to section").selectOption("quick-start");
+    const sample = reference.locator(".dsl-sample").first();
+    await sample.getByRole("button", { name: "Copy" }).click();
+    await sample.getByText("Copied").waitFor();
+    assert.equal(
+      await from.evaluate(() => navigator.clipboard.readText()),
+      (await sample.locator("code").textContent()).trimEnd(),
+    );
+    await reference.getByRole("button", { name: "Close reference" }).click();
     await from.locator("#team-list-btn").click();
     const row = from.locator('[data-team-id="mint-blossom"]');
     const copy = row.locator(".team-row-copy");
@@ -144,6 +221,9 @@ export async function shareLinksAcceptance(browser, base, root) {
       await to.evaluate(() => window.__browserAudit.executionRequests),
       0,
     );
+
+    await checkLanguageReference(to, base, root);
+    assert.equal(await savedSource(), localDraft);
 
     await to.evaluate(() => {
       const prototype = Worker.prototype;

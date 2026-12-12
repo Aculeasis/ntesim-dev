@@ -27,7 +27,7 @@ def source_identity():
         "browser_distribution.py", "native_distribution.py", "cargo.py", "wasm_bindings.py",
         "web.mjs", "studio_presets.mjs", "studio_build.py", "cpu_limit.py")]
     paths += [ROOT / name for name in (
-        "LICENSE", "licenses/pcg32-APACHE-2.0.txt", "licenses/pcg32-NOTICE.txt",
+        "docs/NTE_DSL.md", "LICENSE", "licenses/pcg32-APACHE-2.0.txt", "licenses/pcg32-NOTICE.txt",
         "licenses/zstd-wasm-MIT.txt", "licenses/zstd-wasm-NOTICE.txt",
         "licenses/zstd-BSD-3-Clause.txt", "licenses/emscripten-MIT.txt")]
     return {"engine_source_sha256": engine_source_sha256(),

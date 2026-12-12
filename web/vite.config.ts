@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from '../cache/web/node_modules/vite/dist/node/index.js';
 import react from '../cache/web/node_modules/@vitejs/plugin-react/dist/index.js';
 import { presetDirectory, syncStudioPresets, checkTeamCatalog } from '../tools/studio_presets.mjs';
+import { buildReference } from './reference.ts';
 const python = process.platform === 'win32' ? 'python' : 'python3';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   modules = path.join(root, 'cache/web/node_modules'),
@@ -36,6 +37,22 @@ function codecDevSources(): Plugin {
     },
   };
 }
+function languageReference(): Plugin {
+  const catalog = path.join(presetDirectory, 'index.json');
+  return {
+    name: 'ntesim-language-reference',
+    transform(markdown, id) {
+      if (!id.endsWith('/docs/NTE_DSL.md')) return;
+      this.addWatchFile(catalog);
+      const { scripts } = JSON.parse(readFileSync(catalog, 'utf8'));
+      return {
+        code: 'export default ' + JSON.stringify(buildReference(markdown, scripts)),
+        map: null,
+      };
+    },
+  };
+}
+
 function studioPresets(): Plugin {
   return {
     name: 'ntesim-studio-presets',
@@ -106,6 +123,7 @@ export default defineConfig({
   plugins: [
     codecDevSources(),
     studioPresets(),
+    languageReference(),
     react({
       exclude: [/[\\/]node_modules[\\/]/, /[\\/]\.?cache[\\/]/],
       babel: { compact: true },

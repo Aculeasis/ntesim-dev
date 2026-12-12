@@ -52,11 +52,7 @@ export function StudioDialogs({
     case 'tools':
       return null;
     case 'language':
-      return (
-        <Dialog id="content-dialog" title="NTE DSL · Rotation syntax" onClose={close}>
-          <LanguageReference />
-        </Dialog>
-      );
+      return <LanguageReference onClose={close} />;
     case 'parameters':
       return (
         <Dialog id="content-dialog" title="Effective configuration" onClose={close}>
