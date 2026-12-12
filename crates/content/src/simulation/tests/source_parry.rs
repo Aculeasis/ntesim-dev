@@ -302,10 +302,75 @@ fn source_parry_invalid_entry_fails_without_switch_or_grant_and_replays_its_fail
             daffodil swap[parry=true];"
         );
         let result = run(&source);
-        assert!(!result.report.success && !result.report.execution_completed);
-        assert!(result.report.parry_receipts.is_empty());
+        assert_rejected_entry(&result);
         assert!(result.report.hit_receipts.is_empty());
-        assert_eq!(result.occurrences[0].completed_us, None);
-        super::assert_native_replay(&result);
     }
+}
+
+pub(super) fn assert_rejected_entry(result: &SourceScenarioReport) {
+    let report = &result.report;
+    assert!(!report.success && !report.execution_completed);
+    let rejection = report.rejected_action.as_ref().unwrap();
+    let diagnostic = result.diagnostic.as_ref().unwrap();
+    assert_eq!(
+        diagnostic.code,
+        crate::dsl::validation::DiagnosticCode::Admission
+    );
+    assert_eq!(
+        diagnostic.loc,
+        result.action_locations[rejection.command_index]
+    );
+    assert_eq!(
+        diagnostic.message,
+        "Assumed entry parry requires a live charge and an eligible distinct entry."
+    );
+    assert_eq!(result.occurrences.last().unwrap().completed_us, None);
+    assert!(report.parry_receipts.is_empty());
+    super::assert_native_replay(result);
+
+    let program =
+        PreparedSourceScenario::new(&result.source, Default::default(), &Default::default())
+            .unwrap();
+    let crate::simulation::SourceTrialOutcome::Failed(retained) =
+        program.run_batch(report.seed).unwrap()
+    else {
+        panic!("rejected entry counted as a completed trial");
+    };
+    assert_eq!(
+        serde_json::to_value(retained).unwrap(),
+        serde_json::to_value(result).unwrap()
+    );
+}
+
+#[test]
+fn source_parry_rejected_ivory_revival_keeps_the_settled_prefix() {
+    let source = "options duration=30 crit=fixed;
+        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
+        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        target hp=100000000 def=1080 resist%=0; active iroi;
+        iroi skill[hold=0.4]; wait(1); iroi burst; wait(1); daffodil swap[parry=true];";
+    let control = run(&source
+        .replace("duration=30", "duration=2.261940")
+        .replace("daffodil swap[parry=true]", "wait(0)"));
+    complete(&control);
+    let rejected = run(source);
+    assert_rejected_entry(&rejected);
+    for report in [&control.report, &rejected.report] {
+        assert_eq!(report.absolute_elapsed_us, 6_266_687);
+        assert_eq!(report.relative_elapsed_us, 2_261_940);
+        assert_eq!(
+            report.total_damage_exact,
+            crate::simulation::ExactFraction::new(1993, 1).unwrap()
+        );
+        assert_eq!(report.final_buff_state.active_actor_index, 0);
+        assert_eq!(report.final_actor_states[1].hp, 16_180);
+    }
+    assert_eq!(
+        rejected.report.final_actor_states,
+        control.report.final_actor_states
+    );
+    assert_eq!(
+        serde_json::to_value(&rejected.report.trace).unwrap(),
+        serde_json::to_value(&control.report.trace).unwrap()
+    );
 }

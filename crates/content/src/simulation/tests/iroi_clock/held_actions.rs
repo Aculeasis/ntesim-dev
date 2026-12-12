@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::GameHoldInput;
+use crate::simulation::runtime::PreparedExecution;
 
 fn request_with_moon(moon: u64, dummies: usize) -> GameScenarioRequest {
     let mut req = request(dummies);
@@ -15,7 +16,7 @@ fn held_transform_voluntarily_regresses_allies_commits_cooldown_and_switch_lock(
     let mut req = crate::dsl::compiler::compile_scenario(
         "options duration=15 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi;",
@@ -49,7 +50,7 @@ fn held_transform_voluntarily_regresses_allies_commits_cooldown_and_switch_lock(
     let trace = report["trace"].as_array().unwrap();
     assert!(!trace.iter().any(|e| e["event_kind"] == "iroi_skill_heal"));
 
-    // Switch before 600ms is rejected
+    // The switch lock takes precedence over the bound entry parry.
     let mut req_switch_early = req.clone();
     req_switch_early
         .actions
@@ -58,9 +59,14 @@ fn held_transform_voluntarily_regresses_allies_commits_cooldown_and_switch_lock(
             target_actor_index: 1,
             cooldown_us: 1_000_000,
         });
+    req_switch_early
+        .parry_events
+        .push(GameActorParryEvent::AfterAction { command_index: 1 });
     let failed = run_game_scenario(&req_switch_early, &Default::default()).unwrap();
     assert_eq!(failed["execution_completed"], false);
     assert_eq!(failed["rejected_action"]["command_index"], 1);
+    assert_eq!(failed["rejected_action"]["reason"]["kind"], "cooldown");
+    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 600_000);
 
     // Skill before 12s is rejected
     let mut req_skill_early = req.clone();
@@ -377,4 +383,106 @@ fn ivory_revival_restores_10_percent_hp_and_re_regresses_on_dream_end() {
     // Final actor states: dream has ended (duration 30s), so Zero is regressed again with retained HP (10% of MaxHP)
     let final_states = report["final_actor_states"].as_array().unwrap();
     assert_eq!(final_states[1]["hp"], 5367);
+}
+
+#[test]
+fn regressed_ally_parry_requires_both_ivory_revival_and_a_live_charge() {
+    let mut req = crate::dsl::compiler::compile_scenario(
+        "options duration=30 crit=random;
+        iroi char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
+        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        target hp=100000000 def=1080 resist%=0; active iroi;",
+        Default::default(),
+    )
+    .unwrap()
+    .request;
+    req.actions.push(GameActionCommand::SwitchActor {
+        timestamp_us: 0,
+        target_actor_index: 1,
+        cooldown_us: 1_000_000,
+    });
+    req.parry_events
+        .push(GameActorParryEvent::AfterAction { command_index: 0 });
+
+    for (ivory, charged) in [(true, false), (false, true), (true, true)] {
+        // Outside the dream the same input would fund Sheep Support.
+        req.actors[0].initial_cycle = if ivory { 0 } else { 100 };
+        let mut execution = PreparedExecution::new(&req, 42, &[], &[]).unwrap();
+        let switch = execution.queue.pop().unwrap();
+        crate::characters::iroi::regression::re_regress_ally(
+            &mut crate::runtime_api::CallbackContext {
+                state: &mut execution.state,
+                request: &req,
+                queue: &mut execution.queue,
+                sequence: &mut execution.seq,
+                trace: &mut execution.trace,
+            },
+            0,
+            1,
+            GameCausalTrigger::InitialState,
+        )
+        .unwrap();
+        let iroi = execution.state.actors[0].character.iroi_mut().unwrap();
+        iroi.dream_active = ivory;
+        iroi.dream_is_ivory = ivory;
+        // A charged entry is selectable only after the prospective HP restoration.
+        let ally = &mut execution.state.actors[1];
+        if ivory {
+            ally.hp = 0;
+        }
+        if charged {
+            let phantom = &mut ally.character.daffodil_mut().unwrap().phantom;
+            phantom.charges = 1;
+            phantom.expires_at_us = Some(30_000_000);
+        }
+
+        let before = execution.state.actors[0].character.iroi().unwrap().clone();
+        let actors = execution.state.actor_summaries(&req).unwrap();
+        let lambs = execution.queue.clone().into_sorted_vec();
+        assert_eq!(lambs.len(), 2);
+        let seq = execution.seq;
+        let rng = execution.rng.clone().unwrap();
+        // Inspect admission directly, before failure cleanup drains pending work.
+        let admitted = execution
+            .process_event(switch.data, &req, &[], &[], &[])
+            .unwrap();
+        assert_eq!(admitted, ivory && charged);
+        let iroi = execution.state.actors[0].character.iroi().unwrap();
+        if !admitted {
+            assert_eq!(execution.state.active_actor_index, 0);
+            assert_eq!(execution.state.actors[0].switch_cooldown_until_us, 0);
+            assert_eq!(
+                execution.state.actors[0].cycle.current(),
+                req.actors[0].initial_cycle
+            );
+            assert_eq!(execution.state.actors[1].cycle.current(), 0);
+            assert_eq!(execution.state.actor_summaries(&req).unwrap(), actors);
+            assert_eq!(iroi.dream_active, before.dream_active);
+            assert_eq!(iroi.dream_is_ivory, before.dream_is_ivory);
+            assert_eq!(iroi.revive_used_in_dream, before.revive_used_in_dream);
+            assert_eq!(iroi.revived_ally, before.revived_ally);
+            assert_eq!(iroi.regressed_allies, before.regressed_allies);
+            assert_eq!(iroi.regressed_triggers, before.regressed_triggers);
+            assert_eq!(iroi.lamb_cooldowns, before.lamb_cooldowns);
+            assert_eq!(execution.queue.into_sorted_vec(), lambs);
+            assert_eq!(execution.seq, seq);
+            assert_eq!(execution.rng.unwrap(), rng);
+        } else {
+            assert_eq!(execution.state.active_actor_index, 1);
+            assert!(iroi.revive_used_in_dream);
+            assert_eq!(iroi.revived_ally, Some(1));
+            assert!(iroi.regressed_allies.is_empty());
+            assert!(iroi.regressed_triggers.is_empty());
+            assert!(iroi.lamb_cooldowns.is_empty());
+            assert!(
+                lambs
+                    .iter()
+                    .all(|lamb| !execution.queue.contains_seq(lamb.seq))
+            );
+            let ally = &execution.state.actor_summaries(&req).unwrap()[1];
+            assert_eq!(ally.hp, ally.hp_max);
+            assert_eq!(ally.granted_energy, 50);
+            assert_eq!(ally.cycle.as_ref().unwrap().granted, 50);
+        }
+    }
 }

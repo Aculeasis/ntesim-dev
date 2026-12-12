@@ -48,39 +48,7 @@ impl PreparedExecution {
         Ok(())
     }
 
-    pub(super) fn parry_switch_admission(
-        &mut self,
-        request: &GameScenarioRequest,
-        command: usize,
-        incoming: usize,
-        entry: Option<&crate::runtime_api::OwnerEntryAction>,
-    ) -> bool {
-        if !self.action_parries.contains_key(&command) {
-            return true;
-        }
-        let ready = self.state.active_actor_index != incoming
-            && crate::characters::daffodil::phantom::entry_parry_charge(
-                &self.state.actors[incoming],
-                self.state.current_time_us,
-            )
-            && match entry {
-                Some(crate::runtime_api::OwnerEntryAction::Attack(_)) => true,
-                Some(crate::runtime_api::OwnerEntryAction::Support(entry)) => {
-                    crate::simulation::availability::ability(
-                        request,
-                        &self.state,
-                        incoming,
-                        entry.ability_id,
-                        entry.damage_effect_id,
-                        0,
-                    )
-                    .ready
-                }
-                _ => false,
-            };
-        if ready {
-            return true;
-        }
+    pub(super) fn reject_entry_parry(&mut self, command: usize) {
         let message = "Assumed entry parry requires a live charge and an eligible distinct entry."
             .to_string();
         self.rejected_action = Some(crate::simulation::GameRejectedAction {
@@ -94,6 +62,31 @@ impl PreparedExecution {
         self.halt_diagnostic = Some(message);
         self.success = false;
         self.execution_completed = false;
-        false
+    }
+}
+
+pub(super) fn entry_ready(
+    request: &GameScenarioRequest,
+    state: &crate::simulation::state::GameSimulatorState,
+    incoming: usize,
+    entry: Option<&crate::runtime_api::OwnerEntryAction>,
+) -> bool {
+    crate::characters::daffodil::phantom::entry_parry_charge(
+        &state.actors[incoming],
+        state.current_time_us,
+    ) && match entry {
+        Some(crate::runtime_api::OwnerEntryAction::Attack(_)) => true,
+        Some(crate::runtime_api::OwnerEntryAction::Support(entry)) => {
+            crate::simulation::availability::ability(
+                request,
+                state,
+                incoming,
+                entry.ability_id,
+                entry.damage_effect_id,
+                0,
+            )
+            .ready
+        }
+        _ => false,
     }
 }

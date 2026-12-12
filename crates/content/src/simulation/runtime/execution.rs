@@ -839,7 +839,8 @@ impl PreparedExecution {
             return Ok(false);
         }
         if old_actor == target_actor_index {
-            if !self.parry_switch_admission(request, command_index, target_actor_index, None) {
+            if self.action_parries.contains_key(&command_index) {
+                self.reject_entry_parry(command_index);
                 return Ok(false);
             }
             self.trace.detail(|| GameEventReceipt {
@@ -880,47 +881,50 @@ impl PreparedExecution {
                 return Ok(false);
             }
         };
-        if revive_iroi_ally {
+        // Entry eligibility depends on the restored ally. Keep the revival and
+        // its cancelled lamb timers private until all switch checks pass.
+        let mut revival = revive_iroi_ally.then(|| (self.state.clone(), self.queue.clone()));
+        let (state, queue) = if let Some((state, queue)) = &mut revival {
             crate::characters::iroi::regression::revive_regression(
                 request,
-                &mut self.state,
-                &mut self.queue,
+                state,
+                queue,
                 old_actor,
                 target_actor_index,
             )?;
-        }
+            (state, queue)
+        } else {
+            (&mut self.state, &mut self.queue)
+        };
         let reaction = crate::simulation::reactions::validate_on_switch(
             request,
-            &self.state,
+            state,
             old_actor,
             target_actor_index,
             request.aim_target(command_index),
         )?;
         let owner_entry = crate::registry::entry_action(
             request,
-            &self.state,
+            state,
             old_actor,
             target_actor_index,
             reaction.is_some(),
         )?;
-        if !self.parry_switch_admission(
-            request,
-            command_index,
-            target_actor_index,
-            owner_entry.as_ref(),
-        ) {
+        if self.action_parries.contains_key(&command_index)
+            && !super::parry::entry_ready(request, state, target_actor_index, owner_entry.as_ref())
+        {
+            self.reject_entry_parry(command_index);
             return Ok(false);
         }
-        self.state.actors[old_actor].switch_cooldown_until_us = timing.ready_at_us;
-        self.state.actors[old_actor].last_action_start_us = self.state.current_time_us;
-        crate::simulation::pause::cancel_cinematic(
-            &mut self.state,
-            &mut self.queue,
-            old_actor,
-            None,
-        )?;
-        self.queue.sync(&self.state.mode_clock)?;
-        self.state.active_actor_index = target_actor_index;
+        state.actors[old_actor].switch_cooldown_until_us = timing.ready_at_us;
+        state.actors[old_actor].last_action_start_us = state.current_time_us;
+        crate::simulation::pause::cancel_cinematic(state, queue, old_actor, None)?;
+        queue.sync(&state.mode_clock)?;
+        state.active_actor_index = target_actor_index;
+        if let Some((state, queue)) = revival {
+            self.state = state;
+            self.queue = queue;
+        }
         self.trace.detail(|| GameEventReceipt {
             time_us: self.state.current_time_us,
             phase: "ActionAdmission".into(),
@@ -1101,6 +1105,12 @@ impl PreparedExecution {
         else {
             return Ok(false);
         };
+
+        // Sheep Support leaves Iroi on the field, so it cannot deliver an entry parry.
+        if self.action_parries.contains_key(&command_index) {
+            self.reject_entry_parry(command_index);
+            return Ok(false);
+        }
 
         self.state.actors[old_actor]
             .cycle

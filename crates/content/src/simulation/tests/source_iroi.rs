@@ -304,6 +304,57 @@ fn source_iroi_qualified_sheep_support_on_switch_to_regressed_ally() {
 }
 
 #[test]
+fn source_iroi_sheep_support_cannot_deliver_an_entry_parry() {
+    // An explicit fill makes the unchanged Cycle ledger visible even on rejection.
+    let script = "options duration=30 crit=fixed;
+        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
+        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        target hp=100000000 def=1080 resist%=0; active iroi;
+        set iroi.res.cycle = 100; iroi skill[hold=0.4]; wait(1); daffodil swap[parry=true];";
+    let rejected = run(script);
+    super::source_parry::assert_rejected_entry(&rejected);
+    let control = run(&script.replace("[parry=true]", ""));
+    completed(&control);
+    for (report, spent) in [(&rejected.report, 0), (&control.report, 100)] {
+        assert_eq!(report.final_buff_state.active_actor_index, 0);
+        let cycle = report.final_actor_states[0].cycle.as_ref().unwrap();
+        assert_eq!((cycle.spent, cycle.current), (spent, 100 - spent));
+        assert!(report.parry_receipts.is_empty());
+        assert!(
+            report
+                .trace
+                .iter()
+                .all(|event| event.event_kind != "actor_parry")
+        );
+    }
+    let support = control
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "iroi_sheep_support")
+        .unwrap();
+    assert_eq!(support.time_us, 1_250_875);
+    assert_eq!(rejected.report.absolute_elapsed_us, support.time_us);
+    assert!(rejected.report.hit_receipts.is_empty());
+    assert!(
+        rejected
+            .report
+            .trace
+            .iter()
+            .all(|event| event.event_kind != "iroi_sheep_support")
+    );
+
+    let short = run(&script.replace("= 100", "= 99"));
+    assert!(
+        short
+            .diagnostic
+            .unwrap()
+            .message
+            .starts_with("INSUFFICIENT_CYCLE")
+    );
+}
+
+#[test]
 fn source_iroi_ivory_revival_on_switch_in_ivory_dream() {
     let script = "options duration=30 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
