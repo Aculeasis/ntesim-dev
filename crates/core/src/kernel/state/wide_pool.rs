@@ -129,7 +129,7 @@ impl From<ExactPoolSummary> for ResourcePoolSummary {
 
 impl From<WidePoolSummary> for ResourcePoolSummary {
     fn from(value: WidePoolSummary) -> Self {
-        const SAFE_COMPONENT: u128 = 9_007_199_254_740_991;
+        const SAFE_COMPONENT: u128 = ntesim_contracts::MAX_SAFE_INTEGER as u128;
         let compact = |value: &WideFraction| -> Option<ExactFraction> {
             let n = value.numerator.parse::<u128>().ok()?;
             let d = value.denominator.parse::<u128>().ok()?;

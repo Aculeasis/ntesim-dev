@@ -2,8 +2,11 @@
 //! authored inputs, replay boundaries and the complete public receipt log.
 use super::execution::PreparedExecution;
 use crate::simulation::{
-    GameActorDamageReceipt, GameEnergyReceipt, GameEnergySource, GameEventReceipt,
-    GameScenarioRequest, SourceScenarioReport,
+    GameActorDamageReceipt, GameEnergySource, GameEventReceipt, GameScenarioRequest,
+    SourceScenarioReport,
+    analysis::{
+        FIRST_BUCKET_US, accumulate_shield_absorption, damage_bucket_us, merge_damage_bins,
+    },
     report_actions::{damage_kind, player_action_kind},
 };
 use ntesim_contracts::{Quality, TimeBasisPair};
@@ -72,20 +75,6 @@ fn count_hit(totals: &mut (u128, u64), amount: u128) -> Result<(), String> {
     Ok(())
 }
 
-fn shield_absorption(deliveries: &[GameActorDamageReceipt]) -> f64 {
-    deliveries.iter().fold(0., |total, delivery| {
-        total + absorption(delivery) + shield_absorption(&delivery.redirected)
-    })
-}
-
-fn absorption(delivery: &GameActorDamageReceipt) -> f64 {
-    delivery
-        .absorbed_by_shields
-        .iter()
-        .map(|shield| shield.amount as f64)
-        .sum()
-}
-
 impl BatchReceipts {
     pub(super) fn new(request: &GameScenarioRequest) -> Self {
         let actors = request.actors.len();
@@ -97,7 +86,7 @@ impl BatchReceipts {
             source_by_packet: Vec::new(),
             source_ids: BTreeMap::new(),
             by_source: vec![Vec::new(); actors],
-            bucket_us: 1_000_000,
+            bucket_us: FIRST_BUCKET_US,
             bins: Vec::new(),
             actions: vec![BTreeMap::new(); actors],
             energy: BTreeMap::new(),
@@ -117,19 +106,10 @@ impl BatchReceipts {
     }
 
     fn fit_bins(&mut self, time_us: u64) -> Result<(), String> {
-        while time_us.div_ceil(self.bucket_us) > 240 {
-            self.bucket_us = self
-                .bucket_us
-                .checked_mul(2)
-                .ok_or("absolute timeline bucket overflow")?;
-            for index in 0..self.bins.len().div_ceil(2) {
-                let mut damage = self.bins[index * 2];
-                if let Some(next) = self.bins.get(index * 2 + 1) {
-                    add_damage(&mut damage, *next)?;
-                }
-                self.bins[index] = damage;
-            }
-            self.bins.truncate(self.bins.len().div_ceil(2));
+        let target = damage_bucket_us(time_us)?;
+        while self.bucket_us < target {
+            merge_damage_bins(&mut self.bins)?;
+            self.bucket_us *= 2;
         }
         Ok(())
     }
@@ -160,13 +140,8 @@ impl BatchReceipts {
     }
 
     fn record_trace(&mut self, event: &GameEventReceipt) {
-        if let Some(GameEnergyReceipt::Grant(grant)) = &event.energy_change {
-            self.energy_grant(&event.event_kind, grant);
-        }
-        if let Some(fanout) = &event.energy_fanout {
-            for grant in fanout.grants() {
-                self.energy_grant(&event.event_kind, &grant);
-            }
+        for grant in event.iter_energy_grants() {
+            self.energy_grant(&event.event_kind, &grant);
         }
     }
 
@@ -272,10 +247,8 @@ impl BatchReceipts {
             self.healing[1] += heal.applied as f64;
             self.healing[2] += heal.excess as f64;
         }
-        for delivery in incoming.drain(..) {
-            self.absorbed =
-                self.absorbed + absorption(&delivery) + shield_absorption(&delivery.redirected);
-        }
+        self.absorbed = accumulate_shield_absorption(self.absorbed, incoming);
+        incoming.clear();
         Ok(())
     }
 

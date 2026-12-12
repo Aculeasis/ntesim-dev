@@ -3,6 +3,58 @@ use super::{ExactFraction, GameScenarioReport};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Absolute combat time, with a closed final bucket for hits at the horizon.
+pub const FIRST_BUCKET_US: u64 = 1_000_000;
+pub const MAX_DAMAGE_BINS: u64 = 240;
+
+pub fn damage_bucket_us(elapsed_us: u64) -> Result<u64, String> {
+    let mut width = FIRST_BUCKET_US;
+    while elapsed_us.div_ceil(width) > MAX_DAMAGE_BINS {
+        width = width
+            .checked_mul(2)
+            .ok_or("absolute timeline bucket overflow")?;
+    }
+    Ok(width)
+}
+
+/// Merge adjacent buckets without rounding or dropping an odd final bin.
+pub fn merge_damage_bins(bins: &mut Vec<u128>) -> Result<(), String> {
+    let count = bins.len().div_ceil(2);
+    for i in 0..count {
+        bins[i] = bins[2 * i]
+            .checked_add(bins.get(2 * i + 1).copied().unwrap_or(0))
+            .ok_or("rounded observation overflow")?;
+    }
+    bins.truncate(count);
+    Ok(())
+}
+
+/// Fold into the running total in delivery order, including redirected shares.
+pub fn accumulate_shield_absorption(
+    initial: f64,
+    deliveries: &[super::GameActorDamageReceipt],
+) -> f64 {
+    deliveries.iter().fold(initial, |total, delivery| {
+        total
+            + delivery
+                .absorbed_by_shields
+                .iter()
+                .map(|shield| shield.amount as f64)
+                .sum::<f64>()
+            + accumulate_shield_absorption(0., &delivery.redirected)
+    })
+}
+
+impl GameScenarioReport {
+    /// Callers assess eligibility before projecting a total or contribution.
+    pub fn relative_damage_rate(&self, damage: ExactFraction) -> Result<ExactFraction, String> {
+        damage.mul(ExactFraction::new(
+            1_000_000,
+            self.relative_elapsed_us.into(),
+        )?)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DamageTotals {
@@ -59,10 +111,7 @@ impl DamageTotals {
             && report.invariants_passed
             && report.relative_elapsed_us > 0
         {
-            self.dps = Some(self.exact.mul(ExactFraction::new(
-                1_000_000,
-                report.relative_elapsed_us.into(),
-            )?)?);
+            self.dps = Some(report.relative_damage_rate(self.exact)?);
         }
         Ok(())
     }

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
+import { buildSearchItems } from '../src/features/editor/snippets.ts';
 import { ScriptError } from '../src/infrastructure/wasm/script.ts';
 import { parseLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
 import { validateRejectedAction } from '../src/domain/reports/rejection.ts';
@@ -16,6 +17,8 @@ const bytes = readFileSync(
 );
 const typed = await NtesimWasm.create(bytes);
 const universal = await Universal.create(bytes);
+assert.deepEqual(typed.version(), universal.version());
+assert.match(typed.version().engine_source_sha256, /^[0-9a-f]{64}$/);
 assert.equal(typeof typed.buildStartedAt(), 'string');
 assert.ok(typed.buildStartedAt().length > 0);
 assert.equal(typed.buildStartedAt(), universal.buildStartedAt());
@@ -42,6 +45,16 @@ function compileNative(filename, expectedStatus = 0) {
 const native = compileNative(fileURLToPath(path));
 assert.deepEqual(typed.compileSource(source), native);
 assert.deepEqual(native, universal.invoke('compile_source', { source }).data);
+const chunk = { compiled: native.compiled, start_offset: 0, count: 1 };
+assert.deepEqual(universal.runSourceChunkBin(chunk, true), typed.runSourceChunkBin(chunk));
+for (const item of buildSearchItems('cartridges')) {
+  const inspection =
+    typed.inspectScript(`options duration=4; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    ${item.code.replace('count=4', 'count=1')}
+    target hp=100000000 def=0 resist%=0; active mint; mint attack;`);
+  assert.deepEqual(inspection.diagnostics, [], item.name);
+  assert.deepEqual(inspection.party.actors[0].set, { id: item.id, count: 1 });
+}
 const work = mkdtempSync(new URL('../../cache/dummy-indices-', import.meta.url));
 try {
   const filename = join(work, 'index.nte');

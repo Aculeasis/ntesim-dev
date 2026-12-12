@@ -13,7 +13,7 @@ thread_local! {
 }
 
 fn prepare(artifact: CompiledSourceProgram) -> Result<Session, String> {
-    const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+    use ntesim_contracts::MAX_SAFE_INTEGER;
     let last = artifact
         .request
         .seed

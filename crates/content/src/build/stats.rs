@@ -60,17 +60,11 @@ pub const ELEMENT_ATTRIBUTES: [(&str, &str); 6] = [
 ];
 
 pub fn element_attribute(element: &str) -> Result<&'static str, String> {
-    match element {
-        "ECharacterElementType::CHARACTER_ELEMENT_TYPE_CHAOS" => Ok("DamageUpChaosBase"),
-        "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS" => Ok("DamageUpCosmosBase"),
-        "ECharacterElementType::CHARACTER_ELEMENT_TYPE_INCANTATION" => {
-            Ok("DamageUpIncantationBase")
-        }
-        "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA" => Ok("DamageUpLakshanaBase"),
-        "ECharacterElementType::CHARACTER_ELEMENT_TYPE_NATURE" => Ok("DamageUpNatureBase"),
-        "ECharacterElementType::CHARACTER_ELEMENT_TYPE_PSYCHE" => Ok("DamageUpPsycheBase"),
-        _ => Err("unsupported or missing native character element".into()),
-    }
+    element
+        .strip_prefix("ECharacterElementType::CHARACTER_ELEMENT_TYPE_")
+        .and_then(|key| ELEMENT_ATTRIBUTES.iter().find(|row| row.0 == key))
+        .map(|row| row.1)
+        .ok_or_else(|| "unsupported or missing native character element".into())
 }
 
 pub fn project(report: &Value, element: &str) -> Result<GameActorStaticStats, String> {
@@ -84,56 +78,85 @@ pub fn project(report: &Value, element: &str) -> Result<GameActorStaticStats, St
     if !attribute("DamageUpNormalBase")?.is_zero() {
         return Err("unsupported typed build damage bonus DamageUpNormalBase".into());
     }
-    let derived = &report["known_derived_stats"];
-    let hp_percent = attribute("HPMaxUp")?;
-    let hp_flat = attribute("HPMaxAdd")?;
-    Ok(GameActorStaticStats {
-        base_atk: integer(&report["base_atk"], "base ATK")?,
-        atk: ratio(receipt(&derived["atk_receipt"])?)?,
-        hp: nearest_integer(&derived["hp_receipt"], "HP")?,
-        base_hp: Some(integer(
-            &report["known_attributes"]["HPMaxBase"]["receipt"],
-            "base HP",
-        )?),
-        hp_percent: ratio(hp_percent)?,
-        hp_flat: ratio(hp_flat)?,
-        def: nearest_integer(&derived["def_receipt"], "DEF")?,
-        base_def: Some(integer(
-            &report["known_attributes"]["DefBase"]["receipt"],
-            "base DEF",
-        )?),
-        def_percent: ratio(attribute("DefUp")?)?,
-        def_flat: ratio(attribute("DefAdd")?)?,
-        crit_rate: ratio(attribute("CritBase")?)?,
-        crit_damage_bonus: ratio(attribute("CritDamageBase")?)?,
-        mental_damage_bonus: attribute("DamageUpPsychicallyBase").and_then(ratio)?,
-        healing_bonus: report["known_attributes"]
-            .get("HealUp")
-            .map(|value| ratio(receipt(&value["receipt"])?))
-            .transpose()?
-            .unwrap_or(Ratio::zero()),
-        shield_bonus: project_shield_bonus(report)?,
-        break_intensity: ratio(attribute("UnbalIntensityBase")?)?,
-        cycle_intensity: report["known_attributes"]
-            .get("MagBase")
-            .map(|value| ratio(receipt(&value["receipt"])?))
-            .transpose()?
-            .unwrap_or(Ratio::zero()),
-        break_efficiency_multiplier: ratio(attribute("UnbalAccrueEfficiencyBase")?)?,
-        damage_bonus: ratio(attribute("DamageUpGeneralBase")?)?,
-        elemental_bonuses: ELEMENT_ATTRIBUTES
-            .iter()
-            .map(|(element, property)| Ok(((*element).into(), ratio(attribute(property)?)?)))
-            .collect::<Result<_, String>>()?,
-        elemental_bonus: Ratio::zero(),
-    })
+    StaticReceipts::Native(report).project()
 }
 
-pub(crate) fn project_shield_bonus(report: &Value) -> Result<Ratio, String> {
-    let Some(attribute) = report["known_attributes"].get("ShieldEfficiency") else {
-        return Ok(Ratio::zero());
-    };
-    ratio(receipt(&attribute["receipt"])?)
+/// Native build receipts wrap each value and require a complete stat sheet.
+/// Studio additions are sparse. Both paths settle the same runtime stats.
+pub(super) enum StaticReceipts<'a> {
+    Native(&'a Value),
+    Studio {
+        attributes: &'a Value,
+        derived: &'a Value,
+        base: &'a BTreeMap<String, u64>,
+    },
+}
+
+impl StaticReceipts<'_> {
+    fn attribute(&self, name: &str, required: bool) -> Result<ExactFraction, String> {
+        let value = match self {
+            Self::Native(report) => report["known_attributes"].get(name).map(|v| &v["receipt"]),
+            Self::Studio { attributes, .. } => attributes.get(name),
+        };
+        match value {
+            None if !required => ExactFraction::new(0, 1),
+            _ => receipt(value.unwrap_or(&Value::Null)),
+        }
+    }
+
+    pub(super) fn project(self) -> Result<GameActorStaticStats, String> {
+        let native = matches!(self, Self::Native(_));
+        let bonus = |name| self.attribute(name, native);
+        let optional = |name| ratio(self.attribute(name, false)?);
+        let required = |name| ratio(self.attribute(name, true)?);
+        let derived = match &self {
+            Self::Native(report) => &report["known_derived_stats"],
+            Self::Studio { derived, .. } => *derived,
+        };
+        let hp_percent = bonus("HPMaxUp")?;
+        let hp_flat = bonus("HPMaxAdd")?;
+        Ok(GameActorStaticStats {
+            base_atk: match &self {
+                Self::Native(report) => integer(&report["base_atk"], "base ATK")?,
+                Self::Studio { base, .. } => base["atk"],
+            },
+            atk: ratio(receipt(&derived["atk_receipt"])?)?,
+            hp: nearest_integer(&derived["hp_receipt"], "HP")?,
+            base_hp: Some(match &self {
+                Self::Native(report) => integer(
+                    &report["known_attributes"]["HPMaxBase"]["receipt"],
+                    "base HP",
+                )?,
+                Self::Studio { base, .. } => base["hp"],
+            }),
+            hp_percent: ratio(hp_percent)?,
+            hp_flat: ratio(hp_flat)?,
+            def: nearest_integer(&derived["def_receipt"], "DEF")?,
+            base_def: Some(match &self {
+                Self::Native(report) => integer(
+                    &report["known_attributes"]["DefBase"]["receipt"],
+                    "base DEF",
+                )?,
+                Self::Studio { base, .. } => base["def"],
+            }),
+            def_percent: ratio(bonus("DefUp")?)?,
+            def_flat: ratio(bonus("DefAdd")?)?,
+            crit_rate: required("CritBase")?,
+            crit_damage_bonus: required("CritDamageBase")?,
+            mental_damage_bonus: ratio(bonus("DamageUpPsychicallyBase")?)?,
+            healing_bonus: optional("HealUp")?,
+            shield_bonus: optional("ShieldEfficiency")?,
+            break_intensity: required("UnbalIntensityBase")?,
+            cycle_intensity: optional("MagBase")?,
+            break_efficiency_multiplier: required("UnbalAccrueEfficiencyBase")?,
+            damage_bonus: ratio(bonus("DamageUpGeneralBase")?)?,
+            elemental_bonuses: ELEMENT_ATTRIBUTES
+                .iter()
+                .map(|(element, property)| Ok(((*element).into(), ratio(bonus(property)?)?)))
+                .collect::<Result<_, String>>()?,
+            elemental_bonus: Ratio::zero(),
+        })
+    }
 }
 
 pub(super) fn project_equipped_charge_efficiency(

@@ -1,18 +1,4 @@
-import type { ScenarioProgramRequest, ScenarioRequest } from '../../domain/contracts/scenario';
-import type { ScenarioReport } from '../../domain/contracts/report';
-import type {
-  FailedSourceTrial,
-  SourceExecution,
-  SourceSampleRequest,
-} from '../../domain/contracts/source';
-import type { TrialResult } from '../../domain/contracts/trials';
-import type {
-  ComparisonBundle,
-  ExperimentRequest,
-  ReportBundle,
-  ReportRequest,
-  SourceReplayVerification,
-} from '../../domain/contracts/source-report';
+import type { FailedSourceTrial } from '../../domain/contracts/source';
 import type {
   RunCallbacks,
   RunTask,
@@ -20,6 +6,8 @@ import type {
   WorkerRequest,
   WorkerResponse,
   WorkerCommand,
+  WorkerResults,
+  WorkerPayload,
 } from './protocol';
 import { WorkerPool, defaultWorkerCount } from './pool';
 import { executeParallelNte } from './parallel';
@@ -126,32 +114,13 @@ export class SimulationController {
     task.reject(error instanceof Error ? error : new Error(String(error)));
   }
 
-  execute(
-    type: 'SIMULATE_NTE',
-    payload: { source: string; resume?: TrialResult },
+  execute<K extends keyof WorkerResults>(
+    type: K,
+    payload: WorkerPayload<K>,
     callbacks?: RunCallbacks,
-  ): Promise<TrialResult>;
+  ): Promise<WorkerResults[K]>;
   execute(
-    type: 'SOURCE_SAMPLE',
-    payload: SourceSampleRequest,
-    callbacks?: RunCallbacks,
-  ): Promise<SourceExecution>;
-  execute(
-    type: 'SIMULATE_GAME',
-    payload: ScenarioRequest | ScenarioProgramRequest,
-    callbacks?: RunCallbacks,
-  ): Promise<ScenarioReport>;
-  execute(type: 'EXPORT_SOURCE_REPORT', payload: ReportRequest): Promise<ReportBundle>;
-  execute(
-    type: 'REPLAY_SOURCE_REPORT',
-    payload: { report_json: string },
-  ): Promise<SourceReplayVerification>;
-  execute(
-    type: 'COMPARE_SOURCE_REPORTS',
-    payload: { baseline: string; candidate: string; request: ExperimentRequest },
-  ): Promise<ComparisonBundle>;
-  execute(
-    type: WorkerCommand['type'],
+    type: Exclude<WorkerCommand['type'], keyof WorkerResults>,
     payload: unknown,
     callbacks?: RunCallbacks,
   ): Promise<unknown>;

@@ -1,5 +1,5 @@
 use super::{MAX_JSON_BYTES, MAX_SOURCE_BYTES, read_bounded, read_bounded_utf8};
-use crate::commands::definition::{CliCommand, completion};
+use crate::commands::definition::{CliCommand, completion, game_completed, source_completion};
 use crate::reports::*;
 use serde_json::Value;
 
@@ -47,30 +47,14 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
                 },
                 &Default::default(),
             )?;
-            completion(
-                serde_json::to_value(response).map_err(|e| e.to_string())?,
-                &[
-                    "/execution/report/success",
-                    "/execution/report/execution_completed",
-                    "/execution/report/invariants_passed",
-                ],
-            )
-            .map(Some)
+            source_completion(response).map(Some)
         }
         CliCommand::RunCompiledScript { input } => {
             let artifact = serde_json::from_slice(&read_bounded(input, MAX_JSON_BYTES)?)
                 .map_err(|e| format!("invalid source artifact: {e}"))?;
             let response =
                 ntesim_content::simulation::run_compiled_source(&artifact, &Default::default())?;
-            completion(
-                serde_json::to_value(response).map_err(|e| e.to_string())?,
-                &[
-                    "/execution/report/success",
-                    "/execution/report/execution_completed",
-                    "/execution/report/invariants_passed",
-                ],
-            )
-            .map(Some)
+            source_completion(response).map(Some)
         }
         CliCommand::InspectScript { source } => {
             let response = ntesim_content::dsl::inspection::inspect_response(
@@ -111,23 +95,17 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
         .map(Some),
         CliCommand::RunGame { input } => {
             let report = game_runner_report(&read_bounded(input, MAX_JSON_BYTES)?)?;
-            let complete = report["success"] == true
-                && report["execution_completed"] == true
-                && report["invariants_passed"] == true;
+            let complete = game_completed(&report);
             Ok(Some((report, complete)))
         }
         CliCommand::RunGameProgram { input } => {
             let report = game_program_report(&read_bounded(input, MAX_JSON_BYTES)?)?;
-            let complete = report["success"] == true
-                && report["execution_completed"] == true
-                && report["invariants_passed"] == true;
+            let complete = game_completed(&report);
             Ok(Some((report, complete)))
         }
         CliCommand::RunGameBuilt { input } => {
             let report = game_build_report(&read_bounded(input, MAX_JSON_BYTES)?)?;
-            let complete = report["execution"]["success"] == true
-                && report["execution"]["execution_completed"] == true
-                && report["execution"]["invariants_passed"] == true;
+            let complete = game_completed(&report["execution"]);
             Ok(Some((report, complete)))
         }
         CliCommand::BatchGame { input, batch } => {

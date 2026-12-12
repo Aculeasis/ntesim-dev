@@ -1,17 +1,24 @@
 import type { TrialSample } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
-import { decodeObservationSamples } from '../wasm/observation-samples';
+import { decodeObservationSamples, MAX_CHUNK_SIZE } from '../wasm/observation-samples';
 import { throwDiagnostics } from '../wasm/script';
 import { sendWorkerRequest } from './parallel_transport';
 import type { RunCallbacks, WorkerTransport } from './protocol';
 
-export const MAX_CHUNK_SIZE = 50;
+import type {
+  SourceChunkMetadata,
+  WasmInvokeSuccessResponse,
+} from '../../../../crates/wasm/js/ntesim.js';
+import type {
+  SourceCompileResponse,
+  CompiledSourceProgram,
+  PartyInspection,
+} from '../../domain/contracts/script';
+
 export const TARGET_CHUNK_MS = 200;
 export const PROGRESS_INTERVAL_MS = 60;
 
-export interface ChunkResult {
-  first_execution?: SourceExecution | null;
-  failure?: SourceExecution | null;
+export interface ChunkResult extends SourceChunkMetadata<SourceExecution> {
   samples: TrialSample[];
   observations?: { sample: TrialSample }[];
   observations_bin?: Uint8Array;
@@ -67,11 +74,11 @@ export async function prepareParallelSource(options: {
   wasmSource: BufferSource | string;
   callbacks: RunCallbacks;
   isAlive: () => boolean;
-}): Promise<{ compiled: any; party: any } | null> {
+}): Promise<{ compiled: CompiledSourceProgram; party: PartyInspection } | null> {
   const { worker, source, wasmSource, callbacks, isAlive } = options;
   callbacks.onProgress?.(5, 'Compiling source scenario');
   if (!isAlive()) return null;
-  const compileRaw: any = await sendWorkerRequest(
+  const compileRaw = await sendWorkerRequest<WasmInvokeSuccessResponse<SourceCompileResponse>>(
     worker,
     {
       type: 'INVOKE',
@@ -80,8 +87,7 @@ export async function prepareParallelSource(options: {
     wasmSource,
   );
   if (!isAlive()) return null;
-  const compileRes = compileRaw?.data ?? compileRaw;
-  const { compiled, party, diagnostics } = compileRes ?? {};
+  const { compiled, party, diagnostics } = compileRaw.data;
   if (diagnostics && diagnostics.length > 0) {
     throwDiagnostics(diagnostics);
   }

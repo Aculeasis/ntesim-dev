@@ -1,3 +1,4 @@
+import type { TimeBasis } from '../../domain/contracts/clocks';
 import { useState } from 'react';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { english } from '../../domain/localization';
@@ -9,7 +10,7 @@ import { ChartLegend } from '../../components/charts/ChartLegend';
 
 export type SourceDamageProps = {
   result: TrialResult;
-  timeBasis?: 'relative' | 'absolute';
+  timeBasis?: TimeBasis;
   sourceMode?: 'full' | 'comp';
   onSourceModeChange?: (mode: 'full' | 'comp') => void;
   sourceKind?: 'dps' | 'hits';
@@ -18,7 +19,7 @@ export type SourceDamageProps = {
 
 function sourceRows(
   result: TrialResult,
-  timeBasis: 'relative' | 'absolute',
+  timeBasis: TimeBasis,
   selected: string,
   sourceField: 'hits' | 'dps',
   sourceMode: 'comp' | 'full',
@@ -29,10 +30,12 @@ function sourceRows(
   const filteredSources = a.sources.filter(
     (s) => selected === 'all' || String(s.actor_index) === selected,
   );
+  const statistic = (source: (typeof a.sources)[number]) =>
+    sourceField === 'dps' ? source.dps[timeBasis]! : source.hits;
   if (sourceMode === 'comp') {
     const grouped = new Map<string, { actor_index: number; ability_id: string; value: number }>();
     for (const s of filteredSources) {
-      const stat = sourceField === 'dps' ? s.dps[timeBasis]! : s[sourceField]!;
+      const stat = statistic(s);
       const key = `${s.actor_index}:${s.ability_id}`;
       const existing = grouped.get(key);
       if (existing) {
@@ -56,7 +59,7 @@ function sourceRows(
   }
   return filteredSources
     .map((s) => {
-      const stat = sourceField === 'dps' ? s.dps[timeBasis]! : s[sourceField]!;
+      const stat = statistic(s);
       return {
         name: sourceLabel(s),
         value: stat.mean,

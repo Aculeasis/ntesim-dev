@@ -26,12 +26,30 @@ export function eventLocation(execution: SourceExecution, event: ReplayEvent | n
     if (index === undefined) break;
     const trigger = autonomous[index]?.trigger;
     index = undefined;
-    if (trigger?.kind === 'action' || trigger?.kind === 'field_entry')
-      command = trigger.command_index;
-    else if (trigger?.kind === 'coordinated_hit') command = trigger.cast_command_index;
-    else if (trigger?.kind === 'settled_hit')
-      hit = execution.report.hit_receipts[trigger.hit_index];
-    else if (trigger?.kind === 'owner_deadline') index = trigger.autonomous_event_index;
+    if (!trigger) break;
+    switch (trigger.kind) {
+      case 'action':
+      case 'field_entry':
+        command = trigger.command_index;
+        break;
+      case 'coordinated_hit':
+        command = trigger.cast_command_index;
+        break;
+      case 'settled_hit':
+        hit = execution.report.hit_receipts[trigger.hit_index];
+        break;
+      case 'owner_deadline':
+        index = trigger.autonomous_event_index;
+        break;
+      case 'initial_state':
+      case 'incoming_damage':
+      case 'hp_cost':
+      case 'vital_change':
+        return null;
+      default:
+        trigger satisfies never;
+        return null;
+    }
   }
   return command === undefined ? null : (execution.action_locations[command] ?? null);
 }

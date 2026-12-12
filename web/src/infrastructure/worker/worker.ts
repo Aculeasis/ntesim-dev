@@ -46,15 +46,13 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         result = engine.runSourceSample(message.payload);
         break;
       case 'EXPORT_SOURCE_REPORT':
-        result = engine.invoke('export_source_report', message.payload);
-        result = (result as { data: unknown }).data;
+        result = engine.invoke('export_source_report', message.payload).data;
         break;
       case 'REPLAY_SOURCE_REPORT':
-        result = (engine.invoke('replay_source_report', message.payload) as { data: unknown }).data;
+        result = engine.invoke('replay_source_report', message.payload).data;
         break;
       case 'COMPARE_SOURCE_REPORTS':
-        result = (engine.invoke('compare_source_reports', message.payload) as { data: unknown })
-          .data;
+        result = engine.invoke('compare_source_reports', message.payload).data;
         break;
       case 'INIT':
         result = { initialized: true };
@@ -100,8 +98,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
             message.payload.snapshot,
           );
         } else {
-          result = (engine.invoke('add_source_observations', message.payload) as { data: unknown })
-            .data;
+          result = engine.invoke('add_source_observations', message.payload).data;
         }
         break;
       case 'INVOKE':

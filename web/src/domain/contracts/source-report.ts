@@ -1,12 +1,13 @@
+import type { WireInteger } from '../../../../crates/wasm/js/ntesim.js';
 import type { ExactFraction, SignedFraction } from './ratio';
-import type { SourceExecution } from './source';
+import type { SourceExecution, SourceSampleRequest } from './source';
 import type { PartyInspection, CompiledSourceProgram } from './script';
 
 export interface DamageTotals {
   hits: number;
   exact: ExactFraction;
-  applied_hp_loss: number | string;
-  overkill: number | string;
+  applied_hp_loss: WireInteger;
+  overkill: WireInteger;
   dps: ExactFraction | null;
 }
 export interface DamageAnalysis {
@@ -27,6 +28,14 @@ export interface SourceReportExport {
   input_sha256: string;
   engine_version: string;
   engine_source_sha256: string;
+  source_limits: CompiledSourceProgram['input']['limits'];
+  execution_limits: {
+    max_events: number;
+    max_horizon_us: number;
+    max_proc_depth: number;
+    max_pool_capacity: number;
+    max_active_shields: number;
+  };
   party: PartyInspection;
   damage: DamageAnalysis;
   execution: SourceExecution;
@@ -47,10 +56,7 @@ export interface SourceReplayVerification {
   quality: SourceExecution['report']['quality'];
   damage: DamageAnalysis;
 }
-export interface ReportRequest {
-  compiled: CompiledSourceProgram;
-  seed: number;
-}
+export type ReportRequest = SourceSampleRequest;
 export interface ExperimentRequest {
   schema_version: number;
   seeds: number[];
@@ -59,6 +65,13 @@ export interface ExperimentRequest {
   max_receipt_bytes: number;
 }
 export interface ExperimentBatch {
+  schema_version: number;
+  experiment_version: string;
+  engine_version: string;
+  events_charged: number;
+  retained_receipt_bytes: number;
+  mean_damage: ExactFraction | null;
+  mean_dps: ExactFraction | null;
   source_sha256: string;
   input_sha256: string;
   engine_source_sha256: string;
@@ -77,7 +90,8 @@ export interface ExperimentBatch {
 }
 export interface SourceComparison {
   input_sha256: string;
-  direction: string;
+  direction: 'candidate-minus-baseline';
+  halt_diagnostic: string | null;
   complete: boolean;
   baseline: ExperimentBatch;
   candidate: ExperimentBatch;

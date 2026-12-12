@@ -1,4 +1,5 @@
 //! Rust-owned streaming Studio observations shared by native and WASM consumers.
+use ntesim_content::simulation::analysis::{FIRST_BUCKET_US, MAX_DAMAGE_BINS, merge_damage_bins};
 use ntesim_content::simulation::{GameScenarioReport, GameScenarioRequest};
 use ntesim_contracts::{ENGINE_SOURCE_SHA256, ENGINE_VERSION, Quality};
 use std::collections::{BTreeMap, HashSet};
@@ -18,7 +19,7 @@ pub struct Collector {
     requested: u64,
     rows: Vec<Observation>,
     seen: HashSet<u64>,
-    bucket_seconds: f64,
+    bucket_us: u64,
     bins_count: usize,
     quality: Quality,
 }
@@ -35,7 +36,7 @@ impl Collector {
             requested,
             rows: Vec::new(),
             seen: HashSet::new(),
-            bucket_seconds: 1.,
+            bucket_us: FIRST_BUCKET_US,
             bins_count: 0,
             quality: Quality::Incomplete,
         })
@@ -88,7 +89,7 @@ impl Collector {
             self.quality.clone()
         };
         let mut chunk_seeds = HashSet::with_capacity(rows.len());
-        let mut target_us = (self.bucket_seconds * 1e6) as u64;
+        let mut target_us = self.bucket_us;
         for row in &rows {
             let seed = row.sample.seed;
             if !self.accepts_seed(seed) || !chunk_seeds.insert(seed) {
@@ -106,7 +107,7 @@ impl Collector {
 
     // No earlier row may be re-binned until every new observation has passed.
     fn commit_chunk(&mut self, rows: Vec<Observation>, quality: Quality, target_us: u64) {
-        let current_us = (self.bucket_seconds * 1e6) as u64;
+        let current_us = self.bucket_us;
         if target_us > current_us {
             for previous in &mut self.rows {
                 Self::coarsen_observation(previous, target_us);
@@ -119,17 +120,13 @@ impl Collector {
             self.seen.insert(row.sample.seed);
             self.rows.push(row);
         }
-        self.bucket_seconds = target_us as f64 / 1e6;
+        self.bucket_us = target_us;
         self.quality = quality;
     }
 
     fn coarsen_observation(row: &mut Observation, target_us: u64) {
         while row.bucket_us < target_us {
-            let count = row.bins.len().div_ceil(2);
-            for i in 0..count {
-                row.bins[i] = row.bins[2 * i] + row.bins.get(2 * i + 1).copied().unwrap_or(0);
-            }
-            row.bins.truncate(count);
+            merge_damage_bins(&mut row.bins).expect("validated bin sum fits u128");
             row.bucket_us *= 2;
         }
     }
@@ -147,10 +144,10 @@ impl Collector {
                     let (r, a) = (pair.relative?, pair.absolute?);
                     (r <= a).then_some((relative.checked_add(r)?, absolute.checked_add(a)?))
                 });
-        if row.bucket_us < 1_000_000
-            || !row.bucket_us.is_multiple_of(1_000_000)
-            || !(row.bucket_us / 1_000_000).is_power_of_two()
-            || row.bins.len() > 240
+        if row.bucket_us < FIRST_BUCKET_US
+            || !row.bucket_us.is_multiple_of(FIRST_BUCKET_US)
+            || !(row.bucket_us / FIRST_BUCKET_US).is_power_of_two()
+            || row.bins.len() as u64 > MAX_DAMAGE_BINS
             || row.bins.len() as u64
                 != row
                     .sample
@@ -214,7 +211,7 @@ impl Collector {
             return Err("observation actor, action, or target count mismatch".into());
         }
         for (actor, action_damage) in row.actors.iter().zip(&row.action_damage) {
-            for key in ["damage", "hits", "energy", "granted", "effective"] {
+            for key in ACTOR_METRICS {
                 if !actor.get(key).copied().is_some_and(nonneg_finite) {
                     return Err("observation actor metrics are incomplete or invalid".into());
                 }
@@ -237,12 +234,7 @@ impl Collector {
         {
             return Err("observation action metrics contain invalid values".into());
         }
-        for key in [
-            "gross_healing",
-            "healing",
-            "excess_healing",
-            "shield_absorbed",
-        ] {
+        for key in SUPPORT_METRICS {
             if !row.support.get(key).copied().is_some_and(nonneg_finite) {
                 return Err("observation support metrics are incomplete or invalid".into());
             }

@@ -1,7 +1,7 @@
+import { ACTION_LABELS } from '../contracts/action-role';
 import type { ScenarioRequest } from '../contracts/scenario';
 import type {
   ActionMetadataReceipt,
-  PlayerInputReceipt,
   EnergyFanout,
   EnergyGrant,
   EnergySpend,
@@ -32,19 +32,12 @@ export interface ReplayEvent {
   admitted?: EnergySpend;
   grant?: EnergyGrant;
   fanout?: EnergyFanout;
-  primarySlot?: 'normal' | 'skill' | 'ultimate' | null;
+  primarySlot?: ActionMetadataReceipt['primary_slot'];
   inputRole?: InputActionRole | null;
   actor: string;
   detail: string;
   action: string;
 }
-
-const inputLabels: Record<PlayerInputReceipt['input'], string> = {
-  arc: 'Arc',
-  special: 'Special (G)',
-  dash: 'Dash',
-  jump: 'Jump',
-};
 
 export function replayEvents(
   report: ScenarioReport,
@@ -95,7 +88,7 @@ export function replayEvents(
           linkedHit ? catalog[linkedHit.metadata_id]?.action.ability_id : undefined,
         ),
         ...(input
-          ? { action: inputLabels[input.input] }
+          ? { action: ACTION_LABELS[input.input] }
           : admitted
             ? { action: actionLabel(admitted.ability_id, action?.input_role) }
             : {}),
@@ -118,7 +111,7 @@ export function replayEvents(
         action: hit.break_contribution
           ? 'Break'
           : input
-            ? inputLabels[input.input]
+            ? ACTION_LABELS[input.input]
             : actionLabel(hitMetadata.action.ability_id, hitMetadata.action.input_role),
         primarySlot: hitMetadata?.action.primary_slot,
         inputRole: hitMetadata?.action.input_role,

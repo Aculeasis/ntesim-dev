@@ -1,7 +1,7 @@
 import { inspectDamage } from './inspectDamage';
 import type { DamageInterval } from '../../domain/replay/events';
 import { useState, useImperativeHandle, type Ref } from 'react';
-import type { TrialResult } from '../../domain/contracts/trials';
+import { firstExecution, type TrialResult } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { SimulationController } from '../../infrastructure/worker/controller';
 import { errorMessage } from '../../components/ui/format';
@@ -30,15 +30,7 @@ export function SamplePage({
   onBusy: (value: boolean) => void;
   onExport: (file: ExportFile) => void;
 }) {
-  const [execution, setExecution] = useState<SourceExecution>({
-      source: result.compiled.input.source,
-      request: result.request,
-      report: result.report,
-      action_locations: result.actionLocations,
-      occurrences: result.occurrences,
-      diagnostic: null,
-      failure_context: null,
-    }),
+  const [execution, setExecution] = useState<SourceExecution>(() => firstExecution(result)),
     [seed, setSeed] = useState(result.report.seed),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');

@@ -1,5 +1,5 @@
 use super::{MAX_SOURCE_BYTES, read_bounded, read_bounded_utf8};
-use crate::commands::definition::{CliCommand, completion};
+use crate::commands::definition::{CliCommand, source_completion};
 use ntesim_content::simulation::{PreparedSourceScenario, SourceCheckpoint};
 use serde_json::Value;
 use std::path::Path;
@@ -44,13 +44,5 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
             .unwrap_or(false);
         Ok(cancelled || stop_after.is_some_and(|count| boundary.completed_inputs - start >= count))
     })?;
-    completion(
-        serde_json::to_value(report).map_err(|e| e.to_string())?,
-        &[
-            "/execution/report/success",
-            "/execution/report/execution_completed",
-            "/execution/report/invariants_passed",
-        ],
-    )
-    .map(Some)
+    source_completion(report).map(Some)
 }

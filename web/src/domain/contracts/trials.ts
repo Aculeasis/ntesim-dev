@@ -2,18 +2,16 @@ import type { ScenarioRequest } from './scenario';
 import type { EnergyGrant, ScenarioReport } from './report';
 import type { Statistics } from '../reports/statistics';
 import type { CompiledSourceProgram, PartyInspection, SourceLocation } from './script';
-import type { SourceOccurrence } from './source';
+import type { SourceExecution, SourceOccurrence } from './source';
 import type { TimeBasisPair } from './clocks';
 export type { TimeBasisPair } from './clocks';
 
-export interface TrialSample {
+export const RATE_METRICS = ['dps', 'eps', 'granted_eps', 'hps', 'shp'] as const;
+type Rates<T> = Record<(typeof RATE_METRICS)[number], TimeBasisPair<T>>;
+
+export interface TrialSample extends Rates<number> {
   seed: number;
   damage: number;
-  dps: TimeBasisPair<number>;
-  eps: TimeBasisPair<number>;
-  granted_eps: TimeBasisPair<number>;
-  hps: TimeBasisPair<number>;
-  shp: TimeBasisPair<number>;
   relative_elapsed_us: number;
   absolute_elapsed_us: number;
   hits: number;
@@ -64,12 +62,7 @@ export interface TargetAggregate {
 export interface ReactionAggregate extends Statistics {
   name: string;
 }
-export interface AggregateMetrics {
-  dps: TimeBasisPair<Statistics>;
-  eps: TimeBasisPair<Statistics>;
-  granted_eps: TimeBasisPair<Statistics>;
-  hps: TimeBasisPair<Statistics>;
-  shp: TimeBasisPair<Statistics>;
+export interface AggregateMetrics extends Rates<Statistics> {
   damage: Statistics;
   duration: Statistics;
   absolute_duration: Statistics;
@@ -96,16 +89,43 @@ export interface TrialAggregate {
   game_dps_computed: boolean;
   reactions: ReactionAggregate[];
 }
-export interface TrialResult {
+export interface TrialSetup {
   party: PartyInspection;
   report: ScenarioReport;
-  samples: TrialSample[];
   request: ScenarioRequest;
   compiled: CompiledSourceProgram;
   actionLocations: SourceLocation[];
   occurrences: SourceOccurrence[];
+}
+export interface TrialResult extends TrialSetup {
+  samples: TrialSample[];
   trials: number;
   aggregate: TrialAggregate;
   warnings: string[];
   partial: boolean;
+}
+
+// Keep the first execution stable through progress updates and restoration.
+// Select fields explicitly so untrusted bundle metadata cannot enter UI state.
+export function trialSetup({
+  compiled,
+  party,
+  request,
+  report,
+  occurrences,
+  actionLocations,
+}: TrialSetup): TrialSetup {
+  return { compiled, party, request, report, occurrences, actionLocations };
+}
+
+export function firstExecution(result: TrialSetup): SourceExecution {
+  return {
+    source: result.compiled.input.source,
+    request: result.request,
+    report: result.report,
+    action_locations: result.actionLocations,
+    occurrences: result.occurrences,
+    diagnostic: null,
+    failure_context: null,
+  };
 }

@@ -1,4 +1,5 @@
-use super::model::{Observation, Sample, Values};
+use super::model::{ACTOR_METRICS, Observation, SUPPORT_METRICS, Sample, Values};
+use ntesim_content::simulation::analysis::{accumulate_shield_absorption, damage_bucket_us};
 use ntesim_content::simulation::{
     CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest, PlayerInput,
     report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
@@ -6,6 +7,7 @@ use ntesim_content::simulation::{
 use ntesim_content::simulation::{
     PreparedSourceScenario, SourceScenarioReport, SourceTrialOutcome,
 };
+use ntesim_contracts::TimeBasisPair;
 use std::collections::BTreeMap;
 #[cfg(test)]
 use {ntesim_content::simulation::GameActorShieldSummary, std::collections::BTreeSet};
@@ -38,6 +40,65 @@ pub fn execute_trial(
     }
 }
 
+// The collector stores presentation metrics. Keep integer damage through
+// settlement and binning, then project both evidence paths in the same units.
+struct Measurements {
+    seed: u64,
+    damage: f64,
+    hits: usize,
+    events: usize,
+    relative_elapsed_us: u64,
+    absolute_elapsed_us: u64,
+    shp: TimeBasisPair<f64>,
+}
+
+impl Measurements {
+    fn sample(self, granted: f64, retained: f64, gross_healing: f64) -> Sample {
+        let rates = |total: f64| TimeBasisPair {
+            relative: (self.relative_elapsed_us > 0)
+                .then(|| total / (self.relative_elapsed_us as f64 / 1e6)),
+            absolute: Some(total / (self.absolute_elapsed_us as f64 / 1e6)),
+        };
+        Sample {
+            seed: self.seed,
+            damage: self.damage,
+            dps: rates(self.damage),
+            eps: rates(retained),
+            granted_eps: rates(granted),
+            hps: rates(gross_healing),
+            shp: self.shp,
+            relative_elapsed_us: self.relative_elapsed_us,
+            absolute_elapsed_us: self.absolute_elapsed_us,
+            hits: self.hits as f64,
+            events: self.events as f64,
+        }
+    }
+}
+
+fn actor_metrics(damage: u128, hits: u64, energy: u64, granted: f64, retained: f64) -> Values {
+    values(ACTOR_METRICS.into_iter().zip([
+        damage as f64,
+        hits as f64,
+        energy as f64,
+        granted,
+        retained,
+    ]))
+}
+
+fn support_metrics([gross, applied, excess]: [f64; 3], absorbed: f64) -> Values {
+    values(
+        SUPPORT_METRICS
+            .into_iter()
+            .zip([gross, applied, excess, absorbed]),
+    )
+}
+
+fn action_damage_metrics(rows: Vec<BTreeMap<&'static str, u128>>) -> Vec<Values> {
+    rows.into_iter()
+        .map(|damage| values(damage.into_iter().map(|(key, amount)| (key, amount as f64))))
+        .collect()
+}
+
 pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
     let mut actors = Vec::with_capacity(trial.final_energy.len());
     let mut granted = 0.;
@@ -57,53 +118,29 @@ pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
             });
         granted += gross;
         retained += effective;
-        actors.push(values([
-            ("damage", damage as f64),
-            ("hits", hits as f64),
-            ("energy", energy as f64),
-            ("granted", gross),
-            ("effective", effective),
-        ]));
+        actors.push(actor_metrics(damage, hits, energy, gross, effective));
     }
-    let rates = |total: f64| ntesim_contracts::TimeBasisPair {
-        relative: (trial.relative_elapsed_us > 0)
-            .then(|| total / (trial.relative_elapsed_us as f64 / 1e6)),
-        absolute: Some(total / (trial.absolute_elapsed_us as f64 / 1e6)),
-    };
-    let [gross, applied, excess] = trial.healing;
     Observation {
         quality: trial.quality,
         bucket_us: trial.bucket_us,
-        sample: Sample {
+        sample: Measurements {
             seed: trial.seed,
             damage: trial.total_damage as f64,
-            dps: rates(trial.total_damage as f64),
-            eps: rates(retained),
-            granted_eps: rates(granted),
-            hps: rates(gross),
-            shp: trial.available_shield_hp,
+            hits: trial.hits,
+            events: trial.events,
             relative_elapsed_us: trial.relative_elapsed_us,
             absolute_elapsed_us: trial.absolute_elapsed_us,
-            hits: trial.hits as f64,
-            events: trial.events as f64,
-        },
-        support: values([
-            ("gross_healing", gross),
-            ("healing", applied),
-            ("excess_healing", excess),
-            ("shield_absorbed", trial.absorbed),
-        ]),
+            shp: trial.available_shield_hp,
+        }
+        .sample(granted, retained, trial.healing[0]),
+        support: support_metrics(trial.healing, trial.absorbed),
         actors,
         actions: trial
             .actions
             .into_iter()
             .map(|counts| values(counts.into_iter().map(|(key, count)| (key, count as f64))))
             .collect(),
-        action_damage: trial
-            .action_damage
-            .into_iter()
-            .map(|damage| values(damage.into_iter().map(|(key, amount)| (key, amount as f64))))
-            .collect(),
+        action_damage: action_damage_metrics(trial.action_damage),
         sources: trial
             .damage_by_source
             .into_iter()
@@ -128,7 +165,7 @@ fn values(values: impl IntoIterator<Item = (&'static str, f64)>) -> Values {
         .collect()
 }
 
-fn count_actions(report: &GameScenarioReport, row: &mut Observation) -> Result<(), String> {
+fn count_actions(report: &GameScenarioReport, actions: &mut [Values]) -> Result<(), String> {
     // Grouped ledger rows describe categories. Only the spend stream gives
     // the number of invocations, including repetitions of the same key.
     let mut admissions = ntesim_core::FastHashMap::default();
@@ -150,7 +187,7 @@ fn count_actions(report: &GameScenarioReport, row: &mut Observation) -> Result<(
     let mut controls = ntesim_core::FastHashSet::default();
     for input in &report.player_input_receipts {
         let key = player_action_kind(input.input);
-        *row.actions
+        *actions
             .get_mut(input.actor_index)
             .ok_or("invalid player input actor")?
             .entry(key.into())
@@ -190,7 +227,7 @@ fn count_actions(report: &GameScenarioReport, row: &mut Observation) -> Result<(
                 .get(&identity)
                 .ok_or_else(|| format!("missing admission metadata for {identity:?}"))?;
             if !controls.remove(&(identity, event.time_us)) {
-                *row.actions
+                *actions
                     .get_mut(spend.recipient_actor_index)
                     .ok_or("invalid admitted actor")?
                     .entry((*kind).into())
@@ -223,57 +260,9 @@ pub fn observe(
     {
         return Err("missing actor states or positive execution duration".into());
     }
-    let duration = report.absolute_elapsed_us as f64 / 1e6;
-    let relative_duration = report.relative_elapsed_us as f64 / 1e6;
-    let mut bucket_us = 1_000_000_u64;
-    while report.absolute_elapsed_us.div_ceil(bucket_us) > 240 {
-        bucket_us = bucket_us
-            .checked_mul(2)
-            .ok_or("absolute timeline bucket overflow")?;
-    }
-    let bins_count = report.absolute_elapsed_us.div_ceil(bucket_us).max(1) as usize;
-    let mut row = Observation {
-        quality: report.quality.clone(),
-        bucket_us,
-        sample: Sample {
-            seed: report.seed,
-            damage: report.total_damage_dealt,
-            dps: ntesim_contracts::TimeBasisPair {
-                relative: (report.game_dps_computed && report.relative_elapsed_us > 0)
-                    .then(|| report.total_damage_dealt / relative_duration),
-                absolute: (report.total_damage_dealt.is_finite()
-                    && report.absolute_elapsed_us > 0
-                    && (report.game_dps_computed
-                        || report.dps_unavailable_reason
-                            == Some(ntesim_content::simulation::GameDpsUnavailableReason::ZeroRelativeDuration)))
-                .then(|| report.total_damage_dealt / duration),
-            },
-            eps: ntesim_contracts::TimeBasisPair::default(),
-            granted_eps: ntesim_contracts::TimeBasisPair::default(),
-            hps: ntesim_contracts::TimeBasisPair::default(),
-            shp: report.available_shield_hp,
-            relative_elapsed_us: report.relative_elapsed_us,
-            absolute_elapsed_us: report.absolute_elapsed_us,
-            hits: report.hits_settled as f64,
-            events: report.total_events_processed as f64,
-        },
-        support: Values::new(),
-        actors: vec![Values::new(); request.actors.len()],
-        actions: vec![Values::new(); request.actors.len()],
-        action_damage: vec![Values::new(); request.actors.len()],
-        sources: BTreeMap::new(),
-        energy: BTreeMap::new(),
-        targets: vec![0.; request.targets.len()],
-        bins: vec![0; bins_count],
-        reactions: report.reaction_counts.clone(),
-        field_times: report.field_times.clone(),
-    };
-    for actor in &mut row.actors {
-        for key in ["damage", "hits", "energy", "granted", "effective"] {
-            actor.insert(key.into(), 0.);
-        }
-    }
-    accumulate_hits(report, &mut row)?;
+    let bucket_us = damage_bucket_us(report.absolute_elapsed_us)?;
+    let bins_count = report.absolute_elapsed_us.div_ceil(bucket_us) as usize;
+    let damage = accumulate_hits(report, bucket_us, bins_count)?;
     let mut energy_acc: ntesim_core::FastHashMap<
         (usize, ntesim_content::simulation::GameEnergySource, &str),
         (f64, f64, f64),
@@ -291,12 +280,13 @@ pub fn observe(
             energy.2 += grant.overflow as f64;
         }
     }
-    for ((recipient, source, kind), values) in energy_acc {
-        row.energy
-            .insert((recipient, source, kind.to_string()), values);
-    }
-    count_actions(report, &mut row)?;
-    settle_energy(&mut row, request, report, relative_duration, duration)?;
+    let mut energy = energy_acc
+        .into_iter()
+        .map(|((slot, source, kind), totals)| ((slot, source, kind.to_string()), totals))
+        .collect();
+    let mut actions = vec![Values::new(); request.actors.len()];
+    count_actions(report, &mut actions)?;
+    let (actors, granted, retained) = settle_energy(&mut energy, request, report, damage.actors)?;
     // Autonomous healing has a second causal receipt, but settles through this canonical ledger.
     let (gross, applied, excess) =
         report
@@ -309,20 +299,7 @@ pub fn observe(
                     totals.2 + healing.excess as f64,
                 )
             });
-    let absorbed = shield_absorption(&report.incoming_damage_receipts);
-    row.support = [
-        ("gross_healing", gross),
-        ("healing", applied),
-        ("excess_healing", excess),
-        ("shield_absorbed", absorbed),
-    ]
-    .into_iter()
-    .map(|(key, value)| (key.into(), value))
-    .collect();
-    row.sample.hps = ntesim_contracts::TimeBasisPair {
-        relative: (report.relative_elapsed_us > 0).then(|| gross / relative_duration),
-        absolute: (report.absolute_elapsed_us > 0).then(|| gross / duration),
-    };
+    let absorbed = accumulate_shield_absorption(0., &report.incoming_damage_receipts);
     if report
         .available_shield_hp
         .relative
@@ -343,17 +320,64 @@ pub fn observe(
     if report.absolute_elapsed_us > 0 && report.available_shield_hp.absolute.is_none() {
         return Err("missing absolute shield HP for positive absolute duration".into());
     }
-    row.sample.shp = report.available_shield_hp;
-    Ok(row)
+    let mut sample = Measurements {
+        seed: report.seed,
+        damage: report.total_damage_dealt,
+        hits: report.hits_settled,
+        events: report.total_events_processed,
+        relative_elapsed_us: report.relative_elapsed_us,
+        absolute_elapsed_us: report.absolute_elapsed_us,
+        shp: report.available_shield_hp,
+    }
+    .sample(granted, retained, gross);
+    // Detailed imports can carry a completed report with an unassessed rate.
+    if !report.game_dps_computed {
+        sample.dps.relative = None;
+        if report.dps_unavailable_reason
+            != Some(ntesim_content::simulation::GameDpsUnavailableReason::ZeroRelativeDuration)
+        {
+            sample.dps.absolute = None;
+        }
+    }
+    if !sample.damage.is_finite() {
+        sample.dps.absolute = None;
+    }
+    Ok(Observation {
+        quality: report.quality.clone(),
+        bucket_us,
+        sample,
+        support: support_metrics([gross, applied, excess], absorbed),
+        actors,
+        actions,
+        energy,
+        action_damage: action_damage_metrics(damage.actions),
+        sources: damage.sources,
+        targets: damage.targets,
+        bins: damage.bins,
+        reactions: report.reaction_counts.clone(),
+        field_times: report.field_times.clone(),
+    })
 }
 
-fn accumulate_hits(report: &GameScenarioReport, row: &mut Observation) -> Result<(), String> {
+struct HitTotals {
+    actors: Vec<(u128, u64)>,
+    actions: Vec<BTreeMap<&'static str, u128>>,
+    sources: BTreeMap<super::model::SourceKey, (f64, f64)>,
+    targets: Vec<f64>,
+    bins: Vec<u128>,
+}
+
+fn accumulate_hits(
+    report: &GameScenarioReport,
+    bucket_us: u64,
+    bins_count: usize,
+) -> Result<HitTotals, String> {
     let mut sources: ntesim_core::FastHashMap<(usize, &str, &str), (u128, u128)> =
         ntesim_core::FastHashMap::default();
-    let mut actors = vec![(0_u128, 0_u128); row.actors.len()];
-    let mut action_damage = vec![BTreeMap::new(); row.actors.len()];
-    let mut targets = vec![0_u128; row.targets.len()];
-    let mut bins = vec![0_u128; row.bins.len()];
+    let mut actors = vec![(0_u128, 0_u64); report.final_actor_states.len()];
+    let mut action_damage = vec![BTreeMap::new(); report.final_actor_states.len()];
+    let mut targets = vec![0_u128; report.final_target_states.len()];
+    let mut bins = vec![0_u128; bins_count];
     fn add(total: &mut u128, amount: u128) -> Result<(), String> {
         *total = total
             .checked_add(amount)
@@ -366,7 +390,7 @@ fn accumulate_hits(report: &GameScenarioReport, row: &mut Observation) -> Result
             .get_mut(hit.actor_index)
             .ok_or("invalid damage actor")?;
         add(&mut actor.0, amount)?;
-        add(&mut actor.1, 1)?;
+        actor.1 += 1; // Bounded by the receipt vector length.
         let metadata = report
             .hit_metadata(hit)
             .ok_or("invalid damage source metadata")?;
@@ -390,29 +414,24 @@ fn accumulate_hits(report: &GameScenarioReport, row: &mut Observation) -> Result
             .or_default();
         add(&mut source.0, amount)?;
         add(&mut source.1, 1)?;
-        let bin = (hit.time_us / row.bucket_us).min(bins.len() as u64 - 1) as usize;
+        let bin = (hit.time_us / bucket_us).min(bins.len() as u64 - 1) as usize;
         add(&mut bins[bin], amount)?;
     }
-    for (values, (damage, hits)) in row.actors.iter_mut().zip(actors) {
-        values.insert("damage".into(), damage as f64);
-        values.insert("hits".into(), hits as f64);
-    }
-    row.action_damage = action_damage
-        .into_iter()
-        .map(|damage| values(damage.into_iter().map(|(key, amount)| (key, amount as f64))))
-        .collect();
-    row.targets = targets.into_iter().map(|v| v as f64).collect();
-    row.bins = bins;
-    row.sources = sources
-        .into_iter()
-        .map(|((actor, ability, effect), (damage, hits))| {
-            (
-                (actor, ability.to_owned(), effect.to_owned()),
-                (damage as f64, hits as f64),
-            )
-        })
-        .collect();
-    Ok(())
+    Ok(HitTotals {
+        actors,
+        actions: action_damage,
+        targets: targets.into_iter().map(|v| v as f64).collect(),
+        bins,
+        sources: sources
+            .into_iter()
+            .map(|((actor, ability, effect), (damage, hits))| {
+                (
+                    (actor, ability.to_owned(), effect.to_owned()),
+                    (damage as f64, hits as f64),
+                )
+            })
+            .collect(),
+    })
 }
 
 #[cfg(test)]
@@ -548,27 +567,13 @@ fn validate_shields(shields: &[GameActorShieldSummary]) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn shield_absorption(
-    deliveries: &[ntesim_content::simulation::GameActorDamageReceipt],
-) -> f64 {
-    deliveries.iter().fold(0., |total, delivery| {
-        total
-            + delivery
-                .absorbed_by_shields
-                .iter()
-                .map(|shield| shield.amount as f64)
-                .sum::<f64>()
-            + shield_absorption(&delivery.redirected)
-    })
-}
-
 fn settle_energy(
-    row: &mut Observation,
+    energy: &mut super::model::EnergyTotals,
     request: &GameScenarioRequest,
     report: &GameScenarioReport,
-    relative_duration: f64,
-    absolute_duration: f64,
-) -> Result<(), String> {
+    damage: Vec<(u128, u64)>,
+) -> Result<(Vec<Values>, f64, f64), String> {
+    let mut actors = Vec::with_capacity(damage.len());
     let mut total_granted = 0.;
     let mut total_retained = 0.;
     for (slot, state) in report.final_actor_states.iter().enumerate() {
@@ -589,8 +594,7 @@ fn settle_energy(
         {
             return Err("actor energy ledger does not conserve energy".into());
         }
-        let sums = row
-            .energy
+        let sums = energy
             .iter()
             .filter(|((actor, _, _), _)| *actor == slot)
             .fold((0., 0., 0.), |s, (_, e)| (s.0 + e.0, s.1 + e.1, s.2 + e.2));
@@ -605,7 +609,7 @@ fn settle_energy(
             );
         }
         if timepiece && state.granted_energy > 0 {
-            row.energy.insert(
+            energy.insert(
                 (
                     slot,
                     GameEnergySource::HotoriTimepiece,
@@ -618,19 +622,16 @@ fn settle_energy(
                 ),
             );
         }
-        row.actors[slot].insert("energy".into(), state.energy as f64);
-        row.actors[slot].insert("granted".into(), state.granted_energy as f64);
-        row.actors[slot].insert("effective".into(), retained as f64);
+        let (amount, hits) = damage[slot];
+        actors.push(actor_metrics(
+            amount,
+            hits,
+            state.energy,
+            state.granted_energy as f64,
+            retained as f64,
+        ));
         total_granted += state.granted_energy as f64;
         total_retained += retained as f64;
     }
-    row.sample.granted_eps = ntesim_contracts::TimeBasisPair {
-        relative: (report.relative_elapsed_us > 0).then(|| total_granted / relative_duration),
-        absolute: (report.absolute_elapsed_us > 0).then(|| total_granted / absolute_duration),
-    };
-    row.sample.eps = ntesim_contracts::TimeBasisPair {
-        relative: (report.relative_elapsed_us > 0).then(|| total_retained / relative_duration),
-        absolute: (report.absolute_elapsed_us > 0).then(|| total_retained / absolute_duration),
-    };
-    Ok(())
+    Ok((actors, total_granted, total_retained))
 }

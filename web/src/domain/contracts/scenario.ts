@@ -9,31 +9,7 @@ import type { Ratio } from './ratio';
 import type { Action } from './scenario-action';
 export type { Ratio, ExactFraction } from './ratio';
 export type { Action, InvokeAction, NativeScalingStat } from './scenario-action';
-export interface StaticStats {
-  base_atk: number;
-  atk: Ratio;
-  hp: number;
-  base_hp?: number;
-  hp_percent?: Ratio;
-  hp_flat?: Ratio;
-  def: number;
-  base_def?: number;
-  def_percent?: Ratio;
-  def_flat?: Ratio;
-  crit_rate: Ratio;
-  crit_damage_bonus: Ratio;
-  healing_bonus?: Ratio;
-  shield_bonus?: Ratio;
-  break_intensity?: Ratio;
-  cycle_intensity?: Ratio;
-  break_efficiency_multiplier?: Ratio;
-  mental_damage_bonus?: Ratio;
-  elemental_bonus: Ratio;
-  damage_bonus?: Ratio;
-  elemental_bonuses?: Partial<
-    Record<'CHAOS' | 'COSMOS' | 'INCANTATION' | 'LAKSHANA' | 'NATURE' | 'PSYCHE', Ratio>
-  >;
-}
+import type { StaticStats } from './build';
 export type GearProc =
   | {
       kind: 'worldrain_damage';
@@ -264,6 +240,8 @@ export interface Actor {
   character_max_level?: number;
   initial_hp: number;
   initial_hp_max: number;
+  initial_cycle?: number;
+  cycle_gain_efficiency?: Ratio;
   initial_energy: number;
   energy_capacity: number;
   /** Rust validates owner-specific resource IDs, units and capacities. */
@@ -274,22 +252,57 @@ export interface Actor {
   static_stats: StaticStats;
   gear_procs: GearProc[];
 }
-export interface ScenarioRequest {
-  clock_contract: 'relative-combat-v1';
-  timer_policy: 'paused-world-v1';
+interface TimedActorEvent {
+  timestamp_us: number;
+  actor_index: number;
+}
+export interface ScenarioRequest<Seed extends number | bigint = number> {
+  clock_contract: typeof import('./clocks').CLOCK_CONTRACT;
+  timer_policy: typeof import('./clocks').TIMER_POLICY;
   absolute_limit_us: number;
   combat_stamina?: CombatStaminaProfile;
   schema_version: number;
   content_id: string;
   relative_duration_us: number;
   stop?: 'time' | 'victory';
-  seed: number;
+  seed: Seed;
   action_admission_order?: 'scheduled' | 'after_settled_events';
   action_timing?: 'explicit' | 'source';
   active_actor_index: number;
   actors: Actor[];
   targets: Target[];
+  source_exhausted?: boolean;
+  source_halt?: {
+    time_us: number;
+    kind:
+      | 'failed'
+      | 'pending'
+      | { event_limit: { limit: number } }
+      | { absolute_limit: { limit_us: number } };
+    diagnostic: import('./script').ScriptDiagnostic;
+    context: import('./source').SourceFailureContext;
+  };
+  input_time_contexts?: import('./clocks').InputTimeContext[];
+  plunge_inputs?: Record<number, { landing_delay_us: number; height_bonus: Ratio }>;
+  approach_inputs?: number[];
+  hold_inputs?: Record<number, { reserved_stocks?: number; duration_us: number; moving?: boolean }>;
+  branch_inputs?: Record<
+    number,
+    { can_be_launched: boolean; landing_delay_us: number; height_bonus?: Ratio }
+  >;
+  linko_sync_inputs?: Record<number, (number | null)[]>;
+  dash_directions?: Record<number, 'front' | 'back'>;
+  aim_targets?: Record<number, number>;
+  dummy_combat_events?: import('./trace').DummyCombatEvent[];
   incoming_damage_events?: ActorDamageEvent[];
+  incoming_dummy_sources?: Record<number, number>;
+  incoming_damage_basis?: Record<number, 'externally_mitigated' | 'before_defense'>;
+  interrupt_events?: (TimedActorEvent & { armor_damage?: Ratio })[];
+  tenacity_events?: TimedActorEvent[];
+  parry_events?: (
+    (TimedActorEvent & { kind: 'at' }) | { kind: 'after_action'; command_index: number }
+  )[];
+  combat_transition_events?: (TimedActorEvent & { leaving: boolean })[];
   source_replay_binding?: { program_sha256: string; inputs_sha256: string; replay_seed?: number };
   hp_cost_events?: HpCostEvent[];
   actions: Action[];
@@ -321,8 +334,10 @@ export interface LiveProgramDeclarations {
   branches: LiveBranch[];
   energy_waits: LiveEnergyWait[];
 }
-export interface ScenarioProgramRequest extends LiveProgramDeclarations {
-  request: ScenarioRequest;
+export interface ScenarioProgramRequest<
+  Seed extends number | bigint = number,
+> extends LiveProgramDeclarations {
+  request: ScenarioRequest<Seed>;
 }
 export interface ActorDamageEvent {
   timestamp_us: number;

@@ -210,12 +210,7 @@ impl InvokeSink<WasmInvokeSuccessResponse> for ValueInvokeSink {
     ) -> Result<WasmInvokeSuccessResponse, String> {
         let value =
             serde_json::to_value(data).map_err(|e| format!("failed to serialize {action}: {e}"))?;
-        Ok(WasmInvokeSuccessResponse {
-            status: "ok".to_string(),
-            action: action.to_string(),
-            environment: default_environment_metadata(),
-            data: value,
-        })
+        Ok(WasmInvokeSuccessResponse::new(action, value))
     }
 }
 
@@ -226,26 +221,13 @@ struct RawInvokeEnvelope<'a> {
     payload: &'a serde_json::value::RawValue,
 }
 
-#[derive(serde::Serialize)]
-struct TypedInvokeSuccessResponse<'a, T: serde::Serialize + ?Sized> {
-    status: &'static str,
-    action: &'a str,
-    environment: WasmEnvironmentMetadata,
-    data: &'a T,
-}
-
 pub(super) fn encode_invoke_ok<T: serde::Serialize + ?Sized>(
     action: &str,
     data: &T,
     json: bool,
 ) -> Result<Vec<u8>, String> {
     super::transport::serialize_transport(
-        &TypedInvokeSuccessResponse {
-            status: "ok",
-            action,
-            environment: default_environment_metadata(),
-            data,
-        },
+        &WasmInvokeSuccessResponse::<_, &str>::new(action, data),
         json,
     )
 }

@@ -1,3 +1,4 @@
+import type { TimeBasis } from '../../domain/contracts/clocks';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { format } from '../../components/ui/format';
 import { MetricCard } from './MetricCard';
@@ -7,8 +8,8 @@ export function Summary({
   onTimeBasisChange,
 }: {
   result: TrialResult;
-  timeBasis?: 'relative' | 'absolute';
-  onTimeBasisChange?: (basis: 'relative' | 'absolute') => void;
+  timeBasis?: TimeBasis;
+  onTimeBasisChange?: (basis: TimeBasis) => void;
 }) {
   const { request, aggregate: a } = result;
   const eventCount =
@@ -37,11 +38,7 @@ export function Summary({
       <div id="rollup-cards" className="rollup-grid">
         <MetricCard
           label="Damage Per Second (DPS)"
-          stat={
-            timeBasis === 'relative'
-              ? (a.metrics.dps?.relative ?? null)
-              : (a.metrics.dps?.absolute ?? null)
-          }
+          stat={a.metrics.dps?.[timeBasis] ?? null}
           color="#dc512d"
           control={
             <button
@@ -52,37 +49,25 @@ export function Summary({
                 onTimeBasisChange?.(timeBasis === 'relative' ? 'absolute' : 'relative')
               }
             >
-              {timeBasis === 'relative' ? 'relative' : 'absolute'}
+              {timeBasis}
             </button>
           }
         />
         <MetricCard
           label="Effective Energy Per Second (EPS)"
-          stat={
-            timeBasis === 'relative'
-              ? (a.metrics.eps?.relative ?? null)
-              : (a.metrics.eps?.absolute ?? null)
-          }
+          stat={a.metrics.eps?.[timeBasis] ?? null}
           color="#3993d5"
         />
         <MetricCard label="Damage" stat={a.metrics.damage} color="#aa439f" />
         <MetricCard
           label="Healing Per Second (HPS)"
-          stat={
-            timeBasis === 'relative'
-              ? (a.metrics.hps?.relative ?? null)
-              : (a.metrics.hps?.absolute ?? null)
-          }
+          stat={a.metrics.hps?.[timeBasis] ?? null}
           color="#62d8b1"
           unit="HP/s"
         />
         <MetricCard
           label="Effective Shield HP (SHP)"
-          stat={
-            timeBasis === 'relative'
-              ? (a.metrics.shp?.relative ?? null)
-              : (a.metrics.shp?.absolute ?? null)
-          }
+          stat={a.metrics.shp?.[timeBasis] ?? null}
           color="#ecdb68"
           unit="HP"
         />

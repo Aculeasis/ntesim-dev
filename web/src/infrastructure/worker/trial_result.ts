@@ -2,14 +2,15 @@ import { FLUSH_COST_RATIO, MAX_FLUSH_INTERVAL, MIN_FLUSH_INTERVAL } from './pool
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { TrialResult } from '../../domain/contracts/trials';
 
-type TrialResultInputs = Pick<
-  TrialResult,
-  'party' | 'compiled' | 'samples' | 'trials' | 'aggregate' | 'partial'
-> & { execution: SourceExecution };
+type TrialResultInputs = Pick<TrialResult, 'party' | 'compiled' | 'samples' | 'aggregate'> & {
+  execution: SourceExecution;
+};
 
 export function assembleTrialResult({ execution, ...inputs }: TrialResultInputs): TrialResult {
   return {
     ...inputs,
+    trials: inputs.compiled.trials,
+    partial: inputs.samples.length < inputs.compiled.trials,
     request: execution.request,
     report: execution.report,
     actionLocations: execution.action_locations,

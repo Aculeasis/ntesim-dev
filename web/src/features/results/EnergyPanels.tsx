@@ -1,3 +1,5 @@
+import { ACTION_LABELS, type ActionCategoryKey } from '../../domain/contracts/action-role';
+import type { TimeBasis } from '../../domain/contracts/clocks';
 import { useState } from 'react';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { english } from '../../domain/localization';
@@ -8,17 +10,22 @@ import { PieChart } from '../../components/charts/PieChart';
 import { StackedBars } from '../../components/charts/StackedBars';
 import { energySourceDetails } from '../../domain/reports/energy-sources';
 
-const actionCategories = [
-  { key: 'attack', name: 'Attack', color: '#ca7ead' },
-  { key: 'skill', name: 'Skill', color: '#ed8c3a' },
-  { key: 'burst', name: 'Ult', color: '#e3d64a' },
-  { key: 'qte', name: 'QTE', color: '#a992e8' },
-  { key: 'arc', name: 'Arc', color: '#59abd8' },
-  { key: 'special', name: 'Special (G)', color: '#38ba9f' },
-  { key: 'dash', name: 'Dash', color: '#e58782' },
-  { key: 'jump', name: 'Jump', color: '#a5b5c7' },
-  { key: 'invoke', name: 'Other', color: '#a4cc42' },
-];
+const colors: Record<ActionCategoryKey, string> = {
+  attack: '#ca7ead',
+  skill: '#ed8c3a',
+  burst: '#e3d64a',
+  qte: '#a992e8',
+  arc: '#59abd8',
+  special: '#38ba9f',
+  dash: '#e58782',
+  jump: '#a5b5c7',
+  invoke: '#a4cc42',
+};
+const actionCategories = (Object.keys(ACTION_LABELS) as ActionCategoryKey[]).map((key) => ({
+  key,
+  name: ACTION_LABELS[key],
+  color: colors[key],
+}));
 
 export function EnergyPanels({
   result,
@@ -26,8 +33,8 @@ export function EnergyPanels({
   onTimeBasisChange,
 }: {
   result: TrialResult;
-  timeBasis?: 'relative' | 'absolute';
-  onTimeBasisChange?: (basis: 'relative' | 'absolute') => void;
+  timeBasis?: TimeBasis;
+  onTimeBasisChange?: (basis: TimeBasis) => void;
 }) {
   const { request, aggregate: a } = result,
     [field, setField] = useState('energy');
@@ -36,7 +43,7 @@ export function EnergyPanels({
   const total = (key: 'energy' | 'effective' | 'overflow') =>
     a.energy_sources.reduce((n, s) => n + s[key].mean, 0);
   const damageShare = actionView === 'damage';
-  const actionValue = (actor: (typeof a.actors)[number], key: string) =>
+  const actionValue = (actor: (typeof a.actors)[number], key: ActionCategoryKey) =>
     (damageShare ? actor.action_damage[key] : actor.actions[key]?.mean) ?? 0;
   const actionSeries = actionCategories.filter(({ key }) =>
     a.actors.some((actor) => actionValue(actor, key) > 0),
@@ -105,7 +112,7 @@ export function EnergyPanels({
                 onTimeBasisChange?.(timeBasis === 'relative' ? 'absolute' : 'relative')
               }
             >
-              {timeBasis === 'relative' ? 'relative' : 'absolute'}
+              {timeBasis}
             </button>
           }
         >

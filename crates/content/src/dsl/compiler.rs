@@ -275,7 +275,10 @@ fn display(config: &CompiledConfiguration) -> Result<(Value, Vec<String>), Strin
                 .add(&ExactNumber::decimal(&ratio.numerator.to_string())?)?
                 .divide(&ExactNumber::decimal(&ratio.denominator.to_string())?)?
                 .to_display_number()?;
-            contributions.insert(super::actor::stat_label(key).into(), json!(value));
+            contributions.insert(
+                crate::build::studio_projection::stat_label(key).into(),
+                json!(value),
+            );
         }
         let mut item = json!({ "maxLevel":actor.actor.character_max_level,"snapshot":false,"contributions":contributions,"base":actor.projection.base });
         if actor.actor.set_id.is_some() {

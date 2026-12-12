@@ -1,3 +1,4 @@
+import type { TimeBasis } from '../../domain/contracts/clocks';
 import { distributionModel } from './models';
 import { ChartInspector } from './ChartInspector';
 import { format } from '../ui/format';
@@ -8,7 +9,7 @@ export function Histogram({
 }: {
   samples: readonly object[];
   statKey?: string;
-  timeBasis?: 'relative' | 'absolute';
+  timeBasis?: TimeBasis;
 }) {
   const m = distributionModel(samples, statKey, timeBasis);
   if (!m) return <p className="empty-chart">Distribution unavailable for this seed set.</p>;

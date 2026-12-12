@@ -285,7 +285,9 @@ fn native_equipped_four_piece_projects_typed_shield_bonus() {
         receipt("1", "5")
     );
     assert_eq!(
-        crate::build::stats::project_shield_bonus(&report).unwrap(),
+        crate::build::project(&report, "DamageUpNatureBase")
+            .unwrap()
+            .shield_bonus,
         Ratio {
             numerator: 1,
             denominator: 5
@@ -335,7 +337,9 @@ fn native_equipped_build_without_shield_attribute_defaults_to_zero() {
         .unwrap()
         .remove("ShieldEfficiency");
     assert_eq!(
-        crate::build::stats::project_shield_bonus(&report).unwrap(),
+        crate::build::project(&report, "DamageUpNatureBase")
+            .unwrap()
+            .shield_bonus,
         Ratio::zero()
     );
 }

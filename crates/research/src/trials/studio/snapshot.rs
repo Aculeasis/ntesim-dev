@@ -12,43 +12,40 @@ impl Collector {
         buf: &mut Vec<f64>,
         has_rel: bool,
         has_abs: bool,
-        damage: impl Fn(&Observation) -> f64,
+        damage: impl Fn(usize, &Observation) -> f64,
     ) -> ntesim_contracts::TimeBasisPair<Statistics> {
-        let relative = has_rel
-            .then(|| self.stats_into(buf, |row| damage(row) / row.sample.relative_seconds()));
-        let absolute = has_abs
-            .then(|| self.stats_into(buf, |row| damage(row) / row.sample.absolute_seconds()));
-        ntesim_contracts::TimeBasisPair { relative, absolute }
+        let mut rates = |seconds: fn(&Sample) -> f64| {
+            buf.clear();
+            buf.extend(
+                self.rows
+                    .iter()
+                    .enumerate()
+                    .map(|(i, row)| damage(i, row) / seconds(&row.sample)),
+            );
+            summarize(buf)
+        };
+        ntesim_contracts::TimeBasisPair {
+            relative: has_rel.then(|| rates(Sample::relative_seconds)),
+            absolute: has_abs.then(|| rates(Sample::absolute_seconds)),
+        }
     }
 
-    fn rate_stats_from_slice(
+    fn sample_statistics(
         &self,
         buf: &mut Vec<f64>,
-        has_rel: bool,
-        has_abs: bool,
-        values: &[f64],
+        metric: impl Fn(&Sample) -> ntesim_contracts::TimeBasisPair<f64>,
     ) -> ntesim_contracts::TimeBasisPair<Statistics> {
-        let relative = has_rel.then(|| {
+        let mut stats = |basis: fn(ntesim_contracts::TimeBasisPair<f64>) -> Option<f64>| {
             buf.clear();
-            buf.extend(
-                values
-                    .iter()
-                    .zip(&self.rows)
-                    .map(|(v, row)| v / row.sample.relative_seconds()),
-            );
-            summarize(buf)
-        });
-        let absolute = has_abs.then(|| {
-            buf.clear();
-            buf.extend(
-                values
-                    .iter()
-                    .zip(&self.rows)
-                    .map(|(v, row)| v / row.sample.absolute_seconds()),
-            );
-            summarize(buf)
-        });
-        ntesim_contracts::TimeBasisPair { relative, absolute }
+            for row in &self.rows {
+                buf.push(basis(metric(&row.sample))?);
+            }
+            Some(summarize(buf))
+        };
+        ntesim_contracts::TimeBasisPair {
+            relative: stats(|pair| pair.relative),
+            absolute: stats(|pair| pair.absolute),
+        }
     }
 
     fn actor_statistics(&self, buf: &mut Vec<f64>, has_rel: bool, has_abs: bool) -> Vec<Actor> {
@@ -71,7 +68,12 @@ impl Collector {
                 Actor {
                     slot: actor.slot,
                     character_id: actor.character_id.clone(),
-                    dps: self.rate_stats_into(buf, has_rel, has_abs, |row| row.actors[i]["damage"]),
+                    dps: self.rate_stats_into(
+                        buf,
+                        has_rel,
+                        has_abs,
+                        |_, row| row.actors[i]["damage"],
+                    ),
                     field: ntesim_contracts::TimeBasisPair {
                         relative: Some(self.stats_into(buf, |row| {
                             row.field_times[i].relative.unwrap() as f64 / 1e6
@@ -80,7 +82,7 @@ impl Collector {
                             row.field_times[i].absolute.unwrap() as f64 / 1e6
                         })),
                     },
-                    metrics: ["damage", "hits", "energy", "granted", "effective"]
+                    metrics: ACTOR_METRICS
                         .into_iter()
                         .map(|key| (key.into(), self.stats_into(buf, |row| row.actors[i][key])))
                         .collect(),
@@ -131,7 +133,7 @@ impl Collector {
         let mut sources: Vec<_> = source_cols
             .into_iter()
             .map(|(key, (mut dmg_vals, mut hits_vals))| {
-                let dps = self.rate_stats_from_slice(buf, has_rel, has_abs, &dmg_vals);
+                let dps = self.rate_stats_into(buf, has_rel, has_abs, |i, _| dmg_vals[i]);
                 Source {
                     actor_index: key.0,
                     ability_id: key.1.clone(),
@@ -166,12 +168,12 @@ impl Collector {
             .iter()
             .map(|row| row.sample.absolute_seconds())
             .fold(0.0, f64::max);
-        let effective_horizon = max_duration;
+        let bucket_seconds = self.bucket_us as f64 / 1e6;
         let mut cumulative = vec![0_u128; n];
         (0..self.bins_count)
             .map(|i| {
-                let time = effective_horizon.min((i + 1) as f64 * self.bucket_seconds);
-                let width = (time - i as f64 * self.bucket_seconds).max(1e-6);
+                let time = max_duration.min((i + 1) as f64 * bucket_seconds);
+                let width = (time - i as f64 * bucket_seconds).max(1e-6);
                 let dps = self.stats_into(buf, |row| {
                     row.bins.get(i).copied().unwrap_or(0) as f64 / width
                 });
@@ -195,78 +197,19 @@ impl Collector {
         }
         let n = self.rows.len();
         let mut buf = Vec::with_capacity(n);
-        let has_rel = self
-            .rows
-            .iter()
-            .all(|row| row.sample.dps.relative.is_some());
-        let has_abs = self
-            .rows
-            .iter()
-            .all(|row| row.sample.dps.absolute.is_some());
+        let dps = self.sample_statistics(&mut buf, |sample| sample.dps);
+        let has_rel = dps.relative.is_some();
+        let has_abs = dps.absolute.is_some();
 
         let actors = self.actor_statistics(&mut buf, has_rel, has_abs);
         let (sources, energy_sources) = self.source_statistics(&mut buf, has_rel, has_abs);
         let timeline = self.timeline_statistics(&mut buf);
-        let dps = ntesim_contracts::TimeBasisPair {
-            relative: has_rel
-                .then(|| self.stats_into(&mut buf, |row| row.sample.dps.relative.unwrap())),
-            absolute: has_abs
-                .then(|| self.stats_into(&mut buf, |row| row.sample.dps.absolute.unwrap())),
-        };
-        let eps = ntesim_contracts::TimeBasisPair {
-            relative: self
-                .rows
-                .iter()
-                .all(|row| row.sample.eps.relative.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.eps.relative.unwrap())),
-            absolute: self
-                .rows
-                .iter()
-                .all(|row| row.sample.eps.absolute.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.eps.absolute.unwrap())),
-        };
-        let granted_eps = ntesim_contracts::TimeBasisPair {
-            relative: self
-                .rows
-                .iter()
-                .all(|row| row.sample.granted_eps.relative.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.granted_eps.relative.unwrap())),
-            absolute: self
-                .rows
-                .iter()
-                .all(|row| row.sample.granted_eps.absolute.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.granted_eps.absolute.unwrap())),
-        };
-        let hps = ntesim_contracts::TimeBasisPair {
-            relative: self
-                .rows
-                .iter()
-                .all(|row| row.sample.hps.relative.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.hps.relative.unwrap())),
-            absolute: self
-                .rows
-                .iter()
-                .all(|row| row.sample.hps.absolute.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.hps.absolute.unwrap())),
-        };
-        let shp = ntesim_contracts::TimeBasisPair {
-            relative: self
-                .rows
-                .iter()
-                .all(|row| row.sample.shp.relative.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.shp.relative.unwrap())),
-            absolute: self
-                .rows
-                .iter()
-                .all(|row| row.sample.shp.absolute.is_some())
-                .then(|| self.stats_into(&mut buf, |row| row.sample.shp.absolute.unwrap())),
-        };
         let metrics = AggregateMetrics {
             dps,
-            eps,
-            granted_eps,
-            hps,
-            shp,
+            eps: self.sample_statistics(&mut buf, |sample| sample.eps),
+            granted_eps: self.sample_statistics(&mut buf, |sample| sample.granted_eps),
+            hps: self.sample_statistics(&mut buf, |sample| sample.hps),
+            shp: self.sample_statistics(&mut buf, |sample| sample.shp),
             damage: self.stats_into(&mut buf, |row| row.sample.damage),
             duration: self.stats_into(&mut buf, |row| row.sample.relative_seconds()),
             absolute_duration: self.stats_into(&mut buf, |row| row.sample.absolute_seconds()),
@@ -310,11 +253,11 @@ impl Collector {
                 .map(|(i, target)| Target {
                     target_index: target.target_index,
                     damage: self.stats_into(&mut buf, |row| row.targets[i]),
-                    dps: self.rate_stats_into(&mut buf, has_rel, has_abs, |row| row.targets[i]),
+                    dps: self.rate_stats_into(&mut buf, has_rel, has_abs, |_, row| row.targets[i]),
                 })
                 .collect(),
             timeline,
-            bucket_seconds: self.bucket_seconds,
+            bucket_seconds: self.bucket_us as f64 / 1e6,
             quality: self.quality.clone(),
             game_dps_computed: has_rel,
             reactions,

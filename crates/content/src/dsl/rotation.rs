@@ -185,7 +185,7 @@ impl<'a> RotationCompiler<'a> {
             .clock
             .checked_add(duration)
             .ok_or_else(|| failure("Compiled timestamp overflow.".into(), loc))?;
-        if value > 9_007_199_254_740_991 {
+        if value > crate::MAX_SAFE_INTEGER {
             return Err(failure(
                 "Compiled timestamp exceeds the safe integer range.".into(),
                 loc,

@@ -118,7 +118,16 @@ pub struct Aggregate {
     pub reactions: Vec<ReactionAggregate>,
 }
 
+pub(super) const ACTOR_METRICS: [&str; 5] = ["damage", "hits", "energy", "granted", "effective"];
+pub(super) const SUPPORT_METRICS: [&str; 4] = [
+    "gross_healing",
+    "healing",
+    "excess_healing",
+    "shield_absorbed",
+];
+
 pub type Values = BTreeMap<String, f64>;
+pub type EnergyTotals = BTreeMap<(usize, GameEnergySource, String), (f64, f64, f64)>;
 pub type SourceKey = (usize, String, String);
 
 mod map_as_vec {
@@ -157,7 +166,7 @@ pub struct Observation {
     #[serde(with = "map_as_vec")]
     pub sources: BTreeMap<SourceKey, (f64, f64)>,
     #[serde(with = "map_as_vec")]
-    pub energy: BTreeMap<(usize, GameEnergySource, String), (f64, f64, f64)>,
+    pub energy: EnergyTotals,
     pub targets: Vec<f64>,
     #[serde(deserialize_with = "deserialize_bins")]
     pub bins: Vec<u128>,

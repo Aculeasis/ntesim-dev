@@ -1,4 +1,5 @@
-import type { ExactFraction, Ratio, ScenarioRequest, StaticStats } from './scenario';
+import type { Ratio, ScenarioRequest } from './scenario';
+import type { BuildDecomposition, StaticStats } from './build';
 import type { CombatStaminaProfile } from './stamina';
 
 export interface SourceLocation {
@@ -23,24 +24,6 @@ export interface ScriptDiagnostic {
     | 'energy_gate';
   message: string;
   loc: SourceLocation;
-}
-export interface BuildDecomposition {
-  contributions: {
-    source:
-      | 'character'
-      | 'weapon'
-      | 'set'
-      | 'authored'
-      | 'character_passive'
-      | 'weapon_passive'
-      | 'base_override';
-    attribute_id: string;
-    amount: ExactFraction;
-  }[];
-  attributes: Record<string, ExactFraction>;
-  atk: ExactFraction;
-  hp: ExactFraction;
-  defense: ExactFraction;
 }
 export interface ActorInspection {
   slot: number;
@@ -75,15 +58,8 @@ export interface WeaponChoices {
 }
 export type CharacterBuild = Pick<
   ActorInspection,
-  | 'slot'
-  | 'level'
-  | 'max_level'
-  | 'awakening'
-  | 'talent_levels'
-  | 'purchased_qte_level'
-  | 'weapon'
-  | 'set'
->;
+  'slot' | 'level' | 'awakening' | 'talent_levels' | 'purchased_qte_level' | 'weapon' | 'set'
+> & { max_level: number };
 export interface PartyInspection {
   schema_version: number;
   content_id: string;

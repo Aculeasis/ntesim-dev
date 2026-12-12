@@ -75,7 +75,18 @@ fn validate_limits(source: CompileLimits, limits: ExecutionLimits) -> Result<(),
     Ok(())
 }
 
+pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
+
 impl SourceReportExport {
+    /// Canonical portable report text shared by the CLI bundle and WASM replay.
+    pub fn report_json(&self) -> Result<String, String> {
+        let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        if text.len() > MAX_REPLAY_BYTES {
+            return Err("source report export exceeds 64 MiB replay limit".into());
+        }
+        Ok(text)
+    }
+
     pub fn replay_verification(&self) -> Result<SourceReplayVerification<'_>, String> {
         self.replay()?;
         Ok(SourceReplayVerification {

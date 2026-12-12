@@ -126,6 +126,13 @@ fn absolute_buckets_promote_on_aligned_dyadic_grids_and_preserve_shorter_totals(
         false,
     )
     .unwrap();
+    use ntesim_content::simulation::analysis::{damage_bucket_us, merge_damage_bins};
+    assert_eq!(damage_bucket_us(240_000_000).unwrap(), 1_000_000);
+    assert_eq!(damage_bucket_us(240_000_001).unwrap(), 2_000_000);
+    let mut wide = vec![(1_u128 << 53) + 1, 2, 7];
+    merge_damage_bins(&mut wide).unwrap();
+    assert_eq!(wide, [(1_u128 << 53) + 3, 7]);
+    assert!(merge_damage_bins(&mut vec![u128::MAX, 1]).is_err());
     let make = |seed, end_us: u64, second: usize, damage| {
         let mut row = base.clone();
         row.sample.seed = seed;

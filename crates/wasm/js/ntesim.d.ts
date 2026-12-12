@@ -1,5 +1,7 @@
 export interface NtesimVersionInfo {
   version: string;
+  engine_source_sha256: string;
+  build_started_at: string;
   content_id: string;
   content_cutoff: string;
   status: string;
@@ -25,6 +27,24 @@ export interface WasmInvokeSuccessResponse<T = any> {
   data: T;
 }
 
+/** Generic simulations accept bigint inputs. Unsafe integer outputs are decimal strings. */
+export type WireInteger = number | string;
+export interface SourceChunkRequest<Program = unknown> {
+  compiled?: Program;
+  program_key?: string;
+  start_offset: number;
+  count: number;
+}
+
+export interface SourceChunkMetadata<Execution> {
+  first_execution: Execution | null;
+  failure: Execution | null;
+}
+
+export interface BinarySourceChunk<Execution> extends SourceChunkMetadata<Execution> {
+  observations_bin: Uint8Array;
+}
+
 export declare class NtesimWasm {
   static create(source: BufferSource | WebAssembly.Module): Promise<NtesimWasm>;
   static fromUrl(source: string | URL): Promise<NtesimWasm>;
@@ -33,34 +53,30 @@ export declare class NtesimWasm {
   exportJson(fnName: string, payload?: unknown): string;
 
   version(): NtesimVersionInfo;
-  simulateRotation(fixture: any, rotation: string, seed?: number): any;
-  simulateGame(scenario: any): any;
-  simulateGameBatch(scenario: any, startSeed: number, count: number): any[];
-  simulateGameProgram(program: any): any;
-  simulateGameProgramBatch(
-    program: any,
-    startSeed: number,
+  buildStartedAt(): string;
+  simulateRotation(fixture: any, rotation: string, seed?: number | bigint): any;
+  simulateGame<T = any>(scenario: unknown): T;
+  simulateGameBatch<T = any>(scenario: unknown, startSeed: number | bigint, count: number): T[];
+  simulateGameProgram<T = any>(program: unknown): T;
+  simulateGameProgramBatch<T = any>(
+    program: unknown,
+    startSeed: number | bigint,
     count: number,
-  ): any[];
+  ): T[];
   runBatch(scenario: any, request: any): any;
   verifyTabular(cases?: any[]): any;
   enumerateCompositions(variantsCsv?: string): any;
   invoke<T = any>(action: string, payload: any): WasmInvokeSuccessResponse<T>;
-  runSourceChunkBin(payload: {
-    compiled?: any;
-    program_key?: string;
-    start_offset: number;
-    count: number;
-  }): {
-    first_execution: any;
-    failure: any;
-    observations_bin: Uint8Array;
-  };
-  addSourceObservationsBin(
+  runSourceChunkBin<Execution = any>(
+    payload: SourceChunkRequest,
+    json?: boolean,
+  ): BinarySourceChunk<Execution>;
+  addSourceObservationsBin<Aggregate = any>(
     observationsBin: Uint8Array,
     elapsedMs: number,
     snapshot?: boolean,
-  ): any;
+    json?: boolean,
+  ): Aggregate | null;
 }
 
 export declare function stringifyWasmInput(value: unknown): string;

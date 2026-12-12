@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { SimulationController } from '../src/infrastructure/worker/controller.ts';
 import {
   checkChunkRanges,
+  checkObservationTransport,
   checkSharedSwitchReport,
   checkBufferedCancellation,
   checkOrderedFailures,
@@ -36,6 +37,8 @@ function summarize(count, elapsed_ms) {
 const summary = summarize(compiled.trials, 0);
 
 checkChunkRanges(summary.samples);
+
+checkObservationTransport(engine, compiled, direct[0], summary);
 
 const delivery = installControlledTrialWorker();
 const controller = new SimulationController({

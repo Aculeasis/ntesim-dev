@@ -1,3 +1,4 @@
+import type { WireInteger } from '../../../../crates/wasm/js/ntesim.js';
 import type { PlayerInput } from './scenario-action';
 import type { HitReceipt } from './hit';
 export type { HitReceipt } from './hit';
@@ -154,8 +155,8 @@ export interface RngSample {
 }
 export interface RngAudit {
   version: string;
-  seed: number;
-  streams: Record<string, { sequence: number | string; state: number | string; draws: number }>;
+  seed: WireInteger;
+  streams: Record<string, { sequence: WireInteger; state: WireInteger; draws: number }>;
 }
 export interface PlayerInputReceipt {
   command_index: number;
@@ -173,9 +174,15 @@ export interface BuffState {
   active_actor_index: number;
   instances: import('./timeline').ActiveBuffRef[];
 }
-export interface ScenarioReport {
-  clock_contract: 'relative-combat-v1';
-  timer_policy: 'paused-world-v1';
+interface ActorEventReceipt {
+  event_index: number;
+  actor_index: number;
+  time_us: number;
+}
+
+export interface ScenarioReport<Seed extends WireInteger = number> {
+  clock_contract: typeof import('./clocks').CLOCK_CONTRACT;
+  timer_policy: typeof import('./clocks').TIMER_POLICY;
   absolute_limit_us: number;
   relative_elapsed_us: number;
   timer_pauses?: import('./clocks').TimerPause[];
@@ -189,7 +196,42 @@ export interface ScenarioReport {
     'zero_relative_duration' | 'incomplete_execution' | 'unassessed_model' | null;
   state_timeline: import('./timeline').StateFrame[];
   healing_receipts: import('./timeline').HealingReceipt[];
-  input_time: unknown;
+  input_time: import('./clocks').InputTimeLedger;
+  field_times: import('./clocks').TimeBasisPair<number>[];
+  reaction_counts?: Record<string, number>;
+  limit_reached?:
+    { kind: 'event_count'; limit: number } | { kind: 'absolute_time'; limit_us: number };
+  interrupt_receipts?: (ActorEventReceipt & {
+    interrupted_command_index: number | null;
+    cancelled_hit_deliveries: number;
+    recovery_before_us: number;
+    recovery_after_us: number;
+    skill_cooldown_before_us: number | null;
+    skill_cooldown_after_us: number | null;
+    field_cancelled: boolean;
+  })[];
+  parry_receipts?: (ActorEventReceipt & {
+    malice_granted: ExactFraction;
+    skill_permission_until_us: number | null;
+  })[];
+  combat_transition_receipts?: (ActorEventReceipt & {
+    leaving: boolean;
+    malice_granted: ExactFraction;
+    leave_grant_due_us: number | null;
+    resource_deposits?: Record<string, ResourceDepositReceipt>;
+  })[];
+  atk_transfers?: {
+    time_us: number;
+    source_actor_index: number;
+    target_index: number;
+    cause: 'nova_end' | 'combat_exit';
+    nova_generation: number | null;
+    captured_base_atk: ExactFraction;
+    party_flat_atk_before: ExactFraction;
+    party_flat_atk_after: ExactFraction;
+    target_atk_before: ExactFraction;
+    target_atk_after: ExactFraction;
+  }[];
   combat_stamina?: CombatStaminaReport;
   hp_cost_receipts?: HpCostReceipt[];
   incoming_damage_receipts?: ActorDamageReceipt[];
@@ -215,7 +257,7 @@ export interface ScenarioReport {
   relative_duration_us: number;
   absolute_elapsed_us: number;
   available_shield_hp: import('./clocks').TimeBasisPair<number>;
-  seed: number;
+  seed: Seed;
   stochastic_crit?: StochasticCrit;
 
   evidence_catalog?: NativeEvidence[];

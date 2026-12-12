@@ -33,10 +33,30 @@ function compare(action, payload) {
   return binary;
 }
 compare('version');
-for (const seed of [0n, 42n, 18446744073709551615n, 43n, 42n]) {
-  compare('simulate_game', { ...input, seed });
+for (const seed of [
+  0n,
+  42n,
+  9007199254740991n,
+  9007199254740992n,
+  18446744073709551615n,
+  43n,
+  42n,
+]) {
+  const report = compare('simulate_game', { ...input, seed });
+  assert.equal(report.seed, seed > BigInt(Number.MAX_SAFE_INTEGER) ? String(seed) : Number(seed));
   // Creating a second binding must never redirect the first instance's cache.
   assert.deepEqual(other.simulateGame({ ...input, seed }), engine.simulateGame({ ...input, seed }));
+}
+const boundary = Number.MAX_SAFE_INTEGER;
+const program = { request: input, branches: [], energy_waits: [] };
+for (const batch of [
+  engine.simulateGameBatch(input, boundary, 2),
+  engine.simulateGameProgramBatch(program, BigInt(boundary), 2),
+]) {
+  assert.deepEqual(
+    batch.map((report) => report.seed),
+    [boundary, '9007199254740992'],
+  );
 }
 for (const count of [0, 1, 5]) {
   const batch = compare('simulate_game_batch', { scenario: input, start_seed: 100, count });

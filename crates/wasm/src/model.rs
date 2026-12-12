@@ -69,11 +69,11 @@ pub struct WasmEnvironmentMetadata {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct WasmInvokeSuccessResponse {
-    pub status: String,
-    pub action: String,
+pub struct WasmInvokeSuccessResponse<T = Value, S = String> {
+    pub status: S,
+    pub action: S,
     pub environment: WasmEnvironmentMetadata,
-    pub data: Value,
+    pub data: T,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -101,20 +101,38 @@ pub struct WasmVersionInfo {
     pub build_started_at: String,
 }
 
+impl<T, S> WasmInvokeSuccessResponse<T, S> {
+    pub(crate) fn new<'a>(action: &'a str, data: T) -> Self
+    where
+        S: From<&'a str>,
+    {
+        Self {
+            status: "ok".into(),
+            action: action.into(),
+            environment: default_environment_metadata(),
+            data,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SourceSampleRequest {
+    pub compiled: ntesim_content::dsl::source::CompiledSourceProgram,
+    pub seed: u64,
+}
+
 pub fn version_info() -> WasmVersionInfo {
+    let environment = default_environment_metadata();
     WasmVersionInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
         engine_source_sha256: ntesim_contracts::ENGINE_SOURCE_SHA256.to_string(),
         content_id: "ntesim-current".to_string(),
-        content_cutoff: "2026-10-04".to_string(),
+        content_cutoff: environment.content_cutoff,
         status: "INCOMPLETE".to_string(),
         game_dps_computed: false,
-        adapter: "ntesim-wasm".to_string(),
-        target_arch: if cfg!(target_arch = "wasm32") {
-            "wasm32".to_string()
-        } else {
-            "native".to_string()
-        },
+        adapter: environment.adapter,
+        target_arch: environment.target_arch,
         coverage_sha256: sha256(
             ntesim_data::character::released_inventory()
                 .to_string()

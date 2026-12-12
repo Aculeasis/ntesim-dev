@@ -1,3 +1,8 @@
+import {
+  decodeObservationSamples,
+  MAX_CHUNK_SIZE,
+  MAX_STEP_SIZE,
+} from '../src/infrastructure/wasm/observation-samples.ts';
 import assert from 'node:assert/strict';
 import { importReportFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 import { mock } from 'node:test';
@@ -24,6 +29,39 @@ export function checkChunkRanges(samples) {
     assert.throws(
       () => validateChunk({ observations: rows }, offset, count, 42),
       /invalid trial chunk/,
+    );
+  }
+}
+
+export function checkObservationTransport(engine, compiled, first, summary) {
+  // These requests fit the compiled interval, so only the transport limits apply.
+  engine.startSourceTrials(compiled);
+  assert.throws(() => engine.stepSourceTrials(0, MAX_STEP_SIZE + 1), /invalid source trial/);
+  assert.deepEqual(
+    engine.stepSourceTrials(0, MAX_STEP_SIZE).samples_delta,
+    summary.samples.slice(0, 25),
+  );
+  assert.throws(
+    () => engine.runSourceChunkBin({ compiled, start_offset: 0, count: MAX_CHUNK_SIZE + 1 }),
+    /invalid source chunk/,
+  );
+
+  // Read the same prefix as the coordinator and deliver the opaque body to Rust.
+  engine.startSourceTrials(compiled);
+  for (const [start_offset, count, snapshot] of [
+    [0, MAX_CHUNK_SIZE, false],
+    [50, 1, true],
+  ]) {
+    const chunk = engine.runSourceChunkBin({ compiled, start_offset, count });
+    assert.deepEqual(chunk.first_execution, start_offset === 0 ? first : null);
+    assert.equal(chunk.failure, null);
+    assert.deepEqual(
+      decodeObservationSamples(chunk.observations_bin),
+      summary.samples.slice(start_offset, start_offset + count),
+    );
+    assert.deepEqual(
+      engine.addSourceObservationsBin(chunk.observations_bin, 0, snapshot),
+      snapshot ? summary.aggregate : null,
     );
   }
 }

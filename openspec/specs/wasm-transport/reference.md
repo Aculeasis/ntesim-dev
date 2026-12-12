@@ -112,6 +112,13 @@ buffer begins with the completed count and ordered samples, then stores the
 interned string table and corresponding aggregate inputs. The coordinator reads
 the sample table from the same buffer it forwards to the Rust collector. The
 JSON chunk response exposes the samples within its observation rows.
+A parallel request admits 1..50 trials. The raw client returns
+`{first_execution, failure, observations_bin}` with nullable executions.
+`addSourceObservationsBin` returns the aggregate when a snapshot is requested
+and `null` otherwise. Only the generic `invoke` client method keeps the action
+envelope. Studio exposes ordered sample prefixes to the UI while Workers send
+deltas. The collector keeps absolute bucket widths in integer microseconds
+until snapshotting `bucket_seconds` and timeline seconds.
 
 `search_source_reports` accepts `{request,checkpoint_json?,max_new_trials}` and
 uses the same bounded authored source search as the CLI. It returns `search`,
@@ -187,6 +194,28 @@ All environment-specific context is placed inside `environment`. The `data` prop
 
 `parity_verified` remains false in runtime metadata: the adapter cannot certify its own build. Parity is established separately by an external verification receipt bound to the exact native and WASM artifacts.
 
+### Extending energy attribution
+
+For a new grant source, start with `GameEnergySource` in
+`crates/content/src/simulation/model/energy.rs` and emit its typed receipt
+from the responsible content owner. Check the recipient, gross, retained and
+overflow amounts against an independently calculated example. Single and
+fanout grants share `GameEventReceipt::iter_energy_grants` in `simulation/runtime/batch.rs`
+and its `energy_grants` projection for detailed observation and CSV. Compare
+both modes by recipient slot, source and event kind in the research
+`trials::studio` tests.
+
+Add the source to `observation_tags!` in `crates/wasm/src/obs_bin.rs` with
+a fresh byte. Preserve assigned values and the unused tag 1. Extend
+`roundtrip_full_observations_preserves_variants_and_u128_bins` with the
+expected byte. In Studio, add the serde spelling to `EnergySource` in
+`web/src/domain/contracts/trace.ts` and the display entry in
+`domain/reports/energy-sources.ts`. Import validation, event labels and
+`EnergyPanels` use `energySourceDetails`. After rebuilding WASM, exercise
+the real transfer with `node tools/web.mjs test web/tests/streaming_trials.test.mjs`
+and include a case reaching the source. Check the display text in
+`web/tests/source_labels.test.ts`, including any event-specific override.
+
 ## 4. Zero-epsilon parity verification
 
 Current primary Damage is a checked integer sum of rounded hit receipts,
@@ -204,7 +233,15 @@ Current parity checks follow the [runbook](../../../docs/RUNBOOK.md#browser-and-
 
 ## 5. Universal TypeScript/JavaScript client
 
-A typed client is provided in `crates/wasm/js/ntesim.js` and `ntesim.d.ts`:
+The public `crates/wasm/js/ntesim.d.ts` describes the shared runtime used by
+`ntesim.js` and Studio. `NtesimVersionInfo` includes the source digest and
+build start time. Generic calls accept `bigint` seeds and return
+`WireInteger` seed values. Studio specializes the payloads in
+`web/src/infrastructure/wasm/client.ts` and keeps numeric seeds for validated
+source trial intervals. Check the boundary with
+`node tools/web.mjs test web/tests/wasm_wire.test.mjs web/tests/wasm_contract.test.mjs`.
+
+The universal client has the following properties.
 - Supports CommonJS, ES Modules, Node.js, Web Workers, and standard browser contexts.
 - Encapsulates memory allocation, UTF-8 string encoding/decoding, pointer lifecycle, and error wrapping.
 - Zero server, network, or external runtime requirements; simulation runs 100% locally in the browser or worker thread.

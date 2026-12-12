@@ -20,8 +20,7 @@ use crate::{
 pub struct CompiledActor {
     pub name: String,
     pub loc: SourceLocation,
-    pub weapon_level: Option<u32>,
-    pub weapon_max_level: Option<u32>,
+    pub weapon: Option<inspection::WeaponInspection>,
     pub actor: GameActorConfig,
     pub projection: studio_projection::Response,
     pub contributions: BTreeMap<String, Ratio>,
@@ -299,8 +298,12 @@ impl ActorDraft {
                 }
                 self.request.weapon_id = Some(weapon);
                 self.request.refinement = refinement;
-                self.request.weapon_level = Some(level.as_ref().map_or(80, |l| l.current));
-                self.request.weapon_max_level = Some(level.as_ref().map_or(80, |l| l.cap));
+                let default = ntesim_data::stat_projection::DEFAULT_WEAPON_LEVEL;
+                let (current, cap) = level
+                    .as_ref()
+                    .map_or((default, default), |l| (l.current, l.cap));
+                self.request.weapon_level = Some(current);
+                self.request.weapon_max_level = Some(cap);
             }
             DeclarationKind::Cartridge {
                 cartridge_id,
@@ -334,8 +337,8 @@ impl ActorDraft {
     ) -> Result<(), Diagnostic> {
         for (key, expression) in pairs {
             let fail = |message| failure(message, &expression.loc);
-            let native =
-                stat_key(key).ok_or_else(|| fail(format!("Unsupported combat stat '{key}'.")))?;
+            let native = studio_projection::stat_key(key)
+                .ok_or_else(|| fail(format!("Unsupported combat stat '{key}'.")))?;
             let value = evaluate(expression, scope, evaluator)?;
             let value = value.number().map_err(fail)?;
             if value < &ExactNumber::from(0) {
@@ -394,6 +397,17 @@ impl ActorDraft {
         if energy > projection.energy_capacity {
             return Err(fail("start_energy exceeds energy capacity.".into()));
         }
+        let weapon = self
+            .request
+            .weapon_id
+            .as_ref()
+            .map(|id| inspection::WeaponInspection {
+                id: id.clone(),
+                level: self.request.weapon_level.expect("equipped weapon level"),
+                max_level: self.request.weapon_max_level.expect("equipped weapon cap"),
+                refinement: self.request.refinement,
+                fons: self.request.weapon_fons,
+            });
         let actor = GameActorConfig {
             slot: self.request.slot,
             character_id: self.request.character_id,
@@ -420,66 +434,11 @@ impl ActorDraft {
         Ok(CompiledActor {
             name: self.name,
             loc: self.loc,
-            weapon_level: self.request.weapon_level,
-            weapon_max_level: self.request.weapon_max_level,
+            weapon,
             actor,
             projection,
             contributions: self.request.additive_stats,
             set_count: self.request.set_count,
         })
     }
-}
-
-fn stat_key(key: &str) -> Option<&str> {
-    Some(match key {
-        "hp" | "atk" | "def" => key,
-        "hp%" => "hp_percent",
-        "atk%" => "atk_percent",
-        "def%" => "def_percent",
-        "cr%" => "crit_rate",
-        "cd%" => "crit_damage_bonus",
-        "dmg%" => "damage_bonus",
-        "anima%" => "anima_bonus",
-        "chaos%" => "chaos_bonus",
-        "cosmos%" => "cosmos_bonus",
-        "incantation%" => "incantation_bonus",
-        "lakshana%" => "lakshana_bonus",
-        "psyche%" => "psyche_bonus",
-        "heal%" => "healing_bonus",
-        "mental%" => "mental_damage_bonus",
-        "shield%" => "shield_bonus",
-        "ce%" => "charge_efficiency",
-        "ci" => "cycle_intensity",
-        "bi" => "break_intensity",
-        _ => return None,
-    })
-}
-
-pub(super) fn stat_label(key: &str) -> &str {
-    [
-        "hp",
-        "atk",
-        "def",
-        "hp%",
-        "atk%",
-        "def%",
-        "cr%",
-        "cd%",
-        "dmg%",
-        "anima%",
-        "chaos%",
-        "cosmos%",
-        "incantation%",
-        "lakshana%",
-        "psyche%",
-        "heal%",
-        "mental%",
-        "shield%",
-        "ce%",
-        "ci",
-        "bi",
-    ]
-    .into_iter()
-    .find(|name| stat_key(name) == Some(key))
-    .unwrap_or(key)
 }

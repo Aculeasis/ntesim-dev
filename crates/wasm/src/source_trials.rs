@@ -156,13 +156,6 @@ struct Reports {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SampleRequest {
-    compiled: CompiledSourceProgram,
-    seed: u64,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Resume {
     compiled: CompiledSourceProgram,
     samples: Vec<Sample>,
@@ -203,9 +196,9 @@ pub(super) fn dispatch_with<R>(
             sink.emit(action, &aggregate)
         }
         "run_source_sample" => {
-            let input: SampleRequest =
+            let input: super::model::SourceSampleRequest =
                 serde_json::from_slice(payload).map_err(|e| e.to_string())?;
-            if input.seed > 9_007_199_254_740_991 {
+            if input.seed > ntesim_contracts::MAX_SAFE_INTEGER {
                 return Err("sample seed must be a JavaScript safe integer".into());
             }
             let program = get_or_prepare_source_scenario(Some(&input.compiled), None)?;

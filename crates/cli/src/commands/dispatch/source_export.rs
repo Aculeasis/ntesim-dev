@@ -11,10 +11,7 @@ use std::{
 };
 
 fn write_bundle(output: &str, export: &SourceReportExport) -> Result<Value, String> {
-    let report = serde_json::to_vec_pretty(export).map_err(|e| e.to_string())?;
-    if report.len() > 64 * 1024 * 1024 {
-        return Err("source report export exceeds 64 MiB replay limit".into());
-    }
+    let report = export.report_json()?.into_bytes();
     let mut files = export
         .csv_tables()?
         .into_iter()

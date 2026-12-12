@@ -101,16 +101,7 @@ impl PartyInspection {
                         purchased_qte_level: actor
                             .purchased_qte_level
                             .expect("compiled configuration QTE"),
-                        weapon: (!actor.weapon_id.is_empty()).then(|| WeaponInspection {
-                            id: actor.weapon_id.clone(),
-                            level: compiled.weapon_level.unwrap_or(80),
-                            max_level: compiled.weapon_max_level.unwrap_or(80),
-                            refinement: actor.weapon_tier,
-                            fons: actor.gear_procs.iter().find_map(|proc| match proc {
-                                crate::simulation::GearProcConfig::MamenFons { fons, .. } => *fons,
-                                _ => None,
-                            }),
-                        }),
+                        weapon: compiled.weapon.clone(),
                         set: actor.set_id.as_ref().map(|id| SetInspection {
                             id: id.clone(),
                             count: compiled.set_count,

@@ -146,7 +146,7 @@ class NtesimWasm {
   /**
    * @param {any} fixture
    * @param {string} rotation
-   * @param {number} [seed]
+   * @param {number | bigint} [seed]
    */
   simulateRotation(fixture, rotation, seed) {
     return this.call("ntesim_wasm_simulate_rotation", {
@@ -165,7 +165,7 @@ class NtesimWasm {
 
   /**
    * @param {any} scenario
-   * @param {number} startSeed
+   * @param {number | bigint} startSeed
    * @param {number} count
    */
   simulateGameBatch(scenario, startSeed, count) {
@@ -182,7 +182,7 @@ class NtesimWasm {
 
   /**
    * @param {any} program
-   * @param {number} startSeed
+   * @param {number | bigint} startSeed
    * @param {number} count
    */
   simulateGameProgramBatch(program, startSeed, count) {

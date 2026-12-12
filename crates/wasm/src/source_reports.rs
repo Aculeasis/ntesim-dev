@@ -1,18 +1,8 @@
 //! Thin transport for the same exact source reports and comparisons as the CLI.
-use ntesim_content::{
-    dsl::source::CompiledSourceProgram,
-    simulation::{PreparedSourceScenario, export::SourceReportExport},
-};
+use ntesim_content::simulation::{PreparedSourceScenario, export::SourceReportExport};
 use ntesim_research::trials::source;
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ExportRequest {
-    compiled: CompiledSourceProgram,
-    seed: u64,
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,7 +36,7 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
                 .experiment
                 .seeds
                 .iter()
-                .any(|seed| *seed > 9_007_199_254_740_991)
+                .any(|seed| *seed > ntesim_contracts::MAX_SAFE_INTEGER)
             {
                 return Err("search seeds must be JavaScript safe integers".into());
             }
@@ -72,9 +62,9 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
             Ok(json!({"search":search,"report_json":report_json,"checkpoint_json":checkpoint_json}))
         }
         "export_source_report" => {
-            let input: ExportRequest =
+            let input: super::model::SourceSampleRequest =
                 serde_json::from_slice(payload).map_err(|e| e.to_string())?;
-            if input.seed > 9_007_199_254_740_991 {
+            if input.seed > ntesim_contracts::MAX_SAFE_INTEGER {
                 return Err("report seed must be a JavaScript safe integer".into());
             }
             let program =
@@ -85,17 +75,14 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
                 Default::default(),
             )?;
             export.replay()?;
-            let report_json = serde_json::to_string_pretty(&export).map_err(|e| e.to_string())?;
-            if report_json.len() > 64 * 1024 * 1024 {
-                return Err("source report export exceeds 64 MiB replay limit".into());
-            }
+            let report_json = export.report_json()?;
             Ok(json!({"report_json":report_json,
                 "report":export,"csv_tables":export.csv_tables()?}))
         }
         "replay_source_report" => {
             let input: ReplayRequest =
                 serde_json::from_slice(payload).map_err(|e| e.to_string())?;
-            if input.report_json.len() > 64 * 1024 * 1024 {
+            if input.report_json.len() > ntesim_content::simulation::export::MAX_REPLAY_BYTES {
                 return Err("source report export exceeds 64 MiB replay limit".into());
             }
             let export: SourceReportExport =
@@ -109,7 +96,7 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
                 .request
                 .seeds
                 .iter()
-                .any(|seed| *seed > 9_007_199_254_740_991)
+                .any(|seed| *seed > ntesim_contracts::MAX_SAFE_INTEGER)
             {
                 return Err("comparison seeds must be JavaScript safe integers".into());
             }

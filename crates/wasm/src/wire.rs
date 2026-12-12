@@ -56,7 +56,7 @@ impl Wire {
     }
 
     fn integer(&mut self, value: i128) -> Result<(), serde_json::Error> {
-        if (-9_007_199_254_740_991..=9_007_199_254_740_991).contains(&value) {
+        if value.unsigned_abs() <= u128::from(ntesim_contracts::MAX_SAFE_INTEGER) {
             self.number(value as f64);
             Ok(())
         } else {

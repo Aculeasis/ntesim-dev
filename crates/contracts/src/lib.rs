@@ -9,6 +9,9 @@ pub use errors::*;
 pub use ids::*;
 pub use models::*;
 
+/// Largest integer that can cross a JavaScript number boundary exactly.
+pub const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
 pub const SCHEMA_VERSION: u32 = 1;
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const ENGINE_SOURCE_SHA256: &str = match option_env!("NTESIM_ENGINE_SOURCE_SHA256") {

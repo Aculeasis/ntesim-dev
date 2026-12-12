@@ -191,31 +191,56 @@ fn record_static_weapon_hp(
     Ok(())
 }
 
+// Script spelling, public projection key and native property. The same row
+// drives authored additions, display labels and decomposition provenance.
+const ADDITIVE_STATS: &[(&str, &str, &str)] = &[
+    ("hp", "hp", "HPMaxAdd"),
+    ("atk", "atk", "AtkAdd"),
+    ("def", "def", "DefAdd"),
+    ("hp%", "hp_percent", "HPMaxUp"),
+    ("atk%", "atk_percent", "AtkUp"),
+    ("def%", "def_percent", "DefUp"),
+    ("cr%", "crit_rate", "CritBase"),
+    ("cd%", "crit_damage_bonus", "CritDamageBase"),
+    ("dmg%", "damage_bonus", "DamageUpGeneralBase"),
+    ("anima%", "anima_bonus", "DamageUpNatureBase"),
+    ("chaos%", "chaos_bonus", "DamageUpChaosBase"),
+    ("cosmos%", "cosmos_bonus", "DamageUpCosmosBase"),
+    (
+        "incantation%",
+        "incantation_bonus",
+        "DamageUpIncantationBase",
+    ),
+    ("lakshana%", "lakshana_bonus", "DamageUpLakshanaBase"),
+    ("psyche%", "psyche_bonus", "DamageUpPsycheBase"),
+    ("heal%", "healing_bonus", "HealUp"),
+    ("mental%", "mental_damage_bonus", "DamageUpPsychicallyBase"),
+    ("shield%", "shield_bonus", "ShieldEfficiency"),
+    ("ce%", "charge_efficiency", "ChargeGetEfficiencyBase"),
+    ("ci", "cycle_intensity", "MagBase"),
+    ("bi", "break_intensity", "UnbalIntensityBase"),
+];
+
+pub(crate) fn stat_key(label: &str) -> Option<&'static str> {
+    ADDITIVE_STATS
+        .iter()
+        .find(|row| row.0 == label)
+        .map(|row| row.1)
+}
+
+pub(crate) fn stat_label(key: &str) -> &str {
+    ADDITIVE_STATS
+        .iter()
+        .find(|row| row.1 == key)
+        .map_or(key, |row| row.0)
+}
+
 pub(super) fn additive_property(name: &str) -> Result<&'static str, String> {
-    Ok(match name {
-        "healing_bonus" => "HealUp",
-        "mental_damage_bonus" => "DamageUpPsychicallyBase",
-        "shield_bonus" => "ShieldEfficiency",
-        "atk" => "AtkAdd",
-        "hp" => "HPMaxAdd",
-        "def" => "DefAdd",
-        "crit_rate" => "CritBase",
-        "crit_damage_bonus" => "CritDamageBase",
-        "damage_bonus" => "DamageUpGeneralBase",
-        "anima_bonus" => "DamageUpNatureBase",
-        "chaos_bonus" => "DamageUpChaosBase",
-        "cosmos_bonus" => "DamageUpCosmosBase",
-        "incantation_bonus" => "DamageUpIncantationBase",
-        "lakshana_bonus" => "DamageUpLakshanaBase",
-        "psyche_bonus" => "DamageUpPsycheBase",
-        "atk_percent" => "AtkUp",
-        "hp_percent" => "HPMaxUp",
-        "def_percent" => "DefUp",
-        "charge_efficiency" => "ChargeGetEfficiencyBase",
-        "cycle_intensity" => "MagBase",
-        "break_intensity" => "UnbalIntensityBase",
-        _ => return Err(format!("unsupported studio additive stat {name}")),
-    })
+    ADDITIVE_STATS
+        .iter()
+        .find(|row| row.1 == name)
+        .map(|row| row.2)
+        .ok_or_else(|| format!("unsupported studio additive stat {name}"))
 }
 
 fn project_static_weapon_charge(
@@ -371,32 +396,12 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
         ("hp".into(), integer(&attributes["HPMaxBase"], "base HP")?),
         ("def".into(), integer(&attributes["DefBase"], "base DEF")?),
     ]);
-    let static_stats = GameActorStaticStats {
-        base_atk: base["atk"],
-        atk: ratio(receipt(&projected["derived"]["atk_receipt"])?)?,
-        hp: nearest_integer(&projected["derived"]["hp_receipt"], "HP")?,
-        base_hp: Some(base["hp"]),
-        hp_percent: ratio(optional("HPMaxUp")?)?,
-        hp_flat: ratio(optional("HPMaxAdd")?)?,
-        def: nearest_integer(&projected["derived"]["def_receipt"], "DEF")?,
-        base_def: Some(base["def"]),
-        def_percent: ratio(optional("DefUp")?)?,
-        def_flat: ratio(optional("DefAdd")?)?,
-        crit_rate: ratio(attribute("CritBase")?)?,
-        crit_damage_bonus: ratio(attribute("CritDamageBase")?)?,
-        mental_damage_bonus: ratio(optional("DamageUpPsychicallyBase")?)?,
-        healing_bonus: ratio(optional("HealUp")?)?,
-        shield_bonus: ratio(optional("ShieldEfficiency")?)?,
-        break_intensity: ratio(attribute("UnbalIntensityBase")?)?,
-        cycle_intensity: ratio(optional("MagBase")?)?,
-        break_efficiency_multiplier: ratio(attribute("UnbalAccrueEfficiencyBase")?)?,
-        damage_bonus: ratio(optional("DamageUpGeneralBase")?)?,
-        elemental_bonuses: super::stats::ELEMENT_ATTRIBUTES
-            .iter()
-            .map(|(element, property)| Ok(((*element).into(), ratio(optional(property)?)?)))
-            .collect::<Result<_, String>>()?,
-        elemental_bonus: Ratio::zero(),
-    };
+    let static_stats = super::stats::StaticReceipts::Studio {
+        attributes,
+        derived: &projected["derived"],
+        base: &base,
+    }
+    .project()?;
     let consumed = super::stats::STATIC_ATTRIBUTES;
     let mut unmodeled_attributes = BTreeMap::new();
     for (name, value) in attributes

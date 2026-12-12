@@ -22,11 +22,9 @@ pub(crate) fn game_suite_report(input: &[u8]) -> Result<Value, String> {
                     .map_err(|error| format!("scenario {index}: {error}"))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let complete = reports.iter().all(|report| {
-            report["success"] == true
-                && report["execution_completed"] == true
-                && report["invariants_passed"] == true
-        });
+        let complete = reports
+            .iter()
+            .all(crate::commands::definition::game_completed);
         Ok(json!({ "reports": reports, "execution_completed": complete }))
     })
 }

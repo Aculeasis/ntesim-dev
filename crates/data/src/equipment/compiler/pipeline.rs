@@ -7,7 +7,9 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
     }
     let char_level = request.character_level.unwrap_or(80);
     let char_stage = request.character_breakthrough.unwrap_or(6);
-    let weapon_level = request.weapon_level.unwrap_or(80);
+    let weapon_level = request
+        .weapon_level
+        .unwrap_or(crate::stat_projection::DEFAULT_WEAPON_LEVEL);
     let weapon_stage = request.weapon_breakthrough.unwrap_or(6);
     let character = character::compile(&character::Request {
         schema_version: request.schema_version,

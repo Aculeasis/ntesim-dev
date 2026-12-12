@@ -7,6 +7,18 @@ pub(crate) fn completion(report: Value, pointers: &[&str]) -> Result<(Value, boo
     Ok((report, complete))
 }
 
+pub(crate) fn game_completed(report: &Value) -> bool {
+    report["success"] == true
+        && report["execution_completed"] == true
+        && report["invariants_passed"] == true
+}
+
+pub(crate) fn source_completion(response: impl serde::Serialize) -> Result<(Value, bool), String> {
+    let value = serde_json::to_value(response).map_err(|e| e.to_string())?;
+    let complete = game_completed(&value["execution"]["report"]);
+    Ok((value, complete))
+}
+
 pub(crate) fn tabular_completion(report: Value) -> Result<(Value, bool), String> {
     let complete = report["failed_cases"] == 0 && report["passed_cases"] == report["total_cases"];
     Ok((report, complete))

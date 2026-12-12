@@ -26,8 +26,14 @@ fn shield_statistics_count_each_delivery_but_exclude_other_prevention() {
     child.actor_index = 1;
     child.absorbed_by_shields[0].amount = 70;
     root.redirected.push(child);
-    assert_eq!(super::observe::shield_absorption(&[root]), 370.);
-    assert_eq!(super::observe::shield_absorption(&[]), 0.);
+    assert_eq!(
+        ntesim_content::simulation::analysis::accumulate_shield_absorption(0., &[root]),
+        370.
+    );
+    assert_eq!(
+        ntesim_content::simulation::analysis::accumulate_shield_absorption(0., &[]),
+        0.
+    );
 
     let source = include_str!("../../../../../../examples/incoming-shield-cycles.nte");
     let program =

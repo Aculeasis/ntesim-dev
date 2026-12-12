@@ -20,14 +20,19 @@ export interface SourceOccurrence {
   command_indices: number[];
   action_window?: 'attack' | 'hold' | 'jump' | 'dash' | 'swap';
 }
+export interface SourceFailureContext {
+  occurrence_index: number;
+  command_index: number | null;
+}
 export interface SourceExecution {
   source: string;
   request: ScenarioRequest;
   report: ScenarioReport;
   action_locations: SourceLocation[];
+  incoming_damage_locations?: SourceLocation[];
   occurrences: SourceOccurrence[];
   diagnostic: ScriptDiagnostic | null;
-  failure_context: { occurrence_index: number; command_index: number | null } | null;
+  failure_context: SourceFailureContext | null;
 }
 export interface SourceTrialUpdate {
   first_execution: SourceExecution | null;

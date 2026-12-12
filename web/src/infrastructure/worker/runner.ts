@@ -1,3 +1,4 @@
+import { MAX_STEP_SIZE } from '../wasm/observation-samples';
 import { throwDiagnostics } from '../wasm/script';
 import type { NtesimWasm } from '../wasm/client';
 import type { WorkerRequest, WorkerResponse } from './protocol';
@@ -44,7 +45,11 @@ export async function runScript(
         ? 1
         : Math.max(
             1,
-            Math.min(25, remaining, Math.round(TARGET_STEP_MS / Math.max(emaMsPerTrial, 0.1))),
+            Math.min(
+              MAX_STEP_SIZE,
+              remaining,
+              Math.round(TARGET_STEP_MS / Math.max(emaMsPerTrial, 0.1)),
+            ),
           );
     const stepStarted = performance.now();
     const update = wasm.stepSourceTrials(offset, count);
@@ -69,9 +74,7 @@ export async function runScript(
         compiled,
         execution: first,
         samples,
-        trials: compiled.trials,
         aggregate: wasm.snapshotSourceTrials(elapsed()),
-        partial: offset < compiled.trials,
       });
       const { samples: _, ...snapshot } = result;
       post({
@@ -110,7 +113,7 @@ export async function runScript(
 
     // Yield to the event loop on trial 1 (for immediate UI responsiveness/cancellation)
     // or when flushed or when at least MIN_FLUSH_INTERVAL (100ms) has passed since last yield.
-    // This avoids clamping delays on every 25 trials while keeping cancellation responsive.
+    // This avoids clamping delays on every step while keeping cancellation responsive.
     if (offset === 1 || flushed || now - lastYield >= MIN_FLUSH_INTERVAL) {
       lastYield = performance.now();
       await new Promise((resolve) => setTimeout(resolve, 0));

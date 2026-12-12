@@ -6,7 +6,7 @@ import {
 } from '../../infrastructure/worker/controller';
 import type { FailedSourceTrial } from '../../domain/contracts/source';
 import type { ImportedReportBundle } from '../../infrastructure/storage/files';
-import type { TrialResult } from '../../domain/contracts/trials';
+import { trialSetup, type TrialResult } from '../../domain/contracts/trials';
 import { errorMessage } from '../../components/ui/format';
 export type RunStatus = 'idle' | 'running' | 'completed' | 'partial' | 'stopped' | 'failed';
 
@@ -32,17 +32,7 @@ const initialRun = {
 };
 
 function mergeResult(old: TrialResult | null, next: TrialResult) {
-  return old
-    ? {
-        ...next,
-        compiled: old.compiled,
-        party: old.party,
-        request: old.request,
-        report: old.report,
-        occurrences: old.occurrences,
-        actionLocations: old.actionLocations,
-      }
-    : next;
+  return old ? { ...next, ...trialSetup(old) } : next;
 }
 
 export function useSimulation() {

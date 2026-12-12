@@ -120,7 +120,7 @@ fn encode_observation<'a>(
     write_usize(out, obs.energy.len())?;
     for ((actor_idx, source, label), (energy, effective, overflow)) in &obs.energy {
         write_usize(out, *actor_idx)?;
-        out.push(encode_energy_source(*source));
+        out.push(encode_energy_source(source));
         write_u32(out, interner.intern(label)?);
         write_f64(out, *energy);
         write_f64(out, *effective);
@@ -145,7 +145,7 @@ fn encode_observation<'a>(
 
     write_usize(out, obs.field_times.len())?;
     for &pair in &obs.field_times {
-        encode_u64_pair(out, pair);
+        encode_pair(out, pair, write_u64);
     }
     Ok(())
 }
@@ -223,7 +223,7 @@ fn decode_observation(
     let field_count = reader.read_usize()?;
     let mut field_times = Vec::with_capacity(field_count.min(64));
     for _ in 0..field_count {
-        field_times.push(decode_u64_pair(reader)?);
+        field_times.push(decode_pair(reader, Reader::read_u64)?);
     }
 
     Ok(Observation {
@@ -246,11 +246,11 @@ fn decode_observation(
 fn encode_sample(out: &mut Vec<u8>, sample: &Sample) {
     write_u64(out, sample.seed);
     write_f64(out, sample.damage);
-    encode_f64_pair(out, sample.dps);
-    encode_f64_pair(out, sample.eps);
-    encode_f64_pair(out, sample.granted_eps);
-    encode_f64_pair(out, sample.hps);
-    encode_f64_pair(out, sample.shp);
+    encode_pair(out, sample.dps, write_f64);
+    encode_pair(out, sample.eps, write_f64);
+    encode_pair(out, sample.granted_eps, write_f64);
+    encode_pair(out, sample.hps, write_f64);
+    encode_pair(out, sample.shp, write_f64);
     write_u64(out, sample.relative_elapsed_us);
     write_u64(out, sample.absolute_elapsed_us);
     write_f64(out, sample.hits);
@@ -261,11 +261,11 @@ fn decode_sample(reader: &mut Reader<'_>) -> Result<Sample, String> {
     Ok(Sample {
         seed: reader.read_u64()?,
         damage: reader.read_f64()?,
-        dps: decode_f64_pair(reader)?,
-        eps: decode_f64_pair(reader)?,
-        granted_eps: decode_f64_pair(reader)?,
-        hps: decode_f64_pair(reader)?,
-        shp: decode_f64_pair(reader)?,
+        dps: decode_pair(reader, Reader::read_f64)?,
+        eps: decode_pair(reader, Reader::read_f64)?,
+        granted_eps: decode_pair(reader, Reader::read_f64)?,
+        hps: decode_pair(reader, Reader::read_f64)?,
+        shp: decode_pair(reader, Reader::read_f64)?,
         relative_elapsed_us: reader.read_u64()?,
         absolute_elapsed_us: reader.read_u64()?,
         hits: reader.read_f64()?,
@@ -300,163 +300,88 @@ fn decode_values(
     Ok(values)
 }
 
-fn encode_f64_pair(out: &mut Vec<u8>, pair: TimeBasisPair<f64>) {
-    let flags = u8::from(pair.relative.is_some()) | (u8::from(pair.absolute.is_some()) << 1);
-    out.push(flags);
-    if let Some(relative) = pair.relative {
-        write_f64(out, relative);
-    }
-    if let Some(absolute) = pair.absolute {
-        write_f64(out, absolute);
+fn encode_pair<T>(out: &mut Vec<u8>, pair: TimeBasisPair<T>, write: fn(&mut Vec<u8>, T)) {
+    out.push(u8::from(pair.relative.is_some()) | (u8::from(pair.absolute.is_some()) << 1));
+    for value in [pair.relative, pair.absolute].into_iter().flatten() {
+        write(out, value);
     }
 }
 
-fn decode_f64_pair(reader: &mut Reader<'_>) -> Result<TimeBasisPair<f64>, String> {
+fn decode_pair<'a, T>(
+    reader: &mut Reader<'a>,
+    read: fn(&mut Reader<'a>) -> Result<T, String>,
+) -> Result<TimeBasisPair<T>, String> {
     let flags = reader.read_u8()?;
-    let relative = if (flags & 1) != 0 {
-        Some(reader.read_f64()?)
-    } else {
-        None
+    Ok(TimeBasisPair::new(
+        (flags & 1 != 0).then(|| read(reader)).transpose()?,
+        (flags & 2 != 0).then(|| read(reader)).transpose()?,
+    ))
+}
+
+// Pin both directions to explicit protocol tags. Enum declaration order is irrelevant.
+macro_rules! observation_tags {
+    ($ty:ident, $encode:ident, $decode:ident, $label:literal, { $($variant:ident = $tag:literal),+ $(,)? }) => {
+        fn $encode(value: &$ty) -> u8 {
+            match value { $($ty::$variant => $tag,)+ }
+        }
+
+        #[deny(unreachable_patterns)]
+        fn $decode(tag: u8) -> Result<$ty, String> {
+            match tag {
+                $($tag => Ok($ty::$variant),)+
+                _ => Err(format!("invalid observation {} tag: {tag}", $label)),
+            }
+        }
     };
-    let absolute = if (flags & 2) != 0 {
-        Some(reader.read_f64()?)
-    } else {
-        None
-    };
-    Ok(TimeBasisPair::new(relative, absolute))
 }
 
-fn encode_u64_pair(out: &mut Vec<u8>, pair: TimeBasisPair<u64>) {
-    let flags = u8::from(pair.relative.is_some()) | (u8::from(pair.absolute.is_some()) << 1);
-    out.push(flags);
-    if let Some(relative) = pair.relative {
-        write_u64(out, relative);
-    }
-    if let Some(absolute) = pair.absolute {
-        write_u64(out, absolute);
-    }
-}
+observation_tags!(Quality, encode_quality, decode_quality, "quality", {
+    Confirmed = 0,
+    Modeled = 1,
+    Research = 2,
+    Incomplete = 3,
+    Synthetic = 4,
+});
 
-fn decode_u64_pair(reader: &mut Reader<'_>) -> Result<TimeBasisPair<u64>, String> {
-    let flags = reader.read_u8()?;
-    let relative = if (flags & 1) != 0 {
-        Some(reader.read_u64()?)
-    } else {
-        None
-    };
-    let absolute = if (flags & 2) != 0 {
-        Some(reader.read_u64()?)
-    } else {
-        None
-    };
-    Ok(TimeBasisPair::new(relative, absolute))
-}
-
-fn encode_quality(quality: &Quality) -> u8 {
-    match quality {
-        Quality::Confirmed => 0,
-        Quality::Modeled => 1,
-        Quality::Research => 2,
-        Quality::Incomplete => 3,
-        Quality::Synthetic => 4,
-    }
-}
-
-fn decode_quality(tag: u8) -> Result<Quality, String> {
-    match tag {
-        0 => Ok(Quality::Confirmed),
-        1 => Ok(Quality::Modeled),
-        2 => Ok(Quality::Research),
-        3 => Ok(Quality::Incomplete),
-        4 => Ok(Quality::Synthetic),
-        _ => Err(format!("invalid observation quality tag: {tag}")),
-    }
-}
-
-fn encode_energy_source(source: GameEnergySource) -> u8 {
-    match source {
-        GameEnergySource::MindRoyale => 0,
-        GameEnergySource::MintHit => 2,
-        GameEnergySource::SakiriHit => 3,
-        GameEnergySource::ZeroHit => 4,
-        GameEnergySource::IroiHit => 5,
-        GameEnergySource::NanallyHit => 6,
-        GameEnergySource::ChaosHit => 7,
-        GameEnergySource::EdgarHit => 8,
-        GameEnergySource::HotoriHit => 9,
-        GameEnergySource::DaffodilHit => 10,
-        GameEnergySource::BlackbirdHit => 11,
-        GameEnergySource::AureliaHit => 12,
-        GameEnergySource::HanielHit => 13,
-        GameEnergySource::LinkoHit => 14,
-        GameEnergySource::SkiaHit => 15,
-        GameEnergySource::HathorHit => 16,
-        GameEnergySource::HathorPower => 17,
-        GameEnergySource::JiuyuanHit => 18,
-        GameEnergySource::JiuyuanBudBoom => 19,
-        GameEnergySource::BaicangHit => 20,
-        GameEnergySource::FadiaHit => 21,
-        GameEnergySource::FadiaThreshold => 22,
-        GameEnergySource::ZankouHit => 23,
-        GameEnergySource::ChizHit => 24,
-        GameEnergySource::AdlerHit => 25,
-        GameEnergySource::LacrimosaHit => 26,
-        GameEnergySource::ShinkuHit => 27,
-        GameEnergySource::AkaneHit => 28,
-        GameEnergySource::ElymsHit => 29,
-        GameEnergySource::ZeroA2 => 30,
-        GameEnergySource::NanallyA1 => 31,
-        GameEnergySource::SakiriA5 => 32,
-        GameEnergySource::AdlerA5 => 33,
-        GameEnergySource::RishiEclipse => 34,
-        GameEnergySource::ReactionCharge => 35,
-        GameEnergySource::HotoriTimepiece => 36,
-        GameEnergySource::ExeHit => 37,
-    }
-}
-
-fn decode_energy_source(tag: u8) -> Result<GameEnergySource, String> {
-    match tag {
-        0 => Ok(GameEnergySource::MindRoyale),
-        2 => Ok(GameEnergySource::MintHit),
-        3 => Ok(GameEnergySource::SakiriHit),
-        4 => Ok(GameEnergySource::ZeroHit),
-        5 => Ok(GameEnergySource::IroiHit),
-        6 => Ok(GameEnergySource::NanallyHit),
-        7 => Ok(GameEnergySource::ChaosHit),
-        8 => Ok(GameEnergySource::EdgarHit),
-        9 => Ok(GameEnergySource::HotoriHit),
-        10 => Ok(GameEnergySource::DaffodilHit),
-        11 => Ok(GameEnergySource::BlackbirdHit),
-        12 => Ok(GameEnergySource::AureliaHit),
-        13 => Ok(GameEnergySource::HanielHit),
-        14 => Ok(GameEnergySource::LinkoHit),
-        15 => Ok(GameEnergySource::SkiaHit),
-        16 => Ok(GameEnergySource::HathorHit),
-        17 => Ok(GameEnergySource::HathorPower),
-        18 => Ok(GameEnergySource::JiuyuanHit),
-        19 => Ok(GameEnergySource::JiuyuanBudBoom),
-        20 => Ok(GameEnergySource::BaicangHit),
-        21 => Ok(GameEnergySource::FadiaHit),
-        22 => Ok(GameEnergySource::FadiaThreshold),
-        23 => Ok(GameEnergySource::ZankouHit),
-        24 => Ok(GameEnergySource::ChizHit),
-        25 => Ok(GameEnergySource::AdlerHit),
-        26 => Ok(GameEnergySource::LacrimosaHit),
-        27 => Ok(GameEnergySource::ShinkuHit),
-        28 => Ok(GameEnergySource::AkaneHit),
-        29 => Ok(GameEnergySource::ElymsHit),
-        30 => Ok(GameEnergySource::ZeroA2),
-        31 => Ok(GameEnergySource::NanallyA1),
-        32 => Ok(GameEnergySource::SakiriA5),
-        33 => Ok(GameEnergySource::AdlerA5),
-        34 => Ok(GameEnergySource::RishiEclipse),
-        35 => Ok(GameEnergySource::ReactionCharge),
-        36 => Ok(GameEnergySource::HotoriTimepiece),
-        37 => Ok(GameEnergySource::ExeHit),
-        _ => Err(format!("invalid observation energy source tag: {tag}")),
-    }
-}
+observation_tags!(GameEnergySource, encode_energy_source, decode_energy_source, "energy source", {
+    MindRoyale = 0,
+    MintHit = 2,
+    SakiriHit = 3,
+    ZeroHit = 4,
+    IroiHit = 5,
+    NanallyHit = 6,
+    ChaosHit = 7,
+    EdgarHit = 8,
+    HotoriHit = 9,
+    DaffodilHit = 10,
+    BlackbirdHit = 11,
+    AureliaHit = 12,
+    HanielHit = 13,
+    LinkoHit = 14,
+    SkiaHit = 15,
+    HathorHit = 16,
+    HathorPower = 17,
+    JiuyuanHit = 18,
+    JiuyuanBudBoom = 19,
+    BaicangHit = 20,
+    FadiaHit = 21,
+    FadiaThreshold = 22,
+    ZankouHit = 23,
+    ChizHit = 24,
+    AdlerHit = 25,
+    LacrimosaHit = 26,
+    ShinkuHit = 27,
+    AkaneHit = 28,
+    ElymsHit = 29,
+    ZeroA2 = 30,
+    NanallyA1 = 31,
+    SakiriA5 = 32,
+    AdlerA5 = 33,
+    RishiEclipse = 34,
+    ReactionCharge = 35,
+    HotoriTimepiece = 36,
+    ExeHit = 37,
+});
 
 fn read_interned(reader: &mut Reader<'_>, strings: &[String]) -> Result<String, String> {
     let idx = reader.read_u32()? as usize;
@@ -562,6 +487,10 @@ mod tests {
     #[test]
     fn roundtrip_full_observations_preserves_variants_and_u128_bins() {
         assert!(decode_energy_source(1).is_err());
+        assert_eq!(decode_energy_source(2).unwrap(), GameEnergySource::MintHit);
+        assert_eq!(encode_energy_source(&GameEnergySource::HotoriTimepiece), 36);
+        assert_eq!(encode_energy_source(&GameEnergySource::ExeHit), 37);
+        assert_eq!(decode_quality(3).unwrap(), Quality::Incomplete);
         let all_sources = (0u8..=37)
             .filter(|&tag| tag != 1)
             .map(|tag| {

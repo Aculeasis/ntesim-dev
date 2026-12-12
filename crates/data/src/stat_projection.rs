@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+pub const DEFAULT_WEAPON_LEVEL: u32 = 80;
+
 pub const TABLES: [&str; 0] = [];
 
 pub fn frozen_tables() -> &'static BTreeMap<String, Value> {
@@ -94,7 +96,7 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
     let mut weapon_id = Value::Null;
     if let Some(id) = &request.weapon_id {
         crate::equipment::weapon_group_binding(tables, &request.character_id, id)?;
-        let level = request.weapon_level.unwrap_or(80);
+        let level = request.weapon_level.unwrap_or(DEFAULT_WEAPON_LEVEL);
         let weapon = weapon::compile(
             tables,
             &weapon::Request {

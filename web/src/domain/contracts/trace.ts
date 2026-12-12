@@ -44,9 +44,7 @@ export type EnergySource =
   | 'reaction_charge'
   | 'hotori_timepiece';
 
-export interface EnergyGrant {
-  source: EnergySource;
-  source_actor_index: number;
+interface EnergyGrantBalance {
   recipient_actor_index: number;
   energy_before: number;
   gross: number;
@@ -56,20 +54,16 @@ export interface EnergyGrant {
   charge_remainder_before?: ExactFraction;
   charge_remainder_after?: ExactFraction;
   charge_basis?: ExactFraction;
+}
+
+export interface EnergyGrant extends EnergyGrantBalance {
+  source: EnergySource;
+  source_actor_index: number;
   hit_basis?: OrdinaryHitEnergyBasis;
 }
 
-export interface EnergyFanoutRecipient {
-  recipient_actor_index: number;
+export interface EnergyFanoutRecipient extends EnergyGrantBalance {
   distribution?: ExactFraction;
-  energy_before: number;
-  gross: number;
-  retained: number;
-  overflow: number;
-  energy_after: number;
-  charge_remainder_before?: ExactFraction;
-  charge_remainder_after?: ExactFraction;
-  charge_basis?: ExactFraction;
 }
 
 export interface EnergyFanout {

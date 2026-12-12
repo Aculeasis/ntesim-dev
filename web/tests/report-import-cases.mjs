@@ -41,6 +41,7 @@ export async function checkPortableReportImports(reportState, importedReport, en
     ...pngChunk('IEND', new Uint8Array()),
   ]);
   for (const [name, payload] of [
+    ['report.json', compactReport.replace('{', '{"untrusted_field":true,')],
     ['report.nter', binary],
     ['report.png', attachPngReport(png, binary)],
   ]) {

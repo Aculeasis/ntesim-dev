@@ -1,3 +1,4 @@
+import type { TimeBasis } from '../../domain/contracts/clocks';
 export interface BarRow {
   name: string;
   value: number;
@@ -24,7 +25,7 @@ export function barScale(rows: BarRow[], max: number | null = null) {
 export function distributionModel(
   samples: readonly object[],
   key = 'dps',
-  basis: 'relative' | 'absolute' = 'relative',
+  basis: TimeBasis = 'relative',
 ) {
   const values = samples
     .map((s) => {

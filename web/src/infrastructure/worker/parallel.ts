@@ -129,7 +129,7 @@ export async function executeParallelNte(options: {
         batch.map((chunk, idx) => {
           const obsBin = chunk.observations_bin;
           const transfer = obsBin instanceof Uint8Array ? [obsBin.buffer] : undefined;
-          return sendWorkerRequest<any>(
+          return sendWorkerRequest<TrialAggregate | null>(
             workers[0],
             {
               type: 'ADD_SOURCE_OBSERVATIONS',
@@ -148,8 +148,7 @@ export async function executeParallelNte(options: {
       );
       if (!isAlive()) return;
       if (isDue) {
-        const lastAgg = aggResponses.at(-1);
-        const snapshot = lastAgg?.data ?? lastAgg;
+        const snapshot = aggResponses.at(-1);
         if (snapshot?.completed !== nextCommitted)
           throw new Error('Trial aggregate count mismatch');
         lastSnapshot = snapshot;
@@ -164,9 +163,7 @@ export async function executeParallelNte(options: {
           party,
           compiled,
           execution: first,
-          trials: totalTrials,
           aggregate: lastSnapshot,
-          partial: true,
           samples: allSamples.slice(),
         });
         callbacks.onUpdate?.(resultSnapshot);
@@ -285,9 +282,7 @@ export async function executeParallelNte(options: {
     compiled,
     execution: first,
     samples: allSamples,
-    trials: totalTrials,
     aggregate: lastSnapshot,
-    partial: false,
   });
   callbacks.onProgress?.(100, `Completed ${totalTrials} / ${totalTrials}`);
   if (!isAlive()) return;

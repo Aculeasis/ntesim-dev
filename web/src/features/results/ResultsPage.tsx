@@ -1,3 +1,4 @@
+import type { TimeBasis } from '../../domain/contracts/clocks';
 import type { DamageInterval } from '../../domain/replay/events';
 import { useState } from 'react';
 import type { SimulationState } from '../simulation/useSimulation';
@@ -24,12 +25,12 @@ export function ResultsPage({
   busy: boolean;
 }) {
   const [distribution, setDistribution] = useState('dps'),
-    [basisByRun, setBasisByRun] = useState<Record<number | string, 'relative' | 'absolute'>>({}),
+    [basisByRun, setBasisByRun] = useState<Record<number | string, TimeBasis>>({}),
     [sourceModeByRun, setSourceModeByRun] = useState<Record<number | string, 'full' | 'comp'>>({}),
     result = run.result;
   if (!result) return null;
   const timeBasis = basisByRun[run.runId] ?? 'relative';
-  const setTimeBasis = (basis: 'relative' | 'absolute') =>
+  const setTimeBasis = (basis: TimeBasis) =>
     setBasisByRun((prev) => ({ ...prev, [run.runId]: basis }));
   const sourceMode = sourceModeByRun[run.runId] ?? 'full';
   const setSourceMode = (mode: 'full' | 'comp') =>

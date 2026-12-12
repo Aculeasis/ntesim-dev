@@ -140,10 +140,9 @@ pub fn dps(execution: &SourceScenarioReport) -> Result<ExactFraction, String> {
     if !eligible(execution) {
         return Err("Relative DPS requires a complete eligible source execution.".into());
     }
-    execution.report.total_damage_exact.mul(ExactFraction::new(
-        1_000_000,
-        u128::from(execution.report.relative_elapsed_us),
-    )?)
+    execution
+        .report
+        .relative_damage_rate(execution.report.total_damage_exact)
 }
 
 fn run_trial(program: &PreparedSourceScenario, seed: u64, request: &Request) -> (Run, u64) {

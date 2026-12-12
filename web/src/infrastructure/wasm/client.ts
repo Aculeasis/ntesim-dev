@@ -8,7 +8,12 @@ import type {
 } from '../../domain/contracts/source';
 import type { CompiledSourceProgram } from '../../domain/contracts/script';
 import type { ActorProjectionRequest, ActorProjection } from '../../domain/contracts/build';
-import type { NtesimWasm as Runtime } from '../../../../crates/wasm/js/ntesim.js';
+import type {
+  NtesimWasm as Runtime,
+  NtesimVersionInfo,
+  SourceChunkRequest,
+  WireInteger,
+} from '../../../../crates/wasm/js/ntesim.js';
 import '../../../../target/wasm-bindgen/bindings.js';
 import '../../../../crates/wasm/js/lossless-json.js';
 import '../../../../crates/wasm/js/wire.js';
@@ -23,19 +28,9 @@ import type {
   SourceCompileResponse,
 } from '../../domain/contracts/script';
 
-export interface WasmVersionInfo {
-  version: string;
-  engine_source_sha256: string;
-  content_id: string;
-  content_cutoff: string;
-  status: string;
-  game_dps_computed: boolean;
-  adapter: string;
-  target_arch: string;
-  coverage_sha256: string;
-  variants_sha256: string;
-  build_started_at: string;
-}
+type OutputSeed<S> = S extends number ? number : WireInteger;
+export type WasmVersionInfo = NtesimVersionInfo;
+export type ChunkRequest = SourceChunkRequest<CompiledSourceProgram>;
 
 export function stringifyWasmInput(value: unknown): string {
   return globalThis.NtesimStringifyWasmInput(value);
@@ -53,94 +48,84 @@ export class NtesimWasm {
   call(name: string, payload: unknown = null, json = false): unknown {
     return this.runtime.call(name, payload, json);
   }
-  simulateGame(request: ScenarioRequest): ScenarioReport {
-    return this.call('ntesim_wasm_simulate_game', request) as ScenarioReport;
+  simulateGame<S extends number | bigint>(request: ScenarioRequest<S>) {
+    return this.runtime.simulateGame<ScenarioReport<OutputSeed<S>>>(request);
   }
-  simulateGameBatch(scenario: ScenarioRequest, startSeed: number, count: number): ScenarioReport[] {
-    return this.call('ntesim_wasm_simulate_game_batch', {
-      scenario,
-      start_seed: startSeed,
-      count,
-    }) as ScenarioReport[];
+  simulateGameProgram<S extends number | bigint>(request: ScenarioProgramRequest<S>) {
+    return this.runtime.simulateGameProgram<ScenarioReport<OutputSeed<S>>>(request);
   }
-  simulateGameProgram(request: ScenarioProgramRequest): ScenarioReport {
-    return this.call('ntesim_wasm_simulate_game_program', request) as ScenarioReport;
+  // Even a safe start seed can cross the safe integer boundary within a batch.
+  simulateGameBatch(
+    scenario: ScenarioRequest<number | bigint>,
+    startSeed: number | bigint,
+    count: number,
+  ) {
+    return this.runtime.simulateGameBatch<ScenarioReport<WireInteger>>(scenario, startSeed, count);
   }
   simulateGameProgramBatch(
-    program: ScenarioProgramRequest,
-    startSeed: number,
+    program: ScenarioProgramRequest<number | bigint>,
+    startSeed: number | bigint,
     count: number,
-  ): ScenarioReport[] {
-    return this.call('ntesim_wasm_simulate_game_program_batch', {
+  ) {
+    return this.runtime.simulateGameProgramBatch<ScenarioReport<WireInteger>>(
       program,
-      start_seed: startSeed,
+      startSeed,
       count,
-    }) as ScenarioReport[];
+    );
   }
   version(): WasmVersionInfo {
-    return this.call('ntesim_wasm_version') as WasmVersionInfo;
+    return this.runtime.version();
   }
   buildStartedAt(): string {
-    return this.version().build_started_at;
+    return this.runtime.buildStartedAt();
   }
   projectActor(request: ActorProjectionRequest): ActorProjection {
-    return (this.invoke('actor_projection', request) as { data: ActorProjection }).data;
+    return this.invoke<ActorProjection>('actor_projection', request).data;
   }
   compileSource(
     source: string,
     limits: { maxSteps?: number; maxActions?: number } = {},
   ): SourceCompileResponse {
-    return (this.invoke('compile_source', { source, limits }) as { data: SourceCompileResponse })
-      .data;
+    return this.invoke<SourceCompileResponse>('compile_source', { source, limits }).data;
   }
   inspectScript(source: string): InspectionResponse {
-    return (this.invoke('inspect_script', { source }) as { data: InspectionResponse }).data;
+    return this.invoke<InspectionResponse>('inspect_script', { source }).data;
   }
   startSourceTrials(compiled: CompiledSourceProgram): void {
     this.invoke('start_source_trials', compiled);
   }
   resumeSourceTrials(compiled: CompiledSourceProgram, samples: TrialSample[]): SourceTrialUpdate {
-    return (
-      this.invoke('resume_source_trials', { compiled, samples }) as {
-        data: SourceTrialUpdate;
-      }
-    ).data;
+    return this.invoke<SourceTrialUpdate>('resume_source_trials', { compiled, samples }).data;
   }
   snapshotSourceTrials(elapsedMs: number): TrialAggregate {
-    return (this.invoke('snapshot_source_trials', elapsedMs) as { data: TrialAggregate }).data;
+    return this.invoke<TrialAggregate>('snapshot_source_trials', elapsedMs).data;
   }
   stepSourceTrials(offset: number, count: number): SourceTrialUpdate {
-    return (
-      this.invoke('step_source_trials', { offset, count }) as {
-        data: SourceTrialUpdate;
-      }
-    ).data;
+    return this.invoke<SourceTrialUpdate>('step_source_trials', { offset, count }).data;
   }
   runSourceSample(payload: SourceSampleRequest): SourceExecution {
-    return (this.invoke('run_source_sample', payload) as { data: SourceExecution }).data;
+    return this.invoke<SourceExecution>('run_source_sample', payload).data;
   }
   compileScript(
     source: string,
     limits: { maxSteps?: number; maxActions?: number } = {},
   ): CompiledConfig {
-    const response = (this.invoke('compile_script', { source, limits }) as { data: SourceResponse })
-      .data;
+    const response = this.invoke<SourceResponse>('compile_script', { source, limits }).data;
     throwDiagnostics(response.diagnostics);
     if (!response.compiled) throw new Error('Missing compiled source response.');
     return response.compiled;
   }
   validateScript(source: string): ScriptDiagnostic[] {
-    return (this.invoke('validate_script', { source }) as { data: ScriptDiagnostic[] }).data;
+    return this.invoke<ScriptDiagnostic[]>('validate_script', { source }).data;
   }
   editOptions(source: string, changes: Record<string, OptionValue>): string {
     return this.edit('edit_script_options', source, changes);
   }
   weaponChoices(source: string, slot: number): WeaponChoices {
-    const { choices, diagnostics } = (
-      this.invoke('weapon_choices', { source, slot }) as {
-        data: { choices: WeaponChoices | null; diagnostics: ScriptDiagnostic[] };
-      }
-    ).data;
+    const { choices, diagnostics } = this.invoke<{
+      choices: WeaponChoices | null;
+      diagnostics: ScriptDiagnostic[];
+    }>('weapon_choices', { source, slot }).data;
     throwDiagnostics(diagnostics);
     if (!choices) throw new Error('Missing weapon choices.');
     return choices;
@@ -149,46 +134,44 @@ export class NtesimWasm {
     return this.edit('edit_character_build', source, changes);
   }
   private edit(
-    command: string,
+    command: 'edit_script_options' | 'edit_character_build',
     source: string,
     changes: CharacterBuild | Record<string, OptionValue>,
   ): string {
-    const response = (
-      this.invoke(command, { source, changes }) as {
-        data: { source: string | null; diagnostics: ScriptDiagnostic[] };
-      }
-    ).data;
+    const response = this.invoke<{
+      source: string | null;
+      diagnostics: ScriptDiagnostic[];
+    }>(command, { source, changes }).data;
     throwDiagnostics(response.diagnostics);
     if (response.source === null) throw new Error('Missing edited source response.');
     return response.source;
   }
   parseOptionInput(name: string, text: string): OptionValue {
-    return (this.invoke('parse_option_input', { name, text }) as { data: OptionValue }).data;
+    return this.invoke<OptionValue>('parse_option_input', { name, text }).data;
   }
-  simulateRotation(fixture: unknown, rotation: string, seed: number) {
-    return this.call('ntesim_wasm_simulate_rotation', { fixture, rotation, seed });
+  simulateRotation(fixture: unknown, rotation: string, seed?: number | bigint) {
+    return this.runtime.simulateRotation(fixture, rotation, seed);
   }
   runBatch(scenario: unknown, request: unknown) {
-    return this.call('ntesim_wasm_run_batch', { scenario, request });
+    return this.runtime.runBatch(scenario, request);
   }
-  verifyTabular(cases: unknown) {
-    return this.call('ntesim_wasm_verify_tabular', { cases });
+  verifyTabular(cases?: unknown[]) {
+    return this.runtime.verifyTabular(cases);
   }
   enumerateCompositions(variantsCsv?: string) {
-    return this.call('ntesim_wasm_enumerate_compositions', { variants_csv: variantsCsv });
+    return this.runtime.enumerateCompositions(variantsCsv);
   }
-  invoke(action: string, payload: unknown) {
-    return this.call('ntesim_wasm_invoke', { action, payload });
+  invoke<T = unknown>(action: string, payload: unknown) {
+    return this.runtime.invoke<T>(action, payload);
   }
-  runSourceChunkBin(payload: {
-    compiled?: unknown;
-    program_key?: string;
-    start_offset: number;
-    count: number;
-  }) {
-    return this.runtime.runSourceChunkBin(payload);
+  runSourceChunkBin(payload: ChunkRequest) {
+    return this.runtime.runSourceChunkBin<SourceExecution>(payload);
   }
   addSourceObservationsBin(observationsBin: Uint8Array, elapsedMs: number, snapshot = false) {
-    return this.runtime.addSourceObservationsBin(observationsBin, elapsedMs, snapshot);
+    return this.runtime.addSourceObservationsBin<TrialAggregate>(
+      observationsBin,
+      elapsedMs,
+      snapshot,
+    );
   }
 }

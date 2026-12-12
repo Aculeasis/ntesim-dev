@@ -3,7 +3,7 @@ import { object } from './object';
 import { loadEngine } from '../wasm/load';
 import type { NtesimWasm } from '../wasm/client';
 import { parseLosslessJson } from './lossless-json';
-import type { TrialResult } from '../../domain/contracts/trials';
+import { trialSetup, type TrialResult } from '../../domain/contracts/trials';
 import type { FailedSourceTrial } from '../../domain/contracts/source';
 import { english } from '../../domain/localization';
 import { SCRIPT_FILE_LIMIT, checkReportFileSize, checkReportJsonSize } from './report-limits';
@@ -91,27 +91,10 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
 
   validateReportBundle(value);
   const source = normalizeSource(value.source, wasm);
-  const {
-    party,
-    report,
-    samples,
-    request,
-    compiled,
-    actionLocations,
-    occurrences,
-    trials,
-    aggregate,
-    warnings,
-    partial,
-  } = value as unknown as TrialResult;
+  const { samples, trials, aggregate, warnings, partial } = value;
   const result: TrialResult = {
-    party,
-    report,
+    ...trialSetup(value),
     samples,
-    request,
-    compiled,
-    actionLocations,
-    occurrences,
     trials,
     aggregate,
     warnings,
@@ -121,35 +104,40 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
   return {
     source,
     result,
-    failure: typeof value.failure === 'string' ? value.failure : null,
-    failedTrial:
-      value.failed_trial && typeof value.failed_trial === 'object'
-        ? (value.failed_trial as FailedSourceTrial)
-        : null,
-    cancelled: Boolean(value.cancelled),
+    failure: value.failure,
+    failedTrial: value.failed_trial,
+    cancelled: value.cancelled,
   };
 }
-export interface ExportableSimulationState {
-  source: string;
+export type ExportableSimulationState = Pick<
+  ImportedReportBundle,
+  'source' | 'failure' | 'failedTrial'
+> & {
   result: TrialResult | null;
   status: string;
-  failure: string | null;
-  failedTrial: FailedSourceTrial | null;
-}
+};
+
+export type StoredReport = TrialResult &
+  Pick<ImportedReportBundle, 'source' | 'cancelled' | 'failure'> & {
+    schema_version: 1;
+    quality?: TrialResult['aggregate']['quality'];
+    game_dps_computed?: boolean;
+    failed_trial: ImportedReportBundle['failedTrial'];
+  };
 
 export function serializeReportBundle(state: ExportableSimulationState, compact = false) {
   if (!state.result) throw new Error('No delivered simulation results are available.');
   const text = JSON.stringify(
     {
       schema_version: 1,
-      quality: state.result?.aggregate.quality,
-      game_dps_computed: state.result?.aggregate.game_dps_computed,
+      quality: state.result.aggregate.quality,
+      game_dps_computed: state.result.aggregate.game_dps_computed,
       source: state.source,
       ...state.result,
       cancelled: state.status === 'stopped',
       failure: state.failure,
       failed_trial: state.failedTrial,
-    },
+    } satisfies StoredReport,
     null,
     compact ? undefined : 2,
   );

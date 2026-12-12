@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { runNativeSuite } from '../native-suite.mjs';
 import { parseLosslessJson } from '../../src/infrastructure/storage/lossless-json.ts';
+import { buildSearchItems } from '../../src/features/editor/snippets.ts';
 import { createReplay } from '../../src/domain/replay/model.ts';
 
 export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }) {
@@ -17,6 +18,7 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
     readFileSync(new URL('../../src/generated/catalog.json', import.meta.url), 'utf8'),
   );
   assert.deepEqual(Object.keys(catalog.weapons).sort(), Object.keys(weaponNames).sort());
+  const aliases = new Map(buildSearchItems('weapons').map((item) => [item.id, item.description]));
   const progressionCases = ['1/20', '30/30', '40/40', '50/50', '60/60', '70/70', '80/80'];
   const ranks = {
     'EItemQuality::ITEM_QUALITY_ORANGE': 'S',
@@ -32,7 +34,7 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
     const fons = weaponId === 'weapon:fork_mamen' ? ' fons=0' : '';
     const source = `options iteration=1 duration=4 crit=fixed;
       ${character.slug} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      ${character.slug} add weapon=${weaponId.split(':')[1]} lvl=${progression} refine=1${fons};
+      ${character.slug} add weapon=${aliases.get(weaponId)} lvl=${progression} refine=1${fons};
       target hp=100000000 def=0 resist%=0 boss=false;
       active ${character.slug}; ${character.slug} attack;`;
     if (!checkedGroups.has(weapon.group)) {
@@ -56,10 +58,9 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
     });
     assert.ifError(nativeCompile.error);
     assert.equal(nativeCompile.status, 0, nativeCompile.stderr);
-    assert.deepEqual(
-      engine.invoke('compile_source', { source }).data,
-      parseLosslessJson(nativeCompile.stdout),
-    );
+    const response = engine.invoke('compile_source', { source }).data;
+    assert.deepEqual(response, parseLosslessJson(nativeCompile.stdout));
+    assert.equal(response.party.actors[0].weapon.id, weaponId);
     const { request } = compiled;
     const native = runNativeSuite([request]);
     const report = await simulate(request);

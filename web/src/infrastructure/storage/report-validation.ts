@@ -1,10 +1,12 @@
+import { RATE_METRICS } from '../../domain/contracts/trials';
+import type { StoredReport } from './files';
 // Validate the current bundle contract before any UI state is replaced. This
 // boundary does not infer successful observations or rebuild missing run data.
 import { sameObservation } from '../../domain/reports/identity';
 import type { ScenarioReport } from '../../domain/contracts/report';
 import type { ScenarioRequest } from '../../domain/contracts/scenario';
 import { validateObservations } from '../../domain/reports/validation';
-import { CLOCK_CONTRACT, TIMER_POLICY } from '../../domain/contracts/clocks';
+import { CLOCK_CONTRACT, TIMER_POLICY, type TimeBasis } from '../../domain/contracts/clocks';
 
 const invalid = () => new Error('Missing or invalid simulation report data.');
 const record = (value: unknown): Record<string, unknown> => {
@@ -73,7 +75,9 @@ function validateExecution(
   validateObservations(request as unknown as ScenarioRequest, report as unknown as ScenarioReport);
 }
 
-export function validateReportBundle(bundle: Record<string, unknown>) {
+export function validateReportBundle(
+  bundle: Record<string, unknown>,
+): asserts bundle is Record<string, unknown> & StoredReport {
   if (bundle.schema_version !== 1 || typeof bundle.source !== 'string' || !bundle.source.trim())
     throw invalid();
   const aggregate = record(bundle.aggregate),
@@ -240,7 +244,7 @@ function validateSamples(samples: unknown[], firstSeed: bigint, request: Record<
       absolute = count(row.absolute_elapsed_us);
     if (relative > absolute || absolute > count(request.absolute_limit_us)) throw invalid();
 
-    for (const key of ['dps', 'eps', 'granted_eps', 'hps', 'shp']) {
+    for (const key of RATE_METRICS) {
       const pair = record(row[key]);
       for (const [clock, elapsed] of [
         ['relative', relative],
@@ -274,7 +278,7 @@ function validateStatistics(
       if (typeof stats[key] !== 'number' || !Number.isFinite(stats[key])) throw invalid();
   };
   const availabilityCache = new Map<string, boolean>();
-  const isAvailable = (key: string, b: 'relative' | 'absolute') => {
+  const isAvailable = (key: string, b: TimeBasis) => {
     const cacheKey = `${key}:${b}`;
     const cached = availabilityCache.get(cacheKey);
     if (cached !== undefined) return cached;
@@ -290,7 +294,7 @@ function validateStatistics(
       else if (pair[b] !== null) throw invalid();
     }
   };
-  for (const key of ['dps', 'eps', 'granted_eps', 'hps', 'shp']) rate(metrics[key], key);
+  for (const key of RATE_METRICS) rate(metrics[key], key);
   for (const row of array(aggregate.actors)) {
     const actor = record(row);
     count(actor.slot);

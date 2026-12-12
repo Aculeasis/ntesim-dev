@@ -407,14 +407,19 @@ pub struct GameEventReceipt {
 
 impl GameEventReceipt {
     pub fn energy_grants(&self) -> Vec<GameEnergyGrantReceipt> {
-        match (&self.energy_change, &self.energy_fanout) {
-            (Some(GameEnergyReceipt::Grant(grant)), None) => vec![grant.clone()],
-            (None, Some(fanout)) => fanout.grants().collect(),
-            (Some(GameEnergyReceipt::Grant(grant)), Some(fanout)) => std::iter::once(grant.clone())
-                .chain(fanout.grants())
-                .collect(),
-            _ => Vec::new(),
-        }
+        self.iter_energy_grants().collect()
+    }
+
+    pub(crate) fn iter_energy_grants(&self) -> impl Iterator<Item = GameEnergyGrantReceipt> + '_ {
+        let (single, fanout) = match &self.energy_change {
+            Some(GameEnergyReceipt::Grant(grant)) => (Some(grant), self.energy_fanout.as_ref()),
+            Some(GameEnergyReceipt::Spend(_)) => (None, None),
+            None => (None, self.energy_fanout.as_ref()),
+        };
+        single
+            .cloned()
+            .into_iter()
+            .chain(fanout.into_iter().flat_map(GameEnergyFanoutReceipt::grants))
     }
 
     pub fn energy_spend(&self) -> Option<&GameEnergySpendReceipt> {

@@ -1,8 +1,20 @@
 import type { ScenarioProgramRequest, ScenarioRequest } from '../../domain/contracts/scenario';
 import type { ScenarioReport } from '../../domain/contracts/report';
-import type { FailedSourceTrial, SourceSampleRequest } from '../../domain/contracts/source';
-import type { ExperimentRequest, ReportRequest } from '../../domain/contracts/source-report';
+import type {
+  FailedSourceTrial,
+  SourceSampleRequest,
+  SourceExecution,
+} from '../../domain/contracts/source';
 import type { TrialResult, TrialSample } from '../../domain/contracts/trials';
+import type { ChunkRequest } from '../wasm/client';
+import type {
+  ExperimentRequest,
+  ReportRequest,
+  ReportBundle,
+  ComparisonBundle,
+  SourceReplayVerification,
+} from '../../domain/contracts/source-report';
+
 export type WorkerCommand =
   | { type: 'SIMULATE_NTE'; payload: { source: string; resume?: TrialResult } }
   | { type: 'SOURCE_SAMPLE'; payload: SourceSampleRequest }
@@ -15,11 +27,11 @@ export type WorkerCommand =
   | { type: 'SIMULATE_GAME'; payload: ScenarioRequest | ScenarioProgramRequest }
   | { type: 'SIMULATE_ROTATION'; payload: { fixture: unknown; rotation: string; seed: number } }
   | { type: 'RUN_BATCH'; payload: { scenario: unknown; batchRequest: unknown } }
-  | { type: 'VERIFY_TABULAR'; payload: { cases?: unknown } }
+  | { type: 'VERIFY_TABULAR'; payload: { cases?: unknown[] } }
   | { type: 'ENUMERATE_COMPOSITIONS'; payload: { variantsCsv?: string } }
   | {
       type: 'RUN_SOURCE_CHUNK';
-      payload: { compiled?: unknown; program_key?: string; start_offset: number; count: number };
+      payload: ChunkRequest;
     }
   | {
       type: 'ADD_SOURCE_OBSERVATIONS';
@@ -32,6 +44,19 @@ export type WorkerCommand =
     }
   | { type: 'INVOKE'; payload: { action: string; payload: unknown } }
   | { type: 'INIT' | 'VERSION' | 'CANCEL'; payload?: unknown };
+export interface WorkerResults {
+  SIMULATE_NTE: TrialResult;
+  SOURCE_SAMPLE: SourceExecution;
+  SIMULATE_GAME: ScenarioReport;
+  EXPORT_SOURCE_REPORT: ReportBundle;
+  REPLAY_SOURCE_REPORT: SourceReplayVerification;
+  COMPARE_SOURCE_REPORTS: ComparisonBundle;
+}
+
+export type WorkerPayload<K extends WorkerCommand['type']> = Extract<
+  WorkerCommand,
+  { type: K }
+>['payload'];
 export type WorkerRequest = WorkerCommand & { id: number; wasmSource?: BufferSource | string };
 export type WorkerResponse =
   | { id: number; type: 'PROGRESS'; progress: number; stage: string }

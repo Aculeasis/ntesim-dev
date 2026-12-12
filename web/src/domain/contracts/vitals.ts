@@ -10,6 +10,13 @@ export interface ActorDamageReceipt {
   time_us: number;
   actor_index: number;
   delivered_damage: number;
+  redirected?: ActorDamageReceipt[];
+  defense_mitigation?: {
+    damage_before_defense: number;
+    source_target_index: number;
+    source_level: number;
+    recipient_defense: import('./ratio').ExactFraction;
+  };
   prevented_hp_loss?: number;
   absorbed_by_shields?: { shield: string; amount: number }[];
   absorbed_by_effects?: {
