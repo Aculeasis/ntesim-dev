@@ -172,6 +172,194 @@ fn project_build_skills(
     Ok(None)
 }
 
+struct ActorProjection {
+    receipt: Value,
+    levels: Option<BTreeMap<String, Value>>,
+}
+
+fn project_actor(
+    tables: &BTreeMap<String, Value>,
+    coverage: &Value,
+    request: &Request,
+    actor: &mut crate::simulation::GameActorConfig,
+    actor_build: &ActorBuild,
+) -> Result<ActorProjection, String> {
+    let build = &actor_build.build;
+    if build.content_id != request.scenario.content_id {
+        return Err("build/scenario package mismatch".into());
+    }
+    let released = coverage["entities"]
+        .as_array()
+        .ok_or("coverage entities missing")?
+        .iter()
+        .any(|e| e["id"] == actor.character_id && e["availability"] == "released");
+    if !released {
+        return Err("build actor is not in the released character inventory".into());
+    }
+    let report = equipment::compile(tables, build)?;
+    let levels = project_build_skills(
+        tables,
+        actor,
+        actor_build,
+        &report,
+        request.action_projection.as_ref().map(|p| &p.policy),
+    )?;
+    validate_build_identity(actor, &report)?;
+    let native_element = ntesim_data::character::definition(&actor.character_id)?
+        .element
+        .native_key();
+    let property = element_attribute(native_element)?;
+    let mut stats = project(&report, property)?;
+    if actor.initial_hp_max != stats.hp || actor.initial_hp > stats.hp {
+        return Err(format!(
+            "initial vitals disagree with compiled build HP: expected {}, got {}",
+            stats.hp, actor.initial_hp_max
+        ));
+    }
+    let original_hp = actor.initial_hp;
+    let original_hp_max = actor.initial_hp_max;
+    let full_hp = original_hp == original_hp_max;
+    let owner_hp = crate::registry::static_hp(&actor.character_id, &actor.awakening);
+    let owner_hp_bonus = owner_hp.map_or_else(Ratio::zero, |owner| owner.bonus);
+    let (static_hp_weapon, mut awakening_hp_receipt) =
+        project_static_weapon_hp(tables, request, actor, &mut stats, &report, owner_hp_bonus)?;
+    let contribution = if static_hp_weapon.is_none()
+        && request.gear_projection.as_ref().is_some_and(|projection| {
+            matches!(projection.policy, GearProjectionPolicy::NativeWeaponCurveV1)
+        }) {
+        super::gear::project_static_hp(&StaticHpRequest {
+            tables,
+            schema_version: request.schema_version,
+            content_id: &request.scenario.content_id,
+            weapon_id: &actor.weapon_id,
+            refinement: actor.weapon_tier,
+            party: Some(&request.scenario.actors),
+        })?
+    } else {
+        None
+    };
+    let static_gear_receipt = if let Some(contribution) = contribution {
+        let base_hp = receipt(&report["known_attributes"]["HPMaxBase"]["receipt"])?;
+        let current_hp_exact = receipt(&report["known_derived_stats"]["hp_receipt"])?;
+        let compiled_hp = add_base_hp_ratio(current_hp_exact, base_hp, contribution.bonus)?;
+        let compiled_hp = add_base_hp_ratio(
+            compiled_hp,
+            base_hp,
+            ExactFraction::from_ratio(owner_hp_bonus)?,
+        )?;
+        let final_hp = compiled_hp.round_u64()?;
+        stats.hp_percent =
+            ratio(ExactFraction::from_ratio(stats.hp_percent)?.add(contribution.bonus)?)?;
+        let current_hp_after = if full_hp { final_hp } else { original_hp };
+        if let Some(owner_hp) = owner_hp {
+            awakening_hp_receipt = Some(json!({
+                "awakening": actor.awakening,
+                "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
+                "hp_percent_excluding_edgar_a5": stats.hp_percent,
+                "hp_flat": stats.hp_flat,
+                "a5_hp_percent": owner_hp_bonus,
+                "hp_before": original_hp_max,
+                "hp_after": final_hp,
+                "source": owner_hp.native_source,
+                "settlement": contribution.with_awakening_settlement
+            }));
+        }
+        let receipt = json!({
+            "weapon_id": actor.weapon_id,
+            "refinement": actor.weapon_tier,
+            "native_parameter": contribution.parameter,
+            "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
+            "compiled_hp_before_settlement": {"numerator":compiled_hp.numerator.to_string(),
+                "denominator":compiled_hp.denominator.to_string()},
+            "hp_before": stats.hp,
+            "hp_after": final_hp,
+            "current_hp_before": original_hp,
+            "current_hp_after": current_hp_after,
+            "current_hp_policy": if full_hp {"full build vitals remain full"} else {"explicit current HP is preserved"},
+            "settlement": contribution.settlement
+        });
+        stats.hp = final_hp;
+        actor.initial_hp_max = final_hp;
+        actor.initial_hp = current_hp_after;
+        Some(receipt)
+    } else {
+        static_hp_weapon
+    };
+    if static_gear_receipt.is_none()
+        && let Some(owner_hp) = owner_hp
+    {
+        awakening_hp_receipt = Some(project_awakening_hp(
+            actor,
+            &mut stats,
+            owner_hp,
+            original_hp,
+            original_hp_max,
+        )?);
+    }
+    stats.hp_percent = ratio(
+        ExactFraction::from_ratio(stats.hp_percent)?
+            .add(ExactFraction::from_ratio(owner_hp_bonus)?)?,
+    )?;
+    let charge_efficiency = super::stats::project_equipped_charge_efficiency(
+        tables,
+        &request.scenario.content_id,
+        actor,
+        &report,
+    )?;
+    let set_proc_receipt =
+        crate::sets::quiet_manor::projection::project_equipped(tables, actor, &report)?;
+    let hp_suit_receipt =
+        crate::sets::hp_suit::projection::project_equipped(tables, actor, &report)?;
+    let crimson_receipt =
+        crate::sets::crimson::projection::project_equipped(tables, actor, &report)?;
+    let devils_blood_receipt =
+        crate::sets::devils_blood::projection::project_equipped(tables, actor, &report)?;
+    let diabolos_receipt =
+        crate::sets::diabolos::projection::project_equipped(tables, actor, &report)?;
+    let street_boxer_receipt =
+        crate::sets::street_boxer::projection::project_equipped(tables, actor, &report)?;
+    let fireflies_receipt = crate::sets::fireflies::projection::project_equipped(
+        tables,
+        actor,
+        &report,
+        request.scenario.absolute_limit_us,
+        request.gear_projection.as_ref(),
+    )?;
+    let set_count = report["set_count"]
+        .as_u64()
+        .ok_or("declared set count missing")?;
+    if set_count < 4
+        && actor.gear_procs.iter().any(|proc| {
+            matches!(
+                proc,
+                crate::simulation::GearProcConfig::ShadowCreedAtk { .. }
+                    | crate::simulation::GearProcConfig::LostRadianceDefIgnore { .. }
+                    | crate::simulation::GearProcConfig::SpeedyHedgehogTeamAtk { .. }
+            )
+        })
+    {
+        return Err("four-piece proc requires declared set count 4".into());
+    }
+    let receipt = json!({
+        "slot": actor.slot, "native_element": native_element,
+        "element_bonus_attribute": property,
+        "replaced_static_stats": actor.static_stats,
+        "charge_efficiency_projection": charge_efficiency,
+        "static_gear_projection": static_gear_receipt,
+        "awakening_hp_projection": awakening_hp_receipt,
+        "native_set_projection": set_proc_receipt,
+        "native_hp_suit_projection": hp_suit_receipt,
+        "native_crimson_projection": crimson_receipt,
+        "native_devils_blood_projection": devils_blood_receipt,
+        "native_diabolos_projection": diabolos_receipt,
+        "native_street_boxer_projection": street_boxer_receipt,
+        "native_fireflies_projection": fireflies_receipt,
+        "compiled_static_stats": stats, "build_report": report
+    });
+    actor.static_stats = stats;
+    Ok(ActorProjection { receipt, levels })
+}
+
 pub fn compile(
     tables: &BTreeMap<String, Value>,
     coverage: &Value,
@@ -193,7 +381,7 @@ pub fn compile(
     let builds = request
         .builds
         .iter()
-        .map(|b| (b.slot, &b.build))
+        .map(|b| (b.slot, b))
         .collect::<BTreeMap<_, _>>();
     if builds.len() != request.builds.len() {
         return Err("duplicate build slot".into());
@@ -218,188 +406,14 @@ pub fn compile(
     let mut receipts = Vec::new();
     let mut skill_receipts = BTreeMap::new();
     for actor in &mut scenario.actors {
-        let build = builds
+        let actor_build = builds
             .get(&actor.slot)
             .ok_or("missing build for actor slot")?;
-        if build.content_id != scenario.content_id {
-            return Err("build/scenario package mismatch".into());
-        }
-        let released = coverage["entities"]
-            .as_array()
-            .ok_or("coverage entities missing")?
-            .iter()
-            .any(|e| e["id"] == actor.character_id && e["availability"] == "released");
-        if !released {
-            return Err("build actor is not in the released character inventory".into());
-        }
-        let report = equipment::compile(tables, build)?;
-        let actor_build = request
-            .builds
-            .iter()
-            .find(|b| b.slot == actor.slot)
-            .unwrap();
-        if let Some(levels) = project_build_skills(
-            tables,
-            actor,
-            actor_build,
-            &report,
-            request.action_projection.as_ref().map(|p| &p.policy),
-        )? {
+        let projection = project_actor(tables, coverage, request, actor, actor_build)?;
+        if let Some(levels) = projection.levels {
             skill_receipts.insert(actor.slot, levels);
         }
-        validate_build_identity(actor, &report)?;
-        let native_element = ntesim_data::character::definition(&actor.character_id)?
-            .element
-            .native_key();
-        let property = element_attribute(native_element)?;
-        let mut stats = project(&report, property)?;
-        if actor.initial_hp_max != stats.hp || actor.initial_hp > stats.hp {
-            return Err(format!(
-                "initial vitals disagree with compiled build HP: expected {}, got {}",
-                stats.hp, actor.initial_hp_max
-            ));
-        }
-        let original_hp = actor.initial_hp;
-        let original_hp_max = actor.initial_hp_max;
-        let full_hp = original_hp == original_hp_max;
-        let owner_hp = crate::registry::static_hp(&actor.character_id, &actor.awakening);
-        let owner_hp_bonus = owner_hp.map_or_else(Ratio::zero, |owner| owner.bonus);
-        let (static_hp_weapon, mut awakening_hp_receipt) =
-            project_static_weapon_hp(tables, request, actor, &mut stats, &report, owner_hp_bonus)?;
-        let contribution = if static_hp_weapon.is_none()
-            && request.gear_projection.as_ref().is_some_and(|projection| {
-                matches!(projection.policy, GearProjectionPolicy::NativeWeaponCurveV1)
-            }) {
-            super::gear::project_static_hp(&StaticHpRequest {
-                tables,
-                schema_version: request.schema_version,
-                content_id: &scenario.content_id,
-                weapon_id: &actor.weapon_id,
-                refinement: actor.weapon_tier,
-                party: Some(&request.scenario.actors),
-            })?
-        } else {
-            None
-        };
-        let static_gear_receipt = if let Some(contribution) = contribution {
-            let base_hp = receipt(&report["known_attributes"]["HPMaxBase"]["receipt"])?;
-            let current_hp_exact = receipt(&report["known_derived_stats"]["hp_receipt"])?;
-            let compiled_hp = add_base_hp_ratio(current_hp_exact, base_hp, contribution.bonus)?;
-            let compiled_hp = add_base_hp_ratio(
-                compiled_hp,
-                base_hp,
-                ExactFraction::from_ratio(owner_hp_bonus)?,
-            )?;
-            let final_hp = compiled_hp.round_u64()?;
-            stats.hp_percent =
-                ratio(ExactFraction::from_ratio(stats.hp_percent)?.add(contribution.bonus)?)?;
-            let current_hp_after = if full_hp { final_hp } else { original_hp };
-            if let Some(owner_hp) = owner_hp {
-                awakening_hp_receipt = Some(json!({
-                    "awakening": actor.awakening,
-                    "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
-                    "hp_percent_excluding_edgar_a5": stats.hp_percent,
-                    "hp_flat": stats.hp_flat,
-                    "a5_hp_percent": owner_hp_bonus,
-                    "hp_before": original_hp_max,
-                    "hp_after": final_hp,
-                    "source": owner_hp.native_source,
-                    "settlement": contribution.with_awakening_settlement
-                }));
-            }
-            let receipt = json!({
-                "weapon_id": actor.weapon_id,
-                "refinement": actor.weapon_tier,
-                "native_parameter": contribution.parameter,
-                "base_hp": {"numerator":base_hp.numerator.to_string(),"denominator":base_hp.denominator.to_string()},
-                "compiled_hp_before_settlement": {"numerator":compiled_hp.numerator.to_string(),
-                    "denominator":compiled_hp.denominator.to_string()},
-                "hp_before": stats.hp,
-                "hp_after": final_hp,
-                "current_hp_before": original_hp,
-                "current_hp_after": current_hp_after,
-                "current_hp_policy": if full_hp {"full build vitals remain full"} else {"explicit current HP is preserved"},
-                "settlement": contribution.settlement
-            });
-            stats.hp = final_hp;
-            actor.initial_hp_max = final_hp;
-            actor.initial_hp = current_hp_after;
-            Some(receipt)
-        } else {
-            static_hp_weapon
-        };
-        if static_gear_receipt.is_none()
-            && let Some(owner_hp) = owner_hp
-        {
-            awakening_hp_receipt = Some(project_awakening_hp(
-                actor,
-                &mut stats,
-                owner_hp,
-                original_hp,
-                original_hp_max,
-            )?);
-        }
-        stats.hp_percent = ratio(
-            ExactFraction::from_ratio(stats.hp_percent)?
-                .add(ExactFraction::from_ratio(owner_hp_bonus)?)?,
-        )?;
-        let charge_efficiency = super::stats::project_equipped_charge_efficiency(
-            tables,
-            &scenario.content_id,
-            actor,
-            &report,
-        )?;
-        let set_proc_receipt =
-            crate::sets::quiet_manor::projection::project_equipped(tables, actor, &report)?;
-        let hp_suit_receipt =
-            crate::sets::hp_suit::projection::project_equipped(tables, actor, &report)?;
-        let crimson_receipt =
-            crate::sets::crimson::projection::project_equipped(tables, actor, &report)?;
-        let devils_blood_receipt =
-            crate::sets::devils_blood::projection::project_equipped(tables, actor, &report)?;
-        let diabolos_receipt =
-            crate::sets::diabolos::projection::project_equipped(tables, actor, &report)?;
-        let street_boxer_receipt =
-            crate::sets::street_boxer::projection::project_equipped(tables, actor, &report)?;
-        let fireflies_receipt = crate::sets::fireflies::projection::project_equipped(
-            tables,
-            actor,
-            &report,
-            scenario.absolute_limit_us,
-            request.gear_projection.as_ref(),
-        )?;
-        let set_count = report["set_count"]
-            .as_u64()
-            .ok_or("declared set count missing")?;
-        if set_count < 4
-            && actor.gear_procs.iter().any(|proc| {
-                matches!(
-                    proc,
-                    crate::simulation::GearProcConfig::ShadowCreedAtk { .. }
-                        | crate::simulation::GearProcConfig::LostRadianceDefIgnore { .. }
-                        | crate::simulation::GearProcConfig::SpeedyHedgehogTeamAtk { .. }
-                )
-            })
-        {
-            return Err("four-piece proc requires declared set count 4".into());
-        }
-        receipts.push(json!({
-            "slot": actor.slot, "native_element": native_element,
-            "element_bonus_attribute": property,
-            "replaced_static_stats": actor.static_stats,
-            "charge_efficiency_projection": charge_efficiency,
-            "static_gear_projection": static_gear_receipt,
-            "awakening_hp_projection": awakening_hp_receipt,
-            "native_set_projection": set_proc_receipt,
-            "native_hp_suit_projection": hp_suit_receipt,
-            "native_crimson_projection": crimson_receipt,
-            "native_devils_blood_projection": devils_blood_receipt,
-            "native_diabolos_projection": diabolos_receipt,
-            "native_street_boxer_projection": street_boxer_receipt,
-            "native_fireflies_projection": fireflies_receipt,
-            "compiled_static_stats": stats, "build_report": report
-        }));
-        actor.static_stats = stats;
+        receipts.push(projection.receipt);
     }
     let action_receipts = request
         .action_projection

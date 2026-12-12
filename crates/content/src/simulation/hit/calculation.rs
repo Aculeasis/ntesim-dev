@@ -229,6 +229,26 @@ fn element_damage_keys(element: Option<&str>) -> (Option<&'static str>, Option<&
     }
 }
 
+fn packet_bonuses(
+    state: &crate::simulation::state::GameSimulatorState,
+    actor_config: &crate::simulation::GameActorConfig,
+    actor_index: usize,
+    element: Option<&DamageElement>,
+    packet_element_name: Option<&str>,
+    mental: bool,
+) -> Result<DamageBonuses, String> {
+    if let Some(bonuses) = &state.damage_bonuses {
+        return bonuses[actor_index].get(element, mental);
+    }
+    let descriptor = crate::registry::character_descriptor_by_id(&actor_config.character_id)?;
+    static_damage_bonuses(
+        &actor_config.static_stats,
+        packet_element_name,
+        &descriptor.element,
+        mental,
+    )
+}
+
 pub(super) fn evaluate(
     request: &crate::simulation::GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
@@ -302,19 +322,14 @@ pub(super) fn evaluate(
         .as_ref()
         .and_then(crate::simulation::metadata::DamageElement::actor_element_name);
     let mental = metadata.packet.damage_kind == ntesim_core::combat::DamageKind::Mental;
-    let (static_bonus, static_element_bonus, static_mental_bonus) = match &state.damage_bonuses {
-        Some(bonuses) => bonuses[actor_index].get(metadata.packet.element.as_ref(), mental)?,
-        None => {
-            let descriptor =
-                crate::registry::character_descriptor_by_id(&actor_config.character_id)?;
-            static_damage_bonuses(
-                &actor_config.static_stats,
-                packet_element_name,
-                &descriptor.element,
-                mental,
-            )?
-        }
-    };
+    let (static_bonus, static_element_bonus, static_mental_bonus) = packet_bonuses(
+        state,
+        actor_config,
+        actor_index,
+        metadata.packet.element.as_ref(),
+        packet_element_name,
+        mental,
+    )?;
     let mut modifiers = crate::runtime_api::HitModifiers::new(static_bonus)?;
     if mental {
         modifiers = modifiers.add_damage(buff_stat("mental_damage_bonus")?)?;

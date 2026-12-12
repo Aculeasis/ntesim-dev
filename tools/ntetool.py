@@ -104,6 +104,19 @@ def run_single(verifier: Path, verbose: bool = False) -> tuple[Path, bool, float
     return verifier, passed, duration, output
 
 
+def no_verifiers(category: str | None) -> int:
+    print("No checks ran. No verifiers matched the given target or filters.", file=sys.stderr)
+    if category in OWNER_TEST_FILTERS:
+        print(
+            f"Example Rust tests for {category}: "
+            f"python tools/cargo.py test -p ntesim-content --lib {OWNER_TEST_FILTERS[category]}",
+            file=sys.stderr,
+        )
+    else:
+        print("Use --list to inspect available verifiers.", file=sys.stderr)
+    return 1
+
+
 def run_suite(
     verifiers: list[Path],
     *,
@@ -113,23 +126,13 @@ def run_suite(
     verbose: bool = False,
 ) -> int:
     if not verifiers:
-        print("No checks ran. No verifiers matched the given target or filters.", file=sys.stderr)
-        if category in OWNER_TEST_FILTERS:
-            print(
-                f"Example Rust tests for {category}: "
-                f"python tools/cargo.py test -p ntesim-content --lib {OWNER_TEST_FILTERS[category]}",
-                file=sys.stderr,
-            )
-        else:
-            print("Use --list to inspect available verifiers.", file=sys.stderr)
-        return 1
+        return no_verifiers(category)
 
     workers = max(1, min(4, workers))
     print(f"Running {len(verifiers)} verifier(s) with {workers} worker(s)...")
 
     start_all = time.perf_counter()
     passed_count = 0
-    failed_count = 0
     failures: list[tuple[Path, str]] = []
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
@@ -141,7 +144,6 @@ def run_suite(
             if passed:
                 passed_count += 1
             else:
-                failed_count += 1
                 failures.append((verifier, output))
                 if fail_fast:
                     print("\n--fail-fast triggered, aborting remaining tests.")
@@ -152,7 +154,7 @@ def run_suite(
 
     total_time = time.perf_counter() - start_all
     print(
-        f"\nCompleted in {total_time:.2f}s: {passed_count} passed, {failed_count} failed, {len(verifiers)} total."
+        f"\nCompleted in {total_time:.2f}s: {passed_count} passed, {len(failures)} failed, {len(verifiers)} total."
     )
 
     if failures:

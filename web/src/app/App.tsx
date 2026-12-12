@@ -1,6 +1,7 @@
 import { Icon } from '../components/ui/Artwork';
 import type { DamageInterval } from '../domain/replay/events';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useWorkspaceView } from './useWorkspaceView';
 import { useConfig } from '../features/editor/useConfig';
 import { EditorPage } from '../features/editor/EditorPage';
 import type { EditorHandle } from '../features/editor/CodeEditor';
@@ -11,8 +12,8 @@ import { SamplePage } from '../features/playback/SamplePage';
 import { FailureReport } from '../features/results/FailureReport';
 import { downloadFile, generateConfigFilename } from '../infrastructure/storage/files';
 import type { ExportFile } from '../features/import-export/ExportDialog';
-import { Tabs, type View } from './Tabs';
-import { StudioDialogs, type StudioDialog } from './StudioDialogs';
+import { Tabs } from './Tabs';
+import { StudioDialogs } from './StudioDialogs';
 import { ToolsDropdown } from '../features/import-export/ToolsDialog';
 import { ReportExport } from '../features/import-export/ReportExport';
 import { UpdateNotice } from './UpdateNotice';
@@ -25,24 +26,32 @@ export function App() {
   const config = useConfig(),
     run = useSimulation(),
     inspect = useRef<((interval: DamageInterval) => void) | null>(null),
-    editor = useRef<EditorHandle>(null),
-    actionsHeader = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>('config'),
-    [dialog, setDialog] = useState<StudioDialog>(null),
-    [toolsPlacement, setToolsPlacement] = useState<'bottom' | 'top'>('bottom'),
-    [sampling, setSampling] = useState(false),
-    [floatingActions, setFloatingActions] = useState(false);
+    editor = useRef<EditorHandle>(null);
   const [teamFilters, setTeamFilters] = useState(emptyTeamFilters);
   const share = useShareCopy();
-  const available = !!run.result,
-    busy = run.status === 'running' || sampling;
+  const available = !!run.result;
+  const {
+    start,
+    actionsHeader,
+    view,
+    setView,
+    show,
+    dialog,
+    setDialog,
+    toolsPlacement,
+    setToolsPlacement,
+    sampling,
+    setSampling,
+    floatingActions,
+  } = useWorkspaceView(
+    available,
+    run.runId,
+    !!config.compiled && run.status !== 'running',
+    () => void run.run(config.source, config.options?.workers ?? 0),
+  );
+  const busy = run.status === 'running' || sampling;
   const changed = run.status !== 'idle' && config.source !== run.source;
   const issue = config.diagnostics[0];
-  const show = useCallback((view: View) => {
-    setView(view);
-    setFloatingActions(false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
   const sharedScenario = useSharedScenario(
     config,
     busy,
@@ -58,43 +67,6 @@ export function App() {
     sharedScenario.clear();
     config.saveSharedDraft();
   };
-  const start = useCallback(() => {
-    if (!config.compiled || busy) return;
-    setView('config');
-    void run.run(config.source, config.options?.workers ?? 0);
-  }, [config.compiled, config.source, config.options?.workers, busy, run.run]);
-  useEffect(() => {
-    if (available) show('results');
-  }, [available, run.runId, show]);
-  useEffect(() => {
-    const handle = (e: KeyboardEvent) => {
-      if (dialog || document.querySelector('dialog:modal')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        start();
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setView('config');
-        setDialog({ kind: 'search', category: 'actions' });
-      }
-    };
-    document.addEventListener('keydown', handle);
-    return () => document.removeEventListener('keydown', handle);
-  }, [start, dialog]);
-  useEffect(() => {
-    // Keep the actions in the header until it scrolls away, then float them.
-    const header = actionsHeader.current;
-    if (!header || view !== 'config') {
-      setFloatingActions(false);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) =>
-      setFloatingActions(!entry.isIntersecting),
-    );
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, [view]);
   const exportFile = (file: ExportFile) => setDialog({ kind: 'export', file });
   return (
     <>

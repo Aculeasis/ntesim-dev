@@ -133,47 +133,7 @@ export function validateReportBundle(bundle: Record<string, unknown>) {
     for (const field of ['mean', 'min', 'max', 'std'])
       if (typeof stats[field] !== 'number' || !Number.isFinite(stats[field])) throw invalid();
   }
-  for (const [index, sample] of samples.entries()) {
-    const row = record(sample);
-    if (seed(row.seed) !== firstSeed + BigInt(index))
-      throw new Error(
-        'Invalid simulation report data: samples are outside the requested seed sequence.',
-      );
-    for (const key of ['damage', 'relative_elapsed_us', 'absolute_elapsed_us', 'hits', 'events'])
-      if (typeof row[key] !== 'number' || !Number.isFinite(row[key])) throw invalid();
-    const relative = count(row.relative_elapsed_us),
-      absolute = count(row.absolute_elapsed_us);
-    if (relative > absolute || absolute > count(request.absolute_limit_us)) throw invalid();
-
-    for (const key of ['dps', 'eps', 'granted_eps', 'hps', 'shp']) {
-      const pair = record(row[key]);
-      if (relative === 0) {
-        if (pair.relative !== null) throw invalid();
-      } else {
-        if (
-          typeof pair.relative !== 'number' ||
-          !Number.isFinite(pair.relative) ||
-          pair.relative < 0
-        )
-          throw invalid();
-      }
-      if (absolute === 0) {
-        if (pair.absolute !== null) throw invalid();
-      } else {
-        if (
-          typeof pair.absolute !== 'number' ||
-          !Number.isFinite(pair.absolute) ||
-          pair.absolute < 0
-        )
-          throw invalid();
-      }
-    }
-    const dpsPair = record(row.dps);
-    if (relative > 0 && dpsPair.relative !== (row.damage as number) / (relative / 1e6))
-      throw invalid();
-    if (absolute > 0 && dpsPair.absolute !== (row.damage as number) / (absolute / 1e6))
-      throw invalid();
-  }
+  validateSamples(samples, firstSeed, request);
   // Compare playback against the already validated first row, including both SHP rates.
   const firstSample = record(samples[0]);
   const firstSampleDps = record(firstSample.dps);
@@ -209,82 +169,7 @@ export function validateReportBundle(bundle: Record<string, unknown>) {
   record(report.final_buff_state);
   array(record(report.final_buff_state).instances);
   for (const hit of array(report.hit_receipts)) count(record(hit).metadata_id);
-  const statistics = (value: unknown) => {
-    const stats = record(value);
-    for (const key of ['count', 'mean', 'min', 'max', 'std', 'p25', 'p50', 'p75'])
-      if (typeof stats[key] !== 'number' || !Number.isFinite(stats[key])) throw invalid();
-  };
-  const availabilityCache = new Map<string, boolean>();
-  const isAvailable = (key: string, b: 'relative' | 'absolute') => {
-    const cacheKey = `${key}:${b}`;
-    const cached = availabilityCache.get(cacheKey);
-    if (cached !== undefined) return cached;
-    const available = samples.every((sample) => record(record(sample)[key])[b] !== null);
-    availabilityCache.set(cacheKey, available);
-    return available;
-  };
-
-  for (const key of ['dps', 'eps', 'granted_eps', 'hps', 'shp']) {
-    const pair = record(metrics[key]);
-    for (const b of ['relative', 'absolute'] as const) {
-      if (isAvailable(key, b)) statistics(pair[b]);
-      else if (pair[b] !== null) throw invalid();
-    }
-  }
-  const rate = (value: unknown) => {
-    const pair = record(value);
-    for (const b of ['relative', 'absolute'] as const) {
-      if (isAvailable('dps', b)) statistics(pair[b]);
-      else if (pair[b] !== null) throw invalid();
-    }
-  };
-  for (const row of array(aggregate.actors)) {
-    const actor = record(row);
-    count(actor.slot);
-    if (typeof actor.character_id !== 'string') throw invalid();
-    rate(actor.dps);
-    for (const key of ['damage', 'hits', 'energy', 'granted', 'effective']) statistics(actor[key]);
-    const field = record(actor.field);
-    statistics(field.relative);
-    statistics(field.absolute);
-    for (const value of Object.values(record(actor.actions))) statistics(value);
-    if (actor.action_damage === undefined)
-      throw new Error('Report is missing the action damage breakdown. Regenerate this report.');
-    let groupedDamage = 0;
-    for (const value of Object.values(record(actor.action_damage))) {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw invalid();
-      groupedDamage += value;
-    }
-    const damage = record(actor.damage).mean as number;
-    if (damage < 0 || Math.abs(groupedDamage - damage) > damage * 1e-12) throw invalid();
-  }
-  for (const row of array(aggregate.sources)) {
-    const entry = record(row);
-    count(entry.actor_index);
-    if (typeof entry.ability_id !== 'string' || typeof entry.effect_id !== 'string')
-      throw invalid();
-    rate(entry.dps);
-    for (const key of ['damage', 'hits']) statistics(entry[key]);
-  }
-  for (const row of array(aggregate.energy_sources)) {
-    const entry = record(row);
-    count(entry.actor_index);
-    if (typeof entry.source !== 'string') throw invalid();
-    if (typeof entry.kind !== 'string') throw invalid();
-    for (const key of ['energy', 'effective', 'overflow']) statistics(entry[key]);
-  }
-  for (const row of array(aggregate.targets)) {
-    const entry = record(row);
-    count(entry.target_index);
-    statistics(entry.damage);
-    rate(entry.dps);
-  }
-  for (const row of array(aggregate.timeline)) {
-    const entry = record(row);
-    if (typeof entry.time !== 'number' || !Number.isFinite(entry.time)) throw invalid();
-    statistics(entry.dps);
-    statistics(entry.cumulative);
-  }
+  validateStatistics(aggregate, metrics, samples);
   if (array(party.actors).length !== array(request.actors).length || !array(request.targets).length)
     throw invalid();
   for (const actor of array(party.actors)) {
@@ -339,5 +224,118 @@ export function validateReportBundle(bundle: Record<string, unknown>) {
     if (execution.diagnostic !== null) record(execution.diagnostic);
     if (execution.failure_context !== null) record(execution.failure_context);
     validateExecution(compiled, failedRequest, failedReport);
+  }
+}
+
+function validateSamples(samples: unknown[], firstSeed: bigint, request: Record<string, unknown>) {
+  for (const [index, sample] of samples.entries()) {
+    const row = record(sample);
+    if (seed(row.seed) !== firstSeed + BigInt(index))
+      throw new Error(
+        'Invalid simulation report data: samples are outside the requested seed sequence.',
+      );
+    for (const key of ['damage', 'relative_elapsed_us', 'absolute_elapsed_us', 'hits', 'events'])
+      if (typeof row[key] !== 'number' || !Number.isFinite(row[key])) throw invalid();
+    const relative = count(row.relative_elapsed_us),
+      absolute = count(row.absolute_elapsed_us);
+    if (relative > absolute || absolute > count(request.absolute_limit_us)) throw invalid();
+
+    for (const key of ['dps', 'eps', 'granted_eps', 'hps', 'shp']) {
+      const pair = record(row[key]);
+      for (const [clock, elapsed] of [
+        ['relative', relative],
+        ['absolute', absolute],
+      ] as const) {
+        const rate = pair[clock];
+        if (
+          elapsed === 0
+            ? rate !== null
+            : typeof rate !== 'number' || !Number.isFinite(rate) || rate < 0
+        )
+          throw invalid();
+      }
+    }
+    const dpsPair = record(row.dps);
+    if (relative > 0 && dpsPair.relative !== (row.damage as number) / (relative / 1e6))
+      throw invalid();
+    if (absolute > 0 && dpsPair.absolute !== (row.damage as number) / (absolute / 1e6))
+      throw invalid();
+  }
+}
+
+function validateStatistics(
+  aggregate: Record<string, unknown>,
+  metrics: Record<string, unknown>,
+  samples: unknown[],
+) {
+  const statistics = (value: unknown) => {
+    const stats = record(value);
+    for (const key of ['count', 'mean', 'min', 'max', 'std', 'p25', 'p50', 'p75'])
+      if (typeof stats[key] !== 'number' || !Number.isFinite(stats[key])) throw invalid();
+  };
+  const availabilityCache = new Map<string, boolean>();
+  const isAvailable = (key: string, b: 'relative' | 'absolute') => {
+    const cacheKey = `${key}:${b}`;
+    const cached = availabilityCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+    const available = samples.every((sample) => record(record(sample)[key])[b] !== null);
+    availabilityCache.set(cacheKey, available);
+    return available;
+  };
+
+  const rate = (value: unknown, key = 'dps') => {
+    const pair = record(value);
+    for (const b of ['relative', 'absolute'] as const) {
+      if (isAvailable(key, b)) statistics(pair[b]);
+      else if (pair[b] !== null) throw invalid();
+    }
+  };
+  for (const key of ['dps', 'eps', 'granted_eps', 'hps', 'shp']) rate(metrics[key], key);
+  for (const row of array(aggregate.actors)) {
+    const actor = record(row);
+    count(actor.slot);
+    if (typeof actor.character_id !== 'string') throw invalid();
+    rate(actor.dps);
+    for (const key of ['damage', 'hits', 'energy', 'granted', 'effective']) statistics(actor[key]);
+    const field = record(actor.field);
+    statistics(field.relative);
+    statistics(field.absolute);
+    for (const value of Object.values(record(actor.actions))) statistics(value);
+    if (actor.action_damage === undefined)
+      throw new Error('Report is missing the action damage breakdown. Regenerate this report.');
+    let groupedDamage = 0;
+    for (const value of Object.values(record(actor.action_damage))) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw invalid();
+      groupedDamage += value;
+    }
+    const damage = record(actor.damage).mean as number;
+    if (damage < 0 || Math.abs(groupedDamage - damage) > damage * 1e-12) throw invalid();
+  }
+  for (const row of array(aggregate.sources)) {
+    const entry = record(row);
+    count(entry.actor_index);
+    if (typeof entry.ability_id !== 'string' || typeof entry.effect_id !== 'string')
+      throw invalid();
+    rate(entry.dps);
+    for (const key of ['damage', 'hits']) statistics(entry[key]);
+  }
+  for (const row of array(aggregate.energy_sources)) {
+    const entry = record(row);
+    count(entry.actor_index);
+    if (typeof entry.source !== 'string') throw invalid();
+    if (typeof entry.kind !== 'string') throw invalid();
+    for (const key of ['energy', 'effective', 'overflow']) statistics(entry[key]);
+  }
+  for (const row of array(aggregate.targets)) {
+    const entry = record(row);
+    count(entry.target_index);
+    statistics(entry.damage);
+    rate(entry.dps);
+  }
+  for (const row of array(aggregate.timeline)) {
+    const entry = record(row);
+    if (typeof entry.time !== 'number' || !Number.isFinite(entry.time)) throw invalid();
+    statistics(entry.dps);
+    statistics(entry.cumulative);
   }
 }

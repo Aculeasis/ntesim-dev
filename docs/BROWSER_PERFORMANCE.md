@@ -23,6 +23,13 @@ node tools/web.mjs verify-trials --browser
 The launcher enforces the shared four-CPU affinity through `tools/cpu_limit.py`.
 `NTESIM_BROWSER_CHANNEL` optionally selects another installed Chromium channel;
 Chrome is the recorded default. `NTESIM_BROWSER_OUTPUT` optionally selects an output directory.
+[The driver](../tools/browser_acceptance.mjs) owns prerequisites, receipt status and cleanup.
+[Clock and throughput workloads](../tools/browser_workloads.mjs) use the measured page.
+Ordinary acceptance then checks [workspace and navigation](../tools/browser_workspace.mjs),
+[trial continuation and candidate search](../tools/browser_runs.mjs) and
+[offline upgrades and degraded startup](../tools/browser_offline.mjs).
+When adding a driver module, include it in both the receipt tool hashes and the format targets in `tools/web.mjs`.
+
 The tool replaces the summary with a nonpassing running receipt before loading the browser, records
 failures, and closes its browser and local server. No public deployment occurs.
 

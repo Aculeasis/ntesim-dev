@@ -412,252 +412,244 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return super::clock::on_cast(ctx, secondary_kind);
     }
 
-    if ability_id == "GA_Akane_Melee" {
-        if packet != "GE_Player_Akane_Melee1_Damage" {
-            return Err("Akane Melee requires GE_Player_Akane_Melee1_Damage primary packet".into());
-        }
+    match ability_id {
+        "GA_Akane_Melee" => cast_normal(ctx, packet),
+        "GA_Akane_Skill" => cast_skill(ctx, packet),
+        "GA_Akane_UltraSkill" => cast_burst(ctx, packet),
+        _ => Ok(()),
+    }
+}
 
-        let (stage, appear, pre, overtone_target, reverb_active) = {
-            let state = ctx.actor.character.akane_mut()?;
-            let appear = state.entry_normal_ready;
-            let pre = state.melee_pre_ready;
-            state.entry_normal_ready = false;
-            state.melee_pre_ready = false;
-            let stage = if appear || pre {
-                0
-            } else {
-                crate::characters::normal::after_gap(
-                    state.normal_stage,
-                    state.normal_started_us,
-                    ctx.time_us,
-                )
-            };
-            state.normal_stage = (stage + 1) % 4;
-            state.normal_started_us = Some(ctx.time_us);
-            let marked = state
-                .overtone_target(ctx.time_us)
-                .filter(|&t| ctx.targets.get(t).is_some_and(|tgt| tgt.hp_current > 0));
-            let reverb_active = state.reverb_active(ctx.time_us);
-            (stage, appear, pre, marked, reverb_active)
-        };
-
-        let kind = if appear {
-            super::clock::Kind::AppearNormal
-        } else if pre {
-            super::clock::Kind::MeleePre
-        } else {
-            super::clock::Kind::Normal(stage)
-        };
-
-        match stage {
-            0 => {
-                if let Some(target) = overtone_target {
-                    ctx.scope_primary_target_group("GE_Player_Akane_Melee1_Damage")?;
-                    if target != ctx.target_index {
-                        redirect_primary_target(ctx, target);
-                    }
-                    ctx.schedule_native_target_group(
-                        "GE_Player_Akane_Melee1_Damage",
-                        target,
-                        ctx.hit_time_us,
-                    )?;
-                } else if reverb_active {
-                    ctx.scope_primary_aoe_group("GE_Player_Akane_Melee1_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Akane_Melee1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                } else {
-                    ctx.scope_primary_target_group("GE_Player_Akane_Melee1_Damage")?;
-                    ctx.schedule_native_target_group(
-                        "GE_Player_Akane_Melee1_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-            }
-            1 => {
-                ctx.replace_native_primary_packet("GE_Player_Akane_Melee2_Damage")?;
-                ctx.scope_primary_aoe_group("GE_Player_Akane_Melee2_Damage")?;
-                ctx.schedule_native_aoe_group("GE_Player_Akane_Melee2_Damage", ctx.hit_time_us)?;
-            }
-            2 => {
-                ctx.replace_native_primary_packet("GE_Player_Akane_Melee3_Damage")?;
-                ctx.scope_primary_aoe_group("GE_Player_Akane_Melee3_Damage")?;
-                for _ in 0..2 {
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Akane_Melee3_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-                for _ in 0..4 {
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Akane_Melee3_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-            }
-            3 => {
-                ctx.replace_native_primary_packet("GE_Player_Akane_Melee4_Damage")?;
-                ctx.scope_primary_aoe_group("GE_Player_Akane_Melee4_Damage")?;
-            }
-            _ => unreachable!(),
-        }
-        return super::clock::on_cast(ctx, kind);
+fn cast_normal(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    if packet != "GE_Player_Akane_Melee1_Damage" {
+        return Err("Akane Melee requires GE_Player_Akane_Melee1_Damage primary packet".into());
     }
 
-    if ability_id == "GA_Akane_Skill" {
-        let kind = if packet == "GE_Player_Akane_UpgradeSkill_Damage" {
-            let overtone_target = {
-                let state = ctx.actor.character.akane()?;
-                if !state.can_redirect_skill(ctx.time_us) {
-                    return Err("Synced Resonance requires 30 String Energy and active mode".into());
-                }
-                state.overtone_target(ctx.time_us)
-            };
-            if let Some(marked) = overtone_target {
-                let target = if ctx.targets.get(marked).is_some_and(|t| t.hp_current > 0) {
-                    marked
-                } else {
-                    ctx.target_index
-                };
-                ctx.scope_primary_target_group("GE_Player_Akane_UpgradeSkill_Damage")?;
+    let (stage, appear, pre, overtone_target, reverb_active) = {
+        let state = ctx.actor.character.akane_mut()?;
+        let appear = state.entry_normal_ready;
+        let pre = state.melee_pre_ready;
+        state.entry_normal_ready = false;
+        state.melee_pre_ready = false;
+        let stage = if appear || pre {
+            0
+        } else {
+            crate::characters::normal::after_gap(
+                state.normal_stage,
+                state.normal_started_us,
+                ctx.time_us,
+            )
+        };
+        state.normal_stage = (stage + 1) % 4;
+        state.normal_started_us = Some(ctx.time_us);
+        let marked = state
+            .overtone_target(ctx.time_us)
+            .filter(|&t| ctx.targets.get(t).is_some_and(|tgt| tgt.hp_current > 0));
+        let reverb_active = state.reverb_active(ctx.time_us);
+        (stage, appear, pre, marked, reverb_active)
+    };
+
+    let kind = if appear {
+        super::clock::Kind::AppearNormal
+    } else if pre {
+        super::clock::Kind::MeleePre
+    } else {
+        super::clock::Kind::Normal(stage)
+    };
+
+    match stage {
+        0 => {
+            if let Some(target) = overtone_target {
+                ctx.scope_primary_target_group("GE_Player_Akane_Melee1_Damage")?;
                 if target != ctx.target_index {
                     redirect_primary_target(ctx, target);
                 }
-                let progress = { super::clock::profile::PROSKILL_1_BUFF_PROGRESS };
-                push_event(
-                    ctx,
-                    progress,
-                    super::events::Event::SyncedBuffs {
-                        owner: ctx.actor_index,
-                        command: ctx.command_index,
-                        progress,
-                    },
+                ctx.schedule_native_target_group(
+                    "GE_Player_Akane_Melee1_Damage",
+                    target,
+                    ctx.hit_time_us,
                 )?;
-                super::clock::Kind::SyncedOvertone
+            } else if reverb_active {
+                ctx.scope_primary_aoe_group("GE_Player_Akane_Melee1_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Akane_Melee1_Damage", ctx.hit_time_us)?;
             } else {
-                ctx.scope_primary_aoe_group("GE_Player_Akane_UpgradeSkill_Damage")?;
-                let progress = { super::clock::profile::PROSKILL_2_BUFF_PROGRESS };
-                push_event(
-                    ctx,
-                    progress,
-                    super::events::Event::SyncedBuffs {
-                        owner: ctx.actor_index,
-                        command: ctx.command_index,
-                        progress,
-                    },
-                )?;
-                super::clock::Kind::SyncedReverb
-            }
-        } else {
-            if packet != "GE_Player_Akane_Skill_Damage" {
-                return Err(
-                    "Akane Rhythm Wave requires GE_Player_Akane_Skill_Damage canonical primary"
-                        .into(),
-                );
-            }
-            let held_us = ctx
-                .request
-                .hold_inputs
-                .get(&ctx.command_index)
-                .map_or(0, |input| input.duration_us);
-            let ready_at = ctx
-                .time_us
-                .checked_add(PARAMETERS.skill_cooldown_us)
-                .ok_or("Akane Rhythm Wave cooldown overflow")?;
-            ctx.actor.character.akane_mut()?.rhythm_wave_ready_at_us = ready_at;
-            if held_us >= PARAMETERS.hold_threshold_us {
-                ctx.replace_native_primary_packet("GE_Player_Akane_Skill2_Damage")?;
-                ctx.scope_primary_aoe_group("GE_Player_Akane_Skill2_Damage")?;
-                ctx.schedule_native_aoe_group("GE_Player_Akane_Skill2_Damage", ctx.hit_time_us)?;
-                let progress = { super::clock::profile::SKILL_HOLD_MODE_PROGRESS };
-                push_event(
-                    ctx,
-                    progress,
-                    super::events::Event::ModeReverb {
-                        owner: ctx.actor_index,
-                        command: ctx.command_index,
-                        progress,
-                    },
-                )?;
-                super::clock::Kind::SkillHold
-            } else {
-                ctx.scope_primary_target_group("GE_Player_Akane_Skill_Damage")?;
-                let progress = { super::clock::profile::SKILL_PRESS_MODE_PROGRESS };
-                push_event(
-                    ctx,
-                    progress,
-                    super::events::Event::ModeOvertone {
-                        owner: ctx.actor_index,
-                        command: ctx.command_index,
-                        target: ctx.target_index,
-                        progress,
-                    },
-                )?;
-                super::clock::Kind::SkillPress
-            }
-        };
-        let state = ctx.actor.character.akane_mut()?;
-        state.riposte_ready = false;
-        state.melee_pre_ready = false;
-        state.entry_normal_ready = false;
-        state.normal_stage = 0;
-        state.normal_started_us = None;
-        return super::clock::on_cast(ctx, kind);
-    }
-
-    if ability_id == "GA_Akane_UltraSkill" {
-        let kind = if packet == "GE_Player_Akane_UltraSkill2_Damage" {
-            ctx.scope_primary_aoe_group("GE_Player_Akane_UltraSkill2_Damage")?;
-            let ready_at = ctx
-                .time_us
-                .checked_add(PARAMETERS.burst_stage2_cooldown_us)
-                .ok_or("Akane Stage 2 cooldown overflow")?;
-            let state = ctx.actor.character.akane_mut()?;
-            state.cadenza_started_us = 0;
-            state.cadenza_unlock_us = 0;
-            state.cadenza_until_us = 0;
-            state.stage2_ready_at_us = ready_at;
-            super::awakenings::apply_starlit_anthem(ctx)?;
-            super::clock::Kind::BurstStage2
-        } else {
-            if packet != "GE_Player_Akane_UltraSkill1_Damage" {
-                return Err(
-                    "Akane Sonic Boom Stage 1 requires GE_Player_Akane_UltraSkill1_Damage".into(),
-                );
-            }
-            ctx.scope_primary_aoe_group("GE_Player_Akane_UltraSkill1_Damage")?;
-            for _ in 0..9 {
-                ctx.schedule_native_aoe_group(
-                    "GE_Player_Akane_UltraSkill1_Damage",
+                ctx.scope_primary_target_group("GE_Player_Akane_Melee1_Damage")?;
+                ctx.schedule_native_target_group(
+                    "GE_Player_Akane_Melee1_Damage",
+                    ctx.target_index,
                     ctx.hit_time_us,
                 )?;
             }
-            let state = ctx.actor.character.akane_mut()?;
-            state.cadenza_started_us = ctx.time_us;
-            state.cadenza_unlock_us = ctx
-                .time_us
-                .checked_add(PARAMETERS.cadenza_unlock_us)
-                .ok_or("Akane Solo Cadenza unlock overflow")?;
-            state.cadenza_until_us = ctx
-                .time_us
-                .checked_add(PARAMETERS.cadenza_duration_us)
-                .ok_or("Akane Solo Cadenza expiry overflow")?;
-            state.stage2_ready_at_us = 0;
-            super::awakenings::apply_starlit_anthem(ctx)?;
-            super::clock::Kind::BurstStage1
-        };
-        let state = ctx.actor.character.akane_mut()?;
-        state.riposte_ready = false;
-        state.melee_pre_ready = false;
-        state.entry_normal_ready = false;
-        state.normal_stage = 0;
-        state.normal_started_us = None;
-        return super::clock::on_cast(ctx, kind);
+        }
+        1 => {
+            ctx.replace_native_primary_packet("GE_Player_Akane_Melee2_Damage")?;
+            ctx.scope_primary_aoe_group("GE_Player_Akane_Melee2_Damage")?;
+            ctx.schedule_native_aoe_group("GE_Player_Akane_Melee2_Damage", ctx.hit_time_us)?;
+        }
+        2 => {
+            ctx.replace_native_primary_packet("GE_Player_Akane_Melee3_Damage")?;
+            ctx.scope_primary_aoe_group("GE_Player_Akane_Melee3_Damage")?;
+            for _ in 0..2 {
+                ctx.schedule_native_aoe_group("GE_Player_Akane_Melee3_Damage", ctx.hit_time_us)?;
+            }
+            for _ in 0..4 {
+                ctx.schedule_native_aoe_group("GE_Player_Akane_Melee3_1_Damage", ctx.hit_time_us)?;
+            }
+        }
+        3 => {
+            ctx.replace_native_primary_packet("GE_Player_Akane_Melee4_Damage")?;
+            ctx.scope_primary_aoe_group("GE_Player_Akane_Melee4_Damage")?;
+        }
+        _ => unreachable!(),
     }
+    super::clock::on_cast(ctx, kind)
+}
 
-    Ok(())
+fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    let kind = if packet == "GE_Player_Akane_UpgradeSkill_Damage" {
+        let overtone_target = {
+            let state = ctx.actor.character.akane()?;
+            if !state.can_redirect_skill(ctx.time_us) {
+                return Err("Synced Resonance requires 30 String Energy and active mode".into());
+            }
+            state.overtone_target(ctx.time_us)
+        };
+        if let Some(marked) = overtone_target {
+            let target = if ctx.targets.get(marked).is_some_and(|t| t.hp_current > 0) {
+                marked
+            } else {
+                ctx.target_index
+            };
+            ctx.scope_primary_target_group("GE_Player_Akane_UpgradeSkill_Damage")?;
+            if target != ctx.target_index {
+                redirect_primary_target(ctx, target);
+            }
+            let progress = { super::clock::profile::PROSKILL_1_BUFF_PROGRESS };
+            push_event(
+                ctx,
+                progress,
+                super::events::Event::SyncedBuffs {
+                    owner: ctx.actor_index,
+                    command: ctx.command_index,
+                    progress,
+                },
+            )?;
+            super::clock::Kind::SyncedOvertone
+        } else {
+            ctx.scope_primary_aoe_group("GE_Player_Akane_UpgradeSkill_Damage")?;
+            let progress = { super::clock::profile::PROSKILL_2_BUFF_PROGRESS };
+            push_event(
+                ctx,
+                progress,
+                super::events::Event::SyncedBuffs {
+                    owner: ctx.actor_index,
+                    command: ctx.command_index,
+                    progress,
+                },
+            )?;
+            super::clock::Kind::SyncedReverb
+        }
+    } else {
+        if packet != "GE_Player_Akane_Skill_Damage" {
+            return Err(
+                "Akane Rhythm Wave requires GE_Player_Akane_Skill_Damage canonical primary".into(),
+            );
+        }
+        let held_us = ctx
+            .request
+            .hold_inputs
+            .get(&ctx.command_index)
+            .map_or(0, |input| input.duration_us);
+        let ready_at = ctx
+            .time_us
+            .checked_add(PARAMETERS.skill_cooldown_us)
+            .ok_or("Akane Rhythm Wave cooldown overflow")?;
+        ctx.actor.character.akane_mut()?.rhythm_wave_ready_at_us = ready_at;
+        if held_us >= PARAMETERS.hold_threshold_us {
+            ctx.replace_native_primary_packet("GE_Player_Akane_Skill2_Damage")?;
+            ctx.scope_primary_aoe_group("GE_Player_Akane_Skill2_Damage")?;
+            ctx.schedule_native_aoe_group("GE_Player_Akane_Skill2_Damage", ctx.hit_time_us)?;
+            let progress = { super::clock::profile::SKILL_HOLD_MODE_PROGRESS };
+            push_event(
+                ctx,
+                progress,
+                super::events::Event::ModeReverb {
+                    owner: ctx.actor_index,
+                    command: ctx.command_index,
+                    progress,
+                },
+            )?;
+            super::clock::Kind::SkillHold
+        } else {
+            ctx.scope_primary_target_group("GE_Player_Akane_Skill_Damage")?;
+            let progress = { super::clock::profile::SKILL_PRESS_MODE_PROGRESS };
+            push_event(
+                ctx,
+                progress,
+                super::events::Event::ModeOvertone {
+                    owner: ctx.actor_index,
+                    command: ctx.command_index,
+                    target: ctx.target_index,
+                    progress,
+                },
+            )?;
+            super::clock::Kind::SkillPress
+        }
+    };
+    let state = ctx.actor.character.akane_mut()?;
+    state.riposte_ready = false;
+    state.melee_pre_ready = false;
+    state.entry_normal_ready = false;
+    state.normal_stage = 0;
+    state.normal_started_us = None;
+    super::clock::on_cast(ctx, kind)
+}
+
+fn cast_burst(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    let kind = if packet == "GE_Player_Akane_UltraSkill2_Damage" {
+        ctx.scope_primary_aoe_group("GE_Player_Akane_UltraSkill2_Damage")?;
+        let ready_at = ctx
+            .time_us
+            .checked_add(PARAMETERS.burst_stage2_cooldown_us)
+            .ok_or("Akane Stage 2 cooldown overflow")?;
+        let state = ctx.actor.character.akane_mut()?;
+        state.cadenza_started_us = 0;
+        state.cadenza_unlock_us = 0;
+        state.cadenza_until_us = 0;
+        state.stage2_ready_at_us = ready_at;
+        super::awakenings::apply_starlit_anthem(ctx)?;
+        super::clock::Kind::BurstStage2
+    } else {
+        if packet != "GE_Player_Akane_UltraSkill1_Damage" {
+            return Err(
+                "Akane Sonic Boom Stage 1 requires GE_Player_Akane_UltraSkill1_Damage".into(),
+            );
+        }
+        ctx.scope_primary_aoe_group("GE_Player_Akane_UltraSkill1_Damage")?;
+        for _ in 0..9 {
+            ctx.schedule_native_aoe_group("GE_Player_Akane_UltraSkill1_Damage", ctx.hit_time_us)?;
+        }
+        let state = ctx.actor.character.akane_mut()?;
+        state.cadenza_started_us = ctx.time_us;
+        state.cadenza_unlock_us = ctx
+            .time_us
+            .checked_add(PARAMETERS.cadenza_unlock_us)
+            .ok_or("Akane Solo Cadenza unlock overflow")?;
+        state.cadenza_until_us = ctx
+            .time_us
+            .checked_add(PARAMETERS.cadenza_duration_us)
+            .ok_or("Akane Solo Cadenza expiry overflow")?;
+        state.stage2_ready_at_us = 0;
+        super::awakenings::apply_starlit_anthem(ctx)?;
+        super::clock::Kind::BurstStage1
+    };
+    let state = ctx.actor.character.akane_mut()?;
+    state.riposte_ready = false;
+    state.melee_pre_ready = false;
+    state.entry_normal_ready = false;
+    state.normal_stage = 0;
+    state.normal_started_us = None;
+    super::clock::on_cast(ctx, kind)
 }
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {

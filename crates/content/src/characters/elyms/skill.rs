@@ -575,328 +575,282 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return super::clock::on_cast(ctx, secondary_kind);
     }
 
-    if ability_id == "GA_Elyms_Melee" {
-        if packet != "GE_Player_Elyms_Melee1_Damage" {
-            return Err("Elyms Melee requires GE_Player_Elyms_Melee1_Damage primary packet".into());
-        }
-        let (is_crosstalk, stage) = {
-            let state = ctx.actor.character.elyms_mut()?;
-            let appear = state.entry_normal_ready;
-            state.entry_normal_ready = false;
-            state.riposte_ready = false;
-            let crosstalk = state.connection >= Connection::Medium;
-            let stages = if crosstalk { 3 } else { 5 };
-            let raw_stage = if appear {
-                0
-            } else {
-                crate::characters::normal::after_gap(
-                    state.normal_stage,
-                    state.normal_started_us,
-                    ctx.time_us,
-                ) % stages
-            };
-            state.normal_stage = (raw_stage + 1) % stages;
-            state.normal_started_us = Some(ctx.time_us);
-            (crosstalk, raw_stage)
-        };
-        let kind = if is_crosstalk {
-            match stage {
-                0 => {
-                    ctx.replace_native_primary_packet("GE_Player_Elyms_MeleeB1_Damage")?;
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_MeleeB1_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_MeleeB1_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-                1 => {
-                    ctx.replace_native_primary_packet("GE_Player_Elyms_MeleeB2_Damage")?;
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_MeleeB2_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_MeleeB2_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_MeleeB2_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_MeleeB2_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-                2 => {
-                    ctx.replace_native_primary_packet("GE_Player_Elyms_MeleeB3_Damage")?;
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_MeleeB3_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_MeleeB3_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_MeleeB3_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_MeleeB3_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    let progress = { super::clock::profile::MELEEB3_ADDE_PROGRESS };
-                    push_event(
-                        ctx,
-                        progress,
-                        super::events::Event::ActionAddE {
-                            owner: ctx.actor_index,
-                            command: ctx.command_index,
-                            progress,
-                            grant_e1: false,
-                            grant_e2: true,
-                        },
-                    )?;
-                }
-                _ => unreachable!(),
-            }
-            super::clock::Kind::Crosstalk(stage)
-        } else {
-            match stage {
-                0 => {
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee1_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-                1 => {
-                    ctx.replace_native_primary_packet("GE_Player_Elyms_Melee2_Damage")?;
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee2_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee2_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-                2 => {
-                    ctx.replace_native_primary_packet("GE_Player_Elyms_Melee3_Damage")?;
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee3_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee3_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee3_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-                3 => {
-                    ctx.replace_native_primary_packet("GE_Player_Elyms_Melee4_Damage")?;
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee4_Damage")?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee4_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee4_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee4_1_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_aoe_group(
-                        "GE_Player_Elyms_Melee4_Damage",
-                        ctx.hit_time_us,
-                    )?;
-                }
-                4 => {
-                    ctx.replace_native_primary_packet("GE_Player_Elyms_Melee5_Damage")?;
-                    ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee5_Damage")?;
-                    let progress = { super::clock::profile::MELEE5_ADDE_PROGRESS };
-                    push_event(
-                        ctx,
-                        progress,
-                        super::events::Event::ActionAddE {
-                            owner: ctx.actor_index,
-                            command: ctx.command_index,
-                            progress,
-                            grant_e1: true,
-                            grant_e2: false,
-                        },
-                    )?;
-                }
-                _ => unreachable!(),
-            }
-            super::clock::Kind::Normal(stage)
-        };
-        return super::clock::on_cast(ctx, kind);
+    match ability_id {
+        "GA_Elyms_Melee" => cast_normal(ctx, packet),
+        "GA_Elyms_Skill" => cast_skill(ctx, packet),
+        "GA_Elyms_UltraSkill" => cast_burst(ctx, packet),
+        _ => Ok(()),
     }
+}
 
-    if ability_id == "GA_Elyms_Skill" {
-        {
-            let state = ctx.actor.character.elyms_mut()?;
-            state.riposte_ready = false;
-            state.entry_normal_ready = false;
-            state.reset_normal();
-        }
-        let kind = if packet == "GE_Player_Elyms_Skill2_Damage" {
-            let owner = ctx.actor_index;
-            let queue = &mut *ctx.queue;
-            let state = ctx.actor.character.elyms_mut()?;
-            if !state.can_skill2() {
-                return Err("Elyms Skill2 requires Weak Connection and active PowerE1Dur".into());
+fn cast_normal(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    if packet != "GE_Player_Elyms_Melee1_Damage" {
+        return Err("Elyms Melee requires GE_Player_Elyms_Melee1_Damage primary packet".into());
+    }
+    let (is_crosstalk, stage) = {
+        let state = ctx.actor.character.elyms_mut()?;
+        let appear = state.entry_normal_ready;
+        state.entry_normal_ready = false;
+        state.riposte_ready = false;
+        let crosstalk = state.connection >= Connection::Medium;
+        let stages = if crosstalk { 3 } else { 5 };
+        let raw_stage = if appear {
+            0
+        } else {
+            crate::characters::normal::after_gap(
+                state.normal_stage,
+                state.normal_started_us,
+                ctx.time_us,
+            ) % stages
+        };
+        state.normal_stage = (raw_stage + 1) % stages;
+        state.normal_started_us = Some(ctx.time_us);
+        (crosstalk, raw_stage)
+    };
+    let kind = if is_crosstalk {
+        match stage {
+            0 => {
+                ctx.replace_native_primary_packet("GE_Player_Elyms_MeleeB1_Damage")?;
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_MeleeB1_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_MeleeB1_1_Damage", ctx.hit_time_us)?;
             }
-            clear_power_e1(state, queue, owner);
-            ctx.scope_primary_aoe_group("GE_Player_Elyms_Skill2_Damage")?;
-            for _ in 0..4 {
-                ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill2_Damage", ctx.hit_time_us)?;
+            1 => {
+                ctx.replace_native_primary_packet("GE_Player_Elyms_MeleeB2_Damage")?;
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_MeleeB2_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_MeleeB2_1_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_MeleeB2_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_MeleeB2_1_Damage", ctx.hit_time_us)?;
             }
-            ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill2_1_Damage", ctx.hit_time_us)?;
-            let progress = { super::clock::profile::SKILL2_MANAGE_PROGRESS };
-            push_event(
-                ctx,
-                progress,
-                super::events::Event::ActionManage {
-                    owner: ctx.actor_index,
-                    command: ctx.command_index,
+            2 => {
+                ctx.replace_native_primary_packet("GE_Player_Elyms_MeleeB3_Damage")?;
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_MeleeB3_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_MeleeB3_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_MeleeB3_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_MeleeB3_1_Damage", ctx.hit_time_us)?;
+                let progress = { super::clock::profile::MELEEB3_ADDE_PROGRESS };
+                push_event(
+                    ctx,
                     progress,
-                },
-            )?;
-            super::clock::Kind::Skill2
-        } else if packet == "GE_Player_Elyms_Skill3_Damage" {
-            let owner = ctx.actor_index;
-            let queue = &mut *ctx.queue;
-            let r6 = ctx.config.awakening.has_resonance_6();
-            let consumed = {
-                let state = ctx.actor.character.elyms_mut()?;
-                if !state.can_skill3() {
-                    return Err(
-                        "Elyms Skill3 requires >= Medium Connection and active PowerE2Dur".into(),
-                    );
-                }
-                clear_power_e2(state, queue, owner);
-                let consumed = state.optical_illusion;
-                clear_optical_illusion(state, queue, owner);
-                if consumed > 0 {
-                    state.total_consumed_stacks = state
-                        .total_consumed_stacks
-                        .saturating_add(consumed)
-                        .min(PARAMETERS.total_consumed_cap);
-                    state
-                        .skill3_consumed_by_cmd
-                        .insert(ctx.command_index, consumed);
-                }
-                if state.connection == Connection::Medium {
-                    promote_medium_to_strong(
-                        ctx.config,
-                        state,
-                        queue,
-                        ctx.sequence,
-                        owner,
-                        ctx.time_us,
-                    )?;
-                }
-                state.burst_single_target = scans_single_target(ctx.targets);
-                consumed
-            };
-            ctx.scope_primary_aoe_group("GE_Player_Elyms_Skill3_Damage")?;
-            for _ in 0..4 {
-                ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill3_Damage", ctx.hit_time_us)?;
-            }
-            ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill3_1_Damage", ctx.hit_time_us)?;
-            let extra = r6 && consumed > 0;
-            if extra {
-                ctx.schedule_native_aoe_group(
-                    "GE_Player_Elyms_Skill3Extra_Damage",
-                    ctx.hit_time_us,
+                    super::events::Event::ActionAddE {
+                        owner: ctx.actor_index,
+                        command: ctx.command_index,
+                        progress,
+                        grant_e1: false,
+                        grant_e2: true,
+                    },
                 )?;
             }
-            super::clock::Kind::Skill3 { extra }
-        } else {
-            if packet != "GE_Player_Elyms_Skill1_Damage" {
+            _ => unreachable!(),
+        }
+        super::clock::Kind::Crosstalk(stage)
+    } else {
+        match stage {
+            0 => {
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee1_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee1_Damage", ctx.hit_time_us)?;
+            }
+            1 => {
+                ctx.replace_native_primary_packet("GE_Player_Elyms_Melee2_Damage")?;
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee2_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee2_Damage", ctx.hit_time_us)?;
+            }
+            2 => {
+                ctx.replace_native_primary_packet("GE_Player_Elyms_Melee3_Damage")?;
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee3_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee3_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee3_1_Damage", ctx.hit_time_us)?;
+            }
+            3 => {
+                ctx.replace_native_primary_packet("GE_Player_Elyms_Melee4_Damage")?;
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee4_Damage")?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee4_1_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee4_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee4_1_Damage", ctx.hit_time_us)?;
+                ctx.schedule_native_aoe_group("GE_Player_Elyms_Melee4_Damage", ctx.hit_time_us)?;
+            }
+            4 => {
+                ctx.replace_native_primary_packet("GE_Player_Elyms_Melee5_Damage")?;
+                ctx.scope_primary_aoe_group("GE_Player_Elyms_Melee5_Damage")?;
+                let progress = { super::clock::profile::MELEE5_ADDE_PROGRESS };
+                push_event(
+                    ctx,
+                    progress,
+                    super::events::Event::ActionAddE {
+                        owner: ctx.actor_index,
+                        command: ctx.command_index,
+                        progress,
+                        grant_e1: true,
+                        grant_e2: false,
+                    },
+                )?;
+            }
+            _ => unreachable!(),
+        }
+        super::clock::Kind::Normal(stage)
+    };
+    super::clock::on_cast(ctx, kind)
+}
+
+fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    {
+        let state = ctx.actor.character.elyms_mut()?;
+        state.riposte_ready = false;
+        state.entry_normal_ready = false;
+        state.reset_normal();
+    }
+    let kind = if packet == "GE_Player_Elyms_Skill2_Damage" {
+        let owner = ctx.actor_index;
+        let queue = &mut *ctx.queue;
+        let state = ctx.actor.character.elyms_mut()?;
+        if !state.can_skill2() {
+            return Err("Elyms Skill2 requires Weak Connection and active PowerE1Dur".into());
+        }
+        clear_power_e1(state, queue, owner);
+        ctx.scope_primary_aoe_group("GE_Player_Elyms_Skill2_Damage")?;
+        for _ in 0..4 {
+            ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill2_Damage", ctx.hit_time_us)?;
+        }
+        ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill2_1_Damage", ctx.hit_time_us)?;
+        let progress = { super::clock::profile::SKILL2_MANAGE_PROGRESS };
+        push_event(
+            ctx,
+            progress,
+            super::events::Event::ActionManage {
+                owner: ctx.actor_index,
+                command: ctx.command_index,
+                progress,
+            },
+        )?;
+        super::clock::Kind::Skill2
+    } else if packet == "GE_Player_Elyms_Skill3_Damage" {
+        let owner = ctx.actor_index;
+        let queue = &mut *ctx.queue;
+        let r6 = ctx.config.awakening.has_resonance_6();
+        let consumed = {
+            let state = ctx.actor.character.elyms_mut()?;
+            if !state.can_skill3() {
                 return Err(
-                    "Elyms Skill1 requires GE_Player_Elyms_Skill1_Damage canonical primary".into(),
+                    "Elyms Skill3 requires >= Medium Connection and active PowerE2Dur".into(),
                 );
             }
-            ctx.actor
-                .cycle_ledger
-                .grant_direct(&mut ctx.actor.cycle, PARAMETERS.skill1_cycle_refill)?;
-            ctx.scope_primary_aoe_group("GE_Player_Elyms_Skill1_Damage")?;
-            for _ in 0..4 {
-                ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill1_1_Damage", ctx.hit_time_us)?;
-            }
-            ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill1_2_Damage", ctx.hit_time_us)?;
-            let progress = { super::clock::profile::SKILL1_ADDE_PROGRESS };
-            push_event(
-                ctx,
-                progress,
-                super::events::Event::ActionAddE {
-                    owner: ctx.actor_index,
-                    command: ctx.command_index,
-                    progress,
-                    grant_e1: true,
-                    grant_e2: false,
-                },
-            )?;
-            super::clock::Kind::Skill1
-        };
-        return super::clock::on_cast(ctx, kind);
-    }
-
-    if ability_id == "GA_Elyms_UltraSkill" {
-        let (snap_conn, consumed_before_q, is_st) = {
-            let owner = ctx.actor_index;
-            let queue = &mut *ctx.queue;
-            let state = ctx.actor.character.elyms_mut()?;
-            let snap = state.connection;
-            let consumed = state.total_consumed_stacks;
-            let single_target = snap >= Connection::Medium && state.burst_single_target;
-            state.riposte_ready = false;
-            state.entry_normal_ready = false;
-            state.reset_normal();
-            clear_power_e1(state, queue, owner);
             clear_power_e2(state, queue, owner);
-            state.connection = Connection::Weak;
-            (snap, consumed, single_target)
+            let consumed = state.optical_illusion;
+            clear_optical_illusion(state, queue, owner);
+            if consumed > 0 {
+                state.total_consumed_stacks = state
+                    .total_consumed_stacks
+                    .saturating_add(consumed)
+                    .min(PARAMETERS.total_consumed_cap);
+                state
+                    .skill3_consumed_by_cmd
+                    .insert(ctx.command_index, consumed);
+            }
+            if state.connection == Connection::Medium {
+                promote_medium_to_strong(
+                    ctx.config,
+                    state,
+                    queue,
+                    ctx.sequence,
+                    owner,
+                    ctx.time_us,
+                )?;
+            }
+            state.burst_single_target = scans_single_target(ctx.targets);
+            consumed
         };
-        let kind = if is_st {
-            if packet != "GE_Player_Elyms_UltraSkillB1_Damage" {
-                ctx.replace_native_primary_packet("GE_Player_Elyms_UltraSkillB1_Damage")?;
-            }
-            ctx.scope_primary_target_group("GE_Player_Elyms_UltraSkillB1_Damage")?;
-            for _ in 0..2 {
-                ctx.schedule_native_target_group(
-                    "GE_Player_Elyms_UltraSkillB1_Damage",
-                    ctx.target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
-            for _ in 0..4 {
-                ctx.schedule_native_target_group(
-                    "GE_Player_Elyms_UltraSkillB2_Damage",
-                    ctx.target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
+        ctx.scope_primary_aoe_group("GE_Player_Elyms_Skill3_Damage")?;
+        for _ in 0..4 {
+            ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill3_Damage", ctx.hit_time_us)?;
+        }
+        ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill3_1_Damage", ctx.hit_time_us)?;
+        let extra = r6 && consumed > 0;
+        if extra {
+            ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill3Extra_Damage", ctx.hit_time_us)?;
+        }
+        super::clock::Kind::Skill3 { extra }
+    } else {
+        if packet != "GE_Player_Elyms_Skill1_Damage" {
+            return Err(
+                "Elyms Skill1 requires GE_Player_Elyms_Skill1_Damage canonical primary".into(),
+            );
+        }
+        ctx.actor
+            .cycle_ledger
+            .grant_direct(&mut ctx.actor.cycle, PARAMETERS.skill1_cycle_refill)?;
+        ctx.scope_primary_aoe_group("GE_Player_Elyms_Skill1_Damage")?;
+        for _ in 0..4 {
+            ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill1_1_Damage", ctx.hit_time_us)?;
+        }
+        ctx.schedule_native_aoe_group("GE_Player_Elyms_Skill1_2_Damage", ctx.hit_time_us)?;
+        let progress = { super::clock::profile::SKILL1_ADDE_PROGRESS };
+        push_event(
+            ctx,
+            progress,
+            super::events::Event::ActionAddE {
+                owner: ctx.actor_index,
+                command: ctx.command_index,
+                progress,
+                grant_e1: true,
+                grant_e2: false,
+            },
+        )?;
+        super::clock::Kind::Skill1
+    };
+    super::clock::on_cast(ctx, kind)
+}
+
+fn cast_burst(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    let (snap_conn, consumed_before_q, is_st) = {
+        let owner = ctx.actor_index;
+        let queue = &mut *ctx.queue;
+        let state = ctx.actor.character.elyms_mut()?;
+        let snap = state.connection;
+        let consumed = state.total_consumed_stacks;
+        let single_target = snap >= Connection::Medium && state.burst_single_target;
+        state.riposte_ready = false;
+        state.entry_normal_ready = false;
+        state.reset_normal();
+        clear_power_e1(state, queue, owner);
+        clear_power_e2(state, queue, owner);
+        state.connection = Connection::Weak;
+        (snap, consumed, single_target)
+    };
+    let kind = if is_st {
+        if packet != "GE_Player_Elyms_UltraSkillB1_Damage" {
+            ctx.replace_native_primary_packet("GE_Player_Elyms_UltraSkillB1_Damage")?;
+        }
+        ctx.scope_primary_target_group("GE_Player_Elyms_UltraSkillB1_Damage")?;
+        for _ in 0..2 {
             ctx.schedule_native_target_group(
-                "GE_Player_Elyms_UltraSkillB3_Damage",
+                "GE_Player_Elyms_UltraSkillB1_Damage",
                 ctx.target_index,
                 ctx.hit_time_us,
             )?;
-            super::clock::Kind::BurstB
-        } else {
-            ctx.scope_primary_aoe_group("GE_Player_Elyms_UltraSkillA1_Damage")?;
-            for _ in 0..2 {
-                ctx.schedule_native_aoe_group(
-                    "GE_Player_Elyms_UltraSkillA1_Damage",
-                    ctx.hit_time_us,
-                )?;
-            }
-            ctx.schedule_native_aoe_group("GE_Player_Elyms_UltraSkillA2_Damage", ctx.hit_time_us)?;
-            super::clock::Kind::BurstA
-        };
-        super::awakenings::apply_q_buffs(ctx, consumed_before_q)?;
-        super::on_the_line::arm(ctx, is_st, snap_conn)?;
-        return super::clock::on_cast(ctx, kind);
-    }
-
-    Ok(())
+        }
+        for _ in 0..4 {
+            ctx.schedule_native_target_group(
+                "GE_Player_Elyms_UltraSkillB2_Damage",
+                ctx.target_index,
+                ctx.hit_time_us,
+            )?;
+        }
+        ctx.schedule_native_target_group(
+            "GE_Player_Elyms_UltraSkillB3_Damage",
+            ctx.target_index,
+            ctx.hit_time_us,
+        )?;
+        super::clock::Kind::BurstB
+    } else {
+        ctx.scope_primary_aoe_group("GE_Player_Elyms_UltraSkillA1_Damage")?;
+        for _ in 0..2 {
+            ctx.schedule_native_aoe_group("GE_Player_Elyms_UltraSkillA1_Damage", ctx.hit_time_us)?;
+        }
+        ctx.schedule_native_aoe_group("GE_Player_Elyms_UltraSkillA2_Damage", ctx.hit_time_us)?;
+        super::clock::Kind::BurstA
+    };
+    super::awakenings::apply_q_buffs(ctx, consumed_before_q)?;
+    super::on_the_line::arm(ctx, is_st, snap_conn)?;
+    super::clock::on_cast(ctx, kind)
 }
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {

@@ -284,13 +284,12 @@ impl PreparedExecution {
                     unreachable!("input delay takes precedence over recovery")
                 }
             }
-        } else if let Some(wait) = &self.pending_energy_wait {
+        } else if let Some(wait) = self.waiting_for_energy() {
             interval.cause = GameTimeCause::EnergyGate;
-            interval.actor_index = wait.instruction.actor_index;
+            interval.actor_index = wait.actor_index;
             interval.energy = Some(GameTimeEnergy {
-                required: wait.instruction.energy_at_least,
-                available: self.state.actors[wait.instruction.actor_index]
-                    .combat_energy_whole(now)?,
+                required: wait.energy_at_least,
+                available: self.state.actors[wait.actor_index].combat_energy_whole(now)?,
             });
         } else {
             self.scheduled_gap(request, now, &mut interval);

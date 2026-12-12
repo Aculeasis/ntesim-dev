@@ -54,6 +54,128 @@ pub fn run_acceptance_pipeline(
     request: &AcceptanceRunRequest,
     limits: &ExecutionLimits,
 ) -> Result<AcceptanceRunReport, String> {
+    validate_request(request)?;
+    let comp_report: CompositionReport =
+        composition::enumerate_compositions(coverage, variants_csv)?;
+    let all_compositions = comp_report.compositions;
+    let total_enumerated = all_compositions.len();
+    let max_to_screen = request
+        .max_compositions_to_evaluate
+        .unwrap_or(total_enumerated);
+    if max_to_screen == 0 || max_to_screen > total_enumerated {
+        return Err("composition limit must be within the enumerated roster".into());
+    }
+
+    // Resource/parallel execution controls are not semantic inputs; extension of a
+    // canonical composition prefix may reuse screening, but never stale finalists.
+    let mut semantic = serde_json::to_value(request).map_err(|error| error.to_string())?;
+    let fields = semantic
+        .as_object_mut()
+        .ok_or("request must be an object")?;
+    fields.remove("resume_checkpoint");
+    fields.remove("worker_config");
+    fields.remove("max_compositions_to_evaluate");
+    let request_sha256 = sha256(
+        &serde_json::to_vec(&serde_json::json!({
+            "request": semantic, "coverage": coverage, "conditions": conditions,
+            "variants_csv": variants_csv, "limits": limits,
+            "engine_version": ENGINE_VERSION, "engine_source_sha256": ENGINE_SOURCE_SHA256,
+        }))
+        .map_err(|error| error.to_string())?,
+    );
+
+    let ScreeningPrefix {
+        processed,
+        mut screening_results,
+        mut screening_failures,
+        mut cumulative_sha256,
+        resume_count,
+    } = restore_prefix(request, &request_sha256, &all_compositions, max_to_screen)?;
+    let newly_screened =
+        screen_pending(&all_compositions[processed..max_to_screen], request, limits)?;
+    for outcome in newly_screened {
+        match outcome {
+            ScreeningOutcome::Success(summary) => {
+                cumulative_sha256 =
+                    sha256(format!("{cumulative_sha256}:{}", summary.result_sha256).as_bytes());
+                screening_results.insert(
+                    screening::result_key(summary.scenario, &summary.composition),
+                    summary,
+                );
+            }
+            ScreeningOutcome::Failure(failure) => {
+                cumulative_sha256 =
+                    sha256(format!("{cumulative_sha256}:{}", failure.failure_sha256).as_bytes());
+                screening_failures.insert(
+                    screening::result_key(failure.scenario, &failure.composition),
+                    failure,
+                );
+            }
+        }
+    }
+    let processed_indices: Vec<_> = (1..=max_to_screen).collect();
+    let completed_indices = (1..=max_to_screen)
+        .filter(|index| {
+            let composition = &all_compositions[*index - 1].composition;
+            request.scenarios.iter().all(|scenario| {
+                screening_results.contains_key(&screening::result_key(*scenario, composition))
+            })
+        })
+        .collect();
+
+    // Extending the prefix can change both the baseline and the finalists.
+    let Finalists {
+        top_entries,
+        finalist_results,
+    } = evaluate_ranked(coverage, variants_csv, request, limits, &screening_results)?;
+    let (deliverables, _, _, _, _) =
+        compile_acceptance_deliverables(coverage, conditions, variants_csv)?;
+    let screening_complete =
+        screening_failures.is_empty() && processed_indices.len() == total_enumerated;
+    let failed_screening_count = screening_failures.len();
+    let mut checkpoint = AcceptanceCheckpoint {
+        checkpoint_id: String::new(),
+        schema_version: 1,
+        request_sha256: request_sha256.clone(),
+        current_phase: AcceptancePhase::Deliverables,
+        completed_composition_indices: completed_indices,
+        processed_composition_indices: processed_indices,
+        screening_results,
+        screening_failures,
+        finalist_results: finalist_results.clone(),
+        cumulative_sha256,
+        is_complete: screening_complete,
+        resume_count,
+    };
+    checkpoint.checkpoint_id = checkpoint_hash(&checkpoint)?;
+    Ok(AcceptanceRunReport {
+        schema_version: 1, report_kind: VERSION.into(), content_id: request.content_id.clone(),
+        status: "INCOMPLETE".into(), quality: Quality::Incomplete, game_dps_computed: false, acceptance_ready: false,
+        request_sha256, engine_version: ENGINE_VERSION.into(), engine_source_sha256: ENGINE_SOURCE_SHA256.into(),
+        current_phase: checkpoint.current_phase, compositions_enumerated: total_enumerated,
+        compositions_processed: checkpoint.processed_composition_indices.len(),
+        compositions_screened: checkpoint.completed_composition_indices.len(), finalists_evaluated: finalist_results.len(),
+        published_variants_evaluated: finalist_results.values().filter(|report| report.is_published_variant).count(),
+        unexpected_finalists_found: finalist_results.values().filter(|report| report.classification == FinalistClassification::UnexpectedFinalist).count(),
+        top_candidates: top_entries, finalists: finalist_results.into_values().collect(), checkpoint,
+        deliverables: Some(deliverables), blockers: [
+            "Fixed preview openings do not establish complete kits, break timelines, live rotations or continuing cycles".into(),
+            "Mode-clock scenarios are unsupported; resource sustainability remains unverified".into(),
+        ]
+        .into_iter()
+        .chain((failed_screening_count > 0).then(|| format!(
+            "{} composition-scenario executions failed and were excluded from ranking",
+            failed_screening_count
+        )))
+        .collect(), input_hashes: BTreeMap::from([
+            ("coverage".into(), sha256(&serde_json::to_vec(coverage).map_err(|error| error.to_string())?)),
+            ("conditions".into(), sha256(&serde_json::to_vec(conditions).map_err(|error| error.to_string())?)),
+            ("variants_csv".into(), sha256(variants_csv.as_bytes())),
+        ]),
+    })
+}
+
+fn validate_request(request: &AcceptanceRunRequest) -> Result<(), String> {
     if request.schema_version != 1 || request.content_id != "ntesim-current" {
         return Err("unsupported schema version or content_id".into());
     }
@@ -109,151 +231,147 @@ pub fn run_acceptance_pipeline(
         );
     }
 
-    let comp_report: CompositionReport =
-        composition::enumerate_compositions(coverage, variants_csv)?;
-    let all_compositions = comp_report.compositions;
+    Ok(())
+}
+
+struct ScreeningPrefix {
+    processed: usize,
+    screening_results: BTreeMap<String, CompositionScreeningSummary>,
+    screening_failures: BTreeMap<String, CompositionScreeningFailure>,
+    cumulative_sha256: String,
+    resume_count: usize,
+}
+
+fn restore_prefix(
+    request: &AcceptanceRunRequest,
+    request_sha256: &str,
+    all_compositions: &[composition::CompositionRecord],
+    max_to_screen: usize,
+) -> Result<ScreeningPrefix, String> {
     let total_enumerated = all_compositions.len();
-    let max_to_screen = request
-        .max_compositions_to_evaluate
-        .unwrap_or(total_enumerated);
-    if max_to_screen == 0 || max_to_screen > total_enumerated {
-        return Err("composition limit must be within the enumerated roster".into());
-    }
-
-    // Resource/parallel execution controls are not semantic inputs; extension of a
-    // canonical composition prefix may reuse screening, but never stale finalists.
-    let mut semantic = serde_json::to_value(request).map_err(|error| error.to_string())?;
-    let fields = semantic
-        .as_object_mut()
-        .ok_or("request must be an object")?;
-    fields.remove("resume_checkpoint");
-    fields.remove("worker_config");
-    fields.remove("max_compositions_to_evaluate");
-    let request_sha256 = sha256(
-        &serde_json::to_vec(&serde_json::json!({
-            "request": semantic, "coverage": coverage, "conditions": conditions,
-            "variants_csv": variants_csv, "limits": limits,
-            "engine_version": ENGINE_VERSION, "engine_source_sha256": ENGINE_SOURCE_SHA256,
-        }))
-        .map_err(|error| error.to_string())?,
-    );
-
-    let (
-        mut processed_indices,
-        mut screening_results,
-        mut screening_failures,
-        mut cumulative_sha256,
-        resume_count,
-    ) = if let Some(cp) = &request.resume_checkpoint {
-        if cp.schema_version != 1
-            || cp.request_sha256 != request_sha256
-            || checkpoint_hash(cp)? != cp.checkpoint_id
-        {
-            return Err("corrupted checkpoint or execution identity mismatch".into());
-        }
-        if cp.current_phase != AcceptancePhase::Deliverables
-            || cp.processed_composition_indices.len() > max_to_screen
-            || cp.completed_composition_indices.len() > cp.processed_composition_indices.len()
-            || cp.screening_results.len() + cp.screening_failures.len()
-                != cp.processed_composition_indices.len() * request.scenarios.len()
-            || cp.is_complete
-                != (cp.processed_composition_indices.len() == total_enumerated
-                    && cp.screening_failures.is_empty())
-        {
-            return Err("corrupted checkpoint progress metadata".into());
-        }
-        let mut verify_hash = sha256(b"acceptance-start-seed");
-        for (offset, index) in cp.processed_composition_indices.iter().enumerate() {
-            if *index != offset + 1 {
-                return Err("checkpoint indices must be a canonical unique prefix".into());
+    let (processed_indices, screening_results, screening_failures, cumulative_sha256, resume_count) =
+        if let Some(cp) = &request.resume_checkpoint {
+            if cp.schema_version != 1
+                || cp.request_sha256 != request_sha256
+                || checkpoint_hash(cp)? != cp.checkpoint_id
+            {
+                return Err("corrupted checkpoint or execution identity mismatch".into());
             }
-            let comp = &all_compositions[offset];
-            for scenario in &request.scenarios {
-                let key = screening::result_key(*scenario, &comp.composition);
-                if let Some(summary) = cp.screening_results.get(&key) {
-                    if summary.composition_index != *index
-                        || summary.composition != comp.composition
-                        || summary.scenario != *scenario
-                        || summary.seeds != request.screening_seeds
-                        || summary.is_published_variant != comp.is_published_variant
-                        || summary.matched_archetype
-                            != comp
-                                .matched_variant
-                                .as_ref()
-                                .map(|matched| matched.archetype.clone())
-                        || !summary.invariants_passed
-                        || !summary.energy_conserved
-                        || summary.nominal_damage_exact.denominator == 0
-                        || !summary.nominal_dps.is_finite()
-                        || summary.nominal_dps
-                            != summary.nominal_damage_exact.to_f64()
-                                / (scenario.horizon_us() as f64 / 1_000_000.0)
-                        || screening::summary_hash(summary)? != summary.result_sha256
-                    {
-                        return Err("corrupted screening checkpoint receipt".into());
+            if cp.current_phase != AcceptancePhase::Deliverables
+                || cp.processed_composition_indices.len() > max_to_screen
+                || cp.completed_composition_indices.len() > cp.processed_composition_indices.len()
+                || cp.screening_results.len() + cp.screening_failures.len()
+                    != cp.processed_composition_indices.len() * request.scenarios.len()
+                || cp.is_complete
+                    != (cp.processed_composition_indices.len() == total_enumerated
+                        && cp.screening_failures.is_empty())
+            {
+                return Err("corrupted checkpoint progress metadata".into());
+            }
+            let mut verify_hash = sha256(b"acceptance-start-seed");
+            for (offset, index) in cp.processed_composition_indices.iter().enumerate() {
+                if *index != offset + 1 {
+                    return Err("checkpoint indices must be a canonical unique prefix".into());
+                }
+                let comp = &all_compositions[offset];
+                for scenario in &request.scenarios {
+                    let key = screening::result_key(*scenario, &comp.composition);
+                    if let Some(summary) = cp.screening_results.get(&key) {
+                        if summary.composition_index != *index
+                            || summary.composition != comp.composition
+                            || summary.scenario != *scenario
+                            || summary.seeds != request.screening_seeds
+                            || summary.is_published_variant != comp.is_published_variant
+                            || summary.matched_archetype
+                                != comp
+                                    .matched_variant
+                                    .as_ref()
+                                    .map(|matched| matched.archetype.clone())
+                            || !summary.invariants_passed
+                            || !summary.energy_conserved
+                            || summary.nominal_damage_exact.denominator == 0
+                            || !summary.nominal_dps.is_finite()
+                            || summary.nominal_dps
+                                != summary.nominal_damage_exact.to_f64()
+                                    / (scenario.horizon_us() as f64 / 1_000_000.0)
+                            || screening::summary_hash(summary)? != summary.result_sha256
+                        {
+                            return Err("corrupted screening checkpoint receipt".into());
+                        }
+                        verify_hash =
+                            sha256(format!("{verify_hash}:{}", summary.result_sha256).as_bytes());
+                    } else if let Some(failure) = cp.screening_failures.get(&key) {
+                        if failure.composition_index != *index
+                            || failure.composition != comp.composition
+                            || failure.scenario != *scenario
+                            || failure.seeds != request.screening_seeds
+                            || failure.is_published_variant != comp.is_published_variant
+                            || failure.matched_archetype
+                                != comp
+                                    .matched_variant
+                                    .as_ref()
+                                    .map(|matched| matched.archetype.clone())
+                            || failure.reason.trim().is_empty()
+                            || screening::failure_hash(failure)? != failure.failure_sha256
+                        {
+                            return Err("corrupted screening failure receipt".into());
+                        }
+                        verify_hash =
+                            sha256(format!("{verify_hash}:{}", failure.failure_sha256).as_bytes());
+                    } else {
+                        return Err("missing screening outcome in checkpoint".into());
                     }
-                    verify_hash =
-                        sha256(format!("{verify_hash}:{}", summary.result_sha256).as_bytes());
-                } else if let Some(failure) = cp.screening_failures.get(&key) {
-                    if failure.composition_index != *index
-                        || failure.composition != comp.composition
-                        || failure.scenario != *scenario
-                        || failure.seeds != request.screening_seeds
-                        || failure.is_published_variant != comp.is_published_variant
-                        || failure.matched_archetype
-                            != comp
-                                .matched_variant
-                                .as_ref()
-                                .map(|matched| matched.archetype.clone())
-                        || failure.reason.trim().is_empty()
-                        || screening::failure_hash(failure)? != failure.failure_sha256
-                    {
-                        return Err("corrupted screening failure receipt".into());
-                    }
-                    verify_hash =
-                        sha256(format!("{verify_hash}:{}", failure.failure_sha256).as_bytes());
-                } else {
-                    return Err("missing screening outcome in checkpoint".into());
                 }
             }
-        }
-        let expected_completed_indices = (1..=cp.processed_composition_indices.len())
-            .filter(|index| {
-                let composition = &all_compositions[*index - 1].composition;
-                request.scenarios.iter().all(|scenario| {
-                    cp.screening_results
-                        .contains_key(&screening::result_key(*scenario, composition))
+            let expected_completed_indices = (1..=cp.processed_composition_indices.len())
+                .filter(|index| {
+                    let composition = &all_compositions[*index - 1].composition;
+                    request.scenarios.iter().all(|scenario| {
+                        cp.screening_results
+                            .contains_key(&screening::result_key(*scenario, composition))
+                    })
                 })
-            })
-            .collect::<Vec<_>>();
-        if cp.completed_composition_indices != expected_completed_indices {
-            return Err(
-                "checkpoint completed indices differ from successful screening outcomes".into(),
-            );
-        }
-        if verify_hash != cp.cumulative_sha256 {
-            return Err("corrupted checkpoint cumulative hash".into());
-        }
-        (
-            cp.processed_composition_indices.clone(),
-            cp.screening_results.clone(),
-            cp.screening_failures.clone(),
-            cp.cumulative_sha256.clone(),
-            cp.resume_count
-                .checked_add(1)
-                .ok_or("checkpoint resume counter overflow")?,
-        )
-    } else {
-        (
-            Vec::new(),
-            BTreeMap::new(),
-            BTreeMap::new(),
-            sha256(b"acceptance-start-seed"),
-            0,
-        )
-    };
+                .collect::<Vec<_>>();
+            if cp.completed_composition_indices != expected_completed_indices {
+                return Err(
+                    "checkpoint completed indices differ from successful screening outcomes".into(),
+                );
+            }
+            if verify_hash != cp.cumulative_sha256 {
+                return Err("corrupted checkpoint cumulative hash".into());
+            }
+            (
+                cp.processed_composition_indices.clone(),
+                cp.screening_results.clone(),
+                cp.screening_failures.clone(),
+                cp.cumulative_sha256.clone(),
+                cp.resume_count
+                    .checked_add(1)
+                    .ok_or("checkpoint resume counter overflow")?,
+            )
+        } else {
+            (
+                Vec::new(),
+                BTreeMap::new(),
+                BTreeMap::new(),
+                sha256(b"acceptance-start-seed"),
+                0,
+            )
+        };
+    Ok(ScreeningPrefix {
+        processed: processed_indices.len(),
+        screening_results,
+        screening_failures,
+        cumulative_sha256,
+        resume_count,
+    })
+}
 
-    let pending = &all_compositions[processed_indices.len()..max_to_screen];
+fn screen_pending(
+    pending: &[composition::CompositionRecord],
+    request: &AcceptanceRunRequest,
+    limits: &ExecutionLimits,
+) -> Result<Vec<ScreeningOutcome>, String> {
     let screen =
         |comp: &crate::composition::CompositionRecord| -> Result<Vec<ScreeningOutcome>, String> {
             request
@@ -332,36 +450,21 @@ pub fn run_acceptance_pipeline(
                 .unwrap(),
         )
     });
-    for outcome in newly_screened {
-        match outcome {
-            ScreeningOutcome::Success(summary) => {
-                cumulative_sha256 =
-                    sha256(format!("{cumulative_sha256}:{}", summary.result_sha256).as_bytes());
-                screening_results.insert(
-                    screening::result_key(summary.scenario, &summary.composition),
-                    summary,
-                );
-            }
-            ScreeningOutcome::Failure(failure) => {
-                cumulative_sha256 =
-                    sha256(format!("{cumulative_sha256}:{}", failure.failure_sha256).as_bytes());
-                screening_failures.insert(
-                    screening::result_key(failure.scenario, &failure.composition),
-                    failure,
-                );
-            }
-        }
-    }
-    processed_indices = (1..=max_to_screen).collect();
-    let completed_indices = (1..=max_to_screen)
-        .filter(|index| {
-            let composition = &all_compositions[*index - 1].composition;
-            request.scenarios.iter().all(|scenario| {
-                screening_results.contains_key(&screening::result_key(*scenario, composition))
-            })
-        })
-        .collect();
+    Ok(newly_screened)
+}
 
+struct Finalists {
+    top_entries: Vec<TopCandidateEntry>,
+    finalist_results: BTreeMap<String, FinalistEvaluationReport>,
+}
+
+fn evaluate_ranked(
+    coverage: &Value,
+    variants_csv: &str,
+    request: &AcceptanceRunRequest,
+    limits: &ExecutionLimits,
+    screening_results: &BTreeMap<String, CompositionScreeningSummary>,
+) -> Result<Finalists, String> {
     let mut top_entries = Vec::new();
     let mut finalist_results = BTreeMap::new();
     for scenario in &request.scenarios {
@@ -460,49 +563,8 @@ pub fn run_acceptance_pipeline(
         }
     }
 
-    let (deliverables, _, _, _, _) =
-        compile_acceptance_deliverables(coverage, conditions, variants_csv)?;
-    let screening_complete =
-        screening_failures.is_empty() && processed_indices.len() == total_enumerated;
-    let failed_screening_count = screening_failures.len();
-    let mut checkpoint = AcceptanceCheckpoint {
-        checkpoint_id: String::new(),
-        schema_version: 1,
-        request_sha256: request_sha256.clone(),
-        current_phase: AcceptancePhase::Deliverables,
-        completed_composition_indices: completed_indices,
-        processed_composition_indices: processed_indices,
-        screening_results,
-        screening_failures,
-        finalist_results: finalist_results.clone(),
-        cumulative_sha256,
-        is_complete: screening_complete,
-        resume_count,
-    };
-    checkpoint.checkpoint_id = checkpoint_hash(&checkpoint)?;
-    Ok(AcceptanceRunReport {
-        schema_version: 1, report_kind: VERSION.into(), content_id: request.content_id.clone(),
-        status: "INCOMPLETE".into(), quality: Quality::Incomplete, game_dps_computed: false, acceptance_ready: false,
-        request_sha256, engine_version: ENGINE_VERSION.into(), engine_source_sha256: ENGINE_SOURCE_SHA256.into(),
-        current_phase: checkpoint.current_phase, compositions_enumerated: total_enumerated,
-        compositions_processed: checkpoint.processed_composition_indices.len(),
-        compositions_screened: checkpoint.completed_composition_indices.len(), finalists_evaluated: finalist_results.len(),
-        published_variants_evaluated: finalist_results.values().filter(|report| report.is_published_variant).count(),
-        unexpected_finalists_found: finalist_results.values().filter(|report| report.classification == FinalistClassification::UnexpectedFinalist).count(),
-        top_candidates: top_entries, finalists: finalist_results.into_values().collect(), checkpoint,
-        deliverables: Some(deliverables), blockers: [
-            "Fixed preview openings do not establish complete kits, break timelines, live rotations or continuing cycles".into(),
-            "Mode-clock scenarios are unsupported; resource sustainability remains unverified".into(),
-        ]
-        .into_iter()
-        .chain((failed_screening_count > 0).then(|| format!(
-            "{} composition-scenario executions failed and were excluded from ranking",
-            failed_screening_count
-        )))
-        .collect(), input_hashes: BTreeMap::from([
-            ("coverage".into(), sha256(&serde_json::to_vec(coverage).map_err(|error| error.to_string())?)),
-            ("conditions".into(), sha256(&serde_json::to_vec(conditions).map_err(|error| error.to_string())?)),
-            ("variants_csv".into(), sha256(variants_csv.as_bytes())),
-        ]),
+    Ok(Finalists {
+        top_entries,
+        finalist_results,
     })
 }

@@ -88,6 +88,44 @@ pub(crate) fn notify_active_actor_energy_gain(
     Ok(())
 }
 
+// Common teams fit inline. Longer rosters keep the same recipient order.
+struct GrantBuffer {
+    inline: [Option<GameEnergyGrantReceipt>; 4],
+    filled: usize,
+    overflow: Vec<GameEnergyGrantReceipt>,
+}
+
+impl GrantBuffer {
+    fn new(recipients: usize) -> Self {
+        Self {
+            inline: [None, None, None, None],
+            filled: 0,
+            overflow: Vec::with_capacity(recipients.saturating_sub(4)),
+        }
+    }
+
+    fn push(&mut self, grant: GameEnergyGrantReceipt) {
+        if let Some(slot) = self.inline.get_mut(self.filled) {
+            *slot = Some(grant);
+            self.filled += 1;
+        } else {
+            self.overflow.push(grant);
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.filled + self.overflow.len()
+    }
+
+    fn into_grants(self) -> impl Iterator<Item = GameEnergyGrantReceipt> {
+        self.inline
+            .into_iter()
+            .take(self.filled)
+            .flatten()
+            .chain(self.overflow)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn ordinary_hit_grants(
     request: &GameScenarioRequest,
@@ -182,10 +220,7 @@ pub(crate) fn ordinary_hit_grants(
         owner.event_kind
     };
     let mut active_gained = false;
-    let mut stack_grants: [Option<GameEnergyGrantReceipt>; 4] = [None, None, None, None];
-    let mut heap_grants: Vec<GameEnergyGrantReceipt> = Vec::new();
-    let use_stack = actors.len() <= stack_grants.len();
-    let mut grant_count = 0usize;
+    let mut grants = GrantBuffer::new(actors.len());
     for recipient_index in 0..actors.len() {
         if actors[recipient_index].hp == 0 || !actors[recipient_index].accepts_shared_energy() {
             continue;
@@ -214,20 +249,13 @@ pub(crate) fn ordinary_hit_grants(
                 base,
                 distribution: coefficient,
             });
-            if use_stack {
-                stack_grants[grant_count] = Some(grant);
-            } else {
-                heap_grants.push(grant);
-            }
-            grant_count += 1;
+            grants.push(grant);
         }
     }
+    let grant_count = grants.len();
+    let mut grants = grants.into_grants();
     if grant_count == 1 {
-        let grant = if use_stack {
-            stack_grants[0].take().expect("single grant")
-        } else {
-            heap_grants.into_iter().next().expect("single grant")
-        };
+        let grant = grants.next().expect("single grant");
         trace.push(GameEventReceipt {
             time_us,
             phase: "HitDelivery".into(),
@@ -257,14 +285,8 @@ pub(crate) fn ordinary_hit_grants(
                 charge_basis: grant.charge_basis,
             });
         };
-        if use_stack {
-            for slot in &mut stack_grants[..grant_count] {
-                push_grant(&mut recipients, slot.take().expect("stack grant"));
-            }
-        } else {
-            for grant in heap_grants {
-                push_grant(&mut recipients, grant);
-            }
+        for grant in grants {
+            push_grant(&mut recipients, grant);
         }
         trace.push(GameEventReceipt {
             time_us,

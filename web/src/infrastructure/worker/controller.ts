@@ -37,7 +37,9 @@ export class SimulationController {
   worker: WorkerTransport | null = null;
   currentTaskId = 0;
   activeTask: RunTask | null = null;
-  isBusy = false;
+  get isBusy(): boolean {
+    return this.activeTask !== null && this.worker !== null;
+  }
   wasmSource: BufferSource | string;
   timeoutMs: number;
   constructor(
@@ -80,8 +82,50 @@ export class SimulationController {
   terminateWorker() {
     this.pool.terminate();
     this.worker = null;
-    this.isBusy = false;
   }
+  private beginTask(
+    id: number,
+    callbacks: RunCallbacks,
+    resolve: RunTask['resolve'],
+    reject: RunTask['reject'],
+  ) {
+    const timer =
+      this.timeoutMs > 0
+        ? setTimeout(
+            () => this.cancel('Execution timed out after ' + this.timeoutMs / 1000 + 's'),
+            this.timeoutMs,
+          )
+        : null;
+    const lifecycle = new AbortController();
+    const finish = () => {
+      if (timer) clearTimeout(timer);
+      this.activeTask = null;
+      lifecycle.abort();
+    };
+    const task: RunTask = {
+      id,
+      resolve: (value) => {
+        finish();
+        resolve(value);
+      },
+      reject: (error) => {
+        finish();
+        reject(error);
+      },
+      onProgress: callbacks.onProgress ?? (() => {}),
+      onUpdate: callbacks.onUpdate ?? (() => {}),
+      samples: [],
+    };
+    this.activeTask = task;
+    return { task, signal: lifecycle.signal };
+  }
+
+  private fail(task: RunTask, error: unknown) {
+    if (this.activeTask !== task) return;
+    this.terminateWorker();
+    task.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+
   execute(
     type: 'SIMULATE_NTE',
     payload: { source: string; resume?: TrialResult },
@@ -128,54 +172,22 @@ export class SimulationController {
       return Promise.reject(error);
     }
     const id = ++this.currentTaskId;
-    this.isBusy = true;
     return new Promise((resolve, reject) => {
-      const timer =
-        this.timeoutMs > 0
-          ? setTimeout(
-              () => this.cancel('Execution timed out after ' + this.timeoutMs / 1000 + 's'),
-              this.timeoutMs,
-            )
-          : null;
-      const lifecycle = new AbortController();
-      const finish = () => {
-        if (timer) clearTimeout(timer);
-        this.isBusy = false;
-        this.activeTask = null;
-        lifecycle.abort();
-      };
-      this.activeTask = {
-        id,
-        resolve: (value) => {
-          finish();
-          resolve(value);
-        },
-        reject: (error) => {
-          finish();
-          reject(error);
-        },
-        onProgress: callbacks.onProgress ?? (() => {}),
-        onUpdate: callbacks.onUpdate ?? (() => {}),
-        samples: [],
-      };
+      const { task, signal } = this.beginTask(id, callbacks, resolve, reject);
       if (
         type === 'SIMULATE_NTE' &&
         this.pool.count > 1 &&
         !(payload as { resume?: unknown })?.resume
       ) {
-        const fail = (error: unknown) => {
-          if (this.activeTask?.id !== id) return;
-          this.terminateWorker();
-          this.activeTask.reject(error instanceof Error ? error : new Error(String(error)));
-        };
+        const fail = (error: unknown) => this.fail(task, error);
         void executeParallelNte({
           payload: payload as { source: string },
           callbacks,
           pool: this.pool,
           wasmSource: this.wasmSource,
           isCurrent: () => this.activeTask?.id === id,
-          signal: lifecycle.signal,
-          resolve: this.activeTask.resolve,
+          signal,
+          resolve: task.resolve,
           reject: fail,
         }).catch(fail);
         return;
@@ -188,8 +200,7 @@ export class SimulationController {
           wasmSource: this.wasmSource,
         } as WorkerRequest);
       } catch (error) {
-        this.terminateWorker();
-        this.activeTask?.reject(error instanceof Error ? error : new Error(String(error)));
+        this.fail(task, error);
       }
     });
   }

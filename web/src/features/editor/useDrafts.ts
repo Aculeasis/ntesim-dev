@@ -38,16 +38,8 @@ function subscribe(listener: () => void) {
   media.addEventListener('change', listener);
   return () => media.removeEventListener('change', listener);
 }
-export function useDrafts() {
-  const [state, set] = useState(initial);
-  const { scripts, preview, shared, editor, phoneWrap, warning } = state;
-  const mobile = useSyncExternalStore(
-    subscribe,
-    () => phone().matches,
-    () => false,
-  );
-  const current = preview ?? scripts[0];
-  const draft = shared ?? current;
+function useWorkspaceStorage(state: ReturnType<typeof initial>, current: LocalScript) {
+  const { scripts, preview, editor, phoneWrap, warning } = state;
   const revision = useRef(state.revision);
   const [storageWarning, report] = useState(warning);
   const previous = useRef({ scripts, preview, editor, phoneWrap });
@@ -74,6 +66,20 @@ export function useDrafts() {
     if (saved.revision) revision.current = saved.revision;
     report(saved.warning);
   }, [scripts, preview, current, editor, phoneWrap, warning]);
+  return storageWarning;
+}
+
+export function useDrafts() {
+  const [state, set] = useState(initial);
+  const { scripts, preview, shared, editor, phoneWrap } = state;
+  const mobile = useSyncExternalStore(
+    subscribe,
+    () => phone().matches,
+    () => false,
+  );
+  const current = preview ?? scripts[0];
+  const draft = shared ?? current;
+  const storageWarning = useWorkspaceStorage(state, current);
   useEffect(() => {
     if (!storageWarning && !shared) return;
     const warn = (e: BeforeUnloadEvent) => {

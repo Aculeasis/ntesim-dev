@@ -200,6 +200,26 @@ def game_script_checks(root, changed, *, full):
             and not re.fullmatch(r"examples/synthetic-[^/]*\.nte", path) and (root / path).is_file()]
 
 
+def affected_packages(root, changed, bundled, all_packages, wasm):
+    owners = {name.split("/")[1] for name in changed if name.startswith("crates/") and len(name.split("/")) > 2}
+    if bundled:
+        owners.add("data")
+    if all_packages or any(name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml") for name in changed):
+        owners = {path.name for path in (root / "crates").iterdir() if (path / "Cargo.toml").is_file()}
+    packages, edges = package_graph(root)
+    affected = {packages[owner] for owner in owners if owner in packages}
+    while True:
+        expanded = affected | {pkg for pkg, deps in edges.items() if affected.intersection(deps)}
+        if expanded == affected:
+            break
+        affected = expanded
+    if not wasm:
+        affected.discard("ntesim-wasm")
+    if not affected:
+        raise ValueError("cannot select affected Rust crates")
+    return affected
+
+
 def check_plan(root, changed, *, full=False, wasm_smoke=False):
     # Deletions still need a static pass: removing Markdown can leave inbound links broken.
     docs = [name for name in changed if name.lower().endswith(".md")]
@@ -251,22 +271,7 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
         commands.append(check("rust-architecture", ["python", "tools/python_tests.py",
                                                     "--pattern", "test_architecture.py"]))
     if rust or model_inputs:
-        owners = {name.split("/")[1] for name in changed if name.startswith("crates/") and len(name.split("/")) > 2}
-        if bundled:
-            owners.add("data")
-        if full or model_inputs or any(name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml") for name in changed):
-            owners = {path.name for path in (root / "crates").iterdir() if (path / "Cargo.toml").is_file()}
-        packages, edges = package_graph(root)
-        affected = {packages[owner] for owner in owners if owner in packages}
-        while True:
-            expanded = affected | {pkg for pkg, deps in edges.items() if affected.intersection(deps)}
-            if expanded == affected:
-                break
-            affected = expanded
-        if not wasm:
-            affected.discard("ntesim-wasm")
-        if not affected:
-            raise ValueError("cannot select affected Rust crates")
+        affected = affected_packages(root, changed, bundled, full or model_inputs, wasm)
         args = ["python", "tools/cargo.py", "test", "--locked", "--offline"]
         for package in sorted(affected):
             args += ["-p", package]
@@ -580,6 +585,74 @@ def advise_source_matches(root, before, files, changed):
         print(f"All {len(warnings)} possible duplicates: {path.relative_to(root)}", file=sys.stderr)
 
 
+class CheckRun:
+    """Track command results separately from permission to publish a receipt."""
+
+    def __init__(self, root, files, environment, execute, successes):
+        self.root = root
+        self.files = files
+        self.environment = environment
+        self.execute = execute
+        self.successes = successes
+        self.completed = {}
+        self.timings = []
+
+    def run(self, item):
+        key = check_key(self.root, item, self.files)
+        name = item["name"]
+        if key is not None and self.successes.get(key) == item:
+            self.reused(name)
+            return 0
+        self.successes.pop(key, None)
+        command = item["command"]
+        if command[0] == "python":
+            command = [sys.executable, *command[1:]]
+        env = {**self.environment, **item["env"]}
+        packages = [arg for prev, arg in zip(command, command[1:]) if prev == "-p"] if name == "rust-tests" else []
+        if packages:
+            status = self.run_packages(name, command[:command.index("-p")], packages, env)
+        else:
+            before = time.perf_counter()
+            status = self.execute(command, cwd=self.root, env=env, label="checkpoint-" + name)
+            self.record(name, before, status)
+        if not status and key is not None:
+            self.completed[key] = item
+        return status
+
+    def reused(self, name):
+        self.timings.append({"name": name, "seconds": 0, "exit_code": 0, "reused": True})
+
+    def record(self, name, before, status):
+        self.timings.append({"name": name, "seconds": time.perf_counter() - before, "exit_code": status})
+
+    def run_packages(self, name, base, packages, env):
+        dirty = [pkg for pkg in packages if self.successes.get(package_check_key(self.root, pkg, self.files))
+                 != {"package": pkg, "status": "pass"}]
+        if not dirty:
+            self.reused(name)
+            return 0
+        before = time.perf_counter()
+        for pkg in dirty:
+            key = package_check_key(self.root, pkg, self.files)
+            self.successes.pop(key, None)
+            status = self.execute([*base, "-p", pkg], cwd=self.root, env=env, label=f"checkpoint-rust-test-{pkg}")
+            if status:
+                break
+            # A later package may fail. Keep successes under their original input hashes.
+            self.completed[key] = self.successes[key] = {"package": pkg, "status": "pass"}
+        self.record(name, before, status)
+        return status
+
+    def save_successes(self, cache_path, after):
+        for key, item in self.completed.items():
+            current = (package_check_key(self.root, item["package"], after)
+                       if item.get("status") == "pass" and "package" in item
+                       else check_key(self.root, item, after))
+            if current == key:
+                self.successes[key] = item
+        save_json(cache_path, self.successes)
+
+
 def run_checkpoint(root, extra=(), execute=run_logged, *, fresh=False, full=False, wasm_smoke=False):
     ensure_hook(root)
     receipt = receipt_path(root)
@@ -606,73 +679,20 @@ def run_checkpoint(root, extra=(), execute=run_logged, *, fresh=False, full=Fals
     successes = {} if fresh else load_successes(cache_path)
     if fresh:
         save_json(cache_path, successes)
-    timings = []
+    run = CheckRun(root, files, environment, execute, successes)
     started = time.perf_counter()
     status = 0
-    completed = {}
     try:
         for item in commands:
-            key = check_key(root, item, files)
-            if key is not None and successes.get(key) == item:
-                timings.append({"name": item["name"], "seconds": 0, "exit_code": 0, "reused": True})
-                continue
-            successes.pop(key, None)
-            command = item["command"]
-            if command[0] == "python":
-                command = [sys.executable, *command[1:]]
-            env = {**environment, **item["env"]}
-            if item["name"] == "rust-tests":
-                packages = [command[i] for i in range(len(command)) if i > 0 and command[i - 1] == "-p"]
-                if packages:
-                    dirty_packages = [pkg for pkg in packages
-                                      if successes.get(package_check_key(root, pkg, files)) != {"package": pkg, "status": "pass"}]
-                    if not dirty_packages:
-                        timings.append({"name": item["name"], "seconds": 0, "exit_code": 0, "reused": True})
-                        if key is not None:
-                            completed[key] = item
-                        continue
-                    before = time.perf_counter()
-                    pkg_status = 0
-                    p_index = command.index("-p")
-                    base_cmd = command[:p_index]
-                    for pkg in dirty_packages:
-                        pkg_key = package_check_key(root, pkg, files)
-                        successes.pop(pkg_key, None)
-                        pkg_command = [*base_cmd, "-p", pkg]
-                        pkg_status = execute(pkg_command, cwd=root, env=env, label=f"checkpoint-rust-test-{pkg}")
-                        if pkg_status:
-                            break
-                        completed[pkg_key] = {"package": pkg, "status": "pass"}
-                        successes[pkg_key] = {"package": pkg, "status": "pass"}
-                    timings.append({"name": item["name"], "seconds": time.perf_counter() - before,
-                                    "exit_code": pkg_status})
-                    if pkg_status:
-                        status = pkg_status
-                        break
-                    if key is not None:
-                        completed[key] = item
-                    continue
-            before = time.perf_counter()
-            status = execute(command, cwd=root, env=env, label="checkpoint-" + item["name"])
-            timings.append({"name": item["name"], "seconds": time.perf_counter() - before,
-                            "exit_code": status})
+            status = run.run(item)
             if status:
                 break
-            if key is not None:
-                completed[key] = item
     finally:
         receipt.with_name("timings.json").write_text(json.dumps({
-            "head": head, "checks": timings, "seconds": time.perf_counter() - started,
+            "head": head, "checks": run.timings, "seconds": time.perf_counter() - started,
         }, indent=2) + "\n", encoding="utf-8")
     after = worktree_files(root)
-    # A changed receipt must still fail, but unrelated passing checks need not be repeated.
-    for key, item in completed.items():
-        if isinstance(item, dict) and item.get("status") == "pass" and "package" in item:
-            if package_check_key(root, item["package"], after) == key:
-                successes[key] = item
-        elif check_key(root, item, after) == key:
-            successes[key] = item
-    save_json(cache_path, successes)
+    run.save_successes(cache_path, after)
     differences = changed_files(files, after)
     if head_id(root) != head or differences:
         raise ValueError("inputs changed during checks: " + (", ".join(differences[:10]) or "HEAD")

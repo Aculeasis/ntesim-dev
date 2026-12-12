@@ -30,7 +30,7 @@ For a follow-up gate, trace the outgoing action, next input and owner state thro
 
 Field transitions reset shared input state once. Use `leave_actor` when only the exiting actor and scheduled events change. Party-wide shield transfers run before the incoming owner's entry hook. Party entry observers, equipment switch effects and automatic entry actions retain their causal order. [Iroi](../crates/content/src/characters/iroi/switch.rs) selects ordinary entry, restoration, substitution or rejection. The runtime keeps provisional entry state and queue changes private until admission succeeds. A substitute leaves field control in place.
 
-Equipment owners keep runtime hooks, configuration/deadline validation and native projection together. `gear/validation.rs` routes typed proc variants and checks shared uniqueness/deadline bounds; owner-specific legality stays in the owner. `build/gear.rs` registers native weapon projectors once for both build compilation and Studio catalog generation. Studio obtains character primary packets through the content registry. Keep the explicit causal order of equipment hooks.
+Equipment owners keep runtime hooks, configuration/deadline validation and native projection together. `gear/validation.rs` routes typed proc variants and checks shared uniqueness. [Deadline validation](../crates/content/src/gear/validation/deadlines.rs) checks cast and delivery bounds. Owner-specific legality stays in the owner. `build/gear.rs` registers native weapon projectors once for both build compilation and Studio catalog generation. Studio obtains character primary packets through the content registry. Keep the explicit causal order of equipment hooks.
 
 Native and Studio build projection consume typed static HP contributions from the character and weapon adapters. The build layer combines exact contributions against native base HP and rounds the completed value once. A team-dependent projection uses the authored party when the build request supplies it.
 
@@ -50,6 +50,14 @@ The live source integration exposes one real elapsed combat-time axis for DSL wa
 
 The executor determines which clocks paused. Each kit projects its cached timer deadlines and phase anchors, and typed callbacks supply their own domain and mode-generation identity. The queue retains causal priority, pause overlap, replay remapping and generation binding.
 
+### Changing a scheduled action
+
+Start in [PreparedExecution](../crates/content/src/simulation/runtime/execution.rs) for clock advancement and causal order. Follow [admission](../crates/content/src/simulation/runtime/execution/admission.rs) for rejected input and provisional switches, [delivery](../crates/content/src/simulation/runtime/execution/delivery.rs) for queued effects and [observation](../crates/content/src/simulation/runtime/execution/observation.rs) for the corresponding detailed and batch receipts.
+
+For example, to change when a queued energy wait wakes, follow `queue_energy_resume` in [gates.rs](../crates/content/src/simulation/runtime/execution/gates.rs). [Initial queue construction](../crates/content/src/simulation/queue.rs) parks later actions. [Program validation and branch shifting](../crates/content/src/simulation/runtime/program.rs) establish their order. In `gates.rs`, `begin_live_energy_wait` appends the wait receipt and `complete_live_energy_wait` records the resume time and energy. The next instruction can be in the queue or active. Later gates and parked events contribute to deferred work in both cases. Count the active wait itself at finalization. A branch shifts the parked suffix once. Check equal-time grants, sparse gaps and a second blocked gate with `python tools/cargo.py test -p ntesim-content --locked --offline -- live_program`.
+
+For live source input, start in [actions.rs](../crates/content/src/simulation/runtime/source/actions.rs). The interpreter tracks the continuation. [Action resolution](../crates/content/src/simulation/runtime/source/resolution.rs) normalizes commands and constructs one key for both eager preparation and live lookup. When adding a parameter that changes a prepared action, include it in that key and exercise a non-default invocation after a default one.
+
 ## Interfaces
 
 Versioned JSON requests/configuration/results. Stable native IDs plus display aliases; never use localized names as primary keys. Runtime loading receives bytes in memory. The filesystem and network belong to tools/adapters. Dependency diagnostics identify the mechanic and evidence gap, including non-numeric policies.
@@ -67,6 +75,8 @@ Research binds a compiled build and its original inputs in `trials::game_batch::
 Keep source bytes immutable. Bundle the required evidence for portable audits; do not ship client binaries, whole archives, recordings or arbitrary external scripts in the runtime package. Preserve source attribution and upstream license metadata separately from original product code.
 
 Research follows the [rolling data policy](../openspec/specs/product-scope/reference.md#rolling-data-policy); source hashes, frozen packages and exact patch certification are not research gates. Current native/WASM adapters consume typed content and maintained CSV presets directly; historical raw-package inspection/import commands are retired. Actual release availability is separate from datamined presence. Catalog presence never authorizes execution.
+
+For a new Studio statistic, follow the observation into [Collector](../crates/research/src/trials/studio/mod.rs). Validate the whole seed sequence and its rows before `commit_chunk` changes the time bins or accumulated totals. [Snapshot projections](../crates/research/src/trials/studio/snapshot.rs) read those totals. Exercise invalid rows after a valid prefix and reconcile both time bases with `python tools/cargo.py test -p ntesim-research --locked --offline -- trials::studio`. For ranked experiments, the [acceptance pipeline](../crates/research/src/acceptance/runner/pipeline.rs) restores a verified prefix, screens pending candidates and then evaluates finalists.
 
 ## Browser boundary
 

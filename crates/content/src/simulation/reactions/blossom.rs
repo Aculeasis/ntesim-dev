@@ -59,8 +59,7 @@ pub(in crate::simulation) fn create_blossom(
                 )
             });
         }
-        let bud_id = ctx.state.reactions.next_id;
-        ctx.state.reactions.next_id += 1;
+        let bud_id = ctx.state.reactions.allocate_generation();
         ctx.state.reactions.buds.push(BudGeneration {
             id: bud_id,
             emissions_left: count,

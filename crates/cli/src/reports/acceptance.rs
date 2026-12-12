@@ -113,16 +113,33 @@ fn read_json<T: serde::de::DeserializeOwned>(
     Ok((bytes, input))
 }
 
-fn request_input<T: serde::Serialize + serde::de::DeserializeOwned>(
+fn request_input<
+    C: serde::de::DeserializeOwned,
+    T: serde::Serialize + serde::de::DeserializeOwned,
+>(
     path: Option<&Path>,
     label: &str,
     default: fn() -> T,
+    checkpoint: Option<&Path>,
+    checkpoint_mib: usize,
+    install: impl FnOnce(&mut T, C),
 ) -> Result<(Vec<u8>, T), String> {
-    if let Some(path) = path {
-        return read_json(path, 1, label);
+    // Hash the authored bytes, even if a separate checkpoint is supplied.
+    let (bytes, mut request) = if let Some(path) = path {
+        read_json(path, 1, label)?
+    } else {
+        let request = default();
+        (
+            serde_json::to_vec(&request).map_err(|error| error.to_string())?,
+            request,
+        )
+    };
+    if let Some(path) = checkpoint {
+        install(
+            &mut request,
+            read_json(path, checkpoint_mib, "checkpoint file")?.1,
+        );
     }
-    let request = default();
-    let bytes = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
     Ok((bytes, request))
 }
 
@@ -130,14 +147,14 @@ pub(crate) fn pilot_report(
     request_path: Option<&Path>,
     checkpoint_path: Option<&Path>,
 ) -> Result<Value, String> {
-    let (request_bytes, mut request) = request_input(
+    let (request_bytes, request) = request_input(
         request_path,
         "pilot request",
         ntesim_research::pilot::default_pilot_request,
+        checkpoint_path,
+        16,
+        |request, checkpoint| request.resume_checkpoint = Some(checkpoint),
     )?;
-    if let Some(path) = checkpoint_path {
-        request.resume_checkpoint = Some(read_json(path, 16, "checkpoint file")?.1);
-    }
 
     constant_report(
         &request_bytes,
@@ -156,14 +173,14 @@ pub(crate) fn acceptance_run_report(
     variants_csv_path: Option<&Path>,
     conditions_path: Option<&Path>,
 ) -> Result<Value, String> {
-    let (request_bytes, mut request) = request_input(
+    let (request_bytes, request) = request_input(
         request_path,
         "acceptance run request",
         ntesim_research::acceptance_runner::default_acceptance_request,
+        checkpoint_path,
+        32,
+        |request, checkpoint| request.resume_checkpoint = Some(checkpoint),
     )?;
-    if let Some(path) = checkpoint_path {
-        request.resume_checkpoint = Some(read_json(path, 32, "checkpoint file")?.1);
-    }
 
     let variants_csv = crate::report_context::variants(variants_csv_path)?;
 

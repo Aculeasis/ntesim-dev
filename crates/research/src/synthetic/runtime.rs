@@ -15,6 +15,58 @@ pub fn run(bytes: &[u8]) -> std::result::Result<Result, String> {
     execute(input, sha256(bytes))
 }
 
+fn schedule_commands(
+    input: &Fixture,
+    targets: &BTreeMap<String, VitalState>,
+    resources: &BTreeMap<String, Pool>,
+    queue: &mut Scheduler<Task>,
+    rng: &Rng,
+) -> std::result::Result<(), String> {
+    for (index, c) in input.commands.iter().enumerate() {
+        match &c.effect {
+            Effect::InvokeAction { actor, action } => {
+                let definition = input
+                    .actors
+                    .get(actor)
+                    .ok_or_else(|| format!("command {index}: unknown actor {actor}"))?;
+                if definition.clock != c.clock {
+                    return Err(format!("command {index}: actor clock mismatch"));
+                }
+                let action = definition
+                    .actions
+                    .get(action)
+                    .ok_or_else(|| format!("command {index}: unknown actor action {action}"))?;
+                if action.effects.is_empty() {
+                    return Err(format!("command {index}: actor action has no effects"));
+                }
+                for pool in action.rule.costs.keys() {
+                    if !resources.contains_key(pool) {
+                        return Err(format!("command {index}: unknown cost pool {pool}"));
+                    }
+                }
+                for effect in &action.effects {
+                    validate_leaf(effect, targets, resources, queue, rng)
+                        .map_err(|e| format!("command {index}: actor effect: {e}"))?;
+                }
+            }
+            effect => validate_leaf(effect, targets, resources, queue, rng)
+                .map_err(|e| format!("command {index}: {e}"))?,
+        }
+        queue
+            .schedule_after(
+                c.clock,
+                c.delay_us,
+                None,
+                Task::Root {
+                    index,
+                    effect: c.effect.clone(),
+                },
+            )
+            .map_err(|e| format!("{e:?}"))?;
+    }
+    Ok(())
+}
+
 pub(crate) fn execute(input: Fixture, input_sha256: String) -> std::result::Result<Result, String> {
     if input.schema_version != 1
         || input.content_id != "synthetic-v1"
@@ -79,48 +131,7 @@ pub(crate) fn execute(input: Fixture, input_sha256: String) -> std::result::Resu
                 .map_err(|e| format!("actor {id}: {e:?}"))?,
         );
     }
-    for (index, c) in input.commands.iter().enumerate() {
-        match &c.effect {
-            Effect::InvokeAction { actor, action } => {
-                let definition = input
-                    .actors
-                    .get(actor)
-                    .ok_or_else(|| format!("command {index}: unknown actor {actor}"))?;
-                if definition.clock != c.clock {
-                    return Err(format!("command {index}: actor clock mismatch"));
-                }
-                let action = definition
-                    .actions
-                    .get(action)
-                    .ok_or_else(|| format!("command {index}: unknown actor action {action}"))?;
-                if action.effects.is_empty() {
-                    return Err(format!("command {index}: actor action has no effects"));
-                }
-                for pool in action.rule.costs.keys() {
-                    if !resources.contains_key(pool) {
-                        return Err(format!("command {index}: unknown cost pool {pool}"));
-                    }
-                }
-                for effect in &action.effects {
-                    validate_leaf(effect, &targets, &resources, &queue, &rng)
-                        .map_err(|e| format!("command {index}: actor effect: {e}"))?;
-                }
-            }
-            effect => validate_leaf(effect, &targets, &resources, &queue, &rng)
-                .map_err(|e| format!("command {index}: {e}"))?,
-        }
-        queue
-            .schedule_after(
-                c.clock,
-                c.delay_us,
-                None,
-                Task::Root {
-                    index,
-                    effect: c.effect.clone(),
-                },
-            )
-            .map_err(|e| format!("{e:?}"))?;
-    }
+    schedule_commands(&input, &targets, &resources, &mut queue, &rng)?;
     let mut trace = Vec::new();
     let mut diagnostics = Vec::new();
     loop {

@@ -28,6 +28,22 @@ struct DomainQueue {
     events: BinaryHeap<TimedEvent>,
 }
 
+impl DomainQueue {
+    fn advance(&mut self, delta: u64, change: Option<(ClockDomain, ClockProgression)>) -> bool {
+        if self.events.is_empty() {
+            return false;
+        }
+        // Elapsed time belongs to the old policy, even at a pause boundary.
+        if self.running {
+            self.elapsed_us += delta;
+        }
+        if let Some((domain, policy)) = change {
+            self.running = policy.progresses(domain);
+        }
+        true
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EventHead {
     pub(crate) time_us: u64,
@@ -122,19 +138,8 @@ impl EventQueue {
         {
             self.next_head.set(None);
         }
-        self.domains.retain(|&domain, queue| {
-            if queue.events.is_empty() {
-                return false;
-            }
-            // A domain has elapsed at most the previous absolute time.
-            if queue.running {
-                queue.elapsed_us += delta;
-            }
-            if changed {
-                queue.running = policy.progresses(domain);
-            }
-            true
-        });
+        self.domains
+            .retain(|&domain, queue| queue.advance(delta, changed.then_some((domain, policy))));
         self.now_us = now_us;
         self.policy = policy;
         Ok(())

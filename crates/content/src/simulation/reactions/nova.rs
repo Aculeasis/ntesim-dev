@@ -23,8 +23,7 @@ fn apply_with_lineage(
     let end_at = now_us
         .checked_add(NOVA_STATUS_US)
         .ok_or("Nova expiry deadline overflow")?;
-    let generation = ctx.state.reactions.next_id;
-    ctx.state.reactions.next_id += 1;
+    let generation = ctx.state.reactions.allocate_generation();
     let replaced = ctx
         .state
         .reactions

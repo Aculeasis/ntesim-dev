@@ -1,3 +1,4 @@
+import type { CompiledSourceProgram } from '../../domain/contracts/script';
 import type { TrialSample, TrialAggregate } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { RunCallbacks } from './protocol';
@@ -14,6 +15,32 @@ import { cancelParallelRequests, sendWorkerRequest } from './parallel_transport'
 import { assembleTrialResult, nextFlushInterval, formatChunkFailure } from './trial_result';
 
 let nextRunKeyId = 1;
+
+function takePrefix(
+  ready: Map<number, ChunkResult>,
+  offset: number,
+  compiled: CompiledSourceProgram,
+) {
+  // Keep offset zero separate so the first update always contains one trial.
+  const batch: ChunkResult[] = [];
+  let nextCommitted = offset;
+  let failure: SourceTrialError | undefined;
+  do {
+    const chunk = ready.get(nextCommitted);
+    if (!chunk) break;
+    ready.delete(nextCommitted);
+    batch.push(chunk);
+    nextCommitted += chunk.samples.length;
+    if (chunk.failure) {
+      failure = new SourceTrialError(formatChunkFailure(nextCommitted, chunk.failure), {
+        compiled,
+        execution: chunk.failure,
+      });
+    }
+  } while (offset > 0 && !failure);
+
+  return { batch, nextCommitted, failure };
+}
 
 export async function executeParallelNte(options: {
   payload: { source: string };
@@ -79,31 +106,14 @@ export async function executeParallelNte(options: {
   const ready = new Map<number, ChunkResult>();
   const allSamples: TrialSample[] = [];
   let lastUpdate = started;
-  let lastProgress = started;
-  let reportedProgress = false;
+  let lastProgress: number | undefined;
   let flushInterval = MIN_FLUSH_INTERVAL;
   let lastSnapshot: TrialAggregate | undefined;
   let pendingCommit: Promise<void> | undefined;
 
   const drainCompleted = async () => {
     while (isAlive() && ready.has(allSamples.length)) {
-      // Keep offset zero separate so the first update always contains one trial.
-      const batch: ChunkResult[] = [];
-      let nextCommitted = allSamples.length;
-      let failure: SourceTrialError | undefined;
-      do {
-        const chunk = ready.get(nextCommitted);
-        if (!chunk) break;
-        ready.delete(nextCommitted);
-        batch.push(chunk);
-        nextCommitted += chunk.samples.length;
-        if (chunk.failure) {
-          failure = new SourceTrialError(formatChunkFailure(nextCommitted, chunk.failure), {
-            compiled,
-            execution: chunk.failure,
-          });
-        }
-      } while (allSamples.length > 0 && !failure);
+      const { batch, nextCommitted, failure } = takePrefix(ready, allSamples.length, compiled);
 
       // A failure can end an empty block after earlier, unflushed successes.
       // Snapshot that prefix once, unless it has already been published.
@@ -178,6 +188,23 @@ export async function executeParallelNte(options: {
       });
   };
 
+  const reportProgress = (res: ChunkResult) => {
+    computedCount += res.samples.length;
+    const now = performance.now();
+    if (
+      computedCount < totalTrials &&
+      (lastProgress === undefined ||
+        res.first_execution ||
+        now - lastProgress >= PROGRESS_INTERVAL_MS)
+    ) {
+      lastProgress = now;
+      callbacks.onProgress?.(
+        Math.min(99, Math.floor((100 * computedCount) / totalTrials)),
+        `Running ${computedCount} / ${totalTrials}`,
+      );
+    }
+  };
+
   const dispatchNext = async (workerIdx: number) => {
     while (isAlive() && !failureQueued && nextDispatchOffset < totalTrials) {
       if (uncommitted >= capacity) {
@@ -226,19 +253,7 @@ export async function executeParallelNte(options: {
           failureQueued = true;
           releaseCapacity();
         } else {
-          computedCount += res.samples.length;
-          const now = performance.now();
-          if (
-            computedCount < totalTrials &&
-            (!reportedProgress || res.first_execution || now - lastProgress >= PROGRESS_INTERVAL_MS)
-          ) {
-            reportedProgress = true;
-            lastProgress = now;
-            callbacks.onProgress?.(
-              Math.min(99, Math.floor((100 * computedCount) / totalTrials)),
-              `Running ${computedCount} / ${totalTrials}`,
-            );
-          }
+          reportProgress(res);
         }
         if (!isAlive()) return;
         ready.set(offset, res);

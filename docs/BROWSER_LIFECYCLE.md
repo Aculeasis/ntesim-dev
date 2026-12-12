@@ -4,6 +4,23 @@ The [application contract](../openspec/specs/studio-application/reference.md) ow
 [ADR 0021](decisions/0021-browser-trial-prefix-resume.md) records continuation.
 The Worker transports the shared Rust live executor and trial collector.
 
+Trace a delayed chunk through `takePrefix` and `drainCompleted` in
+[parallel.ts](../web/src/infrastructure/worker/parallel.ts). Only adjacent
+offsets can advance the prefix. Check the first failure before publishing any
+later completion. [The WASM session](../crates/wasm/src/source_trials/session.rs)
+owns the collector and publishes a resumed session after prefix verification.
+[The controller](../web/src/infrastructure/worker/controller.ts) checks Worker
+and task identity. [useSimulation](../web/src/features/simulation/useSimulation.ts)
+keeps the executed source and retained result together.
+Run `node tools/web.mjs test web/tests/streaming_trials.test.mjs web/tests/runner_lifecycle.test.mjs`
+for transport, cancellation and retry. For a malformed row after an accepted
+prefix, run `python tools/cargo.py test -p ntesim-wasm --locked --offline -- chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures`.
+
+[useWorkspaceView](../web/src/app/useWorkspaceView.ts) controls tabs, keyboard
+shortcuts and floating controls. Draft persistence stays with the editor.
+[studio.css](../web/src/styles/studio.css) orders feature styles and layout
+overrides. Keep the cascade order when changing the workspace or replay view.
+
 Stop terminates the Worker immediately. Only delivered completed samples remain
 available; an in-flight seed and undelivered completed work are discarded. The
 retained result remains partial, exportable and bound to its executed source.

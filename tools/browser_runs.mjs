@@ -1,0 +1,265 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { resumeInBrowser, importResumedReport } from "./browser_resume.mjs";
+import { portableReportAcceptance } from "./browser_report_exports.mjs";
+import { teamListBusyAcceptance } from "./browser_team_list.mjs";
+import {
+  completed,
+  source,
+  exported,
+  nativeSearch,
+  heapUsage,
+  workerHeap,
+} from "./browser_support.mjs";
+
+export async function verifyTrialLifecycle({
+  page,
+  root,
+  output,
+  measure,
+  receipt,
+  server,
+}) {
+  const small =
+    "options duration=10 iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\ntarget hp=100000000 def=0 resist%=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
+  const full = await measure("1000 random source trials", small);
+  assert.equal(full.samples[0].seed, 42);
+  assert.equal(full.samples.at(-1).seed, 1041);
+  for (const file of [
+    "examples/mint-native-cycles.nte",
+    "examples/baselines/daffodil.nte",
+    "examples/incoming-shield-cycles.nte",
+  ]) {
+    let text = fs.readFileSync(path.join(root, file), "utf8");
+    text = /iteration=\d+/.test(text)
+      ? text.replace(/iteration=\d+/, "iteration=3")
+      : text.replace("options ", "options iteration=3 ");
+    await measure(file, text);
+  }
+  // A stopped run stays bound to its executed source when the draft changes.
+  receipt.portable_reports = await portableReportAcceptance(page, root, output);
+  receipt.checks.push(receipt.portable_reports.checks);
+  await source(page, small.replace("iteration=1000", "iteration=10000"));
+  await page.locator("#run-btn").click();
+  await page.locator("#stop-btn").waitFor();
+  await page.locator("#result-meta").waitFor({ state: "visible" });
+  await page.locator("#export-report-btn").click();
+  assert.equal(await page.locator("#export-report-png").isDisabled(), true);
+  assert.match(
+    await page.locator("#report-png-reason").innerText(),
+    /finish or stop/,
+  );
+  await page.keyboard.press("Escape");
+  await teamListBusyAcceptance(page, exported);
+  receipt.checks.push(
+    "Team list busy protection and prior executed result identity",
+  );
+  await source(page, small);
+  await page.locator("#run-btn").click();
+  await page.locator("#stop-btn").waitFor();
+  const stopStarted = performance.now();
+  await page.locator("#result-meta").waitFor({ state: "visible" });
+  await page.locator("#stop-btn").press("Enter");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#run-status")
+      ?.textContent.startsWith("Simulation stopped"),
+  );
+  receipt.stop_latency_ms = performance.now() - stopStarted;
+  const prefix = await exported(page);
+  assert.ok(prefix.samples.length > 0 && prefix.samples.length < 1000);
+  const workers = await page.evaluate(() => window.__browserAudit.workers);
+  await source(page, small + "\n# changed editor draft");
+  await page.locator("#tab-results").click();
+  const resumeStarted = performance.now();
+  const resumedResponse = await resumeInBrowser(
+    page,
+    server.url,
+    receipt.artifacts,
+    prefix,
+  );
+  await importResumedReport(page, prefix, resumedResponse);
+  await completed(page);
+  const resumed = await exported(page);
+  assert.deepEqual(resumed.samples, full.samples);
+  assert.deepEqual(resumed.aggregate.metrics, full.aggregate.metrics);
+  assert.equal(resumed.source, small);
+  assert.ok(
+    (await page.evaluate(() => window.__browserAudit.workers)) > workers,
+  );
+  receipt.resume = {
+    retained_trials: prefix.samples.length,
+    wall_ms: performance.now() - resumeStarted,
+    active_work_ms: resumed.aggregate.elapsed_ms - prefix.aggregate.elapsed_ms,
+  };
+  receipt.checks.push(
+    "Stop retains a strict delivered prefix; fresh Worker resume matches uninterrupted seeds/statistics and ignores the edited draft",
+  );
+  // Simulate a saved compiled artifact from stale assets without changing production code.
+  // Reuse the verified incomplete prefix instead of racing another short run.
+  const stalePrefix = structuredClone(prefix);
+  await page.evaluate(() => {
+    window.__browserAudit.corruptResume = true;
+  });
+  const rejectedResume = await resumeInBrowser(
+    page,
+    server.url,
+    receipt.artifacts,
+    stalePrefix,
+  );
+  assert.equal(rejectedResume.type, "ERROR");
+  assert.match(rejectedResume.error, /identity|mismatch|differ|fingerprint/);
+  await page.evaluate(() => {
+    window.__browserAudit.corruptResume = false;
+  });
+  await source(page, small.replace("iteration=1000", "iteration=2"));
+  await page.locator("#run-btn").click();
+  await completed(page);
+  receipt.checks.push(
+    "Incompatible compiled identity remains a visible failure; next run recovers in a fresh Worker",
+  );
+  await page.evaluate(() => {
+    window.__browserAudit.failWithCancellationWord = true;
+  });
+  await source(page, small.replace("iteration=1000", "iteration=2"));
+  await page.locator("#run-btn").click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#run-status")
+      ?.textContent.includes("Execution failed: upstream cancelled"),
+  );
+  await page.evaluate(() => {
+    window.__browserAudit.failWithCancellationWord = false;
+  });
+  receipt.checks.push(
+    "Error prose containing cancelled remains Failed, never Stopped",
+  );
+  return small;
+}
+
+export async function verifyComparison({
+  page,
+  root,
+  measure,
+  receipt,
+  cpu,
+  pageCDP,
+  browserCDP,
+  retainedMemory,
+  workerURL,
+  wasmURL,
+}) {
+  // Native paired comparison is the browser bounded candidate-selection workload.
+  const candidate = fs.readFileSync(
+    path.join(root, "examples/mint-native-cycles.nte"),
+    "utf8",
+  );
+  await measure(
+    "Mint comparison baseline",
+    candidate.replace(/iteration=\d+/, "iteration=2"),
+  );
+  await page
+    .locator("#comparison-source")
+    .fill(
+      fs.readFileSync(
+        path.join(root, "examples/mint-native-cycles-r1.nte"),
+        "utf8",
+      ),
+    );
+  await page.getByLabel("Comparison seeds", { exact: true }).fill("42,43");
+  const start = performance.now(),
+    baselineCPU = await cpu();
+  await page.locator("#compare-sources").click();
+  await page.locator("#export-comparison").waitFor();
+  const comparisonText = await exported(page, "#export-comparison", true);
+  const search = JSON.parse(comparisonText);
+  assert.equal(search.complete, true);
+  assert.equal(search.pairs.length, 2);
+  receipt.comparison = {
+    wall_ms: performance.now() - start,
+    cpu_seconds: (await cpu()) - baselineCPU,
+    bytes: Buffer.byteLength(comparisonText),
+    engine_source_sha256: search.baseline.engine_source_sha256,
+    pairs: search.pairs.length,
+    events: [...search.baseline.runs, ...search.candidate.runs].reduce(
+      (n, run) => n + run.execution.report.total_events_processed,
+      0,
+    ),
+    complete: search.complete,
+    main_heap: await heapUsage(pageCDP.send.bind(pageCDP)),
+    worker_heap: await workerHeap(browserCDP),
+  };
+  receipt.comparison.retained_memory_bytes = retainedMemory(
+    receipt.comparison.main_heap,
+    receipt.comparison.worker_heap,
+  );
+  assert.ok(
+    receipt.comparison.retained_memory_bytes <= 512 * 1024 * 1024 &&
+      receipt.comparison.wall_ms <= 30000 &&
+      receipt.comparison.cpu_seconds <= 30 &&
+      receipt.comparison.bytes <= 64 * 1024 * 1024,
+  );
+  const searchRequest = {
+    schema_version: 1,
+    experiment: {
+      schema_version: 1,
+      seeds: [42, 43],
+      max_events_per_run: 10000,
+      max_total_events: 100000,
+      max_receipt_bytes: 33554432,
+    },
+    objective: { metric: "mean_dps", direction: "maximize" },
+    candidates: [
+      {
+        id: "mind-royale-r1",
+        source: fs.readFileSync(
+          path.join(root, "examples/mint-native-cycles-r1.nte"),
+          "utf8",
+        ),
+      },
+      { id: "mind-royale-r5", source: candidate },
+    ],
+  };
+  const searchCPU = await cpu(),
+    searchStarted = performance.now();
+  receipt.search = await nativeSearch(
+    page,
+    new URL("?source-search-audit", workerURL).href,
+    wasmURL.href,
+    searchRequest,
+  );
+  receipt.search.wall_ms = performance.now() - searchStarted;
+  receipt.search.cpu_seconds = (await cpu()) - searchCPU;
+  receipt.search.main_heap = await heapUsage(pageCDP.send.bind(pageCDP));
+  receipt.search.worker_heap = await workerHeap(
+    browserCDP,
+    "source-search-audit",
+  );
+  receipt.search.retained_memory_bytes = retainedMemory(
+    receipt.search.main_heap,
+    receipt.search.worker_heap,
+  );
+  await page.evaluate(() => {
+    window.__searchWorker.terminate();
+    delete window.__searchWorker;
+    delete window.__searchResult;
+  });
+  assert.equal(receipt.search.complete, true);
+  assert.equal(receipt.search.success, true);
+  assert.equal(receipt.search.completed, 4);
+  assert.equal(receipt.search.ranking.length, 2);
+  assert.equal(
+    receipt.search.engine_source_sha256,
+    receipt.engine_source_sha256,
+  );
+  assert.ok(
+    receipt.search.wall_ms <= 30000 &&
+      receipt.search.cpu_seconds <= 30 &&
+      receipt.search.report_bytes <= 64 * 1024 * 1024 &&
+      receipt.search.retained_memory_bytes <= 512 * 1024 * 1024,
+  );
+  receipt.checks.push(
+    "Actual Rust candidate search over two refinements/two seeds, exact checkpoint text and fresh Worker continuation",
+  );
+}

@@ -151,15 +151,166 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         passive::on_attack_cast(ctx)?;
     }
 
-    // Ordinary Skill (does not activate Surging Crimson) vs Scarlet Descent (Rage Skill).
-    if ability_id == "GA_Shinku_Skill" {
-        let packet_id = ctx
-            .packet_metadata
-            .map(|packet| packet.damage_effect_id.as_str());
-        let rage = packet_id == Some("GE_Player_Shinku_Skill1_Rage_Damage");
-        if rage {
-            ctx.schedule_native_child_packet(
+    match ability_id {
+        "GA_Shinku_Skill" => cast_skill(ctx),
+        "GA_Shinku_UltraSkill" => cast_burst(ctx),
+        _ => Ok(()),
+    }
+}
+
+// Ordinary Skill does not activate Surging Crimson.
+fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let packet_id = ctx
+        .packet_metadata
+        .map(|packet| packet.damage_effect_id.as_str());
+    let rage = packet_id == Some("GE_Player_Shinku_Skill1_Rage_Damage");
+    if rage {
+        ctx.schedule_native_child_packet(
+            "GE_Player_Shinku_Skill2_Rage_Damage",
+            ctx.target_index,
+            ctx.hit_time_us,
+        )?;
+        for target_index in 0..ctx.request.targets.len() {
+            if target_index == ctx.target_index {
+                continue;
+            }
+            for packet in [
+                "GE_Player_Shinku_Skill1_Rage_Damage",
                 "GE_Player_Shinku_Skill2_Rage_Damage",
+            ] {
+                ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
+            }
+        }
+        let fading_cost = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
+        let shinku = ctx.actor.character.shinku_mut()?;
+        if let Some(pool) = &mut shinku.fading_reason {
+            pool.spend_up_to(fading_cost)?;
+        }
+        shinku.skill_rage_ready_us = ctx
+            .time_us
+            .checked_add(PARAMETERS.skill_rage_cooldown_us)
+            .ok_or("Shinku Scarlet Descent cooldown overflow")?;
+        shinku.scarlet_descent_casts += 1;
+        // The first three casts each unlock one Judgment for this stance.
+        if shinku.scarlet_descent_casts <= 3 {
+            shinku.crimson_judgment_stacks += 1;
+        }
+
+        if ctx.config.awakening.has_effect(5) {
+            crate::runtime_api::increment_sequence(ctx.sequence)?;
+            ctx.queue.push(ScheduledGameEvent {
+                time_us: ctx.hit_time_us,
+                priority: CausalPriority::ProcCallback,
+                seq: *ctx.sequence,
+                data: GameEventData::Content(ContentEvent::Shinku(Event::ScarletDescentHeal {
+                    owner: ctx.actor_index,
+                    command: ctx.command_index,
+                })),
+            });
+        }
+    } else if packet_id == Some("GE_Player_Shinku_Skill1_1_Damage") {
+        for packet in [
+            "GE_Player_Shinku_Skill1_2_Damage",
+            "GE_Player_Shinku_Skill1_3_Damage",
+        ] {
+            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
+        }
+        for target_index in 0..ctx.request.targets.len() {
+            if target_index == ctx.target_index {
+                continue;
+            }
+            for packet in [
+                "GE_Player_Shinku_Skill1_1_Damage",
+                "GE_Player_Shinku_Skill1_2_Damage",
+                "GE_Player_Shinku_Skill1_3_Damage",
+            ] {
+                ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
+            }
+        }
+    } else {
+        return Err(
+            "Shinku ordinary Skill train requires the modeled first packet as its admitted primary"
+                .into(),
+        );
+    }
+    if ctx.request.uses_source_timing() {
+        ctx.actor.character.shinku_mut()?.action = Some(Action {
+            start: ctx.time_us,
+            montage: Montage::Skill { rage },
+        });
+    }
+    Ok(())
+}
+
+fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let ability_id = ctx.ability_id;
+    let packet_id = ctx
+        .packet_metadata
+        .map(|packet| packet.damage_effect_id.as_str());
+    if packet_id == Some("GE_Player_Shinku_UltraSkillPre_Rage_Damage") {
+        let is_judgment_dash = ctx
+            .actor
+            .character
+            .shinku()
+            .map(|s| {
+                s.surging_crimson_until_us > ctx.time_us
+                    && s.surging_crimson_until_us.saturating_sub(ctx.time_us) <= 4_000_000
+                    && s.crimson_judgment_stacks > 0
+            })
+            .unwrap_or(false);
+        if is_judgment_dash {
+            for _ in 0..3 {
+                ctx.schedule_native_child_packet(
+                    "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
+                    ctx.target_index,
+                    ctx.hit_time_us,
+                )?;
+            }
+            for target_index in 0..ctx.request.targets.len() {
+                if target_index == ctx.target_index {
+                    continue;
+                }
+                for _ in 0..4 {
+                    ctx.schedule_native_child_packet(
+                        "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
+                        target_index,
+                        ctx.hit_time_us,
+                    )?;
+                }
+            }
+            let shinku = ctx.actor.character.shinku_mut()?;
+            shinku.crimson_judgment_stacks = shinku.crimson_judgment_stacks.saturating_sub(1);
+            if ctx.request.uses_source_timing() {
+                shinku.action = Some(Action {
+                    start: ctx.time_us,
+                    montage: Montage::Judgment {
+                        combo: shinku.crimson_judgment_combo,
+                    },
+                });
+            }
+            shinku.crimson_judgment_combo = true;
+        }
+    } else if packet_id == Some("GE_Player_Shinku_UltraSkill_Rage_Damage") {
+        let is_verdict = ctx
+            .actor
+            .character
+            .shinku()
+            .map(|s| {
+                s.surging_crimson_until_us > ctx.time_us
+                    && s.surging_crimson_until_us.saturating_sub(ctx.time_us) <= 4_000_000
+                    && s.crimson_judgment_stacks == 0
+            })
+            .unwrap_or(false);
+        if is_verdict {
+            for _ in 0..9 {
+                ctx.schedule_native_child_packet(
+                    "GE_Player_Shinku_UltraSkill_Rage_Damage",
+                    ctx.target_index,
+                    ctx.hit_time_us,
+                )?;
+            }
+            ctx.schedule_native_child_packet(
+                "GE_Player_Shinku_UltraSkill2_Rage_Damage",
                 ctx.target_index,
                 ctx.hit_time_us,
             )?;
@@ -167,261 +318,121 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 if target_index == ctx.target_index {
                     continue;
                 }
-                for packet in [
-                    "GE_Player_Shinku_Skill1_Rage_Damage",
-                    "GE_Player_Shinku_Skill2_Rage_Damage",
-                ] {
-                    ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-                }
-            }
-            let fading_cost = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
-            let shinku = ctx.actor.character.shinku_mut()?;
-            if let Some(pool) = &mut shinku.fading_reason {
-                pool.spend_up_to(fading_cost)?;
-            }
-            shinku.skill_rage_ready_us = ctx
-                .time_us
-                .checked_add(PARAMETERS.skill_rage_cooldown_us)
-                .ok_or("Shinku Scarlet Descent cooldown overflow")?;
-            shinku.scarlet_descent_casts += 1;
-            // The first three casts each unlock one Judgment for this stance.
-            if shinku.scarlet_descent_casts <= 3 {
-                shinku.crimson_judgment_stacks += 1;
-            }
-
-            if ctx.config.awakening.has_effect(5) {
-                crate::runtime_api::increment_sequence(ctx.sequence)?;
-                ctx.queue.push(ScheduledGameEvent {
-                    time_us: ctx.hit_time_us,
-                    priority: CausalPriority::ProcCallback,
-                    seq: *ctx.sequence,
-                    data: GameEventData::Content(ContentEvent::Shinku(Event::ScarletDescentHeal {
-                        owner: ctx.actor_index,
-                        command: ctx.command_index,
-                    })),
-                });
-            }
-        } else if packet_id == Some("GE_Player_Shinku_Skill1_1_Damage") {
-            for packet in [
-                "GE_Player_Shinku_Skill1_2_Damage",
-                "GE_Player_Shinku_Skill1_3_Damage",
-            ] {
-                ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
-            }
-            for target_index in 0..ctx.request.targets.len() {
-                if target_index == ctx.target_index {
-                    continue;
-                }
-                for packet in [
-                    "GE_Player_Shinku_Skill1_1_Damage",
-                    "GE_Player_Shinku_Skill1_2_Damage",
-                    "GE_Player_Shinku_Skill1_3_Damage",
-                ] {
-                    ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-                }
-            }
-        } else {
-            return Err("Shinku ordinary Skill train requires the modeled first packet as its admitted primary".into());
-        }
-        if ctx.request.uses_source_timing() {
-            ctx.actor.character.shinku_mut()?.action = Some(Action {
-                start: ctx.time_us,
-                montage: Montage::Skill { rage },
-            });
-        }
-    }
-
-    if ability_id == "GA_Shinku_UltraSkill" {
-        let packet_id = ctx
-            .packet_metadata
-            .map(|packet| packet.damage_effect_id.as_str());
-        if packet_id == Some("GE_Player_Shinku_UltraSkillPre_Rage_Damage") {
-            let is_judgment_dash = ctx
-                .actor
-                .character
-                .shinku()
-                .map(|s| {
-                    s.surging_crimson_until_us > ctx.time_us
-                        && s.surging_crimson_until_us.saturating_sub(ctx.time_us) <= 4_000_000
-                        && s.crimson_judgment_stacks > 0
-                })
-                .unwrap_or(false);
-            if is_judgment_dash {
-                for _ in 0..3 {
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                for target_index in 0..ctx.request.targets.len() {
-                    if target_index == ctx.target_index {
-                        continue;
-                    }
-                    for _ in 0..4 {
-                        ctx.schedule_native_child_packet(
-                            "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
-                            target_index,
-                            ctx.hit_time_us,
-                        )?;
-                    }
-                }
-                let shinku = ctx.actor.character.shinku_mut()?;
-                shinku.crimson_judgment_stacks = shinku.crimson_judgment_stacks.saturating_sub(1);
-                if ctx.request.uses_source_timing() {
-                    shinku.action = Some(Action {
-                        start: ctx.time_us,
-                        montage: Montage::Judgment {
-                            combo: shinku.crimson_judgment_combo,
-                        },
-                    });
-                }
-                shinku.crimson_judgment_combo = true;
-            }
-        } else if packet_id == Some("GE_Player_Shinku_UltraSkill_Rage_Damage") {
-            let is_verdict = ctx
-                .actor
-                .character
-                .shinku()
-                .map(|s| {
-                    s.surging_crimson_until_us > ctx.time_us
-                        && s.surging_crimson_until_us.saturating_sub(ctx.time_us) <= 4_000_000
-                        && s.crimson_judgment_stacks == 0
-                })
-                .unwrap_or(false);
-            if is_verdict {
-                for _ in 0..9 {
+                for _ in 0..10 {
                     ctx.schedule_native_child_packet(
                         "GE_Player_Shinku_UltraSkill_Rage_Damage",
-                        ctx.target_index,
+                        target_index,
                         ctx.hit_time_us,
                     )?;
                 }
                 ctx.schedule_native_child_packet(
                     "GE_Player_Shinku_UltraSkill2_Rage_Damage",
-                    ctx.target_index,
+                    target_index,
                     ctx.hit_time_us,
                 )?;
-                for target_index in 0..ctx.request.targets.len() {
-                    if target_index == ctx.target_index {
-                        continue;
-                    }
-                    for _ in 0..10 {
-                        ctx.schedule_native_child_packet(
-                            "GE_Player_Shinku_UltraSkill_Rage_Damage",
-                            target_index,
-                            ctx.hit_time_us,
-                        )?;
-                    }
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_UltraSkill2_Rage_Damage",
-                        target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                // Client GA_Shinku_UltraSkill_Rage.EndAbilityRemoveGEs clears Surging Crimson
-                // after Verdict's hits settle, rather than before damage evaluation.
-                crate::runtime_api::increment_sequence(ctx.sequence)?;
-                ctx.queue.push(ScheduledGameEvent {
-                    time_us: ctx.hit_time_us,
-                    priority: CausalPriority::ProcCallback,
-                    seq: *ctx.sequence,
-                    data: GameEventData::Content(ContentEvent::Shinku(Event::EndVerdictRage {
-                        owner: ctx.actor_index,
-                        command: ctx.command_index,
-                    })),
-                });
             }
-        } else {
-            if packet_id != super::primary_packet(ability_id) {
-                return Err(
-                    "Shinku Burst train requires the modeled first packet as its admitted primary"
-                        .into(),
-                );
+            // Client GA_Shinku_UltraSkill_Rage.EndAbilityRemoveGEs clears Surging Crimson
+            // after Verdict's hits settle, rather than before damage evaluation.
+            crate::runtime_api::increment_sequence(ctx.sequence)?;
+            ctx.queue.push(ScheduledGameEvent {
+                time_us: ctx.hit_time_us,
+                priority: CausalPriority::ProcCallback,
+                seq: *ctx.sequence,
+                data: GameEventData::Content(ContentEvent::Shinku(Event::EndVerdictRage {
+                    owner: ctx.actor_index,
+                    command: ctx.command_index,
+                })),
+            });
+        }
+    } else {
+        if packet_id != super::primary_packet(ability_id) {
+            return Err(
+                "Shinku Burst train requires the modeled first packet as its admitted primary"
+                    .into(),
+            );
+        }
+        ctx.schedule_native_child_packet(
+            "GE_Player_Shinku_UltraSkill2_Damage",
+            ctx.target_index,
+            ctx.hit_time_us,
+        )?;
+        for _ in 0..5 {
+            ctx.schedule_native_child_packet(
+                "GE_Player_Shinku_UltraSkill3_Damage",
+                ctx.target_index,
+                ctx.hit_time_us,
+            )?;
+        }
+        ctx.schedule_native_child_packet(
+            "GE_Player_Shinku_UltraSkill4_Damage",
+            ctx.target_index,
+            ctx.hit_time_us,
+        )?;
+        ctx.schedule_native_child_packet(
+            "GE_Player_Shinku_UltraSkill5_Damage",
+            ctx.target_index,
+            ctx.hit_time_us,
+        )?;
+        for target_index in 0..ctx.request.targets.len() {
+            if target_index == ctx.target_index {
+                continue;
             }
             ctx.schedule_native_child_packet(
+                "GE_Player_Shinku_UltraSkill1_Damage",
+                target_index,
+                ctx.hit_time_us,
+            )?;
+            ctx.schedule_native_child_packet(
                 "GE_Player_Shinku_UltraSkill2_Damage",
-                ctx.target_index,
+                target_index,
                 ctx.hit_time_us,
             )?;
             for _ in 0..5 {
                 ctx.schedule_native_child_packet(
                     "GE_Player_Shinku_UltraSkill3_Damage",
-                    ctx.target_index,
+                    target_index,
                     ctx.hit_time_us,
                 )?;
             }
             ctx.schedule_native_child_packet(
                 "GE_Player_Shinku_UltraSkill4_Damage",
-                ctx.target_index,
+                target_index,
                 ctx.hit_time_us,
             )?;
             ctx.schedule_native_child_packet(
                 "GE_Player_Shinku_UltraSkill5_Damage",
-                ctx.target_index,
+                target_index,
                 ctx.hit_time_us,
             )?;
-            for target_index in 0..ctx.request.targets.len() {
-                if target_index == ctx.target_index {
-                    continue;
-                }
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Shinku_UltraSkill1_Damage",
-                    target_index,
-                    ctx.hit_time_us,
-                )?;
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Shinku_UltraSkill2_Damage",
-                    target_index,
-                    ctx.hit_time_us,
-                )?;
-                for _ in 0..5 {
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_UltraSkill3_Damage",
-                        target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Shinku_UltraSkill4_Damage",
-                    target_index,
-                    ctx.hit_time_us,
-                )?;
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Shinku_UltraSkill5_Damage",
-                    target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
-            let fading_max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
-            let paid_burst_until_us = ctx
-                .actor
-                .ability_cooldowns
-                .get(ability_id)
-                .copied()
-                .ok_or("Shinku Burst admission did not commit a cooldown")?;
-            let shinku = ctx.actor.character.shinku_mut()?;
-            if let Some(pool) = &mut shinku.fading_reason {
-                pool.spend_up_to(fading_max)?;
-            }
-            shinku.paid_burst_until_us = paid_burst_until_us;
-            shinku.surging_crimson_until_us = ctx
-                .time_us
-                .checked_add(PARAMETERS.rage_duration_us)
-                .ok_or("Shinku surging_crimson deadline overflow")?;
-            shinku.skill_rage_ready_us = 0;
-            shinku.scarlet_descent_casts = 0;
-            shinku.crimson_judgment_stacks = 0;
-            shinku.crimson_judgment_combo = false;
-            ctx.actor.ability_cooldowns.remove("GA_Shinku_Skill");
-            if ctx.config.awakening.has_effect(5) {
-                passive::apply_a5_def_buff(
-                    ctx.buffs,
-                    ctx.actor_index,
-                    ctx.world_time_us,
-                    PARAMETERS.rage_duration_us,
-                )?;
-            }
+        }
+        let fading_max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
+        let paid_burst_until_us = ctx
+            .actor
+            .ability_cooldowns
+            .get(ability_id)
+            .copied()
+            .ok_or("Shinku Burst admission did not commit a cooldown")?;
+        let shinku = ctx.actor.character.shinku_mut()?;
+        if let Some(pool) = &mut shinku.fading_reason {
+            pool.spend_up_to(fading_max)?;
+        }
+        shinku.paid_burst_until_us = paid_burst_until_us;
+        shinku.surging_crimson_until_us = ctx
+            .time_us
+            .checked_add(PARAMETERS.rage_duration_us)
+            .ok_or("Shinku surging_crimson deadline overflow")?;
+        shinku.skill_rage_ready_us = 0;
+        shinku.scarlet_descent_casts = 0;
+        shinku.crimson_judgment_stacks = 0;
+        shinku.crimson_judgment_combo = false;
+        ctx.actor.ability_cooldowns.remove("GA_Shinku_Skill");
+        if ctx.config.awakening.has_effect(5) {
+            passive::apply_a5_def_buff(
+                ctx.buffs,
+                ctx.actor_index,
+                ctx.world_time_us,
+                PARAMETERS.rage_duration_us,
+            )?;
         }
     }
 

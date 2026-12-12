@@ -8,58 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const TABLES: [&str; 0] = [];
 
-fn csv_records(csv: &str) -> Result<Vec<Vec<String>>, String> {
-    let mut chars = csv.trim_start_matches('\u{feff}').chars().peekable();
-    let mut records = Vec::new();
-    let mut row = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let mut closed = false;
-    while let Some(c) = chars.next() {
-        if quoted {
-            if c == '"' {
-                if chars.peek() == Some(&'"') {
-                    chars.next();
-                    field.push('"');
-                } else {
-                    quoted = false;
-                    closed = true;
-                }
-            } else {
-                field.push(c);
-            }
-            continue;
-        }
-        if closed && !matches!(c, ',' | '\r' | '\n') {
-            return Err("unexpected text after quoted CSV field".into());
-        }
-        match c {
-            '"' if field.is_empty() && !closed => quoted = true,
-            '"' => return Err("quote inside unquoted CSV field".into()),
-            ',' => {
-                row.push(std::mem::take(&mut field));
-                closed = false;
-            }
-            '\r' | '\n' => {
-                if c == '\r' && chars.next() != Some('\n') {
-                    return Err("CSV row CR must be followed by LF".into());
-                }
-                row.push(std::mem::take(&mut field));
-                records.push(std::mem::take(&mut row));
-                closed = false;
-            }
-            _ => field.push(c),
-        }
-    }
-    if quoted {
-        return Err("unterminated quoted CSV field".into());
-    }
-    if !row.is_empty() || !field.is_empty() || closed {
-        row.push(field);
-        records.push(row);
-    }
-    Ok(records)
-}
+mod csv;
+use csv::csv_records;
 
 fn field_evidence(table: &Table, id: &str, field: &str) -> Value {
     let mut evidence = table.evidence(id);

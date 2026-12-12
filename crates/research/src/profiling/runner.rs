@@ -5,6 +5,115 @@ pub fn run_pilot(
     request: &PilotRequest,
     limits: &ExecutionLimits,
 ) -> Result<PilotReport, String> {
+    let roster_size = validate_request(coverage, request)?;
+    let mut semantic_request = serde_json::to_value(request).map_err(|e| e.to_string())?;
+    let fields = semantic_request
+        .as_object_mut()
+        .ok_or("request must be an object")?;
+    fields.remove("resume_checkpoint");
+    fields.remove("budget");
+    let request_bytes = serde_json::to_vec(&serde_json::json!({"request":semantic_request,"coverage":coverage,"limits":limits,"engine":ENGINE_SOURCE_SHA256,"version":ENGINE_VERSION})).map_err(|e| e.to_string())?;
+    let request_sha256 = sha256(&request_bytes);
+
+    let planned_units = plan_units(request);
+    let Progress {
+        mut completed_units,
+        mut failed_units,
+        mut cumulative_sha256,
+        resume_count,
+    } = resume(request, &planned_units, &request_sha256)?;
+    let start_unit_index = completed_units.len() + failed_units.len();
+    let batch_start = Instant::now();
+    for (newly_completed, unit) in planned_units[start_unit_index..].iter().enumerate() {
+        if request
+            .budget
+            .max_units_per_checkpoint
+            .is_some_and(|max| newly_completed >= max)
+        {
+            break;
+        }
+        if request
+            .budget
+            .max_wall_time_ms
+            .is_some_and(|max_ms| batch_start.elapsed().as_millis() as u64 >= max_ms)
+        {
+            break;
+        }
+
+        match execute_pilot_unit(unit, request, limits) {
+            Ok(u_result) => {
+                cumulative_sha256 =
+                    sha256(format!("{}:{}", cumulative_sha256, u_result.unit_sha256).as_bytes());
+                completed_units.push(u_result);
+            }
+            Err(reason)
+                if reason.contains("unsupported preview action:")
+                    || reason.starts_with(
+                        "Fireflies team-hit geometry requires exactly one target; received ",
+                    ) =>
+            {
+                let failure = measurement::failed_unit_receipt(unit, reason)?;
+                cumulative_sha256 =
+                    sha256(format!("{}:{}", cumulative_sha256, failure.failure_sha256).as_bytes());
+                failed_units.push(failure);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+
+    let next_unit_index = completed_units.len() + failed_units.len();
+    let is_complete = next_unit_index == planned_units.len();
+
+    let mut checkpoint = PilotCheckpoint {
+        checkpoint_id: String::new(),
+        schema_version: 1,
+        request_sha256: request_sha256.clone(),
+        cumulative_sha256: cumulative_sha256.clone(),
+        completed_units: completed_units.clone(),
+        failed_units: failed_units.clone(),
+        next_unit_index,
+        total_planned_units: planned_units.len(),
+        is_complete,
+        resume_count,
+    };
+    checkpoint.checkpoint_id = measurement::checkpoint_hash(&checkpoint)?;
+
+    let profiling = summarize(&completed_units, failed_units.len())?;
+    let projection = project_workload(roster_size, &profiling);
+    let pruned_receipts = prune(request, &completed_units, is_complete);
+    Ok(PilotReport {
+        schema_version: 1,
+        report_kind: VERSION.into(),
+        content_id: "ntesim-current".into(),
+        status: "INCOMPLETE".into(),
+        quality: Quality::Incomplete,
+        game_dps_computed: false,
+        acceptance_ready: false,
+        request_sha256,
+        engine_version: ENGINE_VERSION.to_string(),
+        engine_source_sha256: ENGINE_SOURCE_SHA256.to_string(),
+        profiling,
+        projection,
+        checkpoint,
+        pruned_receipts,
+        blockers: [
+            "Native animation frame dispatch and input buffer timelines remain unverified".into(),
+            "Profiling measurements reflect current partial/synthetic Rust execution kernel, not final native engine".into(),
+            "Extrapolated Stage G workload is a planning projection without a measured uncertainty estimate".into(),
+        ]
+        .into_iter()
+        .chain(failed_units.iter().map(|failure| {
+            format!(
+                "Pilot unit {} is unsupported: {}",
+                failure.unit_index, failure.reason
+            )
+        }))
+        .collect(),
+        input_hashes: BTreeMap::new(),
+    })
+}
+
+fn validate_request(coverage: &Value, request: &PilotRequest) -> Result<usize, String> {
     if request.schema_version != 1 {
         return Err("unsupported schema version: expected 1".into());
     }
@@ -78,35 +187,43 @@ pub fn run_pilot(
         }
     }
 
-    let mut semantic_request = serde_json::to_value(request).map_err(|e| e.to_string())?;
-    let fields = semantic_request
-        .as_object_mut()
-        .ok_or("request must be an object")?;
-    fields.remove("resume_checkpoint");
-    fields.remove("budget");
-    let request_bytes = serde_json::to_vec(&serde_json::json!({"request":semantic_request,"coverage":coverage,"limits":limits,"engine":ENGINE_SOURCE_SHA256,"version":ENGINE_VERSION})).map_err(|e| e.to_string())?;
-    let request_sha256 = sha256(&request_bytes);
+    Ok(released_ids.len())
+}
 
+fn plan_units(request: &PilotRequest) -> Vec<PilotExecutionUnit> {
     let mut planned_units = Vec::new();
-    let mut unit_idx = 0;
     for team in &request.teams {
         for scenario in &request.scenarios {
             for timing in &request.timing_multipliers {
                 for seed in &request.seeds {
                     planned_units.push(PilotExecutionUnit {
-                        unit_index: unit_idx,
+                        unit_index: planned_units.len(),
                         team: team.clone(),
                         scenario_kind: *scenario,
                         timing_multiplier: *timing,
                         seed: *seed,
                     });
-                    unit_idx += 1;
                 }
             }
         }
     }
 
-    let (mut completed_units, mut failed_units, mut cumulative_sha256, resume_count) =
+    planned_units
+}
+
+struct Progress {
+    completed_units: Vec<PilotUnitResult>,
+    failed_units: Vec<PilotUnitFailure>,
+    cumulative_sha256: String,
+    resume_count: usize,
+}
+
+fn resume(
+    request: &PilotRequest,
+    planned_units: &[PilotExecutionUnit],
+    request_sha256: &str,
+) -> Result<Progress, String> {
+    let (completed_units, failed_units, cumulative_sha256, resume_count) =
         if let Some(cp) = &request.resume_checkpoint {
             if cp.schema_version != 1 {
                 return Err("unsupported checkpoint schema version: expected 1".into());
@@ -214,64 +331,19 @@ pub fn run_pilot(
             (Vec::new(), Vec::new(), sha256(b"pilot-seed-start"), 0)
         };
 
-    let start_unit_index = completed_units.len() + failed_units.len();
-    let batch_start = Instant::now();
-    for (newly_completed, unit) in planned_units[start_unit_index..].iter().enumerate() {
-        if request
-            .budget
-            .max_units_per_checkpoint
-            .is_some_and(|max| newly_completed >= max)
-        {
-            break;
-        }
-        if request
-            .budget
-            .max_wall_time_ms
-            .is_some_and(|max_ms| batch_start.elapsed().as_millis() as u64 >= max_ms)
-        {
-            break;
-        }
-
-        match execute_pilot_unit(unit, request, limits) {
-            Ok(u_result) => {
-                cumulative_sha256 =
-                    sha256(format!("{}:{}", cumulative_sha256, u_result.unit_sha256).as_bytes());
-                completed_units.push(u_result);
-            }
-            Err(reason)
-                if reason.contains("unsupported preview action:")
-                    || reason.starts_with(
-                        "Fireflies team-hit geometry requires exactly one target; received ",
-                    ) =>
-            {
-                let failure = measurement::failed_unit_receipt(unit, reason)?;
-                cumulative_sha256 =
-                    sha256(format!("{}:{}", cumulative_sha256, failure.failure_sha256).as_bytes());
-                failed_units.push(failure);
-            }
-            Err(error) => return Err(error),
-        }
-    }
-
-    let next_unit_index = completed_units.len() + failed_units.len();
-    let is_complete = next_unit_index == planned_units.len();
-
-    let mut checkpoint = PilotCheckpoint {
-        checkpoint_id: String::new(),
-        schema_version: 1,
-        request_sha256: request_sha256.clone(),
-        cumulative_sha256: cumulative_sha256.clone(),
-        completed_units: completed_units.clone(),
-        failed_units: failed_units.clone(),
-        next_unit_index,
-        total_planned_units: planned_units.len(),
-        is_complete,
+    Ok(Progress {
+        completed_units,
+        failed_units,
+        cumulative_sha256,
         resume_count,
-    };
-    checkpoint.checkpoint_id = measurement::checkpoint_hash(&checkpoint)?;
+    })
+}
 
+fn summarize(
+    completed_units: &[PilotUnitResult],
+    units_failed: usize,
+) -> Result<PilotProfilingSummary, String> {
     let units_completed = completed_units.len();
-    let units_failed = failed_units.len();
     let total_wall_time_us = completed_units.iter().try_fold(0u64, |sum, unit| {
         sum.checked_add(unit.elapsed_us)
             .ok_or("profiling time overflow")
@@ -320,7 +392,7 @@ pub fn run_pilot(
         .checked_div(units_completed)
         .unwrap_or(0);
 
-    let profiling = PilotProfilingSummary {
+    Ok(PilotProfilingSummary {
         units_completed,
         units_failed,
         total_wall_time_us,
@@ -332,9 +404,15 @@ pub fn run_pilot(
         throughput_runs_per_second,
         peak_memory_estimate_bytes,
         average_storage_bytes_per_result,
-    };
+    })
+}
 
-    let roster_size = released_ids.len();
+fn project_workload(
+    roster_size: usize,
+    profile: &PilotProfilingSummary,
+) -> StageGWorkloadProjection {
+    let average_us_per_unit = profile.average_us_per_unit;
+    let average_storage_bytes_per_result = profile.average_storage_bytes_per_result;
     let total_four_character_combinations = if roster_size >= 4 {
         roster_size * (roster_size - 1) * (roster_size - 2) * (roster_size - 3) / 24
     } else {
@@ -365,7 +443,7 @@ pub fn run_pilot(
         * average_storage_bytes_per_result as f64)
         / (1024.0 * 1024.0);
 
-    let projection = StageGWorkloadProjection {
+    StageGWorkloadProjection {
         total_four_character_combinations,
         scenarios_per_combination,
         screening_seeds_per_scenario,
@@ -385,8 +463,14 @@ pub fn run_pilot(
             "Estimated CPU hours depend on host core count and parallelization scaling".into(),
             "Multi-target (4-target) scenarios process ~4x hit events, contributing to the ±25% execution variance".into(),
         ],
-    };
+    }
+}
 
+fn prune(
+    request: &PilotRequest,
+    completed_units: &[PilotUnitResult],
+    is_complete: bool,
+) -> Vec<PrunedCandidateReceipt> {
     let mut pruned_receipts = Vec::new();
     if let Some(threshold_pct) = request
         .budget
@@ -394,7 +478,7 @@ pub fn run_pilot(
         .filter(|_| is_complete)
     {
         let mut team_dps_map: BTreeMap<(String, String), Vec<f64>> = BTreeMap::new();
-        for u in &completed_units {
+        for u in completed_units {
             if u.timing_multiplier.numerator == u.timing_multiplier.denominator {
                 team_dps_map
                     .entry((u.scenario.clone(), u.team.clone()))
@@ -445,34 +529,5 @@ pub fn run_pilot(
         }
     }
 
-    Ok(PilotReport {
-        schema_version: 1,
-        report_kind: VERSION.into(),
-        content_id: "ntesim-current".into(),
-        status: "INCOMPLETE".into(),
-        quality: Quality::Incomplete,
-        game_dps_computed: false,
-        acceptance_ready: false,
-        request_sha256,
-        engine_version: ENGINE_VERSION.to_string(),
-        engine_source_sha256: ENGINE_SOURCE_SHA256.to_string(),
-        profiling,
-        projection,
-        checkpoint,
-        pruned_receipts,
-        blockers: [
-            "Native animation frame dispatch and input buffer timelines remain unverified".into(),
-            "Profiling measurements reflect current partial/synthetic Rust execution kernel, not final native engine".into(),
-            "Extrapolated Stage G workload is a planning projection without a measured uncertainty estimate".into(),
-        ]
-        .into_iter()
-        .chain(failed_units.iter().map(|failure| {
-            format!(
-                "Pilot unit {} is unsupported: {}",
-                failure.unit_index, failure.reason
-            )
-        }))
-        .collect(),
-        input_hashes: BTreeMap::new(),
-    })
+    pruned_receipts
 }

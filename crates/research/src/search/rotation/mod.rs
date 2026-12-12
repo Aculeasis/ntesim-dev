@@ -84,7 +84,7 @@ fn ordered_scores(mut scores: Vec<(usize, u128)>, direction: Direction) -> Vec<(
     scores
 }
 
-pub fn run(fixture: &[u8], request_bytes: &[u8]) -> Result<Report, String> {
+fn prepare(fixture: &[u8], request_bytes: &[u8]) -> Result<(Request, Vec<u8>, usize), String> {
     if request_bytes.len() > 1_048_576 {
         return Err("search request exceeds 1 MiB".into());
     }
@@ -131,14 +131,17 @@ pub fn run(fixture: &[u8], request_bytes: &[u8]) -> Result<Report, String> {
             return Err("search combined events exceed 1000000".into());
         }
     }
+    Ok((request, seeds, estimated_max_events))
+}
+
+pub fn run(fixture: &[u8], request_bytes: &[u8]) -> Result<Report, String> {
+    let (request, seeds, estimated_max_events) = prepare(fixture, request_bytes)?;
     let mut candidates = Vec::new();
-    let mut eligible_candidates = 0;
     let mut scores = Vec::new();
     for (index, candidate) in request.candidates.iter().enumerate() {
         let report = batch::run(fixture, &candidate.source, &seeds)
             .map_err(|e| format!("candidate {}: {e}", candidate.id))?;
         if report.complete {
-            eligible_candidates += 1;
             let stats = &report.target_statistics.as_ref().unwrap()[&request.objective.target]
                 [&request.objective.metric];
             if stats.mean_denominator != request.seeds.len() {
@@ -156,6 +159,7 @@ pub fn run(fixture: &[u8], request_bytes: &[u8]) -> Result<Report, String> {
             batch: report,
         });
     }
+    let eligible_candidates = scores.len();
     let complete = eligible_candidates == candidates.len();
     let (ranking, best_candidate_ids) = if complete {
         // All candidates share the same denominator, so compare exact integer sums.

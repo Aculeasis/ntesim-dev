@@ -271,30 +271,7 @@ impl Trial<'_> {
         let same_actor_switch = matches!(&command, GameActionCommand::SwitchActor { .. })
             && actor == self.execution.state.active_actor_index;
         let now = self.execution.state.current_time_us;
-        match &mut command {
-            GameActionCommand::InvokeAbility {
-                timestamp_us,
-                actor_index,
-                ..
-            }
-            | GameActionCommand::PlayerInput {
-                timestamp_us,
-                actor_index,
-                ..
-            } => {
-                *timestamp_us = 0;
-                *actor_index = actor;
-            }
-            GameActionCommand::SwitchActor {
-                timestamp_us,
-                target_actor_index,
-                ..
-            } => {
-                *timestamp_us = 0;
-                *target_actor_index = actor;
-            }
-            _ => return Err("Invalid public action descriptor.".into()),
-        }
+        super::resolution::normalize(&mut command, actor)?;
         if let GameActionCommand::PlayerInput {
             critical_success, ..
         } = &mut command
@@ -302,9 +279,10 @@ impl Trial<'_> {
             *critical_success = params.critical;
         }
 
-        let resolved = self
-            .program
-            .resolve_action(actor, name, descriptor, command, params)?;
+        let resolved =
+            self.program
+                .action_cache
+                .resolve(self.program, actor, name, command, params)?;
         let index = self.request.actions.len();
         let mut projected_command = resolved.projected_command.clone();
         projected_command.set_timestamp_us(now);

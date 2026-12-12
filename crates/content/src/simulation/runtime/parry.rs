@@ -51,17 +51,16 @@ impl PreparedExecution {
     pub(super) fn reject_entry_parry(&mut self, command: usize) {
         let message = "Assumed entry parry requires a live charge and an eligible distinct entry."
             .to_string();
-        self.rejected_action = Some(crate::simulation::GameRejectedAction {
-            command_index: command,
-            time_us: self.state.current_time_us,
-            actor_index: self.state.active_actor_index,
-            reason: crate::simulation::GameAdmissionReason::Other {
-                message: message.clone(),
+        self.reject_action(
+            command,
+            self.state.active_actor_index,
+            crate::simulation::rejection::AdmissionFailure {
+                reason: crate::simulation::GameAdmissionReason::Other {
+                    message: message.clone(),
+                },
+                message,
             },
-        });
-        self.halt_diagnostic = Some(message);
-        self.success = false;
-        self.execution_completed = false;
+        );
     }
 }
 

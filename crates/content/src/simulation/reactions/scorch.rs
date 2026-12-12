@@ -72,38 +72,20 @@ pub(super) fn apply_scorch_with_application(
             existing.stacks.saturating_add(1).min(stack_cap)
         })
     };
-    let (generation, phase_origin_us, mut scheduled_until_us, expires_at_us) = match refresh {
-        Some(existing) => {
-            let expires_at_us = now_us
-                .checked_add(SCORCH_DURATION_US)
-                .ok_or("Scorch expiry overflow")?;
-            (
-                existing.generation,
-                existing.phase_origin_us,
-                existing.scheduled_until_us,
-                expires_at_us,
-            )
-        }
-        None => {
-            let generation = ctx.state.reactions.next_id;
-            ctx.state.reactions.next_id += 1;
-            (
-                generation,
-                now_us,
-                now_us,
-                now_us
-                    .checked_add(SCORCH_DURATION_US)
-                    .ok_or("Scorch expiry overflow")?,
-            )
-        }
+    let (generation, phase_origin_us, mut scheduled_until_us) = match refresh {
+        Some(existing) => (
+            existing.generation,
+            existing.phase_origin_us,
+            existing.scheduled_until_us,
+        ),
+        None => (ctx.state.reactions.allocate_generation(), now_us, now_us),
     };
+    let expires_at_us = now_us
+        .checked_add(SCORCH_DURATION_US)
+        .ok_or("Scorch expiry overflow")?;
     let discord_generation = match existing_discord_generation {
         Some(generation) if application != Application::New => generation,
-        _ => {
-            let generation = ctx.state.reactions.next_id;
-            ctx.state.reactions.next_id += 1;
-            generation
-        }
+        _ => ctx.state.reactions.allocate_generation(),
     };
     while let Some(tick_us) = scheduled_until_us.checked_add(SCORCH_TICK_INTERVAL_US) {
         if tick_us > expires_at_us {
@@ -161,22 +143,36 @@ pub(super) fn apply_scorch_with_application(
             ..Default::default()
         },
     );
+    if !resonance_refresh {
+        apply_temperance(ctx, target_index, expires_at_us)?;
+    }
+    super::try_discord_pair(
+        ctx,
+        target_index,
+        snapshot.owner_index,
+        snapshot.command_index,
+    )
+}
+
+fn apply_temperance(
+    ctx: &mut EventContext<'_>,
+    target_index: usize,
+    expires_at_us: u64,
+) -> Result<(), String> {
     use crate::characters::adler::temperance;
-    if !resonance_refresh
-        && let Some(effect) = temperance::on_scorch(
-            ctx.request,
-            &ctx.state.actors,
-            &mut ctx.state.buffs,
-            target_index,
-            ctx.state.mode_clock.relative_us(),
-            |stream, count| {
-                ctx.state
-                    .reactions
-                    .reaction_rng()?
-                    .uniform_value(stream, count)
-            },
-        )?
-    {
+    if let Some(effect) = temperance::on_scorch(
+        ctx.request,
+        &ctx.state.actors,
+        &mut ctx.state.buffs,
+        target_index,
+        ctx.state.mode_clock.relative_us(),
+        |stream, count| {
+            ctx.state
+                .reactions
+                .reaction_rng()?
+                .uniform_value(stream, count)
+        },
+    )? {
         if effect.track_attack_expiry {
             // Report live target ATK even when its expiry falls in an idle gap.
             crate::runtime_api::increment_sequence(ctx.sequence)?;
@@ -196,12 +192,7 @@ pub(super) fn apply_scorch_with_application(
             }
         });
     }
-    super::try_discord_pair(
-        ctx,
-        target_index,
-        snapshot.owner_index,
-        snapshot.command_index,
-    )
+    Ok(())
 }
 
 pub(in crate::simulation) fn refresh_scorch_from_word(

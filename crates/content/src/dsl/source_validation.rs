@@ -163,6 +163,65 @@ pub(super) fn validate(
     )
 }
 
+fn validate_set(
+    destination: &SetDestination,
+    value: &Expression,
+    loc: &SourceLocation,
+    config: &super::configuration::CompiledConfiguration,
+    shadowed: &BTreeSet<&str>,
+    evaluator: &mut Evaluator,
+) -> Result<(), Diagnostic> {
+    let constants = &config.constants;
+    let targets = &config.targets;
+    match destination {
+        SetDestination::LacrimosaTechnique => {
+            return Err(super::configuration::failure(
+                "Lacrimosa's technique must be set before rotation.".into(),
+                loc,
+            ));
+        }
+        SetDestination::MenacingGaze | SetDestination::CycleEnergy(_) => {
+            if matches!(destination, SetDestination::MenacingGaze)
+                && !config.actors.iter().any(|actor| {
+                    actor.actor.character_id == crate::characters::shinku::CHARACTER_ID
+                })
+            {
+                return Err(super::configuration::failure(
+                    "set shinku.res.menacing_gaze requires Shinku in the party.".into(),
+                    loc,
+                ));
+            }
+            scalar(
+                value,
+                ExactNumber::to_safe_integer,
+                constants,
+                shadowed,
+                evaluator,
+            )?;
+        }
+        SetDestination::TargetGauge(target) => {
+            let index = super::action_parameters::target(target, targets.len())
+                .map_err(|message| super::configuration::failure(message, &target.loc))?;
+            if targets[index].break_profile.is_none() {
+                return Err(super::configuration::failure(
+                    format!("Target t{index} requires an explicit Break profile."),
+                    &target.loc,
+                ));
+            }
+            if closed(value, constants, shadowed) {
+                let result = evaluator
+                    .evaluate(value, constants)
+                    .map_err(Diagnostic::from)?;
+                result
+                    .number()
+                    .and_then(|number| number.to_safe_ratio())
+                    .map_err(|message| super::configuration::failure(message, &value.loc))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn validate_block<'a>(
     block: &'a [Statement],
     loop_binding: Option<&'a str>,
@@ -182,71 +241,14 @@ fn validate_block<'a>(
     }
     for statement in block {
         match &statement.kind {
-            StatementKind::Set {
-                destination: SetDestination::LacrimosaTechnique,
-                ..
-            } => {
-                return Err(super::configuration::failure(
-                    "Lacrimosa's technique must be set before rotation.".into(),
-                    &statement.loc,
-                ));
-            }
-            StatementKind::Set {
-                destination: SetDestination::MenacingGaze,
+            StatementKind::Set { destination, value } => validate_set(
+                destination,
                 value,
-            } => {
-                if !config.actors.iter().any(|actor| {
-                    actor.actor.character_id == crate::characters::shinku::CHARACTER_ID
-                }) {
-                    return Err(super::configuration::failure(
-                        "set shinku.res.menacing_gaze requires Shinku in the party.".into(),
-                        &statement.loc,
-                    ));
-                }
-                scalar(
-                    value,
-                    ExactNumber::to_safe_integer,
-                    constants,
-                    shadowed,
-                    evaluator,
-                )?;
-            }
-            StatementKind::Set {
-                destination: SetDestination::CycleEnergy(_),
-                value,
-            } => {
-                scalar(
-                    value,
-                    ExactNumber::to_safe_integer,
-                    constants,
-                    shadowed,
-                    evaluator,
-                )?;
-            }
-            StatementKind::Set {
-                destination: SetDestination::TargetGauge(target),
-                value: expression,
-            } => {
-                let index = super::action_parameters::target(target, targets.len())
-                    .map_err(|message| super::configuration::failure(message, &target.loc))?;
-                if targets[index].break_profile.is_none() {
-                    return Err(super::configuration::failure(
-                        format!("Target t{index} requires an explicit Break profile."),
-                        &target.loc,
-                    ));
-                }
-                if closed(expression, constants, shadowed) {
-                    let value = evaluator
-                        .evaluate(expression, constants)
-                        .map_err(Diagnostic::from)?;
-                    value
-                        .number()
-                        .and_then(|number| number.to_safe_ratio())
-                        .map_err(|message| {
-                            super::configuration::failure(message, &expression.loc)
-                        })?;
-                }
-            }
+                &statement.loc,
+                config,
+                shadowed,
+                evaluator,
+            )?,
             StatementKind::ActionList { actions, .. } => {
                 for action in actions {
                     action_scalar_inputs(action, targets.len(), constants, shadowed, evaluator)?;

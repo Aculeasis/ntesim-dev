@@ -3,6 +3,83 @@ use super::*;
 pub fn run_execution_scenario(
     request: &ExecutionScenarioRequest,
 ) -> Result<ExecutionScenarioReport, ExecutionError> {
+    let limits = validate_request(request)?;
+    let mut state = prepare_state(request, &limits)?;
+    let (mut queue, mut sequence_counter) = schedule_steps(request)?;
+    let mut total_events_processed = 0u64;
+    let mut total_invariants_checked = 0usize;
+    let mut halt_diagnostic: Option<HaltDiagnostic> = None;
+
+    let init_checks = verify_state_invariants(&state, &limits)?;
+    total_invariants_checked += init_checks;
+
+    while let Some(queued) = queue.pop() {
+        if total_events_processed >= limits.max_events {
+            halt_diagnostic = Some(HaltDiagnostic {
+                failed_step_index: queued.source_step,
+                time_us: queued.time_us,
+                code: "LIMIT_EXCEEDED".into(),
+                message: format!("total events exceeded limit {}", limits.max_events),
+            });
+            break;
+        }
+        let pre_step_state = state.clone();
+        let outcome = execute_step_action(
+            &mut state,
+            queued.time_us,
+            &queued.action,
+            &limits,
+            &mut sequence_counter,
+            &mut queue,
+        )
+        .map_err(|error| (failure_code(&error), error))
+        .and_then(|event| {
+            // A settled step counts even when its postcondition fails.
+            total_events_processed += 1;
+            state.last_event_time_us = queued.time_us;
+            state.events.push(event);
+            verify_state_invariants(&state, &limits).map_err(|error| ("INVARIANT_VIOLATION", error))
+        });
+        match outcome {
+            Ok(checks) => total_invariants_checked += checks,
+            Err((code, error)) => {
+                state = pre_step_state;
+                halt_diagnostic = Some(HaltDiagnostic {
+                    failed_step_index: queued.source_step,
+                    time_us: queued.time_us,
+                    code: code.into(),
+                    message: error.to_string(),
+                });
+                break;
+            }
+        }
+    }
+
+    total_invariants_checked += verify_state_invariants(&state, &limits)?;
+    finish(
+        request,
+        state,
+        halt_diagnostic,
+        total_events_processed,
+        total_invariants_checked,
+    )
+}
+
+fn failure_code(error: &ExecutionError) -> &'static str {
+    match error {
+        ExecutionError::ResourceShortage { .. } => "RESOURCE_SHORTAGE",
+        ExecutionError::ActorLocked { .. } => "ACTOR_LOCKED",
+        ExecutionError::ActorOnCooldown { .. } => "ACTOR_ON_COOLDOWN",
+        ExecutionError::ActorNotActive { .. } => "ACTOR_NOT_ACTIVE",
+        ExecutionError::ActorDead(..) => "ACTOR_DEAD",
+        ExecutionError::TargetDead(..) => "TARGET_DEAD",
+        ExecutionError::ProcDepthExceeded { .. } => "PROC_DEPTH_EXCEEDED",
+        ExecutionError::LimitExceeded { .. } => "LIMIT_EXCEEDED",
+        _ => "EXECUTION_ERROR",
+    }
+}
+
+fn validate_request(request: &ExecutionScenarioRequest) -> Result<ExecutionLimits, ExecutionError> {
     if request.schema_version != 1 {
         return Err(ExecutionError::ExtraField(format!(
             "unsupported schema_version {}",
@@ -36,7 +113,13 @@ pub fn run_execution_scenario(
             max: limits.max_horizon_us,
         });
     }
+    Ok(limits)
+}
 
+fn prepare_state(
+    request: &ExecutionScenarioRequest,
+    limits: &ExecutionLimits,
+) -> Result<SimState, ExecutionError> {
     let mut actors = Vec::with_capacity(request.actors.len());
     for (index, a) in request.actors.iter().enumerate() {
         if a.actor_index != index {
@@ -171,7 +254,20 @@ pub fn run_execution_scenario(
             },
         );
     }
+    Ok(SimState {
+        active_actor: request.active_actor,
+        actors,
+        targets,
+        pools,
+        events: Vec::new(),
+        last_event_time_us: 0,
+        max_proc_depth_reached: 0,
+    })
+}
 
+fn schedule_steps(
+    request: &ExecutionScenarioRequest,
+) -> Result<(BinaryHeap<QueuedEvent>, u64), ExecutionError> {
     let mut prev_time = 0u64;
     for s in &request.steps {
         if s.time_us < prev_time {
@@ -197,92 +293,16 @@ pub fn run_execution_scenario(
             });
         }
     }
+    Ok((queue, sequence_counter))
+}
 
-    let mut state = SimState {
-        active_actor: request.active_actor,
-        actors,
-        targets,
-        pools,
-        events: Vec::new(),
-        last_event_time_us: 0,
-        max_proc_depth_reached: 0,
-    };
-
-    let mut total_events_processed = 0u64;
-    let mut total_invariants_checked = 0usize;
-    let mut halt_diagnostic: Option<HaltDiagnostic> = None;
-
-    let init_checks = verify_state_invariants(&state, &limits)?;
-    total_invariants_checked += init_checks;
-
-    while let Some(queued) = queue.pop() {
-        if total_events_processed >= limits.max_events {
-            halt_diagnostic = Some(HaltDiagnostic {
-                failed_step_index: queued.source_step,
-                time_us: queued.time_us,
-                code: "LIMIT_EXCEEDED".into(),
-                message: format!("total events exceeded limit {}", limits.max_events),
-            });
-            break;
-        }
-
-        let pre_step_state = state.clone();
-
-        match execute_step_action(
-            &mut state,
-            queued.time_us,
-            &queued.action,
-            &limits,
-            &mut sequence_counter,
-            &mut queue,
-        ) {
-            Ok(event) => {
-                total_events_processed += 1;
-                state.last_event_time_us = queued.time_us;
-                state.events.push(event);
-
-                match verify_state_invariants(&state, &limits) {
-                    Ok(checks) => {
-                        total_invariants_checked += checks;
-                    }
-                    Err(e) => {
-                        state = pre_step_state;
-                        halt_diagnostic = Some(HaltDiagnostic {
-                            failed_step_index: queued.source_step,
-                            time_us: queued.time_us,
-                            code: "INVARIANT_VIOLATION".into(),
-                            message: e.to_string(),
-                        });
-                        break;
-                    }
-                }
-            }
-            Err(e) => {
-                state = pre_step_state;
-                halt_diagnostic = Some(HaltDiagnostic {
-                    failed_step_index: queued.source_step,
-                    time_us: queued.time_us,
-                    code: match &e {
-                        ExecutionError::ResourceShortage { .. } => "RESOURCE_SHORTAGE".into(),
-                        ExecutionError::ActorLocked { .. } => "ACTOR_LOCKED".into(),
-                        ExecutionError::ActorOnCooldown { .. } => "ACTOR_ON_COOLDOWN".into(),
-                        ExecutionError::ActorNotActive { .. } => "ACTOR_NOT_ACTIVE".into(),
-                        ExecutionError::ActorDead(..) => "ACTOR_DEAD".into(),
-                        ExecutionError::TargetDead(..) => "TARGET_DEAD".into(),
-                        ExecutionError::ProcDepthExceeded { .. } => "PROC_DEPTH_EXCEEDED".into(),
-                        ExecutionError::LimitExceeded { .. } => "LIMIT_EXCEEDED".into(),
-                        _ => "EXECUTION_ERROR".into(),
-                    },
-                    message: e.to_string(),
-                });
-                break;
-            }
-        }
-    }
-
-    let final_checks = verify_state_invariants(&state, &limits)?;
-    total_invariants_checked += final_checks;
-
+fn finish(
+    request: &ExecutionScenarioRequest,
+    state: SimState,
+    halt_diagnostic: Option<HaltDiagnostic>,
+    total_events_processed: u64,
+    total_invariants_checked: usize,
+) -> Result<ExecutionScenarioReport, ExecutionError> {
     let mut pool_reports = BTreeMap::new();
     for (id, p) in &state.pools {
         pool_reports.insert(

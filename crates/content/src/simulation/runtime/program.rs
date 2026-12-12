@@ -113,12 +113,11 @@ pub(crate) fn validate_live_program(
     Ok(())
 }
 
-pub(crate) fn shift_queued_actions(
+fn shift_queued_actions(
     queue: &mut BinaryHeap,
     branches: &[crate::simulation::GameLiveBranch],
     energy_waits: &[crate::simulation::GameLiveEnergyWait],
     parked_actions: &mut [crate::simulation::events::ScheduledGameEvent],
-    pending_energy_wait: Option<&mut PendingLiveEnergyWait>,
     after_action_index: usize,
     selected_wait_us: u64,
     baseline_wait_us: u64,
@@ -150,10 +149,7 @@ pub(crate) fn shift_queued_actions(
         pending.push(event);
     }
     queue.extend(pending);
-    let waiting = pending_energy_wait
-        .into_iter()
-        .flat_map(|wait| wait.parked_actions.iter_mut());
-    for event in parked_actions.iter_mut().chain(waiting) {
+    for event in parked_actions {
         let index = scheduled_action_index(event, branches);
         shift(event, index)?;
     }
@@ -166,7 +162,6 @@ pub(crate) fn process_live_branch(
     branches: &[crate::simulation::GameLiveBranch],
     energy_waits: &[crate::simulation::GameLiveEnergyWait],
     parked_actions: &mut [crate::simulation::events::ScheduledGameEvent],
-    pending_energy_wait: Option<&mut PendingLiveEnergyWait>,
     branch_index: usize,
     receipts: &mut Vec<crate::simulation::GameLiveBranchReceipt>,
     trace: &mut crate::simulation::GameTrace,
@@ -200,7 +195,6 @@ pub(crate) fn process_live_branch(
         branches,
         energy_waits,
         parked_actions,
-        pending_energy_wait,
         branch.after_action_index,
         selected_wait_us,
         branch.wait_if_below_us,
@@ -248,15 +242,6 @@ pub(crate) fn process_live_branch(
     Ok(())
 }
 
-pub(crate) struct PendingLiveEnergyWait {
-    pub(crate) instruction: crate::simulation::GameLiveEnergyWait,
-    pub(crate) wait_index: usize,
-    pub(crate) started_time_us: u64,
-    pub(crate) receipt_index: usize,
-    pub(crate) parked_actions: Vec<crate::simulation::events::ScheduledGameEvent>,
-    pub(crate) resume_queued: bool,
-}
-
 pub(crate) fn scheduled_action_index(
     event: &crate::simulation::events::ScheduledGameEvent,
     branches: &[crate::simulation::GameLiveBranch],
@@ -269,13 +254,6 @@ pub(crate) fn scheduled_action_index(
         }
         _ => None,
     }
-}
-
-pub(crate) fn parked_energy_action_count(
-    initially_parked: &[crate::simulation::events::ScheduledGameEvent],
-    pending: Option<&PendingLiveEnergyWait>,
-) -> usize {
-    initially_parked.len() + pending.map_or(0, |wait| wait.parked_actions.len())
 }
 
 impl super::execution::PreparedExecution {

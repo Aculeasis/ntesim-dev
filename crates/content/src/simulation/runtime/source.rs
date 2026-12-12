@@ -21,6 +21,7 @@ mod diagnostics;
 mod lifecycle;
 pub use lifecycle::{SourceBoundary, SourceCheckpoint, SourceControlReport};
 mod observation;
+mod resolution;
 mod targets;
 mod time;
 mod windows;
@@ -81,35 +82,7 @@ pub struct PreparedSourceScenario {
     source_limits: CompileLimits,
     limits: ExecutionLimits,
     damage_bonuses: std::sync::Arc<[crate::simulation::hit::PreparedDamageBonuses]>,
-    descriptor_ids: Vec<std::collections::BTreeMap<String, usize>>,
-    action_cache:
-        std::sync::RwLock<ntesim_core::fast_hash::FastHashMap<ActionCacheKey, CachedAction>>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub(crate) struct ActionCacheKey {
-    pub(crate) actor: usize,
-    pub(crate) command: GameActionCommand,
-    pub(crate) descriptor: usize,
-    pub(crate) approach: bool,
-    pub(crate) plunge: Option<crate::simulation::GamePlungeInput>,
-    pub(crate) target: Option<usize>,
-    pub(crate) direction: Option<crate::simulation::GameDashDirection>,
-    pub(crate) hold: Option<crate::simulation::GameHoldInput>,
-    pub(crate) branch: Option<crate::simulation::GameBranchInput>,
-    pub(crate) linko_sync: Option<Vec<Option<usize>>>,
-    pub(crate) critical: bool,
-    pub(crate) parry: bool,
-}
-
-type CachedAction = Result<std::sync::Arc<ResolvedActionDescriptor>, String>;
-
-#[derive(Clone, Debug)]
-pub(crate) struct ResolvedActionDescriptor {
-    pub(crate) projected_command: GameActionCommand,
-    pub(crate) replay_command: GameActionCommand,
-    pub(crate) packet: Option<crate::simulation::metadata::SharedPacketMetadata>,
-    pub(crate) talent_receipts: Vec<serde_json::Value>,
+    action_cache: resolution::ActionCache,
 }
 
 impl PreparedSourceScenario {
@@ -166,86 +139,13 @@ impl PreparedSourceScenario {
             crate::simulation::validate_game_request(&request, limits)
                 .map_err(|message| failure(message, loc))?;
         }
-        let mut initial_cache = ntesim_core::fast_hash::FastHashMap::default();
-        let mut descriptor_ids = Vec::with_capacity(config.actors.len());
-        let initial_state = (!required_actions.is_empty()).then(|| {
-            crate::simulation::state::GameSimulatorState::new_with_seed(
-                &request,
-                request.seed,
-                true,
-            )
-        });
-        for (actor_index, actor) in config.actors.iter().enumerate() {
-            let mut ids = std::collections::BTreeMap::new();
-            for (descriptor_id, (name, descriptor)) in
-                actor.projection.public_actions.iter().enumerate()
-            {
-                ids.insert(name.clone(), descriptor_id);
-                if !required_actions.contains(&(actor_index, name.as_str()))
-                    || initial_cache.len() >= source_limits.max_actions
-                {
-                    continue;
-                }
-                #[cfg(feature = "performance-diagnostics")]
-                let _span = crate::performance::Span::new("source.eager_descriptor");
-                let mut command = match crate::registry::source_command(
-                    &request,
-                    &request.actors[actor_index],
-                    &initial_state
-                        .as_ref()
-                        .expect("required action has initial state")
-                        .actors[actor_index],
-                    descriptor.command.clone(),
-                ) {
-                    Ok(cmd) => cmd,
-                    Err(_) => continue,
-                };
-                match &mut command {
-                    GameActionCommand::InvokeAbility {
-                        timestamp_us,
-                        actor_index: idx,
-                        ..
-                    }
-                    | GameActionCommand::PlayerInput {
-                        timestamp_us,
-                        actor_index: idx,
-                        ..
-                    } => {
-                        *timestamp_us = 0;
-                        *idx = actor_index;
-                    }
-                    GameActionCommand::SwitchActor {
-                        timestamp_us,
-                        target_actor_index,
-                        ..
-                    } => {
-                        *timestamp_us = 0;
-                        *target_actor_index = actor_index;
-                    }
-                    _ => continue,
-                }
-                let params = actions::Parameters::default();
-                let key = ActionCacheKey {
-                    actor: actor_index,
-                    command: command.clone(),
-                    descriptor: descriptor_id,
-                    approach: params.approach,
-                    plunge: params.plunge,
-                    target: params.target,
-                    direction: params.direction,
-                    hold: params.hold,
-                    branch: params.branch,
-                    linko_sync: params.linko_sync.clone(),
-                    critical: params.critical,
-                    parry: params.parry,
-                };
-                let resolution = Self::compute_action_resolution_static(
-                    &request, limits, descriptor, &command, &params,
-                );
-                initial_cache.insert(key, resolution.map(std::sync::Arc::new));
-            }
-            descriptor_ids.push(ids);
-        }
+        let action_cache = resolution::ActionCache::prepare(
+            &config,
+            &request,
+            limits,
+            &required_actions,
+            source_limits.max_actions,
+        );
         let damage_bonuses = request
             .actors
             .iter()
@@ -264,123 +164,7 @@ impl PreparedSourceScenario {
             source_limits,
             limits: *limits,
             damage_bonuses,
-            descriptor_ids,
-            action_cache: std::sync::RwLock::new(initial_cache),
-        })
-    }
-
-    pub(crate) fn resolve_action(
-        &self,
-        actor: usize,
-        name: &str,
-        descriptor: &crate::build::PublicAction,
-        command: GameActionCommand,
-        params: &actions::Parameters,
-    ) -> CachedAction {
-        #[cfg(feature = "performance-diagnostics")]
-        let _span = crate::performance::Span::new("source.resolve_action");
-        let key = ActionCacheKey {
-            actor,
-            command,
-            // A name denotes one immutable descriptor within this owner and
-            // prepared program, including its authored scenario inputs.
-            descriptor: self.descriptor_ids[actor][name],
-            approach: params.approach,
-            plunge: params.plunge,
-            target: params.target,
-            direction: params.direction,
-            hold: params.hold,
-            branch: params.branch,
-            linko_sync: params.linko_sync.clone(),
-            critical: params.critical,
-            parry: params.parry,
-        };
-        {
-            let cache = self
-                .action_cache
-                .read()
-                .map_err(|_| "Action cache lock poisoned")?;
-            if let Some(cached) = cache.get(&key) {
-                return cached.clone();
-            }
-        }
-        let resolution = self
-            .compute_action_resolution(descriptor, &key.command, params)
-            .map(std::sync::Arc::new);
-        let mut cache = self
-            .action_cache
-            .write()
-            .map_err(|_| "Action cache lock poisoned")?;
-        if cache.len() < self.source_limits.max_actions {
-            cache.insert(key, resolution.clone());
-        }
-        resolution
-    }
-
-    fn compute_action_resolution(
-        &self,
-        descriptor: &crate::build::PublicAction,
-        command: &GameActionCommand,
-        params: &actions::Parameters,
-    ) -> Result<ResolvedActionDescriptor, String> {
-        Self::compute_action_resolution_static(
-            &self.request,
-            &self.limits,
-            descriptor,
-            command,
-            params,
-        )
-    }
-
-    fn compute_action_resolution_static(
-        request: &GameScenarioRequest,
-        limits: &ExecutionLimits,
-        _descriptor: &crate::build::PublicAction,
-        command: &GameActionCommand,
-        params: &actions::Parameters,
-    ) -> Result<ResolvedActionDescriptor, String> {
-        #[cfg(feature = "performance-diagnostics")]
-        let _span = crate::performance::Span::new("source.compute_descriptor");
-        let mut selected = request.clone();
-        if params.approach {
-            selected.approach_inputs.insert(0);
-        }
-        if let Some(plunge) = params.plunge {
-            selected.plunge_inputs.insert(0, plunge);
-        }
-        if let Some(target) = params.target {
-            selected.aim_targets.insert(0, target);
-        }
-        if let Some(direction) = params.direction {
-            selected.dash_directions.insert(0, direction);
-        }
-        if let Some(hold) = params.hold {
-            if !matches!(command, GameActionCommand::InvokeAbility { .. })
-                && !(matches!(command, GameActionCommand::SwitchActor { .. })
-                    && params.branch.is_some())
-            {
-                return Err("hold requires an ability input.".into());
-            }
-            selected.hold_inputs.insert(0, hold);
-        }
-        if let Some(branch) = params.branch {
-            selected.branch_inputs.insert(0, branch);
-        }
-        if let Some(sync) = &params.linko_sync {
-            selected.linko_sync_inputs.insert(0, sync.clone());
-        }
-        selected.actions.push(command.clone());
-        if params.parry {
-            selected
-                .parry_events
-                .push(crate::simulation::GameActorParryEvent::AfterAction { command_index: 0 });
-        }
-        let (prepared, talent_receipts, packets) = super::prepare_actions(&selected, limits)?;
-        Ok(ResolvedActionDescriptor {
-            projected_command: prepared.actions[0].clone(),
-            replay_command: selected.actions[0].clone(),
-            packet: packets[0].clone(),
-            talent_receipts,
+            action_cache,
         })
     }
 

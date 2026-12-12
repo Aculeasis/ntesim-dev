@@ -87,9 +87,7 @@ impl PreparedExecution {
         let sequential =
             request.action_admission_order == GameActionAdmissionOrder::AfterSettledEvents;
         if request.stop == GameStopPolicy::Time
-            && self.pending_energy_wait.is_none()
-            && self.parked_energy_actions.is_empty()
-            && self.unqueued_energy_waits == 0
+            && !self.has_gate_work()
             && !matches!(event.kind, HeadKind::EnergyWait { .. })
         {
             // Time completion clips any admitted action or authored wait. The
@@ -97,7 +95,7 @@ impl PreparedExecution {
             self.pending_events = self.queue.len();
             return;
         }
-        if self.halt_diagnostic.is_none() && self.pending_energy_wait.is_none() {
+        if self.halt_diagnostic.is_none() && self.waiting_for_energy().is_none() {
             self.halt_diagnostic = Some(if request.stop == GameStopPolicy::Victory {
                 victory_time_limit(request.absolute_limit_us)
             } else {

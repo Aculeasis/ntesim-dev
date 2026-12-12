@@ -174,6 +174,12 @@ pub(crate) struct ReactionRuntime {
 }
 
 impl ReactionRuntime {
+    fn allocate_generation(&mut self) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
+    }
+
     pub(crate) fn record_reaction(&mut self, kind: ReactionKind) {
         self.reaction_counts[kind as usize] = self.reaction_counts[kind as usize].saturating_add(1);
     }
