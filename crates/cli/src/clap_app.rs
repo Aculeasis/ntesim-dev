@@ -150,9 +150,26 @@ fn gameplay_subcommands() -> Vec<Command> {
         Command::new("run-script")
             .about("Execute one source trial using the authored seed and live combat state")
             .arg(Arg::new("source").required(true))
-            .arg(Arg::new("stop-after-inputs").long("stop-after-inputs").help("Stop after N additional complete source inputs, retaining a replay checkpoint"))
-            .arg(Arg::new("resume").long("resume").help("Resume a source checkpoint JSON on the same source and engine"))
-            .arg(Arg::new("cancel-file").long("cancel-file").help("Cooperatively stop at the next source input boundary when this file exists")),
+            .arg(
+                Arg::new("stop-after-inputs")
+                    .long("stop-after-inputs")
+                    // Send negative counts in either spelling to the same unsigned check.
+                    .allow_negative_numbers(true)
+                    .value_name("N")
+                    .help("Stop after N additional complete source inputs, retaining a replay checkpoint"),
+            )
+            .arg(
+                Arg::new("resume")
+                    .long("resume")
+                    .value_name("TOKEN.json")
+                    .help("Resume a source checkpoint JSON on the same source and engine"),
+            )
+            .arg(
+                Arg::new("cancel-file")
+                    .long("cancel-file")
+                    .value_name("PATH")
+                    .help("Cooperatively stop at the next source input boundary when this file exists"),
+            ),
         Command::new("run-compiled-script")
             .about("Execute a saved native source compile response with matching identities")
             .arg(Arg::new("input").required(true)),

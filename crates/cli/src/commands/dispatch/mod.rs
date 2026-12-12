@@ -6,7 +6,6 @@ mod source_search;
 pub(crate) mod stats;
 pub(crate) mod synthetic;
 
-use crate::commands::definition::USAGE;
 use serde_json::Value;
 use std::{fs::File, io::Read};
 
@@ -30,8 +29,8 @@ pub(super) fn read_bounded_utf8(path: &str, limit: u64) -> Result<String, String
     String::from_utf8(read_bounded(path, limit)?).map_err(|e| e.to_string())
 }
 
-pub(crate) fn execute(args: &[String]) -> Result<(Value, bool), String> {
-    let command = crate::commands::parse::parse_command(args)?;
+pub(crate) fn execute(matches: &clap::ArgMatches) -> Result<(Value, bool), String> {
+    let command = crate::commands::parse::parse_command(matches)?;
     if let Some(result) = source_control::dispatch(&command)? {
         return Ok(result);
     }
@@ -53,5 +52,8 @@ pub(crate) fn execute(args: &[String]) -> Result<(Value, bool), String> {
     if let Some(res) = research::dispatch_research(&command)? {
         return Ok(res);
     }
-    Err(USAGE.into())
+    Err(format!(
+        "no handler for command: {}",
+        matches.subcommand_name().unwrap_or_default()
+    ))
 }

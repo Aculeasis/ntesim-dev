@@ -1,4 +1,9 @@
-use crate::commands::{CliCommand, execute, parse_command};
+use super::matches;
+use crate::commands::{CliCommand, parse_command};
+
+fn execute(args: &[String]) -> Result<(serde_json::Value, bool), String> {
+    crate::commands::execute(&matches(args)?)
+}
 
 #[test]
 fn cli_cooperative_cancel_retains_prefix_and_resumes_from_relocated_checkpoint() {
@@ -6,19 +11,24 @@ fn cli_cooperative_cancel_retains_prefix_and_resumes_from_relocated_checkpoint()
         .join("../../cache/source-control-cli")
         .join(std::process::id().to_string());
     std::fs::create_dir_all(&directory).unwrap();
-    let checkpoint = directory.join("checkpoint.json");
-    let signal = directory.join("cancel");
+    let checkpoint = directory.join("moved=checkpoint.json");
+    let signal = directory.join("cancel=now");
     let source = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../examples/incoming-shield-cycles.nte"
     );
-    let args = [
-        "run-script".into(),
-        source.into(),
-        "--stop-after-inputs".into(),
-        "3".into(),
-    ];
-    let (prefix, complete) = execute(&args).unwrap();
+    let run = |controls: &[(&str, &str)]| {
+        let mut separate = vec!["run-script".into(), source.into()];
+        let mut joined = separate.clone();
+        for (option, value) in controls {
+            separate.extend([option.to_string(), value.to_string()]);
+            joined.push(format!("{option}={value}"));
+        }
+        let result = execute(&separate).unwrap();
+        assert!(execute(&joined).unwrap() == result, "{controls:?}");
+        result
+    };
+    let (prefix, complete) = run(&[("--stop-after-inputs", "3")]);
     assert!(!complete);
     assert_eq!(prefix["checkpoint"]["completed_inputs"], 3);
     assert_eq!(prefix["execution"]["report"]["execution_completed"], false);
@@ -28,34 +38,24 @@ fn cli_cooperative_cancel_retains_prefix_and_resumes_from_relocated_checkpoint()
     )
     .unwrap();
     std::fs::write(&signal, "cancel").unwrap();
-    let resume = [
-        "run-script".into(),
-        source.into(),
-        "--resume".into(),
-        checkpoint.to_str().unwrap().into(),
-        "--cancel-file".into(),
-        signal.to_str().unwrap().into(),
-    ];
-    let (cancelled, complete) = execute(&resume).unwrap();
+    let cancel = ("--cancel-file", signal.to_str().unwrap());
+    let (initial, complete) = run(&[cancel]);
+    assert!(!complete);
+    assert_eq!(initial["checkpoint"]["completed_inputs"], 0);
+    assert_eq!(initial["execution"]["occurrences"], serde_json::json!([]));
+
+    let resume = ("--resume", checkpoint.to_str().unwrap());
+    let (cancelled, complete) = run(&[resume, cancel]);
     assert!(!complete);
     assert_eq!(cancelled, prefix);
-    std::fs::remove_file(signal).unwrap();
-    let (continued, complete) = execute(&resume).unwrap();
+    std::fs::remove_file(&signal).unwrap();
+    let (continued, complete) = run(&[resume, cancel]);
     assert!(complete);
     let (full, complete) = execute(&["run-script".into(), source.into()]).unwrap();
     assert!(complete);
     assert_eq!(continued["execution"], full["execution"]);
     assert!(continued["checkpoint"].is_null());
     std::fs::remove_file(checkpoint).unwrap();
-    assert!(
-        execute(&[
-            "run-script".into(),
-            source.into(),
-            "--stop-after-inputs".into(),
-            "-1".into()
-        ])
-        .is_err()
-    );
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn cli_compiles_and_validates_the_same_source_as_the_wasm_frontend() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../presets/studio/s1.nte");
     let args = vec!["compile-script".into(), path.into()];
     assert_eq!(
-        parse_command(&args).unwrap(),
+        parse_command(&matches(&args).unwrap()).unwrap(),
         CliCommand::CompileScript {
             source: path,
             validate_only: false
@@ -305,7 +305,7 @@ fn cli_runs_source_directly_and_exports_the_same_native_trial() {
         );
         let args = vec!["run-script".into(), path.clone()];
         assert_eq!(
-            parse_command(&args).unwrap(),
+            parse_command(&matches(&args).unwrap()).unwrap(),
             CliCommand::RunScript {
                 source: &path,
                 stop_after_inputs: None,

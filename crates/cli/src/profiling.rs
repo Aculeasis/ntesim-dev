@@ -27,16 +27,7 @@ pub(crate) struct Profile {
 }
 
 impl Profile {
-    pub(crate) fn start(args: &[String]) -> Result<Option<Self>, String> {
-        if !args
-            .iter()
-            .any(|arg| arg == "--profile" || arg.starts_with("--profile="))
-        {
-            return Ok(None);
-        }
-        let matches = crate::clap_app::build_cli()
-            .try_get_matches_from(std::iter::once("ntesim".to_string()).chain(args.iter().cloned()))
-            .map_err(|e| e.to_string())?;
+    pub(crate) fn start(matches: &clap::ArgMatches) -> Result<Option<Self>, String> {
         matches
             .get_one::<String>("profile")
             .map(|path| {

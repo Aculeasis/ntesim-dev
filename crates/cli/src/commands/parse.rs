@@ -1,78 +1,78 @@
-use super::definition::{CliCommand, USAGE};
+use super::definition::CliCommand;
+use clap::ArgMatches;
 
-pub(crate) fn parse_command<'a>(args: &'a [String]) -> Result<CliCommand<'a>, String> {
-    if args.is_empty() {
-        return Err(USAGE.into());
-    }
-    let cli = crate::clap_app::build_cli();
-    let matches = cli
-        .try_get_matches_from(std::iter::once("ntesim".to_string()).chain(args.iter().cloned()))
-        .map_err(|e| format!("{e}\n{USAGE}"))?;
+struct Arguments<'a>(&'a ArgMatches);
 
-    let (sub_name, sub_m) = matches.subcommand().ok_or(USAGE)?;
-    let get_str = |id: &str| -> Option<&'a str> {
-        let val = sub_m.get_one::<String>(id)?;
-        args.iter().find(|&s| s == val).map(|s| s.as_str())
-    };
+impl<'a> Arguments<'a> {
+    fn optional(&self, id: &str) -> Option<&'a str> {
+        self.0.get_one::<String>(id).map(String::as_str)
+    }
 
-    if let Some(cmd) = parse_synthetic_command(sub_name, sub_m, &get_str)? {
+    fn required(&self, id: &str) -> Result<&'a str, String> {
+        self.optional(id)
+            .ok_or_else(|| format!("missing required argument: {id}"))
+    }
+}
+
+pub(crate) fn parse_command(matches: &ArgMatches) -> Result<CliCommand<'_>, String> {
+    let (sub_name, sub_m) = matches.subcommand().ok_or("missing command")?;
+    let args = Arguments(sub_m);
+
+    if let Some(cmd) = parse_synthetic_command(sub_name, &args)? {
         return Ok(cmd);
     }
-    if let Some(cmd) = parse_stats_command(sub_name, &get_str)? {
+    if let Some(cmd) = parse_stats_command(sub_name, &args)? {
         return Ok(cmd);
     }
-    if let Some(cmd) = parse_game_command(sub_name, &get_str)? {
+    if let Some(cmd) = parse_game_command(sub_name, &args)? {
         return Ok(cmd);
     }
-    if let Some(cmd) = parse_package_command(sub_name, &get_str)? {
+    if let Some(cmd) = parse_package_command(sub_name, &args)? {
         return Ok(cmd);
     }
-    Err(USAGE.into())
+    Err(format!("unhandled command: {sub_name}"))
 }
 
 fn parse_synthetic_command<'a>(
     sub_name: &str,
-    sub_m: &clap::ArgMatches,
-    get_str: &impl Fn(&str) -> Option<&'a str>,
+    args: &Arguments<'a>,
 ) -> Result<Option<CliCommand<'a>>, String> {
     let cmd = match sub_name {
         "run-synthetic" => CliCommand::RunSynthetic {
-            input: get_str("fixture").ok_or(USAGE)?,
+            input: args.required("fixture")?,
         },
         "run-rotation-synthetic" => {
-            let seed = match sub_m.get_one::<String>("seed") {
-                Some(s) => match s.parse::<u64>() {
-                    Ok(val) => Some(val),
-                    Err(_) => return Err("seed must be an unsigned 64-bit integer".into()),
-                },
-                None => None,
-            };
+            let seed = args
+                .optional("seed")
+                .map(str::parse::<u64>)
+                .transpose()
+                .map_err(|_| "seed must be an unsigned 64-bit integer")?;
             CliCommand::RunRotationSynthetic {
-                input: get_str("fixture").ok_or(USAGE)?,
-                rotation: get_str("rotation").ok_or(USAGE)?,
+                input: args.required("fixture")?,
+                rotation: args.required("rotation")?,
                 seed,
             }
         }
         "batch-rotation-synthetic" => CliCommand::BatchRotationSynthetic {
-            input: get_str("fixture").ok_or(USAGE)?,
-            rotation: get_str("rotation").ok_or(USAGE)?,
-            request: get_str("seeds").ok_or(USAGE)?,
+            input: args.required("fixture")?,
+            rotation: args.required("rotation")?,
+            request: args.required("seeds")?,
         },
         "compare-rotation-synthetic" => CliCommand::CompareRotationSynthetic {
-            left_input: get_str("base_json").ok_or(USAGE)?,
-            left_source: get_str("base_nte").ok_or(USAGE)?,
-            right_input: get_str("cand_json").ok_or(USAGE)?,
-            right_source: get_str("cand_nte").ok_or(USAGE)?,
-            request: get_str("seeds").ok_or(USAGE)?,
+            left_input: args.required("base_json")?,
+            left_source: args.required("base_nte")?,
+            right_input: args.required("cand_json")?,
+            right_source: args.required("cand_nte")?,
+            request: args.required("seeds")?,
         },
         "search-rotation-synthetic" => CliCommand::SearchRotationSynthetic {
-            input: get_str("fixture").ok_or(USAGE)?,
-            request: get_str("search").ok_or(USAGE)?,
+            input: args.required("fixture")?,
+            request: args.required("search")?,
         },
         "check-cycles-synthetic" => CliCommand::CheckCyclesSynthetic {
-            input: get_str("fixture").ok_or(USAGE)?,
-            source: get_str("rotation").ok_or(USAGE)?,
-            checks: get_str("checks").ok_or(USAGE)?,
+            input: args.required("fixture")?,
+            source: args.required("rotation")?,
+            checks: args.required("checks")?,
         },
         _ => return Ok(None),
     };
@@ -81,50 +81,50 @@ fn parse_synthetic_command<'a>(
 
 fn parse_stats_command<'a>(
     sub_name: &str,
-    get_str: &impl Fn(&str) -> Option<&'a str>,
+    args: &Arguments<'a>,
 ) -> Result<Option<CliCommand<'a>>, String> {
     let cmd = match sub_name {
         "project-studio-actor" => CliCommand::ProjectStudioActor {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "project-studio-actors" => CliCommand::ProjectStudioActors {
-            input: get_str("requests").ok_or(USAGE)?,
+            input: args.required("requests")?,
         },
         "character-stats" => CliCommand::CharacterStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "weapon-stats" => CliCommand::WeaponStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "weapon-passive-values" => CliCommand::WeaponPassiveValues {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "damage-values" => CliCommand::DamageValues {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "build-stats" => CliCommand::BuildStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "team-stats" => CliCommand::TeamStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "combat-stats" => CliCommand::CombatStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "lifecycle-stats" => CliCommand::LifecycleStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "dispatch-stats" => CliCommand::DispatchStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "timing-stats" => CliCommand::TimingStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "reaction-stats" => CliCommand::ReactionStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "execution-stats" => CliCommand::ExecutionStats {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         _ => return Ok(None),
     };
@@ -133,64 +133,64 @@ fn parse_stats_command<'a>(
 
 fn parse_game_command<'a>(
     sub_name: &str,
-    get_str: &impl Fn(&str) -> Option<&'a str>,
+    args: &Arguments<'a>,
 ) -> Result<Option<CliCommand<'a>>, String> {
     let cmd = match sub_name {
         "batch-script" => CliCommand::BatchScript {
-            source: get_str("source").ok_or(USAGE)?,
-            request: get_str("request").ok_or(USAGE)?,
+            source: args.required("source")?,
+            request: args.required("request")?,
         },
         "export-script" => CliCommand::ExportScript {
-            source: get_str("source").ok_or(USAGE)?,
-            output: get_str("output").ok_or(USAGE)?,
+            source: args.required("source")?,
+            output: args.required("output")?,
         },
         "replay-script" => CliCommand::ReplayScript {
-            input: get_str("input").ok_or(USAGE)?,
+            input: args.required("input")?,
         },
         "search-scripts" => CliCommand::SearchScripts {
-            request: get_str("request").ok_or(USAGE)?,
-            checkpoint: get_str("checkpoint"),
+            request: args.required("request")?,
+            checkpoint: args.optional("checkpoint"),
         },
         "compare-scripts" => CliCommand::CompareScripts {
-            baseline: get_str("baseline").ok_or(USAGE)?,
-            candidate: get_str("candidate").ok_or(USAGE)?,
-            request: get_str("request").ok_or(USAGE)?,
+            baseline: args.required("baseline")?,
+            candidate: args.required("candidate")?,
+            request: args.required("request")?,
         },
         "compile-script" | "validate-script" => CliCommand::CompileScript {
-            source: get_str("source").ok_or(USAGE)?,
+            source: args.required("source")?,
             validate_only: sub_name == "validate-script",
         },
         "run-script" => CliCommand::RunScript {
-            source: get_str("source").ok_or(USAGE)?,
-            stop_after_inputs: get_str("stop-after-inputs"),
-            resume: get_str("resume"),
-            cancel_file: get_str("cancel-file"),
+            source: args.required("source")?,
+            stop_after_inputs: args.optional("stop-after-inputs"),
+            resume: args.optional("resume"),
+            cancel_file: args.optional("cancel-file"),
         },
         "run-compiled-script" => CliCommand::RunCompiledScript {
-            input: get_str("input").ok_or(USAGE)?,
+            input: args.required("input")?,
         },
         "inspect-script" => CliCommand::InspectScript {
-            source: get_str("source").ok_or(USAGE)?,
+            source: args.required("source")?,
         },
         "run-game" => CliCommand::RunGame {
-            input: get_str("scenario").ok_or(USAGE)?,
+            input: args.required("scenario")?,
         },
         "run-game-program" => CliCommand::RunGameProgram {
-            input: get_str("program").ok_or(USAGE)?,
+            input: args.required("program")?,
         },
         "run-game-suite" => CliCommand::RunGameSuite {
-            input: get_str("scenarios").ok_or(USAGE)?,
+            input: args.required("scenarios")?,
         },
         "run-game-built" => CliCommand::RunGameBuilt {
-            input: get_str("request").ok_or(USAGE)?,
+            input: args.required("request")?,
         },
         "batch-game" => CliCommand::BatchGame {
-            input: get_str("scenario").ok_or(USAGE)?,
-            batch: get_str("batch").ok_or(USAGE)?,
+            input: args.required("scenario")?,
+            batch: args.required("batch")?,
         },
         "batch-game-built" => CliCommand::BatchGameBuilt {
-            input: get_str("build_request").ok_or(USAGE)?,
-            batch: get_str("batch").ok_or(USAGE)?,
+            input: args.required("build_request")?,
+            batch: args.required("batch")?,
         },
         _ => return Ok(None),
     };
@@ -199,16 +199,16 @@ fn parse_game_command<'a>(
 
 fn parse_package_command<'a>(
     sub_name: &str,
-    get_str: &impl Fn(&str) -> Option<&'a str>,
+    args: &Arguments<'a>,
 ) -> Result<Option<CliCommand<'a>>, String> {
     let cmd = match sub_name {
         "studio-build-catalog" => CliCommand::StudioBuildCatalog,
         "published-variants" => CliCommand::PublishedVariants {
-            input: get_str("variants"),
+            input: args.optional("variants"),
         },
         "built-variants" => {
-            let first = get_str("variants_or_request").ok_or(USAGE)?;
-            let second = get_str("request");
+            let first = args.required("variants_or_request")?;
+            let second = args.optional("request");
             let (csv_path, input) = match second {
                 Some(req) => (Some(first), req),
                 None => (None, first),
@@ -216,21 +216,21 @@ fn parse_package_command<'a>(
             CliCommand::BuiltVariants { csv_path, input }
         }
         "profile-audit" => CliCommand::ProfileAudit {
-            input: get_str("variants"),
+            input: args.optional("variants"),
         },
         "recommended-gear" => CliCommand::RecommendedGear,
         "search-builds" => CliCommand::SearchBuilds {
-            input: get_str("variants"),
+            input: args.optional("variants"),
         },
         "compositions" => CliCommand::Compositions {
-            variants_csv: get_str("variants"),
+            variants_csv: args.optional("variants"),
         },
         "acceptance-spec" => CliCommand::AcceptanceSpec {
-            out_dir: get_str("output_dir"),
+            out_dir: args.optional("output_dir"),
         },
         "validate-finalist" => {
-            let first = get_str("variants_or_request").ok_or(USAGE)?;
-            let second = get_str("request");
+            let first = args.required("variants_or_request")?;
+            let second = args.optional("request");
             let (variants_csv, input) = match second {
                 Some(req) => (Some(first), req),
                 None => (None, first),
@@ -241,17 +241,17 @@ fn parse_package_command<'a>(
             }
         }
         "verify-tabular" => CliCommand::VerifyTabular {
-            fixture_path: get_str("fixture"),
+            fixture_path: args.optional("fixture"),
         },
         "pilot" => CliCommand::Pilot {
-            input: get_str("request"),
-            checkpoint: get_str("checkpoint"),
+            input: args.optional("request"),
+            checkpoint: args.optional("checkpoint"),
         },
         "acceptance-run" => CliCommand::AcceptanceRun {
-            input: get_str("request"),
-            checkpoint: get_str("checkpoint"),
-            variants_csv: get_str("variants"),
-            conditions_json: get_str("conditions"),
+            input: args.optional("request"),
+            checkpoint: args.optional("checkpoint"),
+            variants_csv: args.optional("variants"),
+            conditions_json: args.optional("conditions"),
         },
         _ => return Ok(None),
     };

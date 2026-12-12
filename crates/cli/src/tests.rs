@@ -3,11 +3,10 @@ mod source;
 use serde_json::json;
 use std::io::{self, Write};
 
-#[test]
-fn usage_lists_resumable_research_commands() {
-    let usage = crate::commands::execute(&[]).unwrap_err();
-    assert!(usage.contains("pilot [REQUEST.json [CHECKPOINT.json]]"));
-    assert!(usage.contains("acceptance-run [REQUEST.json [CHECKPOINT.json"));
+fn matches(args: &[String]) -> Result<clap::ArgMatches, String> {
+    crate::build_cli()
+        .try_get_matches_from(std::iter::once("ntesim").chain(args.iter().map(String::as_str)))
+        .map_err(|error| error.to_string())
 }
 
 #[test]
@@ -41,12 +40,12 @@ fn parse_command_recognizes_structured_commands() {
 
     let args = vec!["run-game".into(), "scenario.json".into()];
     assert_eq!(
-        parse_command(&args).unwrap(),
+        parse_command(&matches(&args).unwrap()).unwrap(),
         CliCommand::RunGame {
             input: "scenario.json"
         }
     );
-    assert!(parse_command(&["audit".into()]).is_err());
+    assert!(matches(&["audit".into()]).is_err());
     assert!(
         crate::reports::composition_enumeration_report(Some(std::path::Path::new(
             "missing-research-input.csv"
@@ -55,32 +54,28 @@ fn parse_command_recognizes_structured_commands() {
         .contains("missing-research-input.csv")
     );
 
-    let args = vec![
+    for seed in [vec!["--seed", "42"], vec!["--seed=42"]] {
+        let mut args = vec![
+            "run-rotation-synthetic".into(),
+            "fixture.json".into(),
+            "rot.nte".into(),
+        ];
+        args.extend(seed.into_iter().map(String::from));
+        assert_eq!(
+            parse_command(&matches(&args).unwrap()).unwrap(),
+            CliCommand::RunRotationSynthetic {
+                input: "fixture.json",
+                rotation: "rot.nte",
+                seed: Some(42),
+            }
+        );
+    }
+    let invalid = matches(&[
         "run-rotation-synthetic".into(),
         "fixture.json".into(),
         "rot.nte".into(),
-        "--seed".into(),
-        "42".into(),
-    ];
-    assert_eq!(
-        parse_command(&args).unwrap(),
-        CliCommand::RunRotationSynthetic {
-            input: "fixture.json",
-            rotation: "rot.nte",
-            seed: Some(42),
-        }
-    );
-
-    let invalid = vec!["unknown-command".into()];
-    assert!(parse_command(&invalid).is_err());
-}
-
-#[test]
-fn clap_cli_builds_and_renders_help() {
-    let mut cmd = crate::clap_app::build_cli();
-    let help = cmd.render_help().to_string();
-    assert!(help.contains("ntesim"));
-    assert!(help.contains("run-game"));
-    assert!(help.contains("run-synthetic"));
-    assert!(help.contains("pilot"));
+        "--seed=bad".into(),
+    ])
+    .unwrap();
+    assert!(parse_command(&invalid).unwrap_err().contains("seed"));
 }

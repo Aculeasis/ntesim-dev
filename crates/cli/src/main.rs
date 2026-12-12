@@ -8,7 +8,6 @@ use clap_app::build_cli;
 use commands::execute;
 use serde_json::Value;
 use std::{
-    env,
     io::{self, Write},
     process::ExitCode,
 };
@@ -19,27 +18,25 @@ fn write_report(writer: &mut impl Write, value: &Value) -> io::Result<()> {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = env::args().skip(1).collect();
-    if args.iter().any(|s| s == "--help" || s == "-h") {
-        let mut cli = build_cli();
-        let cmd_args = std::iter::once("ntesim".to_string()).chain(args.clone());
-        if let Err(err) = cli.try_get_matches_from_mut(cmd_args) {
-            let _ = err.print();
-            return ExitCode::SUCCESS;
+    let matches = match build_cli().try_get_matches() {
+        Ok(matches) => matches,
+        Err(error) => {
+            let _ = error.print();
+            return if error.use_stderr() {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            };
         }
-    }
-    if args.first().is_some_and(|s| s == "--version" || s == "-V") {
-        println!("ntesim {}", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
-    }
-    let profile = match profiling::Profile::start(&args) {
+    };
+    let profile = match profiling::Profile::start(&matches) {
         Ok(profile) => profile,
         Err(error) => {
             let _ = writeln!(io::stderr().lock(), "{error}");
             return ExitCode::from(1);
         }
     };
-    match execute(&args) {
+    match execute(&matches) {
         Ok((value, valid)) => {
             if let Some(profile) = profile
                 && let Err(error) = profile.finish(&value, valid)

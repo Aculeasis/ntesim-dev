@@ -1,7 +1,11 @@
 # Build and reproduction runbook
 
 Native source [cancellation and checkpoint/resume](NATIVE_LIFECYCLE.md) use
-`run-script --stop-after-inputs N`, `--cancel-file PATH` and `--resume TOKEN.json`.
+`run-script SOURCE.nte` with `--stop-after-inputs N`, `--cancel-file PATH` or
+`--resume TOKEN.json`. Each accepts either a space or an equals sign before
+the value. For example, `--stop-after-inputs=1` and `--stop-after-inputs 1`
+both stop after one additional input. A path such as `--resume=cache/run=1.json`
+keeps the equals sign in the filename.
 CLI `--profile NEW_JSON_PATH` and the [native benchmark](NATIVE_PERFORMANCE.md)
 measure CPU, peak residency, event/encoding cost and retained transport bytes.
 
@@ -94,7 +98,11 @@ Wrap other finite tests, verifiers, generators and acquisition commands with `to
 
 `target/debug/ntesim.exe inspect-script presets/studio/s1.nte` returns the entire ordered party, canonical equipment IDs, exact compiled static stats and initial resources without running the rotation. `compile-script` returns that party alongside an executable live source artifact or source diagnostics; `validate-script` returns diagnostics only. [Script API](../openspec/specs/script-inspection/reference.md) defines null/zero, coordinate and failure semantics.
 
-On Windows use target/debug/ntesim.exe; other hosts use target/debug/ntesim.
+On Windows use `target/debug/ntesim.exe`. Other hosts use `target/debug/ntesim`.
+Use `--help` to list commands, `run-script --help` for source controls and
+`--version` for the CLI version. `run-game-program PROGRAM.json` accepts a
+[scenario with a live program](../openspec/specs/combat-execution/reference.md).
+Use `run-script` for authored NTE source.
 
 Native source workflows require no scenario JSON. `run-script SOURCE.nte`
 retains the executed source, exact build/scenario request, source occurrences,
