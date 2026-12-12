@@ -50,17 +50,57 @@ def tokens(lang, text):
         line = last
 
 
-def normalized(words):
+def match_key(lang, words):
     names = {}
-    for word in words:
-        if word in KEYWORDS:
-            yield word
-        elif word.isidentifier():
-            yield names.setdefault(word, len(names))
+    shape = []
+    for i, word in enumerate(words):
+        # A different field or qualified operation is not a renamed local.
+        if word.isidentifier() and word not in KEYWORDS:
+            qualified = lang == "rust" and (
+                (i >= 1 and words[i - 1] == ".") or (i >= 2 and words[i - 2:i] == (":", ":"))
+            )
+            if not qualified:
+                word = names.setdefault(word, len(names))
         elif word[0].isdigit() or word[0] in "\"'`" or '"' in word:
-            yield "#literal"
-        else:
-            yield word
+            word = "#literal"
+        shape.append(word)
+    return lang, tuple(shape)
+
+
+def rust_has_logic(chunk):
+    """Look past the signature for computation, control flow or multiple calls."""
+    brackets = 0
+    for start, word in enumerate(chunk):
+        brackets += (word == "[") - (word == "]")
+        if word == ";" and not brackets:  # Trait method without a body.
+            return False
+        if word == "{" and not brackets:
+            break
+    else:
+        return False
+
+    body = chunk[start + 1:]
+    # A relative delegate can also short-circuit before a simple fallback
+    # (e.g. accept a handled input, otherwise compare it with one enum variant).
+    guarded = body[:2] == ["if", "super"] and "{" in body and body[body.index("{") - 1] == "?"
+    calls = 0
+    for i, word in enumerate(body):
+        if guarded and i == 0:
+            continue
+        prev = body[i - 1] if i else ""
+        if guarded and word == "=" and (prev == "=" or body[i + 1:i + 2] == ["="]):
+            continue
+        if word in ("if", "match", "let", "for", "while", "loop", "as", "await"):
+            return True
+        if word in ("+", "-", "*", "/", "%", "<", ">", "=", "!", "|", "^"):
+            return True
+        if word == "&" and (prev.isidentifier() or prev in (")", "]")) and prev != "return":
+            return True
+        if word == "(" and prev.isidentifier() and prev not in ("Some", "Ok", "return", "default"):
+            calls += 1
+            if calls >= 2:
+                return True
+    return False
 
 
 def spans(path, text):
@@ -98,6 +138,11 @@ def spans(path, text):
             continue
         if len(chunk) < (16 if definition else 72):
             continue
+        if lang == "rust":
+            if definition and not rust_has_logic(chunk):
+                continue
+            if not definition and ("mod" in chunk or chunk.count("const") > 1):
+                continue
         location = (path, stream[i][1], stream[i + len(chunk) - 1][2])
         yield (lang, tuple(chunk)), location
 
@@ -133,13 +178,13 @@ def new_matches(changed, previous, unchanged):
     current = defaultdict(list)
     for path, text in changed:
         for (lang, words), location in spans(path, text):
-            current[lang, tuple(normalized(words))].append((location, words))
+            current[match_key(lang, words)].append((location, words))
     if not current:
         return
     previous_members = defaultdict(Counter)
     for path, text in previous:
         for (lang, words), _ in spans(path, text):
-            key = lang, tuple(normalized(words))
+            key = match_key(lang, words)
             if key in current:
                 previous_members[key][path, words] += 1
 
@@ -155,12 +200,12 @@ def new_matches(changed, previous, unchanged):
     if not added:
         return
     # Reject unrelated windows by punctuation and keyword shape before renaming.
-    anchors = {(lang, tuple(normalized(words[:10]))) for (lang, _), items in added.items()
+    anchors = {match_key(lang, words[:10]) for (lang, _), items in added.items()
                for _, words in items[:1]}
     for path, text in unchanged:
         for (lang, words), location in spans(path, text):
-            if (lang, tuple(normalized(words[:10]))) in anchors:
-                key = lang, tuple(normalized(words))
+            if match_key(lang, words[:10]) in anchors:
+                key = match_key(lang, words)
                 if key in added:
                     owners.setdefault(key, (location, words))
     for key, items in added.items():

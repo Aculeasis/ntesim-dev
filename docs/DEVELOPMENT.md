@@ -85,10 +85,14 @@ and do not change the result of any required check.
 [The scanner](../tools/source_matches.py) compares statement windows of 72
 tokens and shorter named definitions of at least 16 tokens in Rust, Python,
 JS/TS and CSS, including tests and new files. It groups by language, replacing
-identifiers consistently and treating literals as placeholders. Inspect
-matches for repeated declarations, distinct literals and independent test
-oracles. Short expressions, syntax inside templates, nested comments,
-reordered branches and cross-language copies need a separate caller search.
+identifiers consistently and treating literals as placeholders. In Rust it
+keeps names after `.` and `::`, skips lists of modules and constants, and looks
+for control flow, operators or multiple calls in the function body. This
+filters out data accessors and simple forwarding methods, including a
+fallible `super::` call with a simple equality fallback. Inspect matches
+for distinct literals and independent test oracles. Single calls, short
+expressions, syntax inside templates, nested comments, reordered branches
+and cross-language copies need a separate caller search.
 
 ## Evidence and modeling
 

@@ -333,6 +333,49 @@ class CheckpointTests(unittest.TestCase):
                 self.assertIn("same structure after renaming): copy.py:1-3 and ", messages)
                 self.assertNotIn("different.py", messages)
 
+    def test_rust_advisory_skips_declarations_data_and_forwarders(self):
+        examples = [
+            "fn validate(&self, req: &Request, input: Input) -> Result<bool, String> "
+            "{ super::secondary::validate_input(req, input) }",
+            "fn validate(&self, req: &Request, input: Input) -> Result<bool, String> { "
+            "if super::secondary::validate_input(req, input)? { return Ok(true); } Ok(input == Input::Jump) }",
+            "fn on_hit(&self, ctx: &mut Context) -> Result<(), String> { super::skill::on_hit(ctx)?; Ok(()) }",
+            "fn support(&self) -> Option<&'static Support> { Some(&super::SUPPORT) }",
+            'fn energy(&self) -> HitEnergy { HitEnergy { abilities: &["skill"], ..Default::default() } }',
+            "trait Kit { fn validate(&self, input: Input) -> Result<bool, String>; fn ready() -> bool { 1 > 0 } }",
+            "".join(f"pub(crate) mod part{i};" for i in range(15)),
+            "".join(f"pub(crate) const ID{i}: usize = {i};" for i in range(10)),
+        ]
+        for source in examples:
+            with self.subTest(source=source):
+                self.assertEqual(list(checkpoint.new_matches(
+                    [("a/kit.rs", source), ("b/kit.rs", source)], [], [])), [])
+
+    def test_rust_advisory_keeps_state_changes_and_composed_calls(self):
+        for body in [
+            "if super::secondary::validate_input(ctx)? { ctx.ready = true; } Ok(())",
+            "super::prepare(ctx)?; super::commit(ctx)",
+        ]:
+            with self.subTest(body=body):
+                source = f"fn apply(ctx: &mut Context) -> Result<(), String> {{ {body} }}"
+                self.assertEqual(list(checkpoint.new_matches([("b.rs", source)], [], [("a.rs", source)])),
+                                 [(("b.rs", 1, 1), ("a.rs", 1, 1), "identical tokens")])
+
+    def test_rust_advisory_preserves_fields_and_paths_but_finds_renamed_validation(self):
+        source = """fn validate_input(request: &Request, input: Input) -> Result<bool, String> {
+    if input != Input::Dash { return Ok(false); }
+    if request.combat_stamina.is_none() { return Err("Missing stamina".into()); }
+    Ok(true)
+}"""
+        owner = [("a/secondary.rs", source)]
+        renamed = source.replace("request", "req").replace("Missing stamina", "Stamina required")
+        for old, new in [("combat_stamina", "power"), ("Dash", "Jump"), ("is_none", "is_some")]:
+            with self.subTest(name=old):
+                changed = [("b/secondary.rs", renamed.replace(old, new))]
+                self.assertEqual(list(checkpoint.new_matches(changed, [], owner)), [])
+        self.assertEqual(list(checkpoint.new_matches([("b/secondary.rs", renamed)], [], owner)),
+                         [(("b/secondary.rs", 1, 5), ("a/secondary.rs", 1, 5), "same structure after renaming")])
+
     def test_new_copy_in_changed_owner_reports_only_added_span(self):
         helper = "fn sum(a: u64, b: u64) -> u64 { a.checked_add(b).unwrap() }\n"
         previous = [("a.rs", helper)]
