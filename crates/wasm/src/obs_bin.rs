@@ -312,6 +312,9 @@ fn decode_pair<'a, T>(
     read: fn(&mut Reader<'a>) -> Result<T, String>,
 ) -> Result<TimeBasisPair<T>, String> {
     let flags = reader.read_u8()?;
+    if flags > 0b11 {
+        return Err("invalid binary observation time basis flags".into());
+    }
     Ok(TimeBasisPair::new(
         (flags & 1 != 0).then(|| read(reader)).transpose()?,
         (flags & 2 != 0).then(|| read(reader)).transpose()?,
@@ -591,6 +594,14 @@ mod tests {
 
     #[test]
     fn reject_corrupt_or_truncated_payloads() {
+        // Supply both values so truncation cannot mask an invalid flag byte.
+        let mut pair = [0; 17];
+        for flags in 0..=u8::MAX {
+            pair[0] = flags;
+            let result = decode_pair(&mut Reader::new(&pair), Reader::read_u64);
+            assert_eq!(result.is_ok(), flags <= 3, "flags {flags:#04x}");
+        }
+
         let valid = encode(&[]).expect("encode");
         assert!(decode(&valid[..valid.len() - 1]).is_err());
         let mut bad_magic = valid.clone();

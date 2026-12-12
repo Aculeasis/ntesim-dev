@@ -112,6 +112,9 @@ buffer begins with the completed count and ordered samples, then stores the
 interned string table and corresponding aggregate inputs. The coordinator reads
 the sample table from the same buffer it forwards to the Rust collector. The
 JSON chunk response exposes the samples within its observation rows.
+Each binary time-basis pair uses bit 0 for the relative value and bit 1 for
+the absolute value. Both readers reject any set reserved bit in the sample
+table. Rust applies the same check to field times before committing the chunk.
 A parallel request admits 1..50 trials. The raw client returns
 `{first_execution, failure, observations_bin}` with nullable executions.
 `addSourceObservationsBin` returns the aggregate when a snapshot is requested

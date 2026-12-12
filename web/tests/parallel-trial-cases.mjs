@@ -59,6 +59,12 @@ export function checkObservationTransport(engine, compiled, first, summary) {
       decodeObservationSamples(chunk.observations_bin),
       summary.samples.slice(start_offset, start_offset + count),
     );
+    // Both readers must reject reserved bits before the valid chunk is committed.
+    const corrupt = chunk.observations_bin.slice();
+    const firstDpsFlags = 8 + 4 + 8 + 8; // magic, count, seed, damage
+    corrupt[firstDpsFlags] |= 0x04;
+    assert.throws(() => decodeObservationSamples(corrupt), /time basis/);
+    assert.throws(() => engine.addSourceObservationsBin(corrupt, 0, snapshot), /time basis/);
     assert.deepEqual(
       engine.addSourceObservationsBin(chunk.observations_bin, 0, snapshot),
       snapshot ? summary.aggregate : null,

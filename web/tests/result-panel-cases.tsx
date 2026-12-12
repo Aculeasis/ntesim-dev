@@ -4,6 +4,7 @@ import { TimeChart } from '../src/components/charts/TimeChart';
 import { PieChart } from '../src/components/charts/PieChart';
 import { EnergyPanels } from '../src/features/results/EnergyPanels';
 import { DamagePanels } from '../src/features/results/DamagePanels';
+import { Summary } from '../src/features/results/Summary';
 import type { TrialResult } from '../src/domain/contracts/trials';
 
 export function checkResultPanels(result: TrialResult) {
@@ -17,6 +18,16 @@ export function checkResultPanels(result: TrialResult) {
     p50: v,
     p75: v,
   });
+  // A victory during a cinematic can end before the relative clock advances.
+  const aggregate = {
+    ...result.aggregate,
+    metrics: { ...result.aggregate.metrics, duration: observed(0) },
+  };
+  for (const stop of ['victory', 'time'] as const) {
+    const request = { ...result.request, stop, relative_duration_us: 5_000_000 };
+    const summary = renderToStaticMarkup(<Summary result={{ ...result, request, aggregate }} />);
+    assert.match(summary, stop === 'victory' ? /duration <b>0s<\/b>/ : /duration <b>5s<\/b>/);
+  }
   const point = {
     time: 1.25,
     dps: { ...observed(10), min: 2, max: 20, std: 3, p25: 5, p50: 9, p75: 14 },

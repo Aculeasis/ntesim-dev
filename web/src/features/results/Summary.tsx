@@ -17,7 +17,7 @@ export function Summary({
     result.report?.total_events_processed ??
     Math.round(a.metrics?.events?.mean ?? 0);
   const durationText =
-    request.stop === 'victory' && a.metrics?.duration?.mean
+    request.stop === 'victory' && a.metrics?.duration?.mean != null
       ? format(a.metrics.duration.mean, 1) + 's'
       : request.relative_duration_us / 1e6 + 's';
   const metadata = [
