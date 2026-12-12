@@ -1,3 +1,4 @@
+import { ReferenceLink } from '../editor/ReferenceLink';
 import { useState, type ReactNode } from 'react';
 import type { OptionValue } from '../../domain/contracts/display';
 import type { CompiledOptions } from '../../domain/contracts/script';
@@ -21,6 +22,9 @@ const fields = [
   ['stop', 'Stop policy'],
 ];
 const help: Record<string, ReactNode> = {
+  iteration: 'Number of trials. Each trial starts from the same configuration.',
+  seed: 'First trial seed. Subsequent trials use consecutive seeds.',
+  rotation_timing: 'Full recovery waits for the full action recovery before the next input.',
   duration: 'Duration is optional in Victory mode.',
   input_delay: <>Applies to presses other than switches, after the first press. {delayHelp}</>,
   swap_delay: <>Applies to explicit and implicit switches, after the first press. {delayHelp}</>,
@@ -134,6 +138,7 @@ export function SettingsDialog({
           Apply to config
         </button>
       </form>
+      <ReferenceLink section="options">Options guide</ReferenceLink>
     </Dialog>
   );
 }

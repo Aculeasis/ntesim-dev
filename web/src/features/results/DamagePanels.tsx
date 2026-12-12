@@ -1,3 +1,4 @@
+import type { DamageInterval } from '../playback/inspectDamage';
 import { useState } from 'react';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { english } from '../../domain/localization';
@@ -10,6 +11,7 @@ import { PieChart } from '../../components/charts/PieChart';
 import { BarChart } from '../../components/charts/BarChart';
 import { ChartLegend } from '../../components/charts/ChartLegend';
 export function DamagePanels({
+  onInspect,
   result,
   timeBasis = 'relative',
   sourceMode: controlledSourceMode,
@@ -17,6 +19,7 @@ export function DamagePanels({
   sourceKind: controlledSourceKind,
   onSourceKindChange,
 }: {
+  onInspect?: (interval: DamageInterval) => void;
   result: TrialResult;
   timeBasis?: 'relative' | 'absolute';
   sourceMode?: 'full' | 'comp';
@@ -80,6 +83,16 @@ export function DamagePanels({
           <div id="damage-timeline">
             <TimeChart
               points={a.timeline}
+              onInspect={
+                onInspect
+                  ? (i) =>
+                      onInspect({
+                        start: Math.round((a.timeline[i - 1]?.time ?? 0) * 1e6),
+                        end: Math.round(a.timeline[i].time * 1e6),
+                        last: i === a.timeline.length - 1,
+                      })
+                  : undefined
+              }
               horizon={horizon}
               cumulative={timeline === 'cumulative'}
               statKey={timeline === 'cumulative' ? 'cumulative' : 'dps'}

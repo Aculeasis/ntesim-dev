@@ -139,3 +139,50 @@ fn settings_edit_allows_switching_stop_to_victory_with_duration_preserved() {
     assert_eq!(config.options.relative_duration_us, 120_000_000);
     assert!(config.options.duration_specified);
 }
+
+#[test]
+fn build_edit_preserves_unrelated_source_and_verifies_gear() {
+    let source = "# 😀\r\noptions duration=5;\r\nnanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 +params=[start_energy=0]; # character note\r\nnanally add stats atk=100;\r\ntarget hp=1000000 def=0 resist%=0; active nanally; while 1 { nanally attack; }";
+    let mut build = json!({"slot":0,"level":80,"max_level":80,"awakening":[1,3],"talent_levels":[7,8,8],"purchased_qte_level":6,"weapon":{"id":"weapon:fork_tigertally","refinement":1,"level":80,"max_level":80},"set":{"id":"set:Suit5","count":2}});
+    let apply = |s: &str, b: &serde_json::Value| {
+        build_edit::edit(s, &serde_json::from_value(b.clone()).unwrap())
+    };
+    let equipped = apply(source, &build).unwrap();
+    assert!(equipped.contains("awakening=[1,3] talent=7,8,8 qte=6 +params=[start_energy=0]; # character note\r\nnanally add weapon=fork_tigertally refine=1 lvl=80/80;\r\nnanally add cartridge=streetboxer count=2;"));
+    assert!(equipped.ends_with(source.split_once("# character note").unwrap().1));
+    build["weapon"]["refinement"] = json!(2);
+    assert_eq!(
+        apply(&equipped, &build).unwrap(),
+        equipped.replace("refine=1", "refine=2")
+    );
+    build["weapon"] = json!(null);
+    build["set"] = json!(null);
+    assert!(!apply(&equipped, &build).unwrap().contains("add weapon"));
+    build["purchased_qte_level"] = json!(100);
+    assert!(apply(&equipped, &build).is_err());
+}
+
+#[test]
+fn weapon_choices_follow_the_wearer_independently_of_arc_inputs() {
+    let source = "options duration=5;
+        nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        nanally add weapon=fork_tigertally refine=1;
+        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1000000 def=0 resist%=0; active nanally;
+        while 1 { if .nanally.arc.ready { nanally arc; } hotori attack; }";
+    let choices = build_edit::weapon_choices(source, 0).unwrap();
+    assert_eq!(choices.ranks["weapon:fork_tigertally"], "S");
+    assert_eq!(choices.ranks["weapon:fork_prokaryon"], "B");
+    let other = build_edit::weapon_choices(source, 1).unwrap();
+    assert!(!other.ranks.contains_key("weapon:fork_tigertally"));
+    let no_arc = source.replace("nanally arc;", "nanally attack;");
+    let all = build_edit::weapon_choices(&no_arc, 0).unwrap();
+    assert_eq!(choices.ranks, all.ranks);
+    let changed = source.replace("fork_tigertally", "fork_prokaryon");
+    assert_eq!(
+        build_edit::weapon_choices(&changed, 0).unwrap().ranks,
+        all.ranks
+    );
+    assert!(all.ranks.values().any(|rank| *rank == "A"));
+    assert!(build_edit::weapon_choices(source, 2).is_err());
+}

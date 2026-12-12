@@ -36,6 +36,21 @@ and `duration_specified`. An unspecified victory safety horizon is not an
 authored duration. Compiled artifact loading verifies these options against the
 source together with party and executable identity.
 
+WASM `weapon_choices` takes `{source, slot}` and returns `{choices, diagnostics}`.
+For an inspectable party, `choices.ranks` maps every weapon in the actor's
+group by canonical ID to S, A or B (orange, purple or blue). Rotation inputs
+do not affect these choices or prevent unequipping. Failure to inspect the
+configuration or an invalid slot yields null choices and diagnostics.
+
+WASM `edit_character_build` takes `{source, changes}`. The complete editable
+build in `changes` contains `slot`, `level`, `max_level`, `awakening`,
+`talent_levels`, `purchased_qte_level`, and the inspected `weapon` and `set`
+objects or null to unequip. Rust resolves equipment IDs, patches the selected
+character and equipment declarations, preserves manual additions and unrelated
+source, and verifies the resulting build through configuration inspection.
+Success returns the new source with empty diagnostics. Invalid edits return
+null source and diagnostics. Neither editing operation executes the rotation.
+
 WASM `edit_script_options` edits parsed configuration ranges without lowering or
 executing the rotation. Syntactically valid live loops and rotation preflight
 errors remain editable. Unchanged effective values preserve authored expressions;

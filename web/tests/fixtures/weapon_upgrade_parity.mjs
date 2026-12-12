@@ -18,6 +18,12 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
   );
   assert.deepEqual(Object.keys(catalog.weapons).sort(), Object.keys(weaponNames).sort());
   const progressionCases = ['1/20', '30/30', '40/40', '50/50', '60/60', '70/70', '80/80'];
+  const ranks = {
+    'EItemQuality::ITEM_QUALITY_ORANGE': 'S',
+    'EItemQuality::ITEM_QUALITY_PURPLE': 'A',
+    'EItemQuality::ITEM_QUALITY_BLUE': 'B',
+  };
+  const checkedGroups = new Set();
   let index = 0;
   for (const [weaponId, weapon] of Object.entries(catalog.weapons)) {
     const progression = progressionCases[index++ % progressionCases.length];
@@ -29,6 +35,18 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
       ${character.slug} add weapon=${weaponId.split(':')[1]} lvl=${progression} refine=1${fons};
       target hp=100000000 def=0 resist%=0 boss=false;
       active ${character.slug}; ${character.slug} attack;`;
+    if (!checkedGroups.has(weapon.group)) {
+      const expected = Object.fromEntries(
+        Object.entries(catalog.weapons)
+          .filter(([, candidate]) => candidate.group === weapon.group)
+          .map(([id, candidate]) => [
+            id,
+            ranks[catalog.weapon_definitions[candidate.weapon_id.split(':')[1]].ItemQuality],
+          ]),
+      );
+      assert.deepEqual(engine.weaponChoices(source, 0), { ranks: expected });
+      checkedGroups.add(weapon.group);
+    }
     const compiled = engine.compileScript(source);
     const sourcePath = `${input}.nte`;
     writeFileSync(sourcePath, source);

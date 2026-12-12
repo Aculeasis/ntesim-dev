@@ -5,9 +5,16 @@ use std::collections::BTreeMap;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct EditRequest {
+struct EditRequest<T> {
     source: String,
-    changes: BTreeMap<String, Value>,
+    changes: T,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponRequest {
+    source: String,
+    slot: usize,
 }
 
 #[derive(Deserialize)]
@@ -19,6 +26,17 @@ struct InputRequest {
 
 pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
     match action {
+        "weapon_choices" => {
+            let request: WeaponRequest = serde_json::from_slice(payload)
+                .map_err(|e| format!("invalid weapon choices request: {e}"))?;
+            Ok(
+                match ntesim_content::dsl::build_edit::weapon_choices(&request.source, request.slot)
+                {
+                    Ok(choices) => json!({"choices":choices,"diagnostics":[]}),
+                    Err(diagnostics) => json!({"choices":null,"diagnostics":diagnostics}),
+                },
+            )
+        }
         "inspect_script" => {
             let request: ntesim_content::dsl::inspection::InspectionRequest =
                 serde_json::from_slice(payload)
@@ -68,16 +86,21 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
             )?)
             .map_err(|e| e.to_string())
         }
-        "edit_script_options" => {
-            let request: EditRequest = serde_json::from_slice(payload)
-                .map_err(|e| format!("invalid source edit request: {e}"))?;
-            Ok(
-                match ntesim_content::dsl::editing::edit_options(&request.source, &request.changes)
-                {
-                    Ok(source) => json!({"source":source,"diagnostics":[]}),
-                    Err(diagnostics) => json!({"source":null,"diagnostics":diagnostics}),
-                },
-            )
+        "edit_character_build" | "edit_script_options" => {
+            let result = if action == "edit_character_build" {
+                let request: EditRequest<ntesim_content::dsl::build_edit::Build> =
+                    serde_json::from_slice(payload)
+                        .map_err(|e| format!("invalid build edit: {e}"))?;
+                ntesim_content::dsl::build_edit::edit(&request.source, &request.changes)
+            } else {
+                let request: EditRequest<BTreeMap<String, Value>> = serde_json::from_slice(payload)
+                    .map_err(|e| format!("invalid source edit request: {e}"))?;
+                ntesim_content::dsl::editing::edit_options(&request.source, &request.changes)
+            };
+            Ok(match result {
+                Ok(source) => json!({"source":source,"diagnostics":[]}),
+                Err(diagnostics) => json!({"source":null,"diagnostics":diagnostics}),
+            })
         }
         "parse_option_input" => {
             let request: InputRequest = serde_json::from_slice(payload)

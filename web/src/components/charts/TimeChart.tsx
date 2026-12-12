@@ -16,12 +16,14 @@ const axisNumber = (v: number) =>
   v >= 1e6 ? format(v / 1e6, 1) + 'M' : v >= 1e3 ? format(v / 1e3, 1) + 'k' : format(v, 1);
 
 export function TimeChart({
+  onInspect,
   points,
   horizon,
   cumulative = false,
   statKey = 'dps',
   label = 'Damage over time',
 }: {
+  onInspect?: (index: number) => void;
   points: TimelinePoint[];
   horizon: number;
   cumulative?: boolean;
@@ -81,7 +83,12 @@ export function TimeChart({
           ))}
           {!cumulative && <span className="legend-std">± std</span>}
         </div>
-        <svg className="time-chart" viewBox={`0 0 ${width} 280`} role="img" aria-label={label}>
+        <svg
+          className="time-chart"
+          viewBox={`0 0 ${width} 280`}
+          role={onInspect ? 'group' : 'img'}
+          aria-label={label}
+        >
           {[0, 0.25, 0.5, 0.75, 1].map((f) => (
             <g key={f}>
               <line className="grid-line" x1="58" x2={width - 18} y1={y(max * f)} y2={y(max * f)} />
@@ -125,10 +132,18 @@ export function TimeChart({
           ))}
           {points.map((p, i) => {
             const s = stats[i];
-            const tip = tips[i];
+            const tip = tips[i] + (onInspect ? ' · Open in Replay' : '');
             return (
               <circle
                 className="chart-point"
+                role={onInspect ? 'button' : undefined}
+                onClick={onInspect ? () => onInspect(i) : undefined}
+                onKeyDown={(e) => {
+                  if (onInspect && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onInspect(i);
+                  }
+                }}
                 key={i}
                 cx={x(p.time)}
                 cy={y(cumulative ? s.p50 : s.mean)}

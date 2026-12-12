@@ -92,6 +92,7 @@ pub enum DeclarationKind {
     Weapon {
         actor: String,
         weapon_id: String,
+        id_loc: SourceLocation,
         refinement: Option<u32>,
         level: Option<LevelPair>,
         extra_fields: Vec<(String, Expression)>,
@@ -99,6 +100,7 @@ pub enum DeclarationKind {
     Cartridge {
         actor: String,
         cartridge_id: String,
+        id_loc: SourceLocation,
         count: u32,
     },
     Stats {

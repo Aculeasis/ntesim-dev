@@ -1,3 +1,4 @@
+import { ScriptsDialog } from '../features/editor/ScriptsDialog';
 import type { ConfigState } from '../features/editor/useConfig';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { SearchDialog } from '../features/editor/SearchDialog';
@@ -7,7 +8,7 @@ import { Dialog } from '../components/ui/Dialog';
 import { TeamListDialog } from '../features/team/TeamListDialog';
 import type { TeamFilters } from '../domain/team-list';
 export type StudioDialog =
-  | { kind: 'settings' | 'tools' | 'language' | 'parameters' | 'teams' }
+  | { kind: 'scripts' | 'settings' | 'tools' | 'language' | 'parameters' | 'teams' }
   | { kind: 'search'; category: string }
   | { kind: 'export'; file: ExportFile }
   | null;
@@ -18,6 +19,7 @@ export function StudioDialogs({
   teamFilters,
   onTeamFilters,
   onTeamSelect,
+  onScriptSelect,
   busy,
 }: {
   dialog: StudioDialog;
@@ -25,12 +27,15 @@ export function StudioDialogs({
   config: ConfigState;
   teamFilters: TeamFilters;
   onTeamFilters: (filters: TeamFilters) => void;
+  onScriptSelect: () => void;
   onTeamSelect: (id: string) => void;
   busy: boolean;
 }) {
   const close = () => setDialog(null);
   if (!dialog) return null;
   switch (dialog.kind) {
+    case 'scripts':
+      return <ScriptsDialog config={c} onClose={close} onSelect={onScriptSelect} />;
     case 'teams':
       return (
         <TeamListDialog

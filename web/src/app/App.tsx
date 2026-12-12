@@ -1,3 +1,5 @@
+import { Icon } from '../components/ui/Artwork';
+import type { DamageInterval } from '../features/playback/inspectDamage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConfig } from '../features/editor/useConfig';
 import { EditorPage } from '../features/editor/EditorPage';
@@ -15,13 +17,14 @@ import { ToolsDropdown } from '../features/import-export/ToolsDialog';
 import { ReportExport } from '../features/import-export/ReportExport';
 import { UpdateNotice } from './UpdateNotice';
 import { emptyTeamFilters } from '../domain/team-list';
-import { BuildIdentity } from './BuildIdentity';
+import { StudioVersion } from './BuildIdentity';
 import { ShareLinkNotice, useShareCopy } from '../features/import-export/ShareLinkNotice';
 import { makeScriptLink } from '../features/import-export/script-share';
 import { useSharedScenario } from './useSharedScenario';
 export function App() {
   const config = useConfig(),
     run = useSimulation(),
+    inspect = useRef<((interval: DamageInterval) => void) | null>(null),
     editor = useRef<EditorHandle>(null),
     actionsHeader = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>('config'),
@@ -33,11 +36,13 @@ export function App() {
   const share = useShareCopy();
   const available = !!run.result,
     busy = run.status === 'running' || sampling;
-  const show = (view: View) => {
+  const changed = run.status !== 'idle' && config.source !== run.source;
+  const issue = config.diagnostics[0];
+  const show = useCallback((view: View) => {
     setView(view);
     setFloatingActions(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
-  };
+  }, []);
   const sharedScenario = useSharedScenario(
     config,
     busy,
@@ -59,11 +64,11 @@ export function App() {
     void run.run(config.source, config.options?.workers ?? 0);
   }, [config.compiled, config.source, config.options?.workers, busy, run.run]);
   useEffect(() => {
-    if (available) setView('results');
-  }, [available]);
+    if (available) show('results');
+  }, [available, run.runId, show]);
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (dialog?.kind === 'language') return;
+      if (dialog || document.querySelector('dialog:modal')) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         start();
@@ -101,11 +106,18 @@ export function App() {
         <a href="./" className="brand">
           <span className="brand-mark">N</span>nte<span>sim</span>
         </a>
-        <BuildIdentity build={__STUDIO_BUILD__} wasmBuildTime={config.wasmBuildTime} />
+        <StudioVersion mobile={config.mobile} wasmBuildTime={config.wasmBuildTime} />
       </header>
       <main id="main-content" tabIndex={-1}>
         <div className="studio-navigation">
           <Tabs view={view} available={available} onChange={show} />
+          <button
+            id="scripts-btn"
+            aria-haspopup="dialog"
+            onClick={() => setDialog({ kind: 'scripts' })}
+          >
+            My scripts
+          </button>
           <button
             id="team-list-btn"
             aria-haspopup="dialog"
@@ -118,15 +130,22 @@ export function App() {
           <div className="view-header-title">
             <div className="view-heading">
               <h1 id="view-title">
-                {
-                  { config: 'Simulator', results: 'Simulation results', sample: 'Sample playback' }[
-                    view
-                  ]
-                }
+                {view === 'config'
+                  ? config.name
+                  : view === 'results'
+                    ? 'Simulation results'
+                    : 'Replay'}
               </h1>
             </div>
             <p className="intro">
-              Configure an NTE team, run trials, inspect every event.{' '}
+              {view === 'config' && config.compiled && (
+                <span>
+                  {config.compiled.trials.toLocaleString('en')} iterations ·{' '}
+                  {config.options?.stop === 'time'
+                    ? config.compiled.request.relative_duration_us / 1e6 + 's'
+                    : 'Victory'}{' '}
+                </span>
+              )}
               <button
                 id="language-help"
                 aria-haspopup="dialog"
@@ -138,6 +157,15 @@ export function App() {
             </p>
           </div>
           <div className="editor-actions" data-floating={view === 'config' && floatingActions}>
+            {view === 'config' && issue && (
+              <button
+                className="run-issue"
+                onClick={() => editor.current?.reveal(issue.loc)}
+                aria-label={'Go to error on line ' + issue.loc.line}
+              >
+                Error · L{issue.loc.line}
+              </button>
+            )}
             <button
               id="settings-btn"
               disabled={!config.options}
@@ -161,14 +189,16 @@ export function App() {
                 <ToolsDropdown
                   onPlacementChange={setToolsPlacement}
                   onImportScript={(source) => {
+                    if (!config.canLeave()) return;
                     sharedScenario.clear();
                     config.setLocalSource(source);
-                    setView('config');
+                    show('config');
                     setDialog(null);
                   }}
                   onImportReport={(bundle) => {
+                    if (!config.canLeave()) return;
                     sharedScenario.clear();
-                    config.setLocalSource(bundle.source);
+                    config.setLocalSource(bundle.source, 'Imported report');
                     run.loadReport(
                       bundle.source,
                       bundle.result,
@@ -202,7 +232,7 @@ export function App() {
                 disabled={!config.compiled || busy}
                 onClick={start}
               >
-                ▷ Run
+                <Icon name="play" /> Run
               </button>
             )}
             {run.status === 'running' && (
@@ -213,7 +243,14 @@ export function App() {
           </div>
         </div>
         <ShareLinkNotice feedback={share.feedback} onDismiss={share.dismiss} />
-        <RunProgress run={run} />
+        {changed && (view !== 'config' || config.compiled) && (
+          <div className="stale-note" role="status">
+            {view === 'config'
+              ? 'Draft changed · Run to update results.'
+              : 'This run uses a different script. Settings and script actions apply to the draft.'}
+          </div>
+        )}
+        {!(changed && view === 'config' && run.status === 'completed') && <RunProgress run={run} />}
         {run.failedTrial && (
           <FailureReport
             key={run.runId}
@@ -244,7 +281,20 @@ export function App() {
           hidden={view !== 'results'}
         >
           {run.result && (
-            <ResultsPage run={run} onExportFile={exportFile} onBusy={setSampling} busy={busy} />
+            <ResultsPage
+              onInspect={
+                sampling
+                  ? undefined
+                  : (interval) => {
+                      inspect.current?.(interval);
+                      show('sample');
+                    }
+              }
+              run={run}
+              onExportFile={exportFile}
+              onBusy={setSampling}
+              busy={busy}
+            />
           )}
         </section>
         <section
@@ -255,6 +305,7 @@ export function App() {
         >
           {run.result && (
             <SamplePage
+              inspectRef={inspect}
               key={run.runId}
               result={run.result}
               visible={view === 'sample'}
@@ -274,8 +325,13 @@ export function App() {
         teamFilters={teamFilters}
         onTeamFilters={setTeamFilters}
         busy={busy}
+        onScriptSelect={() => {
+          sharedScenario.clear();
+          show('config');
+          setDialog(null);
+        }}
         onTeamSelect={(id) => {
-          if (!busy) {
+          if (!busy && config.canLeave()) {
             sharedScenario.clear();
             config.setPreset(id);
             show('config');

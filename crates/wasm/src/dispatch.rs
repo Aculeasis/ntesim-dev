@@ -290,6 +290,8 @@ fn dispatch_invoke_with<R>(input: &[u8], sink: &mut impl InvokeSink<R>) -> Resul
         | "validate_source"
         | "run_compiled_source"
         | "edit_script_options"
+        | "weapon_choices"
+        | "edit_character_build"
         | "parse_option_input" => {
             let value = source_api::dispatch(action, payload_bytes)?;
             sink.emit(action, &value)

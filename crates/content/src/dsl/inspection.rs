@@ -60,7 +60,7 @@ pub struct ActorInspection {
     pub unmodeled_attribute_ids: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct WeaponInspection {
     pub id: String,
     /// Omission uses the shared projector's level-80 defaults.
@@ -71,7 +71,7 @@ pub struct WeaponInspection {
     pub fons: Option<u64>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct SetInspection {
     pub id: String,
     pub count: u32,

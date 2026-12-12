@@ -3,6 +3,7 @@
 pub(crate) mod action_parameters;
 mod actor;
 pub mod ast;
+pub mod build_edit;
 mod catalog;
 pub(crate) mod combat;
 pub mod compiler;

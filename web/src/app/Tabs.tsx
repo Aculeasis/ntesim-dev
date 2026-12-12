@@ -3,7 +3,7 @@ export type View = 'config' | 'results' | 'sample';
 const tabs: [View, string, string][] = [
   ['config', 'Simulator', 'config'],
   ['results', 'Results', 'results'],
-  ['sample', 'Sample', 'sample-view'],
+  ['sample', 'Replay', 'sample-view'],
 ];
 export function Tabs({
   view,

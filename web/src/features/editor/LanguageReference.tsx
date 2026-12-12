@@ -1,6 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import reference from '../../../../docs/NTE_DSL.md';
 import type { ReferenceNode } from '../../../reference';
+import { ReferenceContext } from './ReferenceLink';
 import { Dialog } from '../../components/ui/Dialog';
 import { highlightTokens } from './highlight';
 import { ReferenceSearch } from './ReferenceSearch';
@@ -113,7 +114,16 @@ function render(node: ReferenceNode, key: number): ReactNode {
   }
 }
 
-export function LanguageReference({ onClose }: { onClose: () => void }) {
+export function LanguageReference({
+  onClose,
+  initialSection,
+}: {
+  onClose: () => void;
+  initialSection?: string;
+}) {
+  useEffect(() => {
+    if (initialSection) jump(initialSection);
+  }, [initialSection]);
   const content = useMemo(() => reference.content.map(render), []);
   const reader = useRef<HTMLElement>(null);
   const [active, setActive] = useState(sections[0].id);
@@ -197,5 +207,15 @@ export function LanguageReference({ onClose }: { onClose: () => void }) {
         </ul>
       </article>
     </Dialog>
+  );
+}
+
+export function ReferenceProvider({ children }: { children: ReactNode }) {
+  const [section, open] = useState('');
+  return (
+    <ReferenceContext.Provider value={open}>
+      {children}
+      {section && <LanguageReference initialSection={section} onClose={() => open('')} />}
+    </ReferenceContext.Provider>
   );
 }

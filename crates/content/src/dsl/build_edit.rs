@@ -1,0 +1,301 @@
+//! Apply card edits to parsed DSL declarations without evaluating a rotation.
+use super::{
+    DeclarationKind, Lexer, Token, TokenKind,
+    catalog::Catalog,
+    configuration::failure,
+    inspection::{self, ActorInspection, PartyInspection, SetInspection, WeaponInspection},
+    validation::Diagnostic,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Serialize)]
+pub struct WeaponChoices {
+    pub ranks: BTreeMap<String, &'static str>,
+}
+
+/// Offer the character's weapon group independently of rotation inputs.
+pub fn weapon_choices(source: &str, slot: usize) -> Result<WeaponChoices, Vec<Diagnostic>> {
+    use ntesim_data::weapon_definitions::{Rarity, definitions};
+    let (script, config) = inspection::prepare(source)?;
+    let actor = config.actors.get(slot).ok_or_else(|| {
+        vec![failure(
+            "Unknown party slot.".into(),
+            &script.declarations[0].loc,
+        )]
+    })?;
+    let group = ntesim_data::character::definition(&actor.actor.character_id)
+        .map_err(|message| vec![failure(message, &actor.loc)])?
+        .weapon_group;
+    let ranks = definitions()
+        .iter()
+        .filter(|item| item.group == group)
+        .map(|item| {
+            let id = format!("weapon:{}", item.native_id.to_ascii_lowercase());
+            let rank = match item.rarity {
+                Rarity::Orange => "S",
+                Rarity::Purple => "A",
+                Rarity::Blue => "B",
+            };
+            (id, rank)
+        })
+        .collect();
+    Ok(WeaponChoices { ranks })
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Build {
+    slot: usize,
+    level: u32,
+    max_level: u32,
+    awakening: ntesim_data::AwakeningSelection,
+    talent_levels: [u32; 3],
+    purchased_qte_level: u32,
+    weapon: Option<WeaponInspection>,
+    set: Option<SetInspection>,
+}
+
+impl From<&ActorInspection> for Build {
+    fn from(a: &ActorInspection) -> Self {
+        Self {
+            slot: a.slot,
+            level: a.level,
+            max_level: a.max_level.unwrap_or(a.level),
+            awakening: a.awakening.clone(),
+            talent_levels: a.talent_levels,
+            purchased_qte_level: a.purchased_qte_level,
+            weapon: a.weapon.clone(),
+            set: a.set.clone(),
+        }
+    }
+}
+
+struct Changes<'a> {
+    source: &'a str,
+    edits: Vec<(usize, usize, String)>,
+}
+
+impl Changes<'_> {
+    // Replace tokens only. Comments between tokens remain intact, even inside a value.
+    fn replace(&mut self, tokens: &[Token], value: String) {
+        let mut start = tokens[0].loc.offset;
+        let mut end = start;
+        let mut replacement = value;
+        for token in tokens {
+            let at = token.loc.offset;
+            if at > end {
+                let gap = &self.source[end..at];
+                if !gap.trim().is_empty() {
+                    self.edits
+                        .push((start, end, std::mem::take(&mut replacement)));
+                    start = at;
+                }
+            }
+            end = at + token.loc.length;
+        }
+        self.edits.push((start, end, replacement));
+    }
+
+    fn field(&mut self, tokens: &[Token], key: &str, value: Option<String>) {
+        // Only top-level assignments in a validated character or gear declaration.
+        let mut depth = 0;
+        let mut start = None;
+        for i in 2..tokens.len() {
+            let kind = &tokens[i].kind;
+            let assignment = depth == 0
+                && matches!(kind, TokenKind::Ident(_))
+                && tokens.get(i + 1).is_some_and(|t| t.kind == TokenKind::Eq);
+            let params = *kind == TokenKind::Plus
+                && tokens
+                    .get(i + 1)
+                    .is_some_and(|t| matches!(&t.kind, TokenKind::Ident(k) if k == "params"))
+                && tokens.get(i + 2).is_some_and(|t| t.kind == TokenKind::Eq);
+            if assignment || params || *kind == TokenKind::Semicolon {
+                if let Some(first) = start {
+                    if let Some(text) = value {
+                        self.replace(&tokens[first + 2..i], text);
+                    } else {
+                        self.replace(&tokens[first..i], String::new());
+                    }
+                    return;
+                }
+                if assignment && matches!(kind, TokenKind::Ident(k) if k == key) {
+                    start = Some(i);
+                }
+            }
+            match kind {
+                TokenKind::LBracket => depth += 1,
+                TokenKind::RBracket => depth -= 1,
+                _ => {}
+            }
+        }
+        if let Some(text) = value {
+            let end = tokens.last().unwrap().loc.offset;
+            self.edits.push((end, end, format!(" {key}={text}")));
+        }
+    }
+
+    fn apply(mut self) -> String {
+        let mut output = self.source.to_owned();
+        self.edits.sort_by_key(|edit| edit.0);
+        for (start, end, value) in self.edits.into_iter().rev() {
+            output.replace_range(start..end, &value);
+        }
+        output
+    }
+}
+
+pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
+    let (script, config) = inspection::prepare(source)?;
+    let invalid = |message| vec![failure(message, &script.declarations[0].loc)];
+    let actor = config
+        .actors
+        .get(build.slot)
+        .ok_or_else(|| invalid("Unknown party slot.".into()))?;
+    let fail = |message| vec![failure(message, &actor.loc)];
+    let before = Build::from(&PartyInspection::from_configuration(&config).actors[build.slot]);
+    if before == *build {
+        return Ok(source.to_owned());
+    }
+    let catalog = Catalog::new(ntesim_data::stat_projection::frozen_tables()).map_err(fail)?;
+    let name = |id: &str| {
+        catalog
+            .equipment_name(id)
+            .ok_or_else(|| fail(format!("Unknown equipment '{id}'.")))
+    };
+    let mut tokens = Lexer::new(source)
+        .tokenize_all()
+        .map_err(|error| fail(error.message))?;
+    // Resolve the lexer’s UTF-16 boundaries once, before preparing byte edits.
+    let mut utf16 = 0;
+    let mut byte = 0;
+    let mut advance = |target| {
+        while utf16 < target {
+            let ch = source[byte..].chars().next().expect("lexer boundary");
+            utf16 += ch.len_utf16();
+            byte += ch.len_utf8();
+        }
+        byte
+    };
+    let boundaries: Vec<_> = tokens.iter().map(|t| t.loc.offset).collect();
+    for token in &mut tokens {
+        let end = token.loc.offset + token.loc.length;
+        token.loc.offset = advance(token.loc.offset);
+        token.loc.length = advance(end) - token.loc.offset;
+    }
+    let declaration = |offset| {
+        let from = boundaries.partition_point(|&at| at < offset);
+        let len = tokens[from..]
+            .iter()
+            .position(|t| t.kind == TokenKind::Semicolon)
+            .unwrap();
+        &tokens[from..=from + len]
+    };
+    let mut changes = Changes {
+        source,
+        edits: vec![],
+    };
+    let character = declaration(actor.loc.offset);
+    if (before.level, before.max_level) != (build.level, build.max_level) {
+        changes.field(
+            character,
+            "lvl",
+            Some(format!("{}/{}", build.level, build.max_level)),
+        );
+    }
+    if before.awakening != build.awakening {
+        changes.field(
+            character,
+            "awakening",
+            Some(serde_json::json!(build.awakening).to_string()),
+        );
+    }
+    if before.talent_levels != build.talent_levels {
+        let [a, b, c] = build.talent_levels;
+        changes.field(character, "talent", Some(format!("{a},{b},{c}")));
+    }
+    if before.purchased_qte_level != build.purchased_qte_level {
+        changes.field(
+            character,
+            "qte",
+            Some(build.purchased_qte_level.to_string()),
+        );
+    }
+    let mut weapon = None;
+    let mut cartridge = None;
+    for d in &script.declarations {
+        match &d.kind {
+            DeclarationKind::Weapon { actor: owner, .. } if owner == &actor.name => {
+                weapon = Some(declaration(d.loc.offset))
+            }
+            DeclarationKind::Cartridge { actor: owner, .. } if owner == &actor.name => {
+                cartridge = Some(declaration(d.loc.offset))
+            }
+            _ => {}
+        }
+    }
+    let mut additions = vec![];
+    match (&build.weapon, weapon) {
+        (None, Some(line)) => changes.replace(line, String::new()),
+        (Some(w), None) => {
+            let fons = w.fons.map(|v| format!(" fons={v}")).unwrap_or_default();
+            additions.push(format!(
+                "weapon={} refine={} lvl={}/{}{fons}",
+                name(&w.id)?,
+                w.refinement,
+                w.level,
+                w.max_level
+            ));
+        }
+        (Some(w), Some(line)) => {
+            let old = before.weapon.as_ref().unwrap();
+            if w.id != old.id {
+                changes.field(line, "weapon", Some(name(&w.id)?.into()));
+            }
+            if w.refinement != old.refinement {
+                changes.field(line, "refine", Some(w.refinement.to_string()));
+            }
+            if (w.level, w.max_level) != (old.level, old.max_level) {
+                changes.field(line, "lvl", Some(format!("{}/{}", w.level, w.max_level)));
+            }
+            if w.fons != old.fons {
+                changes.field(line, "fons", w.fons.map(|v| v.to_string()));
+            }
+        }
+        _ => {}
+    }
+    match (&build.set, cartridge) {
+        (None, Some(line)) => changes.replace(line, String::new()),
+        (Some(s), None) => additions.push(format!("cartridge={} count={}", name(&s.id)?, s.count)),
+        (Some(s), Some(line)) if build.set != before.set => {
+            changes.field(line, "cartridge", Some(name(&s.id)?.into()));
+            changes.field(line, "count", Some(s.count.to_string()));
+        }
+        _ => {}
+    }
+    let end = character.last().unwrap().loc.offset + 1;
+    // Keep an end-of-line note attached to the original character declaration.
+    let tail = source[end..].lines().next().unwrap_or_default();
+    let end = if tail.trim_start().starts_with('#') || tail.trim_start().starts_with("//") {
+        end + tail.len()
+    } else {
+        end
+    };
+    let newline = if source.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    for gear in additions {
+        changes
+            .edits
+            .push((end, end, format!("{newline}{} add {gear};", actor.name)));
+    }
+    let edited = changes.apply();
+    let (_, after) = inspection::prepare(&edited)?;
+    if Build::from(&PartyInspection::from_configuration(&after).actors[build.slot]) != *build {
+        return Err(fail("Could not verify the edited build.".into()));
+    }
+    Ok(edited)
+}

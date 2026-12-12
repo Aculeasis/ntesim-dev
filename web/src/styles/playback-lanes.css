@@ -114,3 +114,126 @@
   margin: 0;
   accent-color: var(--accent);
 }
+.rotation-window,
+.rotation-window > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.rotation-window > div {
+  gap: 4px;
+}
+.rotation-window strong {
+  margin-right: auto;
+}
+.rotation-window button {
+  min-width: 34px;
+  padding: 7px 10px;
+}
+.rotation-window button[aria-label='Select interval'] {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.rotation-legend {
+  font:
+    13px Arial,
+    sans-serif;
+  gap: 5px 16px;
+  margin: 12px 0;
+}
+.rotation-legend label {
+  display: flex;
+  align-items: center;
+  padding: 5px 0;
+  cursor: pointer;
+}
+.rotation-legend span {
+  font: bold 12px var(--mono);
+  color: var(--text);
+}
+.rotation-axis span[style] {
+  font-size: 11px;
+}
+.rotation-axis span:last-child {
+  transform: translateX(-85%);
+}
+.rotation-lanes .action-marker {
+  width: 24px;
+  font-size: 12px;
+}
+.action-marker[aria-haspopup] {
+  font-size: 10px;
+  border: 2px solid var(--actor);
+  background: var(--surface);
+  color: var(--text);
+}
+.action-marker[aria-haspopup]:hover,
+.action-marker[aria-haspopup].selected-event {
+  color: var(--actor);
+}
+#interval-dialog {
+  width: min(475px, 95vw);
+}
+#interval-dialog form {
+  font-size: 14px;
+}
+#interval-dialog form {
+  display: grid;
+  gap: 14px;
+}
+#interval-dialog label {
+  display: grid;
+  grid-template-columns: 55px minmax(0, 1fr);
+  align-items: center;
+}
+.rotation-legend .compact-actions {
+  color: var(--accent);
+  font-weight: bold;
+}
+@media (max-width: 650px) {
+  .rotation-window {
+    gap: 5px;
+  }
+  .rotation-window strong {
+    width: 100%;
+  }
+  .rotation-window button {
+    min-width: 32px;
+    padding: 10px 7px;
+  }
+  .rotation-window > div {
+    gap: 2px;
+  }
+  .rotation-legend {
+    gap: 6px 12px;
+  }
+}
+.chart-point[role='button'] {
+  cursor: pointer;
+}
+.interval-note {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--accent);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.interval-note button {
+  padding: 3px 10px;
+}
+
+.rotation-legend .group-help {
+  align-self: center;
+  font: inherit;
+  color: var(--muted);
+}
+@media (max-width: 700px) {
+  #combat-replay .replay-controls button {
+    font-size: 13px;
+    padding: 10px 6px;
+  }
+}

@@ -1,3 +1,4 @@
+import type { DamageInterval } from '../playback/inspectDamage';
 import { useState } from 'react';
 import type { SimulationState } from '../simulation/useSimulation';
 import { Panel, Select } from '../../components/ui/Panel';
@@ -10,11 +11,13 @@ import { EnergyPanels } from './EnergyPanels';
 import { ComparisonPanel } from './ComparisonPanel';
 import type { ExportFile } from '../import-export/ExportDialog';
 export function ResultsPage({
+  onInspect,
   run,
   onExportFile,
   onBusy,
   busy,
 }: {
+  onInspect?: (interval: DamageInterval) => void;
   run: SimulationState;
   onExportFile: (file: ExportFile) => void;
   onBusy: (busy: boolean) => void;
@@ -75,6 +78,7 @@ export function ResultsPage({
           </Panel>
         </div>
         <DamagePanels
+          onInspect={onInspect}
           result={result}
           timeBasis={timeBasis}
           sourceMode={sourceMode}

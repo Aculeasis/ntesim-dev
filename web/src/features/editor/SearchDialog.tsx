@@ -1,3 +1,4 @@
+import { ReferenceLink } from './ReferenceLink';
 import { useMemo, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { Artwork } from '../../components/ui/Artwork';
@@ -52,7 +53,22 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
         </button>
       </header>
       <p id="search-note" className="chart-note" role="status">
-        {feedback?.message ?? 'Select a snippet to copy it to the clipboard.'}
+        {feedback?.message ?? 'Select a snippet to copy it to the clipboard.'}{' '}
+        <ReferenceLink
+          section={
+            category === 'characters'
+              ? 'characters-and-equipment'
+              : category === 'targets'
+                ? 'targets'
+                : category === 'actions'
+                  ? 'actions'
+                  : category === 'stats'
+                    ? 'additional-stats'
+                    : 'weapons-and-cartridges'
+          }
+        >
+          Syntax guide
+        </ReferenceLink>
       </p>
       {feedback?.snippet && (
         <textarea

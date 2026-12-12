@@ -1,14 +1,15 @@
+import type { EditCard } from './BuildDialog';
 import { useState } from 'react';
-import type { PartyInspection, SourceLocation } from '../../domain/contracts/script';
+import type { PartyInspection } from '../../domain/contracts/script';
 import { CharacterCard } from './CharacterCard';
 export function TeamCards({
   party,
   initialExpanded = false,
-  onNavigate,
+  onEdit,
 }: {
   party: PartyInspection;
   initialExpanded?: boolean;
-  onNavigate?: (location: SourceLocation) => void;
+  onEdit?: EditCard;
 }) {
   const [expanded, setExpanded] = useState(initialExpanded),
     [mode, setMode] = useState('total');
@@ -23,7 +24,7 @@ export function TeamCards({
           expanded={expanded}
           statsMode={mode}
           onToggle={() => setExpanded((v) => !v)}
-          onNavigate={onNavigate && (() => onNavigate(actor.loc))}
+          onEdit={onEdit}
           onInspect={() => {
             setMode((v) => (v === 'total' ? 'equipment' : 'total'));
             setExpanded(true);

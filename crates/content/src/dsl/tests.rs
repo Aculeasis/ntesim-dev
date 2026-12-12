@@ -230,6 +230,7 @@ fn parse_preset_studio_s1() {
             actor,
             cartridge_id,
             count,
+            ..
         } => {
             assert_eq!(actor, "mint");
             assert_eq!(cartridge_id, "firefliesandtheforest");

@@ -1,5 +1,14 @@
 import { ARTWORK } from '../../domain/artwork';
 const symbols: Record<string, string> = {
+  characters: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+  targets: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M10 12h4',
+  actions: 'M13 2 4 14h7l-1 8 10-13h-8Z',
+  stats: 'M4 21V10h3v11ZM11 21V3h3v18ZM18 21v-7h3v7Z',
+  expand: 'm5 9 7 7 7-7',
+  collapse: 'm5 15 7-7 7 7',
+  inspect: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+  play: 'M6 4v16l13-8Z',
+
   hp: 'M12 3C9 8 5 11 5 16a7 7 0 0 0 14 0c0-5-4-8-7-13Z',
   atk: 'm4 20 4-4m-2-2 4 4m-1-7L18 3l3 3-8 9Z',
   def: 'M12 2 21 6v6c0 6-9 10-9 10S3 18 3 12V6Z',

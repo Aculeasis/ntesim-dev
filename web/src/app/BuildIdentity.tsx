@@ -65,3 +65,21 @@ export function BuildIdentity({
     </div>
   );
 }
+
+export function StudioVersion({
+  mobile,
+  wasmBuildTime,
+}: {
+  mobile: boolean;
+  wasmBuildTime?: string;
+}) {
+  const identity = <BuildIdentity build={__STUDIO_BUILD__} wasmBuildTime={wasmBuildTime} />;
+  return mobile ? (
+    <details className="version-details">
+      <summary>Build</summary>
+      {identity}
+    </details>
+  ) : (
+    identity
+  );
+}

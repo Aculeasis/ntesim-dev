@@ -1,3 +1,4 @@
+import { inspectDamage } from '../src/features/playback/inspectDamage';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -184,6 +185,26 @@ for (const preset of SCRIPT_PRESETS) {
     );
   }
   const playback = createReplay(execution.request, execution.report);
+  const hits = playback.events.filter((e) => e.hit);
+  if (hits.length) {
+    const best = hits.reduce((a, b) =>
+      BigInt(a.hit.rounded_damage) >= BigInt(b.hit.rounded_damage) ? a : b,
+    );
+    const target = inspectDamage(playback.events, playback.horizon, {
+      start: 0,
+      end: playback.horizon,
+      last: true,
+    });
+    assert.equal(playback.stateAt(target.time, target.limit).last.index, best.index);
+    assert.equal(
+      inspectDamage(playback.events, playback.horizon, {
+        start: playback.horizon + 1,
+        end: playback.horizon + 2,
+        last: true,
+      }).time,
+      playback.horizon,
+    );
+  }
   assert.equal(playback.stateAt(playback.horizon).hits, execution.report.hits_settled, preset.id);
   checkStudioReplayValidation(preset.id, execution);
   reports++;

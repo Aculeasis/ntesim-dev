@@ -46,6 +46,13 @@ impl Catalog {
         })
     }
 
+    pub fn equipment_name(&self, id: &str) -> Option<&str> {
+        self.weapons
+            .iter()
+            .chain(&self.sets)
+            .find_map(|(name, value)| (value == id).then_some(name.as_str()))
+    }
+
     pub fn resolve(&self, category: &str, name: &str) -> Result<String, String> {
         match category {
             "character" => self.characters.get(name).map(|id| (*id).to_owned()),

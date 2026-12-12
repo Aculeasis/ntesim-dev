@@ -1,0 +1,285 @@
+#scripts-dialog {
+  width: min(690px, 94vw);
+}
+.script-row,
+.script-actions,
+.script-row form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.script-actions {
+  margin-bottom: 16px;
+  color: #d4c7db;
+}
+.script-row {
+  padding: 10px 0;
+  border-top: 1px solid #554b59;
+}
+.script-row form {
+  width: 100%;
+}
+.script-row input,
+.script-open {
+  min-width: 0;
+  flex: 1;
+}
+.script-open {
+  background: transparent;
+  text-align: left;
+  border-color: transparent;
+  overflow-wrap: anywhere;
+}
+.script-open[aria-current='true'] {
+  color: var(--accent);
+  background: #493852;
+}
+#scripts-btn {
+  margin-left: auto;
+  justify-self: end;
+  grid-column: 3;
+  grid-row: 1;
+  align-self: center;
+  font-size: 14px;
+  padding: 7px 12px;
+}
+@media (max-width: 900px) {
+  .studio-navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-navigation .view-tabs {
+    grid-column: 1/-1;
+  }
+  #scripts-btn {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0 auto;
+  }
+}
+#team-cards .character-title,
+#team-cards .character-level,
+#team-cards .character-talent,
+#team-cards .character-equipment {
+  width: fit-content;
+  max-width: 100%;
+}
+.card-field,
+.portrait-details,
+.weapon-edit {
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-shadow: inherit;
+  font: inherit;
+}
+.card-field {
+  border-bottom: 1px dotted #e6c6fe88;
+  border-radius: 0;
+}
+.card-field:hover {
+  color: #f2dfff;
+  background: #4b3657;
+}
+.portrait-details,
+.weapon-edit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.portrait-details:hover,
+.weapon-edit:hover {
+  background: #dbc3ff0e;
+}
+#team-cards .weapon-card {
+  position: relative;
+  text-align: left;
+  width: 100%;
+}
+#build-dialog {
+  width: min(670px, 96vw);
+  padding: 18px;
+}
+#build-dialog .dialog-heading {
+  margin-bottom: 4px;
+}
+.build-heading,
+.build-tabs,
+.build-submit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.build-heading img {
+  width: 72px;
+  height: 68px;
+  object-fit: contain;
+}
+.build-heading div {
+  flex: 1;
+}
+.build-heading p {
+  margin: 4px 0;
+}
+.build-tabs {
+  margin: 10px 0 16px;
+  font-size: 14px;
+}
+.build-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.build-tabs .guide-link {
+  margin-left: auto;
+}
+.build-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 10px;
+  font-size: 14px;
+}
+.build-fields + .build-fields {
+  margin-top: 14px;
+}
+.build-weapon {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.build-fields label {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.build-fields input,
+.build-fields select {
+  width: 100%;
+  min-width: 0;
+}
+.build-fields fieldset,
+.build-fields .gear-field {
+  grid-column: span 2;
+  min-width: 0;
+}
+.build-fields fieldset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.build-fields fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  cursor: pointer;
+}
+.build-fields input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.build-submit {
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.build-submit p {
+  width: 100%;
+  margin: 0;
+  color: #ffb5b5;
+}
+@media (max-width: 620px) {
+  .build-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .build-tabs {
+    gap: 6px;
+  }
+  .build-tabs button {
+    padding: 8px;
+  }
+  .build-fields input,
+  .build-fields select {
+    font-size: 16px;
+  }
+}
+.stale-note {
+  background: #473930;
+  color: #ffdcaa;
+  padding: 9px 14px;
+  border-radius: 5px;
+  font-size: 14px;
+  margin: 8px 0;
+}
+#team-cards[data-stale='true'] {
+  filter: saturate(0.38);
+}
+.editor-actions .run-issue {
+  color: #ffb6ac;
+  border-color: #a55752;
+  font-size: 13px;
+}
+#diagnostics {
+  position: sticky;
+  top: 4px;
+  z-index: 5;
+  background: #492c33;
+  max-height: 24vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#diagnostics p {
+  margin: 0;
+}
+#diagnostics button {
+  text-align: left;
+  color: #ffcbcb;
+  white-space: normal;
+}
+.source-error {
+  background: #ee51513b;
+  text-decoration: underline wavy #ff6868;
+  text-underline-offset: 3px;
+}
+.editor-toolbar {
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .editor-toolbar #save-status {
+    display: block;
+    max-width: 100%;
+    margin-right: auto;
+  }
+  .editor-actions:has(.run-issue) {
+    flex-wrap: wrap;
+  }
+  .editor-actions .run-issue {
+    padding: 7px;
+    flex-grow: 1;
+  }
+}
+.version-details {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.version-details summary,
+.script-fold > summary {
+  cursor: pointer;
+  padding: 9px;
+}
+.version-details[open] {
+  width: 100%;
+}
+.version-details[open] summary {
+  text-align: right;
+}
+.version-details .build-identity {
+  justify-content: flex-end;
+}

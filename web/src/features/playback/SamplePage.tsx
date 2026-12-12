@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { inspectDamage, type DamageInterval } from './inspectDamage';
+import { useState, useImperativeHandle, type Ref } from 'react';
 import type { TrialResult } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { SimulationController } from '../../infrastructure/worker/controller';
@@ -12,6 +13,7 @@ import { StatePanel } from './StatePanel';
 import { ReportTools } from '../results/ReportTools';
 import type { ExportFile } from '../import-export/ExportDialog';
 export function SamplePage({
+  inspectRef,
   result,
   visible,
   running,
@@ -19,6 +21,7 @@ export function SamplePage({
   onBusy,
   onExport,
 }: {
+  inspectRef?: Ref<(interval: DamageInterval) => void>;
   result: TrialResult;
   visible: boolean;
   running: boolean;
@@ -40,6 +43,23 @@ export function SamplePage({
     [error, setError] = useState('');
   const { request, report } = execution;
   const playback = usePlayback(request, report, visible);
+  const [focus, setFocus] = useState('');
+  useImperativeHandle(inspectRef, () => (interval) => {
+    const point = inspectDamage(playback.model.events, playback.model.horizon, interval);
+    playback.setTimeBasis('absolute');
+    playback.seek(point.time, point.limit);
+    setSeed(report.seed);
+    setFocus(
+      'Timeline selection · Seed ' +
+        report.seed +
+        ' · ' +
+        interval.start / 1e6 +
+        '–' +
+        interval.end / 1e6 +
+        's · ' +
+        point.message,
+    );
+  });
   const load = async () => {
     if (running || busy || !result.samples.some((s) => s.seed === seed)) return;
     setBusy(true);
@@ -76,6 +96,7 @@ export function SamplePage({
         next.game_dps_computed !== (observation.dps.relative !== null)
       )
         throw new Error('Regenerated sample differs from its native scalar clock observation.');
+      setFocus('');
       setExecution(nextExecution);
     } catch (error) {
       setError(errorMessage(error));
@@ -88,7 +109,7 @@ export function SamplePage({
     <>
       <section className="panel sample-panel" id="sample">
         <div className="panel-heading">
-          <h2>Sample · Combat playback</h2>
+          <h2>Combat playback · Seed {report.seed}</h2>
           <label>
             Seed{' '}
             <select id="sample-seed" value={seed} onChange={(e) => setSeed(Number(e.target.value))}>
@@ -116,6 +137,14 @@ export function SamplePage({
           </div>
         </div>
         {error && <p role="alert">{error}</p>}
+        {focus && (
+          <div className="interval-note" role="status">
+            {focus}
+            <button aria-label="Dismiss interval" onClick={() => setFocus('')}>
+              ×
+            </button>
+          </div>
+        )}
         <ReplayStage playback={playback} />
       </section>
       <EventLog key={`event-log-${report.seed}`} playback={playback} />

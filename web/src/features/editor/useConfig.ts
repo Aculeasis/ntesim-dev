@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getPresetSource } from '../../domain/presets';
+import { useDrafts } from './useDrafts';
 import type { OptionValue } from '../../domain/contracts/display';
-import type { SourceCompileResponse } from '../../domain/contracts/script';
-import { loadConfig, saveConfig, type SavedConfig } from '../../infrastructure/storage/config';
+import type { CharacterBuild, SourceCompileResponse } from '../../domain/contracts/script';
+
 import { loadEngine } from '../../infrastructure/wasm/load';
 import type { NtesimWasm } from '../../infrastructure/wasm/client';
 
@@ -13,18 +13,12 @@ const empty: SourceCompileResponse = {
   diagnostics: [],
 };
 export function useConfig() {
-  const [{ local, shared }, setDrafts] = useState(() => ({
-      local: loadConfig(),
-      shared: null as SavedConfig | null,
-    })),
-    [editor, setEditor] = useState(
-      local.editor ?? { font: 14, theme: 'tomorrow-night', wrap: false },
-    ),
-    [saved, setSaved] = useState(() => !local.storageWarning),
-    [engine, setEngine] = useState<NtesimWasm>(),
+  const drafts = useDrafts();
+  const { draft, setSource } = drafts;
+  const [engine, setEngine] = useState<NtesimWasm>(),
     [wasmBuildTime, setWasmBuildTime] = useState<string>(),
     [engineError, setEngineError] = useState<Error>();
-  const draft = shared ?? local;
+
   useEffect(() => {
     let active = true;
     loadEngine()
@@ -50,45 +44,23 @@ export function useConfig() {
       return { ...empty, error: error instanceof Error ? error : new Error(String(error)) };
     }
   }, [draft.source, engine, engineError]);
-  useEffect(() => {
-    if (local.storageWarning) return;
-    setSaved(saveConfig({ ...local, editor }));
-  }, [local, editor]);
-  const setSource = (source: string) =>
-    setDrafts(({ local, shared }) =>
-      shared
-        ? { local, shared: { ...shared, source } }
-        : { local: { preset: local.preset, source }, shared },
-    );
-  const setLocalSource = (source: string) =>
-    setDrafts(({ local }) => ({ local: { preset: local.preset, source }, shared: null }));
-  const setPreset = (preset: string) =>
-    setDrafts({ local: { preset, source: getPresetSource(preset) }, shared: null });
-  const openSharedDraft = (source: string, preset?: string) =>
-    setDrafts(({ local }) => ({ local, shared: { source, preset: preset ?? local.preset } }));
-  const leaveSharedDraft = () =>
-    setDrafts((drafts) => (drafts.shared ? { local: drafts.local, shared: null } : drafts));
-  const saveSharedDraft = () =>
-    setDrafts((drafts) => (drafts.shared ? { local: drafts.shared, shared: null } : drafts));
   const changeOptions = (changes: Record<string, OptionValue>) => {
     if (!engine) throw new Error('Loading WebAssembly engine…');
     setSource(engine.editOptions(draft.source, changes));
   };
+  const changeBuild = (build: CharacterBuild) => {
+    if (!engine) throw new Error('Loading WebAssembly engine…');
+    setSource(engine.editBuild(draft.source, build));
+  };
   return {
-    ...draft,
+    ...drafts,
     ...analysis,
-    draft,
-    temporary: !!shared,
-    saved,
-    setSource,
-    setLocalSource,
-    setPreset,
-    openSharedDraft,
-    leaveSharedDraft,
-    saveSharedDraft,
     changeOptions,
-    editor,
-    setEditor,
+    weaponChoices: (slot: number) => {
+      if (!engine) throw new Error('Loading WebAssembly engine…');
+      return engine.weaponChoices(draft.source, slot);
+    },
+    changeBuild,
     wasmBuildTime,
   };
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CATALOG } from '../../domain/catalog';
 import { english } from '../../domain/localization';
@@ -6,6 +7,7 @@ import { format, palette } from '../../components/ui/format';
 import type { Playback } from './usePlayback';
 import { RotationLanes } from './RotationLanes';
 export function ReplayStage({ playback: p }: { playback: Playback }) {
+  const [compact, setCompact] = useState(true);
   const { model: m, state: s } = p;
   return (
     <div id="combat-replay" data-playing={p.playing}>
@@ -147,7 +149,12 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
           ? `${(p.displayTime(s.last.time) / 1e6).toFixed(3)}s · ${s.last.actor} · ${s.last.action}`
           : 'Initial state'}
       </p>
-      <RotationLanes playback={p} />
+      <RotationLanes
+        compact={compact}
+        setCompact={setCompact}
+        key={m.report.seed + ':' + p.timeBasis}
+        playback={p}
+      />
     </div>
   );
 }

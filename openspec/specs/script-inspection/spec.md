@@ -50,3 +50,28 @@ Diagnostics SHALL expose typed codes, one-based line and column and zero-based U
 - **GIVEN** a script has CRLF lines and supplementary Unicode before an invalid token
 - **WHEN** the frontend diagnoses that token
 - **THEN** its range matches the token in UTF-16 editor coordinates
+
+### Requirement: Atomic character build editing
+
+Studio source editing SHALL validate a requested character build change without running the rotation, preserving unrelated declarations, comments and authored stats. Invalid edits SHALL return diagnostics without a replacement script.
+
+#### Scenario: Edit a character with optional gear
+- **GIVEN** a script with multiple characters and an unbounded rotation
+- **WHEN** a character's investments or equipment change
+- **THEN** inspection reflects the selected character's exact new build and preserves other actors and the rotation
+
+#### Scenario: Reject invalid investments
+- **WHEN** new purchased levels violate progression or an equipment choice is invalid
+- **THEN** the edit fails atomically with a diagnostic
+
+### Requirement: Character weapon choices
+
+The engine SHALL supply Studio with weapon ranks and eligibility for one slot from typed character and weapon definitions independently of the rotation.
+
+#### Scenario: An actor uses a weapon action
+- **WHEN** a character has an authored arc input, including a conditional input
+- **THEN** the choices contain all weapons in the character's group, including those without arc support, and allow unequipping
+
+#### Scenario: No weapon input
+- **WHEN** a character has no arc input
+- **THEN** the choices allow unequipping and include all weapons of the matching group with their S, A or B ranks

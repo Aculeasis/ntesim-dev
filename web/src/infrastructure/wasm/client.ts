@@ -16,6 +16,8 @@ import '../../../../crates/wasm/js/runtime.js';
 import type { CompiledConfig, OptionValue } from '../../domain/contracts/display';
 import { throwDiagnostics, type SourceResponse } from './script';
 import type {
+  CharacterBuild,
+  WeaponChoices,
   InspectionResponse,
   ScriptDiagnostic,
   SourceCompileResponse,
@@ -131,8 +133,28 @@ export class NtesimWasm {
     return (this.invoke('validate_script', { source }) as { data: ScriptDiagnostic[] }).data;
   }
   editOptions(source: string, changes: Record<string, OptionValue>): string {
+    return this.edit('edit_script_options', source, changes);
+  }
+  weaponChoices(source: string, slot: number): WeaponChoices {
+    const { choices, diagnostics } = (
+      this.invoke('weapon_choices', { source, slot }) as {
+        data: { choices: WeaponChoices | null; diagnostics: ScriptDiagnostic[] };
+      }
+    ).data;
+    throwDiagnostics(diagnostics);
+    if (!choices) throw new Error('Missing weapon choices.');
+    return choices;
+  }
+  editBuild(source: string, changes: CharacterBuild): string {
+    return this.edit('edit_character_build', source, changes);
+  }
+  private edit(
+    command: string,
+    source: string,
+    changes: CharacterBuild | Record<string, OptionValue>,
+  ): string {
     const response = (
-      this.invoke('edit_script_options', { source, changes }) as {
+      this.invoke(command, { source, changes }) as {
         data: { source: string | null; diagnostics: ScriptDiagnostic[] };
       }
     ).data;

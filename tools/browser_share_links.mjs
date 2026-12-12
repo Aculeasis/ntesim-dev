@@ -166,7 +166,7 @@ export async function shareLinksAcceptance(browser, base, root) {
     await instrument(recipient);
     await recipient.addInitScript(
       ({ key, source }) => {
-        if (localStorage.getItem(key) === null) {
+        if (location.origin !== "null" && localStorage.getItem(key) === null) {
           localStorage.setItem(
             key,
             JSON.stringify({ source, preset: "mint-blossom" }),
@@ -269,8 +269,206 @@ export async function shareLinksAcceptance(browser, base, root) {
     await to.reload();
     await waitForSource(shared + "# accepted edit\n");
     assert.equal(await editable.count(), 0);
+    await to.locator("#scripts-btn").click();
+    await to.locator(".script-open").last().click();
+    await waitForSource(localDraft);
+    await to.locator("#scripts-btn").click();
+    await to.getByText("Duplicate current").click();
+    await to.locator("#script-input").fill("# experimental draft");
+    await to.locator("#team-list-btn").click();
+    await to.locator(".team-row-select").first().click();
+    await to.reload();
+    await to.locator("#scripts-btn").click();
+    await to.locator(".script-open").filter({ hasText: "copy" }).click();
+    await waitForSource("# experimental draft");
+    await checkTeamPreviews(to);
+    await checkDraftWorkflow(to, root);
   } finally {
     await recipient.close();
     await sender.close();
   }
+}
+
+async function checkTeamPreviews(page) {
+  const list = async () => {
+    await page.locator("#scripts-btn").click();
+    const names = await page.locator(".script-open").allTextContents();
+    await page.keyboard.press("Escape");
+    return names;
+  };
+  const browse = async (id) => {
+    await page.locator("#team-list-btn").click();
+    await page.locator('[data-team-id="' + id + '"] .team-row-select').click();
+  };
+  const saved = await list();
+  await browse("mint-blossom");
+  await browse("nanally-blossom");
+  await page.reload();
+  await page.locator("#run-btn:enabled").waitFor();
+  assert.deepEqual(await list(), saved);
+  await page.locator("#scripts-btn").click();
+  await page.getByText("Save current", { exact: true }).click();
+  await page.reload();
+  await page.locator("#run-btn:enabled").waitFor();
+  assert.equal((await list()).length, saved.length + 1);
+  await browse("mint-blossom");
+  const input = page.locator("#script-input");
+  await input.fill((await input.inputValue()) + "\n# my variant");
+  await browse("nanally-blossom");
+  assert.equal((await list()).length, saved.length + 2);
+}
+
+async function checkBuildControls(page) {
+  const weapon = page.locator(".gear-select").first();
+  await weapon.click();
+  const menu = page.locator(".gear-options");
+  const input = page.locator("#script-input");
+  const original = await input.inputValue();
+  const changed = original.replace("fork_tigertally", "fork_prokaryon");
+  await menu.locator('[data-id=""]').waitFor();
+  const replacement = menu.locator('[data-id="weapon:fork_prokaryon"]');
+  await replacement.click();
+  await page.locator("#build-dialog .run-button").click();
+  assert.equal(await input.inputValue(), changed);
+  await page
+    .locator("#diagnostics")
+    .getByText(/Unsupported arc model for nanally/)
+    .waitFor();
+  assert.ok(await page.locator("#run-btn").isDisabled());
+  await page.locator(".weapon-edit").first().click();
+  await weapon.click();
+  assert.equal(await replacement.getAttribute("aria-pressed"), "true");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await input.fill(changed.replaceAll("nanally arc;", "nanally attack;"));
+  await page.locator("#run-btn:enabled").waitFor();
+  await input.fill(original);
+  await page.locator(".weapon-edit").first().click();
+  await page.locator("#build-level").press("ArrowDown");
+  assert.equal(await page.locator("#build-level").inputValue(), "70");
+  await page.locator('[aria-label="Weapon level minus 10"]').click();
+  assert.equal(await page.locator("#build-weaponLevel").inputValue(), "70");
+  for (const name of [
+    "normal",
+    "skill",
+    "ultimate",
+    "qte",
+    "refine",
+    "cap",
+    "weaponCap",
+  ]) {
+    const field = page.locator("#build-" + name);
+    await field.fill("100");
+    assert.equal(
+      await field.inputValue(),
+      name === "refine"
+        ? "5"
+        : name.toLowerCase().includes("cap")
+          ? "80"
+          : "10",
+    );
+  }
+  assert.deepEqual(
+    await page.locator("[name=count] option").allTextContents(),
+    ["2", "4"],
+  );
+  await page.locator(".gear-select").last().click();
+  await menu.locator('[data-id="set:Suit5"] img').waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".weapon-edit").nth(1).click();
+  await weapon.click();
+  assert.deepEqual(
+    await menu
+      .locator("[data-rank]")
+      .evaluateAll((nodes) => nodes.map((el) => el.dataset.rank)),
+    ["S", "A", "B"],
+  );
+  assert.equal(
+    await menu.locator('[data-id="weapon:fork_tigertally"]').count(),
+    0,
+  );
+  await menu.locator('[data-rank="B"] button img').first().click();
+}
+
+async function checkDraftWorkflow(page, root) {
+  const script = fs
+    .readFileSync(path.join(root, "presets/studio/nanally-blossom.nte"), "utf8")
+    .replace(/\r\n?/g, "\n")
+    .replace("iteration=1000", "iteration=3");
+  const input = page.locator("#script-input");
+  await input.fill(script);
+  const weapon = page.locator("#team-cards .weapon-edit").first();
+  await weapon.press("Enter");
+  await checkBuildControls(page);
+  await page.keyboard.press("Escape");
+  assert.equal(await input.inputValue(), script);
+  await weapon.click();
+  await page.locator("#build-dialog [name=refine]").fill("2");
+  await page.locator("#build-dialog .run-button").click();
+  const updated = script.replace("refine=1", "refine=2");
+  assert.equal(await input.inputValue(), updated);
+  await input.fill(updated.replace("fork_tigertally", "fork_typo"));
+  await page.locator('#team-cards[data-stale="true"]').waitFor();
+  assert.equal(await weapon.count(), 0);
+  assert.equal(
+    await page.locator(".source-error").first().textContent(),
+    "fork_typo",
+  );
+  await page.locator(".run-issue").click();
+  assert.equal(
+    await input.evaluate((e) =>
+      e.value.slice(e.selectionStart, e.selectionEnd),
+    ),
+    "fork_typo",
+  );
+  await input.fill(updated);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(
+    await page.locator("#wrap-btn").getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.locator(".script-fold summary").click();
+  assert.equal(await input.isVisible(), false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await input.waitFor();
+  await page.evaluate(() =>
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
+  );
+  await page.locator('.editor-actions[data-floating="true"] #run-btn').click();
+  await page.locator("#rollup-cards").waitFor();
+  assert.equal(await page.evaluate(() => window.scrollY), 0);
+  await page.locator("#damage-timeline .chart-point").nth(40).press("Enter");
+  await page.locator(".interval-note").filter({ hasText: "Seed 42" }).waitFor();
+  const interval = page.getByRole("button", { name: "Select interval" });
+  const before = await interval.textContent();
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  assert.notEqual(await interval.textContent(), before);
+  await interval.click();
+  await page.locator("#interval-dialog [name=from]").fill("10");
+  await page.locator("#interval-dialog [name=to]").fill("20");
+  await page.locator("#interval-dialog .run-button").click();
+  assert.equal(await interval.textContent(), "10 – 20 s");
+  await page
+    .locator(".rotation-window")
+    .getByText("Full", { exact: true })
+    .click();
+  const grouped = page.locator(".action-marker[aria-haspopup]");
+  await grouped.first().click();
+  const popup = page.locator(".action-options");
+  assert.equal(await page.locator("dialog:modal").count(), 0);
+  const event = popup.locator("button[data-event]").nth(1);
+  assert.match(await event.locator("b").innerText(), /^[ASBQ·]$/);
+  const expected = Math.round(
+    parseFloat(await event.locator("time").innerText()) * 1e6,
+  );
+  await event.click();
+  assert.equal(
+    Number(await page.locator(".replay-seek").inputValue()),
+    expected,
+  );
+  await page.getByLabel("Group dense actions").uncheck();
+  assert.equal(await grouped.count(), 0);
+  await page.getByLabel("Group dense actions").check();
+  assert.ok(await grouped.count());
 }

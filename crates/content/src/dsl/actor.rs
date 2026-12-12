@@ -271,6 +271,7 @@ impl ActorDraft {
         match &declaration.kind {
             DeclarationKind::Weapon {
                 weapon_id,
+                id_loc,
                 refinement,
                 level,
                 extra_fields,
@@ -279,7 +280,9 @@ impl ActorDraft {
                 if self.request.weapon_id.is_some() {
                     return Err(fail("Duplicate weapon declaration.".into()));
                 }
-                let weapon = catalog.resolve("weapon", weapon_id).map_err(fail)?;
+                let weapon = catalog
+                    .resolve("weapon", weapon_id)
+                    .map_err(|message| failure(message, id_loc))?;
                 for (key, expression) in extra_fields {
                     if key != "fons" || weapon != crate::weapons::mamen::WEAPON_ID {
                         return Err(fail(format!(
@@ -301,6 +304,7 @@ impl ActorDraft {
             }
             DeclarationKind::Cartridge {
                 cartridge_id,
+                id_loc,
                 count,
                 ..
             } => {
@@ -310,8 +314,11 @@ impl ActorDraft {
                 if !(1..=4).contains(count) {
                     return Err(fail("cartridge count must be in 1..4.".into()));
                 }
-                self.request.set_id =
-                    Some(catalog.resolve("cartridge", cartridge_id).map_err(fail)?);
+                self.request.set_id = Some(
+                    catalog
+                        .resolve("cartridge", cartridge_id)
+                        .map_err(|message| failure(message, id_loc))?,
+                );
                 self.request.set_count = *count;
             }
             _ => return Err(fail("Expected equipment declaration.".into())),

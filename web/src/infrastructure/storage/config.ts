@@ -3,7 +3,17 @@ import { object } from './object';
 import type { NtesimWasm } from '../wasm/client';
 import type { DisplayConfig } from '../../domain/contracts/display';
 import { throwDiagnostics } from '../wasm/script';
+export interface LocalScript {
+  name: string;
+  source: string;
+  preset: string;
+}
 export interface SavedConfig {
+  name?: string;
+  others?: LocalScript[];
+  preview?: boolean;
+  revision?: string;
+  phoneWrap?: boolean;
   source: string;
   preset: string;
   storageWarning?: string;
@@ -43,17 +53,36 @@ export function loadConfig(
             : 'tomorrow-night',
         wrap: settings.wrap === true,
       };
-      if (typeof value.source === 'string')
+      if (typeof value.source === 'string') {
+        const others = Array.isArray(value.others)
+          ? value.others.map((raw: unknown) => {
+              const item = object(raw);
+              if (
+                typeof item.name !== 'string' ||
+                typeof item.source !== 'string' ||
+                typeof item.preset !== 'string'
+              )
+                throw new Error('Invalid script');
+              return { name: item.name, source: item.source, preset: item.preset };
+            })
+          : [];
+
         return {
+          name: typeof value.name === 'string' ? value.name : undefined,
+          others,
+          preview: typeof value.preview === 'boolean' ? value.preview : undefined,
+          revision: typeof value.revision === 'string' ? value.revision : undefined,
+          phoneWrap: typeof value.phoneWrap === 'boolean' ? value.phoneWrap : undefined,
           source: value.source,
           preset: typeof value.preset === 'string' ? value.preset : DEFAULT_PRESET_ID,
           editor,
         };
+      }
       return {
         source: getPresetSource(),
         preset: DEFAULT_PRESET_ID,
         storageWarning:
-          'Saved config has no source and was left untouched. Edit or load a config to replace it.',
+          'Saved config has no source and was left untouched. Export your script before leaving.',
       };
     }
   } catch {
@@ -61,7 +90,7 @@ export function loadConfig(
       source: getPresetSource(),
       preset: DEFAULT_PRESET_ID,
       storageWarning:
-        'Saved config could not be read and was left untouched. Edit or load a config to replace it.',
+        'Saved config could not be read and was left untouched. Export your script before leaving.',
     };
   }
   return { source: getPresetSource(), preset: DEFAULT_PRESET_ID };
@@ -76,4 +105,19 @@ export function saveConfig(
   } catch {
     return false;
   }
+}
+
+export function saveWorkspace(config: SavedConfig, expected?: string) {
+  const storage = browserStorage();
+  if (!storage) return { warning: 'Storage unavailable. Export your script before leaving.' };
+  try {
+    const current = storage.getItem(CONFIG_KEY);
+    if ((current ? JSON.parse(current).revision : undefined) !== expected)
+      return { warning: 'Scripts changed in another tab. Export your changes before reloading.' };
+    const revision = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    if (saveConfig({ ...config, revision }, storage)) return { revision };
+  } catch {
+    // Preserve malformed or inaccessible storage.
+  }
+  return { warning: 'Storage unavailable. Export your script before leaving.' };
 }

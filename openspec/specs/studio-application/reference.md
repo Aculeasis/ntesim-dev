@@ -9,9 +9,11 @@ Team cards and editor diagnostics consume the shared [Rust script API](../script
 ## Inputs and views
 
 - Configuration is the single source of truth. Settings edits effective source declarations, preserves unrelated text and verifies the resulting values. Syntax/compile errors carry line/column and block Run; no hidden actor fixture defaults.
-- Simulator shows the draft; Results and Sample bind the executed source/request and delivered observations. Editing the draft never alters an executed result. Team cards expose recorded total/additive stats; snapshots cannot fabricate equipment-only decomposition.
+- Simulator shows the draft; Results and Replay bind the executed source/request and delivered observations. Editing the draft never alters an executed result. Team cards expose recorded total/additive stats; snapshots cannot fabricate equipment-only decomposition.
+- Open a Simulator portrait for current stats or a build field to edit that character. Level controls step by ten up to 80 and accept exact input. Purchased skills and QTE stop at 10, refinement at 5. The card offers two or four set pieces. Both equipment menus show icons. Weapons appear by S, A and B rank, filtered by Rust for character compatibility. Apply accepts a valid build even if the rotation needs changes. You can still edit the cards and fix the script before running. Go to line selects the declaration. If the current team cannot be inspected, retained cards are read-only. The error control selects the diagnostic range.
+- The compact header shows the current script name. On phones the build identity expands on demand, the script can collapse, wrapping defaults on independently and the report puts summary metrics first.
 - Native elements, names and packet labels are presentation metadata. English fallback labels and readable event templates retain raw identifiers/receipts in exports. Unknown observations are unavailable, not zero.
-- Keyboard/focus/hover card details, editor search, responsive layout and reduced-motion behavior remain usable across Simulator/Results/Sample.
+- Keyboard/focus/hover card details, editor search, responsive layout and reduced-motion behavior remain usable across Simulator/Results/Replay.
 - The **Language & supported mechanics** dialog bundles the [DSL reference](../../../docs/NTE_DSL.md) for offline use. Section links navigate within the dialog, preserving the current scenario URL. Search matches prose, table entries and code. Enter moves to the next match and Shift+Enter moves back. Team examples open selectable presets as shared drafts in new Studio tabs.
 
 ## Worker and trial lifecycle
@@ -46,7 +48,7 @@ Target cards show level, current/maximum HP, DEF and six named element-icon resi
 
 Energy separates gross, retained and overflow, reconciling final ledgers. Initial energy is not generated energy; final energy is independent of the selected source view. Undeclared/zero intensity rows are omitted; declared display values cannot imply native intensity execution.
 
-Energy-source rows group the same native source and event kind, with stacked mean grants by recipient. Gross/retained/overflow selections retain their units and reconcile to the displayed totals; grouped means do not claim combined uncertainty bounds. Detailed individual trial events and per-seed exports remain available in the Sample view.
+Energy-source rows group the same native source and event kind, with stacked mean grants by recipient. Gross/retained/overflow selections retain their units and reconcile to the displayed totals; grouped means do not claim combined uncertainty bounds. Detailed individual trial events and per-seed exports remain available in Replay.
 
 Playback validates `buff_catalog`, `buff_diff`, sparse `ActorStateDelta` folding, grouped `energy_fanout` grants, and final/idle-gap reconciliation via `validateStateTimeline` and `validateEnergy`, and applies recorded native state frames at microsecond timestamps and equal-time settlement boundaries, with exclusive hit/healing/trace prefixes and reversible event stepping (`StatePanel` resolves `ActiveBuffRef` entries against `buff_catalog` for inspection). Event titles, actors, and tooltips in `Localization.event` and `EventLog` are formatted purely from structured trace refs, payloads, and receipt catalogs without parsing trace prose. State is atomic within each recorded frame; individual trace rows do not establish intermediate callback state. Portrait cues illustrate events, not measured native animations/geometry. Missing observations require engine receipts before display. Recorded deadlines do not imply an inferred cooldown/readiness model. Applicable simplifications/omissions from the [DPS relevance policy](../product-scope/reference.md#dps-relevance-and-modeling-boundary) remain visible in reports and exports.
 
@@ -55,7 +57,9 @@ recorded structural HP changes. Damage totals come from hit receipts.
 
 ## Persistence, files and quality
 
-Only ntesim_config_v3 stores drafts/presets; no historical key migration. Invalid drafts remain editable; storage failure does not prevent execution. Import script accepts text scripts and JSON containing source, up to 50,000,000 bytes. It loads the source as a local draft and surfaces syntax and semantic errors through editor diagnostics. Import report accepts JSON, `.nter` and PNG carrying a report, up to 100,000,000 bytes for the entire file and independently for decoded UTF-8 JSON. MB means 1,000,000 bytes; exactly each limit is allowed. Reports validate structure and source compilation before atomically replacing the draft and results, without starting a simulation. Exports preserve executed source/request, aggregate/samples, single raw report (`report`), and failure/cancellation context without duplicating a `selected_sample` copy.
+My scripts autosaves the active source, named alternatives and editor preferences together in `ntesim_config_v3`. Duplicate before experimenting to keep a separate copy. Team list opens a replaceable preview. It survives reload without filling the named list. The first source change or Save current creates a named entry. Workspaces without a preview marker treat only exact default-named catalog sources as previews. Renames, explicit copies and modified sources remain available. Imports and explicitly saved links add scripts. An unreadable workspace, failed write or stale revision raises a warning. Export the current text before leaving when a write fails.
+
+There is no historical key migration. Invalid drafts remain editable; storage failure does not prevent execution. Import script accepts text scripts and JSON containing source, up to 50,000,000 bytes. It loads the source as a local draft and surfaces syntax and semantic errors through editor diagnostics. Import report accepts JSON, `.nter` and PNG carrying a report, up to 100,000,000 bytes for the entire file and independently for decoded UTF-8 JSON. MB means 1,000,000 bytes; exactly each limit is allowed. Reports validate structure and source compilation before atomically replacing the draft and results, without starting a simulation. Exports preserve executed source/request, aggregate/samples, single raw report (`report`), and failure/cancellation context without duplicating a `selected_sample` copy.
 
 Export report opens an adaptive keyboard-operable menu: JSON, Compressed report and PNG with report. Selecting a format downloads a timestamped `YYYY-MM-DD_HH-mm-ss-report.json`, `.nter` or `.png`. JSON remains pretty printed; compressed forms encode the same bundle as compact UTF-8 JSON, preserving exact strings and wide integer digits through the lossless importer. Later draft edits do not change execution identity. PNG requires stable delivered results; active simulation/sample work explains its disabled entry. Preparation errors remain visible and do not download incomplete files.
 
@@ -81,7 +85,7 @@ PNG uses exactly one private ancillary, safe-to-copy **`ntEr`** chunk immediatel
 
 Team list replaces the editor's Load configuration selector and opens from the
 center of the navigation without changing the underlying view. Simulator,
-Results and Sample remain separate view tabs grouped at the left. Each row
+Results and Replay remain separate view tabs grouped at the left. Each row
 shows the scenario label, four ordered compact slots (including empty slots for
 short rosters), awakening, Arc/refinement and cartridge/count icons, and native
 mean scenario DPS. Keyboard-focusable equipment inspection exposes names and
@@ -131,7 +135,7 @@ codec allocation. Script sharing uses the codec Worker that handles compressed
 reports. Scripts above the sharing limits can use `Export script`.
 
 Either link opens the source as a temporary editor draft. `Save as local draft`
-adopts it and clears the share fragment. Opening the Studio entry without a
+adds a local copy and clears the share fragment. Opening the Studio entry without a
 share fragment restores the local draft. Running the loaded source requires a
 separate `Run` action.
 
@@ -141,4 +145,8 @@ Production offline inventory includes app, Worker, CSS, WASM, artwork and runtim
 
 The Sim Duration (Dur) card has an accessible Relative / Absolute selector. Each new run defaults to Relative; selection remains local to that run across view navigation and switches mean, min, max, standard deviation and all three quartiles together without another engine request. Other metrics retain their native denominators. A seed set containing an unavailable relative rate displays unavailable whole-run DPS and contribution rates rather than selecting only the defined seeds.
 
-Sample retains absolute geometry, speed, seek and event stepping, including distinct events during a relative plateau. It displays labeled current/final absolute and relative times, shades native pause intervals and indexes their union for arbitrary seeks. Buff definitions declare their native clock basis; inspection subtracts the corresponding clock coordinate from their semantic expiry. Damage Timeline uses native aggregate absolute extent for both stop policies and labels bucket rates per absolute second separately from relative whole-run DPS. Embedded report data retains both duration distributions regardless of the selected card display.
+The rotation window initially follows up to 30 seconds. Zoom around the cursor, move by an interval, choose exact endpoints or show the full rotation. Action filters only affect the lanes. With Group dense actions enabled, each actor uses at most two rows. Numbered markers open a nonmodal popover beside the marker with symbols, absolute timestamps and event numbers. Disable grouping for individual markers on extra rows. Full shows the entire rotation regardless of grouping. Selecting an action restores the exact event prefix, including ties.
+
+Activating a Damage Timeline point opens Replay in absolute time for the loaded seed. It selects the largest rounded hit in the bucket, preferring the first tied event. Buckets include the left edge and exclude the right edge except at the final endpoint. Empty intervals seek to their start or the trial endpoint and explain the absence of a hit. The aggregate and trial remain separate.
+
+Replay retains absolute geometry, speed, seek and event stepping, including distinct events during a relative plateau. It displays labeled current/final absolute and relative times, shades native pause intervals and indexes their union for arbitrary seeks. Buff definitions declare their native clock basis; inspection subtracts the corresponding clock coordinate from their semantic expiry. Damage Timeline uses native aggregate absolute extent for both stop policies and labels bucket rates per absolute second separately from relative whole-run DPS. Embedded report data retains both duration distributions regardless of the selected card display.

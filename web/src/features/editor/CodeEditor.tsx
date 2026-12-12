@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from 'react';
 import type { DisplayConfig } from '../../domain/contracts/display';
-import type { SourceLocation } from '../../domain/contracts/script';
+import type { SourceLocation, ScriptDiagnostic } from '../../domain/contracts/script';
 import { toggleLineComments } from './comments';
 import { highlightTokens } from './highlight';
 export interface EditorHandle {
@@ -24,13 +24,44 @@ export function textareaRange(
 }
 export const CodeEditor = forwardRef<
   EditorHandle,
-  { source: string; onChange: (source: string) => void; editor: DisplayConfig['editor'] }
->(({ source, onChange, editor }, handle) => {
+  {
+    diagnostic?: ScriptDiagnostic;
+    source: string;
+    onChange: (source: string) => void;
+    editor: DisplayConfig['editor'];
+  }
+>(({ source, onChange, editor, diagnostic }, handle) => {
   const input = useRef<HTMLTextAreaElement>(null),
     paint = useRef<HTMLPreElement>(null),
     [cursor, setCursor] = useState({ line: 1, column: 1 });
   const text = useMemo(() => source.replace(/\r\n?/g, '\n'), [source]);
   const tokens = useMemo(() => highlightTokens(text), [text]);
+  const highlighted = useMemo(() => {
+    const [start, end] = diagnostic ? textareaRange(source, diagnostic.loc) : [-1, -1];
+    let cursor = 0;
+    return tokens.map(({ type, text }, i) => {
+      const from = Math.max(0, start - cursor),
+        to = Math.min(text.length, Math.max(end, start + 1) - cursor);
+      cursor += text.length;
+      const content =
+        from < to ? (
+          <>
+            {text.slice(0, from)}
+            <span className="source-error">{text.slice(from, to)}</span>
+            {text.slice(to)}
+          </>
+        ) : (
+          text
+        );
+      return type || from < to ? (
+        <span className={type ? 'tok-' + type : undefined} key={i}>
+          {content}
+        </span>
+      ) : (
+        text
+      );
+    });
+  }, [tokens, diagnostic, source]);
   const updateCursor = () => {
     const before = input.current!.value.slice(0, input.current!.selectionStart).split('\n');
     setCursor({ line: before.length, column: before.at(-1)!.length + 1 });
@@ -56,6 +87,7 @@ export const CodeEditor = forwardRef<
     reveal: (location) => {
       const area = input.current!;
       const [start, end] = textareaRange(source, location);
+      area.closest('details')?.setAttribute('open', '');
       area.focus({ preventScroll: true });
       area.setSelectionRange(start, end);
       updateCursor();
@@ -69,8 +101,13 @@ export const CodeEditor = forwardRef<
           const range = document.createRange();
           range.setStart(node, offset);
           range.collapse(true);
-          const { top, bottom } = range.getBoundingClientRect();
-          if (top < 0 || bottom > window.innerHeight) {
+          const { top, bottom, left, right } = range.getBoundingClientRect();
+          const box = area.getBoundingClientRect();
+          if (left < box.left || right > box.right) {
+            area.scrollLeft += left - box.left - box.width / 3;
+            paint.current!.scrollLeft = area.scrollLeft;
+          }
+          if (top < 100 || bottom > window.innerHeight - 110) {
             window.scrollBy({ top: top - window.innerHeight / 3 });
           }
           break;
@@ -94,20 +131,14 @@ export const CodeEditor = forwardRef<
         </pre>
         <div className={`code-content ${editor.wrap ? 'wrapped' : ''}`}>
           <pre ref={paint} id="code-highlight" aria-hidden="true">
-            {tokens.map((token, i) =>
-              token.type ? (
-                <span className={'tok-' + token.type} key={i}>
-                  {token.text}
-                </span>
-              ) : (
-                token.text
-              ),
-            )}
+            {highlighted}
           </pre>
           <textarea
             ref={input}
             id="script-input"
             aria-label="Simulation configuration"
+            aria-invalid={!!diagnostic}
+            aria-describedby={diagnostic ? 'diagnostics' : undefined}
             autoCapitalize="off"
             autoComplete="off"
             spellCheck={false}

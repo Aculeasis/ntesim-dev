@@ -70,6 +70,20 @@ export interface ActorInspection {
   build_decomposition: BuildDecomposition;
   unmodeled_attribute_ids: string[];
 }
+export interface WeaponChoices {
+  ranks: Record<string, 'S' | 'A' | 'B'>;
+}
+export type CharacterBuild = Pick<
+  ActorInspection,
+  | 'slot'
+  | 'level'
+  | 'max_level'
+  | 'awakening'
+  | 'talent_levels'
+  | 'purchased_qte_level'
+  | 'weapon'
+  | 'set'
+>;
 export interface PartyInspection {
   schema_version: number;
   content_id: string;

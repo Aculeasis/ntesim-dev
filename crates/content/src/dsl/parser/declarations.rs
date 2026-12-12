@@ -252,6 +252,7 @@ impl Parser {
         match add_type.as_str() {
             "weapon" => {
                 self.expect(&TokenKind::Eq)?;
+                let id_loc = self.current_loc();
                 let weapon_id = self.expect_ident()?;
                 let mut refinement = None;
                 let mut level = None;
@@ -273,6 +274,7 @@ impl Parser {
                     kind: DeclarationKind::Weapon {
                         actor,
                         weapon_id,
+                        id_loc,
                         refinement,
                         level,
                         extra_fields,
@@ -282,6 +284,7 @@ impl Parser {
             }
             "cartridge" => {
                 self.expect(&TokenKind::Eq)?;
+                let id_loc = self.current_loc();
                 let cartridge_id = self.expect_ident()?;
                 let count_key = self.expect_ident()?;
                 if count_key != "count" {
@@ -299,6 +302,7 @@ impl Parser {
                     kind: DeclarationKind::Cartridge {
                         actor,
                         cartridge_id,
+                        id_loc,
                         count,
                     },
                     loc,

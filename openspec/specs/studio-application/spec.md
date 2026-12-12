@@ -47,7 +47,7 @@ Studio SHALL present a clean, compact report with execution metadata, native sta
 - **AND** interactive inspection remains available through hover, focus and inspector views
 
 #### Scenario: Sample combat playback layout
-- **WHEN** the Sample view is active
+- **WHEN** the Replay view is active
 - **THEN** the playback stage displays the replay timeline and actor cues without redundant static seed/event notes or concatenated text readouts
 
 #### Scenario: Source damage foldable view
@@ -301,11 +301,11 @@ Studio report validators, energy and target auditors, and timeline playback SHAL
 
 ### Requirement: Team list entry and scenario selection
 
-Studio SHALL keep Simulator, Results and Sample as left-aligned view tabs and place an independent Team list dialog button at the horizontal center of the navigation. Team list SHALL offer the curated complete team collection. Selecting a row SHALL load its exact source into Simulator, close the dialog and require an explicit Run to execute.
+Studio SHALL keep Simulator, Results and Replay as left-aligned view tabs and place an independent Team list dialog button at the horizontal center of the navigation. Team list SHALL offer the curated complete team collection. Selecting a row SHALL load its exact source into Simulator, close the dialog and require an explicit Run to execute.
 
 #### Scenario: Separate view tabs from the centered catalog button
 - **WHEN** Studio is viewed on desktop
-- **THEN** Simulator, Results and Sample remain grouped at the left edge as view tabs
+- **THEN** Simulator, Results and Replay remain grouped at the left edge as view tabs
 - **AND** Team list is centered independently of their width and remains outside the view tablist
 - **AND** narrow screens can place the centered Team list button on a separate row without horizontal overflow
 
@@ -544,7 +544,7 @@ The bundled `zankou-insight` scenario SHALL use its exact equipped roster with s
 
 ### Requirement: Reproducible corrected Insight result
 
-The corrected Insight preset SHALL retain its stable identity, equipment, roster and fifteen-line comparison budget, with Sakiri's selected-node substitution documented. Its ranked result SHALL come from all 1000 supported, complete trials over 120 relative seconds using current engine/source identities. Exact source loading, Worker execution and Sample replay SHALL agree.
+The corrected Insight preset SHALL retain its stable identity, equipment, roster and fifteen-line comparison budget, with Sakiri's selected-node substitution documented. Its ranked result SHALL come from all 1000 supported, complete trials over 120 relative seconds using current engine/source identities. Exact source loading, Worker execution and Replay SHALL agree.
 
 #### Scenario: Regenerate after the combat correction
 - **WHEN** the corrected source and engine are delivered
@@ -734,7 +734,7 @@ Studio SHALL replace the upper-right static game title with a small GitHub icon 
 - **WHEN** the header is navigated by keyboard or viewed at a 390 pixel viewport width
 - **THEN** the repository icon and version link are separately reachable with visible focus
 - **AND** a long branch or tag name remains inspectable without causing page-level horizontal overflow
-- **AND** the icon/ref and timestamp occupy adjacent rounded, bordered pills of equal height
+- **AND** a compact disclosure may contain the build links and timestamp on phones
 
 ### Requirement: Viewer-local build timestamp
 
@@ -786,7 +786,7 @@ Damage Per Second (DPS) and Field Time Distribution SHALL each provide an upper-
 - **THEN** both buttons show the new basis and summary statistics, applicable histograms, DPS contribution charts and Field Time Distribution use that basis
 - **AND** no simulation, replay or sample regeneration starts
 - **AND** both duration distributions remain available through subsequent selection changes
-- **AND** the absolute damage/cumulative timeline, Sample playback geometry, raw totals, source identity and completion status retain their meanings
+- **AND** the absolute damage/cumulative timeline, Replay playback geometry, raw totals, source identity and completion status retain their meanings
 - **AND** Team list rankings, exact sample DPS and comparison eligibility retain their canonical relative basis
 
 #### Scenario: Accessible selection and report image
@@ -797,17 +797,17 @@ Damage Per Second (DPS) and Field Time Distribution SHALL each provide an upper-
 
 #### Scenario: One selection across report views
 - **GIVEN** Absolute is selected for a displayed run
-- **WHEN** another completed chunk arrives or the user visits Sample and returns to Results
+- **WHEN** another completed chunk arrives or the user visits Replay and returns to Results
 - **THEN** both buttons and every affected summary and chart retain Absolute
 - **AND** a newly started or imported run defaults to Relative
 
 ### Requirement: Absolute playback with dual clock readouts
 
-Sample playback SHALL use absolute elapsed time for its axis, seek cursor, event stepping and speed. It SHALL show separately labeled relative and absolute elapsed times and their run endpoints, and visually identify native timer-pause spans. Distinct absolute events SHALL remain individually inspectable within a relative-time plateau.
+Replay SHALL use absolute elapsed time for its axis, seek cursor, event stepping and speed. It SHALL show separately labeled relative and absolute elapsed times and their run endpoints, and visually identify native timer-pause spans. Distinct absolute events SHALL remain individually inspectable within a relative-time plateau.
 
 #### Scenario: Attacks during stopped time
 - **GIVEN** a recorded timer pause covers absolute seconds 35 through 45 with attacks at 38 and 41
-- **WHEN** Sample plays or seeks through the interval
+- **WHEN** Replay plays or seeks through the interval
 - **THEN** the attacks occupy distinct absolute positions and can be inspected separately
 - **AND** the relative readout stays at 35 seconds while the absolute readout advances
 - **AND** the pause span is visibly identified without inventing enemy movement or geometry
@@ -818,7 +818,7 @@ Sample playback SHALL use absolute elapsed time for its axis, seek cursor, event
 - **AND** sharing a relative timestamp cannot skip or merge distinct absolute events
 
 #### Scenario: Ordinary Ultimate pause presentation
-- **WHEN** Sample plays an Ultimate cinematic for a supported character other than Hotori
+- **WHEN** Replay plays an Ultimate cinematic for a supported character other than Hotori
 - **THEN** the relative readout pauses and the native interval is shaded using the same presentation as other timer pauses
 - **AND** the absolute playhead continues and resumes relative progression at that Ultimate's actual cinematic release
 
@@ -855,7 +855,7 @@ Aggregate damage and cumulative charts SHALL use the panel title `Damage Timelin
 
 ### Requirement: Explicit report time bases
 
-Reports and exports SHALL retain the authored relative limit, both actual durations and both native summary bases, including field time. Whole-run DPS, EPS, HPS, SHP, duration and field time SHALL follow the shared selection without extra visible explanations. The absolute timeline title and Sample dual readouts SHALL identify their time axes. Raw totals SHALL retain their definitions. Canonical exact DPS and comparison eligibility SHALL remain relative.
+Reports and exports SHALL retain the authored relative limit, both actual durations and both native summary bases, including field time. Whole-run DPS, EPS, HPS, SHP, duration and field time SHALL follow the shared selection without extra visible explanations. The absolute timeline title and Replay dual readouts SHALL identify their time axes. Raw totals SHALL retain their definitions. Canonical exact DPS and comparison eligibility SHALL remain relative.
 
 #### Scenario: Restore exported clock data
 - **WHEN** a current-format report with timer pauses is exported and imported without running a simulation
@@ -865,7 +865,7 @@ Reports and exports SHALL retain the authored relative limit, both actual durati
 
 #### Scenario: Zero relative duration
 - **WHEN** a completed combat has zero relative duration and therefore unavailable relative time-normalized metrics
-- **THEN** Results and Sample retain the damage and both durations, and show relative DPS, EPS, HPS and SHP as unavailable rather than zero or infinity
+- **THEN** Results and Replay retain the damage and both durations, and show relative DPS, EPS, HPS and SHP as unavailable rather than zero or infinity
 - **AND** unavailable relative DPS does not become a successful comparison through an import, filter or time-basis selection
 - **AND** positive absolute duration permits otherwise supported absolute summary values without changing canonical relative eligibility
 
@@ -1108,3 +1108,69 @@ Studio SHALL provide the complete bundled DSL reference offline, with section na
 - **WHEN** the reader follows a team link in the reference
 - **THEN** the matching Team list entry opens as a temporary draft in a separate Studio tab on the same deployment
 - **AND** the original tab keeps its open reference and draft
+
+### Requirement: Recoverable scripts
+
+Studio SHALL autosave local scripts by name and support opening, renaming and duplicating them. Team selection, imports and saving shared scripts SHALL preserve earlier local work.
+
+#### Scenario: Experiment with a different build
+- **GIVEN** a modified local draft
+- **WHEN** the user loads a team, imports a script or report, saves a shared script or edits a duplicate
+- **THEN** the previous source remains available from My scripts after reload when storage succeeds
+- **AND** storage failure remains visible without blocking editing or execution
+
+#### Scenario: Browse many teams
+- **WHEN** a player views or runs bundled teams without modifying them
+- **THEN** My scripts does not accumulate a named entry per team
+- **AND** editing or explicitly saving a preview creates a recoverable local script without replacing earlier work
+
+### Requirement: Interactive builds and diagnostic context
+
+Simulator SHALL allow level, awakening nodes, purchased skills, QTE, weapon, refinement and cartridge edits from cards, expose portrait details and link contextual help to the bundled reference.
+
+#### Scenario: Review and change a build
+- **WHEN** the user applies a valid build change
+- **THEN** the editor and card reflect the same source while executed results retain their original identity
+
+#### Scenario: Fix an invalid script
+- **WHEN** a source diagnostic blocks Run
+- **THEN** Studio marks the source location, provides nearby feedback and navigation from the run controls, and labels any retained last valid cards as outdated and read-only
+
+#### Scenario: Choose compatible equipment and investments
+- **WHEN** a player opens the build editor
+- **THEN** levels and caps stop at 80, level arrows move by ten, purchased abilities stop at 10 and refinement stops at 5
+- **AND** set choices offer two or four pieces, both equipment menus show icons and only compatible weapons appear under their S, A or B ranks
+
+#### Scenario: Apply a build before fixing the rotation
+- **WHEN** a valid weapon change leaves an unsupported arc command in the script
+- **THEN** Studio updates the editable cards and build declaration, preserves the authored rotation and reports the error
+- **AND** Run stays disabled until the script is valid
+
+### Requirement: Compact Studio navigation
+
+Studio SHALL avoid duplicate Simulator headings and give priority to working controls. New reports SHALL open at the top and Studio SHALL distinguish a changed draft from an existing execution.
+
+#### Scenario: Run after scrolling
+- **WHEN** the user starts a run near the end of the editor
+- **THEN** the first report opens at the top without scrolling again on later chunks
+
+#### Scenario: Phone inspection
+- **WHEN** Studio is viewed at 390 pixels wide
+- **THEN** the user can see DPS on the first report screen, access compact character cards, collapse the script and use default line wrapping without changing desktop defaults
+
+### Requirement: Focused Replay inspection
+
+Replay SHALL support zoom, interval selection, action labels and filters including hiding normal attacks, and exact inspection of densely packed actions in lanes bounded by default.
+
+#### Scenario: Debug a long rotation
+- **WHEN** the user examines an interval, filters actions and selects an event
+- **THEN** the playback state reflects that event and the original event sequence remains available for stepping
+
+#### Scenario: Investigate an aggregate timeline bucket
+- **WHEN** the user activates a damage timeline location
+- **THEN** Replay opens at the corresponding absolute time within a delivered trial, showing seed and event context and respecting the trial endpoint
+
+#### Scenario: Inspect crowded inputs
+- **WHEN** a player opens a numbered marker
+- **THEN** a nonmodal popover next to the marker identifies each action by its legend symbol and selects the exact event
+- **AND** the player can disable grouping to show individual actions on additional rows

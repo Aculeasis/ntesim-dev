@@ -710,6 +710,12 @@ try {
     await sourceLink.evaluate((node) => node.blur());
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
+      if (width === 390) {
+        const toggle = page.locator(".version-details summary");
+        await toggle.focus();
+        await page.keyboard.press("Enter");
+        await repositoryLink.waitFor();
+      }
       const sourceBounds = await page.locator(".build-source").boundingBox(),
         dateBounds = await page.locator(".build-identity time").boundingBox();
       assert.ok(Math.abs(sourceBounds.y - dateBounds.y) < 1);
@@ -772,7 +778,7 @@ try {
     );
     await shareLinksAcceptance(browser, server.url, root);
     receipt.checks.push(
-      "Share links: clipboard, 390px control, subpath open and reload, draft protection, stale and invalid navigation",
+      "Share links: clipboard, 390px control, subpath open and reload, draft protection, stale and invalid navigation, card edits, error navigation and replay inspection",
     );
     await page.reload();
     await page.waitForFunction(
@@ -1090,7 +1096,7 @@ try {
       });
     }
     receipt.checks.push(
-      "Keyboard tabs, slider, dialog focus/Escape, search, focus tooltips, primary text contrast, reduced motion and 390px Simulator/Results/Sample",
+      "Keyboard tabs, slider, dialog focus/Escape, search, focus tooltips, primary text contrast, reduced motion and 390px Simulator/Results/Replay",
     );
     await page.locator("#tab-config").click();
     await page.locator("#tools-btn").click();

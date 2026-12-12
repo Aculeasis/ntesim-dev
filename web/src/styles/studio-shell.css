@@ -1,0 +1,329 @@
+.site-header {
+  height: 64px;
+  min-height: 0;
+  padding-block: 10px;
+}
+.brand {
+  font-size: 24px;
+}
+.brand-mark {
+  height: 36px;
+  width: 36px;
+  margin-right: 10px;
+  font-size: 23px;
+}
+.build-source,
+.build-identity time {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: transparent;
+  border-color: #514754;
+  font-size: 12px;
+}
+.studio-navigation {
+  margin-bottom: 12px;
+}
+.view-tabs button,
+#team-list-btn {
+  padding-block: 12px;
+}
+.view-header {
+  align-items: center;
+  margin-bottom: 12px;
+}
+#view-title {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+.view-header-title .intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  font-size: 13px;
+}
+.view-header-title .intro span {
+  color: #e4dae8;
+  font-variant-numeric: tabular-nums;
+}
+.editor-actions:not([data-floating='true']) {
+  padding: 0;
+  inset: auto;
+  box-shadow: none;
+  background: none;
+  border: none;
+  backdrop-filter: none;
+}
+.editor-actions > button,
+.editor-actions #tools-btn {
+  min-width: 106px;
+}
+.editor-actions #run-btn {
+  min-width: 140px;
+}
+#run-btn .stat-icon,
+.name-search .stat-icon,
+.card-controls .stat-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#team-cards .card-controls button {
+  display: grid;
+  place-items: center;
+}
+.name-search button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 4px;
+}
+.name-search .stat-icon {
+  color: #d8b4f8;
+}
+.search-panel {
+  padding: 0;
+  background: none;
+  border: none;
+}
+.editor-toolbar {
+  gap: 12px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+#save-status {
+  font:
+    12px Arial,
+    sans-serif;
+}
+.script-fold > summary {
+  display: none;
+}
+.guide-link {
+  font:
+    13px Arial,
+    sans-serif;
+}
+#settings-dialog .guide-link {
+  margin-top: 12px;
+}
+.team-row-label,
+.team-list-content .chart-note {
+  font-size: 13px;
+}
+.team-list-row {
+  border-color: #574c60;
+}
+.team-row-copy:hover {
+  border-color: var(--accent);
+}
+@media (max-width: 900px) {
+  .view-header {
+    align-items: stretch;
+    gap: 8px;
+  }
+  .editor-actions:not([data-floating='true']) {
+    width: 100%;
+    justify-content: start;
+  }
+  .editor-actions:not([data-floating='true']) > button,
+  .editor-actions:not([data-floating='true']) > .tools-anchor {
+    flex: 1;
+  }
+  .editor-actions:not([data-floating='true']) > .tools-anchor:has(#export-report-btn),
+  .editor-actions:not([data-floating='true']) #run-btn {
+    flex: 1.6;
+  }
+  .editor-actions:not([data-floating='true']) .tools-anchor #tools-btn {
+    min-width: 0;
+  }
+  .view-header-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .view-header-title .view-heading {
+    margin: 0;
+  }
+  .studio-navigation {
+    margin-bottom: 8px;
+  }
+  .studio-navigation .view-tabs {
+    justify-self: stretch;
+  }
+  .view-tabs button {
+    flex: 1;
+  }
+  #team-list-btn,
+  #scripts-btn {
+    font-size: 13px;
+    padding: 9px 14px;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+  }
+}
+@media (max-width: 700px) {
+  .site-header {
+    height: auto;
+    min-height: 48px;
+    gap: 4px;
+    padding-block: 5px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 20px;
+  }
+  .view-tabs button {
+    padding: 10px 5px;
+  }
+  #view-title {
+    font-size: 16px;
+  }
+  .view-header-title .intro {
+    font-size: 12px;
+  }
+  .editor-actions {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .editor-actions > button,
+  .editor-actions #tools-btn,
+  .editor-actions #run-btn {
+    min-width: 0;
+    padding: 10px 7px;
+    font-size: 13px;
+  }
+  #report-export-menu {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  .editor-actions .run-issue {
+    flex-basis: 100% !important;
+  }
+  .editor-actions .tools-anchor {
+    min-width: 70px;
+  }
+  .editor-actions .tools-dropdown {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .editor-actions #run-btn {
+    flex: 1.4;
+  }
+  .view-header {
+    margin-bottom: 8px;
+  }
+  .team-grid {
+    gap: 6px;
+  }
+  .team-grid .character-header {
+    height: 117px;
+    padding: 9px;
+  }
+  .team-grid .character-portrait {
+    height: 83%;
+    width: 61%;
+    right: 0;
+  }
+  .team-grid .character-talent,
+  .team-grid .character-level {
+    font-size: 11px;
+  }
+  .team-grid .character-title {
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .team-grid .character-equipment {
+    margin-top: 4px;
+  }
+  .team-grid .character-equipment img {
+    width: 21px;
+    height: 21px;
+  }
+  .team-grid .weapon-card {
+    min-height: 43px;
+    padding: 4px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .team-grid .weapon-card img {
+    width: 28px;
+    height: 28px;
+  }
+  .team-grid .weapon-card small {
+    margin-top: 3px;
+  }
+  .script-fold > summary {
+    display: list-item;
+    color: var(--accent);
+    font-size: 14px;
+  }
+  .script-fold {
+    margin-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .name-search button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .name-search .stat-icon {
+    height: 14px;
+    width: 14px;
+  }
+  .editor-toolbar {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .editor-toolbar select {
+    max-width: 125px;
+  }
+  #report-capture {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  #report-capture > #rollup-cards {
+    order: -1;
+  }
+  .run-status-panel {
+    padding: 9px;
+  }
+  #team-cards .card-field {
+    line-height: 1.8;
+  }
+  .run-message {
+    flex-wrap: wrap;
+  }
+  #run-clock {
+    margin-left: 0;
+  }
+}
+@media (max-width: 370px) {
+  .name-search .stat-icon {
+    display: none;
+  }
+  .character-talent .card-field {
+    font-size: 10px;
+  }
+  .editor-actions button {
+    padding: 9px 5px;
+  }
+  .editor-actions .tools-dropdown {
+    left: auto;
+    right: -65px;
+    transform: none;
+  }
+}
