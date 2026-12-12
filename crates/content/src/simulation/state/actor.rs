@@ -279,18 +279,9 @@ impl ActorRuntime {
         if self.timepiece().is_some() {
             return Ok(0);
         }
-        let generated = amount
-            .mul(ExactFraction::from_ratio(self.charge_multiplier)?)?
-            .add(self.charge_remainder)?;
-        let whole = u64::try_from(generated.numerator / generated.denominator)
-            .map_err(|_| "scaled energy exceeds u64")?;
-        let remainder = ExactFraction::new(
-            generated.numerator % generated.denominator,
-            generated.denominator,
-        )?;
-        self.restore_energy(whole)?;
-        self.charge_remainder = remainder;
-        Ok(whole)
+        self.grant_unscaled_fractional_energy(
+            amount.mul(ExactFraction::from_ratio(self.charge_multiplier)?)?,
+        )
     }
 
     pub(crate) fn restore_energy(&mut self, amount: u64) -> Result<(), String> {

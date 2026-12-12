@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -292,12 +293,7 @@ fn kite_non_redirect_casts_do_not_grant() {
         "NATURE",
     );
     append_synthetic_action(&mut equipped, 10_000_000, InputActionRole::Qte, "NATURE");
-    let report = run_game_scenario(&equipped, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&equipped);
     assert!(
         !crate::simulation::tests::support::final_buffs(&report)
             .iter()
@@ -311,12 +307,7 @@ fn kite_unmarked_lakshana_during_active_window_receives_only_atk() {
     let mut request = request(true);
     append_synthetic_action(&mut request, 0, InputActionRole::RedirectSkill, "NATURE");
     append_synthetic_action(&mut request, 1_000_000, InputActionRole::Normal, "LAKSHANA");
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(rounded(&report), [(0, 1100), (1_000_000, 1100)]);
 }
 
@@ -434,12 +425,7 @@ fn kite_t5_window_damage_oracles() {
     append_synthetic_action(&mut equipped, 14_900_000, InputActionRole::Normal, "NATURE");
     append_synthetic_action(&mut equipped, 15_000_000, InputActionRole::Normal, "NATURE");
     append_synthetic_action(&mut equipped, 16_000_000, InputActionRole::Normal, "NATURE");
-    let report = run_game_scenario(&equipped, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&equipped);
     let hits = rounded(&report);
     assert_eq!(hits.len(), 5);
     assert_eq!(
@@ -466,12 +452,7 @@ fn kite_atk_bonus_scales_from_base_not_compiled_static() {
     request.actors[0].static_stats.base_atk = 800;
     append_synthetic_action(&mut request, 0, InputActionRole::RedirectSkill, "NATURE");
     append_synthetic_action(&mut request, 1_000_000, InputActionRole::Normal, "NATURE");
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     let hits = rounded(&report);
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0], (0, 1112));

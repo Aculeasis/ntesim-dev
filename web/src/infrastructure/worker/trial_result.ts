@@ -1,3 +1,4 @@
+import { FLUSH_COST_RATIO, MAX_FLUSH_INTERVAL, MIN_FLUSH_INTERVAL } from './pool';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { TrialResult } from '../../domain/contracts/trials';
 
@@ -15,4 +16,13 @@ export function assembleTrialResult({ execution, ...inputs }: TrialResultInputs)
     occurrences: execution.occurrences,
     warnings: [],
   };
+}
+
+export function nextFlushInterval(flushCost: number): number {
+  return Math.min(Math.max(flushCost * FLUSH_COST_RATIO, MIN_FLUSH_INTERVAL), MAX_FLUSH_INTERVAL);
+}
+
+export function formatChunkFailure(failedOffset: number, failure: SourceExecution): string {
+  const diagnostic = failure.diagnostic;
+  return `${diagnostic ? `Line ${diagnostic.loc.line}, column ${diagnostic.loc.column}: ` : ''}Trial ${failedOffset + 1} halted: ${diagnostic?.message ?? failure.report?.halt_diagnostic ?? 'execution is not eligible'}`;
 }

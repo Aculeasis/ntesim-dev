@@ -44,9 +44,7 @@ fn request(normal: u32, skill: u32, duration: u64, rotation: &str) -> GameScenar
     req
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn selected_a6_changes_only_the_actual_enhanced_soulcross_final_contact() {

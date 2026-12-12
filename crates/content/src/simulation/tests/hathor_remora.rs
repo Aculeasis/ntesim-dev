@@ -19,9 +19,7 @@ fn fixture(times: &[u64], element: &str) -> GameScenarioRequest {
     }
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 fn probe_hits(report: &Value) -> Vec<&Value> {
     report["hit_receipts"]
@@ -105,7 +103,7 @@ fn hathor_remora_native_aoe_bonus_is_specific_to_the_status_target() {
             target_actor_index: 1,
             cooldown_us: 0,
         },
-        super::hathor_actions::make_action(
+        super::support::make_action(
             3_000_000,
             1,
             "GA_Hathor_Skill",

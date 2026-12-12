@@ -1,5 +1,7 @@
-use super::daffodil_actions::{make_action, request};
+use super::daffodil_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::{
     break_state,
     state::{GameSimulatorState, target_resistance_reduction},
@@ -53,13 +55,7 @@ fn normal(time: u64) -> GameActionCommand {
     )
 }
 
-fn swap(time: u64, actor: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us: time,
-        target_actor_index: actor,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch as swap;
 
 #[test]
 fn daffodil_r6_aura_is_post_trigger_and_expires_at_target_recovery() {
@@ -223,12 +219,7 @@ fn daffodil_r6_is_removed_by_direct_and_break_defeat_before_its_deadline() {
             swap(1_200_000, 0),
             normal(1_200_000),
         ];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["final_target_states"][0]["hp_current"], 0);
         assert_eq!(
             report["hit_receipts"]

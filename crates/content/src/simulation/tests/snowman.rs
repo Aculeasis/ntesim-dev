@@ -1,6 +1,7 @@
 use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn t1_proc() -> GearProcConfig {
@@ -12,9 +13,7 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 #[test]
 fn snowman_projection_binds_t1_t5_rejects_group_and_unit_changes() {
@@ -261,12 +260,7 @@ fn snowman_scenario_without_shield_deals_unbuffed_damage() {
     req.actions.truncate(1);
     req.action_metadata
         .retain(|index, _| *index < req.actions.len());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1200/1"),
@@ -288,7 +282,8 @@ fn snowman_duplicate_procs_rejected() {
 
 #[test]
 fn snowman_shielded_scenario_adds_base_atk_scaled_bonus() {
-    use super::adler_actions::{def_action, make_action, request};
+    use super::adler_actions::{def_action, request};
+    use crate::simulation::tests::support::make_action;
     let mut req = request();
     let actor = &mut req.actors[0];
     actor.weapon_id = "weapon:fork_snowman".into();

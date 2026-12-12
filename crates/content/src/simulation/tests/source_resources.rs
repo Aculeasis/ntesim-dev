@@ -1,11 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
-
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_timepiece_start_and_off_field_queries_preserve_exact_native_units() {

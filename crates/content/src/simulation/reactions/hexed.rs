@@ -3,10 +3,7 @@ use super::{
 };
 use crate::simulation::GameEventPayload;
 use crate::simulation::hit_history::{HitDetails, SettledHit};
-use crate::simulation::metadata::{
-    ActionCategory, ActionMetadata, ActionPacketBinding, ActionPacketBindingKind,
-    ActionPacketMetadata, DamageElement, InputActionRole, MetadataProvenance, PacketMetadata,
-};
+use crate::simulation::metadata::{ActionPacketMetadata, DamageElement, PacketMetadata};
 use ntesim_core::buffs::dispatch::{
     BuffDefinition, BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
@@ -95,52 +92,19 @@ fn hexed_factor_with_base(ci: ExactFraction, base: ExactFraction) -> Result<Exac
 pub(crate) fn hexed_metadata(
     element: Option<DamageElement>,
 ) -> Result<ActionPacketMetadata, String> {
-    let provenance = MetadataProvenance::Modeled;
-    let zero = ExactFraction::new(0, 1)?;
-    Ok(ActionPacketMetadata {
-        action: ActionMetadata {
-            categories: BTreeSet::from([ActionCategory::Other]),
-            gameplay_tags: vec![REACTION_DAMAGE_TAG.into()],
-            ability_id: REACTION_SOURCE.into(),
-            native_ability_index: None,
-            input_role: Some(InputActionRole::Other),
-            input_role_provenance: Some(provenance.clone()),
-            primary_slot: None,
-            source_evidence: None,
-            identity_evidence: None,
-            provenance: provenance.clone(),
-        }
-        .into(),
-        packet: PacketMetadata {
-            damage_effect_id: FOLLOWUP_EFFECT_ID.into(),
-            native_ga_name: None,
-            native_damage_type_ex: "EExecutionDamageTypeEX::DAMAGE_TYPE_REACTION".into(),
-            native_damage_source_category: None,
-            damage_kind: DamageKind::Elemental,
-            element,
-            fixed_crit_rate: Some(zero),
-            fixed_crit_rate_provenance: Some(provenance.clone()),
-            unbal_value: Some(zero),
-            unbal_value_provenance: Some(provenance.clone()),
-            semantic_tags: BTreeSet::from([
-                REACTION_DAMAGE_TAG.into(),
-                "hexed_followup".into(),
-                crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG.into(),
-            ]),
-            semantic_provenance: Some(provenance.clone()),
-            source_evidence: None,
-            provenance: provenance.clone(),
-            packet_kind: crate::simulation::metadata::PacketClassification::Standard,
-        }
-        .into(),
-        binding: ActionPacketBinding {
-            energy_group_id: None,
-            kind: ActionPacketBindingKind::OwnerChild,
-            initiating_ability_id: REACTION_SOURCE.into(),
-            packet_ga_name: None,
-            provenance: Some(provenance),
-        },
-    })
+    let mut metadata = super::damage::reaction_metadata(
+        FOLLOWUP_EFFECT_ID,
+        DamageKind::Elemental,
+        element,
+        "EExecutionDamageTypeEX::DAMAGE_TYPE_REACTION",
+    )?;
+    std::sync::Arc::make_mut(&mut metadata.packet)
+        .semantic_tags
+        .extend([
+            "hexed_followup".into(),
+            crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG.into(),
+        ]);
+    Ok(metadata)
 }
 
 pub(in crate::simulation) fn on_hp_damage(

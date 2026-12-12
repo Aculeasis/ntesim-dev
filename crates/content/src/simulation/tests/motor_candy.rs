@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::Value;
 
 fn request_at(times: &[u64]) -> GameScenarioRequest {
@@ -90,12 +91,7 @@ fn motor_buffs(report: &Value) -> Vec<Value> {
 #[test]
 fn motor_ticks_at_full_intervals_before_hits_and_stops_at_cap() {
     let req = request_at(&[0, 999_999, 1_000_000, 4_999_999, 5_000_000, 12_000_000]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // (1000 total ATK + 1000 base ATK * .05 * stacks) * .5 DEF.
     assert_eq!(damages(&report), vec![500, 500, 525, 600, 625, 625]);
     assert_eq!(
@@ -120,12 +116,7 @@ fn motor_passive_only_and_short_runs_keep_horizon_state() {
     for (horizon, stacks) in [(500_000, 0), (2_500_000, 2), (20_000_000, 5)] {
         let mut req = request_at(&[]);
         req.relative_duration_us = horizon;
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["final_buff_state"]["time_us"], horizon);
         assert!(
             report["action_metadata_ledger"]
@@ -146,12 +137,7 @@ fn motor_real_switch_resets_and_stale_timers_cannot_buff_a_reentered_wearer() {
     let mut req = request_at(&[1_100_000, 1_900_000, 2_900_000]);
     add_ally(&mut req);
     prepend_switches(&mut req, &[(600_000, 1), (900_000, 0)]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(damages(&report), vec![500, 525, 550]);
     let instances = motor_buffs(&report);
     assert_eq!(instances.len(), 1);
@@ -166,12 +152,7 @@ fn motor_departure_removes_earned_stacks_and_a_second_cycle_starts_from_zero() {
         *hit_delay_us = 2_000_000;
     }
     prepend_switches(&mut req, &[(1_500_000, 1), (4_000_000, 0)]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(damages(&report), vec![500, 500, 525]);
     let instances = motor_buffs(&report);
     assert_eq!(instances.len(), 1);
@@ -186,12 +167,7 @@ fn motor_initially_off_field_wearer_starts_its_clock_only_on_entry() {
     req.actors[1].gear_procs.clear();
     req.actors[1].weapon_id.clear();
     prepend_switches(&mut req, &[(2_000_000, 0)]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(damages(&report), vec![500, 525]);
 }
 

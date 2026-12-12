@@ -1,32 +1,12 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 const NORMAL_STARTS: [u64; 6] = [0, 1_125_906, 2_105_958, 3_392_882, 4_699_077, 6_064_027];
 const TAP_RECOVERY_US: u64 = 1_350_100;
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -85,12 +65,7 @@ fn edgar_a6_def_uses_native_awakenings() {
         100,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    run_completed(&req);
 }
 
 #[test]
@@ -105,7 +80,7 @@ fn edgar_normal_chain_uses_all_stages_and_loops_with_independent_totals() {
             .into_iter()
             .map(super::edgar_full::normal)
             .collect();
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         assert_eq!(report["hits_settled"], 7);
         for (hit, coefficient) in report["hit_receipts"]
             .as_array()
@@ -155,7 +130,7 @@ fn edgar_normal_chain_delivers_its_native_packets() {
         .copied()
         .map(super::edgar_full::normal)
         .collect();
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
 }
 
@@ -208,12 +183,7 @@ fn edgar_normal_chain_resets_after_gap_other_ability_and_field_exit() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             crate::simulation::tests::support::hit_metadata(
                 &report,
@@ -290,21 +260,8 @@ fn edgar_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Edgar_Skill / GE_Player_Edgar_Skill_Damage + 6 child packets)
@@ -334,12 +291,7 @@ fn edgar_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             16_000_000,
         )];
         super::edgar_full::hold(&mut req, 0, 4_900_000);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 7);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 7);
@@ -384,12 +336,7 @@ fn edgar_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -425,12 +372,7 @@ fn edgar_key_extends_a0_wake_without_changing_packet_damage() {
             20_000_000,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(
         report["hit_receipts"][1]["non_crit_damage"],
@@ -449,13 +391,7 @@ fn edgar_key_extends_a0_wake_without_changing_packet_damage() {
     );
 }
 
-fn switch(timestamp_us: u64, target_actor_index: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us,
-        target_actor_index,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 fn add_mint(req: &mut GameScenarioRequest) {
     let mut ally = req.actors[0].clone();
@@ -483,7 +419,7 @@ fn edgar_teammate_support_grants_a1_key_and_shares_the_held_skill_and_burst_path
         ];
         super::edgar_full::hold(&mut req, 2, 4_900_000);
         req.relative_duration_us = 22_000_000;
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         assert_eq!(report["final_actor_states"][0]["cycle"]["spent"], 100);
         assert_eq!(
             super::edgar_full::heals(&report, "support_dispatch").len(),
@@ -533,7 +469,7 @@ fn edgar_three_keys_cap_wake_at_thirteen_ticks() {
         .map(super::edgar_full::skill)
         .chain([super::edgar_full::burst(53_000_000)])
         .collect();
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let grants = super::edgar_full::heals(&report, "edgar_key_of_truth_granted");
     assert_eq!(grants.len(), 4);
     assert_eq!(grants[3]["data"]["stacks_before"], 3);
@@ -555,7 +491,7 @@ fn edgar_support_grants_one_key_to_its_owner_and_one_to_the_other_a1_edgar() {
     req.actors[2].initial_cycle = 100;
     req.active_actor_index = 2;
     req.actions = vec![switch(0, 0), super::edgar_full::burst(2_000_000)];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let grants = super::edgar_full::heals(&report, "edgar_key_of_truth_granted");
     assert_eq!(grants.len(), 2);
     for (owner, grant) in grants.iter().enumerate() {
@@ -583,7 +519,7 @@ fn edgar_key_gained_during_wake_extends_only_the_next_burst() {
         super::edgar_full::skill(4_000_000),
         super::edgar_full::burst(23_402_224),
     ];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let spawn = super::edgar_full::heals(&report, "edgar_field_spawned");
     assert_eq!(spawn.len(), 2);
     assert_eq!(spawn[0]["data"]["consumed"], 0);
@@ -612,7 +548,7 @@ fn edgar_a1_ignores_ally_skill_and_defeated_support_recipient() {
         switch(2_000_000, 0),
         super::edgar_full::burst(2_100_000),
     ];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     assert!(super::edgar_full::heals(&report, "edgar_key_of_truth_granted").is_empty());
     assert_eq!(healing_ticks(&report).len(), 10);
 
@@ -639,7 +575,7 @@ fn edgar_team_support_grants_no_key_to_a_defeated_edgar() {
     req.active_actor_index = 2;
     req.actors[0].initial_hp = 0;
     req.actions = vec![switch(0, 1)];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     assert_eq!(
         super::edgar_full::heals(&report, "support_dispatch").len(),
         1
@@ -669,12 +605,7 @@ fn edgar_skill_admits_switch_after_recovery_and_respects_defeated_targets() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     for receipt in report["hit_receipts"].as_array().unwrap() {
         assert_eq!(receipt["actor_index"], 0);
@@ -720,12 +651,7 @@ fn edgar_two_skill_one_burst_rotation_hit_count_and_energy() {
             16_000_000,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 3);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
 }
@@ -811,7 +737,7 @@ fn edgar_healing_tracks_field_switch_overflow_deadlines_and_recast_generation() 
             0,
         ),
     ];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let ticks = healing_ticks(&report);
     let times = ticks
         .iter()
@@ -1354,12 +1280,7 @@ fn edgar_a5_burst_succeeds_with_fadia_b4_r6_team_max_hp_bonus() {
         100,
         20_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Edgar base 10_000 * (1 + 0.20 A5 + 0.10 Fadia B4 + 0.10 Fadia R6) = 14_000 MaxHP.
     assert_eq!(report["final_actor_states"][0]["hp_max"], 14_000);
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn request() -> GameScenarioRequest {
@@ -12,12 +13,7 @@ fn request() -> GameScenarioRequest {
 #[test]
 fn s4_four_actor_packets_shared_stats_resources_and_replay() {
     let request = request();
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(report["success"], true, "{}", report["halt_diagnostic"]);
     assert_eq!(report["invariants_passed"], true);
     assert_eq!(report["quality"], "incomplete");

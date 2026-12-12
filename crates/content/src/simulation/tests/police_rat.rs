@@ -1,6 +1,7 @@
 // police_rat weapon tests: Justice Executioner static ATK + Boss-gated damage.
 use super::*;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn t5_proc() -> GearProcConfig {
@@ -16,9 +17,7 @@ fn t5_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 #[test]
 fn police_rat_projection_binds_curves_rejects_group_and_unit_changes() {
@@ -128,12 +127,7 @@ fn atk_request() -> crate::simulation::GameScenarioRequest {
 #[test]
 fn police_rat_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
     let req = atk_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 1000 static ATK + 1000 base ATK * 1/4 = 1250; M_bonus stays 1 on a non-Boss target.
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
@@ -330,12 +324,7 @@ fn police_rat_arc_all_refinements_deliver_30_periodic_hits() {
     let expected_damages = [1000, 1250, 1500, 1750, 2000];
     for tier in 1..=5u32 {
         let req = arc_request(tier);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 30, "tier {tier} delivers 30 periodic hits");
         let expected_dmg = expected_damages[(tier - 1) as usize];

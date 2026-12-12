@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn request(tier: u32) -> GameScenarioRequest {
@@ -83,12 +84,7 @@ fn automatic_support_unlocks_two_live_arc_cycles_with_exact_parent_and_refinemen
             })
             .collect();
         assert_eq!(commands.len(), 2);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             report["trace"]
                 .as_array()
@@ -197,12 +193,7 @@ fn defeated_off_field_wearer_cannot_emit_followups_from_a_later_team_break() {
             actor_index: 0,
             delivered_damage: req.actors[0].initial_hp,
         });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(
         followups(&report)
             .iter()

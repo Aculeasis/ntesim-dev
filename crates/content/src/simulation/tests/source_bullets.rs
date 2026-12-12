@@ -1,4 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::PreparedSourceScenario;
 use serde_json::json;
 
 fn source(initial: &str, actions: &str) -> String {
@@ -8,19 +8,8 @@ fn source(initial: &str, actions: &str) -> String {
         target hp=100000000 def=0 resist%=0; active jiuyuan; {actions}"
     )
 }
-fn run(text: &str) -> SourceScenarioReport {
-    let result = PreparedSourceScenario::new(text, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap();
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}",
-        result.diagnostic
-    );
-    result
-}
 use super::source_causality::assert_native_replay as replay;
+use crate::simulation::tests::support::run_completed_source as run;
 
 #[test]
 fn source_bullets_keeps_two_normal_marker_cycles_and_cap_without_rng_draws() {

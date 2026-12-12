@@ -98,14 +98,7 @@ pub fn transport() -> &'static Value {
             .iter()
             .map(|modifier| {
                 // Decimal spelling preserves exact hundredths without binary floats.
-                let decimal = format!(
-                    "{}.{:02}",
-                    modifier.hundredths / 100,
-                    modifier.hundredths % 100
-                );
-                let amount: Value =
-                    serde_json::from_str(decimal.trim_end_matches('0').trim_end_matches('.'))
-                        .expect("typed set modifier decimal");
+                let amount = crate::native::decimal::<2>(modifier.hundredths);
                 (
                     modifier.pack_id,
                     json!({"ConditionArray":[],"ModifyData":[{

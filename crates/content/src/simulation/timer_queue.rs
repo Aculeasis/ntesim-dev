@@ -342,6 +342,12 @@ impl EventQueue {
     pub(crate) fn is_empty(&self) -> bool {
         self.len() == 0
     }
+    pub(crate) fn hit_delivery_count(&self) -> usize {
+        self.iter()
+            .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
+            .count()
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = ScheduledGameEvent> + '_ {
         self.domains.values().flat_map(move |queue| {
             queue

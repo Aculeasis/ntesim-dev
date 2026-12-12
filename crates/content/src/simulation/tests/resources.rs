@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn charge_efficiency_carries_fractional_generation_and_restores_without_scaling() {
@@ -75,12 +76,7 @@ fn nanally_manual_burst_packet_does_not_create_a_free_a1_refund() {
             hit_delay_us: 0,
         })
         .collect();
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // Creating a summon/manual Q packet performs no follow-up attack.
     assert_eq!(report["final_actor_states"][0]["granted_energy"], 0);
     assert!(report["final_actor_states"][0]["charge_remainder"].is_null());

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -72,12 +73,7 @@ fn gold_wool_combines_element_bonus_with_input_cast_refresh_and_exact_expiry() {
     ] {
         append(&mut req, time, role, element, 0);
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // ATK1000 * DEF.5 * (1 + .1 general + .2 Lakshana) * (1 + 1 CD + .4 active CD).
     // Skill's Nature packet gets CD but no Lakshana bonus; Ultimate refreshes, never stacks.
     assert_eq!(
@@ -170,12 +166,7 @@ fn gold_wool_delayed_packets_sample_expiry_and_preserve_off_field_ownership() {
         .unwrap()
         .actor_sequences
         .insert("character:1003".into(), 55);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"]
             .as_array()

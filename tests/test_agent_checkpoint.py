@@ -1,3 +1,4 @@
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,7 @@ class CheckpointTests(unittest.TestCase):
         self.addCleanup(self.workspace.__exit__, None, None, None)
         self.addCleanup(self.make_fixture_objects_writable)
         (self.root / "tools").mkdir()
-        for name in ("checkpoint.py", "tool_output.py", "cpu_limit.py"):
+        for name in ("checkpoint.py", "tool_output.py", "cpu_limit.py", "file_checks.py", "source_matches.py"):
             shutil.copyfile(ROOT / "tools" / name, self.root / "tools" / name)
         (self.root / ".githooks").mkdir()
         shutil.copyfile(ROOT / ".githooks/pre-commit", self.root / ".githooks/pre-commit")
@@ -283,6 +284,89 @@ class CheckpointTests(unittest.TestCase):
         new_config.write_text("{}", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "classify new"):
             checkpoint.check_plan(self.root, ["configs/new.json"])
+
+    def test_only_new_source_copies_are_advisory(self):
+        helper = "def clamp(value, limit):\n    result = min(value, limit)\n    return max(0, result)\n"
+        for name in ("owner.py", "existing.py", "moved.py"):
+            (self.root / "tools" / name).write_text(helper, encoding="utf-8")
+        self.git("add", ".")
+        checkpoint.run_checkpoint(self.root, execute=lambda *a, **k: 0)
+        self.git("commit", "-qm", "Add existing helpers")
+
+        (self.root / "tools/moved.py").rename(self.root / "new-place.py")
+        (self.root / "tools/existing.py").write_text(helper.replace(" = ", "="), encoding="utf-8")
+        (self.root / "different.py").write_text(helper.replace("max(0, result)", "result + limit"), encoding="utf-8")
+        generated = self.root / "web/src/generated"
+        generated.mkdir(parents=True)
+        (generated / "copy.py").write_text(helper, encoding="utf-8")
+        check = checkpoint.check("example", ["example"])
+        with patch.object(checkpoint, "check_plan", return_value=[check]), patch("sys.stderr", new_callable=StringIO) as log:
+            self.assertEqual(checkpoint.run_checkpoint(self.root, execute=lambda *a, **k: 0), 0)
+            self.assertEqual(log.getvalue(), "")
+            (self.root / "copy.py").write_text(helper.replace("result", "local"), encoding="utf-8")
+            js = "function total(rows) { const costs = rows.map(x => x.price); return costs.reduce((a,b) => a+b); }"
+            for name in ("a.ts", "b.ts"):
+                (self.root / name).write_text(js, encoding="utf-8")
+            for status in (0, 7):
+                log.seek(0)
+                log.truncate()
+                actual = checkpoint.run_checkpoint(self.root, execute=lambda *a, **k: status, fresh=True)
+                self.assertEqual(actual, status)
+                self.assertEqual(checkpoint.receipt_path(self.root).exists(), status == 0)
+                messages = log.getvalue()
+                self.assertEqual(messages.count("Possible duplicate"), 2, messages)
+                self.assertIn("identical tokens): b.ts:1-1 and a.ts:1-1", messages)
+                self.assertIn("same structure after renaming): copy.py:1-3 and ", messages)
+                self.assertNotIn("different.py", messages)
+
+    def test_new_copy_in_changed_owner_reports_only_added_span(self):
+        helper = "fn sum(a: u64, b: u64) -> u64 { a.checked_add(b).unwrap() }\n"
+        previous = [("a.rs", helper)]
+        changed = [("a.rs", helper + helper.replace("sum", "second"))]
+        self.assertEqual(list(checkpoint.new_matches(changed, previous, [("b.rs", helper)])),
+                         [(("a.rs", 2, 2), ("a.rs", 1, 1), "same structure after renaming")])
+
+    def test_advisory_distinguishes_a_third_copy_from_a_move(self):
+        definition = "fn sum(a: u64, b: u64) -> u64 { a.checked_add(b).unwrap() }"
+        owners = [("a.rs", definition), ("b.rs", definition)]
+        copy = [("third.rs", definition)]
+        self.assertEqual(list(checkpoint.new_matches(copy, [], owners)),
+                         [(("third.rs", 1, 1), ("a.rs", 1, 1), "identical tokens")])
+        self.assertEqual(list(checkpoint.new_matches(copy, owners[:1], owners[1:])), [])
+        self.assertEqual(list(checkpoint.new_matches(owners, owners, [])), [])
+
+    def test_large_advisory_keeps_all_ranges_in_the_reported_log(self):
+        names = {f"copy{i:02}.rs": {} for i in range(13)}
+        for name in names:
+            (self.root / name).write_text("fn product(a: u64, b: u64) -> u64 { a * b }", encoding="utf-8")
+        with patch("sys.stderr", new_callable=StringIO) as log:
+            checkpoint.advise_source_matches(self.root, {}, names, names)
+        output = log.getvalue()
+        self.assertIn("All 12 possible duplicates", output)
+        path = self.root / output.strip().split(": ")[-1]
+        messages = path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(messages), 12)
+        self.assertIn("copy12.rs:1-1 and copy00.rs:1-1", messages[-1])
+
+    def test_file_checkers_share_parsing_and_keep_error_policies(self):
+        import ntetool
+        self.change_readme("# A B\n# A B\n[self](#a-b-1)\n~~~\n[ignored](missing.md)\n~~~\n")
+        checkpoint.check_links(self.root)
+        self.assertEqual(ntetool.check_markdown_links(self.root), [])
+        self.change_readme("[missing](gone.md)\n[broken](#no)\n")
+        errors = ntetool.check_markdown_links(self.root, ["README.md", "gone.md"])
+        self.assertEqual(len(errors), 2)
+        with self.assertRaises(ValueError) as raised:
+            checkpoint.check_links(self.root, ["gone.md", "README.md"])
+        self.assertEqual(str(raised.exception), "\n".join(errors))
+        with self.assertRaises(ValueError) as first:
+            checkpoint.static_checks(self.root, ["gone.md"])
+        self.assertEqual(str(first.exception), errors[0])
+        (self.root / "bad.toml").write_text("a =", encoding="utf-8")
+        with self.assertRaises(ValueError) as syntax:
+            checkpoint.syntax_checks(self.root, ["bad.toml", "gone.toml"])
+        self.assertEqual(ntetool.check_file_syntax(self.root, ["bad.toml", "gone.toml"]),
+                         [f"bad.toml: syntax error: {syntax.exception}"])
 
     def test_deleted_markdown_checks_inbound_links(self):
         self.change_readme("[gone](docs/removed.md)\n")

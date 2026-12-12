@@ -1,5 +1,5 @@
-use super::nanally_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 const FAIR: &str = crate::characters::nanally::fair_duel::PACKET;
 
@@ -23,7 +23,7 @@ fn request(two: bool) -> GameScenarioRequest {
         req.actors.push(actor);
     }
     req.actions = vec![
-        super::reactions::switch(0, 0),
+        super::support::switch(0, 0),
         make_action(
             1_400_000,
             0,
@@ -35,8 +35,8 @@ fn request(two: bool) -> GameScenarioRequest {
     ];
     if two {
         req.actions.extend([
-            super::reactions::switch(15_000_000, 2),
-            super::reactions::switch(20_000_000, 0),
+            super::support::switch(15_000_000, 2),
+            super::support::switch(20_000_000, 0),
             make_action(
                 21_400_000,
                 0,
@@ -142,7 +142,7 @@ fn nanally_fair_duel_rejects_missing_breakthrough_authority_zero_loss_and_field_
     };
     assert!(fair(&run(&req)).is_empty());
     let mut req = request(false);
-    req.actions.push(super::reactions::switch(5_000_000, 1));
+    req.actions.push(super::support::switch(5_000_000, 1));
     assert_eq!(fair(&run(&req)).len(), 2);
 }
 
@@ -266,9 +266,9 @@ fn nanally_fair_duel_two_second_guard_coalesces_overlapping_buds() {
     req.actors[1].initial_cycle = 0;
     req.actors[0].initial_cycle = 100;
     req.actions = vec![
-        super::reactions::switch(0, 0),
-        super::reactions::switch(1_500_000, 2),
-        super::reactions::switch(3_200_000, 0),
+        super::support::switch(0, 0),
+        super::support::switch(1_500_000, 2),
+        super::support::switch(3_200_000, 0),
         make_action(
             6_800_000,
             0,

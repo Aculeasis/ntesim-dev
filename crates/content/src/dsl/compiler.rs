@@ -20,6 +20,12 @@ pub struct CompileLimits {
     pub max_actions: usize,
 }
 
+impl CompileLimits {
+    pub(crate) fn supported(self) -> bool {
+        (1..=1_000_000).contains(&self.max_steps) && (1..=100_000).contains(&self.max_actions)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceRequest {
@@ -132,11 +138,7 @@ fn compile(
             &option.value.loc,
         ));
     }
-    if limits.max_steps == 0
-        || limits.max_steps > 1_000_000
-        || limits.max_actions == 0
-        || limits.max_actions > 100_000
-    {
+    if !limits.supported() {
         return Err(failure("Invalid source compilation limits.".into(), loc));
     }
     let (display, mut warnings) = display(&config).map_err(|message| failure(message, loc))?;

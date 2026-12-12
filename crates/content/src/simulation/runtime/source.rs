@@ -134,11 +134,7 @@ impl PreparedSourceScenario {
         #[cfg(feature = "performance-diagnostics")]
         let _span = crate::performance::Span::new("source.from_configuration");
         let loc = &script.options[0].loc;
-        if source_limits.max_steps == 0
-            || source_limits.max_steps > 1_000_000
-            || source_limits.max_actions == 0
-            || source_limits.max_actions > 100_000
-        {
+        if !source_limits.supported() {
             return Err(failure("Invalid source compilation limits.".into(), loc));
         }
         {

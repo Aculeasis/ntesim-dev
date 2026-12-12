@@ -49,3 +49,26 @@ export function inspectZstdFrame(
   if (offset !== frame.length) throw damaged();
   return Number(contentSize);
 }
+
+export async function checksum(bytes: Uint8Array) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+}
+
+/** The caller must preflight the frame size and window before loading the codec. */
+export async function decodeCheckedFrame(
+  decompress: () => Uint8Array,
+  size: number,
+  expected: Uint8Array,
+  errors: { damaged: string; checksum: string; decompress?: string },
+): Promise<Uint8Array<ArrayBuffer>> {
+  let decoded;
+  try {
+    decoded = decompress();
+  } catch {
+    throw new Error(errors.decompress ?? errors.damaged);
+  }
+  if (decoded.length !== size) throw new Error(errors.damaged);
+  const hash = await checksum(decoded);
+  if (!hash.every((byte, i) => byte === expected[i])) throw new Error(errors.checksum);
+  return decoded as Uint8Array<ArrayBuffer>;
+}

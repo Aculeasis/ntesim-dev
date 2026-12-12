@@ -3,16 +3,10 @@ use super::model::{
     RefundPolicy,
 };
 use super::team::TeamLifecycle;
-use crate::state::Pool;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct PoolInput {
-    pub current: u64,
-    pub capacity: u64,
-}
+pub use crate::state::PoolInput;
 
 fn default_true() -> bool {
     true
@@ -128,12 +122,8 @@ pub fn evaluate_lifecycle_scenario(
         ));
     }
 
-    let mut pools = BTreeMap::new();
-    for (name, p) in &request.initial_resources {
-        let pool = Pool::new(p.current, p.capacity)
-            .map_err(|e| format!("pool error for {name}: {e:?}"))?;
-        pools.insert(name.clone(), pool);
-    }
+    let pools = PoolInput::bind_all(&request.initial_resources)
+        .map_err(|(name, error)| format!("pool error for {name}: {error:?}"))?;
 
     let mut team = TeamLifecycle::new(
         request.team_size,
@@ -346,16 +336,7 @@ pub fn evaluate_lifecycle_scenario(
         });
     }
 
-    let mut final_resources = BTreeMap::new();
-    for (name, pool) in &team.resources {
-        final_resources.insert(
-            name.clone(),
-            PoolInput {
-                current: pool.current(),
-                capacity: pool.capacity(),
-            },
-        );
-    }
+    let final_resources = PoolInput::snapshot(&team.resources);
 
     Ok(serde_json::json!({
         "status": "ok",

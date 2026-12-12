@@ -1,6 +1,7 @@
 use super::*;
 use crate::simulation::metadata::{ActionMetadata, InputActionRole, MetadataProvenance};
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -49,12 +50,7 @@ fn jingmotingyuan_arc_all_refinements_both_trains_match_independent_packet_oracl
         let mut seen = BTreeSet::new();
         for seed in 0..16 {
             let req = arc_request(tier, seed);
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(
-                report["execution_completed"], true,
-                "{} {}",
-                report["halt_diagnostic"], report["rejected_action"]
-            );
+            let report = run_completed(&req);
             let choice = report["proc_selection_receipts"][0]["outcome_index"]
                 .as_u64()
                 .unwrap();
@@ -97,12 +93,7 @@ fn jingmotingyuan_arc_continues_costs_and_rng_at_cooldown_boundary_and_rejects_e
     let mut req = arc_request(1, 0);
     req.relative_duration_us = 55_000_000;
     req.actions.push(arc_input(25_000_000));
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["final_actor_states"][0]["hp"], 902); // 950 × 5%=47.5 -> 48
     assert_eq!(
         report["proc_selection_receipts"].as_array().unwrap().len(),
@@ -366,9 +357,7 @@ fn crit_damage_bonus_at(state: &GameSimulatorState, time_us: u64) -> Option<Exac
         .map(|ratio| ExactFraction::new(ratio.numerator.into(), ratio.denominator.into()).unwrap())
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({
@@ -702,12 +691,7 @@ fn jingmotingyuan_live_consumption_has_independent_damage_hp_and_expiry_oracles(
                 *timestamp_us = time;
             }
         }
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         // ATK 1000, coefficient 1, DEF factor 1/2, RES factor 4/5 => 400.
         // Base additional CD=1; stacks add 0.12..0.20, never multiply CD.
         for (hit, stacks) in report["hit_receipts"]

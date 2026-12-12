@@ -1,4 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport};
+use crate::simulation::SourceOccurrenceKind;
 
 fn source(actions: &str) -> String {
     format!(
@@ -10,26 +10,9 @@ fn source(actions: &str) -> String {
     )
 }
 
-fn run(source: &str) -> SourceScenarioReport {
-    let prepared =
-        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
-    let prepared = PreparedSourceScenario::from_export(
-        &serde_json::from_slice(&serde_json::to_vec(&prepared.export()).unwrap()).unwrap(),
-        &Default::default(),
-    )
-    .unwrap();
-    prepared.run(42).unwrap()
-}
+use crate::simulation::tests::support::run_exported_source as run;
 
-fn completed(result: &SourceScenarioReport) {
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}; {:?}",
-        result.diagnostic,
-        result.report.halt_diagnostic
-    );
-    super::assert_native_replay(result);
-}
+use crate::simulation::tests::support::assert_completed_source as completed;
 
 #[test]
 fn redirect_swap_keeps_daffodil_skill_across_reentry_until_actual_interruption() {

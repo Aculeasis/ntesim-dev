@@ -17,25 +17,7 @@ fn heavy(time: u64) -> GameActionCommand {
     )
 }
 
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
-
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Cang_Skill",
-        "GE_Player_Cang_Skill_Damage",
-        0,
-        14_000_000,
-    )
-}
+use crate::simulation::tests::support::jump;
 
 fn times(report: &serde_json::Value, effect: &str) -> Vec<u64> {
     report["hit_receipts"]

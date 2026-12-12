@@ -35,8 +35,20 @@ pub enum InputActionRole {
     Other,
 }
 
+impl From<ntesim_data::native_action_metadata::NativePrimaryRole> for InputActionRole {
+    fn from(role: ntesim_data::native_action_metadata::NativePrimaryRole) -> Self {
+        use ntesim_data::native_action_metadata::NativePrimaryRole;
+        match role {
+            NativePrimaryRole::Normal => Self::Normal,
+            NativePrimaryRole::RedirectSkill => Self::RedirectSkill,
+            NativePrimaryRole::Ultimate => Self::Ultimate,
+            NativePrimaryRole::Qte => Self::Qte,
+        }
+    }
+}
+
 impl PrimaryActionSlot {
-    pub(in crate::simulation) fn from_input_role(role: InputActionRole) -> Option<Self> {
+    pub(crate) fn from_input_role(role: InputActionRole) -> Option<Self> {
         match role {
             InputActionRole::Normal => Some(Self::Normal),
             InputActionRole::RedirectSkill => Some(Self::Skill),

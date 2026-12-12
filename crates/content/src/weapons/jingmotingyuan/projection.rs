@@ -6,6 +6,15 @@ use crate::simulation::{GameActorConfig, GearProcConfig};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+pub(super) const PARAMETERS: &[(&str, bool)] = &[
+    ("buff_tingyuan_CD", false),
+    ("buff_tingyuan_CritDamageUp", true),
+    ("buff_tingyuan_HPreduce", true),
+    ("buff_tingyuan_CD2", false),
+    (super::arc::HARSH, true),
+    (super::arc::NAGGING, true),
+];
+
 pub(crate) fn project(
     tables: &BTreeMap<String, Value>,
     schema_version: u32,
@@ -21,15 +30,7 @@ pub(crate) fn project(
     )?;
 
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let expected = [
-        ("buff_tingyuan_CD", false),
-        ("buff_tingyuan_CritDamageUp", true),
-        ("buff_tingyuan_HPreduce", true),
-        ("buff_tingyuan_CD2", false),
-        ("GE_Fork_serenity_Skill1_Damage1", true),
-        ("GE_Fork_serenity_Skill2_Damage", true),
-    ];
-    let parameters = WeaponParameters::new(&native, &expected, "Silent Garden")?;
+    let parameters = WeaponParameters::new(&native, PARAMETERS, "Silent Garden")?;
     let parameter = |name: &str| parameters.fraction(name);
     let proc = GearProcConfig::JingmotingyuanCrit {
         crit_damage_bonus: ratio(parameter("buff_tingyuan_CritDamageUp")?)?,
@@ -38,7 +39,7 @@ pub(crate) fn project(
             "Silent Garden duration",
         )?,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -46,10 +47,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            }
+            "native_description": description
         }),
     )
 }

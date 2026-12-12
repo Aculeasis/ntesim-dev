@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 struct DirectPacket {
@@ -314,12 +315,7 @@ fn direct_packet_energy_delivers_one_hit_per_supported_owner() {
         }
         req.actors[0].purchased_skill_level = 1;
         req.actions = vec![direct_action(owner, owner.packets[0].effect, 0, 100)];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
     }
 }

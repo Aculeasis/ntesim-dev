@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn invoke(time: u64, actor: usize, ability: &str, packet: &str, delay: u64) -> GameActionCommand {
@@ -16,13 +17,7 @@ fn invoke(time: u64, actor: usize, ability: &str, packet: &str, delay: u64) -> G
         hit_delay_us: delay,
     }
 }
-fn switch(time: u64, actor: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us: time,
-        target_actor_index: actor,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 #[test]
 fn typed_admitted_costs_bind_commands_and_leave_rejected_actions_unspent() {
@@ -270,12 +265,7 @@ fn assert_packet_energy_ledger(grants: &[&serde_json::Value]) {
 #[test]
 fn typed_energy_tracks_off_field_recipients_carry_overflow_and_later_spending() {
     let request = continuing_energy_request();
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     let grants: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
@@ -370,12 +360,7 @@ fn mind_royale_skips_pending_energy_after_same_time_fatal_damage() {
         actor_index: 0,
         delivered_damage: request.actors[0].initial_hp,
     }];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
     assert_eq!(report["final_actor_states"][0]["granted_energy"], 0);
     assert_eq!(report["final_actor_states"][0]["overflow_energy"], 0);

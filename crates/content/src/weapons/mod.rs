@@ -42,6 +42,7 @@ pub(crate) mod prokaryon;
 pub(crate) mod raging_flames;
 pub(crate) mod rishi;
 pub(crate) mod rose;
+mod settlement;
 pub(crate) mod snowman;
 pub(crate) mod spider;
 pub(crate) mod thief_candy;

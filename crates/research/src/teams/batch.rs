@@ -179,21 +179,7 @@ pub fn run_published_batch_with_overrides(
     stat_overrides: Option<&std::collections::BTreeMap<String, GameActorStaticStats>>,
     limits: &ExecutionLimits,
 ) -> Result<VariantBatchReport, String> {
-    let actor_overrides = stat_overrides.map(|m| {
-        m.iter()
-            .map(|(k, v)| {
-                (
-                    k.clone(),
-                    ActorOverride {
-                        weapon_id: None,
-                        weapon_tier: None,
-                        set_id: None,
-                        static_stats: v.clone(),
-                    },
-                )
-            })
-            .collect::<std::collections::BTreeMap<_, _>>()
-    });
+    let actor_overrides = stat_overrides.map(super::scenario::actor_overrides);
     run_published_batch_with_actor_overrides(csv_content, actor_overrides.as_ref(), limits)
 }
 

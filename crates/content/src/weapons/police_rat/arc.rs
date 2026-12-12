@@ -51,12 +51,7 @@ pub(crate) fn parameters(actor: &GameActorConfig) -> Result<Parameters, String> 
     )?;
     let values = WeaponParameters::new(
         &native,
-        &[
-            ("buff_PoliceRat_AtkUp", true),
-            ("buff_PoliceRat_Up", true),
-            ("buff_PoliceRat_SkillDamage", true),
-            ("buff_Rat_CD", false),
-        ],
+        super::projection::PARAMETERS,
         "Justice Executioner",
     )?;
     Ok(Parameters {

@@ -964,6 +964,29 @@ pub struct GameActorInterruptReceipt {
     pub field_cancelled: bool,
 }
 
+impl GameActorInterruptReceipt {
+    pub(crate) fn unchanged(
+        event_index: usize,
+        actor_index: usize,
+        time_us: u64,
+        recovery: u64,
+        cooldown: Option<u64>,
+    ) -> Self {
+        Self {
+            event_index,
+            actor_index,
+            time_us,
+            interrupted_command_index: None,
+            cancelled_hit_deliveries: 0,
+            recovery_before_us: recovery,
+            recovery_after_us: recovery,
+            skill_cooldown_before_us: cooldown,
+            skill_cooldown_after_us: cooldown,
+            field_cancelled: false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct GameActorParryReceipt {
     pub event_index: usize,

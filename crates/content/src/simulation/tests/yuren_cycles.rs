@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 fn request(tier: u32, percent: u128) -> GameScenarioRequest {
     let source = include_str!("../../../../../examples/rainman-shield-cycles.nte")
@@ -120,12 +121,7 @@ fn rainman_joins_existing_shield_efficiency_in_one_additive_grant_zone() {
     {
         event.delivered_damage = amount;
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let absorbed: Vec<u64> = report["incoming_damage_receipts"]
         .as_array()
         .unwrap()

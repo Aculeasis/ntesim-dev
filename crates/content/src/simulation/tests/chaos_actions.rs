@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -27,12 +28,7 @@ fn chaos_selected_awakenings_separate_defense_damage_crit_and_resonance() {
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 5);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -49,28 +45,7 @@ fn chaos_selected_awakenings_separate_defense_damage_crit_and_resonance() {
     }
 }
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -120,21 +95,8 @@ fn chaos_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Chaos071_Skill / GE_Player_Chaos_Skill1_Damage) delivers two bites:
@@ -158,12 +120,7 @@ fn chaos_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             0,
             16_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 2);
         assert_eq!(
             crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
@@ -207,12 +164,7 @@ fn chaos_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bon
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 5);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 5);
@@ -298,7 +250,7 @@ fn chaos_a2_def_ignore_and_a5_single_target() {
 #[test]
 fn chaos_suppression_respects_native_packet_time_and_defeated_targets() {
     let mut req = super::chaos_form::request(1);
-    let settled = super::edgar_full::run(&req);
+    let settled = super::support::run_completed(&req);
     let hits = settled["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 5);
     assert_eq!(hits[0]["time_us"], 2_807_466);
@@ -306,7 +258,7 @@ fn chaos_suppression_respects_native_packet_time_and_defeated_targets() {
     assert!(hits.iter().all(|hit| hit["actor_index"] == 0));
 
     req.targets[0].hp_current = 0;
-    let defeated = super::edgar_full::run(&req);
+    let defeated = super::support::run_completed(&req);
     assert_eq!(defeated["hits_settled"], 0);
     assert_eq!(defeated["final_actor_states"][0]["spent_energy"], 100);
 }
@@ -417,12 +369,7 @@ fn chaos_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut time = 0;
         super::chaos_crime::chain(&mut req, &mut time);
         req.actions.push(normal(time));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 13);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 13);
@@ -458,7 +405,7 @@ fn chaos_normal_chain_damage_multiplicity_loop_and_resonance() {
     }
 }
 
-fn normal(time: u64) -> GameActionCommand {
+pub(super) fn normal(time: u64) -> GameActionCommand {
     make_action(
         time,
         0,
@@ -475,7 +422,7 @@ fn chaos_normal_chain_reset_boundaries_and_noop_switch() {
     for (time, hits) in [(READY + 2_000_000, 3), (READY + 2_000_001, 2)] {
         let mut req = request();
         req.actions = vec![normal(0), normal(time)];
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         assert_eq!(report["hits_settled"], hits);
     }
 
@@ -492,7 +439,7 @@ fn chaos_normal_chain_reset_boundaries_and_noop_switch() {
         ),
         normal(1_654_994),
     ];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 4);
     assert_eq!(
@@ -500,8 +447,8 @@ fn chaos_normal_chain_reset_boundaries_and_noop_switch() {
         "GE_Player_Chaos_Melee1_Damage"
     );
 
-    req.actions = vec![normal(0), super::reactions::switch(READY, 0), normal(READY)];
-    let report = super::edgar_full::run(&req);
+    req.actions = vec![normal(0), super::support::switch(READY, 0), normal(READY)];
+    let report = super::support::run_completed(&req);
     assert_eq!(report["hits_settled"], 3);
     assert_eq!(
         crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
@@ -526,7 +473,7 @@ fn chaos_normal_chain_reset_boundaries_and_noop_switch() {
         },
         normal(600_001),
     ];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(
         crate::simulation::tests::support::json_hit_at(&report, 1)["packet"]["damage_effect_id"],
@@ -543,10 +490,10 @@ fn chaos_normal_chain_uses_purchased_talent_and_leaves_later_packets_pending() {
     let mut time = 0;
     super::chaos_crime::chain(&mut req, &mut time);
     req.relative_duration_us = 2_907_615;
-    let pending = super::edgar_full::run(&req);
+    let pending = super::support::run_completed(&req);
     assert_eq!(pending["hits_settled"], 8);
     req.relative_duration_us += 1;
-    let delivered = super::edgar_full::run(&req);
+    let delivered = super::support::run_completed(&req);
     assert_eq!(delivered["hits_settled"], 9);
     assert_eq!(
         crate::simulation::tests::support::json_hit_at(&delivered, 8)["packet"]["damage_effect_id"],
@@ -571,12 +518,7 @@ fn chaos_multi_target_all_in_range_skill_and_burst() {
         0,
         6_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 4);
     let target_0_hits = report["hit_receipts"]
         .as_array()
@@ -616,4 +558,19 @@ fn chaos_multi_target_all_in_range_skill_and_burst() {
     let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_strict["execution_completed"], true);
     assert_eq!(report_strict["hits_settled"], 10);
+}
+
+pub(super) fn skill(time: u64) -> GameActionCommand {
+    super::support::make_action(
+        time,
+        0,
+        "GA_Chaos071_Skill",
+        "GE_Player_Chaos_Skill1_Damage",
+        0,
+        0,
+    )
+}
+
+pub(super) fn crime(report: &serde_json::Value) -> &serde_json::Value {
+    &report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]
 }

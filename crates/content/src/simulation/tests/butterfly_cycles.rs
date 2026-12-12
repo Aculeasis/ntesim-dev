@@ -1,11 +1,8 @@
 use super::*;
-use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/reality-refuge-cycles.nte");
 
-fn fraction(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact as fraction;
 
 #[test]
 fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_bursts() {

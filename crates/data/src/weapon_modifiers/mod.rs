@@ -50,12 +50,6 @@ impl SecondaryStat {
     }
 }
 
-fn decimal(amount: u32) -> Value {
-    let text = format!("{}.{:04}", amount / 10_000, amount % 10_000);
-    serde_json::from_str(text.trim_end_matches('0').trim_end_matches('.'))
-        .expect("typed weapon modifier decimal")
-}
-
 fn modifier(attribute: &str, value: Value) -> Value {
     json!({"ModifierOp":"EModifyModOp::MODIFY_MODOP_ADDITIVE",
         "PropName":attribute,"PropValue":value})
@@ -85,7 +79,7 @@ pub fn transport() -> &'static Value {
                         modifier("AtkBase", json!(attack)),
                         modifier(
                             group.secondary.native_key(),
-                            decimal(group.ten_thousandths[stage]),
+                            crate::native::decimal::<4>(group.ten_thousandths[stage]),
                         ),
                     ]),
                 );
@@ -96,10 +90,7 @@ pub fn transport() -> &'static Value {
 }
 
 pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {
-    match tables.get(OVERLAY_TABLE) {
-        Some(value) => Table::new(OVERLAY_TABLE, value),
-        None => Table::new(TABLE_NAME, transport()),
-    }
+    Table::with_overlay(tables, OVERLAY_TABLE, TABLE_NAME, transport)
 }
 
 /// Explicit test/research overlay; no absent rows/fields merge with defaults.

@@ -16,22 +16,8 @@ pub(crate) fn project(
 ) -> Result<Value, String> {
     weapon_wearer_item(tables, &actor.character_id, "fork_elyms", "Echoes on Hold")?;
     let values = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = values["parameters"]
-        .as_array()
-        .ok_or("Echoes on Hold parameters missing")?;
-    if parameters.len() != ECHOES_ON_HOLD_PARAMETERS.len()
-        || parameters
-            .iter()
-            .zip(ECHOES_ON_HOLD_PARAMETERS)
-            .any(|(parameter, (name, percent))| {
-                !parameter["name_id"]
-                    .as_str()
-                    .is_some_and(|id| id.eq_ignore_ascii_case(name))
-                    || parameter["b_is_percent"] != percent
-            })
-    {
-        return Err("unsupported Echoes on Hold parameters or unit hint".into());
-    }
+    let parameters = crate::build::WeaponParameters::read(&values, "Echoes on Hold")?
+        .ordered(&ECHOES_ON_HOLD_PARAMETERS)?;
     let selected = |index: usize| receipt(&parameters[index]["selected"]["value"]);
     let proc = GearProcConfig::EchoesOnHold {
         atk_bonus: ratio(selected(0)?)?,

@@ -76,19 +76,6 @@ pub(crate) struct Event {
     boundary: Boundary,
 }
 
-pub(crate) fn cycle(
-    _req: &GameScenarioRequest,
-    effect: &str,
-) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    let Some(raw) =
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-    else {
-        return Ok(None);
-    };
-    Ok(Some(crate::runtime_api::PacketCycleGrant {
-        raw: crate::simulation::ExactFraction::new(raw.numerator(), raw.denominator())?,
-    }))
-}
 pub(crate) fn validate(
     req: &GameScenarioRequest,
     packets: &[Option<crate::simulation::metadata::ActionPacketMetadata>],

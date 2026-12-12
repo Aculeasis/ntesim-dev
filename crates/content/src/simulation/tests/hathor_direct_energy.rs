@@ -1,5 +1,7 @@
-use super::hathor_actions::{make_action, request};
+use super::hathor_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn team_request() -> GameScenarioRequest {
@@ -63,12 +65,7 @@ fn hathor_direct_branch_and_airattack_energy_use_independent_team_carry_oracle()
         });
     }
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
 
     // Independent literal oracle: source ChargeAdd is 12.0/6.3, other-element

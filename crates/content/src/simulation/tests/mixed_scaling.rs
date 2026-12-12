@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn mixed() -> NativeScalingStat {
@@ -72,12 +73,7 @@ fn request() -> GameScenarioRequest {
 #[test]
 fn mixed_packet_sums_exact_terms_before_one_bonus_crit_roll_and_quantization() {
     let req = request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
     // Mint's field passive adds 20 base DEF: (200/3 + 170*2/7) * 1.25.
     for hit in report["hit_receipts"].as_array().unwrap() {
@@ -187,12 +183,7 @@ fn mixed_hp_uses_the_supported_owners_live_max_hp_and_preserves_other_burst_pack
             },
         };
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],

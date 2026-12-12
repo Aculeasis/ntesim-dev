@@ -26,7 +26,7 @@ fn jiuyuan_rose_pact_a1_a5_and_resonance_6() {
         actor.static_stats.damage_bonus = Ratio::zero();
         actor.static_stats.elemental_bonus = Ratio::zero();
         actor.static_stats.elemental_bonuses.clear();
-        let report = super::super::edgar_full::run(&req);
+        let report = super::super::support::run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         for (effect, expected) in [
             ("GE_Player_Kuhara_Skill1_Damage", skill),

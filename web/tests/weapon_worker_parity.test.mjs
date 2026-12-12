@@ -60,7 +60,7 @@ function simulate(request) {
   });
 }
 try {
-  await verifySwitchReactionParity({ engine, simulate, input, cli });
+  await verifySwitchReactionParity({ engine, simulate });
   for (const tier of [1, 2, 3, 4, 5]) {
     const { request } = engine.compileScript(`options iteration=1 duration=12 crit=fixed;
       baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -156,7 +156,7 @@ try {
       );
     }
   assertNativeParity(nativeCases);
-  await verifyResonanceParity({ engine, simulate, input, cli });
+  await verifyResonanceParity({ engine, simulate });
   await verifyWeaponUpgradeParity({ engine, simulate, input, cli });
 } finally {
   await worker.terminate();

@@ -365,13 +365,9 @@ pub(crate) trait CharacterKit: Sync {
     ) -> Option<u64> {
         None
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        _effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        Ok(None)
+    /// Registered kits use frozen packet grants unless the owner excludes the effect or group.
+    fn grants_packet_cycle(&self, _effect: &str, _group: Option<&str>) -> bool {
+        true
     }
     fn validate_player_input(
         &self,

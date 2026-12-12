@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn chains(count: u64, targets: usize) -> GameScenarioRequest {
@@ -46,12 +47,7 @@ fn skill_at(mut action: GameActionCommand, time_us: u64) -> GameActionCommand {
 fn blackbird_cycle_uses_exact_native_channels_once_per_primary_group_through_cap() {
     for targets in [1, 3] {
         let req = chains(4, targets);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         // One17-packet chain:1.161+2*2.391+4*1.476+5*1.265+5*1.785=27.097.
         assert_eq!(
             report["final_actor_states"][0]["cycle"],
@@ -77,12 +73,7 @@ fn blackbird_cycle_efficiency_and_first_living_recipient_are_independent_of_char
         numerator: 3,
         denominator: 2,
     };
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 40);
     assert_eq!(
         report["final_actor_states"][0]["cycle"]["carry"],
@@ -123,12 +114,7 @@ fn blackbird_gained_cycle_spends_on_qualified_switch_and_keeps_fractional_carry(
         *timestamp_us = 54_000_000;
     }
     req.actions.push(action);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["final_actor_states"][0]["cycle"],
         json!({
@@ -142,12 +128,7 @@ fn blackbird_gained_cycle_spends_on_qualified_switch_and_keeps_fractional_carry(
 fn blackbird_cycle_skill_packet_channel_is_separate_from_ultimate_charge() {
     let mut req = chains(1, 2);
     req.actions = vec![skill_at(req.actions[0].clone(), 0)];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Activation fills100. Four2.6Cycle still accrue into overflow; Charge is7.56.
     assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 100);
     assert_eq!(report["final_actor_states"][0]["cycle"]["granted"], 110);
@@ -169,12 +150,7 @@ fn blackbird_cycle_skill_activation_fills_on_miss_without_efficiency_or_ultimate
             target.resistance = Ratio::one();
         }
         req.actions = vec![skill_at(req.actions[0].clone(), 0)];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             report["final_actor_states"][0]["cycle"],
             json!({
@@ -202,12 +178,7 @@ fn blackbird_cycle_skill_fill_preserves_previous_carry_across_two_real_cooldowns
         skill_at(normal.clone(), 1_000_000),
         skill_at(normal, 18_000_000),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Normal1.161, fill99, then two Skills each10.4: carry.961,20overflow.
     assert_eq!(
         report["final_actor_states"][0]["cycle"],
@@ -259,12 +230,7 @@ fn blackbird_cycle_is_independent_of_talent_representation() {
     let mut req = chains(1, 1);
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 27);
 }
 
@@ -276,7 +242,7 @@ fn blackbird_cycle_binding_rejects_other_owners() {
         "GE_Player_Mint_Skill1_Damage_New",
     ] {
         assert!(
-            crate::registry::packet_cycle_grant(&req, &req.actors[0], packet, None)
+            crate::registry::packet_cycle_grant(&req.actors[0], packet, None)
                 .unwrap()
                 .is_none()
         );

@@ -1,5 +1,5 @@
 use crate::dsl::validation::DiagnosticCode;
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::PreparedSourceScenario;
 
 fn source(actions: &str) -> String {
     format!(
@@ -13,16 +13,7 @@ fn source(actions: &str) -> String {
     )
 }
 
-fn run(source: &str) -> SourceScenarioReport {
-    let prepared =
-        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
-    let prepared = PreparedSourceScenario::from_export(
-        &serde_json::from_slice(&serde_json::to_vec(&prepared.export()).unwrap()).unwrap(),
-        &Default::default(),
-    )
-    .unwrap();
-    prepared.run(42).unwrap()
-}
+use crate::simulation::tests::support::run_exported_source as run;
 
 #[test]
 fn source_break_continues_exact_gauge_recovery_and_all_living_contributors() {

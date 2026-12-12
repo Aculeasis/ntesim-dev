@@ -9,28 +9,7 @@ const HOOTIE_SPAWN_US: u64 = 719_512;
 const BURST_PAUSE_US: u64 = 4_237_614;
 const BURST_RECOVERY_US: u64 = 4_240_809;
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -264,15 +243,7 @@ fn haniel_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             "{}; {}",
             report["halt_diagnostic"], report["rejected_action"]
         );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Haniel_Skill / GE_Player_Haniel_Skill1_Damage + 1 child packet)
@@ -846,4 +817,26 @@ fn haniel_skill_and_burst_cooldown_deadlines_reject_overflow() {
         let error = run_game_scenario(&req, &limits).unwrap_err();
         assert!(error.contains(message), "expected {message}, got {error}");
     }
+}
+
+pub(super) fn normal(time: u64) -> GameActionCommand {
+    super::support::make_action(
+        time,
+        0,
+        "GA_Haniel_Melee",
+        "GE_Player_Haniel_Melee1_Damage",
+        0,
+        0,
+    )
+}
+
+pub(super) fn skill(time: u64) -> GameActionCommand {
+    super::support::make_action(
+        time,
+        0,
+        "GA_Haniel_Skill",
+        "GE_Player_Haniel_Skill1_Damage",
+        0,
+        0,
+    )
 }

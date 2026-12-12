@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn direct_hits(report: &serde_json::Value) -> impl Iterator<Item = &serde_json::Value> {
@@ -14,28 +15,7 @@ fn direct_hits(report: &serde_json::Value) -> impl Iterator<Item = &serde_json::
         })
 }
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -85,12 +65,7 @@ fn lacrimosa_connected_packets_preserve_native_cycle_and_fractional_carry() {
             *timestamp_us = 6_000_000;
         }
         req.actions.push(second);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         // Frozen Global Melee1 HeterochromeAdd=2.376, twice, once per AoE group.
         assert_eq!(
             report["final_actor_states"][0]["cycle"],
@@ -131,12 +106,7 @@ fn lacrimosa_riposte_has_six_resource_contacts_and_breaks_each_recipient() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let packets: Vec<_> = direct_hits(&report).collect();
     assert_eq!(packets.len(), 12);
     for (hits, time) in packets
@@ -181,21 +151,8 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.relative_duration_us = 999_999;
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Lacrimosa_Skill / GE_Player_Lacrimosa_Skill1_Damage)
@@ -225,12 +182,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
             0,
             16_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -274,12 +226,7 @@ fn lacrimosa_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
             120,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 5);
 
         for i in 0..4 {
@@ -354,12 +301,7 @@ fn lacrimosa_a2_damage_buff_after_qte() {
                 16_000_000,
             ),
         ];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let packets: Vec<_> = direct_hits(&report).collect();
         assert_eq!(packets.len(), 2);
         assert_eq!(
@@ -392,12 +334,7 @@ fn lacrimosa_off_field_delivery_and_target_boundary_checks() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let packets = report["hit_receipts"].as_array().unwrap();
     assert_eq!(packets.len(), 15);
     assert_eq!(
@@ -431,12 +368,7 @@ fn lacrimosa_burst_uses_native_packets() {
         120,
         20_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(direct_hits(&report).count(), 5);
 }
 
@@ -472,12 +404,7 @@ fn lacrimosa_qte_skill_burst_rotation_settles_expected_hits() {
             20_000_000,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(direct_hits(&report).count(), 7);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
@@ -512,12 +439,7 @@ fn lacrimosa_normal_chain_damage_multiplicity_and_loop() {
                 )
             })
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let packets: Vec<_> = direct_hits(&report).collect();
         assert_eq!(packets.len(), 11);
         let mut sum = ExactFraction::new(0, 1).unwrap();
@@ -589,12 +511,7 @@ fn lacrimosa_normal_chain_reset_and_noop_boundaries() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let expected = if boundary == 1 || boundary == 4 {
             "GE_Player_Lacrimosa_Melee2_Damage"
         } else {
@@ -671,12 +588,7 @@ fn lacrimosa_burst_multi_target_all_in_range() {
         120,
         16_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let receipts: Vec<_> = direct_hits(&report).collect();
     assert_eq!(receipts.len(), 10);
     for target in [0, 1] {
@@ -707,12 +619,7 @@ fn lacrimosa_burst_multi_target_strict_acceptance() {
         16_000_000,
     )];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(direct_hits(&report).count(), 10);
 }
 
@@ -841,12 +748,7 @@ fn lacrimosa_two_continuing_cycles_preserve_resources_and_state() {
     }
 
     req.actions = actions;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(report["hits_settled"].as_u64().unwrap() > 50);
     let explosions = report["hit_receipts"]
         .as_array()

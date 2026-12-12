@@ -5,6 +5,14 @@ use crate::simulation::{GameActorConfig, GearProcConfig};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+pub(super) const PARAMETERS: &[(&str, bool)] = &[
+    ("buff_BlackBook2_Unbal", false),
+    ("buff_BlackBook2_CD", false),
+    ("buff_BlackBook2_CD2", false),
+    ("buff_BlackBook2_DamageUpChaosBase", true),
+    ("buff_BlackBook2_SkillDamage", true),
+];
+
 pub(crate) fn project(
     tables: &BTreeMap<String, Value>,
     schema_version: u32,
@@ -15,19 +23,12 @@ pub(crate) fn project(
     weapon_wearer_item(tables, &actor.character_id, "fork_BlackBook", "Black Tome")?;
 
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let expected = [
-        ("buff_BlackBook2_Unbal", false),
-        ("buff_BlackBook2_CD", false),
-        ("buff_BlackBook2_CD2", false),
-        ("buff_BlackBook2_DamageUpChaosBase", true),
-        ("buff_BlackBook2_SkillDamage", true),
-    ];
-    let parameters = WeaponParameters::new(&native, &expected, "Black Tome")?;
+    let parameters = WeaponParameters::new(&native, PARAMETERS, "Black Tome")?;
     let parameter = |name: &str| parameters.fraction(name);
     let proc = GearProcConfig::BlackBookBreak {
         break_intensity_bonus: ratio(parameter("buff_BlackBook2_Unbal")?)?,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -35,10 +36,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            }
+            "native_description": description
         }),
     )
 }

@@ -5,9 +5,7 @@ use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext, DamageContext, HitModifiers};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::{ActionMetadata, InputActionRole, PacketMetadata};
-use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventReceipt, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
@@ -96,39 +94,15 @@ pub(crate) fn apply(
     stack_amount: Ratio,
     duration_us: u64,
 ) -> Result<(), String> {
-    let state = &mut *ctx.state;
-    state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    state.apply_buff(
-        actor_index,
-        TimedBuffDeclaration {
-            id: BUFF_ID.into(),
-            source: SOURCE.into(),
-            recipient: BuffRecipient::SpecificActor(actor_index),
-            duration_us,
-            stacking_scope: BuffStackingScope::PerSource,
-            refresh_policy: RefreshPolicy::Reset,
-            max_stacks: 3,
-            decay_policy: DecayPolicy::AllAtOnce,
-            stat_modifiers: std::collections::BTreeMap::from([(
-                "gold_record_ult_crit".into(),
-                ExactFraction::from_ratio(stack_amount)?,
-            )]),
-        },
-    )?;
-    let deadline = state
-        .current_time_us
-        .checked_add(duration_us)
-        .ok_or("Voice of the Voyager expiry overflow")?;
-    if deadline <= ctx.request.absolute_limit_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: deadline,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(ContentEvent::BuffLifecycleExpiry),
-        });
-    }
-    let fraction = ExactFraction::from_ratio(stack_amount)?;
+    let buff = super::settlement::StackBuff {
+        id: BUFF_ID,
+        source: SOURCE,
+        cap: 3,
+        stat: "gold_record_ult_crit",
+        overflow: "Voice of the Voyager expiry overflow",
+    };
+    let (fraction, _) = buff.apply(ctx, actor_index, stack_amount, duration_us)?;
+    let state = &*ctx.state;
     ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),

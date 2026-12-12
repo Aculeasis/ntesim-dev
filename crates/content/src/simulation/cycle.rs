@@ -150,26 +150,20 @@ pub(super) fn on_packet(
         return Ok(());
     }
     let config = &ctx.request.actors[actor_index];
-    let Some(grant) = crate::registry::packet_cycle_grant(
-        ctx.request,
-        config,
-        &metadata.packet.damage_effect_id,
-        group,
-    )?
+    let Some(grant) =
+        crate::registry::packet_cycle_grant(config, &metadata.packet.damage_effect_id, group)?
     else {
         return Ok(());
     };
-    if grant.raw.is_zero() {
+    if grant.is_zero() {
         return Ok(());
     }
     let actor = &mut ctx.state.actors[actor_index];
     let ledger = &mut actor.cycle_ledger;
     let raw = if resource_multiplier == 1 {
-        grant.raw
-    } else {
         grant
-            .raw
-            .mul(ExactFraction::new(resource_multiplier.into(), 1)?)?
+    } else {
+        grant.mul(ExactFraction::new(resource_multiplier.into(), 1)?)?
     };
     let gross = raw.mul(ExactFraction::from_ratio(config.cycle_gain_efficiency)?)?;
     let accrued = gross.add(ledger.carry)?;

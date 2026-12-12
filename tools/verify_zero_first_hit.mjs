@@ -1,34 +1,19 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { Worker } from 'node:worker_threads';
+import { gameParityFixture } from '../web/tests/game-parity.mjs';
 import { compileNte } from '../web/tests/native-compiler.ts';
-import { NtesimWasm } from '../web/src/infrastructure/wasm/client.ts';
-import { parseLosslessJson } from '../web/src/infrastructure/storage/lossless-json.ts';
 import { fraction } from '../web/src/domain/reports/statistics.ts';
 import { validateObservations } from '../web/src/domain/reports/validation.ts';
 
-const root = new URL('../', import.meta.url);
 const output = new URL('../cache/verification/zero-first-hit/', import.meta.url);
-mkdirSync(output, { recursive: true });
-const bytes = readFileSync(new URL('../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url));
-const wasm = await NtesimWasm.create(bytes);
+const { native, bytes, wasm, assertWorker } = await gameParityFixture(output);
 const source = `options duration=2 iteration=1 crit=fixed;
 zero char lvl=80/80 awakening=1 talent=1,1,1 qte=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=10000000 def=1080 resist%=0 lvl=80; active zero;
 zero skill;
 `;
-const native = (request, name) => {
-  const path = new URL(`${name}.json`, output);
-  writeFileSync(path, JSON.stringify(request));
-  const cli = fileURLToPath(new URL(`target/debug/ntesim${process.platform === 'win32' ? '.exe' : ''}`, root));
-  const report = parseLosslessJson(execFileSync(cli, ['run-game', fileURLToPath(path)], { encoding: 'utf8' }));
-  const { audit, input_hashes, request_sha256, ...gameplay } = report;
-  return gameplay;
-};
 const publicRequest = compileNte(source).request;
 const publicReport = wasm.simulateGame(publicRequest);
 assert.deepEqual(publicReport, native(publicRequest, 'public-script'));
@@ -89,21 +74,6 @@ assert.deepEqual(report, wasm.simulateGame(overlapping));
 const wrongCommand = structuredClone(report);
 wrongCommand.hit_receipts[0].command_index = 2;
 assert.throws(() => validateObservations(overlapping, wrongCommand), /command identity/);
-const worker = new Worker(new URL('../web/tests/node_worker_bridge.mjs', import.meta.url), {
-  workerData: { script: new URL('../web/src/infrastructure/worker/worker.ts', import.meta.url).href },
-});
-try {
-  const result = new Promise((resolve, reject) => {
-    worker.on('error', reject);
-    worker.on('message', (message) => {
-      if (message.type === 'SUCCESS') resolve(message.result);
-      if (message.type === 'ERROR') reject(new Error(message.error));
-    });
-  });
-  worker.postMessage({ id: 1, type: 'SIMULATE_GAME', wasmSource: bytes, payload: overlapping });
-  assert.deepEqual(await result, report);
-} finally {
-  await worker.terminate();
-}
+await assertWorker(overlapping, report);
 writeFileSync(new URL('verification.json', output), JSON.stringify({ status: 'passed', quality: 'incomplete', engine_source_sha256: report.engine_source_sha256, wasm_sha256: createHash('sha256').update(bytes).digest('hex'), cases, full_native_wasm_worker_parity: true, exact_replay: true }, null, 2) + '\n');
 console.log('Zero A1: four-packet Skills, levels 79/80/81, off-field overlapping casts, per-target first-hit gating, independent damage arithmetic, and full CLI/WASM/Worker report parity.');

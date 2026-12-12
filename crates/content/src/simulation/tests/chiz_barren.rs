@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::{Value, json};
+use serde_json::json;
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     super::chiz_secondary::request(targets)
 }
@@ -14,23 +14,8 @@ pub(super) fn input(req: &mut GameScenarioRequest, time: u64, held: bool) {
     );
     req.actions.push(super::chiz_clock::normal(time));
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    report
-}
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
+use crate::simulation::tests::support::jump;
+use crate::simulation::tests::support::run_completed as run;
 #[test]
 fn chiz_barren_has_two_hits_per_dummy_but_distinct_channels_and_one_grant_per_branch() {
     for targets in [1, 2, 3] {

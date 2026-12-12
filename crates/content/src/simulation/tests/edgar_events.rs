@@ -1,5 +1,6 @@
-use super::edgar_full::{burst, heals, hold, normal, request, run, skill};
+use super::edgar_full::{burst, heals, hold, normal, request, skill};
 use super::*;
+use crate::simulation::tests::support::run_completed as run;
 use serde_json::json;
 fn ally(req: &mut GameScenarioRequest) {
     let mut actor = req.actors[0].clone();

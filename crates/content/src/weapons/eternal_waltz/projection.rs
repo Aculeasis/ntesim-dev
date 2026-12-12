@@ -64,27 +64,13 @@ pub(crate) fn compile_native_weapon(
             refinement,
         },
     )?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Eternal Waltz parameters missing")?;
+    let parameters = crate::build::WeaponParameters::read(&native, "Eternal Waltz")?;
     let expected = [
         ("buff_Arachne_Hp", true),
         ("buff_Arachne_Up", true),
         ("buff_Arachne_CD", false),
     ];
-    if parameters.len() != expected.len()
-        || parameters
-            .iter()
-            .zip(expected)
-            .any(|(parameter, (name, percent))| {
-                !parameter["name_id"]
-                    .as_str()
-                    .is_some_and(|id| id.eq_ignore_ascii_case(name))
-                    || parameter["b_is_percent"] != percent
-            })
-    {
-        return Err("unsupported Eternal Waltz parameters or unit hint".into());
-    }
+    parameters.ordered(&expected)?;
     Ok(native)
 }
 

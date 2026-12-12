@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 pub(crate) fn capped_stack_refresh_preserves_pending_expiry() {
@@ -15,12 +16,7 @@ pub(crate) fn capped_stack_refresh_preserves_pending_expiry() {
     req.action_metadata
         .retain(|index, _| *index < req.actions.len());
     req.relative_duration_us = 20;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["pending_events"], 1);
     assert_eq!(
         report["final_actor_states"][0]["active_fireflies_stacks"][0],

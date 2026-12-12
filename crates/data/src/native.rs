@@ -37,11 +37,17 @@ impl NativeScalar {
     }
 }
 
-fn gcd(mut a: u128, mut b: u128) -> u128 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
+use ntesim_contracts::gcd;
+
+/// Encode a scaled integer as a JSON number without a floating-point intermediate.
+pub(crate) fn decimal<const PLACES: usize>(amount: impl Into<i64>) -> Value {
+    let amount = amount.into();
+    let scale = 10_u64.pow(PLACES as u32);
+    let magnitude = amount.unsigned_abs();
+    let sign = if amount < 0 { "-" } else { "" };
+    let text = format!("{sign}{}.{:0PLACES$}", magnitude / scale, magnitude % scale);
+    serde_json::from_str(text.trim_end_matches('0').trim_end_matches('.'))
+        .expect("typed fixed-point decimal")
 }
 
 impl Scalar {
@@ -175,6 +181,22 @@ fn row_index<'a>(
 }
 
 impl<'a> Table<'a> {
+    pub(crate) fn with_overlay(
+        tables: &'a BTreeMap<String, Value>,
+        overlay: &'static str,
+        name: &'static str,
+        transport: fn() -> &'static Value,
+    ) -> Result<Self, String> {
+        match tables.get(overlay) {
+            Some(value) => Self::new(overlay, value),
+            None => Self::new(name, transport()),
+        }
+    }
+
+    pub(crate) fn named_rows(&self) -> (&'static str, &'a serde_json::Map<String, Value>) {
+        (self.name, self.rows)
+    }
+
     pub(crate) fn new(name: &'static str, value: &'a Value) -> Result<Self, String> {
         if value["schema_version"] != 1 || value["source_id"] != format!("table:{name}") {
             return Err(format!(
@@ -292,14 +314,16 @@ pub fn additive_pack_receipts(pack: &Value) -> Result<BTreeMap<String, Value>, S
         .collect())
 }
 
+pub fn receipt_component(value: &Value, context: &str, key: &str) -> Result<u128, String> {
+    value[key]
+        .as_str()
+        .ok_or_else(|| format!("missing exact {context} receipt {key}"))?
+        .parse()
+        .map_err(|_| format!("invalid exact {context} receipt {key}"))
+}
+
 pub(crate) fn from_receipt(value: &Value) -> Result<Scalar, String> {
-    let read = |key: &str| {
-        value[key]
-            .as_str()
-            .ok_or_else(|| format!("missing exact native receipt {key}"))?
-            .parse::<u128>()
-            .map_err(|_| format!("invalid exact native receipt {key}"))
-    };
+    let read = |key| receipt_component(value, "native", key);
     let denominator = read("denominator")?;
     if denominator == 0 {
         return Err("zero native receipt denominator".into());

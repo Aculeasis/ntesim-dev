@@ -1,6 +1,7 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use ntesim_core::buffs::dispatch::{BuffDuration, BuffManager};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -190,12 +191,7 @@ fn scenario_request() -> GameScenarioRequest {
 fn rose_static_atk_bonus_joins_base_scaled_sum() {
     let mut req = scenario_request();
     super::append_synthetic_cast(&mut req, 0, InputActionRole::Normal, 0, None);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1140/1")
@@ -256,12 +252,7 @@ fn rose_t1_live_atk_additive_rejects_multiplicative() {
         denominator: 1,
     };
     super::append_synthetic_cast(&mut req, 0, InputActionRole::Normal, 0, None);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let damage = &report["hit_receipts"][0]["non_crit_damage"];
     assert_eq!(damage, &json!("1340/1"));
     assert_ne!(damage, &json!("1368/1"));
@@ -491,12 +482,7 @@ fn rose_live_dot_ticks_grant_thorn_stacks_end_to_end() {
     // new application's values), so at the final t=16s all 10 stacks are live
     // with expiry t=17s. This exercises cap and refresh on the live path.
     let req = live_dot_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks: Vec<&serde_json::Value> = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -589,12 +575,7 @@ fn rose_multi_target_nightmare_refinements_share_icd_and_apply_stacks_after_each
     ];
     for tier in 1..=5 {
         let req = all_target_burst_request(tier);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let ticks = blood_ticks(&report);
         assert_eq!(ticks.len(), 28);
         let (n, d) = first[tier as usize - 1];
@@ -653,12 +634,7 @@ fn rose_multi_target_nightmare_runs_two_legal_continuing_energy_cycles() {
     let req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Lacrimosa's native Burst costs 120 energy; two funded Bursts spend 240.
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
     assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);

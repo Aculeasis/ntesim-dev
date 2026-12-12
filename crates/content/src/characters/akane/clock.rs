@@ -60,47 +60,6 @@ pub(crate) fn initialize(
     Ok(())
 }
 
-fn packet_anchors(ctx: &CastContext<'_>, offsets: &[u64]) -> Result<BTreeMap<String, u64>, String> {
-    let mut first_sequences = BTreeMap::<String, u64>::new();
-    for event in ctx.queue.iter() {
-        if let GameEventData::HitDelivery {
-            command_index,
-            actor_index,
-            ability_id,
-            metadata,
-            ..
-        } = &event.data
-            && *command_index == ctx.command_index
-            && *actor_index == ctx.actor_index
-            && ability_id == ctx.ability_id
-        {
-            let id = metadata
-                .binding
-                .energy_group_id
-                .as_ref()
-                .ok_or("Akane clock requires grouped primary packets")?;
-            first_sequences
-                .entry(id.clone())
-                .and_modify(|seq| *seq = (*seq).min(event.seq))
-                .or_insert(event.seq);
-        }
-    }
-    let mut groups: Vec<_> = first_sequences.into_iter().collect();
-    groups.sort_by_key(|(_, seq)| *seq);
-    if groups.len() != offsets.len() && ctx.targets.iter().any(|target| target.hp_current > 0) {
-        return Err(format!(
-            "Akane source clock packet count mismatch: {} groups vs {} offsets",
-            groups.len(),
-            offsets.len()
-        ));
-    }
-    Ok(groups
-        .into_iter()
-        .zip(offsets)
-        .map(|((id, _), offset)| (id, *offset))
-        .collect())
-}
-
 fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
     match &event.data {
         GameEventData::HitDelivery { metadata, .. } => metadata
@@ -226,7 +185,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), Strin
         }
         _ => return Err("Akane normal clock stage out of range".into()),
     };
-    let groups = packet_anchors(ctx, offsets)?;
+    let groups = ctx.packet_anchors("Akane", offsets)?;
     let mut clock = ctx
         .actor
         .character

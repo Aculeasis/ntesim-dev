@@ -1,4 +1,5 @@
 use super::super::edgar_full;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn edgar_skill_during_wake_preserves_the_native_damage_and_heal_zones() {
@@ -17,7 +18,7 @@ fn edgar_skill_during_wake_preserves_the_native_damage_and_heal_zones() {
             edgar_full::burst(2_000_000),
             edgar_full::skill(6_000_000),
         ];
-        let report = edgar_full::run(&req);
+        let report = run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 3);
         assert_eq!(hits[0]["non_crit_damage"], "309/2");

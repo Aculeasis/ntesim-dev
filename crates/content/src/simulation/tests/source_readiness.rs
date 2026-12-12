@@ -1,16 +1,11 @@
-use crate::simulation::{GameActionCommand, PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::GameActionCommand;
 
 const PREFIX: &str = "options duration=10 crit=random;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
     zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
     target hp=100000000 def=0 resist%=0; active mint;";
 
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_readiness_is_available_off_field_and_cooldowns_expire_on_native_time() {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::Value;
 
 fn compile(source: &str) -> GameScenarioRequest {
@@ -159,12 +160,7 @@ fn good_boy_delayed_control_keeps_cast_deadline_and_cannot_rearm_an_expired_wind
             cooldown_us: 0,
             hit_delay_us: 0,
         });
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(upgrades(&report).len(), usize::from(delay < 22_000_000));
         for event in upgrades(&report) {
             assert_eq!(event["data"]["expires_at_us"], 22_000_000);
@@ -259,12 +255,7 @@ fn good_boy_successful_control_does_not_require_positive_hp_loss() {
         numerator: 1,
         denominator: 1000,
     };
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(
         report["hit_receipts"]
             .as_array()

@@ -67,7 +67,7 @@ fn admitted_redirect_skill_applies_castle_bonus_to_edgar_healing_until_exact_exp
         super::edgar_full::skill(0),
         super::edgar_full::burst(2_000_000),
     ];
-    let report = super::edgar_full::run(&request);
+    let report = super::support::run_completed(&request);
     let heals = ticks(&report);
     assert_eq!(
         heals
@@ -123,7 +123,7 @@ fn castle_bonus_is_wearer_owned_when_edgar_heals_a_switched_in_recipient() {
             cooldown_us: 0,
         },
     ];
-    let report = super::edgar_full::run(&request);
+    let report = super::support::run_completed(&request);
     let heals = ticks(&report);
     assert_eq!(heals.first().unwrap()["active_actor"], 1);
     assert_eq!(heals[0]["data"]["gross"], 684);
@@ -144,7 +144,7 @@ fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_gr
     // Align the fixture's proc expiry with Edgar's native tap Skill cooldown.
     *duration_us = ready;
     request.actions = vec![super::edgar_full::skill(0), super::edgar_full::skill(ready)];
-    let report = super::edgar_full::run(&request);
+    let report = super::support::run_completed(&request);
     let buffs = crate::simulation::tests::support::final_buffs(&report);
     let castle_buffs: Vec<_> = buffs
         .iter()
@@ -161,7 +161,7 @@ fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_gr
         super::edgar_full::normal(0),
         super::edgar_full::burst(1_200_000),
     ];
-    let report = super::edgar_full::run(&non_skill);
+    let report = super::support::run_completed(&non_skill);
     assert!(
         !crate::simulation::tests::support::final_buffs(&report)
             .iter()
@@ -182,9 +182,7 @@ fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_gr
     );
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(serde_json::json!({
@@ -240,18 +238,7 @@ fn castle_projection_binds_five_refinement_tiers() {
 
 #[test]
 fn castle_zone_math_hand_derived_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Healing-zone multipliers 1 + bonus for T1..T5, hand-derived exact fractions,
     // no core calls. Frozen buff_Castle_HealUp: 0.12/0.14/0.16/0.18/0.20.
     // Gross healing against the 570 base (nearest integer, ties up, contract section 6):

@@ -1,4 +1,4 @@
-use super::super::{chaos_actions::make_action, chaos_support, edgar_full::run};
+use super::super::{chaos_support, support::make_action, support::run_completed as run};
 use super::*;
 
 #[test]

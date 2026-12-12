@@ -1,5 +1,5 @@
-use super::nanally_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 
 fn request(active: &str, source: &str) -> GameScenarioRequest {
     let source = format!("options duration=6 crit=random stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
@@ -19,19 +19,8 @@ fn request(active: &str, source: &str) -> GameScenarioRequest {
     req.actors[0].static_stats.crit_rate = Ratio::zero();
     req
 }
-fn normal(at: u64) -> GameActionCommand {
-    make_action(
-        at,
-        0,
-        "GA_Nanally_Melee",
-        "GE_Player_Nanally_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &Default::default()).unwrap()
-}
+use super::nanally_actions::normal;
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_support_clock_projects_one_delayed_contact_pause_and_distinct_switch_gate() {

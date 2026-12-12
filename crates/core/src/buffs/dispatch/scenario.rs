@@ -1,11 +1,6 @@
 use super::*;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct PoolInput {
-    pub current: u64,
-    pub capacity: u64,
-}
+pub use crate::state::PoolInput;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -57,12 +52,8 @@ pub fn evaluate_dispatch_scenario(
         ));
     }
 
-    let mut pools = BTreeMap::new();
-    for (name, p) in &request.initial_resources {
-        let pool = Pool::new(p.current, p.capacity)
-            .map_err(|e| format!("pool error for {name}: {e:?}"))?;
-        pools.insert(name.clone(), pool);
-    }
+    let pools = PoolInput::bind_all(&request.initial_resources)
+        .map_err(|(name, error)| format!("pool error for {name}: {error:?}"))?;
 
     let mut engine = DispatchEngine::new(request.team_size, request.initial_active, pools)
         .map_err(|error| format!("{error:?}"))?;
@@ -159,16 +150,7 @@ pub fn evaluate_dispatch_scenario(
         actor_buff_mods.push(mods);
     }
 
-    let mut final_resources = BTreeMap::new();
-    for (name, pool) in &engine.resources {
-        final_resources.insert(
-            name.clone(),
-            PoolInput {
-                current: pool.current(),
-                capacity: pool.capacity(),
-            },
-        );
-    }
+    let final_resources = PoolInput::snapshot(&engine.resources);
 
     Ok(serde_json::json!({
         "status": "ok",

@@ -125,37 +125,7 @@ struct Exact {
     n: u128,
     d: u128,
 }
-pub(crate) fn gcd(mut a: u128, mut b: u128) -> u128 {
-    if a == 1 || b == 1 {
-        return 1;
-    }
-    if a == 0 {
-        return b;
-    }
-    if b == 0 {
-        return a;
-    }
-    if (a | b) <= u128::from(u64::MAX) {
-        return u128::from(gcd_binary(a as u64, b as u64));
-    }
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
-}
-
-fn gcd_binary(mut a: u64, mut b: u64) -> u64 {
-    let shared_shift = (a | b).trailing_zeros();
-    a >>= a.trailing_zeros();
-    while b != 0 {
-        b >>= b.trailing_zeros();
-        if a > b {
-            std::mem::swap(&mut a, &mut b);
-        }
-        b -= a;
-    }
-    a << shared_shift
-}
+pub(crate) use ntesim_contracts::gcd;
 
 /// Cancel a common factor. Combat ratios usually fit in u64, including on
 /// targets that implement u128 division in software.

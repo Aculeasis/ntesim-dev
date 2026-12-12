@@ -124,9 +124,7 @@ pub fn transport() -> &'static Value {
     static TABLE: OnceLock<Value> = OnceLock::new();
     TABLE.get_or_init(|| {
         let rows = PARAMETERS.iter().map(|parameter| {
-            let decimal = format!("{}.{:02}", parameter.hundredths / 100, parameter.hundredths % 100);
-            let value: Value = serde_json::from_str(decimal.trim_end_matches('0').trim_end_matches('.'))
-                .expect("typed set parameter decimal");
+            let value = crate::native::decimal::<2>(parameter.hundredths);
             (parameter.key, json!({"InterpMode":"ERichCurveInterpMode::RCIM_Linear","Keys":[{"Time":1.0,"Value":value}]}))
         }).collect::<BTreeMap<_,_>>();
         json!({"schema_version":1,"source_id":SOURCE_ID,"rows":rows})
@@ -141,11 +139,7 @@ pub fn overlay() -> Value {
 }
 
 pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {
-    if let Some(value) = tables.get(OVERLAY_TABLE) {
-        Table::new(OVERLAY_TABLE, value)
-    } else {
-        Table::new(TABLE_NAME, transport())
-    }
+    Table::with_overlay(tables, OVERLAY_TABLE, TABLE_NAME, transport)
 }
 
 #[cfg(test)]

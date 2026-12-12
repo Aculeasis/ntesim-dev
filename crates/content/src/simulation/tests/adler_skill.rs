@@ -1,5 +1,7 @@
-use super::adler_actions::{def_action, make_action, request};
+use super::adler_actions::{def_action, request};
 use super::*;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 const SKILL_ARRIVAL_US: u64 = 683_512;
@@ -53,12 +55,7 @@ fn adler_skill_captures_and_clears_karma_in_final_damage_zone() {
         skill(22_250_000),
     ];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits = hits
         .iter()
@@ -194,7 +191,7 @@ fn adler_aim_and_normal_grant_distinct_karma_before_the_next_skill() {
             .map(|index| make_action(index * 1_100_000, 0, "GA_Adler_Melee", effect, 0, 0))
             .collect();
         req.actions.push(skill(count * 1_100_000));
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let hit = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -345,12 +342,7 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
         req.targets[0].resistance = Ratio::zero();
         req.relative_duration_us = 10_000_000 + SKILL_ARRIVAL_US;
         req.actions = vec![skill(0)];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["pending_events"], 0);
         assert_eq!(report["hits_settled"], 13);
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 0);
@@ -405,12 +397,7 @@ fn adler_skill_groups_area_contacts_and_grants_energy_once() {
     req.relative_duration_us = 10_000_000 + SKILL_ARRIVAL_US;
     req.actions = vec![skill(0)];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 26);
     let hits = report["hit_receipts"].as_array().unwrap();
     let skill_hits = hits
@@ -537,7 +524,7 @@ fn adler_skill_recast_starts_a_fresh_stream_for_each_target() {
     let first_new_tick = SKILL_READY_US + SKILL_ARRIVAL_US + 1_000_000;
     req.relative_duration_us = first_new_tick;
 
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let skill_hits = report["hit_receipts"]
         .as_array()
         .unwrap()

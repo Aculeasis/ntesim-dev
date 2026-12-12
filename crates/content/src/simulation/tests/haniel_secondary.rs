@@ -1,7 +1,7 @@
 use super::*;
 use crate::characters::haniel::secondary::{PLUNGE, QTE, RIPOSTE};
 use crate::simulation::GameTargetBreakProfileConfig;
-use serde_json::{Value, json};
+use serde_json::json;
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::haniel_clock::request();
     for target_index in 1..targets {
@@ -12,37 +12,10 @@ fn request(targets: usize) -> GameScenarioRequest {
     super::blackbird_secondary::stamina(&mut req, 100);
     req
 }
-fn normal(time: u64) -> GameActionCommand {
-    super::haniel_actions::make_action(
-        time,
-        0,
-        "GA_Haniel_Melee",
-        "GE_Player_Haniel_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn skill(time: u64) -> GameActionCommand {
-    super::haniel_actions::make_action(
-        time,
-        0,
-        "GA_Haniel_Skill",
-        "GE_Player_Haniel_Skill1_Damage",
-        0,
-        0,
-    )
-}
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
+use super::haniel_actions::normal;
+use super::haniel_actions::skill;
+use crate::simulation::tests::support::jump;
+use crate::simulation::tests::support::run_completed as run;
 #[test]
 fn haniel_secondary_paid_dodge_fires_one_riposte_and_grants_resources_once() {
     for targets in [1, 3] {

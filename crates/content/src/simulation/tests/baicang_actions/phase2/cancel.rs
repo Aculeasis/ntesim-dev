@@ -4,25 +4,7 @@ fn scenario() -> GameScenarioRequest {
     phase2_request()
 }
 
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
-
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Cang_Skill",
-        "GE_Player_Cang_Skill_Damage",
-        0,
-        14_000_000,
-    )
-}
+use crate::simulation::tests::support::jump;
 
 #[test]
 fn normal_skill_cancel_uses_its_own_exact_window_without_unlocking_other_inputs() {

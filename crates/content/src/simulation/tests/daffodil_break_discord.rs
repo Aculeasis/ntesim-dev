@@ -1,5 +1,6 @@
 use super::*;
 use crate::characters::daffodil::discord;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::{ExactFraction, GameTargetBreakProfileConfig, state::GameSimulatorState};
 use serde_json::json;
 
@@ -93,17 +94,12 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
     req.targets[0].hp_current = 1_000_000_000;
     req.targets[0].break_profile = Some(profile(75));
     req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::reactions::switch(1_300_000, 2),
-        super::reactions::switch(3_000_000, 3),
+        super::support::switch(0, 1),
+        super::support::switch(1_300_000, 2),
+        super::support::switch(3_000_000, 3),
     ];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let passive_hits = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -170,19 +166,14 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
         .unwrap()
         .broken_duration_us = 6_000_000;
     req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::reactions::switch(1_300_000, 2),
-        super::reactions::switch(3_000_000, 3),
+        super::support::switch(0, 1),
+        super::support::switch(1_300_000, 2),
+        super::support::switch(3_000_000, 3),
         // A fresh qualified Scorch application overlaps the latest Nova.
-        super::reactions::switch(5_000_000, 0),
+        super::support::switch(5_000_000, 0),
     ];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let trace = report["trace"].as_array().unwrap();
     assert_eq!(
         trace

@@ -13,17 +13,6 @@ fn held(req: &mut GameScenarioRequest, time: u64, duration_us: u64, moving: bool
     req.actions.push(normal(time));
 }
 
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Cang_Skill",
-        "GE_Player_Cang_Skill_Damage",
-        0,
-        14_000_000,
-    )
-}
-
 #[test]
 fn live_normal_stage_selects_heavy_and_retains_release_time_and_three_explosions() {
     for (stage, expected, impact, explosions) in [

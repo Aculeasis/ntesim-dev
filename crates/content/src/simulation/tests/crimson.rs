@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 fn crimson_request(hit_count: usize, spacing_us: u64) -> GameScenarioRequest {
     // Caller-supplied proc parameters bind the frozen curves:
@@ -47,11 +48,7 @@ fn crimson_request(hit_count: usize, spacing_us: u64) -> GameScenarioRequest {
 // A multiply-static model would give 1060/1120 instead of 1069/1138.
 
 fn stack_count(report: &serde_json::Value) -> u32 {
-    crate::simulation::tests::support::final_buffs(report)
-        .iter()
-        .filter(|buff| buff["id"] == "crimson.atk")
-        .map(|buff| buff["stacks"].as_u64().unwrap() as u32)
-        .sum()
+    super::support::buff_stacks(report, "crimson.atk")
 }
 
 fn owner_stack_count(report: &serde_json::Value, actor_index: usize) -> u32 {
@@ -111,12 +108,7 @@ fn hit_damages(report: &serde_json::Value) -> Vec<u64> {
 fn crimson_hit_grants_stack_and_raises_atk() {
     let mut req = crimson_request(2, 1_000_000);
     req.relative_duration_us = 5_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Two hits grant two independent stacks: aggregate 2 * 3/50 = 3/25.
     assert_eq!(stack_count(&report), 2);
     assert_eq!(total_atk_percent(&report), (3, 25));
@@ -131,12 +123,7 @@ fn crimson_hit_grants_stack_and_raises_atk() {
 fn crimson_caps_at_six_stacks() {
     let mut req = crimson_request(8, 1_000_000);
     req.relative_duration_us = 9_999_999;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 8 hits, cap 6, each stack lasts 10s so none expire yet.
     assert_eq!(stack_count(&report), 6);
     // Aggregate 6 * 3/50 = 9/25.
@@ -154,12 +141,7 @@ fn crimson_caps_at_six_stacks() {
 fn crimson_stacks_expire_independently_after_ten_seconds() {
     let mut req = crimson_request(3, 1_000_000);
     req.relative_duration_us = 25_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Hits at 0s, 1s, 2s; stacks expire at 10s, 11s, 12s. All 3 expired by 25s.
     assert_eq!(stack_count(&report), 0);
 
@@ -167,12 +149,7 @@ fn crimson_stacks_expire_independently_after_ten_seconds() {
     // 2s grants survive. Refresh-all or a shared 10s window would give 3.
     let mut req = crimson_request(3, 1_000_000);
     req.relative_duration_us = 10_500_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(stack_count(&report), 2);
     assert_eq!(total_atk_percent(&report), (3, 25));
 }
@@ -181,12 +158,7 @@ fn crimson_stacks_expire_independently_after_ten_seconds() {
 fn crimson_stacks_accumulate_across_hits() {
     let mut req = crimson_request(3, 1_000_000);
     req.relative_duration_us = 5_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 3 hits grant 3 stacks; aggregate 3 * 3/50 = 9/50.
     assert_eq!(stack_count(&report), 3);
     assert_eq!(total_atk_percent(&report), (9, 50));
@@ -197,12 +169,7 @@ fn crimson_stacks_accumulate_across_hits() {
 #[test]
 fn crimson_replay_matches() {
     let req = crimson_request(3, 1_000_000);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let replay = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["hit_receipts"], replay["hit_receipts"]);
     assert_eq!(
@@ -245,12 +212,7 @@ fn crimson_replaces_earliest_at_cap() {
     // and grants 5s..9s remain, each with its own deadline.
     let mut req = crimson_request(10, 1_000_000);
     req.relative_duration_us = 14_500_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(stack_count(&report), 5);
     assert_eq!(total_atk_percent(&report), (3, 10));
 }
@@ -294,12 +256,7 @@ fn crimson_only_incantation_damage_grants_stacks_to_the_off_field_wearer() {
     req.actions.push(ally_hit);
     req.action_metadata
         .insert(4, req.action_metadata[&1].clone());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Only the first wearer hit and first teammate hit deal Incantation damage.
     assert_eq!(owner_stack_count(&report, 0), 2);
     assert_eq!(stack_events(&report), 2);
@@ -321,12 +278,7 @@ fn crimson_expiry_precedes_equal_time_hit() {
     // so the second hit sees zero stacks.
     let mut req = crimson_request(2, 10_000_000);
     req.relative_duration_us = 15_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(hit_damages(&report), vec![1000, 1000]);
     // The second hit grants its own stack, alive at the 15s horizon.
     assert_eq!(stack_count(&report), 1);

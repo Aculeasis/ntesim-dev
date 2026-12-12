@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -279,12 +280,7 @@ fn marching_beyond_time_native_hotori_burst_train_keeps_crit_and_samples_def_ign
     let _prepared =
         crate::simulation::validation::validate_and_resolve(&req, &ExecutionLimits::default())
             .unwrap();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(report["rejected_action"].is_null());
     assert!(
         crate::simulation::tests::support::final_buffs(&report)
@@ -603,18 +599,7 @@ fn marching_beyond_time_normal_and_switch_inputs_do_not_add_stacks() {
 
 #[test]
 fn marching_beyond_time_hand_derived_t5_crit_math() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Frozen T5 curves: buff_Time_AtkUp 8/25, buff_Time_stateCritDamageUp 12/25,
     // buff_Time_CritDamageUp 4/25 per stack.
     // ATK_live = 1000 * (1 + 8/25) = 1000 * 33/25 = 1320 exact.

@@ -70,18 +70,7 @@ pub(crate) fn compile_native(
     content_id: &str,
     actor: &GameActorConfig,
 ) -> Result<Value, String> {
-    let item = ntesim_data::weapon_definitions::lookup(tables, "fork_Castle")?
-        .1
-        .as_object()
-        .ok_or("Call of the Twisted City native item row missing")?;
-    let character = ntesim_data::character::definition(&actor.character_id)?;
-    let item_group = item["ElementData"]["ApplyGroupType"]
-        .as_str()
-        .ok_or("Call of the Twisted City item group missing")?;
-    let character_group = character.weapon_group.native_key();
-    if item_group != character_group {
-        return Err("Call of the Twisted City group is incompatible with the wearer".into());
-    }
+    crate::build::equipped_item(tables, actor, "fork_Castle", "Call of the Twisted City")?;
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
     let parameters = native["parameters"]
         .as_array()

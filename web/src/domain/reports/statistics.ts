@@ -9,7 +9,7 @@ export interface Statistics {
   p50: number;
   p75: number;
 }
-const RATIONAL_PATTERN = /^(-?(?:0|[1-9]\d*))\/([1-9]\d*)$/;
+export const RATIONAL_PATTERN = /^(-?(?:0|[1-9]\d*))\/([1-9]\d*)$/;
 
 export function fraction(value: ExactFraction): number {
   if (typeof value !== 'string') throw new Error('Missing or invalid exact fraction in report.');

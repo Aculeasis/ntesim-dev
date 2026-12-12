@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn make_action(
@@ -119,12 +120,7 @@ fn all_target_blood_uses_independent_normal_talent_and_resonance() {
         let mut req = all_target_request();
         req.actors[0].talent_levels = Some(levels);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let ticks = blood_ticks(&report);
         assert_eq!(ticks.len(), 28);
         assert_tick(
@@ -158,12 +154,7 @@ fn all_target_delayed_refresh_retains_both_grids_and_old_ticks_until_impact() {
         *hit_delay_us = 2_000_000;
     }
     req.actions.push(delayed);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = blood_ticks(&report);
     assert_eq!(ticks.len(), 64);
     let mut total = ExactFraction::new(0, 1).unwrap();
@@ -196,12 +187,7 @@ fn all_target_skill_damage_precedes_living_recipient_selection() {
     if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut req.actions[0] {
         *hit_delay_us = 1_000_000;
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let skill: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -242,12 +228,7 @@ fn lacrimosa_dot_single_cast_decay_schedule() {
     // t=6: expiry at t=6 removes one -> 51.5*3 = 309/2.
     // t=13: expiries at 3,6,9,12 leave 1 stack -> 51.5 = 103/2.
     let req = request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = blood_ticks(&report);
     assert_eq!(ticks.len(), 14, "ticks at t=1..14, none after final expiry");
     assert_eq!(report["hits_settled"], 15);
@@ -279,12 +260,7 @@ fn lacrimosa_dot_four_casts_cap_stacks_at_ten() {
             )
         })
         .to_vec();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = blood_ticks(&report);
     // t=1: 10 stacks (casts at 0 and 0.5s) -> 51.5*10 = 515/1.
     assert_tick(ticks[0], 1_000_000, 515, 1);
@@ -323,12 +299,7 @@ fn lacrimosa_dot_reapply_refreshes_duration_and_removes_single_stack() {
             "GE_Player_Lacrimosa_Skill1_Damage",
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = blood_ticks(&report);
     assert_tick(ticks[0], 1_000_000, 515, 2);
     assert_tick(ticks[1], 2_000_000, 515, 2);
@@ -343,12 +314,7 @@ fn lacrimosa_dot_ten_second_window_sums_to_oracle() {
     // Oracle (c): 1 cast; ticks t=1..10 sum to
     // 2*257.5 + 3*206 + 3*154.5 + 2*103 = 1802.5 = 3605/2.
     let req = request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let mut sum = ExactFraction::new(0, 1).unwrap();
     for tick in blood_ticks(&report) {
         if tick["time_us"].as_u64().unwrap() <= 10_000_000 {
@@ -382,12 +348,7 @@ fn lacrimosa_dot_ticks_persist_across_field_switch() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = blood_ticks(&report);
     assert_eq!(ticks.len(), 14);
     for tick in &ticks {
@@ -423,12 +384,7 @@ fn lacrimosa_dot_reapply_falsifies_own_deadline_expiry() {
             "GE_Player_Lacrimosa_Skill1_Damage",
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = blood_ticks(&report);
     let tick7 = ticks
         .iter()
@@ -440,12 +396,7 @@ fn lacrimosa_dot_reapply_falsifies_own_deadline_expiry() {
 #[test]
 fn lacrimosa_dot_tick_carries_dot_tag_and_native_coefficient() {
     let req = request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = blood_ticks(&report);
     let tick = ticks[0];
     assert_eq!(tick["actor_index"], 0);

@@ -1,5 +1,6 @@
-use super::haniel_actions::{make_action, request};
+use super::haniel_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
 fn skill() -> GameActionCommand {
@@ -22,16 +23,7 @@ fn burst() -> GameActionCommand {
         0,
     )
 }
-fn normal(at: u64) -> GameActionCommand {
-    make_action(
-        at,
-        0,
-        "GA_Haniel_Melee",
-        "GE_Player_Haniel_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::haniel_actions::normal;
 fn count(report: &Value, effect: &str) -> usize {
     report["hit_receipts"]
         .as_array()

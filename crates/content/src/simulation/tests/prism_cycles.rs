@@ -131,21 +131,10 @@ const PEER_ENERGY_PACKETS: [(&str, u32); 8] = [
     ("GE_Player_Mint_Melee8_Damage_New", 2),
 ];
 
-fn exact(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact;
 
 /// Scenario ChargeAdd sum: each native packet pays once per multiset entry.
-fn charge_sum(packets: &[(&str, u32)]) -> ExactFraction {
-    packets
-        .iter()
-        .flat_map(|(effect, count)| {
-            std::iter::repeat_n(packet_charge(effect), usize::try_from(*count).unwrap())
-        })
-        .fold(ExactFraction::new(0, 1).unwrap(), |sum, charge| {
-            sum.add(charge).unwrap()
-        })
-}
+use crate::simulation::tests::support::charge_sum;
 
 fn cycles(tier: u32) -> crate::simulation::SourceScenarioReport {
     let source = SOURCE.replace("refine=1", &format!("refine={tier}"));
@@ -183,22 +172,6 @@ fn cycles(tier: u32) -> crate::simulation::SourceScenarioReport {
     result
 }
 
-fn packet_charge(effect_id: &str) -> ExactFraction {
-    let row = ntesim_data::native_action_metadata::resolve_damage_effect(
-        "ntesim-current",
-        ntesim_data::stat_projection::frozen_tables(),
-        effect_id,
-    )
-    .unwrap();
-    let raw = row
-        .raw_row
-        .as_ref()
-        .and_then(|row| row.get("ChargeAdd"))
-        .unwrap_or_else(|| panic!("{effect_id} has no ChargeAdd row"));
-    let scalar = ntesim_data::native::parse_native_scalar(raw).unwrap();
-    ExactFraction::new(scalar.numerator(), scalar.denominator()).unwrap()
-}
-
 /// M_bonus = 1 + zone (zones 1/3); DEF and RES factors are 1 at def=0/resist%=0.
 fn zoned(base: u64, zone: (u64, u64)) -> ExactFraction {
     let bonus = ExactFraction::new(u128::from(zone.0), u128::from(zone.1)).unwrap();
@@ -222,13 +195,7 @@ fn actor_hits<'a>(report: &'a Value, actor_index: u64, prefix: &str) -> Vec<&'a 
         .collect()
 }
 
-fn base_damage(table: &[(&str, u64)], effect: &str) -> u64 {
-    table
-        .iter()
-        .find(|(candidate, _)| *candidate == effect)
-        .unwrap_or_else(|| panic!("unexpected packet {effect}"))
-        .1
-}
+use crate::simulation::tests::support::base_damage;
 
 fn assert_skill_packets(report: &Value, tier: u32) {
     let hits = actor_hits(report, 0, "GE_Player_Daffodill_Skill");

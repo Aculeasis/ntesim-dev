@@ -2,19 +2,9 @@ use super::chiz_market::MARKET_PAUSE_US;
 use super::chiz_market::{burst, request};
 use super::chiz_pressed::press;
 use super::*;
+use crate::simulation::tests::support::current_resource as current;
+use crate::simulation::tests::support::run_completed as run;
 use serde_json::{Value, json};
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    report
-}
-fn current(report: &Value, key: &str) -> Value {
-    report["final_actor_states"][0]["fractional_resources"][key]["current"].clone()
-}
 fn coins(report: &Value) -> Vec<&Value> {
     report["hit_receipts"]
         .as_array()

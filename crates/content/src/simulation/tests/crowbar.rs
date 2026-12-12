@@ -1,8 +1,8 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
-use std::collections::BTreeMap;
 
 fn fixture() -> GameScenarioRequest {
     super::redirect_weapon_fixture(
@@ -32,9 +32,7 @@ fn crowbar_buffs(report: &serde_json::Value) -> Vec<serde_json::Value> {
         .collect()
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({
@@ -178,12 +176,7 @@ fn crowbar_buff_granted_only_by_redirect_skill() {
     append(&mut req, 0, InputActionRole::Normal, 0);
     append(&mut req, 1_000_000, InputActionRole::RedirectSkill, 0);
     append(&mut req, 2_000_000, InputActionRole::Ultimate, 0);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let buffs = crowbar_buffs(&report);
     assert_eq!(buffs.len(), 1);
     let buff = &buffs[0];
@@ -199,12 +192,7 @@ fn crowbar_recast_while_active_neither_stacks_nor_refreshes() {
     let mut req = fixture();
     append(&mut req, 0, InputActionRole::RedirectSkill, 0);
     append(&mut req, 30_000_000, InputActionRole::RedirectSkill, 0);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let buffs = crowbar_buffs(&report);
     assert_eq!(buffs.len(), 1);
     assert_eq!(buffs[0]["stacks"], 1);
@@ -216,24 +204,14 @@ fn crowbar_buff_expires_and_regrants_after_expiry() {
     let mut req = fixture();
     req.relative_duration_us = 60_000_000;
     append(&mut req, 0, InputActionRole::RedirectSkill, 0);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(crowbar_buffs(&report).len(), 0);
 
     let mut req = fixture();
     req.relative_duration_us = 70_000_000;
     append(&mut req, 0, InputActionRole::RedirectSkill, 0);
     append(&mut req, 55_000_000, InputActionRole::RedirectSkill, 0);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let buffs = crowbar_buffs(&report);
     assert_eq!(buffs.len(), 1);
     assert_eq!(buffs[0]["duration"]["expires_at_us"], 105_000_000);

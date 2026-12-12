@@ -1,5 +1,6 @@
-use super::adler_actions::{def_action, make_action, request as fixture};
+use super::adler_actions::{def_action, request as fixture};
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::json;
 
 fn burst() -> GameActionCommand {
@@ -125,7 +126,7 @@ fn adler_a5_refund_requires_admission_and_a_living_captured_owner() {
             cooldown_us: 0,
         },
     ];
-    let switched = super::edgar_full::run(&switched);
+    let switched = super::support::run_completed(&switched);
     let refund = switched["trace"]
         .as_array()
         .unwrap()

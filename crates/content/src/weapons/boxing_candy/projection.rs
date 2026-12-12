@@ -11,20 +11,12 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Boxing Candy parameters missing")?;
-    let expected = ["buff_BoxingCandy_Up", "buff_BoxingCandy_Up2"];
-    if parameters.len() != expected.len()
-        || parameters.iter().zip(expected).any(|(parameter, name)| {
-            !parameter["name_id"]
-                .as_str()
-                .is_some_and(|id| id.eq_ignore_ascii_case(name))
-                || parameter["b_is_percent"] != true
-        })
-    {
-        return Err("unsupported Boxing Candy parameters or unit hint".into());
-    }
+    let parameters = crate::build::WeaponParameters::read(&native, "Boxing Candy")?;
+    let expected = [
+        ("buff_BoxingCandy_Up", true),
+        ("buff_BoxingCandy_Up2", true),
+    ];
+    let parameters = parameters.ordered(&expected)?;
     let proc = GearProcConfig::BoxingCandyDamage {
         damage_bonus: ratio(receipt(&parameters[0]["selected"]["value"])?)?,
         low_hp_damage_bonus: ratio(receipt(&parameters[1]["selected"]["value"])?)?,

@@ -50,7 +50,7 @@ pub(crate) fn project(
         max_defeats: u32::try_from(max_defeats).map_err(|_| "Eclipse defeat cap exceeds u32")?,
         arc_cooldown_us: weapon_seconds_to_us(parameter("buff_rishi_CD")?, "Eclipse arc cooldown")?,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -58,10 +58,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            },
+            "native_description": description,
             "arc_scope": "buff_rishi_CD2 binds eclipse_duration_us (40s field), buff_rishi_energy binds the defeat charge basis, buff_rishi_stack binds max_defeats and buff_rishi_CD binds arc_cooldown_us (300s). Explicit wearer Arc admission creates the field. A second press dismisses it during the field after the 2s press gate, with a separate 3s press cooldown. Each wearer-credited defeat inside the field window grants defeat_energy through the live grant path up to max_defeats per field."
         }),
     )

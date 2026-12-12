@@ -6,15 +6,7 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req.relative_duration_us = 12_000_000;
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    report
-}
+use crate::simulation::tests::support::run_completed as run;
 fn full_hits(report: &Value) -> Vec<&Value> {
     report["hit_receipts"]
         .as_array()

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn baicang_multi_target_all_in_range_skill_and_burst() {
@@ -16,12 +17,7 @@ fn baicang_multi_target_all_in_range_skill_and_burst() {
         0,
         6_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(report["hit_receipts"][0]["target_index"], 0);
     assert_eq!(report["hit_receipts"][1]["target_index"], 1);

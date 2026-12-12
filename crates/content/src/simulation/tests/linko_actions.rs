@@ -2,28 +2,7 @@ use super::*;
 use crate::simulation::tests::support::hit_metadata;
 use serde_json::{Value, json};
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -72,9 +51,7 @@ fn actions(report: &Value) -> &[Value] {
     report["hit_receipts"].as_array().unwrap()
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 fn with_partner(req: &mut GameScenarioRequest, id: &str) {
     let mut teammate = req.actors[0].clone();

@@ -1,6 +1,6 @@
 pub(crate) mod arc;
 mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::state::TimedBuffDeclaration;
@@ -46,18 +46,12 @@ pub(crate) fn on_hp_consumed(
             .current_time_us
             .checked_add(*duration_us)
             .ok_or("Silent Garden expiry overflow")?;
-        if deadline <= ctx.request.absolute_limit_us {
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: deadline,
-                    priority: ntesim_core::execution::CausalPriority::BuffTickOrExpiry,
-                    seq: *ctx.sequence,
-                    data: crate::simulation::events::GameEventData::Content(
-                        crate::callbacks::ContentEvent::BuffLifecycleExpiry,
-                    ),
-                });
-        }
+        crate::runtime_api::schedule_buff_expiry(
+            ctx.queue,
+            ctx.sequence,
+            ctx.request.absolute_limit_us,
+            deadline,
+        )?;
         ctx.state.max_proc_depth_reached = ctx.state.max_proc_depth_reached.max(1);
         ctx.trace.detail(|| crate::simulation::GameEventReceipt {
             time_us: ctx.state.current_time_us,

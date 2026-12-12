@@ -379,3 +379,14 @@ fn fatal_interception_does_not_erase_debt() {
     assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 0);
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
 }
+
+fn skill(time: u64) -> GameActionCommand {
+    make_action(
+        time,
+        0,
+        "GA_Cang_Skill",
+        "GE_Player_Cang_Skill_Damage",
+        0,
+        14_000_000,
+    )
+}

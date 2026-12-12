@@ -1,28 +1,8 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -70,21 +50,8 @@ fn nanally_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Test Skill (GA_Nanally_Skill / GE_Player_Nanally_Skill1_Damage)
@@ -112,12 +79,7 @@ fn nanally_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], expected_hits);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -228,12 +190,7 @@ fn nanally_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 7);
         assert_eq!(report["pending_events"], 0);
         for (index, (effect, numerator, denominator)) in expected.iter().enumerate() {
@@ -287,12 +244,7 @@ fn nanally_actions_respect_off_field_delivery_and_dead_target_boundaries() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 5);
     assert!(
         report["hit_receipts"]
@@ -348,12 +300,7 @@ fn nanally_burst_train_keeps_off_field_owner_and_respects_horizon_and_lethal_tar
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 7);
     assert!(
         report["hit_receipts"]
@@ -705,12 +652,7 @@ fn nanally_normal_chain_damage_multiplicity_loop_and_resonance() {
             })
             .collect();
         req.relative_duration_us = 6_500_000;
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 15);
         let receipts = report["hit_receipts"].as_array().unwrap();
         for (i, (expected_effect, exp_num, exp_den)) in expected_hits.iter().enumerate() {
@@ -831,12 +773,7 @@ fn nanally_normal_chain_resets_and_strict() {
     let mut strict_req = request();
     strict_req.actors[0].talent_levels = None;
     strict_req.actors[0].purchased_skill_level = 1;
-    let report = run_game_scenario(&strict_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&strict_req);
     assert_eq!(report["hits_settled"], 1);
 }
 
@@ -905,12 +842,7 @@ fn nanally_authority_early_end_recast() {
             0,
         ),
     ];
-    let report = run_game_scenario(&recast_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&recast_req);
 
     // 5 hits from initial Skill + 0 hits from recast + 1 hit from Melee = 6 hits settled
     assert_eq!(report["hits_settled"], 6);
@@ -947,12 +879,7 @@ fn nanally_summons_and_stances_deactivate_on_defeat() {
         ),
     ];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
 }
 
@@ -1064,4 +991,26 @@ fn nanally_two_continuing_cycles_preserve_resources_and_state() {
     assert_eq!(report1["hits_settled"], report2["hits_settled"]);
     assert_eq!(report1["hit_receipts"], report2["hit_receipts"]);
     assert_eq!(report1["final_actor_states"], report2["final_actor_states"]);
+}
+
+pub(super) fn normal(time: u64) -> GameActionCommand {
+    super::support::make_action(
+        time,
+        0,
+        "GA_Nanally_Melee",
+        "GE_Player_Nanally_Melee1_Damage",
+        0,
+        0,
+    )
+}
+
+pub(super) fn skill(time: u64) -> GameActionCommand {
+    super::support::make_action(
+        time,
+        0,
+        "GA_Nanally_Skill",
+        "GE_Player_Nanally_Skill1_Damage",
+        0,
+        16_000_000,
+    )
 }

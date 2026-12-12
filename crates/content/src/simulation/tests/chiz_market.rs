@@ -27,15 +27,7 @@ pub(super) fn burst(time: u64) -> GameActionCommand {
     }
     action
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    report
-}
+use crate::simulation::tests::support::run_completed as run;
 fn current(report: &Value, resource: &str) -> Value {
     report["final_actor_states"][0]["fractional_resources"][resource]["current"].clone()
 }

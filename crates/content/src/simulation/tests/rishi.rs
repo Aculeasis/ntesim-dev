@@ -1,3 +1,4 @@
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 // rishi weapon tests: Eclipse static ATK in the additive base-scaled zone,
 // plus the Arc: Eclipse field / defeat-energy hooks (weapons.rishi_v2).
@@ -34,9 +35,7 @@ fn t5_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 #[test]
 fn rishi_projection_binds_five_curves_t1_t5_rejects_group_and_unit_changes() {
@@ -823,7 +822,7 @@ fn rishi_eclipse_energy_runs_after_haniel_burst_defeats_target() {
     req.targets[0].hp_current = 3500;
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
-    let burst = super::haniel_actions::make_action(
+    let burst = super::support::make_action(
         0,
         0,
         "GA_Haniel_UltraSkill",
@@ -845,12 +844,7 @@ fn rishi_eclipse_energy_runs_after_haniel_burst_defeats_target() {
     // 1000*0.10 Hootie ATK before its same-time hit: ATK_live = 1400.
     // Haniel A0 Lv1 Burst is 3.0x ATK, with 0 DEF/RES: 1400*3 = 4200.
     // It defeats 3500 HP, then T1 Eclipse grants 6 after the 120-cost cast.
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 1);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],

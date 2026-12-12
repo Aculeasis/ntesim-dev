@@ -1,17 +1,11 @@
-use super::daffodil_clock::{chain, normal, run, skill};
+use super::daffodil_clock::{chain, normal, skill};
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     super::daffodil_clock::request(targets)
 }
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
+use crate::simulation::tests::support::jump;
 
 #[test]
 fn daffodil_jump_at_the_live_stage_gate_cancels_unreached_requests_and_resets_normal() {
@@ -23,7 +17,7 @@ fn daffodil_jump_at_the_live_stage_gate_cancels_unreached_requests_and_resets_no
             jump(1_164_546),
             normal(1_200_000),
         ];
-        let report = run(&req);
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 3 * targets);
         let hits: Vec<_> = report["hit_receipts"]
             .as_array()
@@ -62,14 +56,14 @@ fn daffodil_every_normal_stage_obeys_its_distinct_jump_and_skill_boundary() {
         let mut jumped = req.clone();
         jumped.actions.extend([jump(jump_at), normal(jump_at + 1)]);
         assert_eq!(
-            run(&jumped)["hits_settled"],
+            run_completed(&jumped)["hits_settled"],
             after_jump,
             "stage{} Jump",
             stage + 1
         );
         req.actions.push(skill(skill_at));
         assert_eq!(
-            run(&req)["hits_settled"],
+            run_completed(&req)["hits_settled"],
             after_skill,
             "stage{} Skill",
             stage + 1
@@ -83,7 +77,7 @@ fn daffodil_every_normal_stage_obeys_its_distinct_jump_and_skill_boundary() {
 fn daffodil_skill_cancel_gate_includes_only_already_connected_pause() {
     let mut req = request(1);
     req.actions = vec![normal(0), normal(1_003_012), skill(1_439_963)];
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 11);
     assert_eq!(report["hit_receipts"][3]["time_us"], 1_636_638);
     assert_eq!(report["final_actor_states"][0]["energy"], 9);
@@ -107,7 +101,7 @@ fn daffodil_forced_skill_interruption_keeps_notify_owned_cooldowns_without_refun
             actor_index: 0,
             armor_damage: None,
         });
-        let report = run(&req);
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 2 * (8 + earlier));
         let receipt = &report["interrupt_receipts"][0];
         assert_eq!(receipt["interrupted_command_index"], 0);
@@ -125,7 +119,7 @@ fn daffodil_new_action_inherits_only_the_live_remainder_of_a_connected_pause() {
         actor_index: 0,
         armor_damage: None,
     });
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 9);
     assert_eq!(report["hit_receipts"][8]["time_us"], 1_338_397);
     assert_eq!(
@@ -146,7 +140,7 @@ fn daffodil_new_action_inherits_only_the_live_remainder_of_a_connected_pause() {
         armor_damage: None,
     });
     assert_eq!(
-        run(&continued)["interrupt_receipts"][0]["interrupted_command_index"],
+        run_completed(&continued)["interrupt_receipts"][0]["interrupted_command_index"],
         serde_json::Value::Null
     );
 }

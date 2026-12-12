@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 fn shinku_burst_schedule() -> [(&'static str, u128, usize); 5] {
     // Lv1 burst rates from the existing burst oracle test, in delivery order.
@@ -23,19 +24,6 @@ fn shinku_base_packet_damage_with_passive2(rate_milli: u128, awakening: u32) -> 
     fraction_json(rate_milli * 3 * def_num, 2 * def_den)
 }
 
-fn shinku_ultra_rage_packet_damage(rate_milli: u128, awakening: u32) -> serde_json::Value {
-    // At lvl 80/80 (Breakthrough >= 4), Passive 2 Wrathscale adds +50% UltraSkill DMG vs non-boss:
-    // +30% Surging Crimson + +50% Wrathscale = +80% (9/5), or +60% + +50% = +110% (21/10) at A3+.
-    let (bonus_num, bonus_den, def_num, def_den) = if awakening >= 3 {
-        (21, 10, 25, 47)
-    } else if awakening >= 1 {
-        (9, 5, 25, 47)
-    } else {
-        (9, 5, 1, 2)
-    };
-    fraction_json(rate_milli * bonus_num * def_num, bonus_den * def_den)
-}
-
 #[test]
 fn shinku_a2_gate_applies_only_from_prefix_two() {
     // Awakening gate: prefix(1) applies no status, prefix(2) applies it.
@@ -54,12 +42,7 @@ fn shinku_a2_gate_applies_only_from_prefix_two() {
             0,
             0,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 9);
         let receipts = report["hit_receipts"].as_array().unwrap();
         let mut index = 0;
@@ -107,12 +90,7 @@ fn shinku_a2_cosmos_reduction_matches_frozen_resistance_oracle() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 9);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let mut index = 0;
@@ -167,12 +145,7 @@ fn shinku_a2_pre_dawn_expires_after_twenty_seconds() {
             0,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Burst (9) + Menacing Gaze Watch proc on delayed 22s Skill hit (1) + Skill (3) = 13 hits.
     assert_eq!(report["hits_settled"], 13);
     let receipts = report["hit_receipts"].as_array().unwrap();
@@ -290,12 +263,7 @@ fn shinku_a2_pre_dawn_refreshes_on_later_ultimate_hits() {
         ),
     ]);
     req.actions = actions;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let ultra_hits: Vec<_> = receipts
         .iter()
@@ -435,12 +403,7 @@ fn shinku_a2_pre_dawn_applies_only_to_cosmos_hits() {
             0,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 11);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let mut index = 0;

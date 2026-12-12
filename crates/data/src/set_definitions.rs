@@ -305,22 +305,13 @@ pub fn overlay() -> Value {
 }
 
 pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {
-    if let Some(value) = tables.get(OVERLAY_TABLE) {
-        Table::new(OVERLAY_TABLE, value)
-    } else {
-        Table::new(TABLE_NAME, transport())
-    }
+    Table::with_overlay(tables, OVERLAY_TABLE, TABLE_NAME, transport)
 }
 
 pub fn rows(
     tables: &BTreeMap<String, Value>,
 ) -> Result<(&'static str, &Map<String, Value>), String> {
-    let name = if tables.contains_key(OVERLAY_TABLE) {
-        OVERLAY_TABLE
-    } else {
-        TABLE_NAME
-    };
-    Ok((name, table(tables)?.rows()))
+    Ok(table(tables)?.named_rows())
 }
 
 #[cfg(test)]

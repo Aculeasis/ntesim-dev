@@ -1,6 +1,6 @@
-use super::chaos_actions::make_action;
 use super::*;
-use serde_json::{Value, json};
+use crate::simulation::tests::support::make_action;
+use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chaos_crime::request(targets);
@@ -8,31 +8,11 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Skill",
-        "GE_Player_Chaos_Skill1_Damage",
-        0,
-        0,
-    )
-}
+use super::chaos_actions::skill;
 
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Melee",
-        "GE_Player_Chaos_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::chaos_actions::normal;
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn chaos_ordinary_clock_projects_source_contacts_and_full_chain_recovery_once_per_aoe_packet() {

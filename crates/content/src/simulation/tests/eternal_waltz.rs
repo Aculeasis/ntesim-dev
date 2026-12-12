@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture() -> GameScenarioRequest {
     let mut request = research_request();
@@ -141,12 +142,7 @@ fn eternal_waltz_triggers_only_after_admitted_ultimate_and_keeps_wearer_scope_ac
         0,
     );
 
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     let hits = report["hit_receipts"].as_array().unwrap();
     let damage = hits
         .iter()
@@ -195,12 +191,7 @@ fn eternal_waltz_refreshes_and_expires_before_equal_time_hits() {
         0,
     );
 
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[2]["rounded_damage"], 1100);
     assert_eq!(hits[3]["rounded_damage"], 1000);

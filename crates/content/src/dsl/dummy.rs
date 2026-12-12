@@ -42,13 +42,7 @@ pub(super) fn compile(
     for (key, expression) in pairs {
         match key.as_str() {
             "at" => {
-                let val = evaluator
-                    .evaluate(expression, constants)
-                    .map_err(Diagnostic::from)?;
-                let number = val.number().map_err(|err| failure(err, &expression.loc))?;
-                let ts = number
-                    .to_microseconds()
-                    .map_err(|err| failure(err, &expression.loc))?;
+                let ts = super::configuration::event_time(expression, constants, evaluator)?;
                 if at.replace(ts).is_some() {
                     return Err(failure(
                         "Duplicate dummy field 'at'.".into(),
@@ -72,15 +66,9 @@ pub(super) fn compile(
             }
             "actor" => {
                 let parsed_actor = match &expression.kind {
-                    crate::dsl::ExpressionKind::Identifier(name) => actors
-                        .iter()
-                        .position(|draft| draft.name == *name)
-                        .ok_or_else(|| {
-                            failure(
-                                format!("Declare '{name} char ...;' first."),
-                                &expression.loc,
-                            )
-                        })?,
+                    crate::dsl::ExpressionKind::Identifier(name) => {
+                        super::configuration::declared_actor(actors, name, &expression.loc)?
+                    }
                     _ => {
                         return Err(failure(
                             "Expected actor identifier.".into(),

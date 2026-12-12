@@ -396,18 +396,7 @@ fn forgotten_atk_branch_applies_above_half_on_atk_packets() {
 
 #[test]
 fn forgotten_zone_math_hand_derived_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // T1 atk_bonus 1/5 is base-scaled and joins the live atk_percent zone additively.
     // Against a pre-existing live 1/10: 1000 * (1 + 1/10 + 1/5) = 1000 * 13/10 = 1300.
     assert_eq!(reduced(13, 10), (13, 10));

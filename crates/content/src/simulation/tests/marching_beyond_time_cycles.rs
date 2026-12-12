@@ -1,15 +1,10 @@
 use super::*;
-use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/marching-beyond-time-cycles.nte");
 
-fn fraction(n: u128, d: u128) -> ExactFraction {
-    ExactFraction::new(n, d).unwrap()
-}
+use crate::simulation::tests::support::fraction;
 
-fn exact(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact;
 
 fn request(tier: u32) -> GameScenarioRequest {
     let source = SOURCE.replace("refine=1", &format!("refine={tier}"));

@@ -1,5 +1,6 @@
-use super::daffodil_actions::{make_action, request};
+use super::daffodil_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::json;
 
 fn with_recovery(mut action: GameActionCommand, duration: u64) -> GameActionCommand {

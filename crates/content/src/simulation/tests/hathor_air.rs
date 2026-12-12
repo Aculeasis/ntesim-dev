@@ -1,6 +1,6 @@
 use super::*;
 use crate::characters::hathor::air::PACKET;
-use serde_json::{Value, json};
+use serde_json::json;
 fn request(initial: u64, landing: u64, height: Ratio) -> GameScenarioRequest {
     let mut r = super::hathor_secondary::request(1);
     r.relative_duration_us = 10_000_000;
@@ -22,9 +22,7 @@ fn request(initial: u64, landing: u64, height: Ratio) -> GameScenarioRequest {
     );
     r
 }
-fn run(r: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(r)
-}
+use crate::simulation::tests::support::run_completed as run;
 #[test]
 fn hathor_airattack_keeps_one_height_scaled_landing_packet_and_native_resources() {
     for (height, n, d) in [

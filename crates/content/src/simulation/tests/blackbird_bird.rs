@@ -23,7 +23,7 @@ pub(super) fn request(times: &[u64]) -> GameScenarioRequest {
     }
     req.actions = vec![
         super::blackbird_actions::skill(0),
-        super::reactions::switch(1_500_000, 1),
+        super::support::switch(1_500_000, 1),
     ];
     for &time in times {
         req.actions.push(GameActionCommand::InvokeAbility {
@@ -54,9 +54,7 @@ fn birds(report: &Value) -> Vec<&Value> {
         })
         .collect()
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn blackbird_bird_has_one_shared_five_count_inclusive_icd_full_aoe_and_real_causes() {
@@ -109,7 +107,7 @@ fn blackbird_bird_has_one_shared_five_count_inclusive_icd_full_aoe_and_real_caus
     }
     // Cang's second Normal has a 199754us lead-in. Probe one us before readiness and at readiness.
     for (second, count) in [(3_984_622, 3), (3_984_623, 6)] {
-        let report = super::edgar_full::run(&request(&[2_000_000, second]));
+        let report = super::support::run_completed(&request(&[2_000_000, second]));
         assert_eq!(birds(&report).len(), count);
     }
 }
@@ -119,23 +117,23 @@ fn blackbird_bird_mark_expiry_and_zero_hp_filter_prevent_invented_requests() {
     // The fourth Skill packet at 990873 refreshes the 15 s mark.
     for (at, count) in [(15_806_495, 3), (15_806_496, 0)] {
         let req = request(&[at]);
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         assert_eq!(birds(&report).len(), count);
     }
     let mut immune = request(&[2_000_000]);
     for target in &mut immune.targets {
         target.resistance = Ratio::one();
     }
-    let resisted = super::edgar_full::run(&immune);
+    let resisted = super::support::run_completed(&immune);
     assert!(birds(&resisted).is_empty());
-    assert!(birds(&super::edgar_full::run(&request(&[]))).is_empty());
+    assert!(birds(&super::support::run_completed(&request(&[]))).is_empty());
 }
 
 #[test]
 fn blackbird_a6_bird_malice_is_once_per_packet_and_stays_separate_from_charge() {
     let mut req = request(&[2_000_000, 4_000_000]);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     assert_eq!(birds(&report).len(), 6);
     let pool = &report["final_actor_states"][0]["fractional_resources"]["blackbird.malice"];
     assert_eq!(pool["granted"], json!("68/1"));
@@ -150,14 +148,14 @@ fn blackbird_bird_recast_rearms_once_and_retains_new_cast_causality() {
         2_000_000, 4_200_000, 6_400_000, 8_600_000, 10_800_000, 13_000_000,
     ]);
     req.relative_duration_us = 30_000_000;
-    req.actions.push(super::reactions::switch(16_000_000, 0));
+    req.actions.push(super::support::switch(16_000_000, 0));
     let mut skill = req.actions[0].clone();
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut skill {
         *timestamp_us = 16_000_000;
     }
     let cast = req.actions.len();
     req.actions.push(skill);
-    req.actions.push(super::reactions::switch(17_500_000, 1));
+    req.actions.push(super::support::switch(17_500_000, 1));
     let mut ally = req.actions[2].clone();
     if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut ally {
         *timestamp_us = 18_000_000;
@@ -196,7 +194,7 @@ fn blackbird_bird_ignores_native_burst_ticks_after_their_owner_leaves() {
     let mut req = request(&[]);
     req.actors[1].initial_energy = 120;
     req.actors[1].energy_capacity = 120;
-    req.actions.push(super::baicang_actions::make_action(
+    req.actions.push(super::support::make_action(
         2_000_000,
         1,
         "GA_Cang_UltraSkill",
@@ -204,11 +202,11 @@ fn blackbird_bird_ignores_native_burst_ticks_after_their_owner_leaves() {
         120,
         20_000_000,
     ));
-    let on_field = super::edgar_full::run(&req);
+    let on_field = super::support::run_completed(&req);
     assert!(birds(&on_field).len() > 3);
 
-    req.actions.push(super::reactions::switch(5_000_000, 0));
-    let off_field = super::edgar_full::run(&req);
+    req.actions.push(super::support::switch(5_000_000, 0));
+    let off_field = super::support::run_completed(&req);
     let ticks = off_field["hit_receipts"]
         .as_array()
         .unwrap()
@@ -248,7 +246,7 @@ fn blackbird_bird_uses_skill_investment_without_the_ordinary_a2_main_multiplier(
         let mut req = request(&[2_000_000]);
         req.actors[0].talent_levels = Some([1, level, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let hits = birds(&report);
         assert_eq!(hits.len(), 3);
         for hit in hits {

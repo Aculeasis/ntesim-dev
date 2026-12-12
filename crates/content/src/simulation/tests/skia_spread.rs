@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -28,12 +29,7 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
             if dead_primary {
                 req.targets[0].hp_current = 0;
             }
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(
-                report["execution_completed"], true,
-                "{} {}",
-                report["halt_diagnostic"], report["rejected_action"]
-            );
+            let report = run_completed(&req);
             let hits = report["hit_receipts"].as_array().unwrap();
             let spread_targets: Vec<_> = hits
                 .iter()

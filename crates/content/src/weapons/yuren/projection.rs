@@ -18,14 +18,7 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let item = weapon_wearer_item(tables, &actor.character_id, "fork_yuren", "Rainman")?;
-    let exclusive = item["ElementData"]["ExclusiveCharacterIDArray"]
-        .as_array()
-        .ok_or("Rainman exclusive character list missing")?;
-    if !exclusive.is_empty()
-        || item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"].is_string()
-    {
-        return Err("Rainman frozen item has unsupported exclusive-character data".into());
-    }
+    crate::build::require_nonexclusive(item, "Rainman")?;
 
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
 
@@ -35,7 +28,7 @@ pub(crate) fn project(
         hp_bonus: ratio(parameter("buff_bowenchanggui_HP")?)?,
         shield_bonus: ratio(parameter("buff_bowenchanggui_shield")?)?,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -43,10 +36,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            }
+            "native_description": description
         }),
     )
 }

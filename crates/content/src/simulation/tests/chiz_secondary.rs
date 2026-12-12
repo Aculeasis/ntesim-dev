@@ -1,22 +1,14 @@
 use super::blackbird_secondary::{dash, stamina};
 use super::*;
 use crate::characters::chiz::secondary::{PLUNGE, RIPOSTE};
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_cancel::request(targets);
     stamina(&mut req, 100);
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    report
-}
+use crate::simulation::tests::support::run_completed as run;
 fn assert_ready(req: &GameScenarioRequest, ready: u64) {
     let mut check = req.clone();
     check.actions.push(super::chiz_clock::normal(ready - 1));

@@ -15,12 +15,7 @@ pub struct TargetInput {
     pub shield_order: ShieldOrder,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PoolInput {
-    pub current: u64,
-    pub capacity: u64,
-}
+pub use ntesim_core::state::PoolInput;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

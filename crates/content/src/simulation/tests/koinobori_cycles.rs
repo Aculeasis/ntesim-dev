@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 fn request(tier: u32, qualified: bool, awakening: u32) -> GameScenarioRequest {
     let mut source = include_str!("../../../../../examples/koinobori-shield-cycles.nte")
@@ -101,12 +102,7 @@ fn koinobori_def_does_not_multiply_existing_percentages_or_flat_def() {
 fn koinobori_party_element_condition_survives_an_off_field_ally_defeat() {
     let mut req = request(1, true, 0);
     req.actors[1].initial_hp = 0;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     for receipt in report["incoming_damage_receipts"].as_array().unwrap() {
         assert_eq!(receipt["absorbed_by_shields"][0]["amount"], 2040);
     }

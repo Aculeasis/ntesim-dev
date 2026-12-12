@@ -2,6 +2,7 @@ use super::*;
 use crate::formula::Ratio;
 use crate::simulation::ExactFraction;
 use crate::simulation::GameActionCommand;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -347,12 +348,7 @@ fn crimson_reverie_self_ci_does_not_change_twinflight_nova_captures_or_child() {
         if !source_alive {
             req.actors[2].initial_hp = 0;
         }
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits: Vec<_> = report["hit_receipts"]
             .as_array()
             .unwrap()

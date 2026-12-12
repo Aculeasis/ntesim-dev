@@ -6,13 +6,7 @@ fn request(targets: usize) -> GameScenarioRequest {
     req.actions.clear();
     req
 }
-fn hold(duration_us: u64) -> GameHoldInput {
-    GameHoldInput {
-        duration_us,
-        moving: false,
-        reserved_stocks: None,
-    }
-}
+use crate::simulation::tests::support::stationary_hold as hold;
 fn branch(can_be_launched: bool, landing_delay_us: u64, height: Ratio) -> GameBranchInput {
     GameBranchInput {
         can_be_launched,
@@ -23,9 +17,7 @@ fn branch(can_be_launched: bool, landing_delay_us: u64, height: Ratio) -> GameBr
 fn normal(time: u64) -> GameActionCommand {
     super::hathor_clock::normal(time)
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use crate::simulation::tests::support::run_completed as run;
 fn effects(report: &Value) -> Vec<&str> {
     report["hit_receipts"]
         .as_array()
@@ -108,7 +100,7 @@ fn hathor_branch_skill_is_rejected_until_the_landing_lock_ends() {
     req.hold_inputs.insert(0, hold(1_500_000));
     req.branch_inputs
         .insert(0, branch(true, 2_000_000, Ratio::zero()));
-    req.actions.push(super::hathor_burst::skill(1_500_000));
+    req.actions.push(super::hathor_actions::skill(1_500_000));
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], false);
     assert_eq!(report["rejected_action"]["reason"]["until_us"], 2_000_000);
@@ -294,7 +286,7 @@ fn hathor_branch_validation_requires_its_authored_hold_and_landing() {
         assert!(error.contains(text), "{error}");
     };
     let mut req = base.clone();
-    req.actions[0] = super::hathor_burst::skill(0);
+    req.actions[0] = super::hathor_actions::skill(0);
     assert_error(
         req,
         "must identify a Hathor held Normal or its entry switch",

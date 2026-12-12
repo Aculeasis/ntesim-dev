@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn action(timestamp_us: u64) -> GameActionCommand {
@@ -506,12 +507,7 @@ fn spread_scorch_preserves_ownership_replacement_cause_across_recipients() {
     .run(42)
     .unwrap()
     .request;
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     let hits = report["hit_receipts"].as_array().unwrap();
     let mut crossed_targets = false;
     for (index, hit) in hits.iter().enumerate() {

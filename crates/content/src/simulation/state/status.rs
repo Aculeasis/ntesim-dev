@@ -140,16 +140,10 @@ pub(crate) fn apply_target_status(
     )
 }
 
-pub(crate) fn apply_target_status_with_policy(
-    buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
-    declaration: TargetStatusDeclaration,
-    refresh_policy: ntesim_core::buffs::dispatch::RefreshPolicy,
-) -> Result<(), String> {
-    use ntesim_core::buffs::dispatch::{
-        BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy,
-    };
-    let stat_modifiers = declaration
-        .reductions
+fn resistance_modifiers(
+    reductions: BTreeMap<String, ExactFraction>,
+) -> Result<BTreeMap<String, Ratio>, String> {
+    reductions
         .into_iter()
         .map(|(element, value)| {
             Ok((
@@ -162,7 +156,18 @@ pub(crate) fn apply_target_status_with_policy(
                 },
             ))
         })
-        .collect::<Result<BTreeMap<_, _>, String>>()?;
+        .collect()
+}
+
+pub(crate) fn apply_target_status_with_policy(
+    buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
+    declaration: TargetStatusDeclaration,
+    refresh_policy: ntesim_core::buffs::dispatch::RefreshPolicy,
+) -> Result<(), String> {
+    use ntesim_core::buffs::dispatch::{
+        BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy,
+    };
+    let stat_modifiers = resistance_modifiers(declaration.reductions)?;
     apply_managed_buff(
         buffs,
         ManagedBuffApplication {
@@ -201,21 +206,7 @@ pub(crate) fn apply_target_tagged_status(
     if max_stacks == 0 {
         return Err("target status max_stacks must be positive".into());
     }
-    let stat_modifiers = declaration
-        .reductions
-        .into_iter()
-        .map(|(element, value)| {
-            Ok((
-                format!("resistance_reduction:{element}"),
-                Ratio {
-                    numerator: u64::try_from(value.numerator)
-                        .map_err(|_| "status numerator exceeds u64")?,
-                    denominator: u64::try_from(value.denominator)
-                        .map_err(|_| "status denominator exceeds u64")?,
-                },
-            ))
-        })
-        .collect::<Result<BTreeMap<_, _>, String>>()?;
+    let stat_modifiers = resistance_modifiers(declaration.reductions)?;
     let definition = BuffDefinition {
         stacking_scope: BuffStackingScope::PerSource,
         semantic_tags,

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -81,12 +82,7 @@ fn zero_burst_all_in_range_hits_every_declared_dummy() {
     };
     req.targets.push(other);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 14);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 14);
@@ -181,12 +177,7 @@ fn zero_burst_train_delivers_each_native_ratio_once_per_declared_multiplicity() 
         (8, 3, 8, [2456, 98, 98, 98, 98, 3285, 3121], 9254),
     ] {
         let req = burst_request(level, awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 7);
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
         let receipts = report["hit_receipts"].as_array().unwrap();

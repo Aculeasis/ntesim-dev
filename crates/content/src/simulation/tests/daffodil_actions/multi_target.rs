@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn daffodil_multi_target_all_in_range_skill_and_burst() {
@@ -16,12 +17,7 @@ fn daffodil_multi_target_all_in_range_skill_and_burst() {
         0,
         16_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 16);
     let receipts = report["hit_receipts"].as_array().unwrap();
     for pair in receipts.as_chunks::<2>().0 {
@@ -79,11 +75,6 @@ fn daffodil_multi_target_strict_acceptance() {
         16_000_000,
     )];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 16);
 }

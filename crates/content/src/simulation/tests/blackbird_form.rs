@@ -41,17 +41,9 @@ fn burst(time: u64, energy_cost: u64) -> GameActionCommand {
     action
 }
 
-fn normal(time: u64) -> GameActionCommand {
-    let mut action = super::blackbird_actions::request().actions.remove(0);
-    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
-        *timestamp_us = time;
-    }
-    action
-}
+use super::blackbird_actions::first_action as normal;
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 fn times(report: &Value) -> Vec<u64> {
     report["hit_receipts"]
@@ -208,8 +200,8 @@ fn blackbird_primary_form_off_field_pause_and_resume() {
     // Form should resume with 20_943_867us remaining.
     req.actions = vec![
         burst(0, 100),
-        super::reactions::switch(6_000_000, 1),
-        super::reactions::switch(16_000_000, 0),
+        super::support::switch(6_000_000, 1),
+        super::support::switch(16_000_000, 0),
     ];
 
     let report = run(&req);

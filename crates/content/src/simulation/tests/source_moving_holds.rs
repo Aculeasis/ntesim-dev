@@ -1,5 +1,3 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
-
 const SOURCE: &str =
     "options duration=25 crit=random seed=42 stamina_capacity=100 initial_stamina=100
     stamina_use_efficiency%=1 stamina_recovery_rate=0;
@@ -18,12 +16,7 @@ const SOURCE: &str =
     if .baicang.res.words!=1 || .baicang.hp!=985 {let assertion_failure=1/0;}
     if .team.stamina!=70 {let assertion_failure=1/0;}";
 
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_baicang_heavy_sections_continue_into_the_bound_ground_normal() {

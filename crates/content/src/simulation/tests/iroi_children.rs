@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 
 fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_json::Value> {
     report["hit_receipts"]
@@ -51,12 +52,7 @@ fn iroi_skill_train_follows_talents_resonance_and_a2_native_constant() {
         (8, 3, 331, 2314, true),
     ] {
         let req = request(level, awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), if assist { 11 } else { 10 });
         assert_eq!(
@@ -288,12 +284,7 @@ fn iroi_initial_burst_heal_uses_native_curve_and_settles_team_before_the_hit() {
             hit_delay_us: 100,
         }];
 
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(report["hit_receipts"][0]["time_us"], 3_385_389);
 
@@ -359,12 +350,7 @@ fn iroi_burst_heal_settles_for_party() {
         hit_delay_us: 100,
     }];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    run_completed(&req);
 }
 
 #[test]

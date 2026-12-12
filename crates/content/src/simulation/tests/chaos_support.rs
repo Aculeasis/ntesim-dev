@@ -1,5 +1,5 @@
-use super::chaos_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
 pub(super) fn request() -> GameScenarioRequest {
@@ -13,23 +13,12 @@ pub(super) fn request() -> GameScenarioRequest {
     outgoing.initial_energy = 0;
     req.actors.push(outgoing);
     req.active_actor_index = 1;
-    req.actions = vec![super::reactions::switch(0, 0)];
+    req.actions = vec![super::support::switch(0, 0)];
     req.relative_duration_us = 5_000_000;
     req
 }
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Melee",
-        "GE_Player_Chaos_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use super::chaos_actions::normal;
+use crate::simulation::tests::support::run_json as run;
 fn hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
     report["hit_receipts"]
         .as_array()
@@ -205,8 +194,8 @@ fn chaos_appear_combo_requires_its_quarter_second_hold_and_strict_progress() {
 fn chaos_appear_permission_ends_on_another_action_or_field_exit_without_resetting_resources() {
     let mut req = request();
     req.actions.extend([
-        super::reactions::switch(1_376_352, 1),
-        super::reactions::switch(2_000_000, 0),
+        super::support::switch(1_376_352, 1),
+        super::support::switch(2_000_000, 0),
         normal(2_000_000),
     ]);
     let report = run(&req);
@@ -260,8 +249,8 @@ fn chaos_support_inside_form_keeps_real_expiry_and_next_appear_uses_live_form() 
                 100,
                 0,
             ),
-            super::reactions::switch(entry - 1_000_000, 1),
-            super::reactions::switch(entry, 0),
+            super::support::switch(entry - 1_000_000, 1),
+            super::support::switch(entry, 0),
             normal(entry + 1_376_352),
         ];
         req.relative_duration_us = 20_000_000;

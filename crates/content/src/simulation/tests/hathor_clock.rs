@@ -1,6 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use serde_json::{Value, json};
+use serde_json::json;
 pub(super) const CONNECTED: [u64; 5] = [1_134_310, 1_517_336, 1_317_210, 1_867_414, 2_388_345];
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::hathor_actions::request();
@@ -17,7 +17,7 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 pub(super) fn normal(time: u64) -> GameActionCommand {
-    super::hathor_actions::make_action(
+    super::support::make_action(
         time,
         0,
         "GA_Hathor_Melee",
@@ -26,9 +26,7 @@ pub(super) fn normal(time: u64) -> GameActionCommand {
         0,
     )
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use crate::simulation::tests::support::run_completed as run;
 #[test]
 fn hathor_clock_two_continuing_chains_keep_independent_counts_damage_and_packet_resources() {
     for targets in [1, 3] {

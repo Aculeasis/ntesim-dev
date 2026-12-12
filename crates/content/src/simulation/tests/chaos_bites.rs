@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -45,12 +46,7 @@ fn chaos_two_bites_use_frozen_talent_coefficients_and_one_admission() {
     for (level, damages) in [(1, ["2145/4", "5655/4"]), (8, ["9191/10", "12116/5"])] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, level, 1]);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 2);
         for (index, hit) in hits.iter().enumerate() {

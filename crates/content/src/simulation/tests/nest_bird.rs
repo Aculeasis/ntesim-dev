@@ -1,5 +1,6 @@
 // nest_bird weapon tests (implemented by task agent)
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn nest_bird_request(tier: u32, numerator: u64, denominator: u64) -> GameScenarioRequest {
@@ -91,12 +92,7 @@ fn nest_bird_marks_ultimate_hits_with_frozen_tier_ratio() {
                 (index, metadata)
             })
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let marks = warning_gaze_marks(&report);
         assert_eq!(marks.len(), 1, "tier {tier}: exactly one mark instance");
         let mark = &marks[0];
@@ -122,12 +118,7 @@ fn nest_bird_marks_ultimate_hits_with_frozen_tier_ratio() {
 #[test]
 fn nest_bird_ignores_non_ultimate_hits_and_zero_damage_ultimates() {
     let req = request_with_categories(&[(0, "A"), (1_000_000, "E"), (2_000_000, "H")]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 3);
     assert!(warning_gaze_marks(&report).is_empty());
 
@@ -138,12 +129,7 @@ fn nest_bird_ignores_non_ultimate_hits_and_zero_damage_ultimates() {
             denominator: 1,
         };
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(warning_gaze_marks(&report).is_empty());
 }
 
@@ -151,12 +137,7 @@ fn nest_bird_ignores_non_ultimate_hits_and_zero_damage_ultimates() {
 fn nest_bird_does_not_stack_and_refreshes_the_window() {
     let mut req = request_with_categories(&[(0, "Q"), (10_000_000, "Q")]);
     req.relative_duration_us = 25_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let marks = warning_gaze_marks(&report);
     assert_eq!(marks.len(), 1);
     assert_eq!(
@@ -173,12 +154,7 @@ fn nest_bird_does_not_stack_and_refreshes_the_window() {
 fn nest_bird_mark_expires_at_the_window_end() {
     let mut req = request_with_categories(&[(0, "Q")]);
     req.relative_duration_us = 20_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(
         warning_gaze_marks(&report).is_empty(),
         "the mark retires exactly at its 20s deadline"
@@ -199,12 +175,7 @@ fn nest_bird_mark_expires_at_the_window_end() {
 fn nest_bird_mark_can_reapply_after_expiry() {
     let mut req = request_with_categories(&[(0, "Q"), (25_000_000, "Q")]);
     req.relative_duration_us = 40_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let marks = warning_gaze_marks(&report);
     assert_eq!(marks.len(), 1);
     assert_eq!(
@@ -403,12 +374,7 @@ fn nest_bird_all_known_non_ultimate_categories_mark_nothing() {
         (5_000_000, "X"),
         (6_000_000, "Z"),
     ]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 7);
     assert!(warning_gaze_marks(&report).is_empty());
 }
@@ -449,12 +415,7 @@ fn nest_bird_t2_refresh_uses_tier_ratio() {
     // Ultimates at 0 and 10s leave one refreshed instance expiring at 30s.
     let mut req = request_with_categories_tier(2, 21, 100, &[(0, "Q"), (10_000_000, "Q")]);
     req.relative_duration_us = 25_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let marks = warning_gaze_marks(&report);
     assert_eq!(marks.len(), 1);
     assert_eq!(

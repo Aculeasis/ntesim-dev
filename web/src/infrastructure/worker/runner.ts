@@ -3,8 +3,8 @@ import type { NtesimWasm } from '../wasm/client';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 import type { TrialResult, TrialSample } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
-import { MIN_FLUSH_INTERVAL, MAX_FLUSH_INTERVAL, FLUSH_COST_RATIO } from './pool';
-import { assembleTrialResult } from './trial_result';
+import { MIN_FLUSH_INTERVAL } from './pool';
+import { assembleTrialResult, nextFlushInterval, formatChunkFailure } from './trial_result';
 
 export async function runScript(
   wasm: NtesimWasm,
@@ -91,21 +91,17 @@ export async function runScript(
         stage: `Running ${offset} / ${compiled.trials}`,
       });
       const flushCost = performance.now() - flushStart;
-      flushInterval = Math.min(
-        Math.max(flushCost * FLUSH_COST_RATIO, MIN_FLUSH_INTERVAL),
-        MAX_FLUSH_INTERVAL,
-      );
+      flushInterval = nextFlushInterval(flushCost);
       lastUpdate = performance.now();
       flushed = true;
     }
     if (update.failure) {
       const failure = update.failure;
-      const diagnostic = failure.diagnostic;
       post({
         id,
         type: 'ERROR',
         source_failure: { compiled, execution: failure },
-        error: `${diagnostic ? `Line ${diagnostic.loc.line}, column ${diagnostic.loc.column}: ` : ''}Trial ${offset + 1} halted: ${diagnostic?.message ?? failure.report.halt_diagnostic ?? 'execution is not eligible'}`,
+        error: formatChunkFailure(offset, failure),
       });
       return;
     }

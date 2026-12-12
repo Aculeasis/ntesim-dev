@@ -1,6 +1,7 @@
 use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 
@@ -13,9 +14,7 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 #[test]
 fn black_book_projection_binds_five_curves_rejects_group_and_unit_changes() {
@@ -136,12 +135,7 @@ fn black_book_damage_bonus_is_pure_passthrough() {
 #[test]
 fn black_book_scenario_matches_baseline() {
     let req = damage_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
 
     let mut bare = req.clone();
     bare.actors[0].gear_procs.clear();

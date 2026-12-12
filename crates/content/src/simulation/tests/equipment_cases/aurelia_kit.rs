@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -21,7 +22,7 @@ fn aurelia_cadenza_a1_a3_a5_and_resonance_6() {
         };
         stats.crit_rate = Ratio::zero();
 
-        let report = crate::simulation::tests::edgar_full::run(&req);
+        let report = run_completed(&req);
         assert_eq!(report["invariants_passed"], true);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 9);

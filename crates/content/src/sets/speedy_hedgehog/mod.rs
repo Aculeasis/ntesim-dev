@@ -1,7 +1,7 @@
 mod config;
 use crate::runtime_api::CastContext;
 use crate::simulation::{ExactFraction, GameEventPayload, GearProcConfig};
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) use config::validate_config;
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {

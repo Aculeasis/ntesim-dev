@@ -1,4 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::SourceScenarioReport;
 
 const PREFIX: &str =
     "options duration=30 crit=random seed=42 stamina_capacity=100 initial_stamina=100
@@ -6,12 +6,7 @@ const PREFIX: &str =
     hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
     target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active hathor;";
 
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 fn completed(result: &SourceScenarioReport) {
     assert!(
         result.report.success && result.report.execution_completed,

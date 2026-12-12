@@ -19,15 +19,7 @@ fn chaos_fixture() -> GameScenarioRequest {
     req
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    let limits = ExecutionLimits::default();
-    let packets = crate::simulation::validation::validate_and_resolve(req, &limits).unwrap();
-    let mut execution = PreparedExecution::new(req, req.seed, &[], &[]).unwrap();
-    execution
-        .process_events(req, &limits, &packets, &[], &[])
-        .unwrap();
-    serde_json::to_value(execution.into_report(req, req.seed).unwrap()).unwrap()
-}
+use crate::simulation::tests::support::run_prepared_json as run;
 
 fn participation_fixture(
     other: &str,

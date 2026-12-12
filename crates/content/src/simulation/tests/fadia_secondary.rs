@@ -4,24 +4,8 @@ use serde_json::json;
 fn request(targets: usize) -> GameScenarioRequest {
     super::fadia_effects::request(targets)
 }
-fn normal(time: u64) -> GameActionCommand {
-    super::edgar_actions::make_action(
-        time,
-        0,
-        "GA_Fadia_Melee",
-        "GE_Player_Fadia_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
+use super::fadia_actions::normal;
+use crate::simulation::tests::support::jump;
 #[test]
 fn fadia_paid_critical_dodge_consumes_one_token_and_keeps_two_cycle_packet_scoped_resources() {
     for targets in [1, 3] {
@@ -34,7 +18,7 @@ fn fadia_paid_critical_dodge_consumes_one_token_and_keeps_two_cycle_packet_scope
                 normal(base + 2177772),
             ]);
         }
-        let r = super::edgar_full::run(&req);
+        let r = super::support::run_completed(&req);
         let hits = r["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 4 * targets);
         for (index, packet) in [
@@ -73,7 +57,7 @@ fn fadia_unpaid_critical_dodge_is_atomic() {
 fn fadia_plunge_uses_one_landing_and_inherits_its_delayed_pause_after_jump_cancel() {
     let mut req = request(3);
     super::blackbird_secondary::stamina(&mut req, 100);
-    req.actions = vec![super::edgar_actions::make_action(
+    req.actions = vec![super::support::make_action(
         0,
         0,
         "GA_Fadia_Melee",
@@ -91,14 +75,14 @@ fn fadia_plunge_uses_one_landing_and_inherits_its_delayed_pause_after_jump_cance
             },
         },
     );
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 3);
     assert_eq!(r["hit_receipts"][0]["time_us"], 632851);
     assert_eq!(r["hit_receipts"][0]["non_crit_damage"], json!("771/1"));
     assert_eq!(r["final_actor_states"][0]["energy"], 3);
     assert_eq!(r["final_actor_states"][0]["cycle"]["current"], 5);
     req.actions.extend([jump(715245), normal(715246)]);
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 6);
     assert_eq!(r["hit_receipts"][3]["time_us"], 1130913);
 }
@@ -107,7 +91,7 @@ fn fadia_jump_cancel_forfeits_unissued_contact_and_normal_restarts_at_one() {
     let mut req = request(1);
     super::blackbird_secondary::stamina(&mut req, 100);
     req.actions = vec![normal(0), normal(1212790), jump(1692802), normal(1692803)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let hits = r["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 3);
     assert_eq!(
@@ -128,7 +112,7 @@ fn fadia_jump_cancel_forfeits_unissued_contact_and_normal_restarts_at_one() {
 fn fadia_skill_cancel_uses_the_integrated_source_gate() {
     let mut req = request(1);
     req.actions = vec![normal(0), super::fadia_effects::skill(730152)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 4);
     assert_eq!(r["hit_receipts"][1]["time_us"], 945815);
     req.actions[1] = super::fadia_effects::skill(730151);
@@ -150,7 +134,7 @@ fn fadia_qualified_support_is_one_native_aoe_packet_and_unqualified_entry_is_non
         target_actor_index: 0,
         cooldown_us: 0,
     }];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let hits: Vec<_> = r["hit_receipts"]
         .as_array()
         .unwrap()
@@ -175,7 +159,7 @@ fn fadia_qualified_support_is_one_native_aoe_packet_and_unqualified_entry_is_non
     let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(r["rejected_action"]["reason"]["until_us"], 1_683_797);
     req.actions[1] = swap(1_683_797);
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(
         r["hit_receipts"]
             .as_array()
@@ -193,7 +177,7 @@ fn fadia_qualified_support_is_one_native_aoe_packet_and_unqualified_entry_is_non
 
     req.actions.truncate(1);
     req.actors[1].initial_cycle = 99;
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 0);
 }
 
@@ -226,7 +210,7 @@ fn fadia_riposte_preserves_form_permission_and_only_mental_followups_keep_high_q
         normal(5422492),
         normal(6593693),
     ];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let hits = r["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 8);
     assert_eq!(
@@ -249,7 +233,7 @@ fn fadia_back_dodge_distinguishes_ordinary_and_critical_montages() {
     super::blackbird_secondary::stamina(&mut req, 100);
     req.dash_directions.insert(0, GameDashDirection::Back);
     req.actions = vec![super::blackbird_secondary::dash(0, false), normal(383060)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hit_receipts"][0]["time_us"], 699727);
     assert_eq!(
         crate::simulation::tests::support::json_hit_at(&r, 0)["packet"]["damage_effect_id"],
@@ -257,14 +241,14 @@ fn fadia_back_dodge_distinguishes_ordinary_and_critical_montages() {
     );
 
     req.actions[1] = super::fadia_effects::skill(1);
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hit_receipts"][0]["time_us"], 215664);
 
     req.actions = vec![
         super::blackbird_secondary::dash(0, true),
         super::fadia_effects::skill(494283),
     ];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 3);
     assert_eq!(r["hit_receipts"][0]["time_us"], 709946);
     req.actions[1] = super::fadia_effects::skill(494282);
@@ -282,7 +266,7 @@ fn fadia_skill_can_cancel_riposte_before_its_hit() {
         normal(1006571),
         super::fadia_effects::skill(1006572),
     ];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 3);
     assert_eq!(r["hit_receipts"][0]["time_us"], 1222235);
     assert_eq!(

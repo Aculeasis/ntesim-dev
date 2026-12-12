@@ -184,17 +184,5 @@ fn atk_up_sums_within_single_zone_not_multiplicatively() {
 
 #[test]
 fn invalid_studio_configurations_reject() {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    let over_count = studio_project(tables, &super::studio_request(SET_ID, 5));
-    assert!(
-        over_count
-            .unwrap_err()
-            .contains("set count must be in 0..=4")
-    );
-    let mut missing_set = super::studio_request(SET_ID, 2);
-    missing_set.set_id = None;
-    assert!(studio_project(tables, &missing_set).is_err());
-    let mut unknown_set = super::studio_request(SET_ID, 2);
-    unknown_set.set_id = Some("set:Suit999".into());
-    assert!(studio_project(tables, &unknown_set).is_err());
+    super::assert_invalid_studio_sets(SET_ID);
 }

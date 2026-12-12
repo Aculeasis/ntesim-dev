@@ -1,4 +1,5 @@
-use super::edgar_full::{burst, hold, request, run, skill};
+use super::edgar_full::{burst, hold, request, skill};
+use crate::simulation::tests::support::run_completed as run;
 
 #[test]
 fn edgar_held_skill_uses_the_aimed_dummy_and_burst_hits_all_living_dummies() {

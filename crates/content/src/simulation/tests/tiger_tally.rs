@@ -2,6 +2,7 @@ use super::*;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::{ActionMetadata, InputActionRole, MetadataProvenance};
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,9 +27,7 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn tier_curve(tier: u32) -> (u64, u64) {
     match tier {
@@ -287,12 +286,7 @@ fn atk_request() -> GameScenarioRequest {
 #[test]
 fn tiger_tally_static_atk_is_base_scaled_not_static_multiplied() {
     let req = atk_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 2000 static ATK + 1000 base ATK * 3/20 = 2150; static * 1.15 would be 2300.
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
@@ -836,18 +830,7 @@ fn tiger_tally_arc_bonus_is_additive_boss_gated_and_cannot_rearm_until_expiry() 
 
 #[test]
 fn tiger_tally_arc_zone_math_hand_derived() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Frozen buff_TigerTally_Qup values T1..T5: 0.10, 0.125, 0.15, 0.175, 0.20.
     // Hand-derived exact fractions: (tier + 3) / 40.
     let boss: Vec<(u128, u128)> = (1u128..=5).map(|t| reduced(t + 3, 40)).collect();

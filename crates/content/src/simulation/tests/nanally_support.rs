@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn source_request(source: &str, tier: u32) -> GameScenarioRequest {
@@ -217,12 +218,7 @@ fn nanally_support_talent_is_independent_of_r3_and_failed_primary_energy_falls_b
             req.actions.truncate(1);
             req.relative_duration_us = 2_000_000;
             req.targets[0].resistance = Ratio::one();
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(
-                report["execution_completed"], true,
-                "{} {}",
-                report["halt_diagnostic"], report["rejected_action"]
-            );
+            let report = run_completed(&req);
             let packets = hits(
                 &report,
                 crate::characters::nanally::support::ENTRY.damage_effect_id,

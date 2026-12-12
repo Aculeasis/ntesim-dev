@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn request() -> GameScenarioRequest {
@@ -70,9 +71,7 @@ fn append(
     });
 }
 
-fn exact(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact;
 
 fn append_synthetic(
     request: &mut GameScenarioRequest,
@@ -130,12 +129,7 @@ fn far_side_of_the_moon_scales_native_daffodil_skill_normal_and_burst_packets_by
     baseline.actors[0].gear_procs.clear();
     baseline.actors[0].weapon_id.clear();
     let base_report = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
-    let report = run_game_scenario(&equipped, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&equipped);
     assert_eq!(base_report["execution_completed"], true);
     let base_hits = base_report["hit_receipts"].as_array().unwrap();
     let hits = report["hit_receipts"].as_array().unwrap();
@@ -456,9 +450,7 @@ fn rejected_redirect_skill_does_not_refresh_the_far_side_of_the_moon_window() {
     );
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({
@@ -555,18 +547,7 @@ fn far_side_moon_projection_binds_five_curves() {
 
 #[test]
 fn far_side_moon_tier_values_hand_derived() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Frozen CT_ForkBuff decimals reduced to exact fractions, no core calls.
     // CritUp = LakshanaUp: 0.16 -> 4/25, 0.20 -> 1/5, 0.24 -> 6/25, 0.28 -> 7/25, 0.32 -> 8/25.
     let crit_decimals = [(16, 100), (20, 100), (24, 100), (28, 100), (32, 100)];

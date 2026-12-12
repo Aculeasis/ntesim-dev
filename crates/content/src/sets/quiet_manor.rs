@@ -2,9 +2,7 @@ use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, RefreshPolicy};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
@@ -62,43 +60,21 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         duration_us,
         max_stacks,
     } = grant;
-    let state = &mut *ctx.state;
-    let bonus = ExactFraction::from_ratio(mental_bonus_per_stack)?;
-    let mut declaration = TimedBuffDeclaration::reset(
-        "quiet_manor.mental_damage",
-        "set:Suit12",
-        BuffRecipient::SelfActor,
-        duration_us,
-        BuffStackingScope::PerSource,
-        std::collections::BTreeMap::from([("mental_damage_bonus".into(), bonus)]),
-    );
-    declaration.refresh_policy = RefreshPolicy::IndependentReplaceEarliest;
-    declaration.max_stacks = max_stacks;
-    state.apply_buff(actor_index, declaration)?;
-    state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    let deadline = state
-        .current_time_us
-        .checked_add(duration_us)
-        .ok_or("Quiet Manor expiry overflow")?;
-    if deadline <= ctx.request.absolute_limit_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue
-            .push(crate::simulation::events::ScheduledGameEvent {
-                time_us: deadline,
-                priority: ntesim_core::execution::CausalPriority::BuffTickOrExpiry,
-                seq: *ctx.sequence,
-                data: crate::simulation::events::GameEventData::Content(
-                    ContentEvent::BuffLifecycleExpiry,
-                ),
-            });
+    let stacks = super::stacks::IndependentStacks {
+        id: "quiet_manor.mental_damage",
+        source: "set:Suit12",
+        stat: "mental_damage_bonus",
+        overflow: "Quiet Manor expiry overflow",
     }
-    let stacks: u32 = state
-        .buffs
-        .instances()
-        .iter()
-        .filter(|buff| buff.id == "quiet_manor.mental_damage" && buff.owner_actor == actor_index)
-        .map(|buff| buff.stacks)
-        .sum();
+    .grant(
+        ctx,
+        actor_index,
+        mental_bonus_per_stack,
+        duration_us,
+        max_stacks,
+        1,
+    )?;
+    let state = &*ctx.state;
     ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),

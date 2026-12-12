@@ -1,6 +1,7 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use serde_json::{Value, json};
+use crate::simulation::tests::support::run_completed;
+use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::daffodil_actions::request();
@@ -20,7 +21,7 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 pub(super) fn action(time: u64, ability: &str, packet: &str, cost: u64) -> GameActionCommand {
-    super::daffodil_actions::make_action(time, 0, ability, packet, cost, 0)
+    super::support::make_action(time, 0, ability, packet, cost, 0)
 }
 pub(super) fn normal(time: u64) -> GameActionCommand {
     action(
@@ -53,22 +54,13 @@ pub(super) fn chain(req: &mut GameScenarioRequest, mut time: u64) -> u64 {
     }
     time
 }
-pub(super) fn run(req: &GameScenarioRequest) -> Value {
-    let result = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        result["execution_completed"], true,
-        "{} {}",
-        result["halt_diagnostic"], result["rejected_action"]
-    );
-    result
-}
 #[test]
 fn daffodil_clock_two_real_chains_keep_exact_native_contacts_and_single_aoe_energy() {
     for targets in [1, 3] {
         let mut req = request(targets);
         assert_eq!(chain(&mut req, 0), 6_001_664);
         assert_eq!(chain(&mut req, 6_001_664), 12_003_328);
-        let report = run(&req);
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 38 * targets);
         let hits: Vec<_> = report["hit_receipts"]
             .as_array()
@@ -106,7 +98,7 @@ fn daffodil_clock_two_real_chains_keep_exact_native_contacts_and_single_aoe_ener
 fn daffodil_skill_starts_cooldown_at_notify_and_delivers_distinct_late_requests() {
     let mut req = request(2);
     req.actions = vec![skill(0)];
-    let report = run(&req);
+    let report = run_completed(&req);
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -127,14 +119,14 @@ fn daffodil_skill_starts_cooldown_at_notify_and_delivers_distinct_late_requests(
         16_182_290
     );
     *req.actions.last_mut().unwrap() = skill(16_182_290);
-    assert_eq!(run(&req)["hits_settled"], 32);
+    assert_eq!(run_completed(&req)["hits_settled"], 32);
 }
 #[test]
 fn daffodil_finale_applies_eyes_at_commit_but_hp_begins_at_the_real_late_notify() {
     let mut req = request(1);
     req.actors[0].initial_energy = 120;
     req.actions = vec![burst(0)];
-    let report = run(&req);
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 14);
     assert_eq!(hits[0]["time_us"], 2_849_375);
@@ -187,7 +179,10 @@ fn daffodil_finale_blocks_jump_and_switch_until_cinematic_release() {
         target_actor_index: 1,
         cooldown_us: 0,
     };
-    assert_eq!(run(&req)["final_buff_state"]["active_actor_index"], 1);
+    assert_eq!(
+        run_completed(&req)["final_buff_state"]["active_actor_index"],
+        1
+    );
 }
 #[test]
 fn daffodil_zero_damage_requests_do_not_pause_or_create_energy() {
@@ -200,7 +195,7 @@ fn daffodil_zero_damage_requests_do_not_pause_or_create_energy() {
     }
     assert_eq!(now, 5_857_364);
     req.actions.push(normal(now));
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 20);
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
     assert!(report["final_actor_states"][0]["cycle"].is_null());
@@ -221,7 +216,7 @@ fn daffodil_cycle_efficiency_overflow_and_first_living_recipient_preserve_charge
         }
         chain(&mut req, 0);
         chain(&mut req, 6_001_664);
-        let report = run(&req);
+        let report = run_completed(&req);
         let actor = &report["final_actor_states"][0];
         assert_eq!(actor["cycle"]["current"], 100);
         assert_eq!(actor["cycle"]["overflow"], 32);
@@ -233,7 +228,7 @@ fn daffodil_cycle_efficiency_overflow_and_first_living_recipient_preserve_charge
     let mut req = request(1);
     req.actors[0].initial_energy = 120;
     req.actions = vec![burst(0)];
-    let report = run(&req);
+    let report = run_completed(&req);
     assert!(report["final_actor_states"][0]["cycle"].is_null());
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
 }

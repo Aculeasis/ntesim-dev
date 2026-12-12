@@ -57,21 +57,7 @@ fn dot_tick_times(report: &Value, target_index: u64) -> Vec<u64> {
         .collect()
 }
 
-fn packet_charge(effect_id: &str) -> ExactFraction {
-    let row = ntesim_data::native_action_metadata::resolve_damage_effect(
-        "ntesim-current",
-        ntesim_data::stat_projection::frozen_tables(),
-        effect_id,
-    )
-    .unwrap();
-    let raw = row
-        .raw_row
-        .as_ref()
-        .and_then(|row| row.get("ChargeAdd"))
-        .unwrap_or_else(|| panic!("{effect_id} has no ChargeAdd row"));
-    let scalar = ntesim_data::native::parse_native_scalar(raw).unwrap();
-    ExactFraction::new(scalar.numerator(), scalar.denominator()).unwrap()
-}
+use crate::simulation::tests::support::packet_charge;
 
 #[test]
 fn nest_bird_continuing_cycles_mark_both_dummies_through_two_off_field_bursts() {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn ultra_action(timestamp_us: u64) -> GameActionCommand {
@@ -269,12 +270,7 @@ fn nest_bird_all_refinements_refresh_each_dot_recipient_while_wearer_is_off_fiel
     for tier in 1..=5 {
         let mut req = equipped_request(tier);
         req.relative_duration_us = 48_999_999;
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let ticks = dot_ticks(&report);
         assert_eq!(ticks.len(), 58);
         let marks = gaze_marks(&report);
@@ -344,12 +340,7 @@ fn vile_ash_application_uses_living_recipients_at_impact() {
     req.targets[0].hp_current = 1;
     req.targets[0].hp_max = 1;
     req.relative_duration_us = 51_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = dot_ticks(&report);
     assert_eq!(ticks.len(), 29);
     assert!(ticks.iter().all(|hit| hit["target_index"] == 1));
@@ -365,12 +356,7 @@ fn defeated_wearer_stops_future_dot_and_equipment_refresh() {
         actor_index: 0,
         delivered_damage: req.actors[0].initial_hp,
     }];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let ticks = dot_ticks(&report);
     assert_eq!(ticks.len(), 12);
     assert_eq!(ticks.last().unwrap()["time_us"], 11_697_196);

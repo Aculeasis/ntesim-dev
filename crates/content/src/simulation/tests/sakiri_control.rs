@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::Value;
 
 fn source() -> &'static str {
@@ -154,12 +155,7 @@ fn sakiri_after_hit_control_reaches_zero_rounded_loss_but_not_a_defeated_target(
         numerator: 1,
         denominator: 1000,
     };
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert!(hits.iter().all(|hit| hit["applied_hp_loss"] == 0));
     assert_eq!(
@@ -207,12 +203,7 @@ fn sakiri_control_models_require_strict_acceptance_before_committing_the_cast() 
         *ability_id = "GA_Sagiri_UltraSkill".into();
         *damage_effect_id = "GE_Player_Sagiri_UltraSkill1_Damage".into();
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    run_completed(&req);
 }
 
 #[test]

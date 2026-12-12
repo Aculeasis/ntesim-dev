@@ -107,13 +107,7 @@ fn mint_skill(timestamp_us: u64, actor_index: usize) -> GameActionCommand {
     }
 }
 
-fn switch(timestamp_us: u64, target_actor_index: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us,
-        target_actor_index,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 fn trace_events<'a>(report: &'a serde_json::Value, kind: &str) -> Vec<&'a serde_json::Value> {
     report["trace"]
@@ -324,7 +318,7 @@ fn hotori_recording_keeps_one_slot_per_owner_and_at_most_three_owners() {
         switch(16_000_000, 0),
         hotori_burst(BURST_TIME_US),
     ];
-    let report = super::edgar_full::run(&dedupe);
+    let report = super::support::run_completed(&dedupe);
     let records = trace_events(&report, "hotori_record_slot");
     assert_eq!(records.len(), 1);
     assert_eq!(records[0]["time_us"], SWITCH_TO_ALLY_US);
@@ -360,7 +354,7 @@ fn hotori_recording_keeps_one_slot_per_owner_and_at_most_three_owners() {
         switch(18_000_000, 0),
         hotori_burst(BURST_TIME_US),
     ];
-    let report = super::edgar_full::run(&capped);
+    let report = super::support::run_completed(&capped);
     let records = trace_events(&report, "hotori_record_slot");
     assert_eq!(records.len(), 3);
     for (record, (owner, ability)) in records.iter().zip([

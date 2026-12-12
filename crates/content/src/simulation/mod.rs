@@ -54,6 +54,7 @@ mod validation;
 pub(crate) mod vitals;
 
 pub use fraction::ExactFraction;
+pub(crate) use fraction::native_fraction;
 pub use model::{
     ActionMetadata, ActionMetadataOccurrence, GameActionAdmissionOrder, GameActionCommand,
     GameActorConfig, GameActorDamageEvent, GameActorDamageReceipt, GameActorHpCostEvent,

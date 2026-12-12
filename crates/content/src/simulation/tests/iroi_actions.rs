@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 const NORMAL_STARTS: [u64; 5] = [0, 506_352, 1_590_159, 2_249_850, 3_239_721];
@@ -25,28 +26,7 @@ fn ivory_fixture(req: &mut GameScenarioRequest) {
     req.relative_duration_us = 500_000;
 }
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -133,15 +113,7 @@ fn iroi_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             "{}",
             report["halt_diagnostic"]
         );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Test Skill (GA_Oneiroi_Skill / GE_Player_Oneiroi_Skill_Gun_Damage)
@@ -500,7 +472,7 @@ fn iroi_normal_chain_keeps_off_field_owner_and_pending_or_missed_hits() {
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let projectiles = packets(&report, "GE_Player_Oneiroi_Melee3_Damage");
     assert_eq!(projectiles.len(), 8);
     assert!(projectiles.iter().all(|hit| hit["actor_index"] == 0));
@@ -825,12 +797,7 @@ fn iroi_plunge_damage_category_and_moon() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     let hit = &report["hit_receipts"][0];
     assert_eq!(
@@ -856,12 +823,7 @@ fn iroi_daydream_branch_spends_moon_and_falls_back_on_insufficient_moon() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(
         crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
@@ -878,12 +840,7 @@ fn iroi_daydream_branch_spends_moon_and_falls_back_on_insufficient_moon() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = packets(&report, "GE_Player_Oneiroi_Branch1_Damage");
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0]["non_crit_damage"], json!("184/1"));
@@ -898,12 +855,7 @@ fn iroi_daydream_branch_spends_moon_and_falls_back_on_insufficient_moon() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = packets(&report, "GE_Player_Oneiroi_Branch5_Damage");
     assert_eq!(hits.len(), 35);
     assert_eq!(hits[0]["non_crit_damage"], json!("237/2"));
@@ -1038,12 +990,7 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
         target_actor_index: 1,
         cooldown_us: 0,
     }];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
 
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()

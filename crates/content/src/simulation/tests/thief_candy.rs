@@ -3,7 +3,7 @@ use crate::simulation::metadata::{ActionMetadata, InputActionRole, MetadataProve
 use crate::simulation::state::GameSimulatorState;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::json;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 fn t1_proc() -> GearProcConfig {
     GearProcConfig::ThiefCandyDodge {
@@ -86,9 +86,7 @@ fn damage_bonus_at(state: &GameSimulatorState, time_us: u64) -> Option<ExactFrac
         .map(|ratio| ExactFraction::new(ratio.numerator.into(), ratio.denominator.into()).unwrap())
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({

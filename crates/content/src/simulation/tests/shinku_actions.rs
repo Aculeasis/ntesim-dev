@@ -1,28 +1,8 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -110,21 +90,8 @@ fn shinku_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Shinku_Skill / GE_Player_Shinku_Skill1_1_Damage)
@@ -147,12 +114,7 @@ fn shinku_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 3);
         let receipts = report["hit_receipts"].as_array().unwrap();
         let skill_packets = [
@@ -211,12 +173,7 @@ fn shinku_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             60,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 9);
         let receipts = report["hit_receipts"].as_array().unwrap();
         let burst_packets = [
@@ -282,12 +239,7 @@ fn shinku_a6_applies_defense_ignore_and_rage_skill_ratio_bonus() {
         0,
         6_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 3);
     let receipts = report["hit_receipts"].as_array().unwrap();
     for (receipt, (packet_id, rate_milli)) in receipts.iter().zip([
@@ -320,12 +272,7 @@ fn shinku_burst_applies_a2_resistance_reduction_after_its_first_same_time_hit() 
         60,
         20_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 9);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let packet_schedule = [
@@ -380,12 +327,7 @@ fn shinku_off_field_delivery_and_target_boundary_checks() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 3);
     for (receipt, packet_id) in report["hit_receipts"].as_array().unwrap().iter().zip([
         "GE_Player_Shinku_Skill1_1_Damage",
@@ -515,12 +457,7 @@ fn shinku_normal_chain_damage_multiplicity_loop_and_resonance() {
                 )
             })
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 11);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 11);
@@ -779,12 +716,7 @@ fn shinku_normal_chain_strict_and_pending_final_stage() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
 
     let mut req_exit = request();
@@ -849,12 +781,7 @@ fn shinku_skill_and_burst_deliver_the_native_packet_counts() {
         req.actors[0].talent_levels = None;
         req.actors[0].purchased_skill_level = 8;
         req.actions = vec![make_action(0, 0, ability, primary, 0, 0)];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], expected_hits);
     }
 }
@@ -878,12 +805,7 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
             req.actors[0].talent_levels = Some([1, 1, level]);
             req.actors[0].initial_energy = 0;
             req.actions = vec![make_action(0, 0, "GA_Shinku_UltraSkill", packet_id, 0, 0)];
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(
-                report["execution_completed"], true,
-                "{} {}",
-                report["halt_diagnostic"], report["rejected_action"]
-            );
+            let report = run_completed(&req);
             assert_eq!(report["hits_settled"], 1);
             assert_eq!(
                 crate::simulation::tests::support::json_hit_at(&report, 0)["action"]["ability_id"],
@@ -932,12 +854,7 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
             0,
         ),
     ];
-    let report = run_game_scenario(&sequence, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&sequence);
     assert_eq!(report["hits_settled"], 11);
     assert_eq!(
         crate::simulation::tests::support::json_hit_at(&report, 9)["packet"]["damage_effect_id"],
@@ -973,12 +890,7 @@ fn shinku_direct_followup_packet_requires_exact_strict_acceptance() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
 }
 
@@ -998,7 +910,7 @@ fn shinku_two_continuing_cycles_preserve_resources_and_state() {
         }
     ";
     let req = super::support::live_source_request(source);
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let owner = &report["final_actor_states"][0];
     assert_eq!(owner["spent_energy"], 120);
     assert_eq!(owner["energy_conserved"], true);
@@ -1080,12 +992,7 @@ fn shinku_surging_crimson_full_rotation_loop() {
 
     req.actions = actions;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["success"], true);
 
     // Hit breakdown:
@@ -1223,12 +1130,7 @@ fn shinku_a6_boosts_only_rage_skill_and_rage_burst_packets_and_skill_uses_3s_cd(
         ),
     ];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let find_first = |effect_id: &str, min_time: u64| {
         receipts
@@ -1349,12 +1251,7 @@ fn shinku_cycle_accrual_and_zero_cycle_packets_match_client_heterochrome() {
     ));
     req.actions = actions;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 71);
 
     let cycle_events: Vec<&serde_json::Value> = report["trace"]

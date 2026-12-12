@@ -29,10 +29,3 @@ pub(crate) fn validate_config(
         duration_us: *duration_us,
     })
 }
-
-pub(crate) fn validate_deadline(
-    ctx: &crate::gear::validation::DeadlineContext<'_>,
-    duration_us: &u64,
-) -> Result<(), String> {
-    crate::gear::validation::validate_cast_deadline(ctx, *duration_us)
-}

@@ -1,30 +1,6 @@
 use super::*;
 
-fn cast(t: u64, actor: usize, ultimate: bool, delay: u64) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us: t,
-        actor_index: actor,
-        ability_id: if ultimate {
-            "GA_Mint019_UltraSkill"
-        } else {
-            "GA_Mint019_Melee"
-        }
-        .into(),
-        damage_effect_id: if ultimate {
-            "GE_Player_Mint_UtraSkill1_Damage_New"
-        } else {
-            "GE_Player_Mint_Melee1_Damage_New"
-        }
-        .into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: delay,
-    }
-}
+use crate::simulation::tests::support::mint_cast as cast;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -75,7 +51,7 @@ fn blast_candy_uses_self_base_atk_refresh_and_exact_expiry_before_hits() {
                 *cooldown_us = 20_000_000;
             }
         }
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let hit = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -105,13 +81,13 @@ fn blast_candy_preserves_off_field_delivery_without_buffing_the_active_ally() {
     req.action_metadata
         .insert(0, research_request().action_metadata[&0].clone());
     super::support::append_synthetic_cast(&mut req, 4_000_000, Other, 1_000_000, None);
-    req.actions.push(super::reactions::switch(4_100_000, 1));
+    req.actions.push(super::support::switch(4_100_000, 1));
     super::support::append_synthetic_cast(&mut req, 4_200_000, Other, 0, None);
     if let GameActionCommand::InvokeAbility { actor_index, .. } = &mut req.actions[3] {
         *actor_index = 1;
     }
     req.action_metadata.remove(&0);
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()

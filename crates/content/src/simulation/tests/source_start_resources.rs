@@ -1,11 +1,6 @@
 use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
 
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 
 fn assert_replay(result: &SourceScenarioReport) {
     let native =

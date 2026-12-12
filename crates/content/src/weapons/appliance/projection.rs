@@ -11,17 +11,8 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Appliance parameters missing")?;
-    if parameters.len() != 1
-        || !parameters[0]["name_id"]
-            .as_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("buff_Appliance_Up"))
-        || parameters[0]["b_is_percent"] != true
-    {
-        return Err("unsupported Appliance parameters or unit hint".into());
-    }
+    let parameters = crate::build::WeaponParameters::read(&native, "Appliance")?;
+    let parameters = parameters.ordered(&[("buff_Appliance_Up", true)])?;
     let proc = GearProcConfig::ApplianceDamage {
         damage_bonus: ratio(receipt(&parameters[0]["selected"]["value"])?)?,
     };

@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::{DamageElement, InputActionRole};
+use crate::simulation::tests::support::run_completed;
 use serde_json::Value;
 
 fn request(with_weapon: bool) -> GameScenarioRequest {
@@ -143,9 +144,7 @@ fn add_ally_for_switch(request: &mut GameScenarioRequest) {
     request.actors.push(ally);
 }
 
-fn exact(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact;
 
 fn assert_research_action_identities(request: &GameScenarioRequest) {
     for (index, metadata) in &request.action_metadata {
@@ -393,12 +392,7 @@ fn nanally_accepted_utility_removal_cannot_apply_a_raging_flames_skill_stack() {
         "GE_Player_Nanally_Skill1_Damage",
         0,
     );
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(
         report["trace"]
             .as_array()

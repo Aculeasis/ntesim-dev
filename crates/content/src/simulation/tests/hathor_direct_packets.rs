@@ -1,5 +1,7 @@
-use super::hathor_actions::{make_action, request};
+use super::hathor_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -26,12 +28,7 @@ fn hathor_branch_and_airattack_are_bounded_direct_packets() {
             req.actors[0].initial_energy = 0;
             req.actions = vec![make_action(0, 0, "GA_Hathor_Melee", damage_effect_id, 0, 0)];
 
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(
-                report["execution_completed"], true,
-                "{} {}",
-                report["halt_diagnostic"], report["rejected_action"]
-            );
+            let report = run_completed(&req);
             assert_eq!(report["hits_settled"], 1);
             let hit = &report["hit_receipts"][0];
             assert_eq!(hit["time_us"], 100);
@@ -148,12 +145,7 @@ fn hathor_direct_packet_inputs_settle_one_hit() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
 }
 

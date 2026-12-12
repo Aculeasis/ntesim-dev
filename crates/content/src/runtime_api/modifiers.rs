@@ -147,10 +147,6 @@ pub(crate) struct HexedModifiers {
     pub followup_damage_bonus: ExactFraction,
 }
 
-pub(crate) struct PacketCycleGrant {
-    pub raw: ExactFraction,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct HealingSettlement {
     pub(crate) gross: u64,

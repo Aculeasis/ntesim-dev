@@ -1,5 +1,7 @@
-use super::daffodil_actions::{make_action, request};
+use super::daffodil_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -34,12 +36,7 @@ fn daffodil_branch_and_entry_packets_are_bounded_direct_inputs() {
                 0,
             )];
 
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(
-                report["execution_completed"], true,
-                "{} {}",
-                report["halt_diagnostic"], report["rejected_action"]
-            );
+            let report = run_completed(&req);
             assert_eq!(report["hits_settled"], 1);
             let hit = &report["hit_receipts"][0];
             assert_eq!(hit["time_us"], 100);
@@ -199,12 +196,7 @@ fn daffodil_direct_branch_packet_settles_one_hit() {
         0,
     )];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
 }
 

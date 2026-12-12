@@ -1,4 +1,4 @@
-use super::super::{baicang_actions, edgar_full::run};
+use super::super::{baicang_actions, support::run_completed as run};
 
 #[test]
 fn baicang_resonance_6_boosts_the_active_ally_only_during_the_domain() {
@@ -14,7 +14,7 @@ fn baicang_resonance_6_boosts_the_active_ally_only_during_the_domain() {
         mint.initial_energy = 0;
         req.actors.push(mint);
         let normal = |time| {
-            baicang_actions::make_action(
+            crate::simulation::tests::support::make_action(
                 time,
                 1,
                 "GA_Mint019_Melee",
@@ -24,7 +24,7 @@ fn baicang_resonance_6_boosts_the_active_ally_only_during_the_domain() {
             )
         };
         req.actions = vec![
-            baicang_actions::make_action(
+            crate::simulation::tests::support::make_action(
                 0,
                 0,
                 "GA_Cang_UltraSkill",
@@ -32,7 +32,7 @@ fn baicang_resonance_6_boosts_the_active_ally_only_during_the_domain() {
                 120,
                 0,
             ),
-            super::super::reactions::switch(2_866_837, 1),
+            super::super::support::switch(2_866_837, 1),
             normal(3_000_000),
             normal(20_000_000),
         ];

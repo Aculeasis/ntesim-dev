@@ -1,3 +1,4 @@
+import { popupLeft } from '../../components/ui/popup';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -21,7 +22,7 @@ export function EventTooltip({
     const host = anchor.getBoundingClientRect();
     const above = host.top - box.height - 8;
     setPosition({
-      left: Math.max(8, Math.min(host.left, innerWidth - box.width - 8)),
+      left: popupLeft(host.left, box.width, innerWidth),
       top: Math.max(
         8,
         Math.min(above >= 8 ? above : host.bottom + 8, innerHeight - box.height - 8),

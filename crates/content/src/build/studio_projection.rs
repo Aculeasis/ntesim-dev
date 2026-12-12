@@ -83,18 +83,14 @@ fn native_action_metadata(
         let ability_id = item["Key"].as_str().ok_or("native ability key missing")?;
         let ability_index = item["Value"]["AbilityIndex"].as_u64();
         let input_role = ntesim_data::native_action_metadata::resolve_primary_role(ability_index)?;
-        let (input_role_name, primary_slot) = match input_role {
-            ntesim_data::native_action_metadata::NativePrimaryRole::Normal => {
-                ("normal", Some("attack"))
-            }
-            ntesim_data::native_action_metadata::NativePrimaryRole::RedirectSkill => {
-                ("redirect_skill", Some("skill"))
-            }
-            ntesim_data::native_action_metadata::NativePrimaryRole::Ultimate => {
-                ("ultimate", Some("burst"))
-            }
-            ntesim_data::native_action_metadata::NativePrimaryRole::Qte => ("qte", None),
-        };
+        use crate::simulation::metadata::{InputActionRole, PrimaryActionSlot};
+        let input_role_name = InputActionRole::from(input_role);
+        let primary_slot =
+            PrimaryActionSlot::from_input_role(input_role_name).map(|slot| match slot {
+                PrimaryActionSlot::Normal => "attack",
+                PrimaryActionSlot::Skill => "skill",
+                PrimaryActionSlot::Ultimate => "burst",
+            });
         let ability_metadata = ntesim_data::native_action_metadata::resolve_ability(
             content_id,
             tables,

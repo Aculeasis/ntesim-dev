@@ -554,19 +554,6 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     ctx.actor.character.hathor_mut()?.clock = Some(clock);
     Ok(())
 }
-pub(crate) fn cycle(
-    _req: &GameScenarioRequest,
-    effect: &str,
-) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    let Some(raw) =
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-    else {
-        return Ok(None);
-    };
-    Ok(Some(crate::runtime_api::PacketCycleGrant {
-        raw: crate::simulation::ExactFraction::new(raw.numerator(), raw.denominator())?,
-    }))
-}
 pub(crate) fn interrupt(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     owner: usize,

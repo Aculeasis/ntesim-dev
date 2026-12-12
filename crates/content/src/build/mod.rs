@@ -36,8 +36,9 @@ mod weapon_projection;
 pub(crate) use gear::project_gear;
 pub(crate) use weapon_projection::{
     StaticHpContribution, StaticHpRequest, StudioStaticHpEvidence, WeaponParameters,
-    add_base_hp_ratio, compile_weapon_values, finish_weapon_projection, weapon_seconds_to_us,
-    weapon_wearer_item,
+    add_base_hp_ratio, compile_weapon_values, equipped_item, finish_weapon_projection,
+    integral_micros, native_description, require_nonexclusive, upgrade_description,
+    weapon_seconds_to_us, weapon_wearer_item,
 };
 mod compiler;
 pub mod preview_projection;

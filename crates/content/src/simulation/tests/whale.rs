@@ -2,6 +2,7 @@
 use super::*;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn t1_proc() -> GearProcConfig {
@@ -22,9 +23,7 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 #[test]
 fn whale_projection_binds_five_curves_rejects_group_and_unit_changes() {
@@ -134,12 +133,7 @@ fn atk_request() -> crate::simulation::GameScenarioRequest {
 #[test]
 fn whale_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
     let req = atk_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 1000 static ATK + 1000 base ATK * 12/100 = 1120; M_bonus stays 1.
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
@@ -167,12 +161,7 @@ fn whale_initialization_records_the_model_without_actions_and_rejects_conflicts(
     let mut req = atk_request();
     req.actions.clear();
     req.action_metadata.clear();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"], json!([]));
 }
 
@@ -181,12 +170,7 @@ fn whale_unbroken_kill_never_heals() {
     let mut req = atk_request();
     req.targets[0].hp_max = 1;
     req.targets[0].hp_current = 1;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["final_target_states"][0]["hp_current"], 0);
     assert!(
         report["trace"]
@@ -600,12 +584,7 @@ fn whale_t5_broken_hit_end_to_end() {
     // authored gauges, Broken admission, ordinary bonuses and fatal Break HP
     // contributions through the native hit pipeline at all five refinements.
     let req = atk_request_with_proc(t5_proc());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"][0]["rounded_damage"], 1200);
 
     let mut bare = req.clone();

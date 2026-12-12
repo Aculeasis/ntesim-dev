@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::{ExactFraction, GameActorConfig};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -31,9 +32,7 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({
@@ -120,12 +119,7 @@ fn nakupeda_zero_rounded_shield_has_no_live_capacity() {
     req.actors[0].initial_hp_max = 1;
     req.actors[0].static_stats.hp = 1;
     req.actors[0].static_stats.base_hp = Some(1);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["proc_selection_receipts"][0]["outcome_index"], 1);
     assert!(
         report["final_actor_states"][0]
@@ -290,12 +284,7 @@ fn nakupeda_config_rejects_foreign_weapon() {
 #[test]
 fn nakupeda_damage_hook_leaves_damage_untouched() {
     let req = damage_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1000/1")
@@ -397,12 +386,7 @@ fn nakupeda_owner_defeat_cancels_settlement_after_audited_selection() {
             actor_index: 0,
             delivered_damage: 500,
         });
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             report["proc_selection_receipts"].as_array().unwrap().len(),
             1
@@ -458,12 +442,7 @@ fn nakupeda_icd_starts_on_successful_admission_and_is_ready_at_exact_deadline() 
     let ready = 30_000_000 + HANIEL_BURST_PAUSE_US;
     for (time, expected_draws) in [(ready - 1, 1), (ready, 2)] {
         req.actions[1].set_timestamp_us(time);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
         let selections = report["proc_selection_receipts"].as_array().unwrap();
         assert_eq!(selections.len(), expected_draws);
@@ -507,12 +486,7 @@ fn nakupeda_wearers_keep_independent_streams_and_cooldown_deadlines() {
         cooldown_us: 0,
     });
     req.actions.push(other_cast);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let selections = report["proc_selection_receipts"].as_array().unwrap();
     assert_eq!(selections.len(), 2);
     assert_eq!(selections[0]["actor_index"], 0);
@@ -729,12 +703,7 @@ fn nakupeda_shield_survives_switching_and_conserves_overkill() {
         actor_index: 0,
         delivered_damage: 800,
     });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let incoming = &report["incoming_damage_receipts"][0];
     assert_eq!(incoming["absorbed_by_shields"][0]["amount"], 200);
     assert_eq!(incoming["actual_hp_loss"], 500);
@@ -838,12 +807,7 @@ fn nakupeda_shield_sums_static_and_live_granter_bonus_before_final_rounding() {
 fn nakupeda_idle_expiry_keeps_the_actual_deadline_in_trace() {
     let mut req = ultimate_request(0);
     req.relative_duration_us = 20_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["max_proc_depth_reached"], 1);
     let expiry = report["trace"]
         .as_array()

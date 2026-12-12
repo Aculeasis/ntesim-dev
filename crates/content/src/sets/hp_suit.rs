@@ -1,9 +1,7 @@
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::metadata::InputActionRole;
-use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, RefreshPolicy};
 use ntesim_core::formula::Ratio;
 
 pub(crate) mod projection;
@@ -102,45 +100,21 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, grant: StackGrant) -> Result<
         max_stacks,
         stack_count,
     } = grant;
-    let state = &mut *ctx.state;
-    let bonus = ExactFraction::from_ratio(max_hp_bonus_per_stack)?;
-    let mut declaration = TimedBuffDeclaration::reset(
-        BUFF_ID,
-        "set:Suit10",
-        BuffRecipient::SelfActor,
+    let stacks = super::stacks::IndependentStacks {
+        id: BUFF_ID,
+        source: "set:Suit10",
+        stat: MAX_HP_BONUS_KEY,
+        overflow: "HP suit expiry overflow",
+    }
+    .grant(
+        ctx,
+        actor_index,
+        max_hp_bonus_per_stack,
         duration_us,
-        BuffStackingScope::PerSource,
-        std::collections::BTreeMap::from([(MAX_HP_BONUS_KEY.into(), bonus)]),
-    );
-    declaration.refresh_policy = RefreshPolicy::IndependentReplaceEarliest;
-    declaration.max_stacks = max_stacks;
-    for _ in 0..stack_count {
-        state.apply_buff(actor_index, declaration.clone())?;
-    }
-    state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    let deadline = state
-        .current_time_us
-        .checked_add(duration_us)
-        .ok_or("HP suit expiry overflow")?;
-    if deadline <= ctx.request.absolute_limit_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue
-            .push(crate::simulation::events::ScheduledGameEvent {
-                time_us: deadline,
-                priority: ntesim_core::execution::CausalPriority::BuffTickOrExpiry,
-                seq: *ctx.sequence,
-                data: crate::simulation::events::GameEventData::Content(
-                    ContentEvent::BuffLifecycleExpiry,
-                ),
-            });
-    }
-    let stacks: u32 = state
-        .buffs
-        .instances()
-        .iter()
-        .filter(|buff| buff.id == BUFF_ID && buff.owner_actor == actor_index)
-        .map(|buff| buff.stacks)
-        .sum();
+        max_stacks,
+        stack_count,
+    )?;
+    let state = &*ctx.state;
     let effective = crate::simulation::state::effective_hp_max(
         &state.buffs,
         state.actors[actor_index].hp_max_base,

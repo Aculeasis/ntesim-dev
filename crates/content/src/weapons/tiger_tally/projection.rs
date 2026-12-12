@@ -51,7 +51,7 @@ pub(crate) fn project(
         boss_damage_bonus: ratio(parameter("buff_TigerTally_Qup")?)?,
         boss_damage_duration_us,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -60,10 +60,7 @@ pub(crate) fn project(
         json!({
             "runtime_execution_validated": true,
             "excluded_native_clauses": [],
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            }
+            "native_description": description
         }),
     )
 }

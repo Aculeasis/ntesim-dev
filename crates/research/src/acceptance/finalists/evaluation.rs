@@ -48,25 +48,10 @@ pub fn evaluate_finalist(
         return Err("composition slots must be 4 distinct characters".into());
     }
 
-    let entities = coverage["entities"]
-        .as_array()
-        .ok_or("coverage entities missing")?;
-    let mut released_ids = BTreeSet::new();
-    for e in entities {
-        if let (Some("character"), Some("released"), Some(id)) = (
-            e["kind"].as_str(),
-            e["availability"].as_str(),
-            e["id"].as_str(),
-        ) {
-            released_ids.insert(id.to_string());
-        }
-    }
+    let released_ids = crate::teams::released_profiles(coverage)?;
 
     for slug in &slots {
-        let profile = get_character_profile(slug)?;
-        if !released_ids.contains(profile.character_id) {
-            return Err(format!("character {slug} is not released"));
-        }
+        crate::teams::check_released_profile(&released_ids, slug)?;
     }
 
     let variants = parse_published_variants_csv(variants_csv)?;

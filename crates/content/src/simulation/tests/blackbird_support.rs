@@ -34,12 +34,10 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
         target.defense = 1080;
         target.resistance = Ratio::zero();
     }
-    req.actions = vec![super::reactions::switch(0, 1)];
+    req.actions = vec![super::support::switch(0, 1)];
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 fn qte(report: &Value) -> Vec<&Value> {
     report["hit_receipts"]
         .as_array()
@@ -153,11 +151,11 @@ fn blackbird_support_attack_recovery_and_switch_lock_have_distinct_causal_bounda
     assert_eq!(run(&req)["execution_completed"], true);
     req.actions[1] = normal(1_461_880);
     assert_eq!(run(&req)["execution_completed"], false);
-    req.actions[1] = super::reactions::switch(1_473_208, 0);
+    req.actions[1] = super::support::switch(1_473_208, 0);
     let report = run(&req);
     assert_eq!(report["execution_completed"], false);
     assert_eq!(report["rejected_action"]["reason"]["until_us"], 1_473_209);
-    req.actions[1] = super::reactions::switch(1_473_209, 0);
+    req.actions[1] = super::support::switch(1_473_209, 0);
     assert_eq!(run(&req)["execution_completed"], true);
 }
 

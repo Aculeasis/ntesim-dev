@@ -2,6 +2,7 @@ use super::*;
 use crate::characters::haniel::stats;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use serde_json::json;
 
@@ -131,20 +132,15 @@ fn haniel_nova_waits_for_the_last_expiry_after_reapplication_or_overlap() {
         let mut req = request();
         req.actors[1].static_stats.cycle_intensity = haniel_ci;
         req.actions = vec![
-            super::reactions::switch(0, 1),
-            super::reactions::switch(2_000_000, 0),
+            super::support::switch(0, 1),
+            super::support::switch(2_000_000, 0),
         ];
         req.incoming_damage_events.push(GameActorDamageEvent {
             timestamp_us: 6_000_000,
             actor_index: 1,
             delivered_damage: 1_000_000,
         });
-        let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            r["execution_completed"], true,
-            "{} {}",
-            r["halt_diagnostic"], r["rejected_action"]
-        );
+        let r = run_completed(&req);
         assert_eq!(r["final_actor_states"][1]["hp"], 0);
         let rows = r["atk_transfers"].as_array().unwrap();
         assert_eq!(rows.len(), 1);
@@ -158,8 +154,8 @@ fn haniel_nova_waits_for_the_last_expiry_after_reapplication_or_overlap() {
 fn haniel_nova_combat_exit_rolls_back_and_reentry_opens_a_fresh_membership() {
     let mut req = request();
     req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::reactions::switch(7_000_000, 0),
+        super::support::switch(0, 1),
+        super::support::switch(7_000_000, 0),
     ];
     req.relative_duration_us = 13_000_000;
     req.combat_transition_events = [(6_000_000, true), (6_500_000, false)]
@@ -170,12 +166,7 @@ fn haniel_nova_combat_exit_rolls_back_and_reentry_opens_a_fresh_membership() {
             leaving,
         })
         .collect();
-    let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        r["execution_completed"], true,
-        "{} {}",
-        r["halt_diagnostic"], r["rejected_action"]
-    );
+    let r = run_completed(&req);
     let rows = r["atk_transfers"].as_array().unwrap();
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[1]["cause"], "combat_exit");
@@ -191,18 +182,13 @@ fn haniel_nova_missing_attack_rejects_before_switch_spend_but_explicit_zero_is_v
         req.targets.push(req.targets[0].clone());
         req.targets[1].target_index = 1;
         req.aim_targets.insert(0, target);
-        req.actions = vec![super::reactions::switch(0, 1)];
+        req.actions = vec![super::support::switch(0, 1)];
         req.targets[target].original_atk = None;
         let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
         assert!(error.contains("original_atk"), "{error}");
         req.targets[target].original_atk = Some(0);
         req.targets[1 - target].original_atk = None;
-        let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            r["execution_completed"], true,
-            "{} {}",
-            r["halt_diagnostic"], r["rejected_action"]
-        );
+        let r = run_completed(&req);
         assert_eq!(r["hits_settled"], 3);
         assert!(r["atk_transfers"].is_null());
         assert_eq!(r["final_target_states"][target]["attack"], json!("0/1"));
@@ -212,7 +198,7 @@ fn haniel_nova_missing_attack_rejects_before_switch_spend_but_explicit_zero_is_v
 #[test]
 fn haniel_nova_dead_target_and_locked_breakthrough_have_no_extraction() {
     let mut req = request();
-    req.actions = vec![super::reactions::switch(0, 1)];
+    req.actions = vec![super::support::switch(0, 1)];
     req.targets[0].hp_current = 1;
     let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert!(r["atk_transfers"].is_null());
@@ -222,12 +208,7 @@ fn haniel_nova_dead_target_and_locked_breakthrough_have_no_extraction() {
     req.actors[1].purchased_qte_level = Some(1);
     req.actors[1].character_max_level = Some(20);
     req.targets[0].original_atk = None;
-    let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        r["execution_completed"], true,
-        "{} {}",
-        r["halt_diagnostic"], r["rejected_action"]
-    );
+    let r = run_completed(&req);
     assert!(r["atk_transfers"].is_null());
 }
 
@@ -237,8 +218,8 @@ fn haniel_nova_flat_grant_changes_live_damage_without_reapplying_static_atk_perc
     req.actors[1].static_stats.elemental_bonus = Ratio::zero();
     req.actors[1].talent_levels = Some([1; 3]);
     req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::haniel_actions::make_action(
+        super::support::switch(0, 1),
+        super::support::make_action(
             6_000_000,
             1,
             "GA_Haniel_Melee",
@@ -247,12 +228,7 @@ fn haniel_nova_flat_grant_changes_live_damage_without_reapplying_static_atk_perc
             0,
         ),
     ];
-    let r = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        r["execution_completed"], true,
-        "{} {}",
-        r["halt_diagnostic"], r["rejected_action"]
-    );
+    let r = run_completed(&req);
     let hit = r["hit_receipts"]
         .as_array()
         .unwrap()

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { stringifyWasmInput } from '../../src/infrastructure/wasm/client.ts';
-import { parseLosslessJson } from '../../src/infrastructure/storage/lossless-json.ts';
+import { readFileSync } from 'node:fs';
+import { runNativeSuite } from '../native-suite.mjs';
 import { createReplay } from '../../src/domain/replay/model.ts';
 import { continuingEquipmentSources } from './equipment_scenarios.mjs';
 import { verifyImplicitSupportParity } from './implicit_support_parity.mjs';
@@ -187,8 +185,8 @@ export function verifyReplacementReplay(request, report) {
   assert.throws(() => createReplay(request, missing), /command identity/);
 }
 
-export async function verifySwitchReactionParity({ engine, simulate, input, cli }) {
-  await verifyImplicitSupportParity({ engine, simulate, input, cli });
+export async function verifySwitchReactionParity({ engine, simulate }) {
+  await verifyImplicitSupportParity({ engine, simulate });
   const swap = (timestamp_us, target_actor_index) => ({
     kind: 'switch_actor',
     timestamp_us,
@@ -221,16 +219,9 @@ export async function verifySwitchReactionParity({ engine, simulate, input, cli 
     }
     for (const seed of [0, 42]) {
       request.seed = seed;
-      writeFileSync(input, `[${stringifyWasmInput(request)}]`);
-      const native = spawnSync(cli, ['run-game-suite', input], {
-        encoding: 'utf8',
-        maxBuffer: 8 * 1024 * 1024,
-        timeout: 15000,
-      });
-      assert.ifError(native.error);
-      assert.equal(native.status, 0, native.stderr || native.stdout);
+      const native = runNativeSuite([request]);
       const report = await simulate(request);
-      assert.deepEqual(report, parseLosslessJson(native.stdout).reports[0]);
+      assert.deepEqual(report, native.reports[0]);
       assert.deepEqual(report, engine.simulateGame(request));
       assert.ok(report.execution_completed && report.invariants_passed, kind);
       const followupIndex = report.hit_receipts.findIndex(

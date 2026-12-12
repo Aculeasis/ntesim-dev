@@ -1,6 +1,6 @@
-use super::nanally_actions::make_action;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::make_action;
 
 const PACKET: &str = "GE_Player_Nanally_AirAttack1_Damage";
 fn request(level: u32, bonus: Ratio) -> GameScenarioRequest {
@@ -23,19 +23,8 @@ fn request(level: u32, bonus: Ratio) -> GameScenarioRequest {
     );
     req
 }
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &Default::default()).unwrap()
-}
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Nanally_Melee",
-        "GE_Player_Nanally_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::nanally_actions::normal;
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_plunge_requires_its_own_positive_airborne_profile() {

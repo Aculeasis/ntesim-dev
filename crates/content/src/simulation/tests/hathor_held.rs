@@ -1,35 +1,16 @@
+use super::hathor_actions::skill;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use serde_json::{Value, json};
-fn skill(time: u64) -> GameActionCommand {
-    super::hathor_actions::make_action(
-        time,
-        0,
-        "GA_Hathor_Skill",
-        "GE_Player_Hathor_Skill1_Damage",
-        0,
-        0,
-    )
-}
-fn hold(duration_us: u64) -> GameHoldInput {
-    GameHoldInput {
-        duration_us,
-        moving: false,
-        reserved_stocks: None,
-    }
-}
+use crate::simulation::tests::support::stationary_hold as hold;
+use serde_json::json;
 fn request(targets: usize, duration: u64) -> GameScenarioRequest {
     let mut req = super::hathor_clock::request(targets);
     req.actions = vec![skill(0)];
     req.hold_inputs.insert(0, hold(duration));
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
-fn power(report: &Value) -> &Value {
-    &report["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
-}
+use super::hathor_actions::power;
+use crate::simulation::tests::support::run_completed as run;
 fn incoming(req: &mut GameScenarioRequest, time: u64, damage: u64, source: bool) {
     let index = req.incoming_damage_events.len();
     req.incoming_damage_events.push(GameActorDamageEvent {

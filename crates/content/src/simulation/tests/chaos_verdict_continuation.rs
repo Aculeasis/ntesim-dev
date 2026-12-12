@@ -1,20 +1,10 @@
-use super::chaos_actions::make_action;
 use super::*;
 use serde_json::{Value, json};
 
 fn request(form: bool) -> GameScenarioRequest {
     super::chaos_verdict::request(3, form)
 }
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Melee",
-        "GE_Player_Chaos_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::chaos_actions::normal;
 fn hold(req: &mut GameScenarioRequest, time: u64, duration: u64) {
     req.hold_inputs.insert(
         req.actions.len(),
@@ -35,9 +25,7 @@ fn ordinary() -> GameScenarioRequest {
     hold(&mut req, 17_000_000, 1_000_000);
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 fn branch(report: &Value, command: usize) -> Vec<&Value> {
     report["hit_receipts"]
         .as_array()

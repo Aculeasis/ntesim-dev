@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture() -> GameScenarioRequest {
     super::redirect_weapon_fixture(
@@ -45,12 +46,7 @@ fn noros_buffs_only_successful_skill_and_uses_separate_buff_and_cooldown_boundar
     ] {
         append(&mut req, time, role, 0);
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 2000 total ATK +1000 base ATK*.12, then.5DEF. Recasts inside ICD never refresh.
     assert_eq!(
         report["hit_receipts"]
@@ -109,12 +105,7 @@ fn noros_off_field_hits_sample_self_buff_and_switching_keeps_cooldown() {
     });
     append(&mut req, 13_000_000, InputActionRole::RedirectSkill, 0);
     append(&mut req, 20_000_000, InputActionRole::RedirectSkill, 0);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"]
             .as_array()

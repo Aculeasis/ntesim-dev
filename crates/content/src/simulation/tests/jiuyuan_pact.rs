@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/jiuyuan-natural-pact-cycles.nte");
@@ -139,12 +140,7 @@ fn jiuyuan_pact_reapplication_is_inert_and_a_dead_target_stops_its_train() {
     let req = crate::dsl::compiler::compile_scenario(&source, Default::default())
         .unwrap()
         .request;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(attachments(&report).len(), 62);
     let mut req = request();
     req.targets[0].hp_current = 1;
@@ -158,12 +154,7 @@ fn jiuyuan_pact_immune_contacts_keep_the_train_and_source_death_removes_it() {
     for target in &mut req.targets {
         target.resistance = Ratio::one();
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(attachments(&report).len(), 124);
     assert!(
         attachments(&report)
@@ -180,12 +171,7 @@ fn jiuyuan_pact_immune_contacts_keep_the_train_and_source_death_removes_it() {
         actor_index: 0,
         delivered_damage: req.actors[0].initial_hp,
     }];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(
         attachments(&report)
             .iter()

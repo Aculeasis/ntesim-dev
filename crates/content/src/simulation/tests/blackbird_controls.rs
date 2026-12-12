@@ -1,4 +1,5 @@
-use super::blackbird_evolved_secondary::{burst, evolve_melee, hits, request as base_request};
+use super::blackbird_actions::{burst, evolve_melee};
+use super::blackbird_evolved_secondary::{hits, request as base_request};
 use super::*;
 use crate::characters::blackbird::secondary::{EVOLVE_PLUNGE, PLUNGE};
 use serde_json::{Value, json};
@@ -24,14 +25,7 @@ fn ordinary(time: u64) -> GameActionCommand {
     action
 }
 
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
+use crate::simulation::tests::support::jump;
 
 fn hold(req: &mut GameScenarioRequest, index: usize) {
     req.hold_inputs.insert(
@@ -44,9 +38,7 @@ fn hold(req: &mut GameScenarioRequest, index: usize) {
     );
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 fn malice(report: &Value) -> &Value {
     &report["final_actor_states"][0]["fractional_resources"]["blackbird.malice"]

@@ -18,28 +18,7 @@ fn normal(at: u64) -> GameActionCommand {
     )
 }
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -607,7 +586,7 @@ fn mint_normal_admits_switch_after_recovery_and_respects_defeated_targets() {
     ];
     req.relative_duration_us = 1_000_000;
 
-    let off_field = super::edgar_full::run(&req);
+    let off_field = super::support::run_completed(&req);
     assert_eq!(off_field["hits_settled"], 2);
     assert_eq!(off_field["hit_receipts"][0]["actor_index"], 0);
     assert_eq!(
@@ -764,7 +743,7 @@ fn mint_a5_two_casts_preserve_exact_expiry_and_replay() {
             req.actions
                 .push(normal(start + 6_199_568 - 326_256 - before_expiry));
         }
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         assert_eq!(report["hits_settled"], 8);
         assert_eq!(report["final_actor_states"][0]["energy_conserved"], true);
         for hit in report["hit_receipts"].as_array().unwrap() {
@@ -782,7 +761,7 @@ fn mint_a5_two_casts_preserve_exact_expiry_and_replay() {
             let crit: ExactFraction = serde_json::from_value(hit["crit_damage"].clone()).unwrap();
             assert_eq!(crit, non_crit.mul(multiplier).unwrap());
         }
-        assert_eq!(super::edgar_full::run(&req), report);
+        assert_eq!(super::support::run_completed(&req), report);
     }
 }
 

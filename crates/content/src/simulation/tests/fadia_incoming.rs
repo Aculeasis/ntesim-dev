@@ -49,7 +49,7 @@ fn fadia_intercepts_before_shields_and_preserves_one_hp_without_a_reverse_pass_m
     ally.slot = 2;
     req.actors.push(ally);
     req.incoming_damage_events = vec![event(0, 1, 1000), event(1_000_000, 0, 1000)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let first = &r["incoming_damage_receipts"][0];
     accounted(first);
     assert_eq!(first["actual_hp_loss"], 500);
@@ -81,7 +81,7 @@ fn incoming_defense_precedes_fadia_shares_and_never_mitigates_children_again() {
     req.incoming_damage_basis
         .insert(0, GameIncomingDamageBasis::BeforeDefense);
     req.targets[0].level = 80;
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let receipt = &r["incoming_damage_receipts"][0];
     assert_eq!(accounted(receipt), 500);
     assert_eq!(receipt["actual_hp_loss"], 250);
@@ -102,7 +102,7 @@ fn fadia_a1_replaces_the_total_share_and_odd_damage_preserves_the_original_pool(
         req.actors[0].initial_hp = 1000;
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(u32::from(a1));
         req.incoming_damage_events = vec![event(0, 1, damage)];
-        let r = super::edgar_full::run(&req);
+        let r = super::support::run_completed(&req);
         let receipt = &r["incoming_damage_receipts"][0];
         accounted(receipt);
         assert_eq!(receipt["actual_hp_loss"], original);
@@ -114,14 +114,14 @@ fn fadia_cannot_intercept_at_one_hp_and_dies_without_another_living_party_member
     let mut req = request();
     req.actors[0].initial_hp = 1;
     req.incoming_damage_events = vec![event(0, 1, 1000)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert!(r["incoming_damage_receipts"][0]["redirected"].is_null());
     assert_eq!(r["final_actor_states"][1]["hp"], 9000);
     req.actors[1].initial_hp = 0;
     req.actors[0].initial_hp = 100;
     req.active_actor_index = 0;
     req.incoming_damage_events = vec![event(0, 0, 1000)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let receipt = &r["incoming_damage_receipts"][0];
     accounted(receipt);
     assert_eq!(receipt["actual_hp_loss"], 100);
@@ -134,7 +134,7 @@ fn fadia_captures_survival_for_one_hit_and_rechecks_living_allies_on_the_next() 
     let mut req = request();
     req.actors[1].initial_hp = 100;
     req.incoming_damage_events = vec![event(0, 1, 1000), event(1_000_000, 0, 1000)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let first = &r["incoming_damage_receipts"][0];
     accounted(first);
     assert_eq!(first["overflow"], 400);
@@ -155,7 +155,7 @@ fn fadia_does_not_redistribute_explicit_paid_hp_costs() {
         source: "test.cost".into(),
         amount: 50,
     }];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["final_actor_states"][0]["hp"], 100);
     assert_eq!(r["final_actor_states"][1]["hp"], 9950);
     assert_eq!(r["hp_cost_receipts"][0]["actual_hp_loss"], 50);
@@ -204,7 +204,7 @@ fn fadia_does_not_redirect_a_dodge_immune_original_hit() {
     super::blackbird_secondary::stamina(&mut req, 100);
     req.actions = vec![super::blackbird_secondary::dash(0, false)];
     req.incoming_damage_events = vec![event(100000, 0, 1000)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let receipt = &r["incoming_damage_receipts"][0];
     accounted(receipt);
     assert!(receipt["redirected"].is_null());
@@ -221,7 +221,7 @@ fn fadia_redirected_hp_observations_feed_edgar_actual_loss_instead_of_the_reques
     super::edgar_actions::set_a5_vitals(&mut edgar, 10000);
     req.actors.push(edgar);
     req.incoming_damage_events = vec![event(0, 1, 1000)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     accounted(&r["incoming_damage_receipts"][0]);
     // Fadia loses 99 and Mint 500, both at 11000 Max HP: (99+500)/11000/.03.
     assert_eq!(

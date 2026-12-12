@@ -4,17 +4,14 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import as_completed, ThreadPoolExecutor
 import hashlib
-import json
-import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import time
-import tomllib
-from urllib.parse import unquote, urlsplit
 
 from cpu_limit import limit_cpus
+from file_checks import check_syntax, markdown_errors, repository_markdown_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -170,71 +167,8 @@ def run_suite(
 
 # --- Markdown link & anchor checking ---
 
-def without_fences(text: str) -> str:
-    return re.sub(r"^(`{3,}|~{3,}).*?^\1\s*$", "", text, flags=re.MULTILINE | re.DOTALL)
-
-
-def markdown_anchors(text: str) -> set[str]:
-    anchors, counts = set(), {}
-    for heading in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", without_fences(text), re.MULTILINE):
-        slug = re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
-        count = counts.get(slug, 0)
-        anchors.add(slug + (f"-{count}" if count else ""))
-        counts[slug] = count + 1
-    return anchors
-
-
-def repository_markdown_files(root: Path) -> list[Path]:
-    excluded = {"cache", ".cache", ".git", "node_modules", "target"}
-    results = []
-    for directory, children, files in os.walk(root):
-        children[:] = [child for child in children if child not in excluded]
-        for filename in files:
-            if filename.lower().endswith(".md"):
-                results.append((Path(directory) / filename))
-    return sorted(results)
-
-
 def check_markdown_links(root: Path, paths: list[str | Path] | None = None) -> list[str]:
-    if paths:
-        md_paths = [Path(p) if Path(p).is_absolute() else root / p for p in paths]
-        md_paths = [p for p in md_paths if p.suffix.lower() == ".md"]
-    else:
-        md_paths = repository_markdown_files(root)
-
-    errors = []
-    anchor_cache: dict[Path, set[str]] = {}
-
-    for path in sorted(md_paths):
-        if not path.exists():
-            continue
-        rel = path.relative_to(root).as_posix()
-        try:
-            text = without_fences(path.read_text(encoding="utf-8-sig"))
-        except OSError as e:
-            errors.append(f"{rel}: failed to read: {e}")
-            continue
-
-        for link in re.findall(r"!?\[[^\]]*\]\(([^\n]+?)\)", text):
-            destination = link[1:link.find(">")] if link.startswith("<") else link.split()[0]
-            parsed = urlsplit(destination)
-            if parsed.scheme or parsed.netloc:
-                continue
-            target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
-            if not target.exists():
-                errors.append(f"{rel}: missing local link target {destination}")
-                continue
-            if parsed.fragment and target.suffix.lower() == ".md":
-                if target not in anchor_cache:
-                    try:
-                        anchor_cache[target] = markdown_anchors(target.read_text(encoding="utf-8"))
-                    except OSError as e:
-                        errors.append(f"{rel}: cannot read target {destination}: {e}")
-                        continue
-                if unquote(parsed.fragment) not in anchor_cache[target]:
-                    errors.append(f"{rel}: missing local anchor {destination}")
-
-    return errors
+    return list(markdown_errors(root, paths, read_error="target"))
 
 
 # --- Fast JSON/TOML syntax checking ---
@@ -247,11 +181,7 @@ def check_file_syntax(root: Path, paths: list[str | Path]) -> list[str]:
             continue
         rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
         try:
-            text = path.read_text(encoding="utf-8-sig")
-            if path.suffix == ".json":
-                json.loads(text)
-            elif path.suffix == ".toml":
-                tomllib.loads(text)
+            check_syntax(path)
         except Exception as e:
             errors.append(f"{rel}: syntax error: {e}")
     return errors

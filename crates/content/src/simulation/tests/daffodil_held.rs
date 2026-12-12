@@ -1,6 +1,7 @@
 use super::blackbird_secondary::dash;
-use super::daffodil_clock::{normal, run};
+use super::daffodil_clock::normal;
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn request(targets: usize) -> GameScenarioRequest {
@@ -22,7 +23,7 @@ fn daffodil_neutral_held_normal_uses_all_nine_rows_and_one_actor_with_independen
         let mut req = request(targets);
         req.actions = vec![normal(0), normal(1_552_123)];
         hold(&mut req, 0);
-        let report = run(&req);
+        let report = run_completed(&req);
         let hits: Vec<_> = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -69,7 +70,7 @@ fn daffodil_combo_held_normal_starts_at_jump_gate_and_cancels_unreached_normal_p
     let mut req = request(1);
     req.actions = vec![normal(0), normal(1_003_012), normal(1_164_546)];
     hold(&mut req, 2);
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 11);
     assert!(!report["hit_receipts"].as_array().unwrap().iter().any(|h| {
         crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
@@ -89,7 +90,7 @@ fn daffodil_displaced_edge_preserves_remaining_normal_progress_without_replaying
         dash(1_164_546, false),
         normal(2_732_900),
     ];
-    let report = run(&req);
+    let report = run_completed(&req);
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -163,7 +164,7 @@ fn daffodil_cancelling_displaced_edge_drops_future_normal_and_remaining_dodge_ti
         },
         normal(1_247_090),
     ];
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 3);
     assert_eq!(
         crate::simulation::tests::support::json_hit_at(&report, 2)["packet"]["damage_effect_id"],
@@ -198,7 +199,7 @@ fn daffodil_displaced_immunity_ends_at_actual_cancel_while_world_damage_keeps_re
             delivered_damage: 17,
         },
     ];
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(
         report["final_actor_states"][0]["hp"],
         req.actors[0].initial_hp - 17

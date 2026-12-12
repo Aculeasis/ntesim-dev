@@ -12,20 +12,11 @@ fn request() -> GameScenarioRequest {
     req.actors[2].character_level = 80;
     req.actors[2].character_max_level = Some(80);
     req.actors[2].awakening = Default::default();
-    req.actions = vec![super::reactions::switch(0, 1)];
+    req.actions = vec![super::support::switch(0, 1)];
     req
 }
 
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    let report = run_game_scenario_report(req, &ExecutionLimits::default()).unwrap();
-    assert!(
-        report.success && report.execution_completed,
-        "{:?}",
-        report.halt_diagnostic
-    );
-    report.validate_damage_parentage().unwrap();
-    report
-}
+use super::support::run_with_parentage as run;
 
 fn pistils(report: &GameScenarioReport) -> Vec<&GameHitReceipt> {
     report
@@ -40,7 +31,7 @@ fn pistils(report: &GameScenarioReport) -> Vec<&GameHitReceipt> {
 #[test]
 fn nanally_blossom_off_field_b2_enhances_two_continuing_generations_without_taking_ownership() {
     let mut req = request();
-    req.actions.push(super::reactions::switch(15_000_000, 0));
+    req.actions.push(super::support::switch(15_000_000, 0));
     let report = run(&req);
     let hits = pistils(&report);
     assert_eq!(hits.len(), 20);
@@ -83,7 +74,7 @@ fn nanally_blossom_locked_or_defeated_provider_keeps_the_base_schedule() {
 #[test]
 fn nanally_blossom_provider_defeat_preserves_existing_buds_and_rechecks_new_births() {
     let mut req = request();
-    req.actions.push(super::reactions::switch(15_000_000, 0));
+    req.actions.push(super::support::switch(15_000_000, 0));
     req.incoming_damage_events.push(GameActorDamageEvent {
         timestamp_us: 4_500_000,
         actor_index: 2,
@@ -111,10 +102,10 @@ fn nanally_blossom_party_cap_still_replaces_oldest_pending_emissions() {
     req.actors.push(edgar);
     req.actors[2].initial_cycle = 100;
     req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::reactions::switch(2_000_000, 3),
-        super::reactions::switch(4_000_000, 2),
-        super::reactions::switch(6_000_000, 0),
+        super::support::switch(0, 1),
+        super::support::switch(2_000_000, 3),
+        super::support::switch(4_000_000, 2),
+        super::support::switch(6_000_000, 0),
     ];
     let report = run(&req);
     // Ordinary switch admission replaces the oldest before its equal-time ReactionOrBreak emission.

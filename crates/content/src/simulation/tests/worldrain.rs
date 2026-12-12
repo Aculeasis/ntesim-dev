@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -41,12 +42,7 @@ fn worldrain_uses_packet_source_and_element_in_the_additive_damage_zone() {
         ));
         metadata.damage_type_ex = Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}"));
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 1000 ATK * 1/2 DEF mitigation * (1 + .1 general + .3 eligible weapon).
     // Eligible: E COSMOS (700), Q COSMOS (700).
     // Ineligible: A COSMOS (550), H COSMOS (550), E NATURE (550), Q NORMAL (550).
@@ -117,8 +113,8 @@ fn worldrain_delayed_hit_retains_wearer_eligibility_after_switching() {
     wearer.static_stats.elemental_bonuses.clear();
     let mut baseline = req.clone();
     baseline.actors[0].gear_procs.clear();
-    let plain = super::edgar_full::run(&baseline);
-    let report = super::edgar_full::run(&req);
+    let plain = super::support::run_completed(&baseline);
+    let report = super::support::run_completed(&req);
     let native = report["hit_receipts"].as_array().unwrap();
     let bare = plain["hit_receipts"].as_array().unwrap();
     let off_field_skill = |hit: &&serde_json::Value| {
@@ -270,12 +266,7 @@ fn worldrain_tiers_scale_cosmos_skill_and_burst_linearly() {
                 hit_delay_us: 0,
             },
         ];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 11);
         let damage_by_effect: std::collections::BTreeMap<_, _> = receipts

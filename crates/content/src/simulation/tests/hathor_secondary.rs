@@ -1,5 +1,5 @@
 use super::blackbird_secondary::dash;
-use super::hathor_burst::skill;
+use super::hathor_actions::skill;
 use super::hathor_clock::normal;
 use super::*;
 use crate::characters::hathor::secondary::{QTE, QTE2, RIPOSTE, RIPOSTE2};
@@ -11,9 +11,7 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     super::blackbird_secondary::stamina(&mut r, 100);
     r
 }
-fn run(r: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(r)
-}
+use crate::simulation::tests::support::run_completed as run;
 fn power(r: &Value) -> &Value {
     &r["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
 }

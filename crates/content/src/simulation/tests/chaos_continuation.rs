@@ -1,5 +1,6 @@
-use super::chaos_actions::{make_action, request};
+use super::chaos_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::json;
 
 const SUPPORT_AT: u64 = 31_000_000;
@@ -120,8 +121,8 @@ fn chaos_zero_start_qte_burst_and_normal_continuation_reconciles_damage_and_ener
     }
     req.actions.truncate(28);
     req.actions.extend([
-        super::reactions::switch(29_200_000, 1),
-        super::reactions::switch(SUPPORT_AT, 0),
+        super::support::switch(29_200_000, 1),
+        super::support::switch(SUPPORT_AT, 0),
         make_action(
             BURST_AT,
             0,

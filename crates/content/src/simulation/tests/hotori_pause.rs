@@ -16,13 +16,7 @@ fn burst(timestamp_us: u64) -> GameActionCommand {
     }
 }
 
-fn switch(timestamp_us: u64, target: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us,
-        target_actor_index: target,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 fn incoming(timestamp_us: u64, actor_index: usize, delivered_damage: u64) -> GameActorDamageEvent {
     GameActorDamageEvent {
@@ -32,15 +26,7 @@ fn incoming(timestamp_us: u64, actor_index: usize, delivered_damage: u64) -> Gam
     }
 }
 
-fn trace_times(report: &serde_json::Value, kind: &str) -> Vec<u64> {
-    report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == kind)
-        .map(|event| event["time_us"].as_u64().unwrap())
-        .collect()
-}
+use crate::simulation::tests::support::trace_times;
 
 fn reaction_actor(
     req: &mut GameScenarioRequest,

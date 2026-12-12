@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -24,7 +25,7 @@ fn haniel_a3_a5_and_resonance_6() {
             numerator: 1,
             denominator: 2,
         };
-        let report = crate::simulation::tests::edgar_full::run(&req);
+        let report = run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 3);
         // A6's three-resonance talent bonus selects 3.240 and 1.080.

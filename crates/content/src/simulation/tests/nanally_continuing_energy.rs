@@ -1,6 +1,8 @@
-use super::nanally_actions::{make_action, request};
+use super::nanally_actions::request;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 const NORMAL_CHARGE_MILLI: [u64; 14] = [
@@ -11,16 +13,7 @@ const NORMAL_DAMAGE_MILLI: [u64; 14] = [
     507, 665, 209, 360, 2_177, 118, 118, 118, 118, 118, 118, 118, 1_321, 1_325,
 ];
 
-fn normal(at: u64) -> GameActionCommand {
-    make_action(
-        at,
-        0,
-        "GA_Nanally_Melee",
-        "GE_Player_Nanally_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::nanally_actions::normal;
 
 fn skill(at: u64) -> GameActionCommand {
     make_action(
@@ -344,12 +337,7 @@ fn damage(hit: &Value) -> ExactFraction {
 #[test]
 fn nanally_zero_start_funds_burst_and_continues_under_underboss() {
     let req = zero_start_underboss_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_damage_packets(&report);
     assert_independent_energy_ledger(&req, &report);
     assert_eq!(report["final_actor_states"][0]["energy"], 23);

@@ -30,7 +30,7 @@ pub(crate) fn project(
         break_intensity_bonus: ratio(parameter("buff_oulaquantao_Unbal")?)?,
         broken_damage_bonus: ratio(parameter("buff_oulaquantao_Up")?)?,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -38,10 +38,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            }
+            "native_description": description
         }),
     )
 }

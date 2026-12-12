@@ -121,19 +121,3 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     });
     Ok(())
 }
-
-pub(crate) fn cycle(
-    _request: &GameScenarioRequest,
-    effect: &str,
-) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    if !effect.starts_with("GE_Player_Chaos_") {
-        return Ok(None);
-    }
-    ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-        .map(|raw| {
-            Ok(crate::runtime_api::PacketCycleGrant {
-                raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-            })
-        })
-        .transpose()
-}

@@ -1,7 +1,8 @@
 use super::*;
 use serde_json::json;
 
-use super::adler_actions::{def_action, make_action, request};
+use super::adler_actions::{def_action, request};
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn settle_adler_callback(
     request: &GameScenarioRequest,

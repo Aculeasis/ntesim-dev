@@ -1,24 +1,11 @@
 use super::*;
-use serde_json::{Value, json};
+use serde_json::json;
 fn request(targets: usize) -> GameScenarioRequest {
     super::hathor_clock::request(targets)
 }
-fn skill(time: u64) -> GameActionCommand {
-    super::hathor_actions::make_action(
-        time,
-        0,
-        "GA_Hathor_Skill",
-        "GE_Player_Hathor_Skill1_Damage",
-        0,
-        0,
-    )
-}
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
-fn power(report: &Value) -> &Value {
-    &report["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
-}
+use super::hathor_actions::power;
+use super::hathor_actions::skill;
+use crate::simulation::tests::support::run_completed as run;
 #[test]
 fn hathor_power_tap_has_three_causal_contacts_and_one_notify_not_per_recipient() {
     for targets in [1, 3] {
@@ -239,7 +226,7 @@ fn hathor_power_does_not_credit_another_owners_kill() {
     req.active_actor_index = 1;
     req.targets[0].hp_current = 1;
     req.targets[0].hp_max = 1;
-    req.actions = vec![super::edgar_actions::make_action(
+    req.actions = vec![super::support::make_action(
         0,
         1,
         "GA_Edgar_Melee",
@@ -308,7 +295,7 @@ fn hathor_power_b4_credits_owned_break_damage_kills_on_and_off_field_once() {
                 target_actor_index: 1,
                 cooldown_us: 0,
             });
-            req.actions.push(super::edgar_actions::make_action(
+            req.actions.push(super::support::make_action(
                 2_000_000,
                 1,
                 "GA_Edgar_Melee",

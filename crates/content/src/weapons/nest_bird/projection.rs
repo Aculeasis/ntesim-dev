@@ -43,28 +43,9 @@ pub(crate) fn compile_native(
     content_id: &str,
     actor: &GameActorConfig,
 ) -> Result<Value, String> {
-    let item = ntesim_data::weapon_definitions::lookup(tables, "fork_NestBird")?
-        .1
-        .as_object()
-        .ok_or("Tears Beneath the Mask native item row missing")?;
-    let character = ntesim_data::character::definition(&actor.character_id)?;
-    let item_group = item["ElementData"]["ApplyGroupType"]
-        .as_str()
-        .ok_or("Tears Beneath the Mask item group missing")?;
-    let character_group = character.weapon_group.native_key();
-    if item_group != character_group {
-        return Err("Tears Beneath the Mask group is incompatible with the wearer".into());
-    }
-    let exclusive = item["ElementData"]["ExclusiveCharacterIDArray"]
-        .as_array()
-        .ok_or("Tears Beneath the Mask exclusive character list missing")?;
-    if !exclusive.is_empty()
-        || item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"].is_string()
-    {
-        return Err(
-            "Tears Beneath the Mask frozen item has unsupported exclusive-character data".into(),
-        );
-    }
+    let item =
+        crate::build::equipped_item(tables, actor, "fork_NestBird", "Tears Beneath the Mask")?;
+    crate::build::require_nonexclusive(item, "Tears Beneath the Mask")?;
     compile_weapon_values(tables, schema_version, content_id, actor)
 }
 

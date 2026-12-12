@@ -13,24 +13,13 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Ravenous Blade parameters missing")?;
+    let parameters = crate::build::WeaponParameters::read(&native, "Ravenous Blade")?;
     let expected = [
         ("buff_DemonBlade_Crit", true),
         ("buff_DemonBlade_CritDamageUp", true),
         ("buff_DemonBlade_CD", false),
     ];
-    if parameters.len() != expected.len()
-        || parameters.iter().zip(expected).any(|(p, (name, percent))| {
-            !p["name_id"]
-                .as_str()
-                .is_some_and(|id| id.eq_ignore_ascii_case(name))
-                || p["b_is_percent"] != percent
-        })
-    {
-        return Err("unsupported Ravenous Blade parameters or unit hint".into());
-    }
+    let parameters = parameters.ordered(&expected)?;
     let duration_us = weapon_seconds_to_us(
         receipt(&parameters[2]["selected"]["value"])?,
         "Ravenous Blade duration",

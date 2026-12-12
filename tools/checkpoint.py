@@ -9,10 +9,12 @@ import subprocess
 import sys
 import time
 import tomllib
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from cpu_limit import limit_cpus
+from file_checks import check_syntax, link_errors, markdown_errors, repository_markdown_files
+from source_matches import language, merged, new_matches
 from tool_output import run_logged
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -462,75 +464,15 @@ def save_json(path, value):
     temporary.replace(path)
 
 
-def markdown_anchors(text):
-    anchors, counts = set(), {}
-    for heading in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", without_fences(text), re.MULTILINE):
-        slug = re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
-        count = counts.get(slug, 0)
-        anchors.add(slug + (f"-{count}" if count else ""))
-        counts[slug] = count + 1
-    return anchors
-
-
-def repository_markdown_files(root):
-    excluded = {"cache", ".cache", ".git", "node_modules", "target"}
-    for directory, children, files in os.walk(root):
-        children[:] = [child for child in children if child not in excluded]
-        for filename in files:
-            if filename.lower().endswith(".md"):
-                yield (Path(directory) / filename).relative_to(root).as_posix()
-
-
-def without_fences(text):
-    return re.sub(r"^(`{3,}|~{3,}).*?^\1\s*$", "", text, flags=re.MULTILINE | re.DOTALL)
-
-
 def syntax_checks(root, names):
     for name in sorted(names):
         path = root / name
-        if not path.is_file():
-            continue
-        text = path.read_text(encoding="utf-8-sig")
-        if path.suffix == ".json":
-            json.loads(text)
-        elif path.suffix == ".toml":
-            tomllib.loads(text)
+        if path.is_file():
+            check_syntax(path)
 
 
 def check_links(root, paths=None):
-    if paths:
-        md_paths = [Path(p) if Path(p).is_absolute() else root / p for p in paths if str(p).lower().endswith(".md")]
-    else:
-        md_paths = [root / p for p in repository_markdown_files(root)]
-    errors = []
-    anchor_cache = {}
-    for path in sorted(md_paths):
-        if not path.exists():
-            continue
-        rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
-        try:
-            text = without_fences(path.read_text(encoding="utf-8-sig"))
-        except OSError as e:
-            errors.append(f"{rel}: failed to read: {e}")
-            continue
-        for link in re.findall(r"!?\[[^\]]*\]\(([^\n]+?)\)", text):
-            destination = link[1:link.find(">")] if link.startswith("<") else link.split()[0]
-            parsed = urlsplit(destination)
-            if parsed.scheme or parsed.netloc:
-                continue
-            target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
-            if not target.exists():
-                errors.append(f"{rel}: missing local link target {destination}")
-                continue
-            if parsed.fragment and target.suffix.lower() == ".md":
-                if target not in anchor_cache:
-                    try:
-                        anchor_cache[target] = markdown_anchors(target.read_text(encoding="utf-8"))
-                    except OSError as e:
-                        errors.append(f"{rel}: cannot read anchor target {destination}: {e}")
-                        continue
-                if unquote(parsed.fragment) not in anchor_cache[target]:
-                    errors.append(f"{rel}: missing local anchor {destination}")
+    errors = list(markdown_errors(root, paths))
     if errors:
         raise ValueError("\n".join(errors))
 
@@ -581,29 +523,16 @@ def static_checks(root, names):
     if any(name.lower().endswith(".md") and not (root / name).exists() for name in names):
         # A deleted document cannot be opened, so check all remaining authored Markdown
         # for links that still point to it.
-        names.update(repository_markdown_files(root))
+        names.update(p.relative_to(root).as_posix() for p in repository_markdown_files(root))
+    anchor_cache = {}
     for name in sorted(names):
         path = root / name
-        if not path.exists() and path.suffix.lower() == ".md":
-            continue
-        text = path.read_text(encoding="utf-8-sig")
-        if path.suffix == ".json":
-            json.loads(text)
-        elif path.suffix == ".toml":
-            tomllib.loads(text)
-        elif path.suffix.lower() == ".md":
-            text = without_fences(text)
-            for link in re.findall(r"!?\[[^\]]*\]\(([^\n]+?)\)", text):
-                destination = link[1:link.find(">")] if link.startswith("<") else link.split()[0]
-                parsed = urlsplit(destination)
-                if parsed.scheme or parsed.netloc:
-                    continue
-                target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
-                if not target.exists():
-                    raise ValueError(f"{name}: missing local link target {destination}")
-                if parsed.fragment and target.suffix.lower() == ".md":
-                    if unquote(parsed.fragment) not in markdown_anchors(target.read_text(encoding="utf-8")):
-                        raise ValueError(f"{name}: missing local anchor {destination}")
+        if path.suffix.lower() == ".md":
+            if path.exists():
+                for error in link_errors(path, name, anchor_cache):
+                    raise ValueError(error)
+        else:
+            check_syntax(path)
 
 
 def receipt_path(root):
@@ -653,6 +582,38 @@ def ensure_hook(root):
         install_hook(root)
 
 
+def advise_source_matches(root, before, files, changed):
+    touched = {name for name in changed if language(name)}
+    if not touched:
+        return
+
+    affected = {language(name) for name in touched}
+
+    def sources(paths):
+        for name in sorted(paths):
+            if language(name) in affected:
+                yield name, (root / name).read_text(encoding="utf-8-sig")
+
+    def originals():
+        for name in sorted(touched & before.keys()):
+            yield name, git(root, "cat-file", "blob", before[name]["oid"]).decode("utf-8-sig")
+
+    def describe(location):
+        path, start, end = location
+        return f"{path}:{start}-{end}"
+
+    matches = new_matches(sources(touched & files.keys()), originals(), sources(files.keys() - touched))
+    warnings = [f"Possible duplicate ({reason}): {describe(location)} and {describe(owner)}"
+                for location, owner, reason in merged(matches)]
+    # Keep a broad refactor from burying actual validation failures.
+    for warning in warnings[:10]:
+        print(warning, file=sys.stderr)
+    if len(warnings) > 10:
+        path = receipt_path(root).with_name(f"source-matches-{uuid4().hex}.log")
+        path.write_text("\n".join(warnings) + "\n", encoding="utf-8")
+        print(f"All {len(warnings)} possible duplicates: {path.relative_to(root)}", file=sys.stderr)
+
+
 def run_checkpoint(root, extra=(), execute=run_logged, *, fresh=False, full=False, wasm_smoke=False):
     ensure_hook(root)
     receipt = receipt_path(root)
@@ -663,7 +624,13 @@ def run_checkpoint(root, extra=(), execute=run_logged, *, fresh=False, full=Fals
         Path(environment[key]).mkdir(parents=True, exist_ok=True)
     head = head_id(root)
     files = worktree_files(root)
-    changed = changed_files(head_files(root, head), tree_files(files))
+    baseline = head_files(root, head)
+    changed = changed_files(baseline, tree_files(files))
+    try:
+        advise_source_matches(root, baseline, files, changed)
+    except Exception as error:
+        # Source scanning is advisory even on malformed inputs.
+        print(f"Duplicate scan incomplete ({type(error).__name__})", file=sys.stderr)
     if not changed and not full and not wasm_smoke:
         raise ValueError("no changes to validate")
     commands = (full_check_plan(root, changed) if full else

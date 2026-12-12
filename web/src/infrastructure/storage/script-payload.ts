@@ -1,4 +1,4 @@
-import { inspectZstdFrame, type ZstdCodec } from './zstd-frame';
+import { checksum, decodeCheckedFrame, inspectZstdFrame, type ZstdCodec } from './zstd-frame';
 
 export const SCRIPT_SHARE_BYTES = 262_144;
 export const SCRIPT_TOO_LARGE = 'This script is too large to share by link. Use Export script.';
@@ -18,10 +18,10 @@ export async function encodeScriptPayload(
   const codec = await loadCodec();
   const frame = codec.compress(source, 9);
   inspectZstdFrame(frame, SCRIPT_SHARE_BYTES, frameErrors, source.length);
-  const digest = await crypto.subtle.digest('SHA-256', source);
+  const digest = await checksum(source);
   const output = new Uint8Array(headerSize + frame.length);
   output[0] = version;
-  output.set(new Uint8Array(digest), 1);
+  output.set(digest, 1);
   output.set(frame, headerSize);
   return output;
 }
@@ -35,16 +35,13 @@ export async function decodeScriptPayload(
   const frame = payload.subarray(headerSize);
   const size = inspectZstdFrame(frame, SCRIPT_SHARE_BYTES, frameErrors);
   const codec = await loadCodec();
-  let output: Uint8Array<ArrayBuffer>;
-  try {
-    output = codec.decompress(frame).slice();
-  } catch {
-    throw new Error(frameErrors.damaged);
-  }
-  if (output.length !== size) throw new Error(frameErrors.damaged);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', output));
-  if (!digest.every((byte, i) => byte === payload[i + 1])) {
-    throw new Error('This script link failed its checksum.');
-  }
-  return output;
+  return decodeCheckedFrame(
+    () => codec.decompress(frame).slice(),
+    size,
+    payload.subarray(1, headerSize),
+    {
+      damaged: frameErrors.damaged,
+      checksum: 'This script link failed its checksum.',
+    },
+  );
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 /// Documented Katana input starts for the Burst at 36s fixture.
@@ -71,27 +72,14 @@ fn chain_actions() -> Vec<GameActionCommand> {
     actions
 }
 
-fn trace_times(report: &serde_json::Value, kind: &str) -> Vec<u64> {
-    report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == kind)
-        .map(|event| event["time_us"].as_u64().unwrap())
-        .collect()
-}
+use crate::simulation::tests::support::trace_times;
 
 #[test]
 fn hotori_katana_two_trains_and_breakthrough_finisher_end_time_stop() {
     let mut req = super::hotori_actions::request();
     req.relative_duration_us = 55_000_000;
     req.actions = chain_actions();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["rejected_action"], serde_json::Value::Null);
     assert_eq!(report["hits_settled"], 37);
     let hits = report["hit_receipts"].as_array().unwrap();
@@ -248,12 +236,7 @@ fn hotori_katana_without_breakthrough_four_uses_ordinary_finisher() {
     req.actors[0].character_max_level = Some(50);
     req.targets[0].defense = 0;
     req.actions = chain_actions();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 37);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
@@ -275,12 +258,7 @@ fn hotori_katana_expiry_finishes_admitted_stage_without_live_bonuses() {
         basic(33_700_000),
         basic(35_200_000),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 18);
     let hits = report["hit_receipts"].as_array().unwrap();
 
@@ -332,12 +310,7 @@ fn hotori_katana_finisher_recovery_switch_and_next_basic_boundaries() {
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 38);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
@@ -396,11 +369,6 @@ fn hotori_katana_delivers_the_normal_chain() {
     req.actors[0].purchased_skill_level = 1;
     req.relative_duration_us = 55_000_000;
     req.actions = chain_actions();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 37);
 }

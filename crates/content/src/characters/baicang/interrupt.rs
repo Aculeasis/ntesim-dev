@@ -61,18 +61,13 @@ pub(crate) fn apply(
 ) -> Result<GameActorInterruptReceipt, String> {
     let now = ctx.state.current_time_us;
     let actor = &ctx.state.actors[actor_index];
-    let mut receipt = GameActorInterruptReceipt {
+    let mut receipt = GameActorInterruptReceipt::unchanged(
         event_index,
         actor_index,
-        time_us: now,
-        interrupted_command_index: None,
-        cancelled_hit_deliveries: 0,
-        recovery_before_us: actor.locked_until_us,
-        recovery_after_us: actor.locked_until_us,
-        skill_cooldown_before_us: None,
-        skill_cooldown_after_us: None,
-        field_cancelled: false,
-    };
+        now,
+        actor.locked_until_us,
+        None,
+    );
     let crate::characters::RuntimeState::Baicang(state) = &actor.character else {
         return Err("Baicang interruption state missing".into());
     };

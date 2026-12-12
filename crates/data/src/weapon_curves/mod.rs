@@ -29,14 +29,6 @@ struct Curve {
     keys: &'static [Key],
 }
 
-fn decimal(amount: i64) -> Value {
-    let magnitude = amount.unsigned_abs();
-    let sign = if amount < 0 { "-" } else { "" };
-    let text = format!("{sign}{}.{:04}", magnitude / 10_000, magnitude % 10_000);
-    serde_json::from_str(text.trim_end_matches('0').trim_end_matches('.'))
-        .expect("typed weapon curve decimal")
-}
-
 pub fn transport() -> &'static Value {
     static VALUE: OnceLock<Value> = OnceLock::new();
     VALUE.get_or_init(|| {
@@ -46,7 +38,7 @@ pub fn transport() -> &'static Value {
                 let keys = curve
                     .keys
                     .iter()
-                    .map(|key| json!({"Time":key.coordinate,"Value":decimal(key.ten_thousandths)}))
+                    .map(|key| json!({"Time":key.coordinate,"Value":crate::native::decimal::<4>(key.ten_thousandths)}))
                     .collect::<Vec<_>>();
                 (
                     curve.native_id,
@@ -59,10 +51,7 @@ pub fn transport() -> &'static Value {
 }
 
 pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {
-    match tables.get(OVERLAY_TABLE) {
-        Some(value) => Table::new(OVERLAY_TABLE, value),
-        None => Table::new(TABLE_NAME, transport()),
-    }
+    Table::with_overlay(tables, OVERLAY_TABLE, TABLE_NAME, transport)
 }
 
 pub fn lookup<'a>(

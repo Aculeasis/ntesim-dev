@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture(tier: u32) -> GameScenarioRequest {
     let ratios = [
@@ -97,12 +98,7 @@ fn bopu_buffs_only_support_skill_and_uses_separate_buff_and_cooldown_boundaries(
     ] {
         append(&mut req, time, role, 0);
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Base hit: 1000 ATK * 1.0 = 1000 damage.
     // T1 buff: +18% damage dealt -> 1000 * 1.18 = 1180 damage.
     // Recasts inside 20s ICD do not refresh buff or grant new buff.
@@ -133,12 +129,7 @@ fn bopu_refinement_scaling_t1_through_t5() {
     for (tier, expected) in (1..=5).zip(expected_damages) {
         let mut req = fixture(tier);
         append(&mut req, 0, InputActionRole::Qte, 0);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             report["hit_receipts"][0]["rounded_damage"]
                 .as_u64()
@@ -173,12 +164,7 @@ fn bopu_off_field_hits_sample_self_buff_and_switching_keeps_cooldown() {
     });
     append(&mut req, 13_000_000, InputActionRole::Qte, 0);
     append(&mut req, 20_000_000, InputActionRole::Qte, 0);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Inspect authored synthetic packets separately from the engine Support
     // on Sakiri's re-entry, which still participates in admission and damage.
     // Hit 1: Actor 1 at 2.0s -> ally unbuffed 1000
@@ -251,9 +237,7 @@ fn bopu_rejects_bad_equipment_and_zero_deadlines_and_failed_admission_grants_not
     );
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(serde_json::json!({
@@ -330,18 +314,7 @@ fn bopu_projection_rejects_group_mismatch_and_changed_units() {
 
 #[test]
 fn bopu_zone_math_hand_derived_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Damage-zone multipliers 1 + bonus for T1..T5, hand-derived exact fractions,
     // no core calls. Frozen buff_haokewu_Up: 0.18/0.21/0.24/0.27/0.30.
     let expected = [(59, 50), (121, 100), (31, 25), (127, 100), (13, 10)];

@@ -14,7 +14,7 @@ fn spider_continuing_cycles_consume_knowledge_stacks_into_team_atk_windows() {
             actor.static_stats.elemental_bonus = Ratio::zero();
             actor.static_stats.elemental_bonuses.clear();
         }
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let trace = report["trace"].as_array().unwrap();
         let casts: Vec<_> = req
             .actions
@@ -64,7 +64,7 @@ fn spider_continuing_cycles_consume_knowledge_stacks_into_team_atk_windows() {
         bare_req.actors[0]
             .gear_procs
             .retain(|proc| !matches!(proc, GearProcConfig::SpiderTeamAtk { .. }));
-        let bare = super::edgar_full::run(&bare_req);
+        let bare = super::support::run_completed(&bare_req);
         let hits = report["hit_receipts"].as_array().unwrap();
         let baseline = bare["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), baseline.len());

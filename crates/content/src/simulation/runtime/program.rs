@@ -110,26 +110,6 @@ pub(crate) fn validate_live_program(
         }
         previous_gate = Some(wait);
     }
-    for branch in &program.branches {
-        for wait in &program.energy_waits {
-            if branch.after_action_index < wait.after_action_index
-                && branch.timestamp_us > wait.timestamp_us
-            {
-                return Err(
-                    "live branch preceding an energy wait must have an earlier or equal timestamp"
-                        .into(),
-                );
-            }
-            if wait.after_action_index < branch.after_action_index
-                && wait.timestamp_us > branch.timestamp_us
-            {
-                return Err(
-                    "live energy wait preceding a branch must have an earlier or equal timestamp"
-                        .into(),
-                );
-            }
-        }
-    }
     Ok(())
 }
 
@@ -147,63 +127,36 @@ pub(crate) fn shift_queued_actions(
     if delta == 0 {
         return Ok(());
     }
+    let shift = |event: &mut crate::simulation::events::ScheduledGameEvent,
+                 action_index: Option<usize>|
+     -> Result<(), String> {
+        if action_index.is_some_and(|index| index >= after_action_index) {
+            let shifted = i128::from(event.time_us) + delta;
+            event.time_us = u64::try_from(shifted)
+                .map_err(|_| "live branch shifted an action outside the supported clock range")?;
+        }
+        Ok(())
+    };
     let mut pending = Vec::with_capacity(queue.len());
     for mut event in queue.drain() {
-        let action_index = match &event.data {
-            GameEventData::ActionAdmission { command_index }
-            | GameEventData::SwitchActor { command_index, .. } => Some(*command_index),
-            GameEventData::LiveBranch { branch_index } => {
-                branches.get(*branch_index).map(|b| b.after_action_index)
-            }
+        // Only queued waits have their own position in the live program.
+        let index = match &event.data {
             GameEventData::LiveEnergyWait { wait_index } => {
                 energy_waits.get(*wait_index).map(|w| w.after_action_index)
             }
-            _ => None,
+            _ => scheduled_action_index(&event, branches),
         };
-        if action_index.is_some_and(|index| index >= after_action_index) {
-            let shifted = i128::from(event.time_us) + delta;
-            event.time_us = u64::try_from(shifted)
-                .map_err(|_| "live branch shifted an action outside the supported clock range")?;
-        }
+        shift(&mut event, index)?;
         pending.push(event);
     }
     queue.extend(pending);
-
-    for event in parked_actions.iter_mut() {
-        let action_index = match &event.data {
-            GameEventData::ActionAdmission { command_index }
-            | GameEventData::SwitchActor { command_index, .. } => Some(*command_index),
-            GameEventData::LiveBranch { branch_index } => {
-                branches.get(*branch_index).map(|b| b.after_action_index)
-            }
-            _ => None,
-        };
-        if action_index.is_some_and(|index| index >= after_action_index) {
-            let shifted = i128::from(event.time_us) + delta;
-            event.time_us = u64::try_from(shifted)
-                .map_err(|_| "live branch shifted an action outside the supported clock range")?;
-        }
+    let waiting = pending_energy_wait
+        .into_iter()
+        .flat_map(|wait| wait.parked_actions.iter_mut());
+    for event in parked_actions.iter_mut().chain(waiting) {
+        let index = scheduled_action_index(event, branches);
+        shift(event, index)?;
     }
-
-    if let Some(wait) = pending_energy_wait {
-        for event in wait.parked_actions.iter_mut() {
-            let action_index = match &event.data {
-                GameEventData::ActionAdmission { command_index }
-                | GameEventData::SwitchActor { command_index, .. } => Some(*command_index),
-                GameEventData::LiveBranch { branch_index } => {
-                    branches.get(*branch_index).map(|b| b.after_action_index)
-                }
-                _ => None,
-            };
-            if action_index.is_some_and(|index| index >= after_action_index) {
-                let shifted = i128::from(event.time_us) + delta;
-                event.time_us = u64::try_from(shifted).map_err(
-                    |_| "live branch shifted an action outside the supported clock range",
-                )?;
-            }
-        }
-    }
-
     Ok(())
 }
 

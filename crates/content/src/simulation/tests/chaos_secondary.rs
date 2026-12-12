@@ -1,6 +1,6 @@
 use super::blackbird_secondary::stamina;
-use super::chaos_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
 pub(super) fn request(form: bool) -> GameScenarioRequest {
@@ -8,26 +8,8 @@ pub(super) fn request(form: bool) -> GameScenarioRequest {
     stamina(&mut req, 100);
     req
 }
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Melee",
-        "GE_Player_Chaos_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Skill",
-        "GE_Player_Chaos_Skill1_Damage",
-        0,
-        0,
-    )
-}
+use super::chaos_actions::normal;
+use super::chaos_actions::skill;
 fn dash(time: u64, critical: bool) -> GameActionCommand {
     GameActionCommand::PlayerInput {
         timestamp_us: time,
@@ -63,9 +45,7 @@ fn plunge(req: &mut GameScenarioRequest, time: u64, height: Ratio) {
         0,
     ));
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 fn hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
     report["hit_receipts"]
         .as_array()
@@ -74,9 +54,7 @@ fn hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
         .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == effect)
         .collect()
 }
-fn crime(report: &Value) -> &Value {
-    &report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]
-}
+use super::chaos_actions::crime;
 const RIPOSTE: &str = "GE_Player_Chaos_PerfectEvadeAttack1_Damage";
 
 #[test]

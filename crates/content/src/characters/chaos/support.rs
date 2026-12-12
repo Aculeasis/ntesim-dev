@@ -34,10 +34,10 @@ pub(crate) fn select(
     new: usize,
     qualified_support: bool,
 ) -> Result<Option<&'static SupportEntry>, String> {
-    if state.actors[new].locked_until_us > state.current_time_us || !qualified_support {
-        return Ok(None);
-    }
-    Ok(Some(&ENTRY))
+    Ok(
+        SupportEntry::available(&state.actors[new], state.current_time_us, qualified_support)
+            .then_some(&ENTRY),
+    )
 }
 pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     if ctx.ability_id != ABILITY {

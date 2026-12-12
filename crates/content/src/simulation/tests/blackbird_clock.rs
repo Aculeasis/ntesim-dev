@@ -18,13 +18,7 @@ fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 
-fn normal(time: u64) -> GameActionCommand {
-    let mut action = super::blackbird_actions::request().actions.remove(0);
-    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
-        *timestamp_us = time;
-    }
-    action
-}
+use super::blackbird_actions::first_action as normal;
 fn skill(time: u64) -> GameActionCommand {
     let mut action = normal(time);
     if let GameActionCommand::InvokeAbility {
@@ -41,9 +35,7 @@ fn skill(time: u64) -> GameActionCommand {
     }
     action
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 fn times(report: &Value, command: u64, target: u64) -> Vec<u64> {
     report["hit_receipts"]
         .as_array()
@@ -138,7 +130,7 @@ fn blackbird_clock_first_living_contact_and_native_bird_lifecycle_share_real_tim
     let mut req = super::blackbird_bird::request(&[
         1_750_000, 3_750_000, 5_750_000, 7_750_000, 9_750_000, 11_750_000,
     ]);
-    req.actions[1] = super::reactions::switch(1_500_000, 1);
+    req.actions[1] = super::support::switch(1_500_000, 1);
     req.targets[0].hp_current = 0;
     let report = run(&req);
     assert_eq!(

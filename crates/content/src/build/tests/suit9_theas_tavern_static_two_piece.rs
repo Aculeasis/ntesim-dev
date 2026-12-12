@@ -1,6 +1,4 @@
-use crate::build::studio_projection::{
-    BaseOverrides, Request as StudioRequest, project as project_studio,
-};
+use crate::build::studio_projection::project as project_studio;
 use crate::build::{element_attribute, project as project_build_stats};
 use crate::formula::Ratio;
 use crate::simulation::ExactFraction;
@@ -16,31 +14,9 @@ fn suit9_native_request() -> ntesim_data::equipment::Request {
  "additive_attributes":{"HPMaxUp":{"numerator":"2","denominator":"5"}}})).unwrap()
 }
 
-fn scalar(receipt: &Value) -> ExactFraction {
-    ExactFraction::new(
-        receipt["numerator"]
-            .as_str()
-            .expect("receipt numerator")
-            .parse()
-            .expect("numerator parses"),
-        receipt["denominator"]
-            .as_str()
-            .expect("receipt denominator")
-            .parse()
-            .expect("denominator parses"),
-    )
-    .expect("valid fraction")
-}
+use super::suit9::scalar;
 
-fn has_set_evidence(report: &Value, row: &str) -> bool {
-    report["evidence"]
-        .as_array()
-        .expect("evidence is an array")
-        .iter()
-        .any(|entry| {
-            entry["source_id"] == ntesim_data::set_modifiers::SOURCE_ID && entry["row"] == row
-        })
-}
+use super::suit9::has_set_evidence;
 
 #[test]
 fn theas_tavern_two_piece_native_build_projects_hp_max_up() {
@@ -176,25 +152,7 @@ fn theas_tavern_two_piece_static_projection_applies_at_threshold() {
     }
 }
 
-fn studio_request() -> StudioRequest {
-    StudioRequest {
-        slot: 0,
-        content_id: "ntesim-current".into(),
-        character_id: "character:1003".into(),
-        level: 80,
-        awakening: ntesim_data::AwakeningSelection::prefix(0),
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        weapon_fons: None,
-        refinement: 1,
-        set_id: None,
-        set_count: 0,
-        base_overrides: BaseOverrides::default(),
-        additive_stats: BTreeMap::new(),
-    }
-}
+use super::suit9::studio_request;
 
 #[test]
 fn theas_tavern_two_piece_studio_projection_applies_at_threshold() {

@@ -2,7 +2,9 @@ use crate::acceptance_spec::AcceptanceScenarioKind;
 use crate::execution::ExecutionLimits;
 use crate::formula::Ratio;
 use crate::game_batch::{self, Statistics, TimingPolicy};
-use crate::published_teams::{ActorOverride, get_character_profile, parse_published_variants_csv};
+#[cfg(test)]
+use crate::published_teams::get_character_profile;
+use crate::published_teams::{ActorOverride, parse_published_variants_csv};
 #[cfg(test)]
 pub use crate::simulation::ResearchCritRollPolicy;
 use crate::simulation::{self, GameScenarioReport, ResearchCritPolicy};

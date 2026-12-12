@@ -8,7 +8,7 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 pub(super) fn skill(time: u64) -> GameActionCommand {
-    super::edgar_actions::make_action(
+    super::support::make_action(
         time,
         0,
         "GA_Fadia_Skill",
@@ -25,7 +25,7 @@ fn incoming(req: &mut GameScenarioRequest, time: u64, amount: u64) {
     });
 }
 pub(super) fn burst(time: u64) -> GameActionCommand {
-    super::edgar_actions::make_action(
+    super::support::make_action(
         time,
         0,
         "GA_Fadia_UltraSkill",
@@ -48,7 +48,7 @@ fn fadia_burst_equality_is_ordinary_and_enhancement_is_captured_before_one_heal(
             req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4]).unwrap();
         }
         req.actions = vec![burst(0)];
-        let r = super::edgar_full::run(&req);
+        let r = super::support::run_completed(&req);
         assert_eq!(r["hits_settled"], 6);
         assert_eq!(
             serde_json::json!(formula_damage_total(&r)),
@@ -73,7 +73,7 @@ fn fadia_lilith_keeps_all_thirteen_packets_and_captured_final_section_past_form_
     req.actors[0].initial_hp = 2455;
     req.actions = vec![burst(0)];
     for time in [4415921, 5518132, 6173983, 7589082, 9177559, 10049476] {
-        req.actions.push(super::edgar_actions::make_action(
+        req.actions.push(super::support::make_action(
             time,
             0,
             "GA_Fadia_Melee",
@@ -82,7 +82,7 @@ fn fadia_lilith_keeps_all_thirteen_packets_and_captured_final_section_past_form_
             0,
         ));
     }
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 20);
     assert_eq!(
         serde_json::json!(formula_damage_total(&r)),
@@ -124,7 +124,7 @@ fn fadia_a5_gives_live_lilith_crit_rate_to_arc_packets() {
             input: PlayerInput::Arc,
             critical_success: false,
         });
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert!(hits.len() > 6);
         for hit in &hits[6..] {
@@ -140,7 +140,7 @@ fn fadia_skill_notifies_mark_highest_max_hp_and_transfer_bypasses_ordinary_zones
     req.targets[2].hp_max = 200000000;
     req.actions = vec![skill(0)];
     incoming(&mut req, 2000000, 300);
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 10);
     assert_eq!(serde_json::json!(formula_damage_total(&r)), json!("5489/2"));
     let hits = r["hit_receipts"].as_array().unwrap();
@@ -177,7 +177,7 @@ fn fadia_a2_expiry_pays_remaining_budget_once_and_source_death_cancels_it() {
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
     req.actions = vec![skill(0)];
     incoming(&mut req, 2000000, 300);
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let transfers: Vec<_> = r["hit_receipts"]
         .as_array()
         .unwrap()
@@ -192,7 +192,7 @@ fn fadia_a2_expiry_pays_remaining_budget_once_and_source_death_cancels_it() {
     assert_eq!(transfers[1]["damage"], json!("950/1"));
     assert_eq!(transfers[1]["time_us"], 15957926);
     incoming(&mut req, 3000000, 20000);
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["hits_settled"], 4);
     assert_eq!(r["final_actor_states"][0]["hp"], 0);
 }
@@ -206,7 +206,7 @@ fn fadia_exact_threshold_crossing_fills_pool_without_ce_and_preserves_fractional
             denominator: 2,
         },
     }];
-    req.actions = vec![super::edgar_actions::make_action(
+    req.actions = vec![super::support::make_action(
         0,
         0,
         "GA_Fadia_Melee",
@@ -216,7 +216,7 @@ fn fadia_exact_threshold_crossing_fills_pool_without_ce_and_preserves_fractional
     )];
     incoming(&mut req, 2000000, 1);
     incoming(&mut req, 3000000, 1);
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let actor = &r["final_actor_states"][0];
     assert_eq!(actor["energy"], 120);
     assert_eq!(actor["charge_remainder"], json!("121/2000"));
@@ -242,7 +242,7 @@ fn fadia_a6_independent_marks_snapshot_hp_and_combat_exit_purges_only_unspent_bu
         actor_index: 0,
         leaving: true,
     }];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     let hits: Vec<_> = r["hit_receipts"]
         .as_array()
         .unwrap()
@@ -291,7 +291,7 @@ fn fadia_burst_snapshots_branch_before_hp_suit_but_heals_and_hits_after_the_gran
         max_stacks: 10,
     });
     req.actions = vec![burst(0)];
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(
         serde_json::json!(formula_damage_total(&r)),
         json!("11655/1")

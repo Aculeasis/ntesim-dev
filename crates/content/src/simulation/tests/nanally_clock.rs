@@ -1,17 +1,8 @@
-use super::nanally_actions::make_action;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::make_action;
 pub(super) const STARTS: [u64; 6] = [0, 611_861, 1_482_102, 2_693_850, 4_025_363, 5_337_783];
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Nanally_Melee",
-        "GE_Player_Nanally_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::nanally_actions::normal;
 fn request() -> GameScenarioRequest {
     let mut req = super::nanally_actions::request();
     req.relative_duration_us = 6_500_000;
@@ -25,9 +16,7 @@ fn request() -> GameScenarioRequest {
     req.actions = STARTS.map(normal).to_vec();
     req
 }
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_source_normal2_waits_for_completion_without_lacrimosa_form_effect() {

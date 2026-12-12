@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_clock::request(targets);
@@ -21,9 +21,7 @@ pub(super) fn chain(req: &mut GameScenarioRequest, time: u64) {
         req.actions.push(press(time + offset));
     }
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn chiz_three_pressed_stages_keep_native_clocks_channels_and_two_continuing_stock_cycles() {

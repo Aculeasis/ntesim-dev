@@ -76,19 +76,8 @@ pub(crate) fn native_input_role(
 > {
     let role =
         ntesim_data::native_action_metadata::resolve_primary_role(native.native_ability_index)?;
-    let (input_role, primary_slot) = match role {
-        ntesim_data::native_action_metadata::NativePrimaryRole::Normal => {
-            (InputActionRole::Normal, Some(PrimaryActionSlot::Normal))
-        }
-        ntesim_data::native_action_metadata::NativePrimaryRole::RedirectSkill => (
-            InputActionRole::RedirectSkill,
-            Some(PrimaryActionSlot::Skill),
-        ),
-        ntesim_data::native_action_metadata::NativePrimaryRole::Ultimate => {
-            (InputActionRole::Ultimate, Some(PrimaryActionSlot::Ultimate))
-        }
-        ntesim_data::native_action_metadata::NativePrimaryRole::Qte => (InputActionRole::Qte, None),
-    };
+    let input_role = InputActionRole::from(role);
+    let primary_slot = PrimaryActionSlot::from_input_role(input_role);
     Ok((input_role, primary_slot, MetadataProvenance::Modeled))
 }
 
@@ -164,54 +153,16 @@ pub(crate) fn resolve_packet_metadata(
     })?;
     let (fixed_crit_rate, fixed_crit_rate_provenance) = native_fixed_crit_rate(native)?;
     let (unbal_value, unbal_value_provenance) = native_unbal_value(native)?;
-    let (damage_kind, element, provenance) = match raw {
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_COSMOS" => (
-            DamageKind::Elemental,
-            Some(DamageElement::Cosmos),
-            native_provenance(native)?,
-        ),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE" => (
-            DamageKind::Elemental,
-            Some(DamageElement::Nature),
-            native_provenance(native)?,
-        ),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_CHAOS" => (
-            DamageKind::Elemental,
-            Some(DamageElement::Chaos),
-            native_provenance(native)?,
-        ),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_INCANTATION" => (
-            DamageKind::Elemental,
-            Some(DamageElement::Incantation),
-            native_provenance(native)?,
-        ),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_LAKSHANA" => (
-            DamageKind::Elemental,
-            Some(DamageElement::Lakshana),
-            native_provenance(native)?,
-        ),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHE" => (
-            DamageKind::Elemental,
-            Some(DamageElement::Psyche),
-            native_provenance(native)?,
-        ),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHICALLY" => {
-            (DamageKind::Mental, None, native_provenance(native)?)
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE" => {
-            (DamageKind::True, None, native_provenance(native)?)
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_NORMAL" => (
-            DamageKind::Elemental,
-            Some(DamageElement::Physical),
-            MetadataProvenance::Modeled,
-        ),
-        unsupported => {
-            return Err(format!(
-                "unsupported packet metadata: {} has unmodeled DamageTypeEX {unsupported}",
-                native.effect_id
-            ));
-        }
+    let (damage_kind, element) = classify_damage_type(raw).ok_or_else(|| {
+        format!(
+            "unsupported packet metadata: {} has unmodeled DamageTypeEX {raw}",
+            native.effect_id
+        )
+    })?;
+    let provenance = if element == Some(DamageElement::Physical) {
+        MetadataProvenance::Modeled
+    } else {
+        native_provenance(native)?
     };
     let (semantic_tags, semantic_provenance) = if let Some(evidence) =
         ntesim_data::native_action_metadata::damage_summon_tag_evidence(native)?
@@ -242,46 +193,45 @@ pub(crate) fn resolve_packet_metadata(
     })
 }
 
-pub(super) fn native_unbal_value(
+fn native_packet_value(
     native: &NativeDamageEffectMetadata,
-) -> Result<(Option<ExactFraction>, Option<MetadataProvenance>), String> {
+    field: &str,
+) -> Result<Option<ExactFraction>, String> {
     let row = native
         .raw_row
         .as_ref()
         .ok_or_else(|| format!("native packet {} has no serialized row", native.effect_id))?;
-    let Some(raw) = row.get("UnbalValue") else {
+    row.get(field)
+        .map(|raw| {
+            let scalar = ntesim_data::native::parse_native_scalar(raw).map_err(|error| {
+                format!(
+                    "native packet {} has invalid {field}: {error}",
+                    native.effect_id
+                )
+            })?;
+            crate::simulation::native_fraction(scalar)
+        })
+        .transpose()
+}
+
+pub(super) fn native_unbal_value(
+    native: &NativeDamageEffectMetadata,
+) -> Result<(Option<ExactFraction>, Option<MetadataProvenance>), String> {
+    let Some(value) = native_packet_value(native, "UnbalValue")? else {
         return Ok((None, None));
     };
-    let parsed = ntesim_data::native::parse_native_scalar(raw).map_err(|error| {
-        format!(
-            "native packet {} has invalid UnbalValue: {error}",
-            native.effect_id
-        )
-    })?;
-    let value = ExactFraction::new(parsed.numerator(), parsed.denominator())?;
     Ok((Some(value), Some(native_provenance(native)?)))
 }
 
 pub(super) fn native_fixed_crit_rate(
     native: &NativeDamageEffectMetadata,
 ) -> Result<(Option<ExactFraction>, Option<MetadataProvenance>), String> {
-    let row = native
-        .raw_row
-        .as_ref()
-        .ok_or_else(|| format!("native packet {} has no serialized row", native.effect_id))?;
-    let raw = row.get("FixedCritRate").ok_or_else(|| {
+    let value = native_packet_value(native, "FixedCritRate")?.ok_or_else(|| {
         format!(
             "native packet {} is missing FixedCritRate",
             native.effect_id
         )
     })?;
-    let parsed = ntesim_data::native::parse_native_scalar(raw).map_err(|error| {
-        format!(
-            "native packet {} has invalid FixedCritRate: {error}",
-            native.effect_id
-        )
-    })?;
-    let value = ExactFraction::new(parsed.numerator(), parsed.denominator())?;
     if value.numerator > value.denominator {
         return Err(format!(
             "native packet {} FixedCritRate is outside [0, 1]",

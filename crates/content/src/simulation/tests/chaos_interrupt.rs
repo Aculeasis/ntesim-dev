@@ -1,6 +1,7 @@
-use super::chaos_actions::make_action;
 use super::*;
 use crate::simulation::GameActorInterruptEvent;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn request(time: u64, targets: usize) -> GameScenarioRequest {
@@ -14,16 +15,7 @@ fn request(time: u64, targets: usize) -> GameScenarioRequest {
     req
 }
 
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Skill",
-        "GE_Player_Chaos_Skill1_Damage",
-        0,
-        0,
-    )
-}
+use super::chaos_actions::skill;
 
 #[test]
 fn chaos_interrupt_skill_selects_three_or_fifteen_seconds_at_exact_boundary() {
@@ -89,12 +81,7 @@ fn chaos_interrupt_burst_cancels_unreached_entry_but_preserves_live_form_and_com
             100,
             0,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], hits);
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
         assert_eq!(

@@ -1,6 +1,6 @@
 use super::source_causality::assert_native_replay;
 use crate::simulation::tests::support::formula_damage_total;
-use crate::simulation::{ExactFraction as F, PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::{ExactFraction as F, PreparedSourceScenario};
 use serde_json::{Value, json};
 
 fn source(initial: &str, awakening: u8, actions: &str) -> String {
@@ -10,18 +10,7 @@ fn source(initial: &str, awakening: u8, actions: &str) -> String {
         target hp=100000000 def=0 resist%=0; active daffodil; {actions}"
     )
 }
-fn run(text: &str) -> SourceScenarioReport {
-    let result = PreparedSourceScenario::new(text, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap();
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}",
-        result.diagnostic
-    );
-    result
-}
+use crate::simulation::tests::support::run_completed_source as run;
 fn total(report: &Value) -> F {
     formula_damage_total(report)
 }

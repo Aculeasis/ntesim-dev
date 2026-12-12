@@ -8,10 +8,10 @@ fn oraora_stacks_have_independent_deadlines_across_field_visits() {
     for (tier, per_stack) in [(1, 20), (2, 24), (3, 28), (4, 32), (5, 36)] {
         let source = SOURCE.replace("refine=1", &format!("refine={tier}"));
         let req = super::support::live_source_request(&source);
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let mut bare_req = req.clone();
         bare_req.actors[0].gear_procs.clear();
-        let bare = super::edgar_full::run(&bare_req);
+        let bare = super::support::run_completed(&bare_req);
         let hits = report["hit_receipts"].as_array().unwrap();
         let baseline = bare["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), baseline.len());

@@ -1,17 +1,8 @@
-use super::nanally_actions::make_action;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::make_action;
 
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Nanally_Melee",
-        "GE_Player_Nanally_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::nanally_actions::normal;
 fn hold(duration_us: u64) -> crate::simulation::GameHoldInput {
     crate::simulation::GameHoldInput {
         duration_us,
@@ -33,9 +24,7 @@ fn request(duration_us: u64) -> GameScenarioRequest {
     req.hold_inputs.insert(0, hold(duration_us));
     req
 }
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &Default::default()).unwrap()
-}
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_held_native_sections_keep_normal_prefix_exact_heavy_damage_time_and_charge() {

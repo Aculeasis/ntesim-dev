@@ -1,5 +1,5 @@
-use super::nanally_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 
 fn request() -> GameScenarioRequest {
     let mut req = super::nanally_actions::request();
@@ -53,16 +53,7 @@ fn request() -> GameScenarioRequest {
     req
 }
 
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    let report = run_game_scenario_report(req, &ExecutionLimits::default()).unwrap();
-    assert!(
-        report.success && report.execution_completed,
-        "{:?}",
-        report.halt_diagnostic
-    );
-    report.validate_damage_parentage().unwrap();
-    report
-}
+use super::support::run_with_parentage as run;
 
 #[test]
 fn nanally_combat_a6_captures_fifteen_twenty_fifteen_seconds_without_transition_refresh() {

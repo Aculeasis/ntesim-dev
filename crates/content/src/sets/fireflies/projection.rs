@@ -1,8 +1,6 @@
 //! Source-bound Fireflies values shared by equipped builds, Studio and solo research.
 use crate::build::{ActorBuild, integer, ratio, receipt};
-use crate::simulation::{
-    ExactFraction, GameActionCommand, GameActorConfig, GameScenarioRequest, GearProcConfig,
-};
+use crate::simulation::{GameActionCommand, GameActorConfig, GameScenarioRequest, GearProcConfig};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -56,13 +54,11 @@ pub(crate) fn compile(tables: &BTreeMap<String, Value>) -> Result<(GearProcConfi
     if !(1..=64).contains(&cap) {
         return Err("Fireflies native stack cap out of runtime range".into());
     }
-    let duration =
-        receipt(&parameters["Nature2_4_CD"]["selected"])?.mul(ExactFraction::new(1_000_000, 1)?)?;
-    if duration.denominator != 1 || duration.is_zero() {
-        return Err("Fireflies native duration requires positive integral microseconds".into());
-    }
-    let duration_us =
-        u64::try_from(duration.numerator).map_err(|_| "Fireflies native duration overflow")?;
+    let duration_us = crate::build::integral_micros(
+        receipt(&parameters["Nature2_4_CD"]["selected"])?,
+        "Fireflies native duration requires positive integral microseconds",
+        "Fireflies native duration overflow",
+    )?;
     Ok((
         GearProcConfig::FirefliesCritDamage {
             crit_damage_per_stack: amount,
@@ -109,26 +105,18 @@ pub(crate) fn project_equipped(
         }
         return Ok(None);
     }
-    if build_report["set_count"]
-        .as_u64()
-        .ok_or("declared set count missing")?
-        < 4
-    {
-        if actor
+    if !super::super::projection::declared_four(
+        build_report,
+        actor
             .gear_procs
             .iter()
-            .any(|p| matches!(p, GearProcConfig::FirefliesCritDamage { .. }))
-        {
-            return Err("four-piece proc requires declared set count 4".into());
-        }
+            .any(|p| matches!(p, GearProcConfig::FirefliesCritDamage { .. })),
+    )? {
         return Ok(None);
     }
     if build_report["set_id"] != "set:Suit2"
-        || !build_report["unresolved_set_buffs"]
-            .as_array()
+        || !super::super::projection::threshold_four(build_report)
             .ok_or("Fireflies equipped effects missing")?
-            .iter()
-            .any(|effect| effect["threshold"] == 4)
     {
         return Err("Fireflies four-piece effect is not active in the native build".into());
     }
@@ -157,10 +145,6 @@ fn install(
         .transpose()?;
     let receipt = json!({"slot":actor.slot,"set_id":"set:Suit2","replaced_proc":replaced,"compiled_proc":proc,"native_parameter_report":native,"runtime_execution_validated":false,
         "scope":"Connected Anima deliveries to all-in-range dummies grant each living equipped team wearer one stack per delivery, including off-field wearers. Independent stack deadlines, no refresh at cap, expiry-before-hit and per-delivery grants remain tested model hypotheses; native trigger and refresh semantics remain unresolved."});
-    if let Some(i) = positions.first() {
-        actor.gear_procs[*i] = proc;
-    } else {
-        actor.gear_procs.push(proc);
-    }
+    super::super::projection::install(actor, positions.first().copied(), proc);
     Ok(receipt)
 }

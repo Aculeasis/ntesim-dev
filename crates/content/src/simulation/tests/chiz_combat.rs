@@ -22,15 +22,7 @@ pub(super) fn request() -> GameScenarioRequest {
     }
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-    report
-}
+use crate::simulation::tests::support::run_completed as run;
 fn fraction(value: u64) -> Value {
     json!(format!("{value}/1"))
 }

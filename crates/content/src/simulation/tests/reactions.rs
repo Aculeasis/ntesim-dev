@@ -40,17 +40,9 @@ pub(super) fn request(pairs: &[(usize, &str, u64, u64)]) -> GameScenarioRequest 
     req
 }
 
-pub(super) fn switch(timestamp_us: u64, target: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us,
-        target_actor_index: target,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 fn reaction_hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
     report["hit_receipts"]

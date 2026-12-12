@@ -1,6 +1,4 @@
-use crate::simulation::{
-    GameActionCommand, GameDashDirection, PreparedSourceScenario, SourceScenarioReport,
-};
+use crate::simulation::{GameActionCommand, GameDashDirection};
 
 const SOURCE: &str =
     "options duration=14 crit=random seed=42 stamina_capacity=100 initial_stamina=100
@@ -17,12 +15,7 @@ const SOURCE: &str =
     }
     if .team.stamina!=70 {let assertion_failure=1/0;}";
 
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_hathor_party_projection_binds_native_paid_dodges_ripostes_and_default_power() {

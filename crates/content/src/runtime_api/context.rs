@@ -8,6 +8,24 @@ use crate::simulation::{
     state::{ActorRuntime, GameSimulatorState, TargetRuntime},
 };
 
+pub(crate) fn schedule_buff_expiry(
+    queue: &mut BinaryHeap,
+    sequence: &mut u64,
+    limit_us: u64,
+    deadline: u64,
+) -> Result<(), String> {
+    if deadline <= limit_us {
+        enqueue_content(
+            queue,
+            sequence,
+            deadline,
+            crate::execution::CausalPriority::BuffTickOrExpiry,
+            crate::callbacks::ContentEvent::BuffLifecycleExpiry,
+        )?;
+    }
+    Ok(())
+}
+
 fn enqueue_content(
     queue: &mut BinaryHeap,
     sequence: &mut u64,
@@ -188,6 +206,56 @@ fn resolve_child_packet(
 }
 
 impl CastContext<'_> {
+    /// Queue iteration is heap order. Anchor each causal group by its first sequence,
+    /// retaining all recipients for clocks that project individual deliveries.
+    pub(crate) fn primary_packet_groups(
+        &self,
+        missing: &str,
+    ) -> Result<Vec<(String, Vec<u64>)>, String> {
+        let mut groups = std::collections::BTreeMap::<String, Vec<u64>>::new();
+        for (_, event) in self.queue.raw_iter() {
+            if let GameEventData::HitDelivery {
+                command_index,
+                actor_index,
+                ability_id,
+                metadata,
+                ..
+            } = &event.data
+                && *command_index == self.command_index
+                && *actor_index == self.actor_index
+                && ability_id == self.ability_id
+            {
+                let id = metadata.binding.energy_group_id.as_ref().ok_or(missing)?;
+                groups.entry(id.clone()).or_default().push(event.seq);
+            }
+        }
+        let mut groups: Vec<_> = groups.into_iter().collect();
+        groups.sort_by_key(|(_, sequences)| sequences.iter().copied().min());
+        Ok(groups)
+    }
+
+    pub(crate) fn packet_anchors(
+        &self,
+        owner: &str,
+        offsets: &[u64],
+    ) -> Result<std::collections::BTreeMap<String, u64>, String> {
+        let groups =
+            self.primary_packet_groups(&format!("{owner} clock requires grouped primary packets"))?;
+        if groups.len() != offsets.len() && self.targets.iter().any(|target| target.hp_current > 0)
+        {
+            return Err(format!(
+                "{owner} source clock packet count mismatch: {} groups vs {} offsets",
+                groups.len(),
+                offsets.len()
+            ));
+        }
+        Ok(groups
+            .into_iter()
+            .map(|(id, _)| id)
+            .zip(offsets.iter().copied())
+            .collect())
+    }
+
     pub(crate) fn enqueue_content(
         &mut self,
         time_us: u64,

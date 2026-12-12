@@ -1,29 +1,12 @@
-use super::chaos_actions::make_action;
 use super::*;
-use crate::simulation::{GameHoldInput, PlayerInput};
-use serde_json::{Value, json};
+use crate::simulation::GameHoldInput;
+use serde_json::json;
 
 fn request(form: bool) -> GameScenarioRequest {
     super::chaos_verdict::request(3, form)
 }
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Melee",
-        "GE_Player_Chaos_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
+use super::chaos_actions::normal;
+use crate::simulation::tests::support::jump;
 fn held(req: &mut GameScenarioRequest, time: u64, duration: u64) {
     req.hold_inputs.insert(
         req.actions.len(),
@@ -35,12 +18,8 @@ fn held(req: &mut GameScenarioRequest, time: u64, duration: u64) {
     );
     req.actions.push(normal(time));
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
-fn crime(report: &Value) -> &Value {
-    &report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]
-}
+use super::chaos_actions::crime;
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn chaos_jump_normal_gate_includes_only_reached_pause_and_resets_chain_without_free_hit() {

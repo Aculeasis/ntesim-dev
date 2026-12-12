@@ -1,17 +1,10 @@
+import { elements } from '../../domain/elements';
 import type { Target } from '../../domain/contracts/scenario';
 import { fraction } from '../../domain/reports/statistics';
 import { format, palette } from '../../components/ui/format';
 import { Artwork } from '../../components/ui/Artwork';
 import type { CSSProperties } from 'react';
 
-const elements = [
-  ['NATURE', 'Anima'],
-  ['LAKSHANA', 'Lakshana'],
-  ['PSYCHE', 'Psyche'],
-  ['INCANTATION', 'Incantation'],
-  ['CHAOS', 'Chaos'],
-  ['COSMOS', 'Cosmos'],
-] as const;
 export function Targets({ targets }: { targets: Target[] }) {
   return (
     <>

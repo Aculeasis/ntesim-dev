@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn shinku_multi_target_skill_and_burst_delivery() {
@@ -27,12 +28,7 @@ fn shinku_multi_target_skill_and_burst_delivery() {
         ),
     ];
     req.relative_duration_us = 3_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
 
     // Skill: 3 hits * 2 targets = 6 hits
     // Burst: 9 hits * 2 targets = 18 hits

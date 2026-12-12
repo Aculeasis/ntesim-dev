@@ -1,4 +1,4 @@
-use super::super::{edgar_full::run, hathor_burst, hathor_clock};
+use super::super::{hathor_actions, hathor_burst, hathor_clock, support::run_completed as run};
 use super::*;
 
 #[test]
@@ -13,7 +13,7 @@ fn hathor_emergency_delivery_a3_a5_a6_and_resonance_6() {
         };
         req.actions = vec![
             hathor_clock::normal(0),
-            hathor_burst::skill(2_000_000),
+            hathor_actions::skill(2_000_000),
             hathor_burst::burst(4_000_000),
             hathor_clock::normal(15_000_000),
         ];

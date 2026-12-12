@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 
 fn mint_zero_start_request(case: &Case) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -384,12 +385,7 @@ fn sakiri_zero_start_normal_skill_burst_and_continuation_rotation() {
     charge_packets.extend(NORMAL_CHARGE_MILLI);
     assert_eq!(charge_packets.len(), 54);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 60);
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),

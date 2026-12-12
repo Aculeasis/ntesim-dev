@@ -514,18 +514,13 @@ pub(crate) fn interrupt(
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     let before_cd = actor.ability_cooldowns.get(skill::ABILITY).copied();
-    let mut receipt = crate::simulation::GameActorInterruptReceipt {
+    let mut receipt = crate::simulation::GameActorInterruptReceipt::unchanged(
         event_index,
-        actor_index: owner,
-        time_us: now,
-        interrupted_command_index: None,
-        cancelled_hit_deliveries: 0,
-        recovery_before_us: actor.locked_until_us,
-        recovery_after_us: actor.locked_until_us,
-        skill_cooldown_before_us: before_cd,
-        skill_cooldown_after_us: before_cd,
-        field_cancelled: false,
-    };
+        owner,
+        now,
+        actor.locked_until_us,
+        before_cd,
+    );
     if actor.hp == 0 {
         return Ok(receipt);
     }

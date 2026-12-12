@@ -128,13 +128,6 @@
   align-items: stretch;
 }
 
-.target-header-line {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-}
-
 .target-header-line > strong {
   font-size: 12px;
   font-weight: 600;

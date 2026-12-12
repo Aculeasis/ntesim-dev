@@ -1,7 +1,7 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::{ExactFraction, GameActorConfig};
 use serde_json::json;
-use std::collections::BTreeMap;
 
 fn t1_proc() -> GearProcConfig {
     GearProcConfig::YurenHp {
@@ -29,9 +29,7 @@ fn t5_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({
@@ -168,12 +166,7 @@ fn yuren_config_rejects_foreign_weapon() {
 #[test]
 fn yuren_damage_hook_leaves_damage_untouched() {
     let req = damage_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1000/1")

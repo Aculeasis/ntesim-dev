@@ -90,29 +90,11 @@ fn capture(
     ctx: &CastContext<'_>,
     profile: &profile::Profile,
 ) -> Result<(Vec<(u64, u64)>, Option<SpawnPulses>), String> {
-    let mut groups = BTreeMap::<String, Vec<u64>>::new();
-    for (_, event) in ctx.queue.raw_iter() {
-        if let GameEventData::HitDelivery {
-            command_index,
-            actor_index,
-            ability_id,
-            metadata,
-            ..
-        } = &event.data
-            && *command_index == ctx.command_index
-            && *actor_index == ctx.actor_index
-            && ability_id == ctx.ability_id
-        {
-            let group = metadata
-                .binding
-                .energy_group_id
-                .as_ref()
-                .ok_or("Blackbird clock requires causal packet groups")?;
-            groups.entry(group.clone()).or_default().push(event.seq);
-        }
-    }
-    let mut groups: Vec<Vec<u64>> = groups.into_values().collect();
-    groups.sort_by_key(|sequences| *sequences.iter().min().expect("nonempty packet group"));
+    let groups: Vec<_> = ctx
+        .primary_packet_groups("Blackbird clock requires causal packet groups")?
+        .into_iter()
+        .map(|(_, sequences)| sequences)
+        .collect();
     let (mut montage, spawn) = match profile.spawn {
         Some(spawn) => {
             if !profile.offsets.is_empty() || groups.len() != spawn.count {

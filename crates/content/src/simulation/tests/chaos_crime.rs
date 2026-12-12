@@ -1,5 +1,6 @@
-use super::chaos_actions::{make_action, request as base_request};
+use super::chaos_actions::request as base_request;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
@@ -44,9 +45,7 @@ pub(super) fn chain(req: &mut GameScenarioRequest, time: &mut u64) {
     }
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 fn actor(report: &Value) -> &Value {
     &report["final_actor_states"][0]

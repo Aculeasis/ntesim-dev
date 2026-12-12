@@ -10,6 +10,7 @@ import type {
   ScenarioReport,
   TraceEvent,
 } from '../contracts/report';
+import { resolveOwnerSlot } from '../reports/event-owner';
 import { english } from '../localization';
 
 function actionLabel(ability: string, role?: InputActionRole | null) {
@@ -72,15 +73,7 @@ export function replayEvents(
       const input = admitted
         ? boundInput(admitted.command_index, admitted.recipient_actor_index, admitted.ability_id)
         : undefined;
-      const owner =
-        trace.event_kind === 'switch_actor'
-          ? trace.active_actor
-          : (change?.recipient_actor_index ??
-            linkedHit?.actor_index ??
-            trace.from_actor ??
-            trace.to_actor ??
-            fanout?.source_actor_index ??
-            null);
+      const owner = resolveOwnerSlot(trace, linkedHit) ?? null;
       events.push({
         frameIndex,
         index: events.length,

@@ -1,5 +1,5 @@
 mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::runtime_api::CastContext;
 use crate::simulation::{ExactFraction, GameEventPayload, GearProcConfig};

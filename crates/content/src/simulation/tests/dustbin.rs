@@ -3,7 +3,6 @@ use crate::simulation::metadata::PacketMetadata;
 use ntesim_core::buffs::dispatch::BuffManager;
 use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
-use std::collections::BTreeMap;
 
 fn dustbin_proc() -> GearProcConfig {
     GearProcConfig::DustbinBreak {
@@ -16,9 +15,7 @@ fn dustbin_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({
@@ -315,18 +312,7 @@ fn dustbin_break_intensity_joins_break_damage_zone_additively() {
 
 #[test]
 fn dustbin_zone_math_hand_derived_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Break-zone ratio against the BI=300 baseline:
     // (1 + (300 + BI)/300) / (1 + 300/300) = (600 + BI)/600.
     // Frozen buff_dustbin_Unbal: T1 +60, T5 +84 points.

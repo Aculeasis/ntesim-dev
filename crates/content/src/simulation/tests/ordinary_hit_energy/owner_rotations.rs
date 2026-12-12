@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 
 fn continuing_request(case: &Case, owner: &str) -> GameScenarioRequest {
     let mut req = request(case, false);
@@ -452,12 +453,7 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
         }
     }
     assert_eq!(charge.len(), 80);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let fanout_events: Vec<&Value> = report["trace"]
         .as_array()
         .unwrap()
@@ -635,7 +631,7 @@ fn lacrimosa_rose_rotation_builds_energy_spends_burst_and_ticks_off_field() {
         .unwrap();
     let req = lacrimosa_rose_continuing_request(case);
 
-    let report = super::super::edgar_full::run(&req);
+    let report = super::super::support::run_completed(&req);
 
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(receipts.len(), 132);

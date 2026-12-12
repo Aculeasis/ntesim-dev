@@ -1,6 +1,7 @@
-use super::nanally_actions::{make_action, request};
+use super::nanally_actions::request;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
 fn scenario(effects: &[u8]) -> GameScenarioRequest {

@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::{Value, json};
+use serde_json::json;
 fn request(amount: u64) -> GameScenarioRequest {
     let mut req = sample_s1_request();
     req.actions.clear();
@@ -34,9 +34,7 @@ fn request(amount: u64) -> GameScenarioRequest {
         .insert(0, GameIncomingDamageBasis::BeforeDefense);
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use crate::simulation::tests::support::run_completed as run;
 #[test]
 fn incoming_defense_uses_exact_compiled_base_percent_and_flat_once() {
     let r = run(&request(1000));

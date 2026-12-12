@@ -1,30 +1,7 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
-fn cast(t: u64, actor: usize, ultimate: bool, delay: u64) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us: t,
-        actor_index: actor,
-        ability_id: if ultimate {
-            "GA_Mint019_UltraSkill"
-        } else {
-            "GA_Mint019_Melee"
-        }
-        .into(),
-        damage_effect_id: if ultimate {
-            "GE_Player_Mint_UtraSkill1_Damage_New"
-        } else {
-            "GE_Player_Mint_Melee1_Damage_New"
-        }
-        .into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: delay,
-    }
-}
+use crate::simulation::tests::support::mint_cast as cast;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -74,12 +51,7 @@ fn lost_radiance_applies_def_ignore_on_ultimate_and_resets_duration() {
         cast(30_000_000, 0, false, 0),
         cast(38_903_489, 0, false, 0),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Base 1080 defense / (1080 + 1080) = 1/2 mitigation without ignore -> 1400 * 1/2 = 700.
     // 25% DEF ignore reduces effective DEF to 810; 1080 / (1080 + 810) = 4/7 -> 1400 * 4/7 = 800.
     let hits = report["hit_receipts"].as_array().unwrap();
@@ -125,12 +97,7 @@ fn lost_radiance_is_self_actor_and_does_not_buff_active_ally() {
         },
         ally_hit,
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[0]["rounded_damage"], 800);
     let ally_hit = hits.iter().find(|hit| hit["actor_index"] == 1).unwrap();
@@ -159,12 +126,7 @@ fn lost_radiance_def_ignore_is_a_defense_factor_not_a_damage_multiplier() {
         cast(1_000_000, 0, true, 0),
         cast(5_000_000, 0, false, 0),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let damages = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -194,7 +156,7 @@ fn lost_radiance_expires_on_the_ultimate_window_boundary() {
             cast(1_000_000, 0, true, 0),
             cast(time - 154_636, 0, false, 0),
         ];
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let hit = packets_for_command(report["hit_receipts"].as_array().unwrap(), 1)[0];
         assert_eq!(hit["time_us"], time);
         assert_eq!(hit["non_crit_damage"], expected);

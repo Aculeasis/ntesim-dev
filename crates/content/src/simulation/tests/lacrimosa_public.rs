@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn gift_source(technique: &str, rotation: &str) -> String {
@@ -463,12 +464,7 @@ fn lacrimosa_broken_nightmare_without_discord_does_not_trigger_passive() {
     let request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert!(
         hits.iter()
@@ -510,8 +506,8 @@ fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target()
         }),
     });
     req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::reactions::switch(1_000_000, 2),
+        super::support::switch(0, 1),
+        super::support::switch(1_000_000, 2),
     ];
 
     let intact = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -564,12 +560,7 @@ fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target()
             gauge: Ratio::zero(),
         },
     );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let passive_hits = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -616,12 +607,7 @@ fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_tes
     stats.crit_damage_bonus = Ratio::zero();
     stats.damage_bonus = Ratio::zero();
     stats.elemental_bonus = Ratio::zero();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     let blood: Vec<_> = hits
         .iter()

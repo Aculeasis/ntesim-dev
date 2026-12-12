@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 fn native_kill_request() -> crate::simulation::GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -155,12 +156,7 @@ fn be_happy_captures_live_max_hp_on_defeat_before_callback_changes() {
 #[test]
 fn native_skia_kill_heals_owner_and_reports_capped_exact_hp_settlement() {
     let mut req = native_kill_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(report["max_proc_depth_reached"], 1);
     assert_eq!(report["final_actor_states"][0]["hp"], 62, "{report}");
@@ -606,18 +602,7 @@ fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
 
 #[test]
 fn be_happy_hand_derived_heal_math_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Frozen buff_vine_Hp: T1 3/25, T2 7/50, T3 4/25, T4 9/50, T5 1/5.
     // T1: MaxHP 100 * 3/25 = 12 exact.
     assert_eq!(reduced(100 * 3, 25), (12, 1));

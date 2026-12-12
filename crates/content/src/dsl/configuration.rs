@@ -104,6 +104,30 @@ impl CompiledConfiguration {
     }
 }
 
+pub(super) fn declared_actor(
+    actors: &[ActorDraft],
+    name: &str,
+    loc: &SourceLocation,
+) -> Result<usize, Diagnostic> {
+    actors
+        .iter()
+        .position(|draft| draft.name == name)
+        .ok_or_else(|| failure(format!("Declare '{name} char ...;' first."), loc))
+}
+
+pub(super) fn event_time(
+    expression: &Expression,
+    constants: &Bindings,
+    evaluator: &mut Evaluator,
+) -> Result<u64, Diagnostic> {
+    evaluator
+        .evaluate(expression, constants)
+        .map_err(Diagnostic::from)?
+        .number()
+        .and_then(|number| number.to_microseconds())
+        .map_err(|error| failure(error, &expression.loc))
+}
+
 pub(crate) fn failure(message: String, loc: &SourceLocation) -> Diagnostic {
     Diagnostic {
         code: DiagnosticCode::Configuration,
@@ -418,10 +442,7 @@ fn apply_declaration(
             return Ok(());
         }
     };
-    let index = drafts
-        .iter()
-        .position(|draft| &draft.name == owner)
-        .ok_or_else(|| fail(format!("Declare '{owner} char ...;' first.")))?;
+    let index = declared_actor(drafts, owner, &declaration.loc)?;
     match &declaration.kind {
         DeclarationKind::Active { .. } => {
             if active.replace(index).is_some() {

@@ -1,17 +1,10 @@
+import { elementLabels } from '../../domain/elements';
 import type { ActorInspection } from '../../domain/contracts/script';
 import type { Ratio } from '../../domain/contracts/scenario';
-import { fraction } from '../../domain/reports/statistics';
+import { fraction, RATIONAL_PATTERN } from '../../domain/reports/statistics';
 import { format } from '../../components/ui/format';
 
 export type StatRow = [icon: string, label: string, value: string, exact: string];
-const elementLabels: Record<string, string> = {
-  NATURE: 'Anima',
-  CHAOS: 'Chaos',
-  COSMOS: 'Cosmos',
-  INCANTATION: 'Incantation',
-  LAKSHANA: 'Lakshana',
-  PSYCHE: 'Psyche',
-};
 
 /** Format engine fields only; derived values and contribution sums stay in Rust. */
 export function statRows(actor: ActorInspection): StatRow[] {
@@ -28,7 +21,7 @@ export function statRows(actor: ActorInspection): StatRow[] {
     neutral = 0,
   ) => {
     if (!value) return;
-    const match = /^(-?(?:0|[1-9]\d*))\/([1-9]\d*)$/.exec(value);
+    const match = RATIONAL_PATTERN.exec(value);
     if (!match || BigInt(match[1]) === BigInt(neutral) * BigInt(match[2])) return;
     rows.push([
       icon,

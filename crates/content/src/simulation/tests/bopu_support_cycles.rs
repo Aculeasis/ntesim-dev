@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn request(tier: u32) -> GameScenarioRequest {
@@ -94,12 +95,7 @@ fn sakiri_support_keeps_purchased_qte_coordinate_without_a_resonance_level_bonus
         req.actors[1].purchased_qte_level = Some(talent);
         req.actors[1].talent_levels = Some([1, talent, 1]);
         req.actors[1].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         for hit in support_hits(&report) {
             assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", damage, 1)));
         }
@@ -110,12 +106,7 @@ fn sakiri_support_keeps_purchased_qte_coordinate_without_a_resonance_level_bonus
 fn sakiri_support_grants_once_from_first_positive_recipient_and_not_after_same_time_defeat() {
     let mut req = request(1);
     req.targets[0].resistance = Ratio::one();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["final_actor_states"][1]["energy"], 32);
     req.targets[1].resistance = Ratio::one();
     let immune = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();

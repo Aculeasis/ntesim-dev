@@ -1,11 +1,6 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::PreparedSourceScenario;
 
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_set_menacing_gaze_preserves_passive_timing_and_feeds_the_next_hit() {

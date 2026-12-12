@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -36,36 +37,7 @@ fn fixture() -> GameScenarioRequest {
     req
 }
 
-fn append(
-    req: &mut GameScenarioRequest,
-    actor: usize,
-    time: u64,
-    role: InputActionRole,
-    element: &str,
-    delay: u64,
-) {
-    let index = req.actions.len();
-    req.actions.push(GameActionCommand::InvokeAbility {
-        timestamp_us: time,
-        actor_index: actor,
-        ability_id: "caller-test".into(),
-        damage_effect_id: "caller-effect".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: delay,
-    });
-    let mut metadata = req.action_metadata[&0].clone();
-    metadata.input_action_role = Some(role);
-    metadata.action_gameplay_tags = Some(vec!["Ability.Melee".into()]);
-    metadata.damage_source_category =
-        Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A".into());
-    metadata.damage_type_ex = Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}"));
-    req.action_metadata.insert(index, metadata);
-}
+use crate::simulation::tests::support::append_elemental_hit as append;
 
 #[test]
 fn test_moon_psyche_bonus_applied_only_to_psyche_hits() {
@@ -73,12 +45,7 @@ fn test_moon_psyche_bonus_applied_only_to_psyche_hits() {
     append(&mut req, 0, 0, InputActionRole::Normal, "COSMOS", 0);
     append(&mut req, 0, 200_000, InputActionRole::Normal, "PSYCHE", 0);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
 
@@ -119,12 +86,7 @@ fn test_moon_stacking_icd_and_capping() {
     // Hit 12 at 6.2s: buff expired (6.0s < 6.2s) -> stack 1
     append(&mut req, 0, 6_200_000, InputActionRole::Normal, "PSYCHE", 0);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
 
     let trace = report["trace"].as_array().unwrap();
     let stack_events: Vec<_> = trace

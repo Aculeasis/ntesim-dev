@@ -6,6 +6,7 @@ use crate::simulation::metadata::{
     ActionPacketMetadata, DamageElement, InputActionRole, MetadataProvenance,
 };
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use ntesim_core::combat::DamageKind;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -19,9 +20,7 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 #[test]
 fn yaodao_projection_binds_five_refinement_tiers() {
@@ -630,12 +629,7 @@ fn yaodao_refinement_scaling_and_continuing_cycles_t1_through_t5() {
             req.action_metadata.insert(i, meta);
         }
 
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
 
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 6);

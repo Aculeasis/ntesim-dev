@@ -53,9 +53,7 @@ pub(super) fn fixture(times: &[u64], element: &str) -> GameScenarioRequest {
     req
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 pub(super) fn damages(report: &Value) -> Vec<Value> {
     report["hit_receipts"]

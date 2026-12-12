@@ -1,16 +1,9 @@
 use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
 use serde_json::Value;
 
-fn run_script(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(1)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_script;
 
-fn hits(report: &Value) -> Vec<super::support::JsonHit<'_>> {
-    super::support::json_hits(report)
-}
+use crate::simulation::tests::support::json_hits as hits;
 
 #[test]
 fn akane_plain_skill_into_burst_respects_rotation_timing() {

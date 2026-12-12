@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn manager_crit_damage_sources_are_summed_once_across_gear_and_kit_owners() {
@@ -77,7 +78,7 @@ fn manager_crit_damage_sources_are_summed_once_across_gear_and_kit_owners() {
         },
     ];
     req.relative_duration_us = 6_000_000;
-    let report = crate::simulation::tests::edgar_full::run(&req);
+    let report = run_completed(&req);
     let hit = report["hit_receipts"]
         .as_array()
         .unwrap()

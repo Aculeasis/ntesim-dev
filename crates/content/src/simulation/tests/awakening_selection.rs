@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn chiz_selected_effects_keep_capacity_start_balance_and_acquisition_independent() {
@@ -146,12 +147,7 @@ fn selected_awakenings_bind_additional_owner_damage_and_crit_by_identity() {
         if owner == "hotori" {
             req.relative_duration_us = 35_000_000;
         }
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         // Skia applies her lock on the first contact. The next hit samples A3.
         let first = &report["hit_receipts"][usize::from(owner == "skia")];
         assert_eq!(
@@ -239,7 +235,7 @@ fn nanally_selected_a1_energy_is_independent_of_r3_count() {
         let mut req = super::nanally_actions::request();
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(effects).unwrap();
         req.actors[0].initial_energy = 0;
-        req.actions = vec![super::nanally_actions::make_action(
+        req.actions = vec![super::support::make_action(
             0,
             0,
             "GA_Nanally_Skill",
@@ -247,12 +243,7 @@ fn nanally_selected_a1_energy_is_independent_of_r3_count() {
             0,
             0,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             report["trace"]
                 .as_array()
@@ -276,7 +267,7 @@ fn baicang_selected_a5_extends_domain_tick_train_without_count_fallback() {
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(effects).unwrap();
         req.actors[0].initial_energy = 120;
         req.actors[0].energy_capacity = 120;
-        req.actions = vec![super::baicang_actions::make_action(
+        req.actions = vec![super::support::make_action(
             0,
             0,
             "GA_Cang_UltraSkill",
@@ -284,12 +275,7 @@ fn baicang_selected_a5_extends_domain_tick_train_without_count_fallback() {
             120,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             report["hit_receipts"]
                 .as_array()
@@ -350,7 +336,7 @@ fn haniel_selected_awakenings_separate_ace_effects_from_resonance() {
         };
         let has_a3 = effects.contains(&3);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(effects).unwrap();
-        req.actions = vec![super::haniel_actions::make_action(
+        req.actions = vec![super::support::make_action(
             0,
             0,
             "GA_Haniel_UltraSkill",
@@ -386,7 +372,7 @@ fn haniel_selected_a2_extends_live_hootie_without_unselected_effects() {
         req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(effects).unwrap();
         req.relative_duration_us = 10_000_000;
         req.actions = vec![
-            super::haniel_actions::make_action(
+            super::support::make_action(
                 0,
                 0,
                 "GA_Haniel_Skill",
@@ -394,7 +380,7 @@ fn haniel_selected_a2_extends_live_hootie_without_unselected_effects() {
                 0,
                 16_000_000,
             ),
-            super::haniel_actions::make_action(
+            super::support::make_action(
                 9_000_000,
                 0,
                 "GA_Haniel_Melee",
@@ -403,12 +389,7 @@ fn haniel_selected_a2_extends_live_hootie_without_unselected_effects() {
                 0,
             ),
         ];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             report["hit_receipts"][2]["non_crit_damage"],
             serde_json::json!(format!("{}/{}", num, den))

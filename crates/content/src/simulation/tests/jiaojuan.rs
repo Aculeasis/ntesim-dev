@@ -1,6 +1,7 @@
 use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,9 +19,7 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn projection_tables() -> std::collections::BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 #[test]
 fn jiaojuan_projection_binds_five_curves_rejects_group_and_unit_changes() {
@@ -194,12 +193,7 @@ fn jiaojuan_broken_damage_bonus_is_additive_and_broken_gated() {
 #[test]
 fn jiaojuan_unbroken_scenario_matches_baseline() {
     let req = damage_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
         json!("1000/1"),
@@ -282,18 +276,7 @@ fn jiaojuan_break_intensity_joins_break_damage_zone_additively() {
 
 #[test]
 fn jiaojuan_zone_math_hand_derived_t1_t3_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Break-zone ratio against the BI=300 baseline:
     // (1 + (300 + BI)/300) / (1 + 300/300) = (600 + BI)/600.
     assert_eq!(reduced(600 + 48, 600), (27, 25));
@@ -349,7 +332,7 @@ fn jiaojuan_broken_scenario_end_to_end() {
     req.actions = [0, 1_125_906, 2_105_958, 3_392_882, 4_699_077]
         .into_iter()
         .map(|time| {
-            super::edgar_actions::make_action(
+            super::support::make_action(
                 time,
                 0,
                 "GA_Edgar_Melee",

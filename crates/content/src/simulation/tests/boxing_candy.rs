@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 fn request() -> GameScenarioRequest {
     let mut req = research_request();
@@ -28,12 +29,7 @@ fn boxing_candy_samples_live_hp_before_each_hit_and_replaces_the_bonus() {
     let mut req = request();
     req.targets[0].hp_max = 10_000;
     req.targets[0].hp_current = 6_320;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     let damage = |target| {
         hits.iter()
@@ -148,12 +144,7 @@ fn boxing_candy_delivery_uses_changed_hp_and_off_field_owner() {
     );
     let meta = req.action_metadata.remove(&1).unwrap();
     req.action_metadata.insert(2, meta);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"][0]["actor_index"], 1);
     assert_eq!(report["hit_receipts"][0]["rounded_damage"], 550);
     assert_eq!(report["hit_receipts"][1]["actor_index"], 0);

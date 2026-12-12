@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture(tier: u32) -> GameScenarioRequest {
     let atk_per_stack = [
@@ -306,12 +307,7 @@ fn spider_team_atk_buff_applies_to_ally() {
     });
     append_action(&mut req, 0, 4_100_000, InputActionRole::Normal, 0);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -330,18 +326,7 @@ fn spider_team_atk_buff_applies_to_ally() {
 
 #[test]
 fn spider_eight_stack_bonus_hand_derived_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // Frozen buff_spider_AtkUp per-stack (T1..T5): 1/100, 23/2000, 13/1000, 29/2000, 2/125.
     // Frozen buff_spider_AtkUp2 8-stack extra: 1/50, 23/1000, 13/500, 29/1000, 4/125.
     // 8-stack total bonus = 8 * per_stack + max_stack.

@@ -1,16 +1,8 @@
-use crate::simulation::{GameActionCommand, PreparedSourceScenario, SourceScenarioReport};
-use serde_json::Value;
+use crate::simulation::{GameActionCommand, PreparedSourceScenario};
 
-fn run_script(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(1)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_script;
 
-fn hits(report: &Value) -> Vec<super::support::JsonHit<'_>> {
-    super::support::json_hits(report)
-}
+use crate::simulation::tests::support::json_hits as hits;
 
 #[test]
 fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypass() {

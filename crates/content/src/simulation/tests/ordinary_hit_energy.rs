@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 pub(super) struct Case {
@@ -669,15 +670,10 @@ fn chaos_qualified_support_grants_exact_charge_and_can_fund_burst() {
         *energy_cost = 100;
         *cooldown_us = 20_000_000;
     }
-    req.actions = vec![super::reactions::switch(0, 0), burst];
+    req.actions = vec![super::support::switch(0, 0), burst];
     req.relative_duration_us = 8_000_000;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(
         report["hit_receipts"]
             .as_array()
@@ -725,12 +721,7 @@ fn adler_skill_charge_add_uses_efficiency_carry_and_energy_spending() {
     if let GameActionCommand::InvokeAbility { energy_cost, .. } = &mut req.actions[0] {
         *energy_cost = 20;
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let events = grants(&report, case);
     assert_eq!(events.len(), 1);
     let recipients = events[0]["energy_fanout"]["recipients"].as_array().unwrap();

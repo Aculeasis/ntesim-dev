@@ -1,26 +1,8 @@
-use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
+use crate::simulation::PreparedSourceScenario;
 use serde_json::json;
 
-fn run(source: &str) -> SourceScenarioReport {
-    let prepared =
-        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
-    PreparedSourceScenario::from_export(
-        &serde_json::from_value(serde_json::to_value(prepared.export()).unwrap()).unwrap(),
-        &Default::default(),
-    )
-    .unwrap()
-    .run(42)
-    .unwrap()
-}
-fn completed(result: &SourceScenarioReport) {
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}; {:?}",
-        result.diagnostic,
-        result.report.halt_diagnostic
-    );
-    super::assert_native_replay(result);
-}
+use crate::simulation::tests::support::assert_completed_source as completed;
+use crate::simulation::tests::support::run_exported_value as run;
 fn source(actions: &str) -> String {
     format!(
         "options duration=30 crit=random seed=42 stamina_capacity=200 initial_stamina=200

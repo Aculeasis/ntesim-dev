@@ -1,7 +1,8 @@
 use super::daffodil_actions::request;
-use super::daffodil_clock::{run, skill};
-use super::reactions::switch;
+use super::daffodil_clock::skill;
+use super::support::switch;
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::Value;
 
 fn support_partner(req: &mut GameScenarioRequest, id: &str, cycle: u64) {
@@ -63,7 +64,7 @@ fn daffodil_resonance_spends_the_pool_on_one_skill_and_keeps_damage_and_gauge_ex
             discord_fraction: None,
         });
         req.actions = vec![skill(0), skill(20_000_000)];
-        let report = run(&req);
+        let report = run_completed(&req);
         for (command, expected, count) in [(0, expected_damage, packets), (1, (3001, 2), 8)] {
             assert_eq!(
                 damage(&report, command),
@@ -143,7 +144,7 @@ fn daffodil_resonance_teammate_support_is_admission_scoped_and_survives_field_ch
         target.target_index = 1;
         req.targets.push(target);
         req.actions = vec![switch(0, 1), switch(2_000_000, 0), skill(2_000_000)];
-        let report = run(&req);
+        let report = run_completed(&req);
         let expected = if cycle == 100 { (9003, 2) } else { (3001, 1) };
         assert_eq!(
             damage(&report, 2),
@@ -175,12 +176,7 @@ fn daffodil_resonance_requires_native_support_identity_but_not_a_connected_hit()
     let metadata = fake.action_metadata.get_mut(&0).unwrap();
     metadata.action_gameplay_tags = Some(vec!["Owner.QTE".into()]);
     metadata.input_action_role = Some(crate::simulation::metadata::InputActionRole::Qte);
-    let report = run_game_scenario(&fake, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&fake);
     assert_eq!(
         report["final_actor_states"][0]["resources"]["daffodil.resonance"]["current"],
         0
@@ -191,12 +187,7 @@ fn daffodil_resonance_requires_native_support_identity_but_not_a_connected_hit()
     missed.active_actor_index = 1;
     missed.actions = vec![switch(0, 0)];
     missed.targets[0].resistance = Ratio::one();
-    let report = run_game_scenario(&missed, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&missed);
     assert_eq!(report["hit_receipts"][0]["applied_hp_loss"], 0);
     assert_eq!(
         report["final_actor_states"][0]["resources"]["daffodil.resonance"]["current"],

@@ -134,15 +134,12 @@ pub(crate) fn apply_stack(ctx: &mut CallbackContext<'_>, actor_index: usize) -> 
         },
     )?;
     state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    if deadline <= ctx.request.absolute_limit_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: deadline,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(ContentEvent::BuffLifecycleExpiry),
-        });
-    }
+    crate::runtime_api::schedule_buff_expiry(
+        ctx.queue,
+        ctx.sequence,
+        ctx.request.absolute_limit_us,
+        deadline,
+    )?;
     let stacks = state
         .buffs
         .instances()

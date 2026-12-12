@@ -22,7 +22,7 @@ fn request(times: &[(u64, u64)]) -> GameScenarioRequest {
     req.targets[0].resistance = Ratio::zero();
     req.targets[0].hp_current = 100_000_000;
     req.targets[0].hp_max = 100_000_000;
-    req.actions = vec![super::reactions::switch(0, 1)];
+    req.actions = vec![super::support::switch(0, 1)];
     for (time, damage) in times {
         let mut action = template.actions[0].clone();
         if let GameActionCommand::InvokeAbility {
@@ -46,9 +46,7 @@ fn request(times: &[(u64, u64)]) -> GameScenarioRequest {
     req
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 fn extras(report: &Value) -> Vec<&Value> {
     report["hit_receipts"]
         .as_array()
@@ -238,7 +236,7 @@ fn blackbird_nova_waits_for_final_expiry_and_discards_replaced_accumulation() {
     req.relative_duration_us = 14_000_000;
     req.actors[1].initial_cycle = 100;
     req.actors[0].static_stats.cycle_intensity = Ratio::one();
-    req.actions.push(super::reactions::switch(3_000_000, 0));
+    req.actions.push(super::support::switch(3_000_000, 0));
     let mut hit = req.actions[1].clone();
     if let GameActionCommand::InvokeAbility {
         timestamp_us,
@@ -363,8 +361,8 @@ fn blackbird_nova_observes_unrelated_scorch_and_support_hp_in_each_live_generati
     req.targets[0].hp_max = 100_000_000;
     req.relative_duration_us = 17_000_000;
     req.actions = vec![
-        super::reactions::switch(0, 1),
-        super::reactions::switch(1_000_000, 2),
+        super::support::switch(0, 1),
+        super::support::switch(1_000_000, 2),
     ];
     let report = run(&req);
     assert_eq!(

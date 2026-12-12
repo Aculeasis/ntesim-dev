@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn request() -> GameScenarioRequest {
@@ -113,12 +114,7 @@ fn zero_first_hit_eligibility_survives_overlapping_casts_and_off_field_delivery(
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 16);
     assert_eq!(
         report["hit_receipts"]

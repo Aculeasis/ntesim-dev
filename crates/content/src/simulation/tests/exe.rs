@@ -1,27 +1,12 @@
 use crate::characters::exe;
 use crate::simulation::{
     ExactFraction, GameActionCommand, GameActorInterruptEvent, GameActorParryEvent, GameHoldInput,
-    PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport,
+    SourceOccurrenceKind,
     metadata::{InputActionRole, PrimaryActionSlot},
     run_game_scenario_report,
 };
 
-fn execute(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
-
-fn run(source: &str) -> SourceScenarioReport {
-    let result = execute(source);
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}",
-        result.diagnostic
-    );
-    result
-}
+use crate::simulation::tests::support::{run_completed_source as run, run_source as execute};
 
 #[test]
 fn exe_continuing_nova_rotation_spends_twice_and_keeps_each_summon_source() {

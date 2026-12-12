@@ -1,29 +1,9 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -173,12 +153,7 @@ fn sakiri_normal_chain_native_packet_order_damage_loop_and_resonance() {
                 )
             })
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 11);
         let expected_packets = [1, 2, 3, 8, 4, 5, 5, 5, 6, 7, 1];
         for ((hit, coefficient), packet) in report["hit_receipts"]
@@ -255,12 +230,7 @@ fn sakiri_normal_chain_reset_boundaries_and_noop_switch() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let expected = if boundary == 1 || boundary == 4 {
             "GE_Player_Sagiri_Melee3_Damage"
         } else {
@@ -328,21 +298,8 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Test Skill (GA_Sagiri_Skill) delivers 2 hits:
@@ -369,12 +326,7 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 2);
         assert_eq!(
             crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
@@ -426,12 +378,7 @@ fn sakiri_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 6);
         for i in 0..5 {
             assert_eq!(
@@ -500,12 +447,7 @@ fn sakiri_a4_burst_buff_excludes_self_and_grants_team_atk_to_allies() {
     ];
     req.relative_duration_us = 3_000_000;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 8);
 
     // Effect4 alone keeps ordinary+300 and separate A4+300 ATK, but lacks resonance_3.
@@ -905,12 +847,7 @@ fn sakiri_a4_requires_effect_four_not_any_three_selected_effects() {
         ),
     ];
     req.relative_duration_us = 3_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hit_receipts"][6]["non_crit_damage"], json!("338/5"));
 }
 
@@ -1005,12 +942,7 @@ fn sakiri_continuing_rotation_delivers_packet_trains_without_invented_regenerati
         ),
     ];
     req.relative_duration_us = 10_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 4);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 0);
     // Two Skill casts grant ordinary hit energy: per cast Skill1 (1951/500 -> 3) and
@@ -1136,12 +1068,7 @@ fn sakiri_direct_packet_input_requires_exact_strict_acceptance() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
 }
 
@@ -1172,12 +1099,7 @@ fn sakiri_skill_and_burst_all_in_range_dummy_multi_target() {
     ];
     req.relative_duration_us = 3_000_000;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
 
     // Skill: 2 hits * 2 targets = 4 hits
     // Burst: 6 hits * 2 targets = 12 hits
@@ -1251,12 +1173,7 @@ fn sakiri_held_skill_continues_after_switch_and_cancels_on_source_death() {
     ];
     req.relative_duration_us = 2_000_000;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
 
     let hits = report["hit_receipts"].as_array().unwrap();
@@ -1369,12 +1286,7 @@ fn sakiri_air_skill_eating_delivers_three_packets_and_fans_out() {
     )];
     req.relative_duration_us = 2_000_000;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
 
     let hits = report["hit_receipts"].as_array().unwrap();
@@ -1471,12 +1383,7 @@ fn sakiri_plunge_damage_and_multi_target_scope() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
 
     let hits = report["hit_receipts"].as_array().unwrap();

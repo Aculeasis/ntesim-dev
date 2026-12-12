@@ -1,7 +1,6 @@
 import type { TrialSample } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import { decodeObservationSamples } from '../wasm/observation-samples';
-import { FLUSH_COST_RATIO, MAX_FLUSH_INTERVAL, MIN_FLUSH_INTERVAL } from './pool';
 import { throwDiagnostics } from '../wasm/script';
 import { sendWorkerRequest } from './parallel_transport';
 import type { RunCallbacks, WorkerTransport } from './protocol';
@@ -60,15 +59,6 @@ export function chooseChunkCount(
   );
   const tailCap = Math.max(1, Math.ceil(remaining / (2 * computeWorkerCount)));
   return Math.min(byBudget, tailCap, remaining);
-}
-
-export function nextFlushInterval(flushCost: number): number {
-  return Math.min(Math.max(flushCost * FLUSH_COST_RATIO, MIN_FLUSH_INTERVAL), MAX_FLUSH_INTERVAL);
-}
-
-export function formatChunkFailure(failedOffset: number, failure: SourceExecution): string {
-  const diagnostic = failure.diagnostic;
-  return `${diagnostic ? `Line ${diagnostic.loc.line}, column ${diagnostic.loc.column}: ` : ''}Trial ${failedOffset + 1} halted: ${diagnostic?.message ?? failure.report?.halt_diagnostic ?? 'execution is not eligible'}`;
 }
 
 export async function prepareParallelSource(options: {

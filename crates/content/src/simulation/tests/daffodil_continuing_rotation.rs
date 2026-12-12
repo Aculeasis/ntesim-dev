@@ -2,6 +2,7 @@ use super::daffodil_actions::request;
 use super::daffodil_clock::{burst, chain, skill};
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn add_receipt_damage(
@@ -69,12 +70,7 @@ fn daffodil_zero_start_skill_burst_and_normal_continuation() {
     req.actions.extend([skill(time), burst(38_000_000)]);
     chain(&mut req, 43_200_000);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["relative_duration_us"], 51_000_000);
     assert_eq!(report["hits_settled"], 155);
     assert_eq!(

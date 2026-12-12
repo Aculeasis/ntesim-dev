@@ -1,6 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
-use serde_json::{Value, json};
+use serde_json::json;
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::edgar_full::request(targets);
     req.actors[0].character_id = "character:1039".into();
@@ -9,19 +9,8 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req.actors[0].talent_levels = Some([8; 3]);
     req
 }
-fn normal(time: u64) -> GameActionCommand {
-    super::edgar_actions::make_action(
-        time,
-        0,
-        "GA_Fadia_Melee",
-        "GE_Player_Fadia_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use super::fadia_actions::normal;
+use crate::simulation::tests::support::run_completed as run;
 #[test]
 fn fadia_curved_normal_clock_preserves_two_continuing_chains_and_independent_resource_sums() {
     for targets in [1, 3] {

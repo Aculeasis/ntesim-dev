@@ -162,26 +162,20 @@ struct Packet {
     fixed_crit: i64,
 }
 
-fn decimal(amount: i64) -> Value {
-    let text = format!("{}.{:06}", amount / 1_000_000, amount % 1_000_000);
-    serde_json::from_str(text.trim_end_matches('0').trim_end_matches('.'))
-        .expect("typed nonnegative packet decimal")
-}
-
 pub fn transport() -> &'static Value {
     static VALUE: OnceLock<Value> = OnceLock::new();
     VALUE.get_or_init(|| {
         let rows = PACKET_GROUPS.iter().flat_map(|group| group.iter()).map(|packet| {
-            let array = |values: &[i64]| values.iter().copied().map(decimal).collect::<Vec<_>>();
+            let array = |values: &[i64]| values.iter().copied().map(crate::native::decimal::<6>).collect::<Vec<_>>();
             let mut row = json!({
                 "GAName":packet.ability_id,"DamageTypeEX":packet.damage_type.native(),
                 "DamageSourceCategory":packet.source_category.native(),
                 "AtkRateBaseArray":array(packet.atk),"DefRateBaseArray":array(packet.def),
-                "HPRateBaseArray":array(packet.hp),"ChargeAdd":decimal(packet.charge),
-                "UnbalValue":decimal(packet.unbalance),"FixedCritRate":decimal(packet.fixed_crit)
+                "HPRateBaseArray":array(packet.hp),"ChargeAdd":crate::native::decimal::<6>(packet.charge),
+                "UnbalValue":crate::native::decimal::<6>(packet.unbalance),"FixedCritRate":crate::native::decimal::<6>(packet.fixed_crit)
             });
             if let Some(milli) = cycle_milli(packet.native_id) {
-                row["HeterochromeAdd"] = decimal((milli * 1000) as i64);
+                row["HeterochromeAdd"] = crate::native::decimal::<6>((milli * 1000) as i64);
             }
             (packet.native_id, row)
         }).collect::<BTreeMap<_,_>>();
@@ -203,12 +197,7 @@ pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, Strin
 pub fn rows(
     tables: &BTreeMap<String, Value>,
 ) -> Result<(&'static str, &Map<String, Value>), String> {
-    let name = if tables.contains_key(OVERLAY_TABLE) {
-        OVERLAY_TABLE
-    } else {
-        TABLE_NAME
-    };
-    Ok((name, table(tables)?.rows()))
+    Ok(table(tables)?.named_rows())
 }
 
 pub fn lookup<'a>(

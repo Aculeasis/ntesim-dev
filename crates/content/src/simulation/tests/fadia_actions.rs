@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn action(timestamp_us: u64) -> GameActionCommand {
@@ -103,12 +104,7 @@ fn fadia_normal_chain_uses_native_published_coefficients_and_loops() {
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = (0..6).map(|index| action(index * 1_950_000)).collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 9);
         let receipts = report["hit_receipts"].as_array().unwrap();
         let expected_effects = [1, 2, 3, 4, 5, 6, 7, 8, 1];
@@ -281,12 +277,7 @@ fn fadia_full_hp_initial_burst_uses_hp_coefficients_and_enters_lilith_window() {
         req.actors[0].initial_hp = 10_000;
         req.actors[0].initial_hp_max = 10_000;
         req.actions = vec![burst(0, level)];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 6);
         assert_eq!(
             serde_json::json!(formula_damage_total(&report)),
@@ -525,12 +516,7 @@ fn fadia_burst_multi_target_all_in_range() {
     req.actors[0].initial_hp_max = 10_000;
     req.actions = vec![burst(0, 1)];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 12);
     let receipts = report["hit_receipts"].as_array().unwrap();
     for contacts in receipts.as_chunks::<2>().0 {
@@ -556,11 +542,17 @@ fn fadia_burst_multi_target_strict_acceptance() {
     req.actors[0].initial_hp_max = 10_000;
     req.actions = vec![burst(0, 1)];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 12);
+}
+
+pub(super) fn normal(time: u64) -> GameActionCommand {
+    super::support::make_action(
+        time,
+        0,
+        "GA_Fadia_Melee",
+        "GE_Player_Fadia_Melee1_Damage",
+        0,
+        0,
+    )
 }

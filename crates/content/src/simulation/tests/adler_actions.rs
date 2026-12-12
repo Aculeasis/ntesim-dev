@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 const NORMAL_STARTS: [u64; 6] = [0, 1_080_578, 1_947_881, 3_332_047, 4_729_824, 5_732_029];
@@ -15,28 +16,7 @@ fn normal(at: u64) -> GameActionCommand {
     )
 }
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -178,12 +158,7 @@ fn adler_direct_skill_and_burst_use_def_independently_of_atk() {
                 20_000_000,
             ),
         ];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 23);
         assert_eq!(
             crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
@@ -276,12 +251,7 @@ fn adler_burst_counts_living_targets_and_uses_effective_def_per_strike() {
                 target_actor_index: 1,
                 cooldown_us: 0,
             });
-            let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(
-                report["execution_completed"], true,
-                "{} {}",
-                report["halt_diagnostic"], report["rejected_action"]
-            );
+            let report = run_completed(&req);
             let hits = report["hit_receipts"].as_array().unwrap();
             let mut counts = vec![0; req.targets.len()];
             // 1000 base DEF, 20% each from B4 and static DEF, then +40 flat.
@@ -392,12 +362,7 @@ fn adler_burst_uses_population_after_earlier_hits_and_keeps_pending_train() {
     assert!(pending["pending_events"].as_u64().unwrap() > 0);
     assert_eq!(pending["hits_settled"], 2);
     req.absolute_limit_us = 3_600_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 12);
     for hit in &report["hit_receipts"].as_array().unwrap()[2..] {
         assert_eq!(hit["target_index"], 1);
@@ -540,7 +505,7 @@ fn adler_delayed_def_packets_keep_off_field_owner_at_horizon_and_skip_defeated_t
     };
     req.targets[0].hp_current = 1500;
     req.targets[0].hp_max = 1500;
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
@@ -559,7 +524,7 @@ fn adler_delayed_def_packets_keep_off_field_owner_at_horizon_and_skip_defeated_t
 
     req.targets[0].hp_current = 100;
     req.targets[0].hp_max = 100;
-    let dead = super::edgar_full::run(&req);
+    let dead = super::support::run_completed(&req);
     assert_eq!(dead["hits_settled"], 1);
     assert_eq!(dead["hit_receipts"][0]["time_us"], 84_078);
     assert_eq!(dead["final_target_states"][0]["hp_current"], 0);
@@ -672,21 +637,8 @@ fn adler_normal_uses_native_talent_coefficients_and_resonance_bonus() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 }
 
@@ -701,12 +653,7 @@ fn adler_normal_chain_settles_thirteen_hits_and_loops_at_levels_one_and_eight() 
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = NORMAL_STARTS[..5].iter().copied().map(normal).collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 13);
         assert_eq!(
             serde_json::json!(formula_damage_total(&report)),
@@ -815,7 +762,7 @@ fn adler_normal_chain_resets_on_ability_gap_and_field_exit() {
             .chain(between)
             .chain([normal(next)])
             .collect();
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let normals: Vec<_> = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -839,12 +786,7 @@ fn adler_normal_chain_acceptance() {
     let mut strict_req = request();
     strict_req.actors[0].talent_levels = None;
     strict_req.actors[0].purchased_skill_level = 1;
-    let report = run_game_scenario(&strict_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&strict_req);
     assert_eq!(report["hits_settled"], 1);
 }
 
@@ -896,12 +838,7 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
             0,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
@@ -985,12 +922,7 @@ fn adler_plunge_damage_category_energy_and_karma() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     let hit = &report["hit_receipts"][0];
     assert_eq!(
@@ -1136,12 +1068,7 @@ fn adler_burst_interval_volleys_and_callbacks() {
         120,
         20_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 10);
     let hits = report["hit_receipts"].as_array().unwrap();
     for hit in &hits[0..5] {
@@ -1229,12 +1156,7 @@ fn adler_righteous_heart_b4_passive_def_bonus() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hit = &report["hit_receipts"][0];
     assert_eq!(hit["non_crit_damage"], json!("1200/1"));
 }
@@ -1267,12 +1189,7 @@ fn adler_blessing_party_shield_interception_on_switch() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let actors = report["final_actor_states"].as_array().unwrap();
     assert!(actors[0].get("active_shields").is_none());
     let ally_shields = actors[1]["active_shields"].as_array().unwrap();
@@ -1349,12 +1266,7 @@ fn adler_two_continuing_cycles_preserve_resources_and_state() {
         );
     }
     req.actions = actions;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 101 packets per cycle * 2 cycles = 202 hits!
     assert_eq!(report["hits_settled"], 202);
     // Total energy spent: 120 * 2 = 240

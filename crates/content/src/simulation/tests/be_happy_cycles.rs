@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 const SOURCE: &str = include_str!("../../../../../examples/be-happy-defeat-cycles.nte");
@@ -106,12 +107,7 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
         let mut nonfatal = req.clone();
         nonfatal.targets[2].hp_max = 5805;
         nonfatal.targets[2].hp_current = 5805;
-        let report = run_game_scenario(&nonfatal, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&nonfatal);
         assert_eq!(spreads(&report, second_spread), [0, 2, 3]);
         assert_eq!(report["final_target_states"][2]["hp_current"], 1);
         assert_eq!(report["final_actor_states"][0]["hp"], 4333 + 2 * heal);

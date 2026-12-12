@@ -66,19 +66,7 @@ pub fn run_pilot(
         );
     }
 
-    let entities = coverage["entities"]
-        .as_array()
-        .ok_or("coverage entities missing")?;
-    let mut released_ids = BTreeSet::new();
-    for e in entities {
-        if let (Some("character"), Some("released"), Some(id)) = (
-            e["kind"].as_str(),
-            e["availability"].as_str(),
-            e["id"].as_str(),
-        ) {
-            released_ids.insert(id.to_string());
-        }
-    }
+    let released_ids = crate::teams::released_profiles(coverage)?;
 
     for team in &request.teams {
         let slugs: Vec<&str> = team.split('+').map(|s| s.trim()).collect();
@@ -86,10 +74,7 @@ pub fn run_pilot(
             return Err(format!("team {team} must contain exactly 4 characters"));
         }
         for slug in slugs {
-            let p = get_character_profile(slug)?;
-            if !released_ids.contains(p.character_id) {
-                return Err(format!("character {slug} is not released"));
-            }
+            crate::teams::check_released_profile(&released_ids, slug)?;
         }
     }
 

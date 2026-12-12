@@ -1,5 +1,5 @@
-use super::chaos_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
@@ -17,23 +17,10 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Chaos071_Melee",
-        "GE_Player_Chaos_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::chaos_actions::normal;
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
-fn crime(report: &Value) -> &Value {
-    &report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]
-}
+use super::chaos_actions::crime;
+use crate::simulation::tests::support::run_json as run;
 fn times(report: &Value, kind: &str) -> Vec<u64> {
     report["trace"]
         .as_array()
@@ -162,13 +149,7 @@ fn companion(req: &mut GameScenarioRequest) {
     actor.initial_cycle = 0;
     req.actors.push(actor);
 }
-fn switch(time: u64, actor: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us: time,
-        target_actor_index: actor,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 #[test]
 fn chaos_off_field_form_expires_without_banking_or_restarting_auto_tick_phase() {

@@ -1,30 +1,10 @@
-use super::daffodil_clock::{burst, chain, normal, run, skill};
+use super::daffodil_clock::{burst, chain, normal, skill};
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -74,21 +54,8 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Daffodill_Skill / GE_Player_Daffodill_Skill1_Damage + child packets)
@@ -118,12 +85,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
             0,
             16_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 8);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 8);
@@ -230,12 +192,7 @@ fn daffodil_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_
             120,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 14);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 14);
@@ -318,12 +275,7 @@ fn daffodil_a6_def_ignore_on_skill() {
         0,
         16_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 8);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
@@ -336,7 +288,7 @@ fn daffodil_skill_does_not_hit_a_defeated_dummy() {
     let mut req = request();
     req.targets[0].hp_current = 0;
     req.actions = vec![skill(0)];
-    assert_eq!(run(&req)["hits_settled"], 0);
+    assert_eq!(run_completed(&req)["hits_settled"], 0);
 }
 
 #[test]
@@ -347,12 +299,7 @@ fn daffodil_two_skill_one_burst_rotation_hit_count_and_energy() {
     req.actors[0].energy_capacity = 120;
     req.relative_duration_us = 35_000_000;
     req.actions = vec![skill(0), burst(1_257_992), skill(21_281_296)];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 30);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
 }
@@ -451,12 +398,7 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
         req.actions.clear();
         let next = chain(&mut req, 0);
         req.actions.push(normal(next));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 20);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 20);
@@ -494,7 +436,7 @@ fn daffodil_normal_chain_damage_multiplicity_loop_and_resonance() {
 
 #[test]
 fn daffodil_normal_chain_reset_boundaries_and_noop_switch() {
-    let switch = super::reactions::switch;
+    let switch = super::support::switch;
     let first = "GE_Player_Daffodill_Melee1_Damage";
     let second = "GE_Player_Daffodill_Melee2_Damage";
     let followup = "GE_Player_Daffodill_Melee2_1_Damage";
@@ -529,7 +471,7 @@ fn daffodil_normal_chain_reset_boundaries_and_noop_switch() {
         ally.slot = 1;
         req.actors.push(ally);
         req.actions = actions;
-        let report = run(&req);
+        let report = run_completed(&req);
         let normals = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -550,11 +492,11 @@ fn daffodil_purchased_level_keeps_final_chain_packets_pending_until_contact() {
     chain(&mut req, 0);
 
     req.relative_duration_us = 5_563_915;
-    let pending = run(&req);
+    let pending = run_completed(&req);
     assert_eq!(pending["hits_settled"], 18);
 
     req.relative_duration_us = 5_563_916;
-    let arrived = run(&req);
+    let arrived = run_completed(&req);
     assert_eq!(arrived["hits_settled"], 19);
     let last = &arrived["hit_receipts"][18];
     assert_eq!(last["time_us"], 5_563_916);

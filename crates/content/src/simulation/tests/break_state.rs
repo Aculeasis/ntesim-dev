@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::{GameActionCommand, GameTargetBreakProfileConfig, run_game_scenario};
 use serde_json::json;
 
@@ -271,12 +272,7 @@ fn positive_damage_unbal_transitions_target_and_restores_gauge_at_expiry() {
         numerator: 1,
         denominator: 3,
     });
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(
         report["final_target_states"][0]["break_state"]["gauge"],
         json!("2/3"),

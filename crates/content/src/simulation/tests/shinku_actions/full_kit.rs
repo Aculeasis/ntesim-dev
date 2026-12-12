@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::PlayerInput;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn reaction_actor(
@@ -39,13 +40,7 @@ fn reaction_actor(
     req.actors[slot] = base;
 }
 
-fn switch(timestamp_us: u64, target: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us,
-        target_actor_index: target,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 fn dsl_run(script: &str) -> crate::simulation::SourceScenarioReport {
     crate::simulation::PreparedSourceScenario::new(script, Default::default(), &Default::default())
@@ -313,12 +308,7 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
     // Mint triggers Blossom at the legal boundary. Return to Shinku before Charge lands.
     req.actions[1] = switch(1_353_039, 1);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let qte_hit = report["hit_receipts"]
         .as_array()
         .unwrap()

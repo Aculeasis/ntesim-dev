@@ -1,13 +1,7 @@
 use super::*;
 use serde_json::{Value, json};
 
-fn switch(timestamp_us: u64, target_actor_index: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us,
-        target_actor_index,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 fn count(report: &Value, kind: &str) -> usize {
     report["trace"]

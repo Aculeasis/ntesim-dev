@@ -1,40 +1,16 @@
-use crate::build::studio_projection::{
-    BaseOverrides, Request as StudioRequest, project as project_studio,
-};
+use crate::build::studio_projection::project as project_studio;
 use crate::formula::Ratio;
 use crate::simulation::ExactFraction;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::BTreeMap;
 
 const SET_ID: &str = "set:Suit9";
 const FOUR_PIECE_PACK: &str = "Heal_4";
 const TWO_PIECE_PACK: &str = "Heal_2";
 
-fn scalar(receipt: &Value) -> ExactFraction {
-    ExactFraction::new(
-        receipt["numerator"]
-            .as_str()
-            .expect("receipt numerator")
-            .parse()
-            .expect("numerator parses"),
-        receipt["denominator"]
-            .as_str()
-            .expect("receipt denominator")
-            .parse()
-            .expect("denominator parses"),
-    )
-    .expect("valid fraction")
-}
+use super::suit9::scalar;
 
-fn has_set_evidence(report: &Value, row: &str) -> bool {
-    report["evidence"]
-        .as_array()
-        .expect("evidence is an array")
-        .iter()
-        .any(|entry| {
-            entry["source_id"] == ntesim_data::set_modifiers::SOURCE_ID && entry["row"] == row
-        })
-}
+use super::suit9::has_set_evidence;
 
 #[test]
 fn frozen_suit9_rows_bind_static_four_piece() {
@@ -188,25 +164,7 @@ fn four_piece_static_projection_applies_at_threshold() {
     }
 }
 
-fn studio_request() -> StudioRequest {
-    StudioRequest {
-        slot: 0,
-        content_id: "ntesim-current".into(),
-        character_id: "character:1003".into(),
-        level: 80,
-        awakening: ntesim_data::AwakeningSelection::prefix(0),
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        weapon_fons: None,
-        refinement: 1,
-        set_id: None,
-        set_count: 0,
-        base_overrides: BaseOverrides::default(),
-        additive_stats: BTreeMap::new(),
-    }
-}
+use super::suit9::studio_request;
 
 #[test]
 fn studio_four_piece_healing_bonus_applies_at_four_pieces() {

@@ -1,10 +1,7 @@
-use crate::callbacks::ContentEvent;
 use crate::runtime_api::CallbackContext;
-use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, RefreshPolicy};
-use ntesim_core::execution::CausalPriority;
 
 pub(crate) fn apply(
     ctx: &mut CallbackContext<'_>,
@@ -46,15 +43,7 @@ pub(crate) fn apply(
         .current_time_us
         .checked_add(duration_us)
         .ok_or("Fireflies expiry overflow")?;
-    if expires_at_us <= request.absolute_limit_us {
-        *seq = seq.checked_add(1).ok_or("event sequence overflow")?;
-        queue.push(ScheduledGameEvent {
-            time_us: expires_at_us,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *seq,
-            data: GameEventData::Content(ContentEvent::BuffLifecycleExpiry),
-        });
-    }
+    crate::runtime_api::schedule_buff_expiry(queue, seq, request.absolute_limit_us, expires_at_us)?;
 
     trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,

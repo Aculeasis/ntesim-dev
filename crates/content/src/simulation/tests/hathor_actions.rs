@@ -1,29 +1,9 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -73,21 +53,8 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Hathor_Skill: 2x Skill1 + 1x Skill11 = 3 hits)
@@ -113,12 +80,7 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 3);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 3);
@@ -186,12 +148,7 @@ fn hathor_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 3);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 3);
@@ -358,12 +315,7 @@ fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state()
         ),
     ];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 10);
     let receipts = report["hit_receipts"].as_array().unwrap();
     for receipt in &receipts[..3] {
@@ -401,12 +353,7 @@ fn hathor_skill_switch_after_recovery_and_dead_target_boundary() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 3);
     for receipt in report["hit_receipts"].as_array().unwrap() {
         assert_eq!(receipt["actor_index"], 0);
@@ -452,12 +399,7 @@ fn hathor_two_skill_one_burst_rotation_hit_count_and_energy() {
             20_000_000,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 9);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
 }
@@ -542,12 +484,7 @@ fn hathor_normal_chain_damage_multiplicity_loop_and_resonance() {
             now += recovery;
         }
         req.actions.push(super::hathor_clock::normal(now));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 14);
         for (hit, (packet, num, den)) in report["hit_receipts"]
             .as_array()
@@ -619,12 +556,7 @@ fn hathor_normal_chain_reset_and_noop_boundaries() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let expected = if boundary == 1 || boundary == 4 {
             "GE_Player_Hathor_Melee2_1_Damage"
         } else {
@@ -650,13 +582,13 @@ fn hathor_second_normal_delivers_five_contacts_at_purchased_level() {
         super::hathor_clock::normal(1_134_310),
     ];
     req.relative_duration_us = 1_334_273;
-    let pending = super::edgar_full::run(&req);
+    let pending = super::support::run_completed(&req);
     assert_eq!(pending["hits_settled"], 1);
     req.relative_duration_us = 1_334_274;
-    let contacted = super::edgar_full::run(&req);
+    let contacted = super::support::run_completed(&req);
     assert_eq!(contacted["hits_settled"], 2);
     req.relative_duration_us = 2_651_646;
-    let settled = super::edgar_full::run(&req);
+    let settled = super::support::run_completed(&req);
     assert_eq!(settled["hits_settled"], 6);
 }
 
@@ -676,12 +608,7 @@ fn hathor_multi_target_all_in_range_skill_and_burst() {
         0,
         20_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
     let receipts = report["hit_receipts"].as_array().unwrap();
     for contact in receipts.as_chunks::<2>().0 {
@@ -731,11 +658,21 @@ fn hathor_multi_target_strict_acceptance() {
         20_000_000,
     )];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
+}
+
+pub(super) fn skill(time: u64) -> GameActionCommand {
+    super::support::make_action(
+        time,
+        0,
+        "GA_Hathor_Skill",
+        "GE_Player_Hathor_Skill1_Damage",
+        0,
+        0,
+    )
+}
+
+pub(super) fn power(report: &serde_json::Value) -> &serde_json::Value {
+    &report["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
 }

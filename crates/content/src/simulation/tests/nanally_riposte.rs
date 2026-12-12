@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 const SOURCE: &str = include_str!("../../../../../examples/nanally-riposte-cycles.nte");
@@ -145,12 +146,7 @@ fn nanally_plain_dodge_and_other_admitted_inputs_do_not_leave_a_free_riposte() {
             cooldown_us: 0,
         },
     );
-    let report = run_game_scenario(&same, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&same);
     assert_eq!(packets(&report, PACKET).len(), 4);
 }
 

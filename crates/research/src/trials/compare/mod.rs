@@ -34,32 +34,14 @@ pub struct Report {
 }
 
 fn signed_statistics(values: &[i128]) -> Result<Statistics, String> {
-    let count = values.len();
     let anchor = *values.first().ok_or("empty paired sample")?;
     let sum = values.iter().try_fold(0_i128, |sum, value| {
         sum.checked_add(*value).ok_or("paired sum overflow")
     })?;
-    let mut mean = 0.0;
-    let mut m2 = 0.0;
-    for (index, value) in values.iter().enumerate() {
-        let centered = value
+    batch::summarize(values, sum, sum as f64, |value| {
+        Ok(value
             .checked_sub(anchor)
-            .ok_or("paired centering overflow")? as f64;
-        let delta = centered - mean;
-        mean += delta / (index + 1) as f64;
-        m2 += delta * (centered - mean);
-    }
-    let variance = (count > 1).then(|| m2.max(0.0) / (count - 1) as f64);
-    Ok(Statistics {
-        count,
-        minimum: values.iter().min().unwrap().to_string(),
-        maximum: values.iter().max().unwrap().to_string(),
-        sum: sum.to_string(),
-        mean_numerator: sum.to_string(),
-        mean_denominator: count,
-        approximate_mean: sum as f64 / count as f64,
-        approximate_sample_variance: variance,
-        approximate_standard_error: variance.map(|v| (v / count as f64).sqrt()),
+            .ok_or("paired centering overflow")? as f64)
     })
 }
 

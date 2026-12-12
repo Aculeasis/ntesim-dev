@@ -21,16 +21,7 @@ pub(crate) fn project(
         "fork_mamen",
         "Contemplative Cat",
     )?;
-    let exclusive = item["ElementData"]["ExclusiveCharacterIDArray"]
-        .as_array()
-        .ok_or("Contemplative Cat exclusive character list missing")?;
-    if !exclusive.is_empty()
-        || item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"].is_string()
-    {
-        return Err(
-            "Contemplative Cat frozen item has unsupported exclusive-character data".into(),
-        );
-    }
+    crate::build::require_nonexclusive(item, "Contemplative Cat")?;
 
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
     let expected = [("buff_mamen_fons", false), ("buff_mamen_CosmosUp", true)];

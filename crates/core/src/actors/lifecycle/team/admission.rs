@@ -60,12 +60,7 @@ impl TeamLifecycle {
     }
 
     pub fn field_status(&self, actor_index: usize) -> Result<FieldStatus, LifecycleError> {
-        if actor_index >= self.field.team_size {
-            return Err(LifecycleError::ActorIndexOutOfBounds {
-                index: actor_index,
-                max: self.field.team_size.saturating_sub(1),
-            });
-        }
+        self.require_actor_index(actor_index)?;
         if self.field.is_on_field(actor_index) {
             Ok(FieldStatus::OnField)
         } else {
@@ -74,12 +69,7 @@ impl TeamLifecycle {
     }
 
     pub fn advance_time(&mut self, now_us: u64) -> Result<Vec<PhaseTransition>, LifecycleError> {
-        if now_us < self.last_time_us {
-            return Err(LifecycleError::TimeReversal {
-                last_us: self.last_time_us,
-                now_us,
-            });
-        }
+        self.require_time(now_us)?;
         for actor in &self.actors {
             actor.action_state.validate()?;
             actor.form_state.validate()?;
@@ -159,13 +149,39 @@ impl TeamLifecycle {
         })
     }
 
-    fn require_live_actor(&self, actor_index: usize) -> Result<(), LifecycleError> {
+    fn require_time(&self, now_us: u64) -> Result<(), LifecycleError> {
+        if now_us < self.last_time_us {
+            return Err(LifecycleError::TimeReversal {
+                last_us: self.last_time_us,
+                now_us,
+            });
+        }
+        Ok(())
+    }
+
+    fn require_actor_index(&self, actor_index: usize) -> Result<(), LifecycleError> {
         if actor_index >= self.field.team_size {
             return Err(LifecycleError::ActorIndexOutOfBounds {
                 index: actor_index,
                 max: self.field.team_size.saturating_sub(1),
             });
         }
+        Ok(())
+    }
+
+    fn advance_live_actor(
+        &mut self,
+        actor_index: usize,
+        now_us: u64,
+    ) -> Result<(), LifecycleError> {
+        self.require_time(now_us)?;
+        self.require_live_actor(actor_index)?;
+        self.advance_time(now_us)?;
+        Ok(())
+    }
+
+    fn require_live_actor(&self, actor_index: usize) -> Result<(), LifecycleError> {
+        self.require_actor_index(actor_index)?;
         if !self.field.is_alive(actor_index) {
             return Err(LifecycleError::ActorDead(actor_index));
         }
@@ -184,13 +200,7 @@ impl TeamLifecycle {
         target_index: usize,
         now_us: u64,
     ) -> Result<SwitchRecord, LifecycleError> {
-        if now_us < self.last_time_us {
-            return Err(LifecycleError::TimeReversal {
-                last_us: self.last_time_us,
-                now_us,
-            });
-        }
-        let _ = self.advance_time(now_us)?;
+        self.advance_time(now_us)?;
 
         // Validate destination and cooldown before mutating the outgoing action.
         self.field.can_switch_to(target_index, now_us)?;
@@ -257,21 +267,8 @@ impl TeamLifecycle {
         now_us: u64,
         require_on_field: bool,
     ) -> Result<(), LifecycleError> {
-        if now_us < self.last_time_us {
-            return Err(LifecycleError::TimeReversal {
-                last_us: self.last_time_us,
-                now_us,
-            });
-        }
-        if actor_index >= self.field.team_size {
-            return Err(LifecycleError::ActorIndexOutOfBounds {
-                index: actor_index,
-                max: self.field.team_size.saturating_sub(1),
-            });
-        }
-        if !self.field.is_alive(actor_index) {
-            return Err(LifecycleError::ActorDead(actor_index));
-        }
+        self.require_time(now_us)?;
+        self.require_live_actor(actor_index)?;
         if require_on_field && !self.field.is_on_field(actor_index) {
             return Err(LifecycleError::RequiresOnField {
                 actor_index,
@@ -328,20 +325,7 @@ impl TeamLifecycle {
         cancel_type: CancelType,
         now_us: u64,
     ) -> Result<CancelReceipt, LifecycleError> {
-        if now_us < self.last_time_us {
-            return Err(LifecycleError::TimeReversal {
-                last_us: self.last_time_us,
-                now_us,
-            });
-        }
-        if actor_index >= self.field.team_size {
-            return Err(LifecycleError::ActorIndexOutOfBounds {
-                index: actor_index,
-                max: self.field.team_size.saturating_sub(1),
-            });
-        }
-        self.require_live_actor(actor_index)?;
-        let _ = self.advance_time(now_us)?;
+        self.advance_live_actor(actor_index, now_us)?;
         self.actors[actor_index]
             .action_state
             .cancel(actor_index, cancel_type, now_us)
@@ -365,20 +349,7 @@ impl TeamLifecycle {
         refund_policy: &RefundPolicy,
         now_us: u64,
     ) -> Result<InterruptionReceipt, LifecycleError> {
-        if now_us < self.last_time_us {
-            return Err(LifecycleError::TimeReversal {
-                last_us: self.last_time_us,
-                now_us,
-            });
-        }
-        if actor_index >= self.field.team_size {
-            return Err(LifecycleError::ActorIndexOutOfBounds {
-                index: actor_index,
-                max: self.field.team_size.saturating_sub(1),
-            });
-        }
-        self.require_live_actor(actor_index)?;
-        let _ = self.advance_time(now_us)?;
+        self.advance_live_actor(actor_index, now_us)?;
         let mut receipt = self.actors[actor_index].action_state.interrupt(
             actor_index,
             cause,
@@ -415,20 +386,7 @@ impl TeamLifecycle {
         actor_index: usize,
         now_us: u64,
     ) -> Result<Option<SwitchRecord>, LifecycleError> {
-        if now_us < self.last_time_us {
-            return Err(LifecycleError::TimeReversal {
-                last_us: self.last_time_us,
-                now_us,
-            });
-        }
-        if actor_index >= self.field.team_size {
-            return Err(LifecycleError::ActorIndexOutOfBounds {
-                index: actor_index,
-                max: self.field.team_size.saturating_sub(1),
-            });
-        }
-        self.require_live_actor(actor_index)?;
-        let _ = self.advance_time(now_us)?;
+        self.advance_live_actor(actor_index, now_us)?;
 
         if !self.actors[actor_index].action_state.is_idle() {
             let _ = self.actors[actor_index].action_state.interrupt(

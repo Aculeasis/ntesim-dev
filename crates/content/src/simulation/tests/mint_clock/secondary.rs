@@ -323,13 +323,7 @@ fn party(cycle: u64) -> GameScenarioRequest {
     req.actors[1] = mint;
     req
 }
-fn swap(time: u64, actor: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us: time,
-        target_actor_index: actor,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch as swap;
 fn mint_normal(time: u64) -> GameActionCommand {
     let mut cmd = action(time, "GA_Mint019_Melee");
     if let GameActionCommand::InvokeAbility { actor_index, .. } = &mut cmd {

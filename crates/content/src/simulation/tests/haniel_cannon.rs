@@ -11,26 +11,8 @@ fn request(targets: usize) -> GameScenarioRequest {
     }
     req
 }
-fn normal(time: u64) -> GameActionCommand {
-    super::haniel_actions::make_action(
-        time,
-        0,
-        "GA_Haniel_Melee",
-        "GE_Player_Haniel_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn skill(time: u64) -> GameActionCommand {
-    super::haniel_actions::make_action(
-        time,
-        0,
-        "GA_Haniel_Skill",
-        "GE_Player_Haniel_Skill1_Damage",
-        0,
-        0,
-    )
-}
+use super::haniel_actions::normal;
+use super::haniel_actions::skill;
 fn hold(req: &mut GameScenarioRequest, time: u64, duration_us: u64) {
     let command = req.actions.len();
     req.actions.push(normal(time));
@@ -57,9 +39,7 @@ pub(super) fn plot_two(targets: usize) -> GameScenarioRequest {
     hold(&mut req, 8_575_720, 200_000);
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use crate::simulation::tests::support::run_completed as run;
 fn shots(r: &Value) -> Vec<&Value> {
     r["hit_receipts"]
         .as_array()
@@ -222,7 +202,7 @@ fn haniel_cannon_ace_release_uses_live_strict_window_and_ignores_excess_hold() {
     ] {
         let mut req = request(1);
         req.actors[0].initial_energy = 120;
-        req.actions.push(super::haniel_actions::make_action(
+        req.actions.push(super::support::make_action(
             0,
             0,
             "GA_Haniel_UltraSkill",
@@ -242,7 +222,7 @@ fn haniel_cannon_ace_release_uses_live_strict_window_and_ignores_excess_hold() {
     // Ace expires exactly at the first strict fast gate: it cannot admit early End.
     let mut req = request(1);
     req.actors[0].initial_energy = 120;
-    req.actions.push(super::haniel_actions::make_action(
+    req.actions.push(super::support::make_action(
         0,
         0,
         "GA_Haniel_UltraSkill",

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn two_targets() -> GameScenarioRequest {
@@ -43,12 +44,7 @@ fn blackbird_normal_chain_has_seventeen_primary_groups_and_one_resource_grant_pe
             req.targets[0].hp_current = 0;
         }
         req.actions = super::blackbird_actions::chain(0).collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let packet_groups = groups(&report);
         assert_eq!(packet_groups.len(), 17);
         for hits in packet_groups.values() {
@@ -97,12 +93,7 @@ fn blackbird_skill_clones_the_admitted_primary_and_keeps_four_energy_opportuniti
                 denominator: 1,
             };
         }
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let packet_groups = groups(&report);
         assert_eq!(packet_groups.len(), 4);
         let mut primaries = 0;
@@ -148,12 +139,7 @@ fn blackbird_burst_keeps_nine_distinct_groups_and_clones_the_admitted_coefficien
         };
         *energy_cost = 100;
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let packet_groups = groups(&report);
     assert_eq!(packet_groups.len(), 9);
     let mut primary_count = 0;

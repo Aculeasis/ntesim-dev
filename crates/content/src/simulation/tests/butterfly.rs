@@ -1,11 +1,10 @@
 use super::*;
 use crate::simulation::metadata::{DamageElement, InputActionRole};
 use crate::simulation::state::GameSimulatorState;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> crate::simulation::GameActorConfig {
     serde_json::from_value(json!({
@@ -204,12 +203,7 @@ fn anima_fixture_with(proc: GearProcConfig) -> GameScenarioRequest {
 #[test]
 fn butterfly_static_anima_bonus_sums_in_the_damage_zone_for_nature_packets() {
     let req = anima_fixture();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 1000 ATK * 1/2 DEF mitigation: Nature packets gain (1 + 0.1 + 0.15) = 625,
     // the Cosmos packet keeps (1 + 0.1) = 550.
     assert_eq!(
@@ -306,12 +300,7 @@ fn butterfly_overlapping_ultimate_keeps_the_first_window_and_expiry() {
     append_cast(&mut req, 0, 1_000_000, InputActionRole::Ultimate);
     append_cast(&mut req, 0, 4_000_000, InputActionRole::Ultimate);
     req.relative_duration_us = 5_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let buffs = buff_instances(&report);
     assert_eq!(buffs.len(), 1);
     let buff = &buffs[0];
@@ -342,12 +331,7 @@ fn butterfly_buff_is_wearer_only_survives_switch_and_expires() {
         cooldown_us: 0,
     });
     req.relative_duration_us = 3_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let buffs = buff_instances(&report);
     assert_eq!(buffs.len(), 1);
     assert_eq!(buffs[0]["owner_actor"], 0);
@@ -366,12 +350,7 @@ fn butterfly_non_ultimate_casts_do_not_grant_the_buff() {
     append_cast(&mut req, 0, 1_000_000, InputActionRole::RedirectSkill);
     append_cast(&mut req, 0, 2_000_000, InputActionRole::Qte);
     req.relative_duration_us = 5_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert!(buff_instances(&report).is_empty());
 }
 
@@ -486,12 +465,7 @@ fn butterfly_t5_damage_oracles() {
     // bonus, 1/2 DEF mitigation.
     // Nature: (1 + 1/10 + 1/4) * 1000 * 1/2 = 675; Cosmos: (1 + 1/10) * 500 = 550.
     let req = anima_fixture_with(butterfly_t5_proc());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"]
             .as_array()

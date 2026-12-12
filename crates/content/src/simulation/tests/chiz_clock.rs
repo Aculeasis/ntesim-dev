@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_actions::request();
@@ -33,9 +33,7 @@ pub(super) fn chain(req: &mut GameScenarioRequest, mut time: u64) -> u64 {
     time
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn chiz_normal_clock_keeps_twelve_independent_source_contacts_and_delayed_pause_onsets() {

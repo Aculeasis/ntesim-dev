@@ -401,35 +401,22 @@ pub(crate) fn interrupt(
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
     let cooldown = actor.ability_cooldowns.get(SKILL).copied();
-    let mut receipt = GameActorInterruptReceipt {
+    let mut receipt = GameActorInterruptReceipt::unchanged(
         event_index,
-        actor_index: owner,
-        time_us: now,
-        interrupted_command_index: None,
-        cancelled_hit_deliveries: 0,
-        recovery_before_us: actor.locked_until_us,
-        recovery_after_us: actor.locked_until_us,
-        skill_cooldown_before_us: cooldown,
-        skill_cooldown_after_us: cooldown,
-        field_cancelled: false,
-    };
+        owner,
+        now,
+        actor.locked_until_us,
+        cooldown,
+    );
     if actor.hp == 0 || now >= actor.locked_until_us {
         return Ok(receipt);
     }
     receipt.interrupted_command_index = super::clock::command(actor);
-    let before = ctx
-        .queue
-        .iter()
-        .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
-        .count();
+    let before = ctx.queue.hit_delivery_count();
     stop(actor, ctx.queue, &mut ctx.state.buffs, now)?;
     super::burst::clear(actor)?;
     actor.character.zankou_mut()?.bloodfeast_ready = false;
-    let after = ctx
-        .queue
-        .iter()
-        .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
-        .count();
+    let after = ctx.queue.hit_delivery_count();
     receipt.cancelled_hit_deliveries = before - after;
     actor.locked_until_us = now;
     receipt.recovery_after_us = now;

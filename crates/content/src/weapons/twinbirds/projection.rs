@@ -13,9 +13,7 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Twinflight parameters missing")?;
+    let parameters = crate::build::WeaponParameters::read(&native, "Twinflight")?;
     let expected = [
         ("Buff_TwinBirds_MagUp", false),
         ("Buff_TwinBirds_PsycheUp", true),
@@ -23,16 +21,7 @@ pub(crate) fn project(
         ("buff_TwinBirds_CritUp3", true),
         ("buff_TwinBirds_CritUp1_CD", false),
     ];
-    if parameters.len() != expected.len()
-        || parameters.iter().zip(expected).any(|(p, (name, percent))| {
-            !p["name_id"]
-                .as_str()
-                .is_some_and(|id| id.eq_ignore_ascii_case(name))
-                || p["b_is_percent"] != percent
-        })
-    {
-        return Err("unsupported Twinflight parameters or unit hint".into());
-    }
+    let parameters = parameters.ordered(&expected)?;
     let duration_us = weapon_seconds_to_us(
         receipt(&parameters[4]["selected"]["value"])?,
         "Twinflight duration",

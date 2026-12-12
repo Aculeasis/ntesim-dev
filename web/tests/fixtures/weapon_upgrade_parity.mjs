@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { stringifyWasmInput } from '../../src/infrastructure/wasm/client.ts';
+import { runNativeSuite } from '../native-suite.mjs';
 import { parseLosslessJson } from '../../src/infrastructure/storage/lossless-json.ts';
 import { createReplay } from '../../src/domain/replay/model.ts';
 
@@ -61,16 +61,10 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
       parseLosslessJson(nativeCompile.stdout),
     );
     const { request } = compiled;
-    writeFileSync(input, `[${stringifyWasmInput(request)}]`);
-    const native = spawnSync(cli, ['run-game-suite', input], {
-      encoding: 'utf8',
-      maxBuffer: 8 * 1024 * 1024,
-    });
-    assert.ifError(native.error);
-    assert.equal(native.status, 0, native.stderr);
+    const native = runNativeSuite([request]);
     const report = await simulate(request);
     assert.ok(report.execution_completed && report.invariants_passed, weaponId);
-    assert.deepEqual(report, parseLosslessJson(native.stdout).reports[0]);
+    assert.deepEqual(report, native.reports[0]);
     assert.deepEqual(report, engine.simulateGame(request));
     assert.equal(
       createReplay(request, report).stateAt(report.absolute_elapsed_us).hits,

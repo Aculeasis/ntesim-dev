@@ -22,7 +22,7 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 pub(super) fn action(time: u64, ability: &str, packet: &str, cost: u64) -> GameActionCommand {
-    super::edgar_actions::make_action(time, 0, ability, packet, cost, 0)
+    super::support::make_action(time, 0, ability, packet, cost, 0)
 }
 pub(super) fn normal(time: u64) -> GameActionCommand {
     action(time, "GA_Edgar_Melee", "GE_Player_Edgar_Melee1_Damage", 0)
@@ -38,15 +38,7 @@ pub(super) fn burst(time: u64) -> GameActionCommand {
         100,
     )
 }
-pub(super) fn run(req: &GameScenarioRequest) -> Value {
-    let r = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        r["execution_completed"], true,
-        "{} {}",
-        r["halt_diagnostic"], r["rejected_action"]
-    );
-    r
-}
+use super::support::run_completed as run;
 pub(super) fn hold(req: &mut GameScenarioRequest, command: usize, duration_us: u64) {
     req.hold_inputs.insert(
         command,

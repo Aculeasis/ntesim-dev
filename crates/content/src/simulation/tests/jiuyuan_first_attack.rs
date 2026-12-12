@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 fn attack(timestamp_us: u64, packet: &str) -> GameActionCommand {
@@ -47,12 +48,7 @@ fn jiuyuan_first_attack_uses_normal_talent_without_applying_pact_or_awakening_bo
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
         // 1000 ATK * native Normal coefficient (.218/.374/.404) * .5 DEF.
         // A3 resonance grants level9 at A5/A6. No Pact means no A1 ATK,
@@ -82,14 +78,14 @@ fn jiuyuan_earlier_normal_packets_do_not_create_or_refresh_pact() {
     ordinary_chain(&mut req);
     let mut before_final = req.clone();
     before_final.actions.pop();
-    let report = super::edgar_full::run(&before_final);
+    let report = super::support::run_completed(&before_final);
     assert_eq!(report["hits_settled"], 10);
     assert!(super::support::final_buffs(&report).is_empty());
 
     req.actions
         .push(attack(10_000_000, "GE_Player_Kuhara_Melee1_Damage"));
     req.relative_duration_us = 34_000_000;
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let packets = report["hit_receipts"].as_array().unwrap();
     let settlements: Vec<_> = packets
         .iter()
@@ -106,7 +102,7 @@ fn jiuyuan_fifth_normal_applies_pact_to_living_targets_even_when_damage_is_immun
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
     ordinary_chain(&mut req);
     req.relative_duration_us = 4_000_000;
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let fifth = &report["hit_receipts"][10];
     assert_eq!(
         crate::simulation::tests::support::hit_metadata(&report, fifth)["packet"]["damage_effect_id"],
@@ -118,12 +114,12 @@ fn jiuyuan_fifth_normal_applies_pact_to_living_targets_even_when_damage_is_immun
     assert_eq!(super::support::final_buffs(&report).len(), 1);
     req.targets[0].resistance = Ratio::one();
     req.actors[0].awakening = Default::default();
-    let immune = super::edgar_full::run(&req);
+    let immune = super::support::run_completed(&req);
     assert_eq!(immune["hit_receipts"][10]["applied_hp_loss"], 0);
     assert_eq!(super::support::final_buffs(&immune).len(), 1);
 
     req.targets[0].hp_current = 0;
-    let dead = super::edgar_full::run(&req);
+    let dead = super::support::run_completed(&req);
     assert_eq!(dead["hits_settled"], 0);
     assert!(super::support::final_buffs(&dead).is_empty());
 }

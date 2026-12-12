@@ -1,6 +1,6 @@
 use super::*;
 use crate::characters::blackbird::secondary::{PLUNGE, RIPOSTE};
-use serde_json::{Value, json};
+use serde_json::json;
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
@@ -18,13 +18,7 @@ fn request(targets: usize) -> GameScenarioRequest {
     }
     req
 }
-fn normal(time: u64) -> GameActionCommand {
-    let mut action = super::blackbird_actions::request().actions.remove(0);
-    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
-        *timestamp_us = time;
-    }
-    action
-}
+use super::blackbird_actions::first_action as normal;
 fn plunge(req: &mut GameScenarioRequest, time: u64) {
     let index = req.actions.len();
     let mut action = normal(time);
@@ -68,9 +62,7 @@ pub(super) fn stamina(req: &mut GameScenarioRequest, initial: u64) {
         use_efficiency: Ratio::one(),
     });
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn blackbird_plunge_uses_explicit_airtime_height_and_one_resource_opportunity() {
@@ -239,8 +231,8 @@ fn blackbird_riposte_permission_clears_on_exit_and_pending_counter_cancels_on_de
     req.actors.push(ally);
     req.actions = vec![
         dash(0, true),
-        super::reactions::switch(1_004_760, 1),
-        super::reactions::switch(2_000_000, 0),
+        super::support::switch(1_004_760, 1),
+        super::support::switch(2_000_000, 0),
         normal(2_000_000),
     ];
     let report = run(&req);

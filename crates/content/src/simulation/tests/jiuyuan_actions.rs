@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn packets<'a>(report: &'a Value, prefix: &str) -> Vec<&'a Value> {
@@ -35,12 +36,7 @@ fn jiuyuan_selected_awakenings_separate_effects_from_resonance() {
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits = packets(&report, "GE_Player_Kuhara_Skill");
         assert_eq!(hits.len(), 6);
         assert_eq!(
@@ -50,28 +46,7 @@ fn jiuyuan_selected_awakenings_separate_effects_from_resonance() {
     }
 }
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -119,21 +94,8 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Kuhara_Skill / GE_Player_Kuhara_Skill1_Damage)
@@ -164,12 +126,7 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             0,
             16_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits = packets(&report, "GE_Player_Kuhara_Skill");
         assert_eq!(hits.len(), 6);
         assert_eq!(
@@ -252,12 +209,7 @@ fn jiuyuan_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits = packets(&report, "GE_Player_Kuhara_UltraSkill");
         assert_eq!(hits.len(), 12);
         assert_eq!(
@@ -339,12 +291,7 @@ fn jiuyuan_actions_respect_off_field_delivery_and_dead_target_boundaries() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let skill_hits = packets(&report, "GE_Player_Kuhara_Skill");
     assert_eq!(skill_hits.len(), 6);
     let pact_hits = packets(&report, "GE_Player_Kuhara_Seed_Damage");
@@ -399,12 +346,7 @@ fn jiuyuan_two_skill_one_burst_rotation_hit_count_and_energy() {
             16_000_000,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(packets(&report, "GE_Player_Kuhara_Skill").len(), 12);
     assert_eq!(packets(&report, "GE_Player_Kuhara_UltraSkill").len(), 12);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
@@ -494,12 +436,7 @@ fn jiuyuan_normal_chain_damage_multiplicity_loop_and_resonance() {
                 )
             })
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hits = packets(&report, "GE_Player_Kuhara_Melee");
         assert_eq!(hits.len(), 12);
         let mut total = ExactFraction::new(0, 1).unwrap();
@@ -568,12 +505,7 @@ fn jiuyuan_normal_chain_reset_and_noop_boundaries() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let expected = if boundary == 1 || boundary == 4 {
             "GE_Player_Kuhara_Melee2_1_Damage"
         } else {
@@ -604,10 +536,10 @@ fn jiuyuan_second_normal_has_two_separate_contacts_at_purchased_level() {
         0,
     ));
     req.relative_duration_us = 633_327;
-    let pending = super::edgar_full::run(&req);
+    let pending = super::support::run_completed(&req);
     assert_eq!(pending["hits_settled"], 2);
     req.relative_duration_us += 1;
-    let settled = super::edgar_full::run(&req);
+    let settled = super::support::run_completed(&req);
     assert_eq!(settled["hits_settled"], 3);
 
     req.action_timing = GameActionTiming::Explicit;
@@ -649,12 +581,7 @@ fn jiuyuan_multi_target_skill_and_burst_delivery() {
         ),
     ];
     req.relative_duration_us = 10_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
 
     let skill_hits = packets(&report, "GE_Player_Kuhara_Skill");
     assert_eq!(skill_hits.len(), 12);

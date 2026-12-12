@@ -1,17 +1,9 @@
-use super::haniel_actions::{make_action, request};
+use super::haniel_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
-fn skill(at: u64) -> GameActionCommand {
-    make_action(
-        at,
-        0,
-        "GA_Haniel_Skill",
-        "GE_Player_Haniel_Skill1_Damage",
-        0,
-        0,
-    )
-}
+use super::haniel_actions::skill;
 
 fn normal(at: u64, actor: usize) -> GameActionCommand {
     make_action(
@@ -144,7 +136,7 @@ fn haniel_a4_extra_damage_bonus_stays_with_her_own_attack_after_a_switch() {
             0,
         ),
     ];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let extra = packets(&report, crate::characters::haniel::hootie::EXTRA);
     assert_eq!(extra.len(), 1);
     assert_eq!(extra[0]["non_crit_damage"], json!("162/1"));

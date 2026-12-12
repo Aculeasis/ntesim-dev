@@ -703,10 +703,10 @@ fn team_buff_damage_uses_each_recipients_base_atk_in_actual_execution() {
                 packet_ga_name_binding: None,
             },
         );
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let mut baseline = req;
         baseline.actors[0].awakening = Default::default();
-        let base = super::edgar_full::run(&baseline);
+        let base = super::support::run_completed(&baseline);
         let probe = |report: &serde_json::Value| {
             let hit = report["hit_receipts"]
                 .as_array()

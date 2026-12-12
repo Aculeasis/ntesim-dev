@@ -1,3 +1,4 @@
+import { popupLeft } from './popup';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 // Keep choices in the top layer, including inside the scrollable build dialog.
@@ -32,7 +33,7 @@ export function ChoicePopover({
       }
       menu.style.maxHeight =
         Math.max(0, Math.min(innerHeight * 0.48, Math.max(above, below), 360)) + 'px';
-      menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+      menu.style.left = popupLeft(rect.left, menu.offsetWidth, innerWidth) + 'px';
       menu.style.top =
         (below >= menu.offsetHeight || below >= above
           ? rect.bottom + 6

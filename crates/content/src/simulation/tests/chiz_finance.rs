@@ -6,15 +6,7 @@ fn request() -> GameScenarioRequest {
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-    report
-}
+use crate::simulation::tests::support::run_completed as run;
 fn grain(report: &Value) -> &Value {
     &report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]
 }

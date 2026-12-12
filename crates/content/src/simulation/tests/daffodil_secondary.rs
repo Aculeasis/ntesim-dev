@@ -1,7 +1,8 @@
 use super::blackbird_secondary::{dash, stamina};
-use super::daffodil_clock::{action, normal, run, skill};
+use super::daffodil_clock::{action, normal, skill};
 use super::*;
 use crate::characters::daffodil::secondary::{PLUNGE, QTE, RIPOSTE};
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::daffodil_cancel::request(targets);
@@ -14,7 +15,7 @@ fn assert_ready(req: &GameScenarioRequest, ready: u64) {
     let rejected = run_game_scenario(&early, &ExecutionLimits::default()).unwrap();
     assert_eq!(rejected["rejected_action"]["reason"]["until_us"], ready);
     *early.actions.last_mut().unwrap() = normal(ready);
-    run(&early);
+    run_completed(&early);
 }
 #[test]
 fn daffodil_plunge_pays_airtime_and_height_only_scales_hp_not_charge_or_cycle() {
@@ -31,7 +32,7 @@ fn daffodil_plunge_pays_airtime_and_height_only_scales_hp_not_charge_or_cycle() 
                 },
             },
         );
-        let report = run(&req);
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 3);
         for hit in report["hit_receipts"].as_array().unwrap() {
             assert_eq!(hit["time_us"], 653_784);
@@ -60,7 +61,7 @@ fn daffodil_paid_front_back_dodge_grants_exactly_one_next_normal_close_call() {
         if back {
             req.dash_directions.insert(0, GameDashDirection::Back);
         }
-        let report = run(&req);
+        let report = run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 6);
         for hit in &hits[..3] {
@@ -93,7 +94,7 @@ fn daffodil_dodge_requires_the_declared_paid_profile_and_non_normal_action_consu
 {
     let mut req = request(1);
     req.actions = vec![dash(0, true), skill(333_754), normal(1_591_746)];
-    let report = run(&req);
+    let report = run_completed(&req);
     assert!(report["hit_receipts"].as_array().unwrap().iter().all(|h| {
         crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"]
             != RIPOSTE
@@ -126,7 +127,7 @@ fn daffodil_dodge_immunity_keeps_its_world_deadline_after_starting_skill() {
                 delivered_damage: 17,
             },
         ];
-        let report = run(&req);
+        let report = run_completed(&req);
         assert_eq!(
             report["final_actor_states"][0]["hp"],
             req.actors[0].initial_hp - 17
@@ -134,13 +135,7 @@ fn daffodil_dodge_immunity_keeps_its_world_deadline_after_starting_skill() {
     }
 }
 
-fn switch(time: u64, actor: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us: time,
-        target_actor_index: actor,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 #[test]
 fn daffodil_actual_qualified_supports_capture_echoes_and_a1_replaces_each_stack_bonus() {
     for a1 in [false, true] {
@@ -177,7 +172,7 @@ fn daffodil_actual_qualified_supports_capture_echoes_and_a1_replaces_each_stack_
                 broken_duration_us: 2_000_000,
             });
         }
-        let report = run(&req);
+        let report = run_completed(&req);
         let own: Vec<_> = report["hit_receipts"]
             .as_array()
             .unwrap()

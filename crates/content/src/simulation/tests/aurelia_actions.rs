@@ -1,29 +1,9 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -85,12 +65,7 @@ fn aurelia_normal_chain_damage_multiplicity_loop_and_resonance() {
         let mut req = fixture.clone();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 10);
         // The three Legato 3 bullets each add one percent of 1000 base ATK.
         let atk_pct = [100, 100, 100, 101, 102, 103, 103, 103, 103, 103];
@@ -132,12 +107,7 @@ fn aurelia_normal_chain_reset_and_noop_boundaries() {
         ("aurelia swap;", 2),
     ] {
         let req = source_request(&format!("aurelia attack; {between} aurelia attack;"));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(
             crate::simulation::tests::support::hit_metadata(
                 &report,
@@ -182,12 +152,7 @@ fn aurelia_normal_chain_samples_cadenza_crit_at_delivery_expiry() {
         denominator: 20,
     };
     // Cadenza expires at 12.828678s, between the first and second Legato 3 contacts.
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
     let hits = report["hit_receipts"].as_array().unwrap();
     for (bullet, (effect, rate, damage)) in hits[3..].iter().zip([
@@ -222,21 +187,8 @@ fn aurelia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Mitsuki_Skill / GE_Player_Mitsuki_Skill_Damage)
@@ -260,12 +212,7 @@ fn aurelia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             0,
             11_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -310,12 +257,7 @@ fn aurelia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 6);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 6);
@@ -433,12 +375,7 @@ fn aurelia_explicit_skill_uses_the_authored_hit_time() {
 #[test]
 fn aurelia_skill_settles_before_switch_and_skips_a_defeated_target() {
     let req = source_request("aurelia skill; mint swap;");
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(report["hit_receipts"][0]["actor_index"], 0);
 
@@ -461,12 +398,7 @@ fn aurelia_skill_settles_before_switch_and_skips_a_defeated_target() {
 #[test]
 fn aurelia_two_skill_one_burst_rotation_hit_count_and_energy() {
     let req = source_request("aurelia skill; aurelia burst; wait_until(21); aurelia skill;");
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 8);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
 }
@@ -567,12 +499,7 @@ fn aurelia_direct_packet_input_requires_exact_strict_acceptance() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
 }
 
@@ -592,12 +519,7 @@ fn aurelia_multi_target_all_in_range_skill_and_burst() {
         0,
         11_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
     assert_eq!(report["hit_receipts"][0]["target_index"], 0);
     assert_eq!(report["hit_receipts"][1]["target_index"], 1);
@@ -675,12 +597,7 @@ fn aurelia_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
             0,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 2);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
@@ -726,12 +643,7 @@ fn aurelia_plunge_damage_and_energy() {
         0,
         0,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
@@ -770,12 +682,7 @@ fn aurelia_stage_3_power_selection_and_all_target_aoe() {
     };
 
     // Part 1: Without Cadenza, Stage 3 is ordinary GE_Player_Mitsuki_Melee3_Damage to target 0 only (3 hits).
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Legato 1 and 2 each hit both targets. Ordinary Legato 3 hits the aimed target three times.
     assert_eq!(report["hits_settled"], 7);
     let hits = report["hit_receipts"].as_array().unwrap();
@@ -882,12 +789,7 @@ fn aurelia_harmonics_b2_triggers_on_nova_removal() {
         cooldown_us: 0,
     }];
     req.relative_duration_us = 10_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     let harmonics_hits: Vec<_> = hits
         .iter()
@@ -1008,12 +910,7 @@ fn aurelia_two_continuing_cycles_preserve_resources_and_state() {
     }
 
     req.actions = actions;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 210);
     assert_eq!(report["final_actor_states"][0]["energy"], 23);
     assert_eq!(
@@ -1099,12 +996,7 @@ fn aurelia_crescendo_requires_b4_and_resets_7s_extension_after_expiry() {
         start = tenth_contact + 7_100_000;
     }
     b4.relative_duration_us = start;
-    let b4_report = run_game_scenario(&b4, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        b4_report["execution_completed"], true,
-        "{} {}",
-        b4_report["halt_diagnostic"], b4_report["rejected_action"]
-    );
+    let b4_report = run_completed(&b4);
     let probes: Vec<crate::simulation::ExactFraction> = b4_report["hit_receipts"]
         .as_array()
         .unwrap()

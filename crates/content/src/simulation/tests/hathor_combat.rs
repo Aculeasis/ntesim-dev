@@ -1,4 +1,5 @@
-use super::hathor_burst::{burst, skill};
+use super::hathor_actions::skill;
+use super::hathor_burst::burst;
 use super::*;
 use serde_json::{Value, json};
 fn request() -> GameScenarioRequest {
@@ -18,9 +19,7 @@ fn transitions(r: &mut GameScenarioRequest, exit: u64, enter: u64) {
         },
     ];
 }
-fn run(r: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(r)
-}
+use crate::simulation::tests::support::run_completed as run;
 fn power(r: &Value) -> &Value {
     &r["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
 }

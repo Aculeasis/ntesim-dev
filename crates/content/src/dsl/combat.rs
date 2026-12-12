@@ -21,28 +21,14 @@ pub(super) fn compile(
             &declaration.loc,
         ));
     };
-    let actor_index = actors
-        .iter()
-        .position(|draft| draft.name == *actor)
-        .ok_or_else(|| {
-            failure(
-                format!("Declare '{actor} char ...;' first."),
-                &declaration.loc,
-            )
-        })?;
+    let actor_index = super::configuration::declared_actor(actors, actor, &declaration.loc)?;
 
     let mut at = None;
     let mut leaving = None;
     for (key, expression) in pairs {
         match key.as_str() {
             "at" => {
-                let val = evaluator
-                    .evaluate(expression, constants)
-                    .map_err(Diagnostic::from)?;
-                let number = val.number().map_err(|err| failure(err, &expression.loc))?;
-                let ts = number
-                    .to_microseconds()
-                    .map_err(|err| failure(err, &expression.loc))?;
+                let ts = super::configuration::event_time(expression, constants, evaluator)?;
                 if at.replace(ts).is_some() {
                     return Err(failure(
                         "Duplicate combat field 'at'.".into(),

@@ -1,13 +1,11 @@
 use super::blackbird_secondary::{dash, stamina};
 use super::*;
 use crate::simulation::GameDashDirection;
-use serde_json::{Value, json};
+use serde_json::json;
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 fn chaos_normal(time: u64, skill: bool) -> GameActionCommand {
-    super::chaos_actions::make_action(
+    super::support::make_action(
         time,
         0,
         if skill {
@@ -165,14 +163,13 @@ fn blackbird_back_dash_captures_ordinary_and_evolved_recovery() {
             for time in [start + recovery - 1, start + recovery] {
                 let mut req = blackbird_request();
                 if evolved {
-                    req.actions
-                        .push(super::blackbird_evolved_secondary::burst(0));
+                    req.actions.push(super::blackbird_actions::burst(0));
                 }
                 req.dash_directions
                     .insert(req.actions.len(), GameDashDirection::Back);
                 req.actions.push(dash(start, critical));
                 req.actions.push(if evolved {
-                    super::blackbird_evolved_secondary::evolve_melee(time)
+                    super::blackbird_actions::evolve_melee(time)
                 } else {
                     blackbird_normal(time, false)
                 });

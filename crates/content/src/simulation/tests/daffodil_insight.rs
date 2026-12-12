@@ -1,6 +1,8 @@
-use super::daffodil_actions::{make_action, request};
+use super::daffodil_actions::request;
 use super::*;
 use crate::characters::daffodil::insight;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 use crate::simulation::{
     break_damage::{self, BreakPacket},
     state::GameSimulatorState,
@@ -157,12 +159,7 @@ fn daffodil_a3_does_not_extend_self_eyes_to_target_insight_lifetime() {
                 0,
             ),
         ];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let normal = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -206,12 +203,7 @@ fn daffodil_insight_clears_on_direct_or_break_defeat_and_pending_repeats_cancel(
         req.relative_duration_us = 12_000_000;
         req.actions = vec![super::daffodil_clock::burst(0)];
         super::daffodil_clock::chain(&mut req, 5_099_006);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["final_target_states"][0]["hp_current"], 0);
         assert!(
             report["final_target_states"][0]["statuses"]

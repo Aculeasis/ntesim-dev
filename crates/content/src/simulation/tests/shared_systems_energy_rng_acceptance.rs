@@ -27,7 +27,7 @@ fn shared_energy_and_rng_continuing_rotation_preserves_streams_and_conservation(
         ]),
     });
 
-    let report = super::edgar_full::run(&request);
+    let report = super::support::run_completed(&request);
     let states = report["final_actor_states"].as_array().unwrap();
     assert!(states.iter().all(|actor| actor["energy_conserved"] == true));
     assert!(states[0]["energy"].as_u64().unwrap() > 50);
@@ -43,12 +43,12 @@ fn shared_energy_and_rng_continuing_rotation_preserves_streams_and_conservation(
     let streams = &report["rng"]["streams"];
     assert_eq!(streams["character:1019"]["draws"], 4);
     assert!(streams["character:1003"]["draws"].as_u64().unwrap() > 0);
-    let replay = super::edgar_full::run(&request);
+    let replay = super::support::run_completed(&request);
     assert_eq!(report["hit_receipts"], replay["hit_receipts"]);
     assert_eq!(report["total_damage_exact"], replay["total_damage_exact"]);
 
     request.seed = 999_999;
-    let different_seed = super::edgar_full::run(&request);
+    let different_seed = super::support::run_completed(&request);
     assert_ne!(report["hit_receipts"], different_seed["hit_receipts"]);
     assert_eq!(
         different_seed["final_actor_states"],

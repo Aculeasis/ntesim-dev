@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -38,28 +39,7 @@ fn baicang_selected_a6_crit_is_separate_from_resonance_team_atk() {
     }
 }
 
-pub(super) fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -127,12 +107,7 @@ fn baicang_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -163,12 +138,7 @@ fn baicang_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -200,12 +170,7 @@ fn baicang_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
             120,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 7);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -248,12 +213,7 @@ fn baicang_domain_packet_train_uses_effective_coordinate_and_native_metadata() {
             120,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 1 + expected_ticks);
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
         let ticks = report["hit_receipts"]
@@ -480,7 +440,7 @@ fn baicang_skill_switch_domain_ownership_and_defeated_targets() {
             cooldown_us: 0,
         },
     ];
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(report["hit_receipts"][0]["actor_index"], 0);
 
@@ -519,7 +479,7 @@ fn baicang_skill_switch_domain_ownership_and_defeated_targets() {
             cooldown_us: 0,
         },
     ];
-    let off_field = super::edgar_full::run(&domain);
+    let off_field = super::support::run_completed(&domain);
     let off_field_ticks = off_field["hit_receipts"]
         .as_array()
         .unwrap()
@@ -592,7 +552,7 @@ fn baicang_domain_recast_and_live_power_word_atk_are_sampled_at_each_tick() {
     recast.actors[0].energy_capacity = 240;
     recast.actions = vec![burst(0), burst(24_000_000)];
     recast.relative_duration_us = 45_000_000;
-    let report = super::edgar_full::run(&recast);
+    let report = super::support::run_completed(&recast);
     let times = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -618,7 +578,7 @@ fn baicang_domain_recast_and_live_power_word_atk_are_sampled_at_each_tick() {
         normal(1_764_001),
         burst(4_000_000),
     ];
-    let report = super::edgar_full::run(&live_atk);
+    let report = super::support::run_completed(&live_atk);
     let ticks = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -647,7 +607,7 @@ fn baicang_normal_chain_damage_multiplicity_loop_and_resonance() {
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = NORMAL_STARTS.map(normal).into();
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 8);
         let stages = [0, 1, 2, 3, 3, 3, 4, 0];
@@ -724,12 +684,7 @@ fn baicang_normal_chain_reset_and_noop_boundaries() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let expected = if boundary == 1 || boundary == 4 {
             "GE_Player_Cang_Melee2_Damage"
         } else {
@@ -752,10 +707,10 @@ fn baicang_fourth_normal_settles_all_three_packets_at_purchased_talent() {
     req.actors[0].purchased_skill_level = 1;
     req.actions = NORMAL_STARTS[..4].iter().copied().map(normal).collect();
     req.relative_duration_us = 3_692_013;
-    let pending = super::edgar_full::run(&req);
+    let pending = super::support::run_completed(&req);
     assert_eq!(pending["hits_settled"], 5);
     req.relative_duration_us += 1;
-    let settled = super::edgar_full::run(&req);
+    let settled = super::support::run_completed(&req);
     assert_eq!(settled["hits_settled"], 6);
     assert_eq!(settled["hit_receipts"][5]["time_us"], 3_692_014);
 }

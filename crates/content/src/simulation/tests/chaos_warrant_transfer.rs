@@ -1,5 +1,5 @@
-use super::chaos_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 use serde_json::{Value, json};
 
 fn request(targets: usize) -> GameScenarioRequest {
@@ -16,9 +16,7 @@ fn request(targets: usize) -> GameScenarioRequest {
     req.relative_duration_us = 2_000_000;
     req
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 fn mark(report: &Value, target: usize) -> Option<&Value> {
     report["final_target_states"][target]["statuses"]
         .as_array()?
@@ -104,7 +102,7 @@ fn chaos_a4_does_not_transfer_on_a_teammate_kill() {
     req.actors.push(ally);
     req.relative_duration_us = 4_000_000;
     req.actions.extend([
-        super::reactions::switch(2_000_000, 1),
+        super::support::switch(2_000_000, 1),
         make_action(
             2_000_000,
             1,
@@ -187,8 +185,8 @@ fn chaos_a4_does_not_transfer_on_an_allied_reaction_kill() {
         req.actors.push(ally);
     }
     req.actions.extend([
-        super::reactions::switch(2_000_000, 1),
-        super::reactions::switch(3_000_000, 2),
+        super::support::switch(2_000_000, 1),
+        super::support::switch(3_000_000, 2),
     ]);
     req.relative_duration_us = 18_980_000;
     let probe = run(&req);

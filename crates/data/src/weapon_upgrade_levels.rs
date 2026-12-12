@@ -45,10 +45,7 @@ pub fn transport() -> &'static Value {
 }
 
 pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {
-    match tables.get(OVERLAY_TABLE) {
-        Some(value) => Table::new(OVERLAY_TABLE, value),
-        None => Table::new(TABLE_NAME, transport()),
-    }
+    Table::with_overlay(tables, OVERLAY_TABLE, TABLE_NAME, transport)
 }
 
 /// Explicit test/research transport; no missing-row/field merge with defaults.

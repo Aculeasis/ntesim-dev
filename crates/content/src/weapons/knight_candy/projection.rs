@@ -13,21 +13,11 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Knight Candy parameters missing")?;
-    if parameters.len() != 2
-        || !parameters[0]["name_id"]
-            .as_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("buff_KnightCandy_CritDamageUp"))
-        || parameters[0]["b_is_percent"] != true
-        || !parameters[1]["name_id"]
-            .as_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("buff_KnightCandy_CD"))
-        || parameters[1]["b_is_percent"] != false
-    {
-        return Err("unsupported Knight Candy parameters or unit hint".into());
-    }
+    let parameters = crate::build::WeaponParameters::read(&native, "Knight Candy")?;
+    let parameters = parameters.ordered(&[
+        ("buff_KnightCandy_CritDamageUp", true),
+        ("buff_KnightCandy_CD", false),
+    ])?;
     let duration_us = weapon_seconds_to_us(
         receipt(&parameters[1]["selected"]["value"])?,
         "Knight Candy duration",

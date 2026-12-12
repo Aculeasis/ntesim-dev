@@ -11,17 +11,8 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Paper Plane parameters missing")?;
-    if parameters.len() != 1
-        || !parameters[0]["name_id"]
-            .as_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("buff_PaperPlane_Up"))
-        || parameters[0]["b_is_percent"] != true
-    {
-        return Err("unsupported Paper Plane parameters or unit hint".into());
-    }
+    let parameters = crate::build::WeaponParameters::read(&native, "Paper Plane")?;
+    let parameters = parameters.ordered(&[("buff_PaperPlane_Up", true)])?;
     let proc = GearProcConfig::PaperPlaneDamage {
         damage_bonus: ratio(receipt(&parameters[0]["selected"]["value"])?)?,
     };

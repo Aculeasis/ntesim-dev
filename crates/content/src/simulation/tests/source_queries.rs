@@ -5,12 +5,7 @@ const PREFIX: &str = "options duration=6 iteration=1 crit=random;
     zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=7 start_hp=1000;
     target hp=100000000 def=0 resist%=0; active mint;";
 
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_set_cycle_energy_overwrites_start_cycle_and_funds_a_real_switch() {

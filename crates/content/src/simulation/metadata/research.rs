@@ -340,36 +340,8 @@ fn packet_from_research(
     ),
     (unbal_value, unbal_value_provenance): (Option<ExactFraction>, Option<MetadataProvenance>),
 ) -> Result<PacketMetadata, String> {
-    let (damage_kind, element) = match raw_type {
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_COSMOS" => {
-            (DamageKind::Elemental, Some(DamageElement::Cosmos))
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_NATURE" => {
-            (DamageKind::Elemental, Some(DamageElement::Nature))
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_CHAOS" => {
-            (DamageKind::Elemental, Some(DamageElement::Chaos))
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_INCANTATION" => {
-            (DamageKind::Elemental, Some(DamageElement::Incantation))
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_LAKSHANA" => {
-            (DamageKind::Elemental, Some(DamageElement::Lakshana))
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHE" => {
-            (DamageKind::Elemental, Some(DamageElement::Psyche))
-        }
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHICALLY" => (DamageKind::Mental, None),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE" => (DamageKind::True, None),
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_NORMAL" => {
-            (DamageKind::Elemental, Some(DamageElement::Physical))
-        }
-        _ => {
-            return Err(format!(
-                "unsupported research packet DamageTypeEX: {raw_type}"
-            ));
-        }
-    };
+    let (damage_kind, element) = classify_damage_type(raw_type)
+        .ok_or_else(|| format!("unsupported research packet DamageTypeEX: {raw_type}"))?;
     let (semantic_tags, semantic_provenance) = owner_packet_semantics(effect_id)?;
     Ok(PacketMetadata {
         damage_effect_id: effect_id.to_owned(),
@@ -426,6 +398,30 @@ fn research_fixed_crit_rate(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn research_normal_keeps_modeled_provenance_and_rejects_unknown_types() {
+        let packet = |raw| {
+            packet_from_research(
+                "test-effect",
+                raw,
+                None,
+                None,
+                None,
+                (None, None),
+                (None, None),
+            )
+        };
+        let normal = packet("EExecutionDamageTypeEX::DAMAGE_TYPE_NORMAL").unwrap();
+        assert_eq!(normal.element, Some(DamageElement::Physical));
+        assert_eq!(normal.damage_kind, DamageKind::Elemental);
+        assert!(matches!(normal.provenance, MetadataProvenance::Modeled));
+        assert!(
+            packet("EExecutionDamageTypeEX::DAMAGE_TYPE_DarkFlame")
+                .unwrap_err()
+                .contains("unsupported research packet DamageTypeEX")
+        );
+    }
 
     #[test]
     fn research_unbal_value_distinguishes_absent_from_declared_zero() {

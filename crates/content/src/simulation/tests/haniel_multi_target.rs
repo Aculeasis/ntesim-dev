@@ -1,5 +1,7 @@
-use super::haniel_actions::{make_action, request};
+use super::haniel_actions::request;
 use super::*;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn haniel_multi_target_all_in_range_skill_and_burst() {
@@ -17,12 +19,7 @@ fn haniel_multi_target_all_in_range_skill_and_burst() {
         0,
         20_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 4);
     let receipts = report["hit_receipts"].as_array().unwrap();
     assert_eq!(receipts[0]["target_index"], 0);
@@ -69,11 +66,6 @@ fn haniel_multi_target_strict_acceptance() {
         20_000_000,
     )];
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 4);
 }

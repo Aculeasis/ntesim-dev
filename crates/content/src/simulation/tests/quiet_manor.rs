@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn manor_stacks(report: &Value) -> Vec<Value> {
@@ -62,12 +63,7 @@ fn quiet_manor_independent_expiry_after_replacement_at_cap() {
         (8_000_000, false),
         (9_000_000, true),
     ]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(
         hits.iter()
@@ -105,12 +101,7 @@ fn quiet_manor_off_field_mental_uses_source_stacks_and_live_expiry() {
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"][3]["non_crit_damage"],
         json!("1340/1")
@@ -140,12 +131,7 @@ fn quiet_manor_cap_refreshes_only_earliest_deadline() {
         (6_000_000, false),
         (7_000_000, false),
     ]);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Independent oracles, B = 1000, static Mental 1/10, live stack 3/25:
     // Hits at t=0/1/2 see 0/1/2 stacks. The t=3 hit sees 3 (cap) -> 1460.
     // t=6 still sees three stacks. The t=7 hit sees two stacks after expiry.
@@ -216,12 +202,7 @@ fn quiet_manor_multi_hit_normal_input_grants_single_stack() {
         cooldown_us: 0,
         hit_delay_us: 0,
     }];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 2, "Mint stage-0 melee must deliver two hits");
     assert!(
@@ -260,12 +241,7 @@ fn quiet_manor_live_stacks_do_not_buff_psyche_packets() {
     );
     req.action_metadata.get_mut(&1).unwrap().damage_type_ex =
         Some("EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHE".into());
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 3);
     // Independent oracles, B = 1000, DEF 0, RES 0, no crit:

@@ -25,13 +25,7 @@ fn scenario() -> GameScenarioRequest {
     req
 }
 
-fn switch(time: u64, actor: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us: time,
-        target_actor_index: actor,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 fn jumps(report: &serde_json::Value) -> Vec<&serde_json::Value> {
     report["autonomous_events"]

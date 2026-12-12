@@ -70,20 +70,25 @@ pub fn compile_variant_scenario_with_overrides(
     variant: &PublishedVariant,
     stat_overrides: Option<&std::collections::BTreeMap<String, GameActorStaticStats>>,
 ) -> Result<GameScenarioRequest, String> {
-    let actor_overrides = stat_overrides.map(|m| {
-        m.iter()
-            .map(|(k, v)| {
-                (
-                    k.clone(),
-                    ActorOverride {
-                        weapon_id: None,
-                        weapon_tier: None,
-                        set_id: None,
-                        static_stats: v.clone(),
-                    },
-                )
-            })
-            .collect::<std::collections::BTreeMap<_, _>>()
-    });
+    let actor_overrides = stat_overrides.map(actor_overrides);
     compile_variant_scenario_with_actor_overrides(variant, actor_overrides.as_ref())
+}
+
+pub(super) fn actor_overrides(
+    stats: &std::collections::BTreeMap<String, GameActorStaticStats>,
+) -> std::collections::BTreeMap<String, ActorOverride> {
+    stats
+        .iter()
+        .map(|(k, v)| {
+            (
+                k.clone(),
+                ActorOverride {
+                    weapon_id: None,
+                    weapon_tier: None,
+                    set_id: None,
+                    static_stats: v.clone(),
+                },
+            )
+        })
+        .collect::<std::collections::BTreeMap<_, _>>()
 }

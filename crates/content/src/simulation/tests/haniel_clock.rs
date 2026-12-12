@@ -13,28 +13,10 @@ pub(super) fn request() -> GameScenarioRequest {
     req.relative_duration_us = 30_000_000;
     req
 }
-fn normal(time: u64) -> GameActionCommand {
-    super::haniel_actions::make_action(
-        time,
-        0,
-        "GA_Haniel_Melee",
-        "GE_Player_Haniel_Melee1_Damage",
-        0,
-        0,
-    )
-}
-fn skill(time: u64) -> GameActionCommand {
-    super::haniel_actions::make_action(
-        time,
-        0,
-        "GA_Haniel_Skill",
-        "GE_Player_Haniel_Skill1_Damage",
-        0,
-        0,
-    )
-}
+use super::haniel_actions::normal;
+use super::haniel_actions::skill;
 fn burst(time: u64) -> GameActionCommand {
-    super::haniel_actions::make_action(
+    super::support::make_action(
         time,
         0,
         "GA_Haniel_UltraSkill",
@@ -43,9 +25,7 @@ fn burst(time: u64) -> GameActionCommand {
         0,
     )
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use crate::simulation::tests::support::run_completed as run;
 fn buff(r: &Value, id: &str) -> Option<Value> {
     crate::simulation::tests::support::final_buffs(r)
         .into_iter()
@@ -248,7 +228,7 @@ fn haniel_clock_field_exit_preserves_owned_ensemble_coordinate_and_live_aura() {
         },
     ];
     for time in [1_400_000, 3_550_000, 5_700_000, 7_850_000] {
-        req.actions.push(super::haniel_actions::make_action(
+        req.actions.push(super::support::make_action(
             time,
             1,
             "GA_Mint019_Melee",

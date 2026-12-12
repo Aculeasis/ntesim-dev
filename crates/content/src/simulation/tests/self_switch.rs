@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -28,12 +29,7 @@ fn switching_to_the_active_actor_preserves_recovery_and_pending_hits() {
     );
     let metadata = request.action_metadata.remove(&1).unwrap();
     request.action_metadata.insert(2, metadata);
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(report["hit_receipts"][0]["time_us"], 100);
     assert_eq!(report["hit_receipts"][1]["time_us"], 200);
     assert_eq!(

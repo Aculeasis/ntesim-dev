@@ -119,21 +119,32 @@ fn metrics(report: &synthetic::Result) -> Result<BTreeMap<String, BTreeMap<Strin
 }
 
 fn statistics(values: &[u128]) -> Result<Statistics, String> {
-    let count = values.len();
     let anchor = *values.first().ok_or("empty statistic sample")?;
     let sum = values.iter().try_fold(0_u128, |sum, value| {
         sum.checked_add(*value).ok_or("statistic sum overflow")
     })?;
+    summarize(values, sum, sum as f64, |&value| {
+        Ok(if value >= anchor {
+            (value - anchor) as f64
+        } else {
+            -((anchor - value) as f64)
+        })
+    })
+}
+
+pub(super) fn summarize<T: Ord + std::fmt::Display>(
+    values: &[T],
+    sum: T,
+    approximate_sum: f64,
+    center: impl Fn(&T) -> Result<f64, String>,
+) -> Result<Statistics, String> {
+    let count = values.len();
     // Center in exact integers before f64 conversion, preserving small differences
     // between large adjacent totals. Floating outputs remain explicitly approximate.
     let mut centered_mean = 0.0;
     let mut m2 = 0.0;
     for (index, value) in values.iter().enumerate() {
-        let centered = if *value >= anchor {
-            (*value - anchor) as f64
-        } else {
-            -((anchor - *value) as f64)
-        };
+        let centered = center(value)?;
         let delta = centered - centered_mean;
         centered_mean += delta / (index + 1) as f64;
         m2 += delta * (centered - centered_mean);
@@ -146,7 +157,7 @@ fn statistics(values: &[u128]) -> Result<Statistics, String> {
         sum: sum.to_string(),
         mean_numerator: sum.to_string(),
         mean_denominator: count,
-        approximate_mean: sum as f64 / count as f64,
+        approximate_mean: approximate_sum / count as f64,
         approximate_sample_variance: variance,
         approximate_standard_error: variance.map(|value| (value / count as f64).sqrt()),
     })

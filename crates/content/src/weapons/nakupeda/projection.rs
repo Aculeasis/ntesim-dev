@@ -26,14 +26,7 @@ pub(crate) fn project(
     if item["ElementData"]["ApplyGroupType"].as_str() != Some(super::GROUP_ID) {
         return Err("Nacupeda frozen weapon group changed".into());
     }
-    let exclusive = item["ElementData"]["ExclusiveCharacterIDArray"]
-        .as_array()
-        .ok_or("Nacupeda exclusive character list missing")?;
-    if !exclusive.is_empty()
-        || item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"].is_string()
-    {
-        return Err("Nacupeda frozen item has unsupported exclusive-character data".into());
-    }
+    crate::build::require_nonexclusive(item, "Nacupeda")?;
 
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
 
@@ -50,7 +43,7 @@ pub(crate) fn project(
         team_heal_ratio: ratio(parameter("buff_Nakipeda_effect3")?)?,
         cooldown_us: weapon_seconds_to_us(parameter("buff_Nakipeda_CD")?, "Nacupeda cooldown")?,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -58,10 +51,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            }
+            "native_description": description
         }),
     )
 }

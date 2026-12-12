@@ -60,7 +60,7 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
     baseline.targets[0].defense = 0;
     baseline.targets[0].resistance = Ratio::zero();
     baseline.relative_duration_us = 1_500_000;
-    baseline.actions = vec![crate::simulation::tests::adler_actions::make_action(
+    baseline.actions = vec![crate::simulation::tests::support::make_action(
         0,
         0,
         "GA_Adler_Melee",
@@ -86,7 +86,7 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
                 denominator: 5,
             },
         ),
-        crate::simulation::tests::adler_actions::make_action(
+        crate::simulation::tests::support::make_action(
             1_000_000,
             0,
             "GA_Adler_Melee",
@@ -184,7 +184,7 @@ fn adler_r6_unprotected_packets_do_not_report_or_apply_bonus() {
     req.targets[0].defense = 0;
     req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 200_000;
-    req.actions = vec![crate::simulation::tests::adler_actions::make_action(
+    req.actions = vec![crate::simulation::tests::support::make_action(
         0,
         0,
         "GA_Adler_Melee",

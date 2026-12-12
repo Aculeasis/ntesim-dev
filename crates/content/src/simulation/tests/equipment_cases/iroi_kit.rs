@@ -1,6 +1,6 @@
-use super::super::edgar_full::run;
 use super::super::support::final_buffs;
 use super::*;
+use crate::simulation::tests::support::run_completed as run;
 
 #[test]
 fn iroi_awakening_team_buff_changes_ally_damage_and_burst_grants_revive() {
@@ -32,7 +32,7 @@ fn iroi_awakening_team_buff_changes_ally_damage_and_burst_grants_revive() {
     req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 10_000_000;
 
-    use super::super::hathor_actions::make_action;
+    use super::super::support::make_action;
     req.action_metadata.clear();
     req.actions = vec![
         make_action(

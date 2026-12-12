@@ -1,26 +1,11 @@
 use super::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     super::chiz_pressed::request(targets)
 }
-fn jump(time: u64) -> GameActionCommand {
-    GameActionCommand::PlayerInput {
-        timestamp_us: time,
-        actor_index: 0,
-        input: PlayerInput::Jump,
-        critical_success: false,
-    }
-}
-fn run(req: &GameScenarioRequest) -> Value {
-    let report = run_game_scenario(req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    report
-}
+use crate::simulation::tests::support::jump;
+use crate::simulation::tests::support::run_completed as run;
 
 #[test]
 fn chiz_legal_next_skill_inherits_remaining_real_pause_and_cancels_unreached_half_notify() {

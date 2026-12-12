@@ -45,15 +45,8 @@ pub(crate) fn execute(input: Fixture, input_sha256: String) -> std::result::Resu
                 .map_err(|e| format!("target {id}: {e:?}"))
         })
         .collect::<std::result::Result<BTreeMap<_, _>, _>>()?;
-    let mut resources = input
-        .resources
-        .iter()
-        .map(|(id, p)| {
-            Pool::new(p.current, p.capacity)
-                .map(|s| (id.clone(), s))
-                .map_err(|e| format!("resource {id}: {e:?}"))
-        })
-        .collect::<std::result::Result<BTreeMap<_, _>, _>>()?;
+    let mut resources = PoolInput::bind_all(&input.resources)
+        .map_err(|(id, error)| format!("resource {id}: {error:?}"))?;
     let mut actors = BTreeMap::new();
     for (id, actor) in &input.actors {
         if id.trim().is_empty() {

@@ -1,5 +1,5 @@
-use super::nanally_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 
 fn request() -> GameScenarioRequest {
     let mut req = super::nanally_actions::request();
@@ -12,19 +12,8 @@ fn request() -> GameScenarioRequest {
     req.actions = [0, 2_429_917, 16_425_571, 18_855_488].map(skill).to_vec();
     req
 }
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Nanally_Skill",
-        "GE_Player_Nanally_Skill1_Damage",
-        0,
-        16_000_000,
-    )
-}
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &ExecutionLimits::default()).unwrap()
-}
+use super::nanally_actions::skill;
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_removal_two_legal_cycles_preserve_cooldowns_energy_and_actual_admission_roles() {

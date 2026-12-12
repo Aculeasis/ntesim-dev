@@ -1,5 +1,5 @@
 mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
@@ -185,15 +185,12 @@ pub(crate) fn apply_team_atk(
         .current_time_us
         .checked_add(duration_us)
         .ok_or("Spider team ATK deadline overflow")?;
-    if deadline <= ctx.request.absolute_limit_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: deadline,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(ContentEvent::BuffLifecycleExpiry),
-        });
-    }
+    crate::runtime_api::schedule_buff_expiry(
+        ctx.queue,
+        ctx.sequence,
+        ctx.request.absolute_limit_us,
+        deadline,
+    )?;
 
     ctx.trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,

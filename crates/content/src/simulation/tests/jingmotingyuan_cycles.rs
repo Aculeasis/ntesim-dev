@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::Value;
 
 const SOURCE: &str = include_str!("../../../../../examples/silent-garden-cycles.nte");
@@ -26,21 +27,7 @@ fn fraction(value: &Value) -> ExactFraction {
     ExactFraction::from_ratio(ratio).unwrap()
 }
 
-fn packet_charge(effect_id: &str) -> ExactFraction {
-    let row = ntesim_data::native_action_metadata::resolve_damage_effect(
-        "ntesim-current",
-        ntesim_data::stat_projection::frozen_tables(),
-        effect_id,
-    )
-    .unwrap();
-    let raw = row
-        .raw_row
-        .as_ref()
-        .and_then(|row| row.get("ChargeAdd"))
-        .unwrap_or_else(|| panic!("{effect_id} has no ChargeAdd row"));
-    let scalar = ntesim_data::native::parse_native_scalar(raw).unwrap();
-    ExactFraction::new(scalar.numerator(), scalar.denominator()).unwrap()
-}
+use crate::simulation::tests::support::packet_charge;
 
 fn charge_total(packets: &[(&str, u32)]) -> ExactFraction {
     let mut total = ExactFraction::new(0, 1).unwrap();
@@ -287,12 +274,7 @@ fn silent_garden_cycles_sample_both_trains_across_seeds() {
     for seed in 0..8u64 {
         let mut req = cycles_request(1);
         req.seed = seed;
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let selections = report["proc_selection_receipts"].as_array().unwrap();
         for (arc, time) in selections.iter().zip([0, 25_000_000]) {
             assert_eq!(arc["time_us"], time);
@@ -334,12 +316,7 @@ fn silent_garden_cycles_cost_stacks_buff_only_live_packets_in_each_window() {
         BTreeMap::from([("character:1023".into(), BTreeSet::from(["*".into()]))]);
     req.stochastic_crit = Some(policy);
     req.actors[0].static_stats.crit_rate = Ratio::one();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     for hit in report["hit_receipts"].as_array().unwrap() {
         let time = hit["time_us"].as_u64().unwrap();
         let stacks = [

@@ -1,13 +1,11 @@
 mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext, HitModifiers};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::{DamageElement, PacketMetadata};
-use crate::simulation::state::TimedBuffDeclaration;
-use crate::simulation::{ExactFraction, GameActorConfig, GameEventReceipt, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
+use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
@@ -81,60 +79,18 @@ pub(crate) fn apply(
     stack_amount: Ratio,
     duration_us: u64,
 ) -> Result<(), String> {
-    let state = &mut *ctx.state;
-    state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
-    state.apply_buff(
+    let buff = super::settlement::StackBuff {
+        id: BUFF_ID,
+        source: SOURCE,
+        cap: 10,
+        stat: "crit_damage_bonus",
+        overflow: "Stellar Veil expiry overflow",
+    };
+    buff.apply_crit_stack(
+        ctx,
         actor_index,
-        TimedBuffDeclaration {
-            id: BUFF_ID.into(),
-            source: SOURCE.into(),
-            recipient: BuffRecipient::SpecificActor(actor_index),
-            duration_us,
-            stacking_scope: BuffStackingScope::PerSource,
-            refresh_policy: RefreshPolicy::Reset,
-            max_stacks: 10,
-            decay_policy: DecayPolicy::AllAtOnce,
-            stat_modifiers: std::collections::BTreeMap::from([(
-                "crit_damage_bonus".into(),
-                ExactFraction::from_ratio(stack_amount)?,
-            )]),
-        },
-    )?;
-    let deadline = state
-        .current_time_us
-        .checked_add(duration_us)
-        .ok_or("Stellar Veil expiry overflow")?;
-    if deadline <= ctx.request.absolute_limit_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: deadline,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(ContentEvent::BuffLifecycleExpiry),
-        });
-    }
-    let stacks = state
-        .buffs
-        .instances()
-        .iter()
-        .filter(|b| b.id == BUFF_ID && b.source == SOURCE && b.owner_actor == actor_index)
-        .map(|b| b.stacks)
-        .sum::<u32>();
-    ctx.trace.detail(|| GameEventReceipt {
-        time_us: state.current_time_us,
-        phase: "ProcCallback".into(),
-        event_kind: "moon_crit_stack".into(),
-        active_actor: state.active_actor_index,
-        hit_index: None,
-        from_actor: Some(actor_index),
-        to_actor: Some(actor_index),
-        energy_change: None,
-        energy_fanout: None,
-        data: Some(crate::simulation::GameEventPayload {
-            stacks: Some(stacks),
-            expires_at_us: Some(deadline),
-            ..Default::default()
-        }),
-    });
-    Ok(())
+        stack_amount,
+        duration_us,
+        "moon_crit_stack",
+    )
 }

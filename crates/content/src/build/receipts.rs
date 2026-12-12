@@ -1,13 +1,7 @@
 use super::*;
 
 pub(crate) fn receipt(value: &Value) -> Result<ExactFraction, String> {
-    let number = |key| {
-        value[key]
-            .as_str()
-            .ok_or_else(|| format!("missing exact build receipt {key}"))?
-            .parse::<u128>()
-            .map_err(|_| format!("invalid exact build receipt {key}"))
-    };
+    let number = |key| ntesim_data::native::receipt_component(value, "build", key);
     ExactFraction::new(number("numerator")?, number("denominator")?)
 }
 

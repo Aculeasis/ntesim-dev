@@ -68,32 +68,7 @@ pub(crate) fn initialize(
 }
 
 fn packet_anchors(ctx: &CastContext<'_>, offsets: &[u64]) -> Result<BTreeMap<String, u64>, String> {
-    let mut first_sequences = BTreeMap::<String, u64>::new();
-    for event in ctx.queue.iter() {
-        if let GameEventData::HitDelivery {
-            command_index,
-            actor_index,
-            ability_id,
-            metadata,
-            ..
-        } = &event.data
-            && *command_index == ctx.command_index
-            && *actor_index == ctx.actor_index
-            && ability_id == ctx.ability_id
-        {
-            let id = metadata
-                .binding
-                .energy_group_id
-                .as_ref()
-                .ok_or("Chaos clock requires grouped primary packets")?;
-            first_sequences
-                .entry(id.clone())
-                .and_modify(|seq| *seq = (*seq).min(event.seq))
-                .or_insert(event.seq);
-        }
-    }
-    let mut groups: Vec<_> = first_sequences.into_iter().collect();
-    groups.sort_by_key(|(_, seq)| *seq);
+    let groups = ctx.primary_packet_groups("Chaos clock requires grouped primary packets")?;
     // The primary remains queued for causal ordering, even without living targets.
     let only_primary = groups.len() == 1 && ctx.targets.iter().all(|target| target.hp_current == 0);
     if groups.len() != offsets.len() && !only_primary {
@@ -346,18 +321,13 @@ pub(crate) fn interrupt(
 ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[owner];
-    let mut receipt = crate::simulation::GameActorInterruptReceipt {
+    let mut receipt = crate::simulation::GameActorInterruptReceipt::unchanged(
         event_index,
-        actor_index: owner,
-        time_us: now,
-        interrupted_command_index: None,
-        cancelled_hit_deliveries: 0,
-        recovery_before_us: actor.locked_until_us,
-        recovery_after_us: actor.locked_until_us,
-        skill_cooldown_before_us: None,
-        skill_cooldown_after_us: None,
-        field_cancelled: false,
-    };
+        owner,
+        now,
+        actor.locked_until_us,
+        None,
+    );
     if actor.hp == 0 {
         return Ok(receipt);
     }

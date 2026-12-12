@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
@@ -8,12 +9,7 @@ fn blackbird_b2_stain_has_additive_base_live_damage_actor_ci_and_twenty_second_e
             super::stain::fixture(&[2_000_000, 12_000_000, 19_999_999, 20_000_000], element);
         request.actors[0].character_level = 80;
         request.actors[0].character_max_level = Some(80);
-        let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&request);
         // E(108)=1.075, (1.2+.1)*1.075=1.3975, independently of applier CI999.
         let boosted = if matches!(element, "PSYCHE" | "LAKSHANA") {
             json!("2795/2")
@@ -40,12 +36,7 @@ fn blackbird_b2_stain_refresh_replaces_expiry_and_preserves_captured_bonus_after
     if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut request.actions[1] {
         *timestamp_us = 10_000_000;
     }
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     let hits = super::stain::damages(&report);
     for hit in &hits[..3] {
         assert_eq!(*hit, json!("2795/2"));
@@ -69,12 +60,7 @@ fn blackbird_b2_stain_refresh_replaces_expiry_and_preserves_captured_bonus_after
         actor_index: 0,
         delivered_damage: request.actors[0].initial_hp,
     });
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
     assert_eq!(super::stain::damages(&report), [json!("1300/1")]);
 }

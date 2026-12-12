@@ -1,15 +1,11 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn baicang_zero_start_normal_skill_burst_and_continuation_rotation() {
     let req = baicang_zero_start_rotation_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 66);
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),

@@ -1,5 +1,5 @@
 mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) use config::validate_config;
 pub(crate) mod callback;
 pub(crate) mod hit;
 pub(crate) mod projection;

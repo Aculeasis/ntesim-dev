@@ -84,17 +84,7 @@ pub(crate) fn parameters(actor: &GameActorConfig) -> Result<Parameters, String> 
         "ntesim-current",
         actor,
     )?;
-    let values = WeaponParameters::new(
-        &native,
-        &[
-            ("buff_BlackBook2_Unbal", false),
-            ("buff_BlackBook2_CD", false),
-            ("buff_BlackBook2_CD2", false),
-            ("buff_BlackBook2_DamageUpChaosBase", true),
-            ("buff_BlackBook2_SkillDamage", true),
-        ],
-        "Black Tome",
-    )?;
+    let values = WeaponParameters::new(&native, super::projection::PARAMETERS, "Black Tome")?;
     Ok(Parameters {
         duration_us: weapon_seconds_to_us(
             values.fraction("buff_BlackBook2_CD")?,

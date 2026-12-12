@@ -17,17 +17,7 @@ pub(crate) fn character_report(input: &[u8]) -> Result<Value, String> {
         &ntesim_data::character::TABLES,
         |_tables, coverage| {
             let mut report = ntesim_data::character::compile(&request)?;
-            let entities = coverage["entities"]
-                .as_array()
-                .ok_or("coverage entities missing")?;
-            let entity = entities
-                .iter()
-                .find(|entity| entity["id"] == report["character_id"])
-                .ok_or("character coverage identity missing")?;
-            report["release_status"] = entity["availability"].clone();
-            if entity["availability"] == "released" {
-                report["release_evidence"] =
-                    ntesim_data::character::definition(&request.character_id)?.evidence();
+            if attach_release(&mut report, coverage, &request.character_id)? {
                 report["gaps"].as_array_mut().unwrap().remove(0);
             }
             Ok(report)
@@ -59,18 +49,7 @@ pub(crate) fn build_report(input: &[u8]) -> Result<Value, String> {
         &ntesim_data::equipment::TABLES,
         |tables, coverage| {
             let mut report = ntesim_data::equipment::compile(tables, &request)?;
-            let entities = coverage["entities"]
-                .as_array()
-                .ok_or("coverage entities missing")?;
-            let entity = entities
-                .iter()
-                .find(|entity| entity["id"] == report["character_id"])
-                .ok_or("character coverage identity missing")?;
-            report["release_status"] = entity["availability"].clone();
-            if entity["availability"] == "released" {
-                report["release_evidence"] =
-                    ntesim_data::character::definition(&request.character_id)?.evidence();
-            }
+            attach_release(&mut report, coverage, &request.character_id)?;
             Ok(report)
         },
     )
@@ -113,4 +92,20 @@ pub(crate) fn weapon_passive_values_report(input: &[u8]) -> Result<Value, String
         &ntesim_data::weapon_passive_values::TABLES,
         |tables, _coverage| ntesim_data::weapon_passive_values::compile(tables, &request),
     )
+}
+
+fn attach_release(report: &mut Value, coverage: &Value, id: &str) -> Result<bool, String> {
+    let entities = coverage["entities"]
+        .as_array()
+        .ok_or("coverage entities missing")?;
+    let entity = entities
+        .iter()
+        .find(|entity| entity["id"] == report["character_id"])
+        .ok_or("character coverage identity missing")?;
+    report["release_status"] = entity["availability"].clone();
+    if entity["availability"] == "released" {
+        report["release_evidence"] = ntesim_data::character::definition(id)?.evidence();
+        return Ok(true);
+    }
+    Ok(false)
 }

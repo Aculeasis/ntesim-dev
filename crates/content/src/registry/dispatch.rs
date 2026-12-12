@@ -1029,14 +1029,16 @@ pub(crate) fn on_hp_loss_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn packet_cycle_grant(
-    request: &GameScenarioRequest,
     config: &GameActorConfig,
     effect: &str,
     group: Option<&str>,
-) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-    lookup_kit(&config.character_id).map_or(Ok(None), |kit| {
-        kit.packet_cycle_grant(request, effect, group)
-    })
+) -> Result<Option<ExactFraction>, String> {
+    if !lookup_kit(&config.character_id).is_some_and(|kit| kit.grants_packet_cycle(effect, group)) {
+        return Ok(None);
+    }
+    ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+        .map(crate::simulation::native_fraction)
+        .transpose()
 }
 
 pub(crate) fn classify_party_support(

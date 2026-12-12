@@ -1,6 +1,7 @@
-use super::adler_actions::{def_action, make_action, request};
+use super::adler_actions::{def_action, request};
 use super::adler_shields::{settle_adler_callback, settle_incoming_event};
 use super::*;
+use crate::simulation::tests::support::make_action;
 
 #[test]
 fn adler_blessing_a4_overflow_absorbs_after_shields_before_hp() {

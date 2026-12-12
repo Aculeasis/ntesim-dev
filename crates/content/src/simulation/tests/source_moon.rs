@@ -9,18 +9,7 @@ fn source(initial: &str, awakening: u8, actions: &str, targets: usize) -> String
         "target hp=100000000 def=0 resist%=0;".repeat(targets)
     )
 }
-fn run(text: &str) -> SourceScenarioReport {
-    let result = PreparedSourceScenario::new(text, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap();
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}",
-        result.diagnostic
-    );
-    result
-}
+use crate::simulation::tests::support::run_completed_source as run;
 fn replay(result: &SourceScenarioReport) {
     let native =
         crate::simulation::run_game_scenario_report(&result.request, &Default::default()).unwrap();

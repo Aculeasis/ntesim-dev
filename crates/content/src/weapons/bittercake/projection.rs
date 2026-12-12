@@ -1,7 +1,5 @@
-use crate::build::{
-    compile_weapon_values, finish_weapon_projection, ratio, receipt, weapon_seconds_to_us,
-};
-use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
+use crate::build::{compile_weapon_values, finish_weapon_projection, ratio, weapon_seconds_to_us};
+use crate::simulation::{GameActorConfig, GearProcConfig};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -20,20 +18,8 @@ pub(crate) fn project(
     if parameters.len() != 3 {
         return Err("unsupported additional Bittercake parameter dependencies".into());
     }
-    let parameter = |name: &str, percent: bool| -> Result<ExactFraction, String> {
-        let value = parameters
-            .iter()
-            .find(|parameter| {
-                parameter["name_id"]
-                    .as_str()
-                    .is_some_and(|id| id.eq_ignore_ascii_case(name))
-            })
-            .ok_or_else(|| format!("Bittercake required parameter {name} missing"))?;
-        if value["b_is_percent"] != percent {
-            return Err(format!("unsupported Bittercake unit hint for {name}"));
-        }
-        receipt(&value["selected"]["value"])
-    };
+    let parameters = crate::build::WeaponParameters::read(&native, "Bittercake")?;
+    let parameter = |name: &str, percent: bool| parameters.with_unit(name, percent);
     let duration_us = weapon_seconds_to_us(
         parameter("buff_BitterCake_CD", false)?,
         "Bittercake duration",

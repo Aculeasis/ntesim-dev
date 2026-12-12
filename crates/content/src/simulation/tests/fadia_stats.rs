@@ -38,10 +38,10 @@ fn fadia_nova_extraction_waits_for_the_last_natural_expiry() {
         }
         req.relative_duration_us = 8_000_000;
         req.actions = vec![
-            super::reactions::switch(0, 1),
-            super::reactions::switch(2_000_000, 0),
+            super::support::switch(0, 1),
+            super::support::switch(2_000_000, 0),
         ];
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let times: Vec<_> = report["structural_hp_changes"]
             .as_array()
             .unwrap()
@@ -142,7 +142,7 @@ fn fadia_selected_a3_changes_base_before_percent_keeps_flat_and_reenters_once() 
             leaving,
         })
         .collect();
-    let r = super::edgar_full::run(&req);
+    let r = super::support::run_completed(&req);
     assert_eq!(r["final_actor_states"][0]["hp_max"], 17400);
     assert_eq!(r["final_actor_states"][0]["hp"], 12500);
     assert_eq!(r["final_actor_states"][1]["hp_max"], 13500);
@@ -158,7 +158,7 @@ fn fadia_selected_a3_changes_base_before_percent_keeps_flat_and_reenters_once() 
 fn fadia_r6_adds_party_hp_to_the_breakthrough_bonus_and_leaves_attack_unchanged() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(5);
-    req.actions = vec![super::edgar_actions::make_action(
+    req.actions = vec![super::support::make_action(
         0,
         0,
         "GA_Fadia_Melee",
@@ -166,11 +166,11 @@ fn fadia_r6_adds_party_hp_to_the_breakthrough_bonus_and_leaves_attack_unchanged(
         0,
         0,
     )];
-    let without_r6 = super::edgar_full::run(&req);
+    let without_r6 = super::support::run_completed(&req);
     assert_eq!(without_r6["final_actor_states"][1]["hp_max"], 13500);
 
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    let with_r6 = super::edgar_full::run(&req);
+    let with_r6 = super::support::run_completed(&req);
     assert_eq!(with_r6["final_actor_states"][0]["hp_max"], 18700);
     assert_eq!(with_r6["final_actor_states"][1]["hp_max"], 14500);
     assert_eq!(with_r6["final_actor_states"][1]["hp"], 12500);
@@ -184,7 +184,7 @@ fn fadia_r6_adds_party_hp_to_the_breakthrough_bonus_and_leaves_attack_unchanged(
         actor_index: 0,
         leaving: true,
     }];
-    let after_exit = super::edgar_full::run(&req);
+    let after_exit = super::support::run_completed(&req);
     for actor in after_exit["final_actor_states"].as_array().unwrap() {
         assert_eq!(actor["hp_max"], 12500);
     }

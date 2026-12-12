@@ -100,35 +100,43 @@ pub(crate) fn verify_tabular_report(fixture_path: Option<&Path>) -> Result<Value
     )
 }
 
+fn read_json<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    mib: usize,
+    label: &str,
+) -> Result<(Vec<u8>, T), String> {
+    let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    if bytes.len() > mib * 1024 * 1024 {
+        return Err(format!("{label} exceeds {mib} MiB"));
+    }
+    let input = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+    Ok((bytes, input))
+}
+
+fn request_input<T: serde::Serialize + serde::de::DeserializeOwned>(
+    path: Option<&Path>,
+    label: &str,
+    default: fn() -> T,
+) -> Result<(Vec<u8>, T), String> {
+    if let Some(path) = path {
+        return read_json(path, 1, label);
+    }
+    let request = default();
+    let bytes = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
+    Ok((bytes, request))
+}
+
 pub(crate) fn pilot_report(
     request_path: Option<&Path>,
     checkpoint_path: Option<&Path>,
 ) -> Result<Value, String> {
-    let (request_bytes, mut request) = match request_path {
-        Some(p) => {
-            let bytes = fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            if bytes.len() > 1024 * 1024 {
-                return Err("pilot request exceeds 1 MiB".into());
-            }
-            let req: ntesim_research::pilot::PilotRequest =
-                serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-            (bytes, req)
-        }
-        None => {
-            let req = ntesim_research::pilot::default_pilot_request();
-            let bytes = serde_json::to_vec(&req).map_err(|e| e.to_string())?;
-            (bytes, req)
-        }
-    };
-
-    if let Some(cp_path) = checkpoint_path {
-        let cp_bytes = fs::read(cp_path).map_err(|e| format!("{}: {e}", cp_path.display()))?;
-        if cp_bytes.len() > 16 * 1024 * 1024 {
-            return Err("checkpoint file exceeds 16 MiB".into());
-        }
-        let checkpoint: ntesim_research::pilot::PilotCheckpoint =
-            serde_json::from_slice(&cp_bytes).map_err(|e| e.to_string())?;
-        request.resume_checkpoint = Some(checkpoint);
+    let (request_bytes, mut request) = request_input(
+        request_path,
+        "pilot request",
+        ntesim_research::pilot::default_pilot_request,
+    )?;
+    if let Some(path) = checkpoint_path {
+        request.resume_checkpoint = Some(read_json(path, 16, "checkpoint file")?.1);
     }
 
     constant_report(
@@ -148,31 +156,13 @@ pub(crate) fn acceptance_run_report(
     variants_csv_path: Option<&Path>,
     conditions_path: Option<&Path>,
 ) -> Result<Value, String> {
-    let (request_bytes, mut request) = match request_path {
-        Some(p) => {
-            let bytes = fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            if bytes.len() > 1024 * 1024 {
-                return Err("acceptance run request exceeds 1 MiB".into());
-            }
-            let req: ntesim_research::acceptance_runner::AcceptanceRunRequest =
-                serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-            (bytes, req)
-        }
-        None => {
-            let req = ntesim_research::acceptance_runner::default_acceptance_request();
-            let bytes = serde_json::to_vec(&req).map_err(|e| e.to_string())?;
-            (bytes, req)
-        }
-    };
-
-    if let Some(cp_path) = checkpoint_path {
-        let cp_bytes = fs::read(cp_path).map_err(|e| format!("{}: {e}", cp_path.display()))?;
-        if cp_bytes.len() > 32 * 1024 * 1024 {
-            return Err("checkpoint file exceeds 32 MiB".into());
-        }
-        let checkpoint: ntesim_research::acceptance_runner::AcceptanceCheckpoint =
-            serde_json::from_slice(&cp_bytes).map_err(|e| e.to_string())?;
-        request.resume_checkpoint = Some(checkpoint);
+    let (request_bytes, mut request) = request_input(
+        request_path,
+        "acceptance run request",
+        ntesim_research::acceptance_runner::default_acceptance_request,
+    )?;
+    if let Some(path) = checkpoint_path {
+        request.resume_checkpoint = Some(read_json(path, 32, "checkpoint file")?.1);
     }
 
     let variants_csv = crate::report_context::variants(variants_csv_path)?;

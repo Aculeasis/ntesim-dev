@@ -1,16 +1,7 @@
-use super::nanally_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 
-fn skill(at: u64) -> GameActionCommand {
-    make_action(
-        at,
-        0,
-        "GA_Nanally_Skill",
-        "GE_Player_Nanally_Skill1_Damage",
-        0,
-        16_000_000,
-    )
-}
+use super::nanally_actions::skill;
 fn request() -> GameScenarioRequest {
     let mut req = super::nanally_actions::request();
     req.relative_duration_us = 20_000_000;
@@ -29,9 +20,7 @@ fn request() -> GameScenarioRequest {
     req.actions = vec![skill(0)];
     req
 }
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &Default::default()).unwrap()
-}
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_skill_clock_first_hit_precedes_authority_and_all_five_markers_are_distinct() {

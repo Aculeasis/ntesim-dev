@@ -34,3 +34,32 @@ pub mod composition;
 pub mod profile_audit;
 #[cfg(test)]
 mod tests;
+
+/// Enumeration diagnoses malformed IDs. Profiling and finalist checks only use known IDs.
+pub(crate) fn released_character_ids(
+    coverage: &serde_json::Value,
+) -> Result<impl Iterator<Item = Option<&str>>, String> {
+    Ok(coverage["entities"]
+        .as_array()
+        .ok_or("coverage entities missing")?
+        .iter()
+        .filter(|entity| entity["kind"] == "character" && entity["availability"] == "released")
+        .map(|entity| entity["id"].as_str()))
+}
+
+pub(crate) fn released_profiles(
+    coverage: &serde_json::Value,
+) -> Result<std::collections::BTreeSet<&str>, String> {
+    Ok(released_character_ids(coverage)?.flatten().collect())
+}
+
+pub(crate) fn check_released_profile(
+    ids: &std::collections::BTreeSet<&str>,
+    slug: &str,
+) -> Result<(), String> {
+    let profile = get_character_profile(slug)?;
+    if !ids.contains(profile.character_id) {
+        return Err(format!("character {slug} is not released"));
+    }
+    Ok(())
+}

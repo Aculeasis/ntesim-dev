@@ -1,6 +1,8 @@
-use super::edgar_actions::{make_action, request, set_a5_vitals};
-use super::edgar_full::{burst, run};
+use super::edgar_actions::{request, set_a5_vitals};
+use super::edgar_full::burst;
 use super::*;
+use crate::simulation::tests::support::make_action;
+use crate::simulation::tests::support::run_completed as run;
 use serde_json::{Value, json};
 
 const FIELD_DEF: &str = "edgar.a6_wake_team_def";

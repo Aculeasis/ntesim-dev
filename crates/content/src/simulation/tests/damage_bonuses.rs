@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn mixed_packets_use_general_and_only_their_own_element_bonus() {
@@ -50,12 +51,7 @@ fn mixed_packets_use_general_and_only_their_own_element_bonus() {
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     for (index, hit) in report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -180,12 +176,7 @@ fn target_resistance_overrides_follow_delivered_element_and_common_fallback_off_
         cooldown_us: 0,
     });
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(
         report["hit_receipts"]
             .as_array()

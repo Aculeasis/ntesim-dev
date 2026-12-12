@@ -1,28 +1,8 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -263,12 +243,7 @@ fn zero_a2_typed_energy_preserves_efficiency_carry_and_overflow_across_casts() {
         })
         .collect();
     req.relative_duration_us = 6_000_100;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 8);
     let a2: Vec<_> = report["trace"]
         .as_array()
@@ -308,21 +283,8 @@ fn zero_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Test Skill (GA_Female046_Skill / GE_Player_Female046_Skill1_Damage)
@@ -350,12 +312,7 @@ fn zero_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 4);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -424,12 +381,7 @@ fn zero_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 7);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -491,12 +443,7 @@ fn zero_skill_train_matches_all_four_native_packets_and_resonance_projection() {
             0,
             6_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 4);
         for (receipt, (packet, numerator, denominator)) in report["hit_receipts"]
             .as_array()
@@ -697,12 +644,7 @@ fn zero_normal_chain_damage_multiplicity_loop_and_resonance() {
                 )
             })
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 10);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 10);
@@ -971,12 +913,7 @@ fn zero_normal_chain_strict_and_pending_final_stage() {
     let mut req = request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
 
     let mut req_exit = request();
@@ -1161,12 +1098,7 @@ fn zero_burst_multi_target_aoe_dummy_strict_acceptance() {
         100,
         20_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 14);
 }
 
@@ -1216,12 +1148,7 @@ fn zero_burst_delivery_and_recipient_limits_under_dummy_model() {
     ];
     req.relative_duration_us = 4_000_000;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
 
     let receipts = report["hit_receipts"].as_array().unwrap();
     let melee_hits: Vec<_> = receipts
@@ -1458,12 +1385,7 @@ fn zero_two_continuing_cycles_preserve_resources_passives_and_burst_delivery() {
     req.actions = zero_continuing_cycle_actions();
     req.relative_duration_us = 120_000_000;
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["invariants_passed"], true);
 
     let zero_state = &report["final_actor_states"][0];

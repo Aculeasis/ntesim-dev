@@ -76,9 +76,7 @@ fn actor_request(powered_diabolos: bool) -> GameScenarioRequest {
     req
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 fn daffodil_qtes(report: &Value) -> Vec<&Value> {
     report["hit_receipts"]
@@ -91,9 +89,7 @@ fn daffodil_qtes(report: &Value) -> Vec<&Value> {
         .collect()
 }
 
-fn fraction(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact as fraction;
 
 #[test]
 fn daffodil_support_funds_black_tome_arc_and_diabolos_only_powers_qualified_chaos_hits() {
@@ -250,10 +246,4 @@ fn black_tome_startup_cannot_be_shortened_by_daffodil_jump_or_skill_recovery_ove
     }
 }
 
-fn switch(timestamp_us: u64, target_actor_index: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us,
-        target_actor_index,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;

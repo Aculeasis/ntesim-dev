@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn request() -> GameScenarioRequest {
@@ -108,12 +109,7 @@ fn zero_support_energy_uses_the_first_positive_recipient_and_owner_death_cancels
             actor_index: 1,
             delivered_damage: req.actors[1].initial_hp,
         });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(hits(&report).len(), 2);
     assert_eq!(report["final_actor_states"][1]["energy"], 2);
     assert_eq!(
@@ -203,12 +199,7 @@ fn zero_support_launched_followup_keeps_live_off_field_owner_and_native_coordina
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = hits(&report);
     assert_eq!(hits.len(), 4);
     assert_eq!(hits[2]["time_us"], 350_000);

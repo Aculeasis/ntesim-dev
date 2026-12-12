@@ -141,20 +141,6 @@ impl CharacterKit for AdlerKit {
         crate::characters::adler::riposte::direct_packet_energy(ability, packet)
             .or_else(|| crate::characters::adler::plunge::direct_packet_energy(ability, packet))
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
 }
 
 pub(super) struct AkaneKit;
@@ -255,20 +241,6 @@ impl CharacterKit for AkaneKit {
         packet: &str,
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
         crate::characters::akane::secondary::energy(ability, packet)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::akane::primary_packet(ability)
@@ -413,20 +385,6 @@ impl CharacterKit for ElymsKit {
         packet: &str,
     ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
         crate::characters::elyms::secondary::energy(ability, packet)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::elyms::primary_packet(ability)
@@ -659,21 +617,6 @@ impl CharacterKit for ExeKit {
         crate::characters::exe::passives::observe_ally_hit(ctx, owner, &hits[hit_index])
     }
 
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
-
     fn finishing_damage(
         &self,
         ctx: &crate::runtime_api::FinishHitContext<'_>,
@@ -740,21 +683,6 @@ impl CharacterKit for AureliaKit {
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
     ) -> Result<(), String> {
         crate::characters::aurelia::plunge::validate_input(ctx)
-    }
-
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
 
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
@@ -982,20 +910,6 @@ impl CharacterKit for BaicangKit {
         now_us: u64,
     ) -> Option<u64> {
         crate::characters::baicang::cancel::recovery_override(request, actor, ability_id, now_us)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
     fn validate_player_input(
         &self,
@@ -1258,22 +1172,8 @@ impl CharacterKit for BlackbirdKit {
     ) -> Result<(), String> {
         crate::characters::blackbird::malice::initialize(request, config, actor)
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !effect.starts_with("GE_Player_BlackBird_") {
-            return Ok(None);
-        }
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
+    fn grants_packet_cycle(&self, effect: &str, _group: Option<&str>) -> bool {
+        effect.starts_with("GE_Player_BlackBird_")
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::blackbird::skill::on_cast(ctx)
@@ -1445,13 +1345,8 @@ impl CharacterKit for ChaosKit {
         crate::characters::chaos::clock::on_hit(ctx)?;
         crate::characters::chaos::resources::on_hit(ctx)
     }
-    fn packet_cycle_grant(
-        &self,
-        request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        crate::characters::chaos::resources::cycle(request, effect)
+    fn grants_packet_cycle(&self, effect: &str, _group: Option<&str>) -> bool {
+        effect.starts_with("GE_Player_Chaos_")
     }
     fn on_field_exit(
         &self,
@@ -1625,20 +1520,6 @@ impl CharacterKit for ChizKit {
     ) -> Result<(), String> {
         crate::characters::chiz::clock::initialize(request, actor)?;
         crate::characters::chiz::pressed::initialize(request, config, actor)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
     fn direct_packet_energy(
         &self,
@@ -1841,20 +1722,6 @@ impl CharacterKit for DaffodilKit {
     ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
         crate::characters::daffodil::clock::cancel::interrupt(ctx, owner, event)
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
     fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
         true
     }
@@ -2032,20 +1899,6 @@ impl CharacterKit for EdgarKit {
         _trigger: crate::simulation::GameCausalTrigger,
     ) -> Result<(), String> {
         crate::characters::edgar::effects::on_vitals(ctx, owner, changes)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
     fn direct_packet_energy(
         &self,
@@ -2348,20 +2201,6 @@ impl CharacterKit for FadiaKit {
         state.riposte_ready = false;
         Ok(())
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
     fn validate_packet_admission(
         &self,
         config: &GameActorConfig,
@@ -2528,14 +2367,6 @@ impl CharacterKit for HanielKit {
         event: usize,
     ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
         crate::characters::haniel::clock::interrupt(ctx, owner, event)
-    }
-    fn packet_cycle_grant(
-        &self,
-        request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        crate::characters::haniel::clock::cycle(request, effect)
     }
     fn validate_packet_admission(
         &self,
@@ -2803,14 +2634,6 @@ impl CharacterKit for HathorKit {
     ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
         crate::characters::hathor::clock::interrupt(ctx, owner, event)
     }
-    fn packet_cycle_grant(
-        &self,
-        req: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        crate::characters::hathor::clock::cycle(req, effect)
-    }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::hathor::skill::on_cast(ctx)
     }
@@ -2970,20 +2793,6 @@ impl CharacterKit for HotoriKit {
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::hotori::primary_packet(ability)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
 }
 
@@ -3171,20 +2980,6 @@ impl CharacterKit for IroiKit {
         crate::characters::iroi::riposte::direct_packet_energy(ability, packet)
             .or_else(|| crate::characters::iroi::plunge::direct_packet_energy(ability, packet))
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         if crate::characters::iroi::clock::cast(ctx)? {
             return Ok(());
@@ -3351,20 +3146,6 @@ impl CharacterKit for JiuyuanKit {
         }
         Ok(())
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
 }
 
 pub(super) struct LacrimosaKit;
@@ -3480,21 +3261,6 @@ impl CharacterKit for LacrimosaKit {
         {
             donors.push(super::DotSpreadDonor::Nightmare(application, stacks));
         }
-    }
-
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
 
     fn recovery_lock_override(
@@ -3689,22 +3455,8 @@ impl CharacterKit for LinkoKit {
     ) -> Result<(), String> {
         crate::characters::linko::synced::on_party_entry(ctx, owner, entering, trigger)
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        if !crate::characters::linko::synced::grants_cycle(effect, group) {
-            return Ok(None);
-        }
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
+    fn grants_packet_cycle(&self, effect: &str, group: Option<&str>) -> bool {
+        crate::characters::linko::synced::grants_cycle(effect, group)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::linko::skill::on_cast(ctx)
@@ -3961,20 +3713,6 @@ impl CharacterKit for MintKit {
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::mint::primary_packet(ability)
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
 }
 
 pub(super) struct NanallyKit;
@@ -4021,20 +3759,6 @@ impl CharacterKit for NanallyKit {
                 &crate::characters::nanally::support::ENTRY,
             )),
         )
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
     fn validate_plunge(
         &self,
@@ -4302,20 +4026,6 @@ impl CharacterKit for SakiriKit {
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         crate::characters::sakiri::skill::on_hit(ctx)
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::sakiri::primary_packet(ability)
     }
@@ -4521,20 +4231,6 @@ impl CharacterKit for ShinkuKit {
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         crate::characters::shinku::primary_packet(ability)
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let Ok(state) = actor.character.shinku_mut() {
             state.surging_crimson_until_us = 0;
@@ -4584,20 +4280,6 @@ impl CharacterKit for SkiaKit {
             return None;
         }
         crate::characters::skia::timing::recovery(request, actor, ability, now)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
 
     fn reads_owned_status_counts(&self) -> bool {
@@ -4866,20 +4548,6 @@ impl CharacterKit for ZankouKit {
     ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
         crate::characters::zankou::forms::interrupt(ctx, owner, event)
     }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
-    }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         crate::characters::zankou::skill::on_cast(ctx)
     }
@@ -4989,20 +4657,6 @@ impl CharacterKit for ZeroKit {
         ctx: &crate::runtime_api::PlungeInputContext<'_>,
     ) -> Result<(), String> {
         crate::characters::zero::secondary::validate_plunge(ctx)
-    }
-    fn packet_cycle_grant(
-        &self,
-        _request: &GameScenarioRequest,
-        effect: &str,
-        _group: Option<&str>,
-    ) -> Result<Option<crate::runtime_api::PacketCycleGrant>, String> {
-        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-            .map(|raw| {
-                Ok(crate::runtime_api::PacketCycleGrant {
-                    raw: ExactFraction::new(raw.numerator(), raw.denominator())?,
-                })
-            })
-            .transpose()
     }
     fn entry_action(
         &self,

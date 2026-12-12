@@ -530,7 +530,7 @@ fn hit_resource_gain(
         effect_id,
     )?
     .ok_or_else(|| format!("Shinku hit {effect_id} missing ChargeAdd"))?;
-    let native_charge = ExactFraction::new(scalar.numerator(), scalar.denominator())?;
+    let native_charge = crate::simulation::native_fraction(scalar)?;
     Ok(Some(native_charge.mul(scale)?))
 }
 

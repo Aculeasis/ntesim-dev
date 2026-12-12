@@ -311,18 +311,7 @@ fn gold_record_refinement_scaling_progresses_from_t1_to_t5() {
 
 #[test]
 fn gold_record_zone_math_hand_derived_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // T1..T5 ATK_live = 1000 * (1 + p), p in {6/25, 3/10, 9/25, 21/50, 12/25}.
     let atk: Vec<u128> = [(6u128, 25u128), (3, 10), (9, 25), (21, 50), (12, 25)]
         .iter()

@@ -111,15 +111,7 @@ pub(super) fn compile(
                         if name == "active" {
                             usize::MAX
                         } else {
-                            actors
-                                .iter()
-                                .position(|draft| draft.name == *name)
-                                .ok_or_else(|| {
-                                    failure(
-                                        format!("Declare '{name} char ...;' first."),
-                                        &expression.loc,
-                                    )
-                                })?
+                            super::configuration::declared_actor(actors, name, &expression.loc)?
                         }
                     }
                     _ => {

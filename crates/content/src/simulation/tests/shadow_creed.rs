@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn shadow_creed_uses_profiled_skill_finish_without_an_admission_grant() {
@@ -12,7 +13,7 @@ fn shadow_creed_uses_profiled_skill_finish_without_an_admission_grant() {
         },
         duration_us: 20_000_000,
     }];
-    req.actions = vec![super::chaos_actions::make_action(
+    req.actions = vec![super::support::make_action(
         0,
         0,
         "GA_Chaos071_Skill",
@@ -103,7 +104,7 @@ fn shadow_creed_uses_self_base_atk_refresh_and_exact_expiry_before_hits() {
             cast(9_000_000, 0, true, 0),
             cast(time - 154_636, 0, false, 0),
         ];
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let hit = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -130,13 +131,13 @@ fn shadow_creed_preserves_off_field_delivery_without_buffing_the_active_ally() {
     req.action_metadata
         .insert(0, research_request().action_metadata[&0].clone());
     super::support::append_synthetic_cast(&mut req, 1_500_000, Other, 1_000_000, None);
-    req.actions.push(super::reactions::switch(1_600_000, 1));
+    req.actions.push(super::support::switch(1_600_000, 1));
     super::support::append_synthetic_cast(&mut req, 2_000_000, Other, 0, None);
     if let GameActionCommand::InvokeAbility { actor_index, .. } = &mut req.actions[3] {
         *actor_index = 1;
     }
     req.action_metadata.remove(&0);
-    let report = super::edgar_full::run(&req);
+    let report = super::support::run_completed(&req);
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -166,12 +167,7 @@ fn shadow_creed_does_not_trigger_on_ultimate_cast() {
         cooldown_us: 0,
         hit_delay_us: 0,
     }];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 2000 * 1/2; an Ultimate cast must not grant the +25% self ATK buff.
     assert_eq!(report["hit_receipts"][0]["rounded_damage"], 1000);
     assert!(

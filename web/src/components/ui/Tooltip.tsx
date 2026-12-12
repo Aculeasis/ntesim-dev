@@ -1,3 +1,4 @@
+import { popupLeft } from './popup';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -13,7 +14,7 @@ export function tooltipLayout({
   const fitsBelow = host.bottom + box.height + 8 <= viewport.height - 8;
   const above = host.top - box.height - 8;
   return {
-    left: Math.max(8, Math.min(host.left, viewport.width - box.width - 8)),
+    left: popupLeft(host.left, box.width, viewport.width),
     top: fitsBelow
       ? Math.max(8, host.bottom + 8)
       : above >= 8

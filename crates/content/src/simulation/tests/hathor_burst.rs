@@ -7,18 +7,9 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
     req.actions.clear();
     req
 }
-pub(super) fn skill(time: u64) -> GameActionCommand {
-    super::hathor_actions::make_action(
-        time,
-        0,
-        "GA_Hathor_Skill",
-        "GE_Player_Hathor_Skill1_Damage",
-        0,
-        0,
-    )
-}
+use super::hathor_actions::skill;
 pub(super) fn burst(time: u64) -> GameActionCommand {
-    super::hathor_actions::make_action(
+    super::support::make_action(
         time,
         0,
         "GA_Hathor_UltraSkill",
@@ -27,9 +18,7 @@ pub(super) fn burst(time: u64) -> GameActionCommand {
         0,
     )
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use crate::simulation::tests::support::run_completed as run;
 fn power(r: &Value) -> &Value {
     &r["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]
 }

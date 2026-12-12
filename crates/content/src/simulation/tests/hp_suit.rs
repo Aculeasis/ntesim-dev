@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn hp_suit_request() -> GameScenarioRequest {
     let mut request = research_request();
@@ -42,11 +43,7 @@ fn damage_at(
 }
 
 fn stack_count(report: &serde_json::Value) -> u32 {
-    crate::simulation::tests::support::final_buffs(report)
-        .iter()
-        .filter(|buff| buff["id"] == "hp_suit.max_hp")
-        .map(|buff| buff["stacks"].as_u64().unwrap() as u32)
-        .sum()
+    super::support::buff_stacks(report, "hp_suit.max_hp")
 }
 
 fn append_plain_hit(request: &mut GameScenarioRequest, actor: usize, time: u64) {
@@ -124,12 +121,7 @@ fn hp_suit_damage_grants_stack_and_raises_effective_max_hp() {
     request.relative_duration_us = 5_000_000;
     // Independent oracle: 1000 base * 1.04 = 1040.
     request.incoming_damage_events = vec![damage_at(0, 0, 100)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(stack_count(&report), 1);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1040);
     assert_eq!(report["final_actor_states"][0]["hp"], 900);
@@ -150,12 +142,7 @@ fn hp_suit_caps_at_ten_stacks() {
     request.relative_duration_us = 9_999_999;
     // 12 damage events at 0.5s spacing; cap is 10, each stack lasts 10s so none expire yet.
     request.incoming_damage_events = (0..12).map(|i| damage_at(i * 500_000, 0, 10)).collect();
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // Independent oracle: 1000 * 1.40 = 1400.
     assert_eq!(stack_count(&report), 10);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1400);
@@ -184,12 +171,7 @@ fn hp_suit_cap_hit_refreshes_one_stack() {
     append_ultimate(&mut request, 0, 0);
     // The t=9s hit replaces one of the ten stacks granted at t=0.
     request.incoming_damage_events = vec![damage_at(9_000_000, 0, 100)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // At t=10s nine stacks expire. The replacement survives until t=19s.
     assert_eq!(stack_count(&report), 1);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1040);
@@ -201,12 +183,7 @@ fn hp_suit_zero_damage_grants_no_stack() {
     let mut request = hp_suit_request();
     request.relative_duration_us = 5_000_000;
     request.incoming_damage_events = vec![damage_at(0, 0, 0)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // Grants require positive settled HP loss: no stack, no Max HP change, and
     // not even a grant trace event.
     assert_eq!(stack_count(&report), 0);
@@ -229,12 +206,7 @@ fn hp_suit_ultimate_applies_before_same_time_damage() {
     request.relative_duration_us = 5_000_000;
     append_ultimate(&mut request, 0, 0);
     request.incoming_damage_events = vec![damage_at(0, 0, 100)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // Both the Ultimate grant and the damage grant emit one trace event each.
     // CausalPriority orders the cast grant (BuffTickOrExpiry) before the
     // same-timestamp hit (HitDelivery): the first event already reports 10/10,
@@ -267,12 +239,7 @@ fn hp_suit_stacks_expire_independently_after_ten_seconds() {
     request.relative_duration_us = 10_000_001;
     // Two stacks at t=0 and t=5_000_000; the first expires at t=10s.
     request.incoming_damage_events = vec![damage_at(0, 0, 10), damage_at(5_000_000, 0, 10)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // Independent oracle: 1000 * 1.04 = 1040 with one stack left.
     assert_eq!(stack_count(&report), 1);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1040);
@@ -284,12 +251,7 @@ fn hp_suit_ultimate_grants_ten_fresh_stacks_over_existing_stacks() {
     request.relative_duration_us = 10_000_001;
     request.incoming_damage_events = vec![damage_at(0, 0, 10)];
     append_ultimate(&mut request, 0, 1_000_000);
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // Independent oracle: 1000 * 1.40 = 1400.
     assert_eq!(stack_count(&report), 10);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1400);
@@ -345,12 +307,7 @@ fn hp_suit_expiry_returns_effective_max_to_base() {
     let mut request = hp_suit_request();
     request.relative_duration_us = 30_000_000;
     request.incoming_damage_events = vec![damage_at(0, 0, 100)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(stack_count(&report), 0);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1000);
     assert_eq!(report["final_actor_states"][0]["hp"], 900);
@@ -372,12 +329,7 @@ fn hp_suit_off_field_wearer_still_gains_stacks() {
         cooldown_us: 0,
     }];
     request.incoming_damage_events = vec![damage_at(2_000_000, 0, 100)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     assert_eq!(stack_count(&report), 1);
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1040);
     assert_eq!(report["final_actor_states"][1]["hp_max"], 1000);
@@ -444,12 +396,7 @@ fn hp_suit_two_piece_and_stacks_compose_additively_per_equipment_contract() {
     request.actors[0].initial_hp_max = 1100;
     request.incoming_damage_events = vec![damage_at(0, 0, 100)];
     append_ultimate(&mut request, 0, 1_000_000);
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // Independent oracle: 1000 * (1 + 1/10 + 10 * 1/25) = 1000 * 1.5 = 1500.
     assert_eq!(report["final_actor_states"][0]["hp_max"], 1500);
 }
@@ -477,12 +424,7 @@ fn hp_suit_preserves_unrounded_static_hp_before_dynamic_projection() {
         max_stacks: 1,
     }];
     request.incoming_damage_events = vec![damage_at(0, 0, 1)];
-    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&request);
     // 101 * (1 + .5 + .5) = 202; rounding 151.5 first would yield 203.
     assert_eq!(report["final_actor_states"][0]["hp_max"], 202);
     assert_eq!(report["final_actor_states"][0]["hp"], 151);

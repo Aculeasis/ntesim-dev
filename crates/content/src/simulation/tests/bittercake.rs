@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 fn adler_request() -> GameScenarioRequest {
     let mut request = sample_s1_request();
@@ -304,12 +305,7 @@ fn fatal_incoming_damage_cancels_admitted_direct_hits_and_allows_switching_away(
             *hit_delay_us = 10;
         }
         request.actions = vec![delayed];
-        let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&request);
         assert_eq!(report["hits_settled"], 0);
         assert!(report["trace"].as_array().unwrap().iter().any(|event| {
             event["event_kind"] == "hit_owner_unavailable" && event["from_actor"] == 0

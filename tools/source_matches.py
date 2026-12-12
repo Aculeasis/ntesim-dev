@@ -1,0 +1,188 @@
+"""Advisory source matches. Compare occurrence counts, independent of paths and layout."""
+import ast
+from collections import Counter, defaultdict
+from io import StringIO
+from pathlib import Path
+import re
+import tokenize
+
+
+LANGUAGES = {".rs": "rust", ".py": "python", ".css": "css",
+             **dict.fromkeys((".ts", ".tsx", ".mts", ".js", ".mjs"), "js")}
+KEYWORDS = frozenset("""
+    as async await break case catch class const continue def else enum except export false
+    finally fn for from function if impl import in let loop match mod mut new None null
+    of pub raise ref return self static struct super switch this throw trait true try
+    type typeof undefined use var where while with yield
+""".split())
+# Preserve literal boundaries, including Rust lifetimes vs character literals.
+COMMON = r'(?P<string>"(?:[^"\\]|\\.)*"|\x27(?:[^\x27\\\n]|\\.)\x27)|(?P<word>[\w$]+)|(?P<op>\S)'
+BLOCK = r'/\*.*?\*/'
+C_STYLE = r'(?P<comment>//[^\n]*|' + BLOCK + r')|'
+QUOTED = r"(?P<quoted>'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|"
+LEXERS = {
+    "rust": re.compile(C_STYLE + r'(?P<raw>b?r(?P<marks>\#*)".*?"(?P=marks))|' + COMMON, re.S),
+    "js": re.compile(C_STYLE + QUOTED + COMMON, re.S),
+    "css": re.compile('(?P<comment>' + BLOCK + ')|' + QUOTED + COMMON, re.S),
+}
+
+
+def language(path):
+    if path.startswith(("web/src/generated/", "target/", "cache/", "reviews/", ".agents/")):
+        return None
+    return LANGUAGES.get(Path(path).suffix)
+
+
+def tokens(lang, text):
+    if lang == "python":
+        for token in tokenize.generate_tokens(StringIO(text).readline):
+            if token.type in (tokenize.NAME, tokenize.NUMBER, tokenize.STRING, tokenize.OP):
+                yield token.string, token.start[0], token.end[0]
+        return
+    line = 1
+    end = 0
+    for match in LEXERS[lang].finditer(text):
+        line += text.count("\n", end, match.start())
+        end = match.end()
+        last = line + text.count("\n", match.start(), end)
+        if match.lastgroup != "comment":
+            yield match[0], line, last
+        line = last
+
+
+def normalized(words):
+    names = {}
+    for word in words:
+        if word in KEYWORDS:
+            yield word
+        elif word.isidentifier():
+            yield names.setdefault(word, len(names))
+        elif word[0].isdigit() or word[0] in "\"'`" or '"' in word:
+            yield "#literal"
+        else:
+            yield word
+
+
+def spans(path, text):
+    """Index overlapping statement windows and smaller function definitions."""
+    lang = language(path)
+    if lang is None:
+        return
+    stream = list(tokens(lang, text))
+    words = [token[0] for token in stream]
+    if lang == "python":
+        ends = {node.lineno: node.end_lineno for node in ast.walk(ast.parse(text))
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    for i, word in enumerate(words):
+        definition = word in ("fn", "def", "function")
+        if not definition and i and words[i - 1] not in (";", "{", "}") and word not in ("let", "const", "if", "return"):
+            continue
+        chunk = words[i:i + 72]
+        if definition:
+            if lang == "python":
+                end = ends[stream[i][1]]
+                while stream[i + len(chunk) - 1][1] > end:
+                    chunk.pop()
+            elif "{" in chunk:
+                depth = 0
+                for j, following in enumerate(chunk):
+                    depth += (following == "{") - (following == "}")
+                    if following == "}" and not depth:
+                        chunk = chunk[:j + 1]
+                        break
+        # Do not let coincidental adjacency of imports and signatures create
+        # new copies when a helper between them is removed.
+        if not definition and lang != "css" and any(
+            boundary in chunk for boundary in ("fn", "def", "function", "import", "use")
+        ):
+            continue
+        if len(chunk) < (16 if definition else 72):
+            continue
+        location = (path, stream[i][1], stream[i + len(chunk) - 1][2])
+        yield (lang, tuple(chunk)), location
+
+
+def split_members(items, old):
+    """Match unchanged occurrences before moves, then account for renames."""
+    retained = []
+    candidates = []
+    for location, words in items:
+        member = location[0], words
+        if old[member]:
+            old[member] -= 1
+            retained.append((location, words))
+        else:
+            candidates.append((location, words))
+
+    remaining = Counter()
+    for (_, words), count in old.items():
+        remaining[words] += count
+    unmatched = []
+    for location, words in candidates:
+        if remaining[words]:
+            remaining[words] -= 1
+            retained.append((location, words))
+        else:
+            unmatched.append((location, words))
+    renamed = remaining.total()
+    return retained + unmatched[:renamed], unmatched[renamed:]
+
+
+def new_matches(changed, previous, unchanged):
+    """Inputs yield (path, source) pairs. Only grow the index for changed spans."""
+    current = defaultdict(list)
+    for path, text in changed:
+        for (lang, words), location in spans(path, text):
+            current[lang, tuple(normalized(words))].append((location, words))
+    if not current:
+        return
+    previous_members = defaultdict(Counter)
+    for path, text in previous:
+        for (lang, words), _ in spans(path, text):
+            key = lang, tuple(normalized(words))
+            if key in current:
+                previous_members[key][path, words] += 1
+
+    added = {}
+    owners = {}
+    for key, items in current.items():
+        old = previous_members[key]
+        if len(items) <= old.total():
+            continue
+        retained, added[key] = split_members(items, old)
+        if retained:
+            owners[key] = retained[0]
+    if not added:
+        return
+    # Reject unrelated windows by punctuation and keyword shape before renaming.
+    anchors = {(lang, tuple(normalized(words[:10]))) for (lang, _), items in added.items()
+               for _, words in items[:1]}
+    for path, text in unchanged:
+        for (lang, words), location in spans(path, text):
+            if (lang, tuple(normalized(words[:10]))) in anchors:
+                key = lang, tuple(normalized(words))
+                if key in added:
+                    owners.setdefault(key, (location, words))
+    for key, items in added.items():
+        # If both copies are new, compare the second with the first.
+        owner, original = owners.get(key, items[0])
+        copies = items if key in owners else items[1:]
+        for location, words in copies:
+            yield location, owner, "identical tokens" if words == original else "same structure after renaming"
+
+
+def merged(matches):
+    """Coalesce adjacent windows for the same two occurrences."""
+    last = None
+    for a, b, reason in sorted(matches, key=lambda match: (match[0][0], match[1][0], match[0][1], match[1][1])):
+        if last:
+            x, y, why = last
+            if (a[0] == x[0] and b[0] == y[0] and x[1] <= a[1] <= x[2]
+                    and y[1] <= b[1] <= y[2]):
+                last = ((x[0], x[1], max(x[2], a[2])), (y[0], y[1], max(y[2], b[2])),
+                        why if why == reason else "overlapping token matches")
+                continue
+            yield last
+        last = (a, b, reason)
+    if last:
+        yield last

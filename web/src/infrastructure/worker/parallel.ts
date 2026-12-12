@@ -5,15 +5,13 @@ import { PIPELINE_DEPTH, MIN_FLUSH_INTERVAL, type WorkerPool } from './pool';
 import {
   PROGRESS_INTERVAL_MS,
   chooseChunkCount,
-  formatChunkFailure,
-  nextFlushInterval,
   prepareParallelSource,
   type ChunkResult,
   validateChunk,
 } from './parallel_schedule';
 import { SourceTrialError } from './controller';
 import { cancelParallelRequests, sendWorkerRequest } from './parallel_transport';
-import { assembleTrialResult } from './trial_result';
+import { assembleTrialResult, nextFlushInterval, formatChunkFailure } from './trial_result';
 
 let nextRunKeyId = 1;
 

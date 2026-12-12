@@ -11,17 +11,8 @@ pub(crate) fn project(
     positions: &[usize],
 ) -> Result<Value, String> {
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let parameters = native["parameters"]
-        .as_array()
-        .ok_or("Prokaryon parameters missing")?;
-    if parameters.len() != 1
-        || !parameters[0]["name_id"]
-            .as_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("buff_Prokaryon_Up"))
-        || parameters[0]["b_is_percent"] != true
-    {
-        return Err("unsupported Prokaryon parameters or unit hint".into());
-    }
+    let parameters = crate::build::WeaponParameters::read(&native, "Prokaryon")?;
+    let parameters = parameters.ordered(&[("buff_Prokaryon_Up", true)])?;
     let proc = GearProcConfig::ProkaryonDamage {
         damage_bonus: ratio(receipt(&parameters[0]["selected"]["value"])?)?,
     };

@@ -1,29 +1,9 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 fn blackbird_energy_basis(charge_milli: u64) -> serde_json::Value {
     let mut left = charge_milli;
@@ -110,21 +90,8 @@ fn blackbird_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_BlackBird_Skill / GE_Player_BlackBird_Skill_Damage: 4 hits)
@@ -152,12 +119,7 @@ fn blackbird_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
             0,
             16_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 4);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 4);
@@ -205,12 +167,7 @@ fn blackbird_normal_skill_and_burst_use_native_talent_coefficients_and_resonance
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 9);
         let receipts = report["hit_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 9);
@@ -257,12 +214,7 @@ fn blackbird_skill_admits_switch_after_recovery_and_respects_defeated_targets() 
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 4);
     for i in 0..4 {
         assert_eq!(report["hit_receipts"][i]["actor_index"], 0);
@@ -308,12 +260,7 @@ fn blackbird_two_skill_one_burst_rotation_hit_count_and_energy() {
             20_000_000,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 17);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
 }
@@ -346,12 +293,7 @@ fn blackbird_empty_start_normal_skill_burst_rotation_reconciles_damage_and_energ
     const CONTINUE_AT: u64 = 38_000_000 + 5_443_867 + 21_500_000;
     req.actions.extend(chain(CONTINUE_AT));
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 132);
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
@@ -506,12 +448,7 @@ fn blackbird_normal_chain_damage_multiplicity_loop_and_resonance() {
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = CHAIN_STARTS.map(normal).into();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 18);
         for (hit, coefficient) in report["hit_receipts"]
             .as_array()
@@ -595,12 +532,7 @@ fn blackbird_normal_chain_reset_and_noop_boundaries() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let expected = if boundary == 1 || boundary == 4 {
             "GE_Player_BlackBird_Melee2_Damage"
         } else {
@@ -623,13 +555,13 @@ fn blackbird_fourth_normal_has_five_timed_contacts_at_purchased_level() {
     req.actors[0].purchased_skill_level = 1;
     req.actions = chain(0).take(4).collect();
     req.relative_duration_us = 3_694_963;
-    let pending = super::edgar_full::run(&req);
+    let pending = super::support::run_completed(&req);
     assert_eq!(pending["hits_settled"], 7);
     req.relative_duration_us += 1;
-    let first = super::edgar_full::run(&req);
+    let first = super::support::run_completed(&req);
     assert_eq!(first["hits_settled"], 8);
     req.relative_duration_us = 4_875_378;
-    let delivered = super::edgar_full::run(&req);
+    let delivered = super::support::run_completed(&req);
     let hits = delivered["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 12);
     for hit in &hits[7..] {
@@ -657,12 +589,7 @@ fn blackbird_multi_target_all_in_range_skill_and_burst() {
         0,
         6_000_000,
     )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 8);
     let target_0_hits = report["hit_receipts"]
         .as_array()
@@ -702,4 +629,44 @@ fn blackbird_multi_target_all_in_range_skill_and_burst() {
     let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_strict["execution_completed"], true);
     assert_eq!(report_strict["hits_settled"], 18);
+}
+
+pub(super) fn evolve_melee(time: u64) -> GameActionCommand {
+    GameActionCommand::InvokeAbility {
+        timestamp_us: time,
+        actor_index: 0,
+        ability_id: "GA_BlackBird_Evolve_Melee".into(),
+        damage_effect_id: "GE_Player_BlackBird_Evolve_Melee1_Damage".into(),
+        array_index: 0,
+        atk_rate: Ratio::one(),
+        scaling_stat: crate::simulation::NativeScalingStat::Atk,
+        energy_cost: 0,
+        recovery_us: 0,
+        cooldown_us: 0,
+        hit_delay_us: 100,
+    }
+}
+
+pub(super) fn burst(time: u64) -> GameActionCommand {
+    GameActionCommand::InvokeAbility {
+        timestamp_us: time,
+        actor_index: 0,
+        ability_id: "GA_BlackBird_UltraSkill".into(),
+        damage_effect_id: "GE_Player_BlackBird_UltraSkill_Damage".into(),
+        array_index: 0,
+        atk_rate: Ratio::one(),
+        scaling_stat: crate::simulation::NativeScalingStat::Atk,
+        energy_cost: 100,
+        recovery_us: 5_085_206,
+        cooldown_us: 0,
+        hit_delay_us: 100,
+    }
+}
+
+pub(super) fn first_action(time: u64) -> GameActionCommand {
+    let mut action = request().actions.remove(0);
+    if let GameActionCommand::InvokeAbility { timestamp_us, .. } = &mut action {
+        *timestamp_us = time;
+    }
+    action
 }

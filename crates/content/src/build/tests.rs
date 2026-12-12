@@ -10,6 +10,7 @@ fn weapon_parameter_tables() -> BTreeMap<String, Value> {
     ])
 }
 mod reviewed_weapon_hp;
+mod suit9;
 
 fn legal_native_build(
     tables: &BTreeMap<String, Value>,
@@ -230,4 +231,20 @@ fn verify_additive_element_damage_off_element(
     let hit = &off_element["hit_receipts"].as_array().unwrap()[0];
     assert_eq!(hit["non_crit_damage"], json!("1100/1"));
     assert_eq!(hit["static_element_damage_bonus"], json!("0/1"));
+}
+
+fn assert_invalid_studio_sets(set_id: &str) {
+    let tables = ntesim_data::stat_projection::frozen_tables();
+    let over_count = crate::build::studio_projection::project(tables, &studio_request(set_id, 5));
+    assert!(
+        over_count
+            .unwrap_err()
+            .contains("set count must be in 0..=4")
+    );
+    let mut missing_set = studio_request(set_id, 2);
+    missing_set.set_id = None;
+    assert!(crate::build::studio_projection::project(tables, &missing_set).is_err());
+    let mut unknown_set = studio_request(set_id, 2);
+    unknown_set.set_id = Some("set:Suit999".into());
+    assert!(crate::build::studio_projection::project(tables, &unknown_set).is_err());
 }

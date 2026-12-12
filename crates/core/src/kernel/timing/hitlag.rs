@@ -118,10 +118,7 @@ impl HitlagTracker {
                 end_real_us,
             );
         }
-        const STACK_WINDOWS: usize = 32;
-        let mut active_buf = [(0u64, 0u64, 0u32); STACK_WINDOWS];
-        let mut active_vec = Vec::new();
-        let mut count = 0usize;
+        let mut active = ActiveWindows::default();
         for w in &self.windows {
             let end = w.end()?;
             if w.actor_index == actor_index && w.start_real_us < end_real_us && end > start_real_us
@@ -131,36 +128,22 @@ impl HitlagTracker {
                     end.min(end_real_us),
                     w.dilated_rate_ppm,
                 );
-                if count < STACK_WINDOWS && active_vec.is_empty() {
-                    active_buf[count] = item;
-                    count += 1;
-                } else {
-                    if active_vec.is_empty() {
-                        active_vec.extend_from_slice(&active_buf[..count]);
-                    }
-                    active_vec.push(item);
-                }
+                active.push(item);
             }
         }
-        if active_vec.is_empty() {
-            match count {
-                0 => return Ok(end_real_us - start_real_us),
-                1 => {
-                    let (ws, we, rate) = active_buf[0];
-                    let dilated = we - ws;
-                    let normal = (end_real_us - start_real_us) - dilated;
-                    let weighted = u128::from(normal) * u128::from(PPM_SCALE)
-                        + u128::from(dilated) * u128::from(rate);
-                    return Ok((weighted / u128::from(PPM_SCALE)) as u64);
-                }
-                _ => {}
+        let active = active.as_slice();
+        match active.len() {
+            0 => return Ok(end_real_us - start_real_us),
+            1 => {
+                let (ws, we, rate) = active[0];
+                let dilated = we - ws;
+                let normal = (end_real_us - start_real_us) - dilated;
+                let weighted = u128::from(normal) * u128::from(PPM_SCALE)
+                    + u128::from(dilated) * u128::from(rate);
+                return Ok((weighted / u128::from(PPM_SCALE)) as u64);
             }
+            _ => {}
         }
-        let active = if active_vec.is_empty() {
-            &active_buf[..count]
-        } else {
-            &active_vec[..]
-        };
         Ok(elapsed_piecewise(start_real_us, end_real_us, active))
     }
     /// Earliest representable real deadline reaching the integer actor offset.
@@ -193,10 +176,7 @@ impl HitlagTracker {
                 target_offset_us,
             );
         }
-        const STACK_WINDOWS: usize = 32;
-        let mut active_buf = [(0u64, 0u64, 0u32); STACK_WINDOWS];
-        let mut active_vec = Vec::new();
-        let mut count = 0usize;
+        let mut active = ActiveWindows::default();
         for w in &self.windows {
             let end = w.end()?;
             if w.actor_index == actor_index
@@ -205,28 +185,46 @@ impl HitlagTracker {
                 && w.duration_real_us > 0
             {
                 let item = (w.start_real_us.max(start_real_us), end, w.dilated_rate_ppm);
-                if count < STACK_WINDOWS && active_vec.is_empty() {
-                    active_buf[count] = item;
-                    count += 1;
-                } else {
-                    if active_vec.is_empty() {
-                        active_vec.extend_from_slice(&active_buf[..count]);
-                    }
-                    active_vec.push(item);
-                }
+                active.push(item);
             }
         }
-        if active_vec.is_empty() && count == 0 {
+        let active = active.as_slice();
+        if active.is_empty() {
             return start_real_us
                 .checked_add(target_offset_us)
                 .ok_or(TimingError::DeadlineOverflow);
         }
-        let active = if active_vec.is_empty() {
-            &active_buf[..count]
-        } else {
-            &active_vec[..]
-        };
         resolve_piecewise(start_real_us, target_offset_us, active)
+    }
+}
+
+/// Keep the usual small overlap set on the stack for both clock projections.
+#[derive(Default)]
+struct ActiveWindows {
+    inline: [(u64, u64, u32); 32],
+    len: usize,
+    spill: Vec<(u64, u64, u32)>,
+}
+
+impl ActiveWindows {
+    fn push(&mut self, window: (u64, u64, u32)) {
+        if self.len < self.inline.len() {
+            self.inline[self.len] = window;
+            self.len += 1;
+        } else {
+            if self.spill.is_empty() {
+                self.spill.extend_from_slice(&self.inline);
+            }
+            self.spill.push(window);
+        }
+    }
+
+    fn as_slice(&self) -> &[(u64, u64, u32)] {
+        if self.spill.is_empty() {
+            &self.inline[..self.len]
+        } else {
+            &self.spill
+        }
     }
 }
 

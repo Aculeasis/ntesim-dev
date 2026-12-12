@@ -5,6 +5,13 @@ use crate::simulation::{GameActorConfig, GearProcConfig};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+pub(super) const PARAMETERS: &[(&str, bool)] = &[
+    ("buff_PoliceRat_AtkUp", true),
+    ("buff_PoliceRat_Up", true),
+    ("buff_PoliceRat_SkillDamage", true),
+    ("buff_Rat_CD", false),
+];
+
 pub(crate) fn project(
     tables: &BTreeMap<String, Value>,
     schema_version: u32,
@@ -18,31 +25,16 @@ pub(crate) fn project(
         "fork_PoliceRat",
         "Justice Executioner",
     )?;
-    let exclusive = item["ElementData"]["ExclusiveCharacterIDArray"]
-        .as_array()
-        .ok_or("Justice Executioner exclusive character list missing")?;
-    if !exclusive.is_empty()
-        || item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"].is_string()
-    {
-        return Err(
-            "Justice Executioner frozen item has unsupported exclusive-character data".into(),
-        );
-    }
+    crate::build::require_nonexclusive(item, "Justice Executioner")?;
 
     let native = compile_weapon_values(tables, schema_version, content_id, actor)?;
-    let expected = [
-        ("buff_PoliceRat_AtkUp", true),
-        ("buff_PoliceRat_Up", true),
-        ("buff_PoliceRat_SkillDamage", true),
-        ("buff_Rat_CD", false),
-    ];
-    let parameters = WeaponParameters::new(&native, &expected, "Justice Executioner")?;
+    let parameters = WeaponParameters::new(&native, PARAMETERS, "Justice Executioner")?;
     let parameter = |name: &str| parameters.fraction(name);
     let proc = GearProcConfig::PoliceRatBoss {
         atk_bonus: ratio(parameter("buff_PoliceRat_AtkUp")?)?,
         boss_damage_bonus: ratio(parameter("buff_PoliceRat_Up")?)?,
     };
-    let description = native["description"].clone();
+    let description = crate::build::native_description(&native["description"]);
     finish_weapon_projection(
         actor,
         positions,
@@ -50,10 +42,7 @@ pub(crate) fn project(
         native,
         json!({
             "runtime_execution_validated": true,
-            "native_description": {
-                "key": description["Key"],
-                "localized": description["LocalizedString"],
-            },
+            "native_description": description,
             "summon_arc_scope": "buff_PoliceRat_SkillDamage and buff_Rat_CD drive the Arc: Officer Whisker summon; executed via Arc admission and periodic ticks"
         }),
     )

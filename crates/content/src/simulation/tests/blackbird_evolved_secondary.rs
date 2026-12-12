@@ -12,37 +12,9 @@ pub(super) fn request() -> GameScenarioRequest {
     req
 }
 
-pub(super) fn burst(time: u64) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us: time,
-        actor_index: 0,
-        ability_id: "GA_BlackBird_UltraSkill".into(),
-        damage_effect_id: "GE_Player_BlackBird_UltraSkill_Damage".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 100,
-        recovery_us: 5_085_206,
-        cooldown_us: 0,
-        hit_delay_us: 100,
-    }
-}
+use super::blackbird_actions::burst;
 
-pub(super) fn evolve_melee(time: u64) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us: time,
-        actor_index: 0,
-        ability_id: "GA_BlackBird_Evolve_Melee".into(),
-        damage_effect_id: "GE_Player_BlackBird_Evolve_Melee1_Damage".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: 100,
-    }
-}
+use super::blackbird_actions::evolve_melee;
 
 fn plunge(req: &mut GameScenarioRequest, time: u64) {
     let index = req.actions.len();
@@ -66,9 +38,7 @@ fn plunge(req: &mut GameScenarioRequest, time: u64) {
     );
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 pub(super) fn hits<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
     report["hit_receipts"]
@@ -256,8 +226,8 @@ fn qte_request() -> GameScenarioRequest {
             cooldown_us: 0,
             hit_delay_us: 100,
         },
-        super::reactions::switch(6_000_000, 0),
-        super::reactions::switch(7_000_000, 1),
+        super::support::switch(6_000_000, 0),
+        super::support::switch(7_000_000, 1),
     ];
     req
 }
@@ -313,11 +283,11 @@ fn blackbird_evolved_qte_requires_form_and_binds_its_native_row_without_b4_marke
 
     // The separate1.266940s switch lock plus the .1287s contact pause.
     let mut locked = req.clone();
-    locked.actions.push(super::reactions::switch(8_395_639, 0));
+    locked.actions.push(super::support::switch(8_395_639, 0));
     let report = run(&locked);
     assert_eq!(report["execution_completed"], false);
     assert_eq!(report["rejected_action"]["reason"]["until_us"], 8_395_640);
-    locked.actions[3] = super::reactions::switch(8_395_640, 0);
+    locked.actions[3] = super::support::switch(8_395_640, 0);
     assert_eq!(run(&locked)["execution_completed"], true);
 }
 

@@ -1,15 +1,10 @@
-use super::daffodil_clock::{burst, normal, run};
+use super::daffodil_clock::{burst, normal};
 use super::*;
 use crate::characters::daffodil::phantom::{APPEAR_SUCCESS, ENTRY1, ENTRY3_1, QTE};
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn switch(time: u64, actor: usize) -> GameActionCommand {
-    GameActionCommand::SwitchActor {
-        timestamp_us: time,
-        target_actor_index: actor,
-        cooldown_us: 0,
-    }
-}
+use crate::simulation::tests::support::switch;
 
 fn request(targets: usize, partner_cycle: u64) -> GameScenarioRequest {
     let mut req = super::daffodil_secondary::request(targets);
@@ -66,7 +61,7 @@ fn phantom_step_uses_the_first_living_target_and_live_parry_for_one_finisher_rew
         timestamp_us: 5_300_000,
         actor_index: 0,
     }];
-    let report = run(&req);
+    let report = run_completed(&req);
     let entry = effects(&report, 2, ENTRY1);
     let finisher = effects(&report, 2, APPEAR_SUCCESS);
     assert_eq!(entry.len(), 1);
@@ -91,7 +86,7 @@ fn phantom_parry_cannot_retarget_after_its_captured_dummy_dies() {
         timestamp_us: 5_500_000,
         actor_index: 0,
     }];
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(effects(&report, 2, APPEAR_SUCCESS).len(), 0);
     assert_eq!(report["final_target_states"][0]["hp_current"], 0);
     assert!(report["final_actor_states"][0]["energy"].as_u64().unwrap() < 120);
@@ -105,7 +100,7 @@ fn phantom_parry_cannot_retarget_after_its_captured_dummy_dies() {
 fn awakening_two_admits_only_one_failed_counter_finisher_and_fills_energy() {
     let mut req = request(1, 0);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(vec![2]).unwrap();
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(effects(&report, 2, ENTRY3_1).len(), 1);
     assert_eq!(effects(&report, 2, APPEAR_SUCCESS).len(), 1);
     assert_eq!(report["final_actor_states"][0]["energy"], 120);
@@ -124,7 +119,7 @@ fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
     assert_eq!(rejected["rejected_action"]["reason"]["until_us"], 7_999_650);
 
     no_parry.actions.push(normal(9_644_677));
-    let report = run(&no_parry);
+    let report = run_completed(&no_parry);
     assert_eq!(effects(&report, 3, APPEAR_SUCCESS).len(), 0);
     assert_eq!(effects(&report, 3, QTE)[0]["time_us"], 7_245_033);
     assert_eq!(effects(&report, 3, ENTRY1)[0]["time_us"], 8_253_602);
@@ -153,14 +148,14 @@ fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
         .last_mut()
         .unwrap()
         .set_timestamp_us(9_506_047);
-    run(&jump_after_step);
+    run_completed(&jump_after_step);
 
     let mut timely = qualified_qte_request(2);
     timely.parry_events = vec![GameActorParryEvent::At {
         timestamp_us: 6_600_000,
         actor_index: 0,
     }];
-    let report = run(&timely);
+    let report = run_completed(&timely);
     assert_eq!(effects(&report, 3, QTE).len(), 2);
     assert_eq!(effects(&report, 3, ENTRY1).len(), 2);
     assert_eq!(effects(&report, 3, ENTRY1)[0]["time_us"], 8_421_212);
@@ -179,7 +174,7 @@ fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
 
     let mut exact_ready = timely.clone();
     exact_ready.actions.push(normal(9_812_287));
-    let report = run(&exact_ready);
+    let report = run_completed(&exact_ready);
     assert_eq!(effects(&report, 3, APPEAR_SUCCESS).len(), 2);
     assert_eq!(
         effects(&report, 4, "GE_Player_Daffodill_Melee1_Damage")[0]["time_us"],
@@ -191,7 +186,7 @@ fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
         timestamp_us: 10_000_000,
         actor_index: 0,
     }];
-    let report = run(&late);
+    let report = run_completed(&late);
     assert_eq!(effects(&report, 3, APPEAR_SUCCESS).len(), 0);
     assert_eq!(
         report["final_actor_states"][0]["resources"]["daffodil.phantom_step_charges"]["current"],
@@ -208,7 +203,7 @@ fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
         timestamp_us: 6_700_000,
         actor_index: 0,
     }];
-    let report = run(&cancelled);
+    let report = run_completed(&cancelled);
     assert_eq!(effects(&report, 3, QTE).len(), 0);
     assert_eq!(effects(&report, 3, APPEAR_SUCCESS).len(), 0);
     assert_eq!(effects(&report, 3, ENTRY1).len(), 0);
@@ -223,7 +218,7 @@ fn burst_entry_charges_expire_on_real_time_even_when_unused() {
     let mut req = request(1, 0);
     req.relative_duration_us = 40_000_000;
     req.actions.truncate(1);
-    let report = run(&req);
+    let report = run_completed(&req);
     assert_eq!(
         report["final_actor_states"][0]["resources"]["daffodil.phantom_step_charges"]["current"],
         0

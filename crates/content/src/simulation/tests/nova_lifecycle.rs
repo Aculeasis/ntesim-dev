@@ -1,5 +1,6 @@
-use super::reactions::{request, switch};
+use super::reactions::request;
 use super::*;
+use crate::simulation::tests::support::switch;
 
 #[test]
 fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them() {

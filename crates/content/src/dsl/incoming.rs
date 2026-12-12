@@ -29,15 +29,7 @@ pub(super) fn compile(
             &declaration.loc,
         ));
     };
-    let actor_index = actors
-        .iter()
-        .position(|draft| draft.name == *actor)
-        .ok_or_else(|| {
-            failure(
-                format!("Declare '{actor} char ...;' first."),
-                &declaration.loc,
-            )
-        })?;
+    let actor_index = super::configuration::declared_actor(actors, actor, &declaration.loc)?;
     let mut at = None;
     let mut damage = None;
     let mut source_target = None;
@@ -45,16 +37,8 @@ pub(super) fn compile(
     for (key, expression) in pairs {
         match key.as_str() {
             "at" => {
-                let value = evaluator
-                    .evaluate(expression, constants)
-                    .map_err(Diagnostic::from)?;
-                let number = value
-                    .number()
-                    .map_err(|error| failure(error, &expression.loc))?;
-                let val = number
-                    .to_microseconds()
-                    .map_err(|error| failure(error, &expression.loc))?;
-                if at.replace(val).is_some() {
+                let ts = super::configuration::event_time(expression, constants, evaluator)?;
+                if at.replace(ts).is_some() {
                     return Err(failure(
                         "Duplicate incoming field 'at'.".into(),
                         &expression.loc,

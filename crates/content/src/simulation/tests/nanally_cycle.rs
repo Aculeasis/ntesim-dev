@@ -1,16 +1,7 @@
-use super::nanally_actions::make_action;
 use super::*;
+use crate::simulation::tests::support::make_action;
 
-fn normal(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Nanally_Melee",
-        "GE_Player_Nanally_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::nanally_actions::normal;
 fn chains(count: u64, targets: usize) -> GameScenarioRequest {
     let mut req = super::nanally_actions::request();
     req.actors[0].initial_cycle = 0;
@@ -35,9 +26,7 @@ fn chains(count: u64, targets: usize) -> GameScenarioRequest {
         .collect();
     req
 }
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &Default::default()).unwrap()
-}
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_cycle_native_normal_packets_reach_cap_once_per_group_without_resetting_carry() {

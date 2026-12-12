@@ -1,5 +1,5 @@
 mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext, DamageContext, HitModifiers};
@@ -126,14 +126,13 @@ pub(crate) fn apply(
                 )]),
             },
         )?;
-        if deadline.is_some_and(|deadline| deadline <= ctx.request.absolute_limit_us) {
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue.push(ScheduledGameEvent {
-                time_us: deadline.unwrap(),
-                priority: CausalPriority::BuffTickOrExpiry,
-                seq: *ctx.sequence,
-                data: GameEventData::Content(ContentEvent::BuffLifecycleExpiry),
-            });
+        if let Some(deadline) = deadline {
+            crate::runtime_api::schedule_buff_expiry(
+                ctx.queue,
+                ctx.sequence,
+                ctx.request.absolute_limit_us,
+                deadline,
+            )?;
         }
     }
     let stacks = state

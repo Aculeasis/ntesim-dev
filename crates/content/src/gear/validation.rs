@@ -212,6 +212,39 @@ pub(crate) fn validate_action_deadlines(
     };
     for proc in procs {
         match proc {
+            GearProcConfig::JingmotingyuanCrit { duration_us, .. }
+            | GearProcConfig::ThiefCandyDodge { duration_us, .. } => {
+                validate_cast_deadline(&ctx, *duration_us)?
+            }
+            GearProcConfig::ShadowCreedAtk { duration_us, .. }
+            | GearProcConfig::FarSideMoon { duration_us, .. } => {
+                if ctx.action.input_role
+                    == Some(crate::simulation::metadata::InputActionRole::RedirectSkill)
+                {
+                    validate_cast_deadline(&ctx, *duration_us)?;
+                }
+            }
+            GearProcConfig::FirefliesCritDamage { duration_us, .. }
+            | GearProcConfig::Moon { duration_us, .. }
+            | GearProcConfig::DemonBlade { duration_us, .. }
+            | GearProcConfig::OraoraBasicAttackDamage { duration_us, .. } => {
+                validate_delivery_deadline(&ctx, *duration_us)?
+            }
+            GearProcConfig::LostRadianceDefIgnore { duration_us, .. }
+            | GearProcConfig::SpeedyHedgehogTeamAtk { duration_us, .. }
+            | GearProcConfig::Twinbirds { duration_us, .. }
+            | GearProcConfig::RagingFlames { duration_us, .. }
+            | GearProcConfig::GoodBoyTeamAtk { duration_us, .. }
+            | GearProcConfig::BlastCandyAtk { duration_us, .. }
+            | GearProcConfig::LunarPhase { duration_us, .. }
+            | GearProcConfig::SpiderTeamAtk { duration_us, .. }
+            | GearProcConfig::EternalWaltz { duration_us, .. } => {
+                if ctx.action.input_role
+                    == Some(crate::simulation::metadata::InputActionRole::Ultimate)
+                {
+                    validate_cast_deadline(&ctx, *duration_us)?;
+                }
+            }
             GearProcConfig::NorosAtk {
                 duration_us,
                 cooldown_us,
@@ -243,18 +276,14 @@ pub(crate) fn validate_action_deadlines(
             GearProcConfig::CrimsonAtk { duration_us, .. } => {
                 crate::sets::crimson::validate_deadline(&ctx, duration_us)?
             }
-            GearProcConfig::ShadowCreedAtk { duration_us, .. } => {
-                crate::sets::shadow_creed::validate_deadline(&ctx, duration_us)?
-            }
+
             GearProcConfig::GoldWool { duration_us, .. } => {
                 crate::weapons::gold_wool::validate_deadline(&ctx, duration_us)?
             }
             GearProcConfig::MindRoyaleEnergy { cooldown_us, .. } => {
                 crate::weapons::mind_royale::validate_deadline(&ctx, cooldown_us)?
             }
-            GearProcConfig::FirefliesCritDamage { duration_us, .. } => {
-                crate::sets::fireflies::validate_deadline(&ctx, duration_us)?
-            }
+
             GearProcConfig::DottedHorizon { duration_us, .. } => {
                 t.checked_add(hit_delay_us)
                     .and_then(|hit| hit.checked_add(*duration_us))
@@ -270,15 +299,7 @@ pub(crate) fn validate_action_deadlines(
             GearProcConfig::KnightCandyCritDamage { duration_us, .. } => {
                 crate::weapons::knight_candy::validate_deadline(&ctx, duration_us)?
             }
-            GearProcConfig::OraoraBasicAttackDamage { duration_us, .. } => {
-                crate::weapons::oraora::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::DemonBlade { duration_us, .. } => {
-                crate::weapons::demon_blade::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::Moon { duration_us, .. } => {
-                crate::weapons::moon::validate_deadline(&ctx, duration_us)?
-            }
+
             GearProcConfig::GoldRecord { duration_us, .. } => {
                 crate::weapons::gold_record::validate_deadline(&ctx, duration_us)?
             }
@@ -289,39 +310,7 @@ pub(crate) fn validate_action_deadlines(
                 &ctx,
                 def_ignore_duration_us,
             )?,
-            GearProcConfig::SpiderTeamAtk { duration_us, .. } => {
-                crate::weapons::spider::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::FarSideMoon { duration_us, .. } => {
-                crate::weapons::far_side_moon::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::GoodBoyTeamAtk { duration_us, .. } => {
-                crate::weapons::good_boy::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::BlastCandyAtk { duration_us, .. } => {
-                crate::weapons::blast_candy::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::LostRadianceDefIgnore { duration_us, .. } => {
-                crate::sets::lost_radiance::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::Twinbirds { duration_us, .. } => {
-                crate::weapons::twinbirds::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::EternalWaltz { duration_us, .. } => {
-                crate::weapons::eternal_waltz::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::RagingFlames { duration_us, .. } => {
-                crate::weapons::raging_flames::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::LunarPhase { duration_us, .. } => {
-                crate::weapons::lunarphase::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::SpeedyHedgehogTeamAtk { duration_us, .. } => {
-                crate::sets::speedy_hedgehog::validate_deadline(&ctx, duration_us)?
-            }
-            GearProcConfig::ThiefCandyDodge { duration_us, .. } => {
-                crate::weapons::thief_candy::validate_deadline(&ctx, duration_us)?
-            }
+
             GearProcConfig::TigerTallyAtk { .. } => {
                 crate::weapons::tiger_tally::validate_deadline(&ctx, proc)?
             }
@@ -335,9 +324,7 @@ pub(crate) fn validate_action_deadlines(
                 crate::gear::validation::validate_cast_deadline(&ctx, *cooldown_us)?;
                 crate::gear::validation::validate_cast_deadline(&ctx, *shield_duration_us)?;
             }
-            GearProcConfig::JingmotingyuanCrit { duration_us, .. } => {
-                crate::weapons::jingmotingyuan::validate_deadline(&ctx, duration_us)?
-            }
+
             GearProcConfig::DustbinBreak {
                 duration_us,
                 cooldown_us,

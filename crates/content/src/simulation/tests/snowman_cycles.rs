@@ -96,37 +96,10 @@ fn cycles_request(tier: u32) -> GameScenarioRequest {
     req
 }
 
-fn exact(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact;
 
 /// Scenario ChargeAdd sum: each native packet pays once per multiset entry.
-fn charge_sum(packets: &[(&str, u32)]) -> ExactFraction {
-    packets
-        .iter()
-        .flat_map(|(effect, count)| {
-            std::iter::repeat_n(packet_charge(effect), usize::try_from(*count).unwrap())
-        })
-        .fold(ExactFraction::new(0, 1).unwrap(), |sum, charge| {
-            sum.add(charge).unwrap()
-        })
-}
-
-fn packet_charge(effect_id: &str) -> ExactFraction {
-    let row = ntesim_data::native_action_metadata::resolve_damage_effect(
-        "ntesim-current",
-        ntesim_data::stat_projection::frozen_tables(),
-        effect_id,
-    )
-    .unwrap();
-    let raw = row
-        .raw_row
-        .as_ref()
-        .and_then(|row| row.get("ChargeAdd"))
-        .unwrap_or_else(|| panic!("{effect_id} has no ChargeAdd row"));
-    let scalar = ntesim_data::native::parse_native_scalar(raw).unwrap();
-    ExactFraction::new(scalar.numerator(), scalar.denominator()).unwrap()
-}
+use crate::simulation::tests::support::charge_sum;
 
 /// Base packet coefficient times an exact (numerator, denominator) multiplier:
 /// the tier's shielded ATK factor or the cast's Karma final zone.
@@ -137,13 +110,7 @@ fn ratio_damage(base: u128, multiplier: (u128, u128)) -> ExactFraction {
         .unwrap()
 }
 
-fn base_damage(table: &[(&str, u64)], effect: &str) -> u64 {
-    table
-        .iter()
-        .find(|(candidate, _)| *candidate == effect)
-        .unwrap_or_else(|| panic!("unexpected packet {effect}"))
-        .1
-}
+use crate::simulation::tests::support::base_damage;
 
 fn actor_hits<'a>(report: &'a Value, actor_index: u64, prefix: &str) -> Vec<&'a Value> {
     report["hit_receipts"]

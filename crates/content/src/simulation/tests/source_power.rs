@@ -10,12 +10,7 @@ fn source(initial: &str, actions: &str) -> String {
         target hp=100000000 def=0 resist%=0; active hathor; {actions}"
     )
 }
-fn run(source: &str) -> SourceScenarioReport {
-    PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap()
-}
+use crate::simulation::tests::support::run_source as run;
 fn replay(result: &SourceScenarioReport) {
     let native =
         crate::simulation::run_game_scenario_report(&result.request, &Default::default()).unwrap();

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn request(count: u64, targets: usize) -> GameScenarioRequest {
@@ -26,12 +27,7 @@ fn pool(report: &Value) -> &Value {
 fn blackbird_malice_exact_chain_gains_are_once_per_packet_with_caps_and_continuation() {
     for targets in [1, 4] {
         let req = request(1, targets);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         // Independent native sum:20 entry +.857919+2*1.762896+4*1.089593+5*.933937+5*1.317647.
         assert_eq!(pool(&report)["current"], json!("40000003/1000000"));
         assert_eq!(pool(&report)["conserved"], true);
@@ -77,12 +73,7 @@ fn blackbird_skill_malice_activation_survives_miss_without_periodic_combat_refil
             action
         })
         .into();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(pool(&report)["granted"], json!("100/1"));
     assert_eq!(pool(&report)["current"], json!("60/1"));
     assert_eq!(pool(&report)["overflow"], json!("40/1"));

@@ -1,11 +1,8 @@
 use super::*;
 use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
-use std::collections::BTreeMap;
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({

@@ -1,4 +1,4 @@
-use super::super::{blackbird_support, edgar_full::run};
+use super::super::{blackbird_support, support::run_completed as run};
 use super::*;
 
 #[test]
@@ -81,5 +81,5 @@ fn blackbird_qualified_support_and_form_keep_their_own_awakened_damage_rules() {
 }
 
 fn blackbird_action(time: u64, ability: &str, packet: &str, cost: u64) -> GameActionCommand {
-    super::super::hathor_actions::make_action(time, 1, ability, packet, cost, 0)
+    super::super::support::make_action(time, 1, ability, packet, cost, 0)
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn paper_plane_uses_packet_source_and_element_in_the_additive_damage_zone() {
@@ -35,12 +36,7 @@ fn paper_plane_uses_packet_source_and_element_in_the_additive_damage_zone() {
         ));
         metadata.damage_type_ex = Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}"));
     }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // 1000 ATK * 1/2 DEF mitigation * (1 + .1 general + .2 eligible weapon).
     assert_eq!(
         report["hit_receipts"]

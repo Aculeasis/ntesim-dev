@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 #[test]
 fn ultimate_cast_buffs_settle_before_hits_and_add_each_recipients_base_atk() {
@@ -80,12 +81,7 @@ fn ultimate_cast_buffs_settle_before_hits_and_add_each_recipients_base_atk() {
             hit(21_000_000, 1, false),
             hit(26_000_000 - delay, 1, false),
         ];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         // ATK bonus: 16% weapon + 15% set, additive against each recipient base.
         // Wearer: (2000 + 1000*.31)/2 = 1155. Ally: (2000 + 500*.31 + 1000*.30)/2 = 1227.5.
         // Ordinary Sakiri Burst adds source-base flat ATK to allies only.
@@ -187,12 +183,7 @@ fn speedy_hedgehog_ultimate_refreshes_nonstacking_team_atk_until_expiry() {
         },
         hit(28_000_000, 0, false),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Oracles (Sagiri packet structure established by
     // ultimate_cast_buffs_settle_before_hits_and_add_each_recipients_base_atk):
     // melee = ATK/2; Ultimate = ATK/2, four ATK*0.6, ATK*1.5. The 15% team buff

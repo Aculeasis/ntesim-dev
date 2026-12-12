@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { stringifyWasmInput } from '../../src/infrastructure/wasm/client.ts';
-import { parseLosslessJson } from '../../src/infrastructure/storage/lossless-json.ts';
+import { runNativeSuite } from '../native-suite.mjs';
 import { createReplay } from '../../src/domain/replay/model.ts';
 
-export async function verifyImplicitSupportParity({ engine, simulate, input, cli }) {
+export async function verifyImplicitSupportParity({ engine, simulate }) {
   for (const owner of ['sakiri', 'zero']) {
     for (const action of ['attack', 'dash']) {
       const { request } = engine.compileScript(`options duration=4 crit=fixed;
@@ -13,16 +10,9 @@ export async function verifyImplicitSupportParity({ engine, simulate, input, cli
         ${owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;
         active mint; mint attack; wait(1); ${owner} ${action};`);
-      writeFileSync(input, `[${stringifyWasmInput(request)}]`);
-      const native = spawnSync(cli, ['run-game-suite', input], {
-        encoding: 'utf8',
-        maxBuffer: 8 * 1024 * 1024,
-        timeout: 15000,
-      });
-      assert.ifError(native.error);
-      assert.equal(native.status, 2, native.stderr);
+      const native = runNativeSuite([request], 'run-game-suite', 2);
       const report = await simulate(request);
-      assert.deepEqual(report, parseLosslessJson(native.stdout).reports[0]);
+      assert.deepEqual(report, native.reports[0]);
       assert.deepEqual(report, engine.simulateGame(request));
       assert.equal(report.execution_completed, false);
       const rejected = report.rejected_action.command_index;

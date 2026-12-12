@@ -1,6 +1,7 @@
 //! Exact bounded resources and health settlement. Callers supply units and shield
 //! order explicitly; this module does not assert NTE rounding or shield rules.
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 mod exact_pool;
 pub use exact_pool::{ExactPool, ExactPoolSummary};
@@ -23,15 +24,47 @@ pub struct Pool {
     capacity: u64,
 }
 
+/// Unvalidated scenario input. Bind in key order so errors identify the first bad pool.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoolInput {
+    pub current: u64,
+    pub capacity: u64,
+}
+
+impl PoolInput {
+    pub fn bind_all(
+        inputs: &BTreeMap<String, Self>,
+    ) -> Result<BTreeMap<String, Pool>, (&str, StateError)> {
+        inputs
+            .iter()
+            .map(|(name, p)| {
+                Pool::new(p.current, p.capacity)
+                    .map(|pool| (name.clone(), pool))
+                    .map_err(|error| (name.as_str(), error))
+            })
+            .collect()
+    }
+
+    pub(crate) fn snapshot(pools: &BTreeMap<String, Pool>) -> BTreeMap<String, Self> {
+        pools
+            .iter()
+            .map(|(name, pool)| {
+                (
+                    name.clone(),
+                    Self {
+                        current: pool.current(),
+                        capacity: pool.capacity(),
+                    },
+                )
+            })
+            .collect()
+    }
+}
+
 impl<'de> Deserialize<'de> for Pool {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Input {
-            current: u64,
-            capacity: u64,
-        }
-        let input = Input::deserialize(deserializer)?;
+        let input = PoolInput::deserialize(deserializer)?;
         Pool::new(input.current, input.capacity)
             .map_err(|error| serde::de::Error::custom(format!("{error:?}")))
     }

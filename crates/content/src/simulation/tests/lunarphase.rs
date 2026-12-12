@@ -1,5 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
+use crate::simulation::tests::support::run_completed;
 
 fn fixture() -> GameScenarioRequest {
     let mut req = research_request();
@@ -38,36 +39,7 @@ fn fixture() -> GameScenarioRequest {
     req
 }
 
-fn append(
-    req: &mut GameScenarioRequest,
-    actor: usize,
-    time: u64,
-    role: InputActionRole,
-    element: &str,
-    delay: u64,
-) {
-    let index = req.actions.len();
-    req.actions.push(GameActionCommand::InvokeAbility {
-        timestamp_us: time,
-        actor_index: actor,
-        ability_id: "caller-test".into(),
-        damage_effect_id: "caller-effect".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: delay,
-    });
-    let mut metadata = req.action_metadata[&0].clone();
-    metadata.input_action_role = Some(role);
-    metadata.action_gameplay_tags = Some(vec!["Ability.Melee".into()]);
-    metadata.damage_source_category =
-        Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A".into());
-    metadata.damage_type_ex = Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}"));
-    req.action_metadata.insert(index, metadata);
-}
+use crate::simulation::tests::support::append_elemental_hit as append;
 
 #[test]
 fn lunarphase_applies_atk_bonus_and_cosmos_damage_and_def_ignore_on_ultimate() {
@@ -107,12 +79,7 @@ fn lunarphase_applies_atk_bonus_and_cosmos_damage_and_def_ignore_on_ultimate() {
         0,
     );
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // Base ATK 1000 + 20% = 1200 ATK. Without buff: 1200 * 0.5 = 600.
     // Under Ultimate: 12% DEF ignore -> effective DEF 950.4, factor 25/47.
     // Cosmos hit: 1200 * (25/47) * 1.32 = 39600/47 = 842.55 -> rounded 843.
@@ -159,12 +126,7 @@ fn lunarphase_is_self_actor_and_does_not_buff_active_ally() {
     });
     append(&mut req, 0, 5_000_000, InputActionRole::Normal, "COSMOS", 0);
 
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     // Wearer hit under ultimate: 843.
     assert_eq!(hits[0]["rounded_damage"], 843);

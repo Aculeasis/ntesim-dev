@@ -62,10 +62,7 @@ fn input_identity(
 
 fn validate_limits(source: CompileLimits, limits: ExecutionLimits) -> Result<(), String> {
     let defaults = ExecutionLimits::default();
-    if source.max_steps == 0
-        || source.max_steps > 1_000_000
-        || source.max_actions == 0
-        || source.max_actions > 100_000
+    if !source.supported()
         || limits.max_events == 0
         || limits.max_events > defaults.max_events
         || limits.max_horizon_us > defaults.max_horizon_us

@@ -1,6 +1,6 @@
-use super::nanally_actions::make_action;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::make_action;
 fn burst(at: u64) -> GameActionCommand {
     make_action(
         at,
@@ -11,16 +11,7 @@ fn burst(at: u64) -> GameActionCommand {
         15_000_000,
     )
 }
-fn normal(at: u64) -> GameActionCommand {
-    make_action(
-        at,
-        0,
-        "GA_Nanally_Melee",
-        "GE_Player_Nanally_Melee1_Damage",
-        0,
-        0,
-    )
-}
+use super::nanally_actions::normal;
 fn request() -> GameScenarioRequest {
     let mut req = super::nanally_actions::request();
     req.relative_duration_us = 20_000_000;
@@ -35,9 +26,7 @@ fn request() -> GameScenarioRequest {
     req.actions = vec![burst(0)];
     req
 }
-fn run(req: &GameScenarioRequest) -> GameScenarioReport {
-    run_game_scenario_report(req, &Default::default()).unwrap()
-}
+use crate::simulation::tests::support::run_report as run;
 
 #[test]
 fn nanally_burst_clock_seven_source_markers_keep_independent_damage_and_no_free_cat() {

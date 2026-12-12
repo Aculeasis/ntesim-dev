@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 
 const AURELIA_CHAIN_CHARGE_MILLI: [u64; 9] = [2168, 3936, 1872, 1872, 1872, 620, 620, 620, 620];
 
@@ -137,12 +138,7 @@ fn assert_aurelia_final_states(report: &Value, oracle: &AureliaEnergyOracle) {
 #[test]
 fn aurelia_continuing_normal_skill_burst_reconciles_energy_and_post_spend_chain() {
     let req = aurelia_continuing_request();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 97);
     assert_eq!(

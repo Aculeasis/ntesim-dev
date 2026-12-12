@@ -390,7 +390,7 @@ pub(crate) fn ordinary_hit_grants(
             owner.display_name, metadata.packet.damage_effect_id
         )
     })?;
-    let mut base = ExactFraction::new(native_charge.numerator(), native_charge.denominator())?;
+    let mut base = crate::simulation::native_fraction(native_charge)?;
     if base.is_zero() {
         return Ok(false);
     }

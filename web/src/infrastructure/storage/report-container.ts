@@ -1,6 +1,6 @@
 import { checkReportFileSize, checkReportJsonSize, REPORT_JSON_LIMIT } from './report-limits';
 
-import { inspectZstdFrame, type ZstdCodec } from './zstd-frame';
+import { checksum, decodeCheckedFrame, inspectZstdFrame, type ZstdCodec } from './zstd-frame';
 
 const signature = new TextEncoder().encode('NTESIMRP');
 export const isReportContainer = (bytes: Uint8Array) =>
@@ -24,9 +24,7 @@ export async function encodeContainer(
   limit = REPORT_JSON_LIMIT,
 ): Promise<Uint8Array<ArrayBuffer>> {
   checkReportJsonSize(json.length, limit);
-  const hash = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', json as Uint8Array<ArrayBuffer>),
-  );
+  const hash = await checksum(json);
   const codec = await loadCodec(),
     frame = codec.compress(json, 9);
   preflightFrame(frame, json.length, limit);
@@ -52,21 +50,12 @@ export async function decodeContainer(
     throw new Error('Unsupported compressed report version or codec.');
   if (bytes[10] || bytes[11]) throw new Error('Unsupported compressed report flags.');
   const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(12, true);
-  checkReportJsonSize(size, limit);
   const frame = bytes.subarray(48);
   preflightFrame(frame, size, limit);
   const codec = await loadCodec();
-  let decoded: Uint8Array;
-  try {
-    decoded = codec.decompress(frame);
-  } catch {
-    throw new Error('Damaged Zstandard data or decoded output exceeds its declared capacity.');
-  }
-  if (decoded.length !== size) throw damaged();
-  const hash = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', decoded as Uint8Array<ArrayBuffer>),
-  );
-  if (!hash.every((byte, i) => byte === bytes[16 + i]))
-    throw new Error('Damaged report: SHA-256 checksum mismatch.');
-  return decoded as Uint8Array<ArrayBuffer>;
+  return decodeCheckedFrame(() => codec.decompress(frame), size, bytes.subarray(16, 48), {
+    damaged: reportFrameErrors.damaged,
+    decompress: 'Damaged Zstandard data or decoded output exceeds its declared capacity.',
+    checksum: 'Damaged report: SHA-256 checksum mismatch.',
+  });
 }

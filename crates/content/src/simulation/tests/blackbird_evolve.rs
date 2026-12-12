@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::blackbird_actions::request();
@@ -30,37 +30,9 @@ fn request(targets: usize) -> GameScenarioRequest {
     req
 }
 
-fn burst(time: u64) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us: time,
-        actor_index: 0,
-        ability_id: "GA_BlackBird_UltraSkill".into(),
-        damage_effect_id: "GE_Player_BlackBird_UltraSkill_Damage".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 100,
-        recovery_us: 5_085_206,
-        cooldown_us: 0,
-        hit_delay_us: 100,
-    }
-}
+use super::blackbird_actions::burst;
 
-fn evolve_melee(time: u64) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us: time,
-        actor_index: 0,
-        ability_id: "GA_BlackBird_Evolve_Melee".into(),
-        damage_effect_id: "GE_Player_BlackBird_Evolve_Melee1_Damage".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
-        hit_delay_us: 100,
-    }
-}
+use super::blackbird_actions::evolve_melee;
 
 fn evolve_skill(time: u64) -> GameActionCommand {
     GameActionCommand::InvokeAbility {
@@ -94,9 +66,7 @@ fn evolve_ultraskill(time: u64) -> GameActionCommand {
     }
 }
 
-fn run(req: &GameScenarioRequest) -> Value {
-    run_game_scenario(req, &ExecutionLimits::default()).unwrap()
-}
+use crate::simulation::tests::support::run_json as run;
 
 #[test]
 fn blackbird_bursts_release_switch_after_their_cinematics_and_keep_delivered_hits() {
@@ -110,10 +80,10 @@ fn blackbird_bursts_release_switch_after_their_cinematics_and_keep_delivered_hit
         if finisher {
             req.actions.push(evolve_ultraskill(6_000_000));
         }
-        req.actions.push(super::reactions::switch(boundary - 1, 1));
+        req.actions.push(super::support::switch(boundary - 1, 1));
         let rejected = run(&req);
         assert_eq!(rejected["rejected_action"]["reason"]["until_us"], boundary);
-        *req.actions.last_mut().unwrap() = super::reactions::switch(boundary, 1);
+        *req.actions.last_mut().unwrap() = super::support::switch(boundary, 1);
         let report = run(&req);
         assert_eq!(
             report["execution_completed"], true,

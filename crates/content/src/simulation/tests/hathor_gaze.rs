@@ -21,9 +21,7 @@ fn proximity(time: u64, target: usize, in_proximity: bool) -> GameDummyCombatEve
         in_proximity,
     }
 }
-fn run(req: &GameScenarioRequest) -> Value {
-    super::edgar_full::run(req)
-}
+use crate::simulation::tests::support::run_completed as run;
 fn balance(report: &Value) -> &Value {
     &report["final_actor_states"][0]["fractional_resources"]["hathor.express_delivery_power"]["current"]
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
 
 fn request(two_cycles: bool) -> GameScenarioRequest {
@@ -49,12 +50,7 @@ fn damage_with_live_temperance(report: &Value, hit: &Value, damage: u64) -> Exac
 #[test]
 fn silent_sunset_adds_capped_stacks_recaptures_zankou_and_preserves_the_original_phase() {
     let req = request(false);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let hits = scorch(&report);
     // Scorch anchors at the switch. Adler's final tick at 10.683512s
     // extends the original .99s cadence through the 25th Scorch tick.
@@ -226,12 +222,7 @@ fn silent_sunset_dot_ticks_do_not_retrigger_discord_against_active_nova() {
     let req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let discord_events: Vec<_> = report["trace"]
         .as_array()
         .unwrap()

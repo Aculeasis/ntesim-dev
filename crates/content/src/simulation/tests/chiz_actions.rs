@@ -2,30 +2,10 @@ use super::chiz_clock::{chain, normal};
 use super::chiz_pressed::press;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -90,12 +70,7 @@ fn chiz_fractional_grain_preserves_the_last_partial_deposit_and_exact_overflow()
         time = chain(&mut req, time);
     }
     req.actions.truncate(23);
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let grain = &report["final_actor_states"][0]["fractional_resources"]["chiz.grain"];
     //23*25.2 =579.6, capacity577.5, final partial deposit23.1 and excess2.1.
     assert_eq!(grain["current"], json!("1155/2"));
@@ -115,21 +90,8 @@ fn chiz_normal_uses_native_talent_coefficients() {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 }
 
@@ -147,12 +109,7 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
             ntesim_data::AwakeningSelection::selected(awakening.iter().copied()).unwrap();
         req.actions.clear();
         let next = chain(&mut req, 0);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 12);
         assert_eq!(
             report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]["current"],
@@ -214,7 +171,7 @@ fn chiz_normal_chain_settles_twelve_hits_and_loops_at_levels_one_and_eight() {
 
 #[test]
 fn chiz_normal_chain_resets_on_ability_gap_and_field_exit() {
-    let switch = super::reactions::switch;
+    let switch = super::support::switch;
     let first = "GE_Player_Chiichan073_Melee1_Damage";
     let second = "GE_Player_Chiichan073_Melee2_Damage";
     let cases = [
@@ -244,7 +201,7 @@ fn chiz_normal_chain_resets_on_ability_gap_and_field_exit() {
         ally.character_id = "character:1019".into();
         req.actors.push(ally);
         req.actions = actions;
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         let packets = report["hit_receipts"]
             .as_array()
             .unwrap()
@@ -261,12 +218,7 @@ fn chiz_normal_chain_strict_mode_acceptance() {
     let mut strict_req = request();
     strict_req.actors[0].talent_levels = None;
     strict_req.actors[0].purchased_skill_level = 1;
-    let report = run_game_scenario(&strict_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&strict_req);
     assert_eq!(report["hits_settled"], 1);
 }
 
@@ -282,7 +234,7 @@ fn chiz_pressed_skill_delivers_both_native_packets_to_each_dummy() {
             req.actors[0].purchased_skill_level = 1;
         }
         req.actions = vec![press(0)];
-        let report = super::edgar_full::run(&req);
+        let report = super::support::run_completed(&req);
         assert_eq!(report["hits_settled"], 4);
         let hits = report["hit_receipts"].as_array().unwrap();
         for (pair, (effect, time)) in hits.as_chunks::<2>().0.iter().zip([
@@ -308,12 +260,7 @@ fn chiz_normal_grain_requires_positive_rounded_hp_loss_and_fatal_damage_qualifie
         numerator: 1,
         denominator: 1000,
     };
-    let report = run_game_scenario(&tiny, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&tiny);
     assert_eq!(report["hit_receipts"][0]["applied_hp_loss"], 0);
     assert_eq!(
         report["final_actor_states"][0]["fractional_resources"]["chiz.grain"]["current"],

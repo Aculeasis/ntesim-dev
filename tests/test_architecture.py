@@ -124,6 +124,13 @@ class ArchitectureTests(unittest.TestCase):
         studio = (ROOT / 'crates/content/src/build/studio.rs').read_text(encoding='utf-8')
         self.assertNotRegex(studio, r'crate::characters::\w+::primary_packet')
 
+    def test_kit_adapters_leave_native_cycle_lookup_to_dispatch(self):
+        content = ROOT / "crates/content/src"
+        # Packet semantics also consults the table to validate the native classification.
+        for path in [content / "registry/kits.rs", *(content / "characters").rglob("*.rs")]:
+            if path != content / "characters/packet_semantics.rs":
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"\bcycle_add\b", str(path))
+
     def test_field_lifecycle_dispatches_through_kit_hooks(self):
         root = ROOT / 'crates/content/src'
         characters = (root / 'characters/mod.rs').read_text(encoding='utf-8')

@@ -107,6 +107,12 @@ pub(crate) struct SupportEntry {
     pub extra_damage_effects: &'static [&'static str],
 }
 
+impl SupportEntry {
+    pub(crate) fn available(actor: &ActorRuntime, now_us: u64, qualified: bool) -> bool {
+        actor.locked_until_us <= now_us && qualified
+    }
+}
+
 pub(crate) struct SinglePacketSupport {
     pub(crate) entry: SupportEntry,
     pub(crate) switch_gate_us: u64,

@@ -301,20 +301,7 @@ fn resolve_big(
 mod fast {
     use super::{HitlagCurveWindow, HitlagWindow, Ordering, PPM_SCALE, TimingError};
 
-    fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
-        if a == 0 {
-            return b;
-        }
-        if b == 0 {
-            return a;
-        }
-        while b != 0 {
-            let r = a % b;
-            a = b;
-            b = r;
-        }
-        a
-    }
+    use crate::formula::gcd;
 
     #[derive(Clone, Copy, Debug)]
     struct Rat128 {
@@ -341,7 +328,7 @@ mod fast {
             if num == 0 {
                 return Some(Self::ZERO);
             }
-            let g = gcd_u128(num.unsigned_abs(), den as u128);
+            let g = gcd(num.unsigned_abs(), den as u128);
             let g_i128 = i128::try_from(g).ok()?;
             Some(Self {
                 num: num / g_i128,
@@ -359,7 +346,7 @@ mod fast {
                 let num = self.num.checked_add(rhs.num)?;
                 return Self::new_checked(num, self.den);
             }
-            let g = gcd_u128(self.den as u128, rhs.den as u128) as i128;
+            let g = gcd(self.den as u128, rhs.den as u128) as i128;
             let rhs_scale = rhs.den / g;
             let self_scale = self.den / g;
             let num = self
@@ -370,7 +357,7 @@ mod fast {
                 return Some(Self::ZERO);
             }
             let den = self.den.checked_mul(rhs_scale)?;
-            let g2 = gcd_u128(num.unsigned_abs(), den as u128) as i128;
+            let g2 = gcd(num.unsigned_abs(), den as u128) as i128;
             Some(Self {
                 num: num / g2,
                 den: den / g2,
@@ -386,8 +373,8 @@ mod fast {
             if self.num == 0 || rhs.num == 0 {
                 return Some(Self::ZERO);
             }
-            let g1 = gcd_u128(self.num.unsigned_abs(), rhs.den as u128) as i128;
-            let g2 = gcd_u128(rhs.num.unsigned_abs(), self.den as u128) as i128;
+            let g1 = gcd(self.num.unsigned_abs(), rhs.den as u128) as i128;
+            let g2 = gcd(rhs.num.unsigned_abs(), self.den as u128) as i128;
             let num = (self.num / g1).checked_mul(rhs.num / g2)?;
             let den = (self.den / g2).checked_mul(rhs.den / g1)?;
             Some(Self { num, den })
@@ -416,7 +403,7 @@ mod fast {
             if self.den == rhs.den {
                 return Some(self.num.cmp(&rhs.num));
             }
-            let g = gcd_u128(self.den as u128, rhs.den as u128) as i128;
+            let g = gcd(self.den as u128, rhs.den as u128) as i128;
             let lhs_scaled = self.num.checked_mul(rhs.den / g)?;
             let rhs_scaled = rhs.num.checked_mul(self.den / g)?;
             Some(lhs_scaled.cmp(&rhs_scaled))

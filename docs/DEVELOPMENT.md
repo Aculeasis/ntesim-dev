@@ -50,6 +50,46 @@ mechanics claims against source evidence. Review the diff and run the
 for spec edits and the normal checkpoint for delivery. Keep scratch inventories
 and findings under `cache/`.
 
+## Finding a shared rule
+
+Start with the value a caller needs. Search its input and result types, field
+names and diagnostics with `git grep`. Follow readers and writers across
+adapters, then compare units, clock, eligibility, rounding, side effects
+and failure order. Check an existing ordinary case and a counterexample
+before adding a method. When only eligibility differs, keep that decision
+with the owner and reuse the calculation. Document a genuinely different
+rule and its distinguishing input in the owning reference and test.
+
+For packet Cycle, run `git grep -n -E 'packet_cycle_grant|grants_packet_cycle|cycle_add' crates/content/src`.
+[Dispatch](../crates/content/src/registry/dispatch.rs) performs the frozen
+lookup and checked conversion once. In [the kit adapters](../crates/content/src/registry/kits.rs),
+`AdlerKit` uses the ordinary [trait default](../crates/content/src/registry/traits.rs).
+`BlackbirdKit` excludes foreign effects before lookup. `LinkoKit` also needs
+the packet group and delegates to its synced state rule. A newly registered
+kit is eligible by default. The packet still needs a native grant and
+must pass the delivery and group checks in the [Cycle ledger](../crates/content/src/simulation/cycle.rs).
+The lookup in `characters/packet_semantics.rs` classifies summon tags only.
+Override eligibility if a kit needs a restriction. Check `python tools/cargo.py test -p ntesim-content --locked --offline -- blackbird_cycle`
+for an independent example of exact grants, primary groups and caps.
+
+`python tools/checkpoint.py run` reports possible new duplicates on stderr.
+To reproduce one locally, copy a small function such as `popupLeft` under
+a new name into a second maintained TypeScript file, run the checkpoint,
+then undo just that edit. Follow both reported ranges and check callers
+before choosing an owner. Layout, comments, pure moves and existing
+multiplicity are discounted against HEAD. A third copy is still new.
+The first ten pairs appear in the terminal. For a longer list the checkpoint
+prints the full log path under `cache/checkpoint/`. Warnings are advisory
+and do not change the result of any required check.
+
+[The scanner](../tools/source_matches.py) compares statement windows of 72
+tokens and shorter named definitions of at least 16 tokens in Rust, Python,
+JS/TS and CSS, including tests and new files. It groups by language, replacing
+identifiers consistently and treating literals as placeholders. Inspect
+matches for repeated declarations, distinct literals and independent test
+oracles. Short expressions, syntax inside templates, nested comments,
+reordered branches and cross-language copies need a separate caller search.
+
 ## Evidence and modeling
 
 Record source facts, reasoned model hypotheses, applicability limits and independent numerical or causal checks separately. Checkable sources and defensible models need no extra approval. An unresolved reached damage dependency prevents complete success; a deliberately omitted DPS-irrelevant detail needs an explicit causal rationale. Synthetic tests validate a model, not native game facts. Current compatible evidence can supersede an old finding without building historical patch migration infrastructure.

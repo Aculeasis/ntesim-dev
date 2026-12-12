@@ -317,3 +317,26 @@ fn invalid_clock_inputs_and_unrepresentable_deadlines_reject_atomically() {
         Err(TimingError::DeadlineOverflow)
     );
 }
+
+#[test]
+fn hitlag_forward_and_inverse_keep_every_window_across_inline_capacity() {
+    for count in [31, 32, 33, 65] {
+        let mut tracker = HitlagTracker::default();
+        for index in 0..count {
+            tracker.add_freeze(0, 2 * index, 1).unwrap();
+        }
+        // Each two-microsecond interval contributes one microsecond of progress.
+        assert_eq!(
+            tracker.elapsed_actor_time_us(0, 0, 2 * count).unwrap(),
+            count
+        );
+        assert_eq!(
+            tracker.resolve_real_deadline(0, 0, count).unwrap(),
+            2 * count
+        );
+        assert_eq!(
+            tracker.elapsed_actor_time_us(1, 0, 2 * count).unwrap(),
+            2 * count
+        );
+    }
+}

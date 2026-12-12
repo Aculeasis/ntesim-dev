@@ -1,29 +1,9 @@
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
+use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
-fn make_action(
-    timestamp_us: u64,
-    actor_index: usize,
-    ability_id: &str,
-    damage_effect_id: &str,
-    energy_cost: u64,
-    cooldown_us: u64,
-) -> GameActionCommand {
-    GameActionCommand::InvokeAbility {
-        timestamp_us,
-        actor_index,
-        ability_id: ability_id.into(),
-        damage_effect_id: damage_effect_id.into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost,
-        recovery_us: 0,
-        cooldown_us,
-        hit_delay_us: 100,
-    }
-}
+use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
     let mut req = sample_s1_request();
@@ -112,21 +92,8 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
-        assert_eq!(report["hits_settled"], 1);
-        assert_eq!(
-            report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
-        );
-        assert_eq!(
-            super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
-            "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
-        );
+        let report = run_completed(&req);
+        super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 
     // Skill (GA_Skia_Skill / Shadow Hound Chase: 4x Skill1 + 1x Skill2 + 1x Skill3 = 6 hits)
@@ -169,12 +136,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             6_000_000,
         )];
         req.relative_duration_us = 1_398_983;
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 6);
         for i in 0..4 {
             assert_eq!(
@@ -259,12 +221,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
             100,
             20_000_000,
         )];
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 4);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
@@ -317,12 +274,7 @@ fn skia_a2_crit_rate_buff_on_skill_cast() {
         6_000_000,
     )];
     req.relative_duration_us = 1_398_983;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
     for i in 0..6 {
         assert_eq!(report["hit_receipts"][i]["crit_rate"], json!("3/20"));
@@ -350,12 +302,7 @@ fn skia_a2_crit_rate_buff_absent_below_effect2() {
         0,
     )];
     req.relative_duration_us = 1_398_983;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
     for i in 0..6 {
         assert_eq!(report["hit_receipts"][i]["crit_rate"], json!("1/20"));
@@ -386,12 +333,7 @@ fn skia_a2_crit_rate_buff_expires_after_15s() {
             0,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 21);
     let receipts = report["hit_receipts"].as_array().unwrap();
     for hit in &receipts[..20] {
@@ -442,12 +384,7 @@ fn skia_a2_crit_rate_buff_reapplies_at_native_skill_readiness() {
         rejected["rejected_action"]["reason"]["until_us"],
         15_154_028
     );
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 27);
     let receipts = report["hit_receipts"].as_array().unwrap();
     let last = receipts.last().unwrap();
@@ -480,12 +417,7 @@ fn skia_switch_leaves_sneak_and_dead_target_takes_no_damage() {
             cooldown_us: 0,
         },
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
     for i in 0..6 {
         assert_eq!(report["hit_receipts"][i]["actor_index"], 0);
@@ -531,12 +463,7 @@ fn skia_two_skill_one_burst_rotation_hit_count_and_energy() {
             20_000_000,
         ),
     ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 30);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
 }
@@ -568,12 +495,7 @@ fn skia_normal_chain_damage_multiplicity_loop_and_resonance() {
                 )
             })
             .collect();
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         assert_eq!(report["hits_settled"], 10);
         for (hit, coefficient) in report["hit_receipts"]
             .as_array()
@@ -795,12 +717,7 @@ fn skia_normal_chain_reset_and_noop_boundaries() {
             0,
             0,
         ));
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let expected = if boundary == 1 || boundary == 4 {
             "GE_Player_Skia_Melee4_Damage"
         } else {
@@ -882,12 +799,7 @@ fn skia_gnaw_retains_lock_and_uses_native_packet_resources() {
         broken_duration_us: 3_000_000,
         discord_fraction: None,
     });
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 20);
     // Skill contributes 5.4 Energy / 9 Cycle / 1.1 Break. Fourteen Gnaw
     // contacts each add 1.814 Energy / 3.029 Cycle / .364 Break.
@@ -941,12 +853,7 @@ fn skia_melee_exits_gnaw_before_the_first_contact() {
         ),
     ];
     req.relative_duration_us = 3_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 7);
     assert_eq!(report["hit_receipts"][6]["time_us"], 1_350_100);
     assert_eq!(
@@ -979,12 +886,7 @@ fn skia_suppression_reapplies_existing_remora_once_per_skill_lock() {
     let req = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     let remora: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
@@ -1071,12 +973,7 @@ fn skia_state_38_expires_after_5s_without_teammate_switch() {
         12_000_000,
     )];
     req.relative_duration_us = 7_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 20);
 }
 
@@ -1123,12 +1020,7 @@ fn skia_two_continuing_cycles_fixture() {
         ),
     ];
     req.relative_duration_us = 30_000_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     // First Burst cuts Gnaw after five contacts. The second Skill gets fourteen.
     assert_eq!(report["hits_settled"], 39);
 

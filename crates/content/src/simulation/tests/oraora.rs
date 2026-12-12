@@ -72,9 +72,7 @@ fn append_for(
     );
 }
 
-fn exact(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact;
 
 fn run(request: &GameScenarioRequest) -> Value {
     let report = run_game_scenario(request, &ExecutionLimits::default()).unwrap();
@@ -297,18 +295,7 @@ fn oraora_off_field_delivery_preserves_deadlines_with_live_zankou_team_buffs() {
 
 #[test]
 fn oraora_zone_math_hand_derived_t1_t5() {
-    fn gcd(mut a: u128, mut b: u128) -> u128 {
-        while b != 0 {
-            let rest = a % b;
-            a = b;
-            b = rest;
-        }
-        a
-    }
-    fn reduced(n: u128, d: u128) -> (u128, u128) {
-        let g = gcd(n, d);
-        (n / g, d / g)
-    }
+    use crate::simulation::tests::support::reduced;
     // T1 per-stack 1/50: n stacks -> M_bonus = 1 + n/50 (additive, zones §1).
     // 10 stacks -> 60/50 = 6/5 = 1.2.
     assert_eq!(reduced(50 + 10, 50), (6, 5));

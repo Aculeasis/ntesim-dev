@@ -309,14 +309,7 @@ impl Parser {
                 })
             }
             "stats" => {
-                let mut pairs = Vec::new();
-                let mut keys = BTreeSet::new();
-                while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-                    let k = self.unique_key(&mut keys)?;
-                    self.expect(&TokenKind::Eq)?;
-                    pairs.push((k, self.parse_expression()?));
-                }
-                self.expect(&TokenKind::Semicolon)?;
+                let pairs = self.parse_declaration_pairs()?;
                 Ok(Declaration {
                     kind: DeclarationKind::Stats { actor, pairs },
                     loc,
@@ -329,7 +322,7 @@ impl Parser {
         }
     }
 
-    fn parse_target_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+    fn parse_declaration_pairs(&mut self) -> Result<Vec<(String, Expression)>, ParserError> {
         let mut pairs = Vec::new();
         let mut keys = BTreeSet::new();
         while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
@@ -338,6 +331,11 @@ impl Parser {
             pairs.push((k, self.parse_expression()?));
         }
         self.expect(&TokenKind::Semicolon)?;
+        Ok(pairs)
+    }
+
+    fn parse_target_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+        let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
             kind: DeclarationKind::Target { pairs },
             loc,
@@ -399,14 +397,7 @@ impl Parser {
         } else {
             (None, first)
         };
-        let mut pairs = Vec::new();
-        let mut keys = BTreeSet::new();
-        while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-            let k = self.unique_key(&mut keys)?;
-            self.expect(&TokenKind::Eq)?;
-            pairs.push((k, self.parse_expression()?));
-        }
-        self.expect(&TokenKind::Semicolon)?;
+        let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
             kind: DeclarationKind::Dummy {
                 kind,
@@ -419,14 +410,7 @@ impl Parser {
 
     fn parse_interrupt_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
         let actor = self.expect_ident()?;
-        let mut pairs = Vec::new();
-        let mut keys = BTreeSet::new();
-        while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-            let k = self.unique_key(&mut keys)?;
-            self.expect(&TokenKind::Eq)?;
-            pairs.push((k, self.parse_expression()?));
-        }
-        self.expect(&TokenKind::Semicolon)?;
+        let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
             kind: DeclarationKind::Interrupt { actor, pairs },
             loc,
@@ -435,14 +419,7 @@ impl Parser {
 
     fn parse_combat_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
         let actor = self.expect_ident()?;
-        let mut pairs = Vec::new();
-        let mut keys = BTreeSet::new();
-        while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-            let k = self.unique_key(&mut keys)?;
-            self.expect(&TokenKind::Eq)?;
-            pairs.push((k, self.parse_expression()?));
-        }
-        self.expect(&TokenKind::Semicolon)?;
+        let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
             kind: DeclarationKind::Combat { actor, pairs },
             loc,
@@ -451,14 +428,7 @@ impl Parser {
 
     fn parse_incoming_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
         let actor = self.expect_ident()?;
-        let mut pairs = Vec::new();
-        let mut keys = BTreeSet::new();
-        while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-            let k = self.unique_key(&mut keys)?;
-            self.expect(&TokenKind::Eq)?;
-            pairs.push((k, self.parse_expression()?));
-        }
-        self.expect(&TokenKind::Semicolon)?;
+        let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
             kind: DeclarationKind::Incoming { actor, pairs },
             loc,

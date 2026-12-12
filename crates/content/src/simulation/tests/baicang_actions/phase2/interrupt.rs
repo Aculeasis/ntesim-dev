@@ -13,17 +13,6 @@ fn scenario(time: u64) -> GameScenarioRequest {
     req
 }
 
-fn skill(time: u64) -> GameActionCommand {
-    make_action(
-        time,
-        0,
-        "GA_Cang_Skill",
-        "GE_Player_Cang_Skill_Damage",
-        0,
-        14_000_000,
-    )
-}
-
 #[test]
 fn pre_actor_skill_interrupt_cancels_damage_and_uses_three_second_cancel_cooldown() {
     for (next, complete) in [(3_009_999, false), (3_010_000, true)] {

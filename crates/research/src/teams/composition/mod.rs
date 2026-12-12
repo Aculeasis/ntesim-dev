@@ -59,16 +59,9 @@ pub fn enumerate_compositions(
     coverage: &Value,
     variants_csv: &str,
 ) -> Result<CompositionReport, String> {
-    let entities = coverage["entities"]
-        .as_array()
-        .ok_or("coverage entities missing")?;
-    let mut released_char_ids = BTreeSet::new();
-    for e in entities {
-        if e["kind"] == "character" && e["availability"] == "released" {
-            let id = e["id"].as_str().ok_or("character id missing")?;
-            released_char_ids.insert(id.to_string());
-        }
-    }
+    let released_char_ids = crate::teams::released_character_ids(coverage)?
+        .map(|id| id.ok_or("character id missing"))
+        .collect::<Result<BTreeSet<_>, _>>()?;
 
     if released_char_ids.len() < 4 {
         return Err("composition enumeration requires at least four released characters".into());

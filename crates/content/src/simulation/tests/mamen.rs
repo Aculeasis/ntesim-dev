@@ -1,10 +1,8 @@
 use super::*;
+use crate::simulation::tests::support::run_completed;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 
-fn projection_tables() -> BTreeMap<String, serde_json::Value> {
-    super::support::weapon_projection_tables()
-}
+use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
     serde_json::from_value(json!({
@@ -327,12 +325,7 @@ fn mamen_cosmos_bonus_adds_two_stacks_into_the_damage_zone() {
     // Multiplicative reading rejected: (1 + 1/10) x (1 + 1/20) = 231/200 = 1.155;
     // D' = 500 x 1.155 = 577.5 -> ties-up 578, not 575.
     let req = cosmos_fixture();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = run_completed(&req);
     assert_eq!(rounded(&report), vec![550, 575, 550, 550, 550, 550]);
 
     let mut bare = req.clone();
@@ -466,10 +459,5 @@ fn mamen_missing_weapon_fons_fails_only_when_passive_damage_is_reached() {
 #[test]
 fn mamen_cosmos_scenario_completes() {
     let req = cosmos_fixture();
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    run_completed(&req);
 }

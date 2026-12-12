@@ -1,15 +1,11 @@
 use super::*;
-use serde_json::Value;
+use crate::simulation::tests::support::run_completed;
 
 const SOURCE: &str = include_str!("../../../../../examples/tiger-tally-cycles.nte");
 
-fn exact(value: &Value) -> ExactFraction {
-    serde_json::from_value(value.clone()).unwrap()
-}
+use crate::simulation::tests::support::exact;
 
-fn fraction(n: u128, d: u128) -> ExactFraction {
-    ExactFraction::new(n, d).unwrap()
-}
+use crate::simulation::tests::support::fraction;
 
 fn request() -> GameScenarioRequest {
     let executed = PreparedSourceScenario::new(SOURCE, Default::default(), &Default::default())
@@ -250,7 +246,7 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_sequential_decay_and_ener
 
 #[test]
 fn tiger_tally_buff_applies_to_the_native_melee_tagged_branch_and_plunge() {
-    use super::hathor_actions::make_action;
+    use crate::simulation::tests::support::make_action;
     let mut original = crate::dsl::compiler::compile_scenario(
         "options duration=8 crit=fixed;
         hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -320,12 +316,7 @@ fn tiger_tally_buff_applies_to_the_native_melee_tagged_branch_and_plunge() {
                 },
             );
         }
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{} {}",
-            report["halt_diagnostic"], report["rejected_action"]
-        );
+        let report = run_completed(&req);
         let hit = report["hit_receipts"]
             .as_array()
             .unwrap()
