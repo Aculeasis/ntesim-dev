@@ -163,6 +163,11 @@ export class SimulationController {
         this.pool.count > 1 &&
         !(payload as { resume?: unknown })?.resume
       ) {
+        const fail = (error: unknown) => {
+          if (this.activeTask?.id !== id) return;
+          this.terminateWorker();
+          this.activeTask.reject(error instanceof Error ? error : new Error(String(error)));
+        };
         void executeParallelNte({
           payload: payload as { source: string },
           callbacks,
@@ -170,15 +175,9 @@ export class SimulationController {
           wasmSource: this.wasmSource,
           isCurrent: () => this.activeTask?.id === id,
           signal: lifecycle.signal,
-          finish,
-          resolve: resolve as (value: unknown) => void,
-          reject,
-        }).catch((error) => {
-          if (this.activeTask?.id === id) {
-            this.terminateWorker();
-            this.activeTask.reject(error instanceof Error ? error : new Error(String(error)));
-          }
-        });
+          resolve: this.activeTask.resolve,
+          reject: fail,
+        }).catch(fail);
         return;
       }
       try {

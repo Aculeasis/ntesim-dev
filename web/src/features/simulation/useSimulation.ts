@@ -8,6 +8,10 @@ import type { FailedSourceTrial } from '../../domain/contracts/source';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { errorMessage } from '../../components/ui/format';
 export type RunStatus = 'idle' | 'running' | 'completed' | 'stopped' | 'failed';
+export function resumablePrefix(status: RunStatus, result: TrialResult | null) {
+  return status === 'stopped' && result?.partial && result.samples.length > 0 ? result : null;
+}
+
 export function useSimulation() {
   const client = useRef<SimulationController | null>(null);
   const [result, setResult] = useState<TrialResult | null>(null),
@@ -114,7 +118,10 @@ export function useSimulation() {
     runId,
     run,
     loadReport,
-    resume: () => result && run(source, 0, result),
+    resume: () => {
+      const prefix = resumablePrefix(status, result);
+      if (prefix) return run(source, 0, prefix);
+    },
     cancel: () => client.current?.cancel(),
     controller,
   };

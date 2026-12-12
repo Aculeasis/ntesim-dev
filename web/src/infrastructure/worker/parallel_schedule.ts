@@ -1,3 +1,6 @@
+import type { TrialSample } from '../../domain/contracts/trials';
+import type { SourceExecution } from '../../domain/contracts/source';
+import { decodeObservationSamples } from '../wasm/observation-samples';
 import { FLUSH_COST_RATIO, MAX_FLUSH_INTERVAL, MIN_FLUSH_INTERVAL } from './pool';
 import { throwDiagnostics } from '../wasm/script';
 import { sendWorkerRequest } from './parallel_transport';
@@ -8,16 +11,40 @@ export const TARGET_CHUNK_MS = 200;
 export const PROGRESS_INTERVAL_MS = 60;
 
 export interface ChunkResult {
-  first_execution?: any;
-  failure?: any;
-  samples: any[];
-  observations?: any[];
+  first_execution?: SourceExecution | null;
+  failure?: SourceExecution | null;
+  samples: TrialSample[];
+  observations?: { sample: TrialSample }[];
   observations_bin?: Uint8Array;
 }
 
-export interface ReadyChunk {
-  offset: number;
-  res: ChunkResult;
+function matchesSeed(execution: SourceExecution, seed: number) {
+  return execution.request?.seed === seed && execution.report?.seed === seed;
+}
+
+export function validateChunk(
+  chunk: Omit<ChunkResult, 'samples'>,
+  offset: number,
+  count: number,
+  initialSeed: number,
+): ChunkResult {
+  const samples =
+    chunk.observations_bin instanceof Uint8Array
+      ? decodeObservationSamples(chunk.observations_bin)
+      : chunk.observations?.map((row) => row.sample);
+  const seed = initialSeed + offset;
+  const { first_execution, failure } = chunk;
+  if (
+    !samples ||
+    (failure ? samples.length >= count : samples.length !== count) ||
+    samples.some((sample, index) => sample?.seed !== seed + index) ||
+    Boolean(first_execution) !== (offset === 0 && !failure) ||
+    (first_execution && !matchesSeed(first_execution, seed)) ||
+    (failure && !matchesSeed(failure, seed + samples.length))
+  ) {
+    throw new Error('Worker returned an invalid trial chunk');
+  }
+  return { ...chunk, samples };
 }
 
 export function chooseChunkCount(
@@ -39,9 +66,9 @@ export function nextFlushInterval(flushCost: number): number {
   return Math.min(Math.max(flushCost * FLUSH_COST_RATIO, MIN_FLUSH_INTERVAL), MAX_FLUSH_INTERVAL);
 }
 
-export function formatChunkFailure(offset: number, ready: ChunkResult): string {
-  const diagnostic = ready.failure.diagnostic;
-  return `${diagnostic ? `Line ${diagnostic.loc.line}, column ${diagnostic.loc.column}: ` : ''}Trial ${offset + ready.samples.length + 1} halted: ${diagnostic?.message ?? ready.failure.report?.halt_diagnostic ?? 'execution is not eligible'}`;
+export function formatChunkFailure(failedOffset: number, failure: SourceExecution): string {
+  const diagnostic = failure.diagnostic;
+  return `${diagnostic ? `Line ${diagnostic.loc.line}, column ${diagnostic.loc.column}: ` : ''}Trial ${failedOffset + 1} halted: ${diagnostic?.message ?? failure.report?.halt_diagnostic ?? 'execution is not eligible'}`;
 }
 
 export async function prepareParallelSource(options: {

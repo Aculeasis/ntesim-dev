@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SimulationController } from '../src/infrastructure/worker/controller.ts';
+import {
+  checkChunkRanges,
+  checkBufferedCancellation,
+  checkOrderedFailures,
+  stopWithGap,
+  withoutTiming,
+} from './parallel-trial-cases.mjs';
 import { engine } from './native-compiler.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { installControlledTrialWorker } from './fixtures/controlled_trial_worker.mjs';
@@ -8,25 +15,36 @@ import { installControlledTrialWorker } from './fixtures/controlled_trial_worker
 const bytes = fs.readFileSync(
   new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
 );
-const source = `options duration=10 iteration=7 seed=42 crit=random;
+const source = `options duration=10 iteration=51 seed=42 crit=random;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 target hp=100000000 def=0 resist%=0; active mint;
 while .time < 3 { mint attack; wait(1); }`;
 const compiled = engine.compileSource(source).compiled;
 assert.ok(compiled);
-const direct = Array.from({ length: 7 }, (_, i) =>
+const direct = Array.from({ length: compiled.trials }, (_, i) =>
   engine.runSourceSample({ compiled, seed: 42 + i }),
 );
-const summary = engine.invoke('aggregate_trials', {
-  request: compiled.request,
-  total: 7,
-  reports: direct.map((e) => e.report),
-  elapsed_ms: 0,
-}).data;
+function summarize(count, elapsed_ms) {
+  return engine.invoke('aggregate_trials', {
+    request: compiled.request,
+    total: compiled.trials,
+    reports: direct.slice(0, count).map((e) => e.report),
+    elapsed_ms,
+  }).data;
+}
+const summary = summarize(compiled.trials, 0);
+
+checkChunkRanges(summary.samples);
 
 const delivery = installControlledTrialWorker();
-const controller = new SimulationController({ wasmSource: bytes, workerCount: 4 });
+const controller = new SimulationController({
+  wasmSource: bytes,
+  workerCount: 1,
+  timeoutMs: 30000,
+});
 try {
+  const sequential = await controller.execute('SIMULATE_NTE', { source });
+  controller.setWorkerCount(4);
   const updates = [];
   const result = await controller.execute(
     'SIMULATE_NTE',
@@ -37,7 +55,13 @@ try {
   assert.equal(updates[0].aggregate.completed, 1);
   assert.equal(updates[0].partial, true);
   assert.equal(updates[0].samples.length, 1, 'Deltas cannot mutate an earlier delivered prefix');
-  for (const update of updates) assert.equal(update.samples.length, update.aggregate.completed);
+  assert.deepEqual(withoutTiming(result), withoutTiming(sequential));
+  for (const update of updates) {
+    const n = update.samples.length;
+    assert.deepEqual(update.samples, sequential.samples.slice(0, n));
+    const expected = summarize(n, update.aggregate.elapsed_ms);
+    assert.deepEqual(update.aggregate, expected.aggregate);
+  }
   assert.equal(result.partial, false);
   assert.deepEqual(result.samples, summary.samples);
   assert.deepEqual(result.aggregate.metrics, summary.aggregate.metrics);
@@ -57,8 +81,6 @@ try {
   assert.deepEqual(result.report, direct[0].report);
   assert.deepEqual(result.occurrences, direct[0].occurrences);
   assert.equal(result.compiled.input.source, source);
-  const edited = engine.editOptions(source, { seed: 100, duration: 15 });
-  assert.notEqual(edited, result.compiled.input.source);
   const sample = await controller.execute('SOURCE_SAMPLE', { compiled: result.compiled, seed: 48 });
   assert.deepEqual(sample, direct[6]);
   const replay = createReplay(sample.request, sample.report);
@@ -98,27 +120,25 @@ try {
   });
   assert.equal(compared.comparison.complete, true);
   assert.equal(compared.comparison.mean_dps_delta.numerator, '0');
-  let prefix;
-  await assert.rejects(
-    controller.execute(
-      'SIMULATE_NTE',
-      { source },
-      {
-        onUpdate: (r) => {
-          prefix = r;
-          controller.cancel();
-        },
-      },
-    ),
-    /cancelled/,
-  );
-  assert.equal(prefix.samples.length, 1);
-  assert.equal(controller.isBusy, false);
-  const resumed = await controller.execute('SIMULATE_NTE', { source, resume: prefix });
-  assert.deepEqual(resumed.samples, result.samples);
-  assert.deepEqual(resumed.aggregate.metrics, result.aggregate.metrics);
-  assert.deepEqual(resumed.report, result.report);
+  const stoppedWorker = controller.worker;
+  const prefix = await stopWithGap(controller, delivery, source);
+  assert.deepEqual(withoutTiming(prefix), withoutTiming(updates[0]));
+  const draft = engine.editOptions(source, { seed: 100, duration: 15 });
+  assert.notEqual(draft, prefix.compiled.input.source);
+  const resumed = await controller.execute('SIMULATE_NTE', {
+    source: prefix.compiled.input.source,
+    resume: prefix,
+  });
+  assert.notEqual(controller.worker, stoppedWorker);
+  assert.deepEqual(withoutTiming(resumed), withoutTiming(sequential));
+  assert.equal(prefix.aggregate.elapsed_ms, 25);
   assert.ok(resumed.aggregate.elapsed_ms >= prefix.aggregate.elapsed_ms);
+  const tamperedPrefix = structuredClone(prefix);
+  tamperedPrefix.samples[0].seed++;
+  await assert.rejects(
+    controller.execute('SIMULATE_NTE', { source, resume: tamperedPrefix }),
+    /retained sample mismatch/,
+  );
   const limited = engine.compileSource(source, { maxSteps: 2000, maxActions: 200 }).compiled;
   assert.ok(limited);
   assert.notDeepEqual(limited.input.limits, prefix.compiled.input.limits);
@@ -134,7 +154,7 @@ try {
   );
   await assert.rejects(
     controller.execute('SIMULATE_NTE', {
-      source: edited,
+      source: draft,
       resume: prefix,
     }),
     /Resume source differs/,
@@ -149,20 +169,7 @@ try {
   const retried = await controller.execute('SIMULATE_NTE', { source });
   assert.deepEqual(retried.samples, result.samples);
   const failedSource = source.replace('while .time < 3 { mint attack; wait(1); }', 'mint burst;');
-  delivery.reorderFailure = {};
-  try {
-    await assert.rejects(controller.execute('SIMULATE_NTE', { source: failedSource }), (error) => {
-      assert.match(error.message, /Line 4, column 6: Trial [2-7] halted/);
-      assert.equal(error.failure.execution.report.execution_completed, false);
-      assert.equal(error.failure.execution.diagnostic.code, 'admission');
-      assert.ok(
-        error.failure.execution.request.seed >= 43 && error.failure.execution.request.seed <= 48,
-      );
-      return true;
-    });
-  } finally {
-    delivery.reorderFailure = undefined;
-  }
+  await checkOrderedFailures(controller, delivery, source, failedSource, sequential, summarize);
   const failedCompiled = engine.compileSource(failedSource).compiled;
   const failed = await controller.execute('EXPORT_SOURCE_REPORT', {
     compiled: failedCompiled,
@@ -311,32 +318,7 @@ try {
     Number(settled),
   );
 
-  // Holding the oldest chunk no longer blocks other compute workers from
-  // committing and advancing progress.
-  const tailReady = new Promise((ready) => {
-    delivery.heldFirstChunk = { tail: new Set(), sent: 0, received: 0, ready };
-  });
-  let runningProgress = false;
-  const blocked = controller.execute(
-    'SIMULATE_NTE',
-    {
-      source: source
-        .replace('iteration=7', 'iteration=401')
-        .replace('while .time < 3 { mint attack; wait(1); }', 'wait(1);'),
-    },
-    { onProgress: (_pct, stage) => (runningProgress ||= stage.startsWith('Running ')) },
-  );
-  const stopped = assert.rejects(blocked, /cancelled/);
-  try {
-    await Promise.race([tailReady, blocked]);
-    await new Promise((done) => setImmediate(done));
-    assert.ok(delivery.heldFirstChunk.sent >= 6);
-    assert.ok(runningProgress);
-  } finally {
-    delivery.heldFirstChunk = undefined;
-    controller.cancel();
-  }
-  await stopped;
+  await checkBufferedCancellation(controller, delivery, source, sequential);
 } finally {
   controller.terminateWorker();
   delete globalThis.Worker;
