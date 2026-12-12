@@ -234,7 +234,7 @@ Shared `Remora` (`Cosmos + Lakshana`) reaction handling SHALL provide an owner-s
 
 `ntesim-data`, `ntesim-content`, `ntesim-research`, and Studio contracts SHALL include Elyms (`character:1090`, slug `elyms`, script alias `Elyms`) in the released roster, supporting live `weapon:fork_elyms` pairing, `Aim` binding, `FOLLOW_UP_DAMAGE_TAG` on `Remembrance` packets, `elyms_hit` energy attribution, and regenerated `catalog.json`/`names.json` assets while preserving `recommended-gear.csv` unchanged.
 
-#### Scenario: Enumerate 25 released characters and 12650 combinations including Elyms
+#### Scenario: Include Elyms in the released catalog and compositions
 - **WHEN** `ntesim-data`, `ntesim-research`, `ntesim-wasm`, and Studio catalog/localization tests query released characters and four-member combinations
 - **THEN** the released catalog and compositions use the current counts from the released roster requirement and include `character:1090` (`elyms` / `Elyms`)
 - **AND** `presets/research/recommended-gear.csv` remains unmodified

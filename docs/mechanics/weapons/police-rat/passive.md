@@ -45,19 +45,3 @@ The manager's Blueprint calls `SummonAI`, and `Fork_mon_34_Yellow_BP` has three 
 Explicit `haniel arc` by the living, active wearer starts the modeled 30s summon and wearer cooldown. The model emits one Physical ATK hit each second from +1s through +30s, reads live wearer and target stats, and continues off field until wearer defeat. Pending owner hits cancel on defeat. A second admission at exact cooldown readiness keeps continuing resources and records a new generation and its own Arc command parent. The input receipt retains the resolved Arc ability under [ADR-0012](../../../decisions/0012-admitted-arc-input-identity.md).
 
 Each modeled tick keeps the previous living dummy or selects the lowest living index. Every living dummy is in range. The train ends when no living dummy remains. A same-time defeat after selection can cancel delivery, with no second selection on that tick. Native recipient selection, damage element behavior and stat capture remain unverified.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (512.0).
-  - Secondary stat `AtkUp` adds into its corresponding percentage stat zone.
-  - Passive modifiers add into their corresponding formula zones (`AtkUp` in ATK%, `DamageUp` in general/elemental damage bonus `M_bonus`).
-- **Independent Verification Case**:
-  - A level 80 character with 600 base ATK equips level 80 Hethereau's Keeper with 512 base weapon ATK.
-    - Base ATK = 600 + 512.0 = 1112.0.
-    - Secondary Stat `AtkUp` contributes +27.50% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.
-
-The shared [two-cycle script](../../../../examples/officer-whisker-cycles.nte) uses a legal A0 Haniel build, explicit Boss/non-Boss dummy assumptions and an ordinary attack before Arc. Activations at 0.887510/60.887510s produce 60 off-field ticks through 30.887510/90.887510s, attributed to their respective commands 1/6. Rust sets compiled ATK and base ATK to 1000 with zero other bonuses: the unconditional ATK and follow-up coefficient give **1150,1468.75,1800,2143.75,2500** noncrit at T1..T5. Retargeting to the explicit Boss dummy gives **1322.5,1725.78125,2160,2626.09375,3125**; its Psyche immunity does not suppress Physical hits. This checks separate live ATK and additive damage zones without duplicating gear in authored stats.
-
-The off-field team-buff test combines Good Boy's 10% ATK and 6% control upgrade on Haniel's 1,000 base ATK with Sakiri's ordinary Burst bonus of 30% of her 1,094 base ATK. It expects `1150 + 160 + 328.2 = 1638.2` during 5–25s. Other Rust checks cover exact-time wearer defeat, target defeat, cooldown continuity and invalid Arc parent links. The source script and its replay exercise both cycles across all five refinements, including retargeted Boss recipients. The web fixture checks Arc transport parity.

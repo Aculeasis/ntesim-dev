@@ -93,5 +93,4 @@ without gauges still defeats ordinary targets but grants no Broken bonus or
 healing. Native live source and JSON request replay retain the complete reports
 across all refinements. The existing unit boundary
 retains live Max HP/healing modifiers, overflow, other-killer and dead-wearer
-checks. This validates the disclosed `weapons.whale_v1` model; remaining public
-controls/cancellation acceptance stays Q4-L3.
+checks. This validates the disclosed `weapons.

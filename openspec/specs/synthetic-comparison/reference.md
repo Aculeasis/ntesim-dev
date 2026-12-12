@@ -65,14 +65,4 @@ They share the same 30-microsecond horizon and initial context. Every candidate
 has one fewer settled hit, so per-seed damage differences are -10 or -25 health
 quanta. This illustrates paired accounting, not a recommended rotation.
 
-Current tests cover identical variants, signed differences,
-constant per-hit changes, mixed failures/pending horizons, context/work rejection,
-negative/large-value variance oracles, input order and deterministic replay. Native CLI verification independently recomputes per-seed signed deltas, exact
-means, sample variance/standard error, five-input hashes and exit codes 0/1/2.
-Saved local results: `target/validation/compare/verification.json`.
-
-The [explicit synthetic candidate search](../synthetic-search/reference.md) now ranks finite
-provided lists under a declared objective. Automatic game build/parameter search,
-game formula/kit/equipment adapters and useful checked combat comparisons remain
-pending. Legacy Reference guide study is optional; synthetic checks alone do not establish
-combat-model correctness.
+The [Rust tests](../../../crates/research/src/trials/compare/tests.rs) cover preflight, complete and incomplete execution, result identity and reporting.

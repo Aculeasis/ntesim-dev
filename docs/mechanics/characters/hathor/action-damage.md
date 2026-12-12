@@ -72,8 +72,7 @@ A1's first-held reward. `.hathor.res.power` reads the settled pool;
 predicate as actions. `source_power` checks two continuing taps with Power5/6:
 only one accepted unit in the first case pays5 direct energy, independent of
 Charge Efficiency and teammate sharing; both later taps overflow at cap.
-Queries preserve complete seeded reports and direct native replay. Public
-Cyclone/held input selection remains the source-action integration task.
+Queries preserve complete seeded reports and direct native replay. The live source runner reaches the selected held Skill and Cyclone paths.
 
 Rust checks exact contacts/recovery/CD boundaries, notify-before-interruption
 causality, one/three-dummy resources, direct energy with Charge Efficiency2
@@ -194,9 +193,7 @@ exact compiled ATK2974.5 becomes4153.5 from Power6/base1310. Raging Flames Q
 uses one additive1.35 zone with DEF.5/RES.8. Without Cyclone spending, final Power
 is6 from14 requests/8 excess, energy22+341/500 with132 overflow/200 spent, and
 Cycle100+331/500 with440 overflow. Native aggregation, seeded replay and JSON/
-binary adapter checks preserve those continuing states. Cyclone's real chain,
-1/2/3 spends, DEF/A4 and ATK-only cleanup remain the next dependency, followed
-by secondary actions/combat controls; this fixture is not full-kit acceptance.
+binary adapter checks preserve those continuing states. This fixture isolates Power and Burst without spending Power on Cyclone.
 
 ### Executable paid Cyclone prerequisite
 
@@ -747,8 +744,7 @@ These notes describe the caller-timed path. See [full-kit acceptance](#executabl
 - GA_Hathor_Skill2 is the distinct Redirect Skill: Cyclone Strike, which spends Express Delivery Power during Emergency Delivery. It is rejected by the bounded model because its native packet train, exact cost, timing, and A4 crit consumption are unresolved.
 - GA_Hathor_UltraSkill public primary packet is GE_Player_Hathor_UltraSkill1_Damage, delivering a 3-hit packet train (two GE_Player_Hathor_UltraSkill1_Damage plus one GE_Player_Hathor_UltraSkill2_Damage). Native coefficients at Burst levels 1/8/9 are 0.962/1.649/1.781 for UltraSkill1 and 5.076/8.699/9.395 for UltraSkill2; category Q/LAKSHANA metadata stays source-bound. The bounded model starts Emergency Delivery for the frozen 5s duration (+15% ATK), retains existing Power, and prevents modeled Skill Power gains for the duration. Switching away ends Emergency Delivery immediately and retains Power.
 - Resonance 3 activates at awakening >= 3 and adds +1 level to Melee, Skill, and UltraSkill without manual overrides.
-- Awakening passive effects modeled: A3 grants +15% damage bonus to non-boss targets; A5 grants +1% damage per Express Delivery Power stack up to 15%; A6 grants +30% Crit DMG during Emergency Delivery; resonance_6 grants 10% DEF ignore during Emergency Delivery. A1's first-hold grant, A2's natural-expiry grant, and A4's +25% Crit Rate on the next successful Cyclone Strike are not modeled because their hold, expiry, or Cyclone dispatch transitions are unsupported.
-- Canonical arbitrary awakening selections: modeled damage effects use selected identities; the unmodeled A1/A2/A4 action transitions do not grant effects from selection alone. Emergency Delivery DEF ignore and talent levels remain count-based resonance bonuses. Existing unsupported owner mechanics remain pending.
+- Awakening passive effects modeled: A3 grants +15% damage bonus to non-boss targets; A5 grants +1% damage per Express Delivery Power stack up to 15%; A6 grants +30% Crit DMG during Emergency Delivery; resonance_6 grants 10% DEF ignore during Emergency Delivery. The caller-timed fixture isolates ordinary casts. The native source paths own the A1 first-hold grant, A2 natural-expiry grant and A4 Cyclone bonus.
 
 ## Configured alternate Skill grant
 
@@ -896,7 +892,7 @@ Source descriptions and selected IDs: `1025AwakenEffect#/rows/1025/AwakenEffectS
 
 ### Recovered Power predicates and stamina boundaries
 
-The initial bundle's `JumpSection_Con_Hathor_Skill2_2_Check:CanApplyEffect` (`#/1/ScriptBytecode`, statements 121/203/277/311) reads the mesh owner's ASC and accepts **`Buff_HathorAngerStack` count >= 2 AND `Buff_HathorAngerActive` present**. `JumpSection_Con_Hathor_Skill2_3_Check` uses threshold **3**. The later caller pass locates them in the saved **Hathor_Skill2_1/2** notify objects (`#/18`); those animation exports retain unrelated notify-read errors. Native jump priority, consumption and ordering against the active carrier remain necessary for a complete Cyclone sequence. Source:  and `hathor-condition-callers.txt`.
+The initial bundle's `JumpSection_Con_Hathor_Skill2_2_Check:CanApplyEffect` (`#/1/ScriptBytecode`, statements 121/203/277/311) reads the mesh owner's ASC and accepts **`Buff_HathorAngerStack` count >= 2 AND `Buff_HathorAngerActive` present**. `JumpSection_Con_Hathor_Skill2_3_Check` uses threshold **3**. The later caller pass locates them in the saved **Hathor_Skill2_1/2** notify objects (`#/18`); those animation exports retain unrelated notify-read errors. Native jump priority, consumption and ordering against the active carrier remain necessary for a complete Cyclone sequence. Source: `hathor-condition-callers.txt`.
 
 `Calc_Hathor_AngerActiveAtkUp:CustomCalculateBaseMagnitude` (`#/2`, statements 0..379) evaluates `DT_HathorEffectFigure:Buff_HathorAngerActive_AtkUp` at coordinate zero and multiplies it by `max(owner ASC Buff_HathorAngerStack count, 0)` on successful curve lookup. The expansion's `Calc_Hathor_AddQEnergy` instead reads the **instigator's** `Buff_Hathor025_AddQEnergy_CheckStack` and multiplies by `Buff_Hathor025_AddQEnergy` at coordinate zero. Neither helper consumes stacks. Do not conflate their owners or invent read/consume ordering; failed paths are not inferred grants.
 
@@ -931,7 +927,7 @@ Initial warning-free **GA_Hathor_Skill2:K2_CanActivateAbility** (`#/5`) checks t
 
 Initial **DamageActor_HathorSkill1Power#/5 → ExecuteUbergraph#/2**, 1209..1318, validates its owner player and registers **AsyncTaskSetTimer(self,null,0.25,true,false,-1,true)**, binding its timer callback and the player's **OnAbilityEndEvent**. The timer callback (`#/4` → `/2`, 942 → 15) asks whether the player's **current montage contains a section named Power or PowerLoop**. It does not ask whether the current section is one of those names. If neither exists it requests actor destruction at 927. Crucially, both branches then pop to the previously pushed **225** continuation: the false branch does not simply return after destruction. The continuation selects **DamageRange_Hathor_Skill1Power1** at GetSpanLifeTimeSinceCreation(true) **<1.5**, **...Power2** at **1.5≤age<3**, or **...Power3** at **age≥3**. Exact boundary samples 1.5 and 3 therefore select stages 2 and 3; native destruction/application ordering determines whether the last request can settle.
 
-Each reached callback obtains the owner's **GA_Hathor_Skill** level by CharacterItemNetID, constructs/applies a container using the selected range and CDO's **GE_Player_Hathor_Skill1Power_Damage, Buff_HathorAnger_GazeEx and Buff_HathorAnger_Gaze_Menu**. These locate the held-action requests feeding Gaze rather than relying only on the buff's completion events. The AbilityEnd callback (`#/3` → `/2`, 1366..1447) destroys the actor only when the ended ability's exact class equals **GA_Hathor_Skill**; ReceiveDestroyed ends the timer task. Native task clock/first callback, age scaling, per-target application, Gaze acceptance and pending-hit cleanup remain open. The named CDO fields are reached and functions decode completely; the actor CDO retains an inherited-field read warning. Source:  and `field-source-config.txt`.
+Each reached callback obtains the owner's **GA_Hathor_Skill** level by CharacterItemNetID, constructs/applies a container using the selected range and CDO's **GE_Player_Hathor_Skill1Power_Damage, Buff_HathorAnger_GazeEx and Buff_HathorAnger_Gaze_Menu**. These locate the held-action requests feeding Gaze rather than relying only on the buff's completion events. The AbilityEnd callback (`#/3` → `/2`, 1366..1447) destroys the actor only when the ended ability's exact class equals **GA_Hathor_Skill**; ReceiveDestroyed ends the timer task. Native task clock/first callback, age scaling, per-target application, Gaze acceptance and pending-hit cleanup remain open. The named CDO fields are reached and functions decode completely; the actor CDO retains an inherited-field read warning. Source: `field-source-config.txt`.
 
 ### Damage-trigger caller joins
 
@@ -965,7 +961,7 @@ The independently recovered **Con_Hathor_AngerActive_AtkUp_Del#/2**, bound at th
 
 The separate Normal Branch check (`GA_Hathor_Melee#/20 → JumpSection_Con_Hathor_Branch_Check#/1`) returns **NOT target.IsInFloatingEffect(0)** for a valid ability target, explicit true on failed target cast. This differs from the already recorded Skill2 stage-count checks and does not prove successful native jump priority, final spending or real cancel windows.
 
-All cited effect/condition exports are warning-free; animation warnings are scoped above. Source projections: , `hathor-gaze-end-functions.txt`, `hathor-condition-callers.txt`, `hathor-gaze-carriers.txt`, `hathor-gaze-consumer-carriers.txt`, `hathor-resource-producer-callers.txt` and `ninth-trigger-config.txt`; the scalar rows are in **DT_HathorEffectFigure**. The full roster/shared function catalog, rather than the earlier name-filtered survey, now supplies the remaining candidate list.
+All cited effect/condition exports are warning-free; animation warnings are scoped above. Source projections: `hathor-gaze-end-functions.txt`, `hathor-condition-callers.txt`, `hathor-gaze-carriers.txt`, `hathor-gaze-consumer-carriers.txt`, `hathor-resource-producer-callers.txt` and `ninth-trigger-config.txt`; the scalar rows are in **DT_HathorEffectFigure**. The full roster/shared function catalog, rather than the earlier name-filtered survey, now supplies the remaining candidate list.
 
 ### Anger stack listeners and Gaze cleanup
 

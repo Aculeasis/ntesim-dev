@@ -1,8 +1,7 @@
 # Voice of the Voyager
 
 `weapon:fork_GoldRecord` is an S-rank Plasma Arc (Orange, Group Three).
-Its Linko (`1072`) equip entry controls the weapon skin. All compatible Plasma
-wearers can equip it. It debuted in the September 9, 2026 Soundscape Special
+The source lists Linko (`1072`) in `ExclusiveCharacterIDArray`. The simulator validates Plasma group compatibility. The list’s native equip and cosmetic semantics remain unverified. It debuted in the September 9, 2026 Soundscape Special
 Arc Research Program. [Official release notice](https://nte.perfectworld.com/en/article/news/gamenews/20260908/263947.html)
 
 ## Base stats and scaling

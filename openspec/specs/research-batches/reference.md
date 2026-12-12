@@ -10,20 +10,12 @@ Caller budgets bound per-run events (1..=10000), total worst-case events (<=1000
 
 Each row binds canonical transformed/seeded input and canonical full runner report hashes. Failed/pending trials retain partial runner traces. Engine errors without a report retain a diagnostic and null damage/event metrics; the batch marks event counts incomplete rather than inventing zero. All timing statistics are withheld if any requested trial fails, remains pending, errors or cannot be retained. Complete experiments supply exact minimum, maximum, sum and rational mean, with explicitly approximate sample variance and standard error. These describe variation under the supplied RNG hypothesis; missing/unbounded game-model and timing evidence is separate.
 
-Original scenario bytes, batch bytes, length-prefixed combined input, engine identity and audited package metadata bind the CLI report. Seed order is preserved within each timing condition. Full successful reports replay from transformed inputs and hashes. This batch has no worker scheduling, checkpoint restoration or continuous-state cycle proof.
+Original scenario bytes, batch bytes, length-prefixed combined input and engine identity bind the CLI report. Seed order is preserved within each timing condition. Full successful reports replay from transformed inputs and hashes. This batch has no worker scheduling, checkpoint restoration or continuous-state cycle proof.
 
 Timing and seed transformations preserve the selected mechanics. Sampling statistics measure variation under the configured timing and RNG policies.
 
 Exit 0 means the complete declared experiment was produced; exit 2 preserves an incomplete experiment; exit 1 rejects invalid domains/input/integrity. Even exit 0 retains `status: INCOMPLETE` and `acceptance_ready: false`.
 
-From `ntesim/`:
+See the [runbook example](../../../docs/RUNBOOK.md#structured-research-examples) for native invocation.
 
-```powershell
-python tools/cargo.py build --locked --offline -p ntesim-cli
-target/debug/ntesim.exe batch-game data/global-2026-10-04 examples/research-crit.json examples/research-game-batch.json
-python tools/check.py -- python tools/verify_game_batch.py
-```
-
-Rust tests own packet expansion, damage/RNG rules, explicit domains, work/receipt caps, engine errors, pending hits, exact fraction statistics and immutable timing fields. `tools/verify_game_batch.py` checks 1000 seeds across all three conditions (3000 runs), independently recomputes aggregate statistics from serialized run values and compares unscaled seeds 0/42/999 with separate `run-game` CLI executions. It preserves byte-identical replay, two preflight rejections and six incomplete mutations, including a timing collision. It does not assume one hit per authored action or reimplement Mint damage/PCG in Python. Current run outputs under `target/reviews/q10-research-batch/` record those boundaries and measured CLI wall time including audit/output; they do not establish full gameplay acceptance. Use the verifier and Rust tests as current evidence; generated receipts are disposable run outputs.
-
-Current request examples are [the scenario](../../../examples/research-crit.json) and [the batch](../../../examples/research-game-batch.json). The verifier writes generated requests and receipts to `cache/reviews/q10-research-batch/`.
+The [Rust tests](../../../crates/research/src/trials/game_batch/tests.rs) cover trial limits, timing transforms, retained receipts and incomplete statistics.

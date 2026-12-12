@@ -10,4 +10,4 @@ Known configured mitigation/absorption/HP settlement services are in [incoming d
 
 Checked leads: native monster/skill/figure tables, source descriptions and owner receipts. The deterministic scripted enemy harness's movement/phases/auto field transfer are technical fixture policies, not automatically gameplay rules. Explicit current runner hurt is separate from the harness's enemy-defense model.
 
-Return on a reached profile/window/trigger rule or reviewed bounded scenario model with independent absorption/HP-loss/expiry/callback checks. Implementation of accepted scenario hurt and assumed-success syntax remains in Q4-L5.
+Return on a reached profile/window/trigger rule or reviewed bounded scenario model with independent absorption/HP-loss/expiry/callback checks. See [source declarations](../../NTE_DSL.md#scenario-damage-fixed-incoming-and-periodic-hurt-every) for the supported authoring surface.

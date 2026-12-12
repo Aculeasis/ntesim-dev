@@ -15,14 +15,14 @@ Each row gives values per packet from `DT_SkillDamageData`. ATK coefficients bel
 | Staccato blast, ordinary / powered | 1 per slot | .258 / .438 | 1.300 / 1.288 | 2.100 / 2.146 | .300 / .258 |
 | Staccato Critical Dodge bullet, ordinary / powered | 4 | .400 / .680 | 1 | 1.675 | .625 |
 | Critical Riposte | 1 | 1.950 | 6.5 | 10.8 | 2.5 |
-| Plunge | 1 | 1.300 Ã— (1 + height bonus) | 6.5 | 10.8 | 1.3 |
+| Plunge | 1 | 1.300 × (1 + height bonus) | 6.5 | 10.8 | 1.3 |
 | Dissonance | 1 | 2.000 | 5.3 | 0 | 2.5 |
 | Cadenza Aria | 1 | 1.000 | 6.7 | 11.1 | 1.3 |
 | Canon Chorus, initial | 5 | .890 | 0 | 0 | .445 |
 | Canon Chorus, final | 1 | .552 | 0 | 0 | .276 |
 | Harmonics | 3 | .500 | 0 | 0 | 0 |
 
-One full Legato chain contributes 14.2 Ultimate, 23.701 Cycle and 2.799 Break against a single eligible target at unit efficiency. Canon Chorus costs 120 Ultimate, the capacity of Aurelia's pool, and contributes 2.501 Break per eligible target. Ultimate grants require positive HP loss and distribute 100% of the row to Aurelia and 60% to each other living ally, before each recipient's efficiency. Only Aurelia gains Cycle from her packets, scaled by Cycle gain efficiency. A packet with several recipients grants each resource once. Break settles separately for each eligible recipient with a declared gauge. [Energy accounting](../../shared/energy-accounting.md) Â· [Break](../../shared/content-break-model.md)
+One full Legato chain contributes 14.2 Ultimate, 23.701 Cycle and 2.799 Break against a single eligible target at unit efficiency. Canon Chorus costs 120 Ultimate, the capacity of Aurelia's pool, and contributes 2.501 Break per eligible target. Ultimate grants require positive HP loss and distribute 100% of the row to Aurelia and 60% to each other living ally, before each recipient's efficiency. Only Aurelia gains Cycle from her packets, scaled by Cycle gain efficiency. A packet with several recipients grants each resource once. Break settles separately for each eligible recipient with a declared gauge. [Energy accounting](../../shared/energy-accounting.md) · [Break](../../shared/content-break-model.md)
 
 ## Public timing
 

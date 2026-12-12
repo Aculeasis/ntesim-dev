@@ -38,9 +38,17 @@ Use short behavior requirements with concrete GIVEN/WHEN/THEN scenarios. Keep pu
 
 ### Direct workflow
 
-Start requested audits, documentation maintenance, behavior-preserving refactors, and local fixes directly. Scope may span components and emerge from the review. Apply confirmed edits in increments that can be reviewed and verified independently. If a finding calls for a material change to architecture, tooling, a public contract, or behavior, use a tracked change for that work and continue independent maintenance directly.
+Apply confirmed maintenance edits in increments that can be reviewed and
+verified independently. The [workflow requirements](../openspec/specs/development-workflow/spec.md)
+define when a finding needs a tracked change. Continue independent maintenance
+directly.
 
-Correct accepted requirements and references in place when the intended contract is established. Use code and checks to verify the implementation, and source evidence to resolve mechanics claims. Run the focused checks and review the diff. Run strict OpenSpec validation for spec edits and the normal checkpoint for delivery. Temporary file inventories and findings belong under `cache/`.
+Correct accepted specs and references in place when the intended contract
+is established. Check implementation claims against code and tests, and
+mechanics claims against source evidence. Review the diff and run the
+[applicable checks](#choosing-checks), including strict OpenSpec validation
+for spec edits and the normal checkpoint for delivery. Keep scratch inventories
+and findings under `cache/`.
 
 ## Evidence and modeling
 
@@ -318,7 +326,7 @@ Core mechanics and independent numeric/causal expectations belong in Rust. Remov
 
 The baseline validates privacy, Markdown links/anchors and JSON/TOML syntax. OpenSpec changes run strict active and archived validation. Tooling changes run isolated Python files sharing four logical CPUs. Rust source changes run the Python module-boundary checks through the focused architecture test file or through the full Python suite when selected. Quality uses `python tools/cargo.py fmt --all -- --check` and `python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D warnings`; Java/PMD and quality baselines are retired.
 
-Use `python tools/checkpoint.py run --wasm-smoke` at native integration milestones. `run --full` selects workspace tests, native/WASM parity, Worker and web regression checks. To exercise production Studio in Chrome, run `node tools/web.mjs verify-trials --browser` with the [browser prerequisites](BROWSER_PERFORMANCE.md#reproduce). To verify the actual release archives, run the [native](NATIVE_DISTRIBUTION.md) and [Studio](BROWSER_DISTRIBUTION.md#build-and-exercise) distribution checks against the built ZIPs. These commands can be included in the checkpoint with [`--extra-checks`](BROWSER_DISTRIBUTION.md#acceptance).
+Use `python tools/checkpoint.py run --wasm-smoke` at native integration milestones. `run --full` selects workspace tests, native/WASM parity, Worker and web regression checks. To exercise production Studio in Chrome, run `node tools/web.mjs verify-trials --browser` with the [browser prerequisites](BROWSER_PERFORMANCE.md#reproduce). To verify the actual release archives, run the [native](NATIVE_DISTRIBUTION.md) and [Studio](BROWSER_DISTRIBUTION.md#build-and-exercise) distribution checks against the built ZIPs. These commands can be included in the checkpoint with [`--extra-checks`](RUNBOOK.md#agent-checkpoints).
 
 Successful checks and builds are cached individually under `cache/checkpoint/successes.json`, binding dependency bytes, modes, commands, environment, executables and consumed artifacts. Rust package tests track individual upstream dependency closures, skipping unchanged passing packages when downstream crates or unrelated tests are edited. Builds (`native-build`, `wasm-build`) reuse previous successes when their dependency closures and binary artifacts are unchanged. Failures are never cached. Static and privacy checks run fresh; unknown checks are uncached. A receipt binds the complete unchanged worktree and HEAD; partial staging or edits during checks fail. `run --fresh` forces selected checks to run again. Never edit receipts/cache records to claim success. Read `cache/checkpoint/timings.json` for scope, elapsed times and reuse markers, separating build costs from test execution.
 

@@ -146,7 +146,7 @@ transports two continuing chains through the same engine.
 
 These slices do not complete the selected kit: A2 assists,
 Daydream/Lucid Dream, held Transform, secondary windows and
-Regression interactions remain the C-Iroi-native prerequisite for Q4-L3. The
+The
 existing Dream reservation and current packet/healing/resource slices retain
 their independent checks and narrower clocks.
 

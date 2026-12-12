@@ -14,6 +14,6 @@ Replace an existing matching proc at its original position or insert it once; re
 
 ## Consumers and verification
 
-[Mind Royale example](../../../examples/native-gear-built-game-research.json) and [restricted Fireflies example](../../../examples/native-fireflies-built-game-research.json) deliberately replace caller parameters. `tools/verify_native_gear_projection.py` and `tools/verify_native_fireflies_projection.py` use hash-checked raw exports, independent Fraction/PCG/resource/expiry calculations, insertion/replacement, boundary failures, replay/batches and scoped WASM parity. Their independent source and input checks are maintained in those verifier scripts; source mutations and unsupported scope guards live in content/CLI tests.
+[Mind Royale example](../../../examples/native-gear-built-game-research.json) and [restricted Fireflies example](../../../examples/native-fireflies-built-game-research.json) deliberately replace caller parameters. The owner tests exercise source replacement and reached proc behavior.
 
-Unanswered native consumers/applicability belong to the matching unknown owner cards and [shared applicability](evidence-applicability.md). Existing typed producer integration belongs to the implementation queue.
+Record unresolved native applicability in the matching [equipment owner](../weapons/README.md) or [shared evidence reference](evidence-applicability.md).

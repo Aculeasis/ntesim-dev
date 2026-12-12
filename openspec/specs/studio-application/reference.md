@@ -134,7 +134,7 @@ adopts it and clears the share fragment. Opening the Studio entry without a
 share fragment restores the local draft. Running the loaded source requires a
 separate `Run` action.
 
-Incomplete/hypothetical status survives every chart/view/export. Native errors cannot become successful trials. Failed source trials retain their actual requests, diagnostics, state and exact report exports even when no seed completes. Exact sample CSV/JSON and shared-seed comparisons use the native CLI owners; actor/source/target DPS statistics use each seed's actual relative elapsed time. Final [browser calibration](../../../docs/BROWSER_CALIBRATION.md) and bounded [lifecycle/performance acceptance](../../../docs/BROWSER_PERFORMANCE.md) are accepted; distribution remains in the [OpenSpec changes](../../README.md).
+Incomplete/hypothetical status survives every chart/view/export. Native errors cannot become successful trials. Failed source trials retain their actual requests, diagnostics, state and exact report exports even when no seed completes. Exact sample CSV/JSON and shared-seed comparisons use the native CLI owners; actor/source/target DPS statistics use each seed's actual relative elapsed time. See [browser calibration](../../../docs/BROWSER_CALIBRATION.md) and [distribution](../../../docs/BROWSER_DISTRIBUTION.md) for their respective checks.
 
 Production offline inventory includes app, Worker, CSS, WASM, artwork and runtime licenses. Activation touches only ntesim caches; reload after a new build activates. Development does not register a Service Worker. Existing parity, trial, lifecycle/replay and offline tests establish model/UI compatibility, not strict game correctness.
 

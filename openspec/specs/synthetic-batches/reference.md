@@ -85,16 +85,4 @@ and engine source fingerprint also bind the seed override and source origins.
 
 ## Verification and scope
 
-Current checks cover an independent variance oracle, adjacent large
-integer values, exact totals/replay for every seed, mixed failures, pending
-horizons, gross damage/HP/shield/overkill separation, request/work limits and
-byte/order identities. One CLI test checks batch reporting and seeded replay.
-Native process verification checks exit codes
-0/1/2, byte-identical batches, individual canonical report hashes, independent
-PCG damage totals and Python exact mean/sample-variance oracles; results are
-saved locally in `target/validation/batch/verification.json`.
-
-This is a synthetic ensemble foundation. Native gameplay coverage and continuing cycles remain separate from these synthetic batches; explicit partial-model research RNG/batches already exist. Legacy Reference guide study is optional. The existing browser is a research interface; these checks do not establish gameplay readiness.
-
-The [paired comparison service](../synthetic-comparison/reference.md) now uses this foundation
-for two variants with the same context/seeds and one combined event budget.
+The [Rust tests](../../../crates/research/src/trials/batch/tests.rs) cover independent seeds, completeness, replay and aggregate bounds.

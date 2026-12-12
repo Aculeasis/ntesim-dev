@@ -2,7 +2,6 @@
 
 - Status: accepted
 - Decision date: 2026-11-01
-- Supersedes: [0011](0016-spread-replacement-causality.md)
 - Current owners: [Zankou Scorch](../mechanics/characters/zankou/action-damage.md), [WASM/report parity](../../openspec/specs/wasm-transport/reference.md)
 
 ## Context and decision
@@ -10,8 +9,7 @@
 The native Zankou model spreads an existing Scorch snapshot to other living
 dummies. It preserves offensive ownership and the hit that caused ownership
 replacement. A later Scorch packet on a new recipient therefore legitimately
-references a replacement hit on the original recipient. ADR 0011's requirement
-that every delivered packet share the triggering hit's target was too narrow.
+references a replacement hit on the original recipient.
 
 Keep `esper_cycle_replacement` with its original switch participants, replacement
 owner and earlier `trigger_hit_index`. Validate receipt order and time, and retain
@@ -31,10 +29,8 @@ spread recipient. Dropping the trigger would erase the actual cause. Preserve
 the native snapshot and constrain consumers to structural identity checks,
 without reconstructing spread eligibility or damage in TypeScript.
 
-This retains ADR 0011's switch/trigger separation, third-party owner support,
-backward references and original receipt-vector indexing. It changes only the
-overly strict target equality for ownership replacement. Model eligibility and
-game fidelity still require independent native mechanics evidence.
+Keep switch and trigger identities separate, allow a third-party owner, and use
+backward references into the original receipt vector.
 
 ## Verification
 

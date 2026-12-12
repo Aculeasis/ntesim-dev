@@ -2,7 +2,7 @@
 
 `build-stats REQUEST.json` compiles character and weapon constants, authored console stats and declared set effects. Filesystem loading and package auditing belong to the native CLI; Rust owns stat composition. Its static report does not by itself establish complete passive or gameplay coverage.
 
-The public build artifact is the shared NTE script. Authors enter console stats with `add stats`. Console layouts, packing, module mains/substats and specialization are outside the model; do not infer or add them automatically. See the [data policy](../../STORED_DATA_POLICY.md).
+The public build artifact is the shared NTE script. Authors enter console stats with `add stats`. Console layouts, packing, module mains/substats and specialization are outside the model; do not infer or add them automatically. See the [runtime content reference](../../../openspec/specs/runtime-content/reference.md#schema-and-omissions).
 
 `cartridge count=2/4` activates the corresponding set effects, including static stat bonuses. Do not also include those set bonuses in authored additions. Dynamic effects remain owned by their [set mechanic](../sets/README.md).
 

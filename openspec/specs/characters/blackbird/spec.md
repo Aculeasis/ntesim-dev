@@ -3,6 +3,8 @@
 ## Purpose
 Observable behavioral contract for Blackbird (`character:1042`) in `ntesim`, governing her transformation Burst, zero-cost finisher, ordinary Skill bird marks, and continuing energy state.
 
+See the [mechanics reference](../../../../docs/mechanics/characters/blackbird/action-damage.md) for source evidence and modeling limits.
+
 ## Requirements
 
 ### Requirement: Transformation Burst Activation

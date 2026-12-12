@@ -8,14 +8,14 @@ boundary. Create the file to request cancellation; remove it before continuing.
 File access errors are reported. An ordinary run without these options retains
 the existing source response format.
 
-```powershell
-python tools/check.py -- target/debug/ntesim.exe run-script examples/mint-native-cycles.nte --stop-after-inputs 13
+```sh
+python tools/cargo.py run --locked --offline -p ntesim-cli -- run-script examples/mint-native-cycles.nte --stop-after-inputs 13
 ```
 
 Save the returned `checkpoint` object as JSON, then continue on the same source:
 
-```powershell
-python tools/check.py -- target/debug/ntesim.exe run-script examples/mint-native-cycles.nte --resume target/checkpoint.json
+```sh
+python tools/cargo.py run --locked --offline -p ntesim-cli -- run-script examples/mint-native-cycles.nte --resume target/checkpoint.json
 ```
 
 Controlled runs return `{execution, checkpoint}`. A cancelled prefix retains all

@@ -101,14 +101,11 @@ The core library `ntesim-core` strictly enforces zero external system side effec
 
 ## 6. CLI execution and independent verification
 
-The native CLI exposes:
-```bash
-ntesim execution-stats data/global-2026-10-04 examples/execution-scenario.json
-```
+See the [runbook example](../../../docs/RUNBOOK.md#structured-research-examples) for native invocation.
 
 Output contract:
 - `status`: `"ok"` or `"failed"`
-- `content_id`: `"global-2026-10-04"`
+- `content_id`: `"ntesim-current"`
 - `success`: boolean
 - `execution_completed`: boolean
 - `halt_diagnostic`: optional diagnostic object if halted early
@@ -129,15 +126,6 @@ Output contract:
 - `quality`: `"incomplete"`
 - `combat_adapter_complete`: `false`
 - `game_dps_computed`: `false`
-
-Verification oracle:
-- `tools/verify_execution_cli.py`:
-  - Independent Python state machine matching all 10 scenario events.
-  - Verification of exact resource conservation and target HP endpoints.
-  - Rejection of 12 invalid configurations (zero team size, team size > 4, actor count mismatch, active actor out of bounds, bad package ID, zero horizon, zero max HP, current HP > max HP, time reversal, horizon limit exceeded, duplicate pool ID, extra schema fields).
-  - Transactional rollback on insufficient resource, verifying invariant preservation.
-  - Byte-identical replay and relocation invariance check.
-  - Cached in `target/verification/execution-state.json`.
 
 Requests enforce schema version, ordered actor identities and initial resource capacity; oversized initial amounts are rejected rather than clamped. Positive costs/grants require their named pools. Elemental damage requires an explicit source actor for attacker-level defense mitigation; no demonstration level is substituted. Resource operations use core Pool and shield/HP absorption uses core VitalState; overflow in retained counters fails explicitly. State/trace serialization errors cannot be hashed as empty receipts.
 

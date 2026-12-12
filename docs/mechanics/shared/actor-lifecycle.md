@@ -1,6 +1,6 @@
 # Actor lifecycle, action state machines, and field ownership contract
 
-This contract defines field ownership, action phase state machines, cancel windows, interruption, death, refund policies, forms, and recast windows in `ntesim-core::lifecycle`. These checked harness services support work in the [OpenSpec changes](../../../openspec/README.md); their tests do not certify complete gameplay integration.
+This contract defines field ownership, action phase state machines, cancel windows, interruption, death, refund policies, forms, and recast windows in `ntesim_core::actors::lifecycle`. These checked harness services support work in the [OpenSpec changes](../../../openspec/README.md); their tests do not certify complete gameplay integration.
 
 ## 1. Field ownership
 
@@ -102,32 +102,8 @@ Skills with follow-up / recast windows (e.g. Skill Stage 2 / multi-cast abilitie
 
 ## 6. CLI execution and independent verification
 
-The native CLI exposes:
-```bash
-ntesim lifecycle-stats_DIR REQUEST.json
-```
+See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
 Evaluating a scenario produces an auditable JSON receipt with initial state, step execution receipts, final actor states, and remaining resource pools.
-
-### Verification oracle
-The independent Python verification oracle (`tools/verify_lifecycle_cli.py`):
-
-1. Simulates the complete 9-step scenario independently using Python state machine logic, verifying final active actor (2), final energy (60), stamina (200), form expiration, and recast exhaustion.
-2. Executes `ntesim-cli lifecycle-stats` on `ntesim/examples/lifecycle-scenario.json` and verifies that Rust output matches the Python simulation.
-3. Verifies rejection of 12 invalid configurations:
-   - Zero team size.
-   - Team size > 4.
-   - Initial active actor out of bounds.
-   - Mismatched characters count.
-   - Unexpected package ID (`cn-beta`).
-   - Switching to self.
-   - Switching on cooldown.
-   - Off-field actor initiating on-field action.
-   - Canceling too early.
-   - Recast action mismatch.
-   - Insufficient pool resource.
-   - Extra unrecognized top-level fields.
-4. Verifies byte-identical replay and relocation invariance with unchanged frozen input hashes.
-5. Saves receipt to `target/verification/lifecycle-state.json`.
 
 ## 7. Quality boundaries
 
@@ -136,7 +112,6 @@ The lifecycle module adheres to explicit quality boundaries:
 - `lifecycle_model_complete: true`
 - `combat_adapter_complete: false`
 - `game_dps_computed: false`
-- Real game DPS and full kit adapters remain pending.
 
 ## Runtime admission and snapshots
 
@@ -148,7 +123,7 @@ Forms require a nonempty identity and positive timed duration. Recasts require n
 
 ## Combat switching mechanics
 
-Cast continuation/cancellation after switching and automatic eligible Support Skills are required **native combat mechanics**. B3 supplies shared action/field services; Q2 character adapters own the reached rules. They must work through direct Rust/native CLI APIs before Q4 integrates scripted rotations. Full WASM/Worker acceptance follows in browser integration, with bounded API/milestone smoke checks during native development under [Check selection](../../DEVELOPMENT.md). This pending content integration does not change the implemented standalone harness behavior or establish complete native gameplay support.
+The Rust action and field services execute switches and Support Skills through the native CLI and Studio. Character owners determine the reached rules.
 
 - **Outgoing cast.** Keep field control and switch locks, actor recovery, and pending effects separate. When the [Redirect Skill switch model](action-timing.md#redirect-skill-swaps) admits an early switch, the incoming character takes control and the outgoing Skill retains its clock, future requests, deliveries and committed costs. Field-exit changes to Aim, chains and field-only effects still occur. A returning owner keeps its ordinary recovery, which also gates an automatic entry action. A valid interruption or source defeat still follows the owner's cleanup rules. The separately modeled held Sakiri Skill keeps its existing off-field hit attribution and source defeat behavior.
 - **Incoming Support Skill:** the engine checks the incoming owner's qualifying readiness, resources and other conditions at the admitted switch and automatically dispatches the eligible Support Skill once. Not every switch qualifies. Same-character swaps are no-ops and cannot retrigger Support; Critical Riposte is a separate owner transition. Explicit and implicit switches must use this same combat path without duplicate Support packets or costs.

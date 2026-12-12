@@ -1,6 +1,6 @@
 # Crime and Punishment — passive
 
-- `weapon:fork_twinbirds` is an S-Class Gas Arc (`ITEM_QUALITY_ORANGE`, `CHARACTER_GROUP_TYPE_FOUR`). `DT_ForkItemData` identifies Blackbird (`1042`) for the alternate weapon skin.
+- `weapon:fork_twinbirds` is an S-Class Gas Arc (`ITEM_QUALITY_ORANGE`, `CHARACTER_GROUP_TYPE_FOUR`). `DT_ForkItemData` lists Blackbird (`1042`) in `ExclusiveCharacterIDArray`. The list’s native equip and cosmetic semantics remain unverified.
 - The Global Version 1.4 Roostfeather Special ran from September 30 to October 21, 2026. [Official Version 1.4 patch notes](https://nte.perfectworld.com/en/article/news/gamenews/20260929/264409.html)
 
 ## Base stats and scaling

@@ -14,7 +14,7 @@ Native mechanics changes use Rust/native validation. Source/report APIs and WASM
 
 `ntesim-wasm` is a thin, self-contained WebAssembly adapter layer compiled directly over `ntesim-core` and `ntesim-contracts`.
 - **Single engine core:** WebAssembly executes the exact same Rust code, arithmetic algorithms, PCG-32 RNG implementations, and discrete-event schedulers as the native CLI.
-- **Pinned binding generation:** `wasm-bindgen` and its local CLI are pinned to 0.2.128. Generation is a build step; running the bundled engine requires no toolchain or external service. This implements [ADR 0008](../../../docs/decisions/0008-architecture-consolidation-and-hygiene.md).
+- **Pinned binding generation:** `wasm-bindgen` and its local CLI are pinned to 0.2.128. Generation is a build step; running the bundled engine requires no toolchain or external service.
 - **Dual-target compilation:** Compiles as `cdylib` for the `wasm32-unknown-unknown` target and as `rlib` for native target architectures (`x86_64-pc-windows-msvc`, Linux, macOS), enabling automated native unit testing alongside WebAssembly execution.
 - **Embedded reference assets:** Bundles frozen reference data (`coverage.json`, `variants.csv`, `conditions.json`) via `include_str!` so browser and worker environments operate out of the box offline with zero external network fetch requirements.
 
@@ -49,7 +49,7 @@ before aggregation/replay; they do not reconstruct Arc eligibility or damage.
 Non-Arc receipts omit the field and historical receipts remain decodable. See
 [ADR-0012](../../../docs/decisions/0012-admitted-arc-input-identity.md).
 
-Reaction ownership replacement preserves the originating switch separately from its new damage owner. The `esper_cycle_replacement` report origin also references the exact earlier hit in the same receipt vector; clients validate the owner, causal ordering, time and target before constructing replay events. Historical Support/ordinary Cycle origins keep their representation. This is a structural transport boundary, not browser-side reaction logic; see [ADR-0011](../../../docs/decisions/0016-spread-replacement-causality.md).
+Reaction ownership replacement preserves the originating switch separately from its new damage owner. The `esper_cycle_replacement` report origin also references the exact earlier hit in the same receipt vector; clients validate the earlier hit index and time before constructing replay events. A spread hit can have a different recipient from the trigger. See [ADR 0016](../../../docs/decisions/0016-spread-replacement-causality.md).
 
 For an implicit DSL owner change, compilation emits a distinct switch command
 before the requested ordinary action or player input. Support belongs to that
@@ -166,7 +166,7 @@ floating-point presentation values; raw reports retain exact fractions. Quality
 flags come from admitted reports; sampling never upgrades model evidence. Seed
 variation describes the declared model and does not measure model uncertainty.
 
-Card H1 mandates that environment-specific wrapper metadata must remain explicitly separated from core gameplay output:
+Environment-specific wrapper metadata stays separate from core gameplay output.
 - Direct endpoints (`ntesim_wasm_simulate_game`, `ntesim_wasm_simulate_rotation`, etc.) return unaugmented, pure core simulation reports matching the decoded native CLI report exactly.
 - The universal envelope endpoint (`ntesim_wasm_invoke`) wraps the result:
 ```json
@@ -199,21 +199,8 @@ Successful batch trials emit compact observations. Explicit samples and failed
 seeds use the detailed report path. Parallel commits advance in seed order,
 including selection of the earliest failed seed, and cap outstanding chunks
 at twice the number of compute Workers. Stop releases pending requests.
-The older fractional-total figures below are historical verification results
-under the former statistics policy, not current rounded-total expectations.
 
-Deterministic parity between the native CLI (`ntesim`) and WebAssembly (`ntesim_wasm.wasm`) was verified under Node.js v24.19.0 using `tools/verify_wasm_parity.py`:
-
-| Parity battery | Scenarios / trials | Native metric | WASM metric | Parity status |
-| --- | --- | --- | --- | --- |
-| **Tabular battery** | 6 test cases, 3 discrepancies | 6/6 passed | 6/6 passed | 100% exact match |
-| **Composition search** | 8,855 compositions, 45 variants | SHA-256 `826f5d3f...` | SHA-256 `826f5d3f...` | 100% bit-identical |
-| **S1 Mint A0** | 13 events, 3 hits | Damage `2037280509 / 500000` | Damage `2037280509 / 500000` | 0 epsilon |
-| **S2 Mint + Sakiri** | 17 events, 4 hits | Damage `2325591081 / 500000` | Damage `2325591081 / 500000` | 0 epsilon |
-| **S3 Mint + Sakiri + Zero** | 21 events, 6 hits | Damage `5599457853 / 500000` | Damage `5599457853 / 500000` | 0 epsilon |
-| **S4 Mint + Sakiri + Zero + Iroi** | 27 events, 9 hits | Damage `86603929357 / 4875000` | Damage `86603929357 / 4875000` | 0 epsilon |
-| **S5 Full Reference guide preset** | 28 events, 9 hits | Damage `96190975867 / 4875000` | Damage `96190975867 / 4875000` | 0 epsilon |
-| **Research batch** | 3,000 runs, 39,000 events | Run 0: `6633279213 / 1562500`<br>Run 2999: `210040916349 / 25000000` | Run 0: `6633279213 / 1562500`<br>Run 2999: `210040916349 / 25000000` | 0 epsilon |
+Current parity checks follow the [runbook](../../../docs/RUNBOOK.md#browser-and-wasm).
 
 ## 5. Universal TypeScript/JavaScript client
 
@@ -224,7 +211,7 @@ A typed client is provided in `crates/wasm/js/ntesim.js` and `ntesim.d.ts`:
 
 ## 6. Preserved quality boundaries
 
-The shared `actor_projection` invoke/CLI service also returns public action descriptors, an explicit `equipment_projection` result and per-slot research critical-roll configuration. Equipment is either `supported` with handlers or `unsupported` with a diagnostic; an unsupported passive never becomes an empty successful handler list. Standalone static-stat queries retain their known numeric output even when the passive is unsupported. Studio rejects the unsupported equipment result before compiling a runnable scenario. Optional `slot` defaults to zero for standalone projection; Studio supplies the actor's actual slot. Rust owns packet selection, research cost/timing/input advances, and eligibility. Browser code lowers those descriptors without consulting fixture packets or a generated combat-policy catalog. Build projection precedes rotation processing, including capacity checks for explicit energy waits. This preserves the existing research timing/cost hypotheses; it does not establish native animation, cost or cooldown behavior, or complete the pending shared Rust source interpreter.
+The shared `actor_projection` invoke/CLI service also returns public action descriptors, an explicit `equipment_projection` result and per-slot research critical-roll configuration. Equipment is either `supported` with handlers or `unsupported` with a diagnostic; an unsupported passive never becomes an empty successful handler list. Standalone static-stat queries retain their known numeric output even when the passive is unsupported. Studio rejects the unsupported equipment result before compiling a runnable scenario. Optional `slot` defaults to zero for standalone projection; Studio supplies the actor's actual slot. Rust owns packet selection, research cost/timing/input advances, and eligibility. Browser code lowers those descriptors without consulting fixture packets or a generated combat-policy catalog. Build projection precedes rotation processing, including capacity checks for explicit energy waits. This preserves the existing research timing/cost hypotheses; it does not establish native animation, cost or cooldown behavior.
 
 Synthetic/partial endpoints retain the following limits. Live source reports
 transport their actual Rust quality and readiness assessment unchanged; successful

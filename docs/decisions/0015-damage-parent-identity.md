@@ -3,7 +3,7 @@
 - Status: accepted
 - Decision date: 2026-11-01
 - Current owners: [reaction model](../mechanics/shared/cycles-and-break.md), [WASM/report parity](../../openspec/specs/wasm-transport/reference.md)
-- Related: [0011](0016-spread-replacement-causality.md), [0014](0014-autonomous-owner-event-identity.md)
+- Related: [0016](0016-spread-replacement-causality.md), [0014](0014-autonomous-owner-event-identity.md)
 
 ## Context and decision
 

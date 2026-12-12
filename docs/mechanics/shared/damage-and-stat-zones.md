@@ -102,9 +102,11 @@ DEF_effective = target_defense × (1 − shred) × (1 − ignore)
 
 With Lv80 attacking DEF1080: no reductions gives `F_def=1/2`; ignore25% gives `4/7` (14.2857% more damage); shred20% plus ignore25% gives `5/8`, since 60% of DEF remains. Two distinct eligible ignore sources of 25% and 15% give ignore40% and `5/8` under the additive model. Multiplying their remaining fractions would be a different model. Ignore100% gives `F_def=1`; ignore adds no benefit to Mental/True or zero-DEF targets. Ignore is attacker/packet-scoped; shred is target-scoped even where a harness transports it in attacker stats.
 
-Content target debuffs now preserve an optional authored `base_def` separately from total `def`. The shared target-stat reader computes `max(0, total_def - base_def * sum(def_percent_reduction))` before packet DEF-ignore and the shared DEF factor. Omitting `base_def` explicitly assumes total authored DEF is also base. Sakiri Impish Trick supplies 10% on successful Suppress: base 1000 and total 1500 become 1400 rather than 1350. Direct packets, Break, Blossom and Scorch query this same delivery-time stat with world-time expiry. Fractions remain exact and negative results clamp at zero under the declared model. Native negative-DEF rules remain unverified.
+Content target debuffs preserve an optional authored `base_def` separately from total `def`. The shared target-stat reader computes `max(0, total_def - base_def * sum(def_percent_reduction))` before packet DEF-ignore and the shared DEF factor. Omitting `base_def` explicitly assumes total authored DEF is also base. Sakiri Impish Trick supplies 10% on successful Suppress: base 1000 and total 1500 become 1400 rather than 1350. Direct packets, Break, Blossom and Scorch query this same delivery-time stat with world-time expiry. Fractions remain exact and negative results clamp at zero under the declared model. Native negative-DEF rules remain unverified.
 
-Use explicit dummy DEF assumptions. `600 + 6 × target_level` is an optional community candidate, not an automatic target rule.
+Author dummy DEF explicitly. The community shortcut of setting dummy DEF to the level-constant value for a chosen target level is a benchmark assumption. In the actual defense multiplier, `A` always uses attacker level.
+
+Direct-hit and Break evaluation clamp the total applicable DEF ignore at 100%. For example, Zero's 75%, Lost Radiance's 25% and Iroi's 5% use a combined 100%. Exact formula inputs validate their own ranges. Native layered, negative and multiple-source DEF behavior remains unverified.
 
 ### Resistance
 

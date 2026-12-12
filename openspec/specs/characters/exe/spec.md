@@ -3,6 +3,8 @@
 ## Purpose
 Defines the observable behavior of Exe's combat kit (`character:1074`) in authored dummy encounters, including his action timing, resources, summons and team effects.
 
+See the [mechanics reference](../../../../docs/mechanics/characters/exe/action-damage.md) for source evidence and modeling limits.
+
 ## Requirements
 
 ### Requirement: Brute-Force Hacking and combat follow-ups

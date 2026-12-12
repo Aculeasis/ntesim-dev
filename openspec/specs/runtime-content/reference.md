@@ -4,7 +4,7 @@ Detailed interface and model reference for this [capability](spec.md). Requireme
 
 The simulator stores required content constants in typed Rust structures. Every retained field needs a concrete simulation consumer and an independent numeric or causal check. Whole source exports, unused fields and speculative catalogs are forbidden in Git. JSON is available for requests, reports and exports; it is not the storage format for runtime constants.
 
-Source-only combat projections and extracted pages were removed from Git. Optional acquisition inputs live outside Git and are not needed for executing the simulator. Tools must not repopulate committed JSON catalogs or generated source-table sections in mechanics cards.
+Raw exports and source-only projections belong in the ignored acquisition cache. [Repository data checks](../../../tools/repository_data.py) enforce the tracked storage boundary. Keep authored requests, application inputs and independent expected fixtures with their consumers.
 
 ## Schema and omissions
 

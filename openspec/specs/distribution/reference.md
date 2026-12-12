@@ -16,4 +16,4 @@ Releases follow the [rolling data policy](../product-scope/reference.md#rolling-
 - Actual keyboard/focus/contrast/mobile/reduced-motion/error/offline checks and concise user/reproduction docs with executable configs and explicit supported build/action selections.
 - Tags/publication/deployment only within explicit user authorization.
 
-Reuse LICENSE/NOTICE/build/WASM/browser tools. Run relevant checks through [the runbook](../../../docs/RUNBOOK.md); historical test counts/model throughput are not release verification. Remaining product work is tracked in the [OpenSpec changes](../../README.md).
+Reuse LICENSE/NOTICE/build/WASM/browser tools. Run relevant checks through [the runbook](../../../docs/RUNBOOK.md); historical test counts/model throughput are not release verification.

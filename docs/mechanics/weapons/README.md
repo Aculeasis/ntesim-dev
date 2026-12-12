@@ -8,7 +8,7 @@ The canonical native ID is the stable key; directory names follow a research rec
 | `weapon:fork_BlackBook` | Youthful Fantasy | T1–T5 wearer Break Intensity and Black Tome Arc, with post-summon charging and delayed unseal | [passive](black-book/passive.md) |
 | `weapon:fork_bopu` | Cosmos Daze, Wild Reverie | Executable T1–T5; continuing Support damage window and independent ICD | [passive](bopu/passive.md) |
 | `weapon:fork_Butterfly` | Reality Refuge | Executable T1–T5 native Attachment/Anima zones through continuing Jiuyuan Pact/Burst cycles; native clocks remain modeled | [passive](butterfly/passive.md) |
-| `weapon:fork_Castle` | Call of the Twisted City | T1–T5 wearer Healing Bonus with the 50s client effect and no refresh | [passive](castle/passive.md) |
+| `weapon:fork_Castle` | Call of the Twisted City | Modeled 50s wearer Healing Bonus. Tooltip gives 10s, and native duration remains unverified. | [passive](castle/passive.md) |
 | `weapon:fork_Crowbar` | Time Bandit | Executable T1–T5; live timed BI through continuing native Haniel Break cycles | [passive](crowbar/passive.md) |
 | `weapon:fork_Door` | The Wrong Gate | Executable T1–T5; live-ATK Iroi healing and continuing buffs | [passive](wrong-gate/passive.md) |
 | `weapon:fork_dustbin` | Dangerous Game | Executable T1–T5; live gauge reduction, BI capture and continuing cooldown | [passive](dustbin/passive.md) |
@@ -19,7 +19,7 @@ The canonical native ID is the stable key; directory names follow a research rec
 | `weapon:fork_jingmotingyuan` | Camellia Society | T1–T5 Silent Garden Arc trains through continuing native Baicang cycles, with atomic packet timing | [passive](jingmotingyuan/passive.md) |
 | `weapon:fork_Kite` | Watch Your Heads! | Executable T1–T5 target Stain/Remora branch; native source getter capture open | [passive](kite/passive.md) |
 | `weapon:fork_koinobori` | A Time Will Come | Executable T1–T5; three-type stats, native shield snapshots and live A4 DEF | [passive](koinobori/passive.md) |
-| `weapon:fork_lingganzhongjiezhe` | Mind Royale | T1–5 continuing Mint cycles: energy/overflow/spending, exact 20s ICD and Break Intensity; native Redirect applicability/timing remain modeled | [passive](mind-royale/passive.md) |
+| `weapon:fork_lingganzhongjiezhe` | Mind Royale | T1–5 continuing Mint cycles: energy/overflow/spending, exact 20s ICD and Break Intensity; admission proxies for finish. Native Redirect eligibility and timing remain unverified. | [passive](mind-royale/passive.md) |
 | `weapon:fork_mamen` | Contemplative Cat | Executable T1–T5 continuing Chiz cycles; explicit Fons, wearer Cosmos zone and separate Grain | [passive](mamen/passive.md) |
 | `weapon:fork_mofeikesi` | Good Boy's Grand Adventure | Executable T1–T5 Charge Efficiency, shared team ATK and successful-Ultimate-control upgrade with original expiry | [passive](good-boy/passive.md) |
 | `weapon:fork_Nakupeda` | Your Happiness is Priceless | T1–T5 seeded Ultimate support rolls through continuing native Haniel cycles, with modeled equal weights | [passive](nakupeda/passive.md) |
@@ -58,4 +58,4 @@ The canonical native ID is the stable key; directory names follow a research rec
 | `weapon:fork_moon` | Stellar Veil | Executable T1–T5 native Aurelia chains; shared sibling ICD, capped critical stacks and off-field expiry | [passive](fork_moon/passive.md) |
 | `weapon:fork_twinbirds` | Crime and Punishment | Executable T1–T5 native Blackbird cycles; wearer CI/Psyche, team/self critical damage and expiry | [passive](fork_twinbirds/passive.md) |
 
-Frozen package identity, recommendation, and serialized curves do not establish Global release availability. See [release availability](release-availability.md).
+Frozen package identity, recommendation, and serialized curves do not establish Global release availability. Each card records its own release evidence.

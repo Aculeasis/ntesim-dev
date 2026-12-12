@@ -1,7 +1,6 @@
-# Devil's Blood: Curse (Devil's Blood: Curse) — set effects
+# Devil’s Blood
 
 - Native identity: `set:Suit3`.
-- Responsibility: this card owns the set's threshold effects and combat execution model.
 
 ## 2-piece set bonus
 
@@ -9,7 +8,6 @@
 
 - **Modifier Pack Binding**: `DT_EquipmentModifyData` -> `Psyche_2`.
 - **Stat Contributions**: `DamageUpPsycheBase=10.0%`.
-- **Formula Zone**: Evaluated during static build compilation (`ntesim_data::stat_projection`); adds directly into the character's base/damage stat pool.
 
 ## 4-piece set bonus
 
@@ -31,13 +29,3 @@
 ### Executable checks
 
 `crates/content/src/simulation/tests/devils_blood.rs` runs full packet settlement with the independent572/644 oracles, teammate-owned statuses, either/both tags, target isolation, half-open expiry and delayed off-field delivery. It also checks source curve receipts, parameter-unit failures, invalid/duplicate equipment binding and the ordinary Mint source-build ratio `1.43/1.25=143/125`. The native build suite checks declared set counts and static two-piece preservation. `web/tests/weapon_worker_parity.test.mjs` compares full native/WASM/Worker reports, aggregation and replay for two/four-piece source builds; mechanics arithmetic remains exclusively in Rust.
-
-## Complete implementation handoff
-
-- **Engine Mapping & Zone Placement**:
-  - 2-piece effect applies statically in compiled build stats.
-  - 4-piece effect registers event listeners in simulation execution (`crates/content/src/simulation/`).
-- **Independent Verification Case**:
-  - Equipping 2 pieces of Devil's Blood: Curse activates `Psyche_2` (DamageUpPsycheBase=10.0%).
-  - Equipping 4 pieces unlocks `BlueprintGeneratedClass'Buff_Equipment_Psyche_4_C'`, transitioning active/powered combat multipliers when activation conditions are satisfied.
-  - Replay and multi-trial traces verify determinism and exact stat conservation.

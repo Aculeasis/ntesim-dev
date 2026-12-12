@@ -1,7 +1,6 @@
-# Crimson: Twin Butterflies (Twin Butterflies (Crimson)) — set effects
+# Crimson: Twin Butterflies
 
 - Native identity: `set:Suit4`.
-- Responsibility: this card owns the set's threshold effects and combat execution model.
 
 ## 2-piece set bonus
 
@@ -9,7 +8,6 @@
 
 - **Modifier Pack Binding**: `DT_EquipmentModifyData` -> `Incantation_2`.
 - **Stat Contributions**: `DamageUpIncantationBase=10.0%`.
-- **Formula Zone**: Evaluated during static build compilation (`ntesim_data::stat_projection`); adds directly into the character's base/damage stat pool.
 
 ## 4-piece set bonus
 
@@ -25,22 +23,3 @@
 ## Combat procs and team interactions
 
 Team Incantation hits that remove target HP grant a self ATK stack to each living four-piece wearer, including off-field wearers. The triggering hit has already settled when the stack applies. One grant adds 6% of the wearer's base ATK, up to six stacks. The child effect `Buff_Equipment_Incantation_4_1` declares source aggregation and cap six. The simulator gives each stack ten seconds. At the cap a qualifying hit renews the stack due to expire first. Native refresh and expiry rules remain unverified.
-
-- **Trigger & Activation Window**:
-  - Evaluated on qualified combat events (hit delivery, reaction participation, skill activation, shield status).
-  - Duration and ICD are enforced at discrete simulation timestamps.
-- **Wearer State & Team Scope**:
-  - Applied to the wearer or eligible active teammate as declared by the set specification.
-  - Off-field listeners and wearer swaps preserve or transition active buff state without double-granting.
-- **Target Dummy Interactions**:
-  - Stationary benchmarks evaluate debuff/shred directly against target defense/resistance zones.
-
-## Complete implementation handoff
-
-- **Engine Mapping & Zone Placement**:
-  - 2-piece effect applies statically in compiled build stats.
-  - 4-piece effect registers event listeners in simulation execution (`crates/content/src/simulation/`).
-- **Independent Verification Case**:
-  - Equipping 2 pieces of Crimson: Twin Butterflies activates `Incantation_2` (DamageUpIncantationBase=10.0%).
-  - Equipping 4 pieces unlocks `BlueprintGeneratedClass'Buff_Equipment_Incantation_4_C'`, transitioning active/powered combat multipliers when activation conditions are satisfied.
-  - Replay and multi-trial traces verify determinism and exact stat conservation.

@@ -2,7 +2,7 @@
 
 Detailed interface and model reference for this [capability](spec.md). Requirements and scenarios live in that spec; this reference retains formats, bounds and technical rationale.
 
-`synthetic-rotation-v1` is the first text parser/compiler for explicit synthetic timelines. It compiles in memory and uses the existing event/state runner; there is no filesystem, network or ambient time in the core. Game rotations still require actor/action contracts, cooldowns, recovery/switch legality, stat/formula bindings and independently validated adapters. This language does not make those policies implicit.
+`synthetic-rotation-v1` is the text parser/compiler for explicit synthetic timelines. It compiles in memory and uses the existing event/state runner; there is no filesystem, network or ambient time in the core. Game rotations still require actor/action contracts, cooldowns, recovery/switch legality, stat/formula bindings and independently validated adapters. This language does not make those policies implicit.
 
 The CLI takes two UTF-8 files:
 
@@ -48,4 +48,4 @@ Optional CLI `--seed U64` adds `rotation.seed_override` and appends ASCII `seed-
 
 CLI exit codes remain 0 for a run without execution errors, 2 for a state/scheduler failure with a partial report, and 1 for IO/schema/compilation errors. Explicit `rng_streams` and weighted `random_damage` effects use the seed, preserve stream state across repeats and retain raw draw receipts; fixtures without streams keep the unused-seed report. See [the RNG contract](../../../docs/mechanics/shared/seeded-randomness.md).
 
-Current core/CLI checks cover parity with the independent timestamped JSON fixture and final state, nested repeats/source positions, independent cursors, pauses/rate changes, malformed syntax, overflow/expansion limits, two-input reproducibility and synthetic/shortage boundaries. These checks establish technical timeline behavior only; no game DPS is computed.
+The [Rust tests](../../../crates/research/src/synthetic/rotation/tests.rs) cover parsing, limits, clocks and source identity.

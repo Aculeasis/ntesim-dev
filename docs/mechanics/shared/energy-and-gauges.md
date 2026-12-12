@@ -1,11 +1,11 @@
-# Unbound native energy and gauges
+# Native energy and gauges
 
 
 ## Declared-build resource model for the collection handoff
 
-The consumed six-by-six `DT_SkillTeamChargeRelationData` matrix is typed in [`energy/relations.rs`](../../../crates/content/src/simulation/energy/relations.rs): every eligible peer receives exactly 3/5, including a peer of the same element. Owner identity receives 1 independently of that matrix. The export is cache-only; an exhaustive six-element Rust check and the continuing resource/recipient tests preserve coefficients, carry and overflow. This storage migration does not expand packet eligibility or alter Cycle energy.
+The consumed six-by-six `DT_SkillTeamChargeRelationData` matrix is typed in [`energy/relations.rs`](../../../crates/content/src/simulation/energy/relations.rs): every eligible peer receives exactly 3/5, including a peer of the same element. Owner identity receives 1 independently of that matrix. The export is cache-only; an exhaustive six-element Rust check and the continuing resource/recipient tests preserve coefficients, carry and overflow. Eligibility is defined by the packet and owner.
 
-**Mixed source/inference, October 18; implementation target, not a report of current runtime coverage.** Mint's previously checked ordinary-hit receipts already select a positive-HP-loss, per-packet Ultimate grant and the source six-by-six team factor .6. Extend this explicitly to her selected alternate damage rows rather than giving them a hidden zero grant. A packet grants once when at least one eligible living target loses positive HP; recipient count does not multiply it. A fatal hit counts as positive HP loss. Misses, invulnerability and rounded-to-zero damage do not. Settle owner ChargeAdd with owner Charge Efficiency, and .6*ChargeAdd with each other living configured recipient's own Charge Efficiency. Keep exact fractional carry per recipient, floor accumulated grant to integer pool units, clamp integer balance to capacity, record discarded integer overflow and retain fractional carry. Switching never resets pools/carry. Source references: `DT_SkillDamageData`, `DT_SkillTeamChargeRelationData`, and the [Mint continuing receipt](../../../reviews/q10-energy-ledger/mint-continuing-energy.json).
+Mint uses a positive-HP-loss per-packet grant for eligible ordinary and alternate packets. One packet grants once across its recipients. The [energy ledger](energy-accounting.md) owns charge scaling, fractional carry, caps, overflow and report semantics. Source evidence includes `DT_SkillDamageData` and `DT_SkillTeamChargeRelationData`.
 
 Iroi's native action clock selects `EffectApplication` for the tiny tap-Skill
 carrier. Its source10Charge
@@ -133,16 +133,3 @@ Return on a compatible reached producer/consumer graph or a reviewed explicit so
 ## Custom charge mutation parameter boundary
 
 Linko's `ModifyLogicCustomChargeValue(0, Clean)` call belongs to the separate Modulation meter. Its native mutation logic is unresolved. The [Linko model](../characters/linko/action-damage.md#resources-and-progression) spends stored points on Full-Frequency Pulse.
-
-## Complete energy and resource handoff
-
-- **Resource pools and state**:
-  1. `Ultimate Energy`: Cap 100 integer units. On-field hits grant `ChargeAdd * ChargeEfficiency`; off-field team members receive `0.6 * ChargeAdd * TeammateEfficiency`. Fractional carry is preserved across events and switches.
-  2. `Cycle / Heterochrome`: Individual per-character pool (cap 100). Generated strictly by the owner's hits; qualified Support Switch costs 100 points atomically.
-  3. `Combat Stamina`: Scenario-defined capacity (e.g. 200). Spending initiates a 2.0s pause before natural recovery resumes at `stamina_recovery_rate`.
-- **Engine contract**: Declared in `crates/core/src/combat/resources.rs` and `crates/content/src/simulation/energy/mod.rs`.
-- **Verification case**:
-  - Actor with 0 Energy hits a dummy with a Skill packet (15.0 base charge, 120% efficiency).
-  - Active actor gains floor(15.0 * 1.2) = 18 integer Energy (remainder +0.0).
-  - Off-field teammate (100% efficiency) receives 15.0 * 0.6 * 1.0 = 9.0 -> 9 integer Energy.
-  - Ten simultaneous dummies hit by one splash packet award 18 and 9 energy once (per-event cap, not multiplied by 10).

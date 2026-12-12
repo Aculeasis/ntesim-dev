@@ -139,8 +139,7 @@ without internal configuration overrides. The executable
 retains continuing ordinary chains/Skills and two Zero Supports, and consumes
 one Phantom charge on each ordinary return. Its two-dummy checks preserve each
 entry's253952us first contact and area recipients, with full native replay.
-Source charged-entry parry and input windows bind the native routes below;
-explicit forced interruption remains in the shared Q4-L5 scenario integration.
+Source charged-entry parry and input windows bind the native routes below.
 
 ### Combat effects
 
@@ -382,7 +381,7 @@ The same reached packet groups now bind exact Cycle under `combat.packet_cycle_a
 
 ## Executable Jump, Skill cancels and interruption
 
-`daffodil.action_cancels_v1` requires the ordinary clock and binds every Normal-stage Jump/Skill gate plus the listed ordinary/Echoes Skill and Finale Jump gates. Admission uses only already caused pause; an early ordinary input rejects without becoming an interruption. Accepted Jump cancels unreached requests and clears the Normal pointer. Explicit forced interruption cancels the active montage, releases recovery, applies3s cancel cooldown only before Skill's reached cooldown marker and otherwise preserves its original16s deadline; it never refunds captured stacks or resets Insight. A replacement montage inherits the still-live remainder of the owner pause: interruption at1110000us followed by Normal1120000us retains33089us of the connected Skill-final pause, putting that new hit at1338397us. Rust independently checks every Normal gate, pending-packet counts, pre/post-notify cooldown and completed-action no-op; native legal build cancellation retains aggregation and seeded replay. Paid movement, suspended Normal and hold/secondary/entry routes remain pending.
+`daffodil.action_cancels_v1` requires the ordinary clock and binds every Normal-stage Jump/Skill gate plus the listed ordinary/Echoes Skill and Finale Jump gates. Admission uses only already caused pause; an early ordinary input rejects without becoming an interruption. Accepted Jump cancels unreached requests and clears the Normal pointer. Explicit forced interruption cancels the active montage, releases recovery, applies3s cancel cooldown only before Skill's reached cooldown marker and otherwise preserves its original16s deadline; it never refunds captured stacks or resets Insight. A replacement montage inherits the still-live remainder of the owner pause: interruption at1110000us followed by Normal1120000us retains33089us of the connected Skill-final pause, putting that new hit at1338397us. Rust independently checks every Normal gate, pending-packet counts, pre/post-notify cooldown and completed-action no-op; native legal build cancellation retains aggregation and seeded replay. The live source model also supports paid Displaced Edge, suspended Normals, held, secondary and entry routes.
 
 ## Executable full-kit acceptance
 
@@ -390,7 +389,7 @@ The selected owner models also bind held Mirror on Water, paid Displaced Edge wi
 
 Rust checks cover independent packet totals/times, source categories, one energy fill across AoE recipients, dead captured targets, early/late/cancelled parry, charge expiry, paid suspension without replay, and the separate Finale switch lock. Shared Discord uses an explicit target fraction, fresh Scorch/Nova application pairs and original-capacity gauge loss; Scorch's ticker phase survives qualified refreshes. Failed overlap admission preserves Cycle, statuses, queued events and sequence. Black Tome's real Support funding, startup/cancellation, designation and live Break callbacks and Diabolos replacement windows have owner integration checks.
 
-The legal A0 native build executes both75s periods above with **330 packets**, exact compiled ATK **29087/10**, carried Insight and both actors' continuing ledgers. The independently reconciled raw critical expectation is **189254705088513/500000000 = 378509.410177026** over150s (**2523.39606784684 DPS**); this differs from the historical2909-ATK arithmetic example solely by its explicit ATK rounding. Native acceptance checks each packet's noncritical/critical zones, energy/Cycle carry and overflow, HP-ledger reconciliation, aggregation and seeded replay. Native source hold/Jump/parry and suspended-Normal inputs now reach these owner routes; explicit forced interruption and final browser acceptance remain in their queue rows. These checks certify the selected simulator model, not measured native animation or observed game damage.
+The [owner checks](../../../../crates/content/src/simulation/tests/source_daffodil_controls.rs) cover source input windows, suspension and cancellation across continuing rotations.
 
 Native source `swap[parry=true]` now binds that explicit success to an eligible
 admitted entry. A live charge and a dispatchable Step/qualified Support are

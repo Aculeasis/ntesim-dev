@@ -71,10 +71,4 @@ The example enumerates one, two and three synthetic actor actions over the same
 two, one; minimizing it reverses the order. This demonstrates exact finite
 selection and does not make the example a legal or recommended game rotation.
 
-Current tests cover exhaustive ranking, min/max, tied best
-IDs, failure/pending gates, validation/global event budget, large exact scores
-beyond floating precision, order/hash identity and deterministic replay. Native process verification independently checks PCG hit totals, exact Fraction
-ordering, per-seed replay hashes, two-input identity and exit codes 0/1/2. Saved
-local results are in `target/validation/search/verification.json`.
-
-This explicit synthetic enumerator does not establish native build generation, sustainable game rotations or calibrated team DPS.
+The [Rust tests](../../../crates/research/src/search/rotation/tests.rs) cover preflight, complete and incomplete execution, result identity and reporting.

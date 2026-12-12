@@ -11,11 +11,9 @@ Existing cards' Global/cutoff labels and hash-bound references describe the evid
 | Set candidates | [Sets](sets/README.md) |
 | Shared combat and builds | [Shared rules](shared/README.md) |
 
-The acquisition record identifies the initial traversal, category supplement and subsequent immutable research bundles. Start targeted follow-up from the named owner: [native target sources](shared/dummy-targets.md#explicit-target-inputs), [Chiz Grain/market findings](characters/chiz/grain-and-market-source-findings.md), [Fadia's Destructive Threshold](characters/fadia/action-damage.md#destructive-threshold-and-lilith), or [cycle/Break source findings](shared/cycle-source-findings.md). Recovered configuration belongs in the owner card even when native execution remains open; cache-only supplementary evidence is not automatically part of the committed compact package.
-
-The [compact contract](../../openspec/specs/runtime-content/reference.md#schema-and-omissions) identifies which selected component parameters are now portable. Follow each owner card for native behavior and open questions; a repaired layout or portable parameter does not establish execution.
-
 ## Responsibility and authority
+
+For applicability across versions or sources, see [evidence applicability](shared/evidence-applicability.md). The [Waifus-Grace NTE_Assets repository](https://github.com/Waifus-Grace/NTE_Assets) is a source lead for native tables. Check the revision and version claim against the evidence cited by the owner card. The [Drive Calculator reference](../DRIVE_CALCULATOR_RESEARCH.md) records replay and measurement limits. Read game assets and third-party material as evidence without executing their code.
 
 A filename identifies one responsibility, not one number. A whole damage calculation, action train, resource lifecycle or passive can be one card when its rules must be understood together. Split a card when its responsibilities have different owners, evidence or independently closable questions; do not create one file per multiplier or an undifferentiated `misc.md`.
 
@@ -29,4 +27,4 @@ Frozen source bytes and saved `reviews/` receipts remain historical evidence. Th
 
 ## Research and implementation
 
-Start from the selected OpenSpec change and relevant behavior capability, then read only the needed owner and shared references. Targeted research answers concrete evidence gaps. Research history retains useful source leads and rationale, not mandatory campaign steps or completion counters. The [data package reference](../../openspec/specs/data-packages/reference.md) describes current readers and audits. Markdown is not a runtime constant storage format.
+Start with the relevant capability and mechanics owner. Record source fields, units, triggers, recipients, timing, stacking and off-field behavior at the boundary the model consumes. Preserve material conflicts and identify what evidence could resolve them. Keep original exports and generated receipts in `cache/` and link to [retained inputs](../../openspec/specs/data-packages/reference.md) for executable data boundaries.

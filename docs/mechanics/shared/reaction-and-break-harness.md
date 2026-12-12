@@ -83,20 +83,7 @@ Energy management maintains atomic conservation and strict event scope:
 
 ## 5. CLI execution and independent verification
 
-The native CLI exposes:
-```bash
-ntesim reaction-stats_DIR REQUEST.json
-```
+See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
 Produces a structured JSON receipt with total hits, break events with 4-actor contribution breakdowns, triggered reactions, final target states, and team energy pools.
-
-### Verification oracle
-Independent verification is enforced by `tools/verify_reaction_cli.py`:
-
-- Replays spatial splash geometry and verified hit counts.
-- Verifies 4-actor simultaneous break damage ($2\,100$ total).
-- Verifies Scorch DoT tick progression and stack capping.
-- Rejects 12 invalid configurations (zero team size, team size > 4, actor count mismatch, empty targets, bad package ID, nonexistent target for reaction, energy > capacity, negative team size, invalid targeting type, invalid reaction kind, missing target position, unauthorized top-level field).
-- Validates byte-identical replay and relocation invariance.
-- Checks frozen package file SHA-256 hashes and caches proof in `target/verification/reaction-state.json`.
 
 Direct ReactionEngine construction shares actor-slot, target-identity, ratio and break-state validation with the scenario adapter. Attack, reaction and time transitions commit atomically: missing break resistance, overflow or any later target failure restores resources, time, target states and pending Scorch. Fixed-base explicit reactions remain a research harness, not automatic game reaction/cycle support.

@@ -31,12 +31,13 @@ Elyms's `attack` (`GA_Elyms_Melee`) SHALL execute the 5-stage `Instant Glitch` c
 - **AND** `Memory Anchor` (`Aim`) repeats on the `0.146353s` (`146_353 us`) `BP_CanBreakSkill_C` `AnySkill`/`Jump` cancel cadence (`24.0%`, `0.8` Charge, `1.3` Cycle)
 
 ### Requirement: Connection Strength states and Optical Illusion stacking
-Combat SHALL initialize Elyms at `Weak` Connection (`0`) with `Buff_Elyms_PowerE1Dur` (`12.0s`) active. `Intermittent Existence` (`Skill2`) and `I'm Here` (`QTE`) advance `Weak` to `Medium` (`1`) (or directly to `Strong` (`2`) with `R3`), clearing `PowerE1Dur`. `Crosstalk` stage 3 (`0.617396s`) grants `PowerE2Dur` (`6.0s`), allowing `Goodbye to You` (`Skill3`) to advance `Medium` to `Strong`. Entering `Medium` from `Weak` grants `+1` stack of `Optical Illusion` (`15.0s`, base cap `1`).
+Combat SHALL initialize Elyms at `Weak` Connection (`0`) with `Buff_Elyms_PowerE1Dur` inactive. `Intermittent Existence` (`Skill2`) and `I'm Here` (`QTE`) advance `Weak` to `Medium` (`1`) (or directly to `Strong` (`2`) with `R3`), clearing `PowerE1Dur`. `Crosstalk` stage 3 (`0.617396s`) grants `PowerE2Dur` (`6.0s`), allowing `Goodbye to You` (`Skill3`) to advance `Medium` to `Strong`. Entering `Medium` from `Weak` grants `+1` stack of `Optical Illusion` (`15.0s`, base cap `1`).
 
-#### Scenario: Combat starts with Intermittent Existence immediately available
-- **WHEN** combat begins at `t = 0` with Elyms at Weak Connection
-- **THEN** `PowerE1Dur` is active for `12.0s` without waiting for `Skill1`'s cooldown
-- **AND** casting `Skill2` or `QTE` transitions `Weak -> Medium`, removes `PowerE1Dur`, and grants `1` stack of `Optical Illusion`
+#### Scenario: Weak entry grants a redirect window through Skill1
+- **GIVEN** Elyms starts combat at Weak Connection
+- **WHEN** she uses her first Skill without an intervening input
+- **THEN** she casts `Skill1`, which grants the `12.0s` `PowerE1Dur` window at its `AddE` event if she is still Weak
+- **AND** at base resonance, `Skill2` or `QTE` from Weak advances to Medium, clears the window and grants one stack of `Optical Illusion`
 
 #### Scenario: Crosstalk finisher unlocks Goodbye to You
 - **WHEN** Elyms is at Medium Connection and executes `Crosstalk` B1 -> B2 -> B3
@@ -46,7 +47,7 @@ Combat SHALL initialize Elyms at `Weak` Connection (`0`) with `Buff_Elyms_PowerE
 `skill` (`GA_Elyms_Skill`) SHALL cast `Intermittent Existence` (`Skill2`: `20.4%x5 + 97.6%`, `8.3` Charge) when `PowerE1Dur` is active at `Weak`; `Goodbye to You` (`Skill3`: `26.2%x5 + 124.3%`, `8.3` Charge) when `PowerE2Dur` is active at `>= Medium`; and `The Ones Who Left` (`Skill1`: `53.8% + 47.2%x4 + 97.6%`, `5.1` Charge, `8.399` packet Cycle plus `+100` Cycle refill via `Buff_Elyms_QRecoverEnergy`) otherwise. Only `Skill1` SHALL start or respect the `16.0s` Skill cooldown.
 
 #### Scenario: Intermittent Existence bypasses and preserves Skill cooldown
-- **WHEN** Elyms casts `Skill2` (`PowerE1Dur` active) at `t = 0`, or casts `Skill3` (`PowerE2Dur` active) while `Skill1` is on its `16.0s` cooldown
+- **WHEN** Elyms casts `Skill2` or `Skill3` with its corresponding permission active while `Skill1` is on its `16.0s` cooldown
 - **THEN** neither `Skill2` nor `Skill3` waits on or starts the `16.0s` cooldown
 - **AND** `Skill1` places `GA_Elyms_Skill` on `16.0s` cooldown, refills `+100` Cycle immediately via `Buff_Elyms_QRecoverEnergy`, and grants `PowerE1Dur` (`12.0s`) at `0.818769s` only if Elyms is still at `Weak` Connection
 

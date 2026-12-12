@@ -17,11 +17,11 @@ Actual montage spread notifications copy up to four captured attached carriers t
 ## Current evidence
 
 - Vile Ash uses a distinct ultimate-tagged damage class. `Calc_ZankouDotStackCoef` checks exact classes and positive expansion, then computes a clamped additional coefficient.
-- Local GE and calculation assets are hash-listed in the frozen source manifest. The bounded local model is an interpreter finding; it does not bind the `CoefModify` destination or native executor ownership.
+- Local GE and calculation assets are hash-listed in the frozen source manifest. The asset binding identifies the `CoefModify` destination. Native executor ordering remains unverified.
 
 ## Provenance and limits
 
-- Local asset summary: `LOCAL_ASSET_RESEARCH.md`; frozen source identities: [source provenance policy](../../../SOURCES.md).
+- Local asset summary: `LOCAL_ASSET_RESEARCH.md`; frozen source identities: [source provenance policy](../../README.md#responsibility-and-authority).
 - Current Zankou action/DoT slice: [`zankou-action-binding-model.json`](../../../../reviews/q10-game-action-binding/zankou-action-binding-model.json) and [`zankou-dot-producer-model.json`](../../../../reviews/q10-game-action-binding/zankou-dot-producer-model.json).
 - Keep Vile Ash's exact class check distinct from the ordinary DoT producer. Do not apply the additional coefficient twice.
 
@@ -50,4 +50,4 @@ This locates a conditional four-percent magnitude and distinguishes the source t
 
 ## Source references
 
-[Source provenance](../../../SOURCES.md) · [DoT producer fixture](../../../../reviews/q10-game-action-binding/zankou-dot-producer-model.json)
+[Source provenance](../../README.md#responsibility-and-authority) · [DoT producer fixture](../../../../reviews/q10-game-action-binding/zankou-dot-producer-model.json)

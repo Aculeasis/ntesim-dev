@@ -51,7 +51,7 @@ Once all Crimson Judgment stacks are consumed or upon Surging Crimson expiration
 - **AND** Shinku's Ultimate ability cooldown retains the remaining duration from the initial Crimson Fury commitment.
 
 ### Requirement: Skill & Judgment Execution
-In ordinary stance, casting Skill SHALL deliver 3 progressive slashes (`Skill1_1` through `Skill1_3_Damage`) with a 12-second nominal cooldown. In Surging Crimson stance, the skill is replaced by Scarlet Descent (`Skill1_Rage_Damage` + `Skill2_Rage_Damage`), which has no standard cooldown, consumes 12 Fading Reason, and can be cast up to 5 times per Surging Crimson window.
+In ordinary stance, casting Skill SHALL deliver 3 progressive slashes (`Skill1_1` through `Skill1_3_Damage`) with a 3-second cooldown. In Surging Crimson stance, the skill is replaced by Scarlet Descent (`Skill1_Rage_Damage` + `Skill2_Rage_Damage`), which has its own 3-second cooldown, consumes 12 Fading Reason, and can be cast up to 5 times per Surging Crimson window.
 
 #### Scenario: Rage Skill cast
 - **GIVEN** Shinku is in Surging Crimson stance with 12 Fading Reason and fewer than 5 Scarlet Descent casts

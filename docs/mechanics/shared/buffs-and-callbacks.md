@@ -3,7 +3,7 @@
 Ordinary buff/shield/debuff lifetimes, stack decay and proc ICDs use the shared paused-world clock. Both cinematic and active-stop pauses preserve exact remaining duration, even for effects applied inside a pause. Admission, live queries and expiry delivery use that same basis. Explicit source removal is immediate; no frozen interval farms an ICD or queues catch-up applications. Absolute receipt timestamps still identify actual causality. See [clock composition](clocks-and-action-timing.md).
 
 
-This contract defines the reusable buff and callback services in `ntesim-core::dispatch`. Their harness checks do not establish complete gameplay integration tracked in the [OpenSpec changes](../../../openspec/README.md).
+This contract defines the reusable buff and callback services in `ntesim_core::buffs::dispatch`. Their harness checks do not establish complete gameplay integration tracked in the [OpenSpec changes](../../../openspec/README.md).
 
 ## 1. Buff recipients and targeting
 
@@ -118,19 +118,8 @@ Secondary child events can trigger downstream callbacks (e.g. Bonus Damage trigg
 
 ## 5. CLI execution and independent verification
 
-The native CLI exposes:
-```bash
-ntesim dispatch-stats_DIR REQUEST.json
-```
+See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
 Evaluating a dispatch scenario produces an auditable JSON receipt containing initial state, step receipts, final actor states, active buffs, rational stat modifiers, and resource pools.
-
-### Verification oracle
-Independent verification is enforced by `tools/verify_dispatch_cli.py`:
-
-- Replays `ntesim/examples/dispatch-scenario.json` in an independent Python state machine.
-- Rejects 12 invalid configurations (zero team size, team size > 4, initial active out of bounds, unsupported package, out of bounds switch, time reversal in advance, time reversal in event, pool current > capacity, infinite recursion loop, invalid step kind, invalid ICD rule, unauthorized top-level field).
-- Validates byte-identical replay and relocation invariance.
-- Checks frozen package file SHA-256 hashes and caches proof in `target/verification/dispatch-state.json`.
 
 ## Native task parameter declarations recovered, October 18
 

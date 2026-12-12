@@ -12,7 +12,7 @@ The four-struct recovery resolves the registered layouts and skipped payloads fo
 
 Consequence: source facts remain bounded by their applicability; a candidate or plausible decode cannot acquire a strict executable/release claim.
 
-Checked leads: [source provenance policy](../../SOURCES.md), [source provenance policy](../../SOURCES.md), [data contract](../../../openspec/specs/data-packages/reference.md), local acquisition findings, enum correction. The [permanent combat package](../../../openspec/specs/runtime-content/reference.md) provides portable selected parameters without the installation. Exact raw exports remain in the optional hash-bound cache and are queried through the source reader; neither compact availability nor a cached export resolves version/default applicability. Historical absence from this checkout does not prove in-game absence.
+The [typed runtime content](../../../openspec/specs/runtime-content/reference.md) supplies consumed values without the game installation. Original exports remain optional cache evidence. Check their build, schema, hotfix and default applicability before using them to resolve a model question.
 
 The reached [Speedy Hedgehog](../sets/speedy-hedgehog/passive.md) and [Lost Radiance](../sets/lost-radiance/passive.md) children explicitly carry `Event.Common.OnlyServer`. This does not establish every server responsibility, but it rules out assuming that every needed decision can be recovered from client-executed behavior alone. The serialized parameters remain available; server/native consumer policies require their own evidence.
 

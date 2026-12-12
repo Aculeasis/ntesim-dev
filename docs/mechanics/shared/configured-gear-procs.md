@@ -6,4 +6,4 @@ Structured research requests accept exact supported `GearProcConfig` variants. D
 
 For configured timed stacks, duration is positive, ratio denominators are nonzero and the technical cap is in `1..=64`. The shared [buff service](buffs-and-callbacks.md) and [energy accounting](energy-accounting.md) own their exact state transitions. Item eligibility, recipients and order belong to [Fireflies](../sets/fireflies/passive.md) and other [gear owners](../weapons/README.md).
 
-`tools/verify_gear_procs.py`, scoped content tests and native/batch fixtures check independent Fraction/expiry/HP accounting, boundaries, invalid requests and replay. Saved receipts prove their declared inputs only; unanswered native policies remain in [unknown gear](../weapons/README.md).
+Content tests check the declared parameter, expiry and HP accounting boundaries. See the [equipment owners](../weapons/README.md) for native applicability limits.

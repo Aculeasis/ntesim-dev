@@ -87,15 +87,3 @@ delayed off-field sampling. An incoming DEF
 regression exercises the transition from exactly half HP to below half between
 two authored contacts. The threshold read and owner action/heal policies
 remain disclosed simulator models.
-
-## Complete implementation handoff
-
-- **Formula Zone Placements**:
-  - Base ATK contributes to character `base_atk` in the additive stat zone: `base_atk = character_base_atk + weapon_base_atk` (475.0).
-  - Secondary stat `HPMaxUp` adds into its corresponding percentage stat zone.
-  - The active threshold contributes ATK% or DEF% to its base-stat layer, never a general damage multiplier.
-- **Independent Verification Case**:
-  - Declared Lv 80 Character with Base ATK 600 equipped with Lv 80 The Forgotten (Base ATK 475.0):
-    - Base ATK = 600 + 475.0 = 1075.0.
-    - Secondary Stat `HPMaxUp` contributes +25.00% to the baseline stat pool.
-    - Passive effect contributions scale with refinement rank T1 through T5 without double-counting base terms.

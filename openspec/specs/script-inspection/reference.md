@@ -2,7 +2,7 @@
 
 Detailed interface and model reference for this [capability](spec.md). Requirements and scenarios live in that spec; this reference retains formats, bounds and technical rationale.
 
-The shared `ntesim_content::dsl` frontend owns parsing, configuration/build validation, stat derivation and source coordinates. CLI and WASM expose the same typed results. Studio editor/team cards consume this contract after the accepted [affected-boundary checks](../../../docs/DEVELOPMENT.md) gates.
+The shared `ntesim_content::dsl` frontend owns parsing, configuration/build validation, stat derivation and source coordinates. CLI and WASM expose the same typed results. Studio editor/team cards consume this contract after the accepted [affected-boundary checks](../../../docs/DEVELOPMENT.md#choosing-checks) gates.
 
 ## Inspect without running a rotation
 

@@ -2,7 +2,7 @@
 
 This reference separates the interval-based timing research service from live execution. Both use the checked primitives in `ntesim-core::kernel::timing`; `RuntimeModeClock` adds incremental, generation-owned pause lifecycles. The selected gameplay policy is `paused-world-v1`, under the `relative-combat-v1` clock contract. These identities describe a bounded model, not verified native countdown execution.
 
-Live execution retains one absolute causal scheduler. [DSL](../../NTE_DSL.md) `duration`, `.duration` under `stop=time`, `.time` and whole-run DPS use relative combat time. Wait seconds, authored scenario timestamps, receipts and playback positions use absolute time. Both are simulated elapsed time, independent of measured host execution time. Reports retain `relative_duration_us`, `absolute_limit_us`, `relative_elapsed_us` and `absolute_elapsed_us`. See [execution integration](../../../openspec/specs/script-execution/reference.md#pending-live-input-and-scenario-integration).
+Live execution retains one absolute causal scheduler. [DSL](../../NTE_DSL.md) `duration`, `.duration` under `stop=time`, `.time` and whole-run DPS use relative combat time. Wait seconds, authored scenario timestamps, receipts and playback positions use absolute time. Both are simulated elapsed time, independent of measured host execution time. Reports retain `relative_duration_us`, `absolute_limit_us`, `relative_elapsed_us` and `absolute_elapsed_us`. See [execution integration](../../../openspec/specs/script-execution/reference.md#live-inputs-and-scenario-integration).
 
 For absolute elapsed time A and the union of executed timer pauses P, R = A - P: **relative + union pause = absolute**. The engine observes actual commitment, release, cancellation and defeat; it does not add a speculative full Ultimate duration to the horizon. Twenty paused seconds in a completed 120-relative-second run yield 140 absolute seconds. A pause clipped by failure or defeat contributes only its executed prefix. Caller work/event limits and the absolute ceiling remain independent.
 
@@ -116,25 +116,12 @@ Sample reports intern native `timer_catalog` definitions (owner or shared accoun
 
 ## 6. CLI execution and independent verification
 
-The native CLI exposes:
-```bash
-ntesim timing-stats_DIR REQUEST.json
-```
+See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
 Produces a structured JSON receipt with real horizon, mode horizon, merged pause intervals, actor local clocks, resolved action hit/switch/recovery deadlines, and Hotori cooldown probe results.
-
-### Verification oracle
-Independent verification is enforced by `tools/verify_timing_cli.py`:
-
-- Independently merges overlapping pause intervals in Python.
-- Simulates piecewise actor hitlag dilation and action deadline resolution.
-- Verifies Hotori 0s real player vs 35s clone cooldown.
-- Rejects 12 invalid configurations (zero team size, team size > 4, zero horizon, unsupported package, out of bounds hitlag/action actor, unresolved Hotori player identity, corrupt mode pauses, invalid hitlag rates, missing action fields, unauthorized top-level field).
-- Validates byte-identical replay and relocation invariance.
-- Checks frozen package file SHA-256 hashes and caches proof in `target/verification/timing-state.json`.
 
 ## Consumed Ultimate and non-Ultimate cinematic release bindings
 
-The retrieved ability pause components cover all 25 supported owners (including non-Ultimate cinematics such as Elyms `Skill2`/`Skill3` at `1.719655` montage seconds). The table separates concrete notify offsets from consumed owner-completion fallbacks. Offsets describe montage progress; the runtime composes finite action progression and local delay before releasing an actual pause. Continuing effect lifetime never supplies a cinematic endpoint.
+The table records the recovered ability pause components used by the selected timing model, including non-Ultimate cinematics. The table separates concrete notify offsets from consumed owner-completion fallbacks. Offsets describe montage progress; the runtime composes finite action progression and local delay before releasing an actual pause. Continuing effect lifetime never supplies a cinematic endpoint.
 
 | Owner | Selected endpoint |
 | --- | --- |

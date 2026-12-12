@@ -24,7 +24,7 @@ Questions: how do asset montage/notify offsets map to delivered packet timestamp
 
 Consequence: timing changes legal actions, delayed/off-field modifiers/resources and the relative combat-time DPS denominator. Coincident modeled packets must not be promoted to verified native spacing.
 
-The accepted product uses one public real simulated combat-time axis; this is a requirement in [DSL execution](../../../openspec/specs/script-execution/reference.md), not another research question. Internal explicit research clocks/deadline arithmetic live in [clocks and action timing](clocks-and-action-timing.md). Live executor implementation remains queue work.
+The accepted product uses one public real simulated combat-time axis; this is a requirement in [DSL execution](../../../openspec/specs/script-execution/reference.md), not another research question. Internal explicit research clocks/deadline arithmetic live in [clocks and action timing](clocks-and-action-timing.md). The live executor uses the shared native event queue.
 
 Checked leads: local asset findings, [calculator montage-inference limits](../../DRIVE_CALCULATOR_RESEARCH.md), public trace applicability, owner packet receipts. Asset sequence length, overlays and cinematic duration do not independently prove native playback or cancel rules. Different recovery and earliest-switch constraints remain distinct.
 

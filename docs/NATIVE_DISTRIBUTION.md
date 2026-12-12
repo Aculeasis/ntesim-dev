@@ -81,20 +81,4 @@ binary's engine identity, compares complete source/compiled responses, exports
 a result and reconciles it after deleting the original source. This tests
 distribution/IO binding, not another set of combat formulas.
 
-Accepted native target: `x86_64-pc-windows-msvc`, Rust 1.98.1, Windows x64.
-Fresh-checkout reproduction uses a new local clone, Cargo dependency cache and
-target directory. The current packager and NOTICE patch are copied onto the
-unchanged committed engine; the locked online build downloads its own dependencies
-and does not copy old Cargo/build caches. Both archives pass the relocation
-workflow above. Comparing the original/fresh engine inputs found only CRLF/LF
-differences after Git normalization; source/native reconciliation runs within
-each artifact's actual identity. Windows PE imports contain only system
-`kernel32`, `ntdll` and the core synchronization API set, with no external MSVC
-runtime DLL. Dependency downloads use the caller's network environment; see
-[local configuration](DEVELOPMENT.md#local-configuration) for private settings.
-
-The selected current-artifact checkpoint includes `--wasm-smoke` and native
-distribution verification, covering the adapter/actual Worker boundary.
-Other OS/CPU targets have no acceptance claim. Full [browser distribution](BROWSER_DISTRIBUTION.md),
-artwork exclusion and browser parity are covered by the browser distribution boundary. No tags, publication or
-deployment are performed by the builder or verifier.
+The locally exercised distribution target is Windows x64 (`x86_64-pc-windows-msvc`). Each archive's report reconciliation uses that artifact's actual engine identity. For browser packaging and its distinct relocation checks, see [browser distribution](BROWSER_DISTRIBUTION.md).

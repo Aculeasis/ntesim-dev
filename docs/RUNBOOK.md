@@ -173,6 +173,30 @@ target/debug/ntesim acceptance-spec
 
 These commands consume current typed content and maintained research inputs. Some compile partial static inputs or execute incomplete research models. `compositions` enumerates teams. `pilot`, `search-builds`, `acceptance-run` and `validate-finalist` produce research results. Their optional inputs are request JSON and checkpoints. Full syntax is in `crates/cli/src/commands/` and each task-specific contract.
 
+### Structured research examples
+
+Run the following from the checkout root with the native CLI. Each command
+writes a JSON report to stdout. These examples exercise specific projections
+or research harnesses.
+
+| Command and request | Interface |
+| --- | --- |
+| `lifecycle-stats examples/lifecycle-scenario.json` | [Actor lifecycle](mechanics/shared/actor-lifecycle.md) |
+| `dispatch-stats examples/dispatch-scenario.json` | [Callback dispatch](mechanics/shared/buffs-and-callbacks.md) |
+| `timing-stats examples/timing-scenario.json` | [Clocks and timing](mechanics/shared/clocks-and-action-timing.md) |
+| `reaction-stats examples/reaction-scenario.json` | [Synthetic reaction harness](mechanics/shared/reaction-and-break-harness.md) |
+| `execution-stats examples/execution-scenario.json` | [Execution safety](../openspec/specs/execution-safety/reference.md) |
+| `team-stats examples/team-loadout.json` | [Team loadout](mechanics/shared/team-loadouts.md) |
+| `weapon-stats examples/weapon-constants.json` | [Weapon progression](mechanics/shared/weapon-progression.md) |
+| `damage-values examples/mint-skill-values.json` | [Scalar damage projection](mechanics/shared/native-damage-values.md) |
+| `batch-game examples/research-crit.json examples/research-game-batch.json` | [Budgeted seed batch](../openspec/specs/research-batches/reference.md) |
+
+Use the Cargo wrapper to run a command against the current local engine.
+
+```sh
+python tools/cargo.py run --locked --offline -p ntesim-cli -- execution-stats examples/execution-scenario.json
+```
+
 ## Browser and WASM
 
 Start with the [Local Studio setup](../README.md#local-studio) on a fresh checkout.

@@ -34,7 +34,6 @@ These cards own common rules and reusable technical models. A technical service 
 | Build legality, constraints and candidate pools | [Build legality](build-legality.md) |
 | Critical hit sampling and distributions | [Critical sampling](critical-sampling.md) |
 | Cycle gauge and Break interaction questions | [Cycles and Break](cycles-and-break.md) |
-| Defense, resistance and layered reduction policies | [Defense and resistance](defense-and-resistance.md) |
 | Energy accounting, generation and gauge questions | [Energy and gauges](energy-and-gauges.md) |
 | Frozen Global evidence applicability | [Evidence applicability](evidence-applicability.md) |
 | Incoming damage dependencies and mitigation | [Incoming dependencies](incoming-dependencies.md) |

@@ -88,7 +88,7 @@ committed costs and exposes typed `interrupt_receipts` with event and original
 command identities. Equal-time hits and procs settle first, followed by ordinary
 action admission and then interruption. Unsupported owners reject before execution.
 The events and receipts survive native build/batch/replay and WASM transport;
-their public source syntax and final Worker presentation remain phase work.
+The author can declare an [explicit interruption](../../NTE_DSL.md#scenario-damage-fixed-incoming-and-periodic-hurt-every) in source.
 
 Zankou and Exe accept optional exact `armor_damage` pressure. Supplied pressure
 uses the owner's per-action threshold and live state. Omitting it requests forced
@@ -103,13 +103,13 @@ The checked model assumes initial purchased level 1, native `LevelsCostItems.Lev
 
 Mint owns resonance_3: the frozen awakening row adds one level to Melee, Skill and UltraSkill, and the model activates it at awakening 3..6. QTE receives no bonus. The compiler checks the complete three-entry modification list, binds `1019AwakenEffect1` as an additional audited input, and records purchase steps, resonance source pointer, effective level, replaced coordinate and coefficient. Awakening >6, missing skills, source changes outside the supported model and extra selections under the old coordinate policy are errors. Separate levels are demonstrated in `examples/skill-level-built-game-research.json` and CLI tests.
 
-`tools/verify_built_skill_levels.py` checks original hash-bound exports, purchased levels 1/8/10 at awakenings 0/2/3/6, exact Fraction damage/rounding/HP, PCG draws, replay and rejection. It also compares complete execution reports for the compiled scenarios against freshly built WASM, parsing raw WASM JSON in Python to preserve u128. The [model decision](../../../reviews/q10-game-action-binding/skill-level-model.json) records the rationale; the verifier is the current check. WASM currently consumes the compiled scenario; this research request path does not itself provide the Studio stat-projection/editor service or a WASM equipment-build compiler.
+The [skill-level model](../../../reviews/q10-game-action-binding/skill-level-model.json) records the source rationale. Current Rust checks cover purchased/effective levels and exact damage binding.
 
 Only coefficient/progression selection is implemented here. Mint's full kit, automatically reached awakening/passive behavior, action packet counts, costs and timing remain partial; full-combat and strict flags remain false.
 
 The output retains incomplete status and false strict/DPS/acceptance flags. Native compiler reports continue to show null hit count/reachability and their unresolved gaps inside each command receipt. CLI exit 0 indicates report generation, with execution success/completion inspected separately.
 
-Rust tests exercise exact replacement/canonicalization, scaling/crit/type rejection, reached packet arithmetic and CLI table hashes/ownership/coordinate failures. `tools/verify_game_action_binding.py` independently reconstructs selected values from hash-checked exports at coordinates 0, 7 and 12 for three Mint effects, then checks successful built execution, replay, all consumed input hashes and six invalid request mutations. Packet trains follow their owner contracts rather than a three-hit fixture assumption. Run outputs go under `target/`. These checks establish partial arithmetic and source binding only.
+Rust tests cover exact replacement, canonical identities, rejected source bindings and reached packet arithmetic. Packet trains follow their owner contracts.
 
 ## Reviewed owner packet identities
 
@@ -140,7 +140,7 @@ dispatch, timing and summon limits retain their owner contracts.
 
 Resonance bonuses use typed `resonance_levels`: 66 consumed skill identities preserve the level additions from the cache-only awakening exports. At least three selected awakening effects activate +1 effective level for listed abilities (`Melee`, `Skill`, `UltraSkill` or `QTE`); this depends on the selected count, including sparse selections. Edgar and Linko include QTE rather than normal; Chiz declares no skill-level additions. Unlisted abilities and lower selected counts receive no bonus. Array coordinates equal `effective_level - 1`. Receipts use `table:typed_resonance_levels` and pointers into the consumed transport. Explicit owner overlays replace the baseline and retain schema, effect and modification validation.
 
-`examples/universal-skill-level-built-game-research.json` binds a multi-actor team with Mint and Sakiri. Verification in `tools/verify_universal_skill_levels.py` checks 4 multi-actor awakening configurations, rejections and complete compiled-scenario WASM report parity. Ordinary runs write to `target/verification/universal-skill-levels/`; optional run receipts also belong under `target/`.
+The [multi-actor example](../../../examples/universal-skill-level-built-game-research.json) binds purchased skill levels for Mint and Sakiri.
 
 ## Universal weapon curves and refinement procs
 

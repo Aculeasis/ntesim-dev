@@ -41,8 +41,7 @@ Normal2 extras after replacement, and six spawned Normal5 packets after Jump
 even when all targets are immune. Two ordinary and two evolved branch cycles
 retain continuing state, source artifacts, completion metadata and full native
 replay. A window alone changes no native damage/RNG result; a following tap
-still fails at its real recovery boundary. Explicit parry/combat-state inputs
-and remaining owner source choices stay in Q4-L3/L5.
+still fails at its real recovery boundary.
 
 ## Packet, timing and state rules
 
@@ -552,7 +551,7 @@ Other warning-free **Con_BlackBird1042_*#/2** predicates preserve distinct actor
 
 ### Transform-cue exit and Branch source-context paths
 
-Newly read **GC_BlackBird_UltraSkill_Transform:OnRemoveEvent#/3 → ExecuteUbergraph#/1** uses MyTarget player; on its **IsAuthorityRole + active BlackbirdLogicObj** path it requests **RestoreTransform only if NOT IsPendingTransformMeshSwap()**. Separate branches restore weapon visibility/movement settings and remove all Transform_UI, without reusing that authority predicate. OnWhileActiveEvent#/4 instead removes all **Evolve_UltraSkill2_CD** and requests Transform_UI unless IsCloneScene(player state). These are concrete form cleanup/UI requests, not newly recovered Malice spending, restoration completion or one common timer for all form carriers. The main Transform carrier's warning-free #/2 names GameplayCue.Display.BlackBird.UltraSkillTransform; the subsequent HaloBuffActor recovery rereads that cue without its initial tail warning and confirms the matching configured class tag. Source:  and `cue-blackbird-haniel-tag-callers.txt`.
+Newly read **GC_BlackBird_UltraSkill_Transform:OnRemoveEvent#/3 → ExecuteUbergraph#/1** uses MyTarget player; on its **IsAuthorityRole + active BlackbirdLogicObj** path it requests **RestoreTransform only if NOT IsPendingTransformMeshSwap()**. Separate branches restore weapon visibility/movement settings and remove all Transform_UI, without reusing that authority predicate. OnWhileActiveEvent#/4 instead removes all **Evolve_UltraSkill2_CD** and requests Transform_UI unless IsCloneScene(player state). These are concrete form cleanup/UI requests, not newly recovered Malice spending, restoration completion or one common timer for all form carriers. The main Transform carrier's warning-free #/2 names GameplayCue.Display.BlackBird.UltraSkillTransform; the subsequent HaloBuffActor recovery rereads that cue without its initial tail warning and confirms the matching configured class tag. Source: `cue-blackbird-haniel-tag-callers.txt`.
 
 The matching **GC_BlackBird_Branch_SpeedCut:OnWhileActiveEvent#/2 → ExecuteUbergraph#/1** casts MyTarget to AICharacter, reads **EffectCauser from its instance Parameters variable**, casts that causer to player and requests **Branch_SpeedCut1 on the AI attributed to that player**. OnWhile stores the incoming arguments in **K2Node_Event_Parameters**, but the reached BreakGameplayCueParameters reads **Parameters**, not that event local; its recovered derived CDO #/3 has an empty EffectContext/default parameters. No explicit assignment from the incoming parameters to that instance variable appears in the function. Preserve this distinction and native initialization dependency instead of silently using SourceObject or InstigatorActor. **Buff_BlackBird042_Branch_SpeedCut#/2** supplies the BranchSpeedCut cue tag; the repaired cue now confirms that same tag without the initial inherited-tail warning. Source: `cue-blackbird-branch-functions.txt`, with the later `roster-cue-halo-extraction.json`. Bird count/Malice and OnCoopMechanismCleared cleanup are owned by [the updated subsystem](malice-and-coordinated-damage.md#bird-count-malice-requests-and-coordination-cleanup).
 

@@ -6,8 +6,6 @@ Incoming events share the real combat timeline and preserve declared recipient s
 
 The content runner owns incoming settlement and its typed receipts. Use [action admission](action-admission.md), [actor lifecycle](actor-lifecycle.md), [formula zones](damage-and-stat-zones.md) and each reached character/gear owner for exact windows, defenses, resources and callbacks. Native/WASM/actual Worker reports, aggregation and replay must agree. Independent numeric and causal checks belong to those shared and owner paths.
 
-The former standalone enemy/boss-phase research harness and `enemy-stats` CLI were removed under the [anonymous-target decision](../../decisions/0009-anonymous-targets-and-typed-content.md). They are outside the product and must not be reintroduced.
-
 ## Fixed incoming source declarations
 
 The Rust source compiler binds `incoming actor at=seconds damage=integer;`
@@ -19,8 +17,7 @@ events beyond the horizon diagnose at source locations. Zero damage is retained.
 A stable timestamp sort preserves declaration order at equal times; sorted
 `incomingDamageLocations` map event indices to the authored declaration.
 Report `incoming_damage_receipts[].event_index` and replay retain that identity.
-The existing `combat.incoming_damage_fixture_v1` declaration records the
-scenario assumption; supplied damage already passed external mitigation.
+Supplied damage is externally mitigated by default. The optional [incoming DEF stage](#explicit-incoming-def-stage) applies when the author selects it.
 
 The [two-cycle shield script](../../../examples/incoming-shield-cycles.nte)
 checks native Adler shield renewal and fixed off-field recipients. Independent
@@ -30,8 +27,7 @@ again on active Mint, following Adler's party shield. A separate named off-field
 Adler hit loses1000 HP without using Mint's shield; a zero-damage peer event
 remains visible. Native/WASM/actual
 Worker compare source compilation, complete reports, aggregation and replay.
-Periodic hurt, delivery-time active selection and sampled interval/amount
-streams remain pending; fixed declarations consume no RNG.
+The source language also supports periodic `hurt every` with delivery-time active selection. Fixed declarations consume no RNG. See [scenario damage](../../NTE_DSL.md#scenario-damage-fixed-incoming-and-periodic-hurt-every) for authoring.
 
 ## Captured nonrecursive incoming shares
 
@@ -76,8 +72,7 @@ in `dummy_combat` trace events and the replay request.
 
 Hathor's ordinary Gaze is the first consumer. Its owner model declares all selected
 mark/rearm/award rules; the shared event layer contains no character logic, enemy
-catalog, attack automation or damage arithmetic. Public script lowering remains pending in native workflow; an unrelated incoming HP
-event does not imply a dummy attack start.
+catalog, attack automation or damage arithmetic. The source compiler lowers authored dummy observations. An unrelated incoming HP event does not imply a dummy attack start.
 
 `incoming_dummy_sources` optionally maps each incoming-event index to its explicitly
 declared anonymous dummy damage instigator. Both indices validate before execution,

@@ -1,7 +1,7 @@
 # Raging Flames — passive
 
 `DT_ForkItemData` identifies `weapon:fork_wushoutieyu` as an orange
-Group Three Arc with no exclusive wearer.
+Group Three Arc with an empty `ExclusiveCharacterIDArray`. The list’s native semantics remain unverified.
 
 ## Base stats and scaling
 

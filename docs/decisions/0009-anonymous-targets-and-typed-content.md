@@ -4,7 +4,7 @@
 - Decision date: 2026-10-21
 - Authority: explicit human instruction
 - Owners: [agent guide](../../AGENTS.md), [dummy targets](../mechanics/shared/dummy-targets.md), [OpenSpec changes](../../openspec/README.md)
-- Clarifies [0005](0005-dps-modeling-boundary.md); supersedes the JSON runtime-catalog requirement in [0008](0008-architecture-consolidation-and-hygiene.md).
+- Related: [DPS modeling boundary](0005-dps-modeling-boundary.md)
 
 ## Decision
 
