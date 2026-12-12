@@ -165,6 +165,26 @@ fn cli_source_experiments_read_native_scripts_and_preserve_rejections() {
     assert!(!complete);
     assert_eq!(failed["eligible_runs"], 0);
     assert!(failed["mean_damage"].is_null());
+
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../research/tests/fixtures/source-mean-overflow");
+    let victory = fixture.with_extension("nte").to_str().unwrap().to_owned();
+    let seeds = fixture.with_extension("json").to_str().unwrap().to_owned();
+    let (batch, complete) =
+        execute(&["batch-script".into(), victory.clone(), seeds.clone()]).unwrap();
+    assert!(!complete);
+    assert_eq!(batch["complete"], false);
+    assert_eq!(batch["eligible_runs"], 6);
+    assert_eq!(batch["runs"].as_array().unwrap().len(), 6);
+    assert_eq!(batch["runs"][5]["execution"]["report"]["seed"], 46);
+    assert_eq!(batch["mean_damage"], "166/1");
+    assert_eq!(batch["mean_dps"], serde_json::Value::Null);
+    let (comparison, complete) =
+        execute(&["compare-scripts".into(), victory.clone(), victory, seeds]).unwrap();
+    assert!(!complete);
+    assert_eq!(comparison["mean_damage_delta"]["numerator"], "0");
+    assert_eq!(comparison["mean_dps_delta"], serde_json::Value::Null);
+    assert_eq!(comparison["pairs"].as_array().unwrap().len(), 6);
     std::fs::remove_file(request_path).unwrap();
     std::fs::remove_file(failed_path).unwrap();
 }

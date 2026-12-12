@@ -64,6 +64,22 @@ pub fn compare(baseline: &str, candidate: &str, request: &Request) -> Result<Com
     right_request.max_total_events -= baseline_report.events_charged;
     right_request.max_receipt_bytes -= baseline_report.retained_receipt_bytes;
     let candidate_report = batch(candidate, &right_request)?;
+    let mut halt_diagnostic = None;
+    let mut delta = |metric: &str, candidate, baseline| {
+        let error = match (candidate, baseline) {
+            (Some(right), Some(left)) => match SignedFraction::difference(right, left) {
+                Ok(value) => return Some(value),
+                Err(_) => format!(
+                    "exact comparison delta for {metric} exceeded u128 rational representation"
+                ),
+            },
+            (None, None) => format!("missing baseline and candidate {metric} operands"),
+            (None, _) => format!("missing candidate {metric} operand"),
+            (_, None) => format!("missing baseline {metric} operand"),
+        };
+        halt_diagnostic.get_or_insert(error);
+        None
+    };
     let mut pairs = Vec::new();
     for seed in &request.seeds {
         let left = baseline_report.runs.iter().find(|run| run.seed == *seed);
@@ -81,12 +97,12 @@ pub fn compare(baseline: &str, candidate: &str, request: &Request) -> Result<Com
                 Pair {
                     seed: *seed,
                     eligible: true,
-                    damage_delta: SignedFraction::difference(
-                        right.report.total_damage_exact,
-                        left.report.total_damage_exact,
-                    )
-                    .ok(),
-                    dps_delta: SignedFraction::difference(dps(right)?, dps(left)?).ok(),
+                    damage_delta: delta(
+                        "damage",
+                        Some(right.report.total_damage_exact),
+                        Some(left.report.total_damage_exact),
+                    ),
+                    dps_delta: delta("dps", dps(right).ok(), dps(left).ok()),
                 }
             }
             _ => Pair {
@@ -98,29 +114,32 @@ pub fn compare(baseline: &str, candidate: &str, request: &Request) -> Result<Com
         };
         pairs.push(pair);
     }
-    let runs_complete = baseline_report.complete && candidate_report.complete;
-    let mean_damage_delta = match (candidate_report.mean_damage, baseline_report.mean_damage) {
-        (Some(right), Some(left)) if runs_complete => SignedFraction::difference(right, left).ok(),
-        _ => None,
+    let all_eligible = pairs.iter().all(|pair| pair.eligible);
+    let (mean_damage_delta, mean_dps_delta) = if all_eligible {
+        (
+            delta(
+                "mean_damage",
+                candidate_report.mean_damage,
+                baseline_report.mean_damage,
+            ),
+            delta(
+                "mean_dps",
+                candidate_report.mean_dps,
+                baseline_report.mean_dps,
+            ),
+        )
+    } else {
+        (None, None)
     };
-    let mean_dps_delta = match (candidate_report.mean_dps, baseline_report.mean_dps) {
-        (Some(right), Some(left)) if runs_complete => SignedFraction::difference(right, left).ok(),
-        _ => None,
-    };
-    let missing_delta = pairs
-        .iter()
-        .any(|pair| pair.eligible && (pair.damage_delta.is_none() || pair.dps_delta.is_none()))
-        || (runs_complete && (mean_damage_delta.is_none() || mean_dps_delta.is_none()));
     Ok(Comparison {
         input_sha256: identity(&[baseline.as_bytes(), candidate.as_bytes(), &encode(request)?]),
         direction: "candidate-minus-baseline".into(),
-        complete: runs_complete && !missing_delta,
+        complete: all_eligible && halt_diagnostic.is_none(),
         baseline: baseline_report,
         candidate: candidate_report,
         pairs,
         mean_damage_delta,
         mean_dps_delta,
-        halt_diagnostic: missing_delta
-            .then(|| "exact comparison delta exceeded u128 rational representation".into()),
+        halt_diagnostic,
     })
 }

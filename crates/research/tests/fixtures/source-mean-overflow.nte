@@ -1,0 +1,8 @@
+options stop=victory crit=fixed;
+mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint add stats hp=50000 atk=1000;
+target hp=1 def=0 resist%=0; active mint;
+hurt every interval=1s amount=1,100;
+wait(2.1s);
+wait(1s + .mint.hp * 199us);
+mint attack;

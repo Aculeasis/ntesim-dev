@@ -103,13 +103,19 @@ SOURCE.nte examples/native-source-experiment.json` runs the explicit distinct
 seeds with fresh lexical/combat/RNG state. `compare-scripts BASE.nte CANDIDATE.nte
 examples/native-source-experiment.json` pairs those seeds, checks common dummy,
 stop, incoming, initial-party-resource and critical-policy assumptions, and
-returns exact candidate-minus-baseline damage and real-duration DPS deltas.
-Signed fractions use decimal strings; means require every requested run to
-qualify. Unsupported reached mechanics, failed admissions, event/work limits and
-failed victory horizons retain their receipts and never contribute a mean.
-If the exact comparison deltas exceed the rational representation, the report
-retains both series and the available deltas, sets `complete=false`, and gives a
-`halt_diagnostic`.
+returns exact candidate-minus-baseline damage and relative DPS deltas.
+Signed fractions use decimal strings. A batch requires every requested run to
+qualify and both exact means to fit. `mean_dps` averages individual rates, each
+computed from exact damage and relative combat duration. Failed, ineligible or
+unretained runs prevent both means, even when a prefix succeeded.
+
+If checked arithmetic exceeds the `u128` rational representation, the affected
+mean is `null`. The report retains the runs and any independent exact mean.
+Comparisons keep both arms, paired rows and every available delta.
+`halt_diagnostic` identifies the failed calculation and distinguishes a missing
+arm mean from overflow when subtracting available values. Both commands return
+`complete=false` and exit 2 on incomplete arithmetic without substituting an
+approximation.
 The combined comparison event/receipt budget covers both arms. An experiment
 cannot start another trial without reserving its per-run event allowance.
 Seed variation is sampling within the declared model, not model uncertainty.

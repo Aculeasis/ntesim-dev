@@ -173,6 +173,27 @@ fn run_trial(program: &PreparedSourceScenario, seed: u64, request: &Request) -> 
     }
 }
 
+fn exact_mean(
+    runs: &[Run],
+    metric: &str,
+    value: impl Fn(&SourceScenarioReport) -> Result<ExactFraction, String>,
+) -> Result<ExactFraction, String> {
+    let mut sum = ExactFraction::new(0, 1)?;
+    for run in runs {
+        let execution = run
+            .execution
+            .as_ref()
+            .ok_or("eligible run missing execution")?;
+        let term = value(execution)
+            .map_err(|error| format!("{metric} operand at seed {}: {error}", run.seed))?;
+        sum = sum
+            .add(term)
+            .map_err(|error| format!("{metric} sum at seed {}: {error}", run.seed))?;
+    }
+    sum.div(ExactFraction::new(runs.len() as u128, 1)?)
+        .map_err(|error| format!("{metric} division: {error}"))
+}
+
 pub fn batch(source: &str, request: &Request) -> Result<Batch, String> {
     let program = request.prepare(source)?;
     let mut result = Batch {
@@ -201,29 +222,22 @@ pub fn batch(source: &str, request: &Request) -> Result<Batch, String> {
         result.eligible_runs += usize::from(row.eligible);
         result.runs.push(row);
     }
-    result.complete =
-        result.runs.len() == request.seeds.len() && result.eligible_runs == request.seeds.len();
-    if result.complete {
-        let mut damage = Some(ExactFraction::new(0, 1)?);
-        let mut rate = damage;
-        for row in &result.runs {
-            let execution = row
-                .execution
-                .as_ref()
-                .ok_or("eligible run missing execution")?;
-            let row_dps = dps(execution)?;
-            damage = damage.and_then(|acc| acc.add(execution.report.total_damage_exact).ok());
-            rate = rate.and_then(|acc| acc.add(row_dps).ok());
+    if result.eligible_runs == request.seeds.len() {
+        let damage = exact_mean(&result.runs, "mean_damage", |run| {
+            Ok(run.report.total_damage_exact)
+        });
+        let rate = exact_mean(&result.runs, "mean_dps", dps);
+        result.complete = damage.is_ok() && rate.is_ok();
+        if !result.complete {
+            let failures = [damage.as_ref(), rate.as_ref()]
+                .into_iter()
+                .filter_map(Result::err)
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            result.halt_diagnostic = Some(failures.join("; "));
         }
-        let count = ExactFraction::new(result.runs.len() as u128, 1)?;
-        result.mean_damage = damage.and_then(|acc| acc.div(count).ok());
-        result.mean_dps = rate.and_then(|acc| acc.div(count).ok());
-        if (result.mean_damage.is_none() || result.mean_dps.is_none())
-            && result.halt_diagnostic.is_none()
-        {
-            result.halt_diagnostic =
-                Some("exact batch mean exceeded u128 rational representation".into());
-        }
+        result.mean_damage = damage.ok();
+        result.mean_dps = rate.ok();
     }
     Ok(result)
 }

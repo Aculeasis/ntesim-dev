@@ -134,6 +134,40 @@ fn chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures()
 }
 
 #[test]
+fn comparison_export_preserves_partial_exact_results_in_both_representations() {
+    let source = include_str!("../../research/tests/fixtures/source-mean-overflow.nte");
+    let request: Value = serde_json::from_str(include_str!(
+        "../../research/tests/fixtures/source-mean-overflow.json"
+    ))
+    .unwrap();
+    let payload = json!({"baseline":source,"candidate":source,"request":request});
+    let result = super::source_reports::dispatch(
+        "compare_source_reports",
+        &serde_json::to_vec(&payload).unwrap(),
+    )
+    .unwrap();
+    let comparison = &result["comparison"];
+    let exported: Value = serde_json::from_str(result["report_json"].as_str().unwrap()).unwrap();
+    assert!(
+        &exported == comparison,
+        "comparison differs from report_json"
+    );
+    assert_eq!(comparison["complete"], false);
+    assert_eq!(
+        comparison["mean_damage_delta"],
+        json!({"numerator":"0","denominator":"1"})
+    );
+    assert_eq!(comparison.get("mean_dps_delta"), Some(&Value::Null));
+    assert_eq!(comparison["pairs"].as_array().unwrap().len(), 6);
+    for arm in ["baseline", "candidate"] {
+        assert_eq!(comparison[arm]["complete"], false);
+        assert_eq!(comparison[arm]["mean_damage"], "166/1");
+        assert_eq!(comparison[arm].get("mean_dps"), Some(&Value::Null));
+        assert_eq!(comparison[arm]["runs"].as_array().unwrap().len(), 6);
+    }
+}
+
+#[test]
 fn source_report_transport_preserves_native_exports_replay_and_rejected_comparisons() {
     let artifact = compiled("mint attack; wait(1);");
     let invoke = |action: &str, payload| {

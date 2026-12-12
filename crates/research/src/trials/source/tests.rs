@@ -83,6 +83,15 @@ fn batch_keeps_exact_native_seed_trials_and_never_averages_a_failed_prefix() {
             .is_some()
     );
     let mut limited = request.clone();
+    limited.max_receipt_bytes = encode(&report.runs[0]).unwrap().len();
+    let truncated = batch(&source, &limited).unwrap();
+    assert_eq!(truncated.eligible_runs, 1);
+    assert!(!truncated.complete && truncated.mean_damage.is_none() && truncated.mean_dps.is_none());
+    assert_eq!(
+        truncated.halt_diagnostic.as_deref(),
+        Some("retained receipt budget exhausted")
+    );
+    limited = request.clone();
     limited.max_events_per_run = 1;
     let report = batch(&source, &limited).unwrap();
     assert!(!report.complete && report.mean_dps.is_none());
@@ -155,25 +164,106 @@ fn comparisons_pair_exact_signed_deltas_and_reject_context_changes() {
     assert!(batch(&left, &duplicate).is_err());
 }
 
+const VICTORY: &str = include_str!("../../../tests/fixtures/source-mean-overflow.nte");
+
+fn victory_request() -> Request {
+    serde_json::from_str(include_str!(
+        "../../../tests/fixtures/source-mean-overflow.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn exact_mean_distinguishes_final_division_from_sum_overflow() {
+    let report = batch(&source("mint attack;"), &request()).unwrap();
+    // The sum 1/u128::MAX fits, but halving it requires a wider denominator.
+    let error = exact_mean(&report.runs, "mean_damage", |run| {
+        ExactFraction::new(u128::from(run.report.seed == 42), u128::MAX)
+    })
+    .unwrap_err();
+    assert!(error.contains("mean_damage division"));
+}
+
+#[test]
+fn batch_retains_eligible_runs_and_damage_when_the_exact_dps_mean_overflows() {
+    let report = batch(VICTORY, &victory_request()).unwrap();
+    // Independently reduced with Python Fraction(166_000_000, relative_elapsed_us).
+    // Their mean is 4518586212788469817460593129008216100000 /
+    // 424584869844506678693579097877697342037. Both terms exceed u128.
+    let rates = [
+        (41, 83_000_000, 7_801_691),
+        (42, 33_200_000, 3_120_159),
+        (43, 20_750_000, 1_950_771),
+        (44, 20_750_000, 1_948_781),
+        (45, 166_000_000, 15_595_621),
+        (46, 166_000_000, 15_592_039),
+    ];
+    assert_eq!(report.runs.len(), rates.len());
+    assert_eq!(report.eligible_runs, rates.len());
+    for (run, (seed, numerator, denominator)) in report.runs.iter().zip(rates) {
+        assert!(run.eligible);
+        assert_eq!(run.seed, seed);
+        let rate = dps(run.execution.as_ref().unwrap()).unwrap();
+        assert_eq!((rate.numerator, rate.denominator), (numerator, denominator));
+    }
+    assert_eq!(
+        report.mean_damage,
+        Some(ExactFraction::new(166, 1).unwrap())
+    );
+    assert!(report.mean_dps.is_none());
+    assert!(!report.complete);
+    assert!(
+        report
+            .halt_diagnostic
+            .unwrap()
+            .contains("mean_dps sum at seed 46")
+    );
+}
+
+#[test]
+fn missing_arm_means_preserve_independent_and_per_seed_deltas() {
+    let request = victory_request();
+    let report = compare(VICTORY, VICTORY, &request).unwrap();
+    assert!(!report.complete && !report.baseline.complete && !report.candidate.complete);
+    let zero = Some(SignedFraction {
+        numerator: "0".into(),
+        denominator: "1".into(),
+    });
+    assert_eq!(report.mean_damage_delta, zero);
+    assert_eq!(report.mean_dps_delta, None);
+    assert_eq!(report.pairs.len(), request.seeds.len());
+    for (pair, seed) in report.pairs.iter().zip(&request.seeds) {
+        assert_eq!(pair.seed, *seed);
+        assert!(pair.eligible);
+        assert_eq!(pair.damage_delta, zero);
+        assert_eq!(pair.dps_delta, zero);
+    }
+    assert_eq!(
+        report.halt_diagnostic.as_deref(),
+        Some("missing baseline and candidate mean_dps operands")
+    );
+
+    let fixed = VICTORY.replace("1s + .mint.hp * 199us", "1s");
+    let one_sided = compare(&fixed, VICTORY, &request).unwrap();
+    assert!(one_sided.baseline.complete && !one_sided.candidate.complete);
+    assert!(!one_sided.complete && one_sided.mean_dps_delta.is_none());
+    assert_eq!(one_sided.mean_damage_delta, zero);
+    assert_eq!(
+        one_sided.halt_diagnostic.as_deref(),
+        Some("missing candidate mean_dps operand")
+    );
+}
+
 #[test]
 fn comparisons_retain_completed_runs_when_exact_mean_delta_overflows() {
     let scenario = |wait, scale| {
-        format!(
-            "options stop=victory crit=fixed;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            mint add stats hp=50000 atk=1000;
-            target hp=1 def=0 resist%=0; active mint;
-            hurt every interval=1s amount=1,100;
-            wait(2.1s); wait({wait}s + .mint.hp * {scale}us); mint attack;"
+        VICTORY.replace(
+            "1s + .mint.hp * 199us",
+            &format!("{wait}s + .mint.hp * {scale}us"),
         )
     };
-    let request = Request {
-        seeds: vec![41, 42, 43],
-        max_events_per_run: 10_000,
-        max_total_events: 100_000,
-        max_receipt_bytes: 64 * 1024 * 1024,
-        ..request()
-    };
+    let mut request = victory_request();
+    request.seeds.truncate(3);
     let report = compare(&scenario(99, 199), &scenario(111, 237), &request).unwrap();
     assert!(!report.complete);
     assert!(report.baseline.complete && report.candidate.complete);
@@ -190,7 +280,7 @@ fn comparisons_retain_completed_runs_when_exact_mean_delta_overflows() {
         report
             .halt_diagnostic
             .unwrap()
-            .contains("exact comparison delta")
+            .contains("exact comparison delta for mean_dps exceeded")
     );
 }
 

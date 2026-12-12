@@ -1,5 +1,9 @@
 # Research test inputs
 
+`source-mean-overflow.nte` and `source-mean-overflow.json` reproduce a victory
+batch whose six exact relative rates fit individually but whose mean exceeds
+`u128`. The research, CLI and WASM tests share these inputs.
+
 These small CSV files exercise different consumer boundaries, rather than duplicating the maintained production table in source literals:
 
 - `profile-variants.csv`: three ordered profiles used by scenario/profile tests.
