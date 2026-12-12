@@ -20,8 +20,7 @@ fn grant(
                     duration_us: Some(duration_us),
                     ..Default::default()
                 },
-            )
-            .build(),
+            ),
     )
 }
 

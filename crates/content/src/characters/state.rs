@@ -87,7 +87,7 @@ roster! {
     "character:1003" => Sakiri(super::sakiri::awakenings::State), sakiri;
     "character:1076" => Shinku(super::shinku::awakenings::State), shinku;
     "character:1008" => Skia(super::skia::skill::State), skia;
-    "character:1036" => Zankou(super::zankou::awakenings::State), zankou;
+    "character:1036" => Zankou(super::zankou::state::State), zankou;
     "character:1046" => Zero(super::zero::awakenings::State), zero;
 }
 
@@ -126,21 +126,18 @@ impl RuntimeState {
             _ => Err("Sakiri runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn zero_mut(&mut self) -> Result<&mut super::zero::awakenings::State, String> {
         match self {
             Self::Zero(state) => Ok(state),
             _ => Err("Zero runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn iroi(&self) -> Result<&super::iroi::awakenings::State, String> {
         match self {
             Self::Iroi(state) => Ok(state),
             _ => Err("Iroi runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn iroi_mut(&mut self) -> Result<&mut super::iroi::awakenings::State, String> {
         match self {
             Self::Iroi(state) => Ok(state),
@@ -155,7 +152,6 @@ impl RuntimeState {
             _ => Err("Daffodil runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn nanally(&self) -> Result<&super::nanally::awakenings::State, String> {
         match self {
             Self::Nanally(state) => Ok(state),
@@ -204,13 +200,6 @@ impl RuntimeState {
             _ => Err("Blackbird runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
-    pub(crate) fn skia(&self) -> Result<&super::skia::skill::State, String> {
-        match self {
-            Self::Skia(state) => Ok(state),
-            _ => Err("Skia runtime extension unavailable".into()),
-        }
-    }
     pub(crate) fn skia_mut(&mut self) -> Result<&mut super::skia::skill::State, String> {
         match self {
             Self::Skia(state) => Ok(state),
@@ -229,14 +218,13 @@ impl RuntimeState {
             _ => Err("Lacrimosa runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
-    pub(crate) fn zankou(&self) -> Result<&super::zankou::awakenings::State, String> {
+    pub(crate) fn zankou(&self) -> Result<&super::zankou::state::State, String> {
         match self {
             Self::Zankou(state) => Ok(state),
             _ => Err("Zankou runtime extension unavailable".into()),
         }
     }
-    pub(crate) fn zankou_mut(&mut self) -> Result<&mut super::zankou::awakenings::State, String> {
+    pub(crate) fn zankou_mut(&mut self) -> Result<&mut super::zankou::state::State, String> {
         match self {
             Self::Zankou(state) => Ok(state),
             _ => Err("Zankou runtime extension unavailable".into()),
@@ -248,7 +236,6 @@ impl RuntimeState {
             _ => Err("Hathor runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn shinku(&self) -> Result<&super::shinku::awakenings::State, String> {
         match self {
             Self::Shinku(state) => Ok(state),
@@ -297,14 +284,12 @@ impl RuntimeState {
             _ => Err("Chaos runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn linko(&self) -> Result<&super::linko::awakenings::State, String> {
         match self {
             Self::Linko(state) => Ok(state),
             _ => Err("Linko runtime extension unavailable".into()),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn linko_mut(&mut self) -> Result<&mut super::linko::awakenings::State, String> {
         match self {
             Self::Linko(state) => Ok(state),

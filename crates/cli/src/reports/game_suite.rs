@@ -1,4 +1,4 @@
-use crate::report_context::constant_report;
+use crate::report_context::with_identity;
 use ntesim_content::simulation::{GameScenarioRequest, run_game_scenario};
 use ntesim_core::execution::ExecutionLimits;
 use serde_json::{Value, json};
@@ -12,19 +12,20 @@ pub(crate) fn game_suite_report(input: &[u8]) -> Result<Value, String> {
     if requests.is_empty() || requests.len() > 512 {
         return Err("game suite requires 1..=512 scenarios".into());
     }
-    constant_report(input, &ntesim_data::team::TABLES, |_tables, _coverage| {
-        let limits = ExecutionLimits::default();
-        let reports = requests
-            .iter()
-            .enumerate()
-            .map(|(index, request)| {
-                run_game_scenario(request, &limits)
-                    .map_err(|error| format!("scenario {index}: {error}"))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let complete = reports
-            .iter()
-            .all(crate::commands::definition::game_completed);
-        Ok(json!({ "reports": reports, "execution_completed": complete }))
-    })
+    let limits = ExecutionLimits::default();
+    let reports = requests
+        .iter()
+        .enumerate()
+        .map(|(index, request)| {
+            run_game_scenario(request, &limits)
+                .map_err(|error| format!("scenario {index}: {error}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let complete = reports
+        .iter()
+        .all(crate::commands::definition::game_completed);
+    with_identity(
+        input,
+        json!({ "reports": reports, "execution_completed": complete }),
+    )
 }

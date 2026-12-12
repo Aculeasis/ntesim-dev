@@ -53,7 +53,7 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Build outputs are under `ta
 | `crates/contracts` | Shared types and schemas |
 | `crates/core` | Combat timeline, damage, stats, and reactions |
 | `crates/content` | Character kits, Arcs, and console set effects |
-| `crates/data` | Audited data, package loading, and build projections |
+| `crates/data` | Typed constants, equipment legality and stat projection |
 | `crates/research` | Batch execution, comparisons, and research workflows |
 | `crates/cli` and `crates/wasm` | Native and browser entry points |
 | `web/` | React/TypeScript Studio and Worker integration |
@@ -63,13 +63,12 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Build outputs are under `ta
 
 ## Development
 
-[OpenSpec](openspec/README.md) records accepted requirements and planned changes. Run `python tools/openspec.py view` for the terminal dashboard. The development guide covers the [change workflow](docs/DEVELOPMENT.md#openspec-workflow) and [check selection](docs/DEVELOPMENT.md#choosing-checks).
+Use the [documentation map](docs/README.md) to find the relevant [accepted requirements](openspec/README.md), implementation and tests. Follow the [direct workflow](docs/DEVELOPMENT.md#direct-workflow) for maintenance or the [OpenSpec workflow](docs/DEVELOPMENT.md#openspec-workflow) for tracked changes. [Choose a focused check](docs/DEVELOPMENT.md#choosing-checks), then check the complete change before committing.
 
 ```sh
 python tools/checkpoint.py run
 ```
 
-- [Documentation map](docs/README.md)
 - [Product scope and modeling policy](openspec/specs/product-scope/reference.md)
 - [Rust architecture](docs/ARCHITECTURE.md) and [web architecture](docs/WEB_ARCHITECTURE.md)
 

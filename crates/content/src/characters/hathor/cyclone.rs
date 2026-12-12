@@ -122,6 +122,7 @@ pub(crate) fn failure(
         }
     })
 }
+/// A4 snapshots the prior successful-stage count for the current Cyclone.
 pub(crate) fn crit(ctx: &DamageContext<'_>) -> Result<F, String> {
     if !packet(ctx.damage_effect_id)
         || !ctx.config.awakening.has_effect(4)

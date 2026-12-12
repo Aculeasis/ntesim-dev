@@ -17,8 +17,6 @@ serde_json = { version = "=1.0.145", features = ["arbitrary_precision", "float_r
 sha2 = "=0.10.9"
 ntesim-contracts = { path = "crates/contracts" }
 ntesim-core = { path = "crates/core" }
-ntesim-wasm = { path = "crates/wasm" }
-
 ntesim-data = { path = "crates/data" }
 ntesim-content = { path = "crates/content" }
 ntesim-research = { path = "crates/research" }

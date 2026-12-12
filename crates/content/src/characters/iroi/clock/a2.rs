@@ -1,7 +1,7 @@
 //! Awakening 2 assist attack and team heal scheduling.
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{
-    ExactFraction, GameScenarioRequest,
+    GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
     metadata::InputActionRole,
     state::GameSimulatorState,
@@ -138,7 +138,7 @@ pub(super) fn creation(
     });
 
     // 1. Team heal: 1.20 * live Iroi final ATK per living actual party member
-    let atk_ratio = ExactFraction::new(6, 5)?;
+    let atk_ratio = super::super::parameters::A2_HEAL_RATIO;
     let mut recipients: Vec<usize> = (0..ctx.request.actors.len()).collect();
     recipients.sort_by_key(|&idx| (ctx.request.actors[idx].slot, idx));
     for recipient in recipients {

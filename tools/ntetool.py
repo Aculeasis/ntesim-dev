@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import as_completed, ThreadPoolExecutor
-import hashlib
 from pathlib import Path
 import re
 import subprocess
@@ -17,35 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 OWNER_TEST_FILTERS = {"kits": "_kit::", "weapons": "weapon_critical_cycles"}
 
-# Known weapon verifier mappings to friendly short names
-WEAPON_ALIASES = {
-    "far_side_moon": "verify_far_side_moon.py",
-    "koinobori": "verify_koinobori_sources.py",
-    "oraora": "verify_oraora_source.py",
-    "spider": "verify_spider_sources.py",
-    "forgotten": "verify_forgotten_sources.py",
-    "gold_record": "verify_gold_record_sources.py",
-    "bopu": "verify_bopu_sources.py",
-    "bit_game": "verify_bit_game_sources.py",
-    "raging_flames": "verify_raging_flames_sources.py",
-    "passives": "verify_weapon_passive_values.py",
-    "weapon_passives": "verify_weapon_passive_values.py",
-    "groups": "verify_weapon_groups.py",
-    "weapon_groups": "verify_weapon_groups.py",
-    "curves": "verify_universal_weapon_curves.py",
-    "weapon_curves": "verify_universal_weapon_curves.py",
-    "refinement": "verify_refinement_binding.py",
-    "cli": "verify_weapon_cli.py",
-    "weapon_cli": "verify_weapon_cli.py",
-}
-
 
 def discover_verifiers() -> list[Path]:
-    tools_dir = ROOT / "tools"
-    return sorted(
-        p for p in tools_dir.glob("verify_*.py")
-        if p.name not in ("verify_all.py", "ntetool.py")
-    )
+    return sorted((ROOT / "tools").glob("verify_*.py"))
 
 
 def categorize(verifier: Path) -> str:
@@ -56,9 +29,7 @@ def categorize(verifier: Path) -> str:
         return "sources"
     if re.match(r"verify_s\d_", name):
         return "scenarios"
-    if "weapon" in name or "gear" in name or "skill" in name or name in [
-        Path(f).stem for f in WEAPON_ALIASES.values()
-    ]:
+    if "weapon" in name or "gear" in name or "skill" in name:
         return "mechanics"
     return "runtime"
 
@@ -69,20 +40,11 @@ def discover_kits() -> dict[str, Path]:
 
 
 def discover_weapons() -> dict[str, Path]:
-    tools_dir = ROOT / "tools"
-    weapons = {}
-    for alias, filename in sorted(WEAPON_ALIASES.items()):
-        target = tools_dir / filename
-        if target.is_file():
-            weapons[alias] = target
-    for p in discover_verifiers():
-        if "weapon" in p.name:
-            short = p.stem.removeprefix("verify_")
-            weapons[short] = p
-    return weapons
+    return {p.stem.removeprefix("verify_"): p
+            for p in discover_verifiers() if "weapon" in p.name}
 
 
-def run_single(verifier: Path, verbose: bool = False) -> tuple[Path, bool, float, str]:
+def run_single(verifier: Path) -> tuple[Path, bool, float, str]:
     start = time.perf_counter()
     result = subprocess.run(
         [sys.executable, str(verifier)],
@@ -96,6 +58,15 @@ def run_single(verifier: Path, verbose: bool = False) -> tuple[Path, bool, float
     passed = result.returncode == 0
     output = result.stdout + ("\n" + result.stderr if result.stderr else "")
     return verifier, passed, duration, output
+
+
+def run_named(path: Path) -> int:
+    v, passed, duration, output = run_single(path)
+    status = "PASS" if passed else "FAIL"
+    print(f"[{status}] {v.name} ({duration:.2f}s)")
+    if output.strip():
+        print(output.strip())
+    return 0 if passed else 1
 
 
 def no_verifiers(category: str | None) -> int:
@@ -130,7 +101,7 @@ def run_suite(
     failures: list[tuple[Path, str]] = []
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = {executor.submit(run_single, v, verbose): v for v in verifiers}
+        futures = {executor.submit(run_single, v): v for v in verifiers}
         for future in as_completed(futures):
             verifier, passed, duration, output = future.result()
             status = "PASS" if passed else "FAIL"
@@ -205,13 +176,7 @@ def cmd_verify_kit(args: argparse.Namespace) -> int:
         print(f"Error: Unknown character kit '{target}'. Available: {available}", file=sys.stderr)
         return 1
 
-    path = kits[target]
-    v, passed, duration, output = run_single(path, verbose=True)
-    status = "PASS" if passed else "FAIL"
-    print(f"[{status}] {v.name} ({duration:.2f}s)")
-    if output.strip():
-        print(output.strip())
-    return 0 if passed else 1
+    return run_named(kits[target])
 
 
 def cmd_verify_weapon(args: argparse.Namespace) -> int:
@@ -226,30 +191,18 @@ def cmd_verify_weapon(args: argparse.Namespace) -> int:
     run_all = getattr(args, "all", False) or target in ("all", None)
 
     if run_all:
-        unique_paths = sorted(set(weapons.values()))
-        return run_suite(unique_paths, category="weapons", workers=args.jobs, verbose=args.verbose)
+        return run_suite(list(weapons.values()), category="weapons", workers=args.jobs, verbose=args.verbose)
 
     target = target.lower().strip()
-    matched = None
-    if target in weapons:
-        matched = weapons[target]
-    else:
-        # Search substring
-        candidates = [p for alias, p in weapons.items() if target in alias]
-        if candidates:
-            matched = candidates[0]
-
+    matched = weapons.get(target)
+    if matched is None:
+        matched = next((p for name, p in weapons.items() if target in name), None)
     if not matched:
         available = ", ".join(sorted(weapons)) or "(none)"
         print(f"Error: Unknown weapon verifier '{target}'. Available aliases: {available}", file=sys.stderr)
         return 1
 
-    v, passed, duration, output = run_single(matched, verbose=True)
-    status = "PASS" if passed else "FAIL"
-    print(f"[{status}] {v.name} ({duration:.2f}s)")
-    if output.strip():
-        print(output.strip())
-    return 0 if passed else 1
+    return run_named(matched)
 
 
 def cmd_check_links(args: argparse.Namespace) -> int:
@@ -385,12 +338,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if len(verifiers) == 1 and not args.all:
-            v, passed, duration, output = run_single(verifiers[0], verbose=True)
-            status = "PASS" if passed else "FAIL"
-            print(f"[{status}] {v.name} ({duration:.2f}s)")
-            if output.strip():
-                print(output.strip())
-            return 0 if passed else 1
+            return run_named(verifiers[0])
 
         return run_suite(
             verifiers, category=args.category, workers=args.jobs, fail_fast=args.fail_fast, verbose=args.verbose

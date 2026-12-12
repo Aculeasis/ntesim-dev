@@ -186,16 +186,8 @@ impl FieldPolicy for Kit {
         }
         Ok(())
     }
-    fn validate_interrupt(&self, _req: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::interrupt(ctx, owner, event)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::interrupt)
     }
     fn parry_input(&self) -> Option<crate::characters::parry_inputs::Input> {
         Some(crate::characters::parry_inputs::Input::Dodge)
@@ -209,9 +201,6 @@ impl FieldPolicy for Kit {
             "Hathor parry requires an explicit combat stamina profile for Dodge".into()
         })
     }
-    fn supports_combat_transition(&self) -> bool {
-        true
-    }
     fn parry_actor(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -220,13 +209,10 @@ impl FieldPolicy for Kit {
     ) -> Result<crate::simulation::GameActorParryReceipt, String> {
         super::secondary::parry(ctx, actor, event)
     }
-    fn combat_transition(
+    fn combat_transition_handler(
         &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-        super::combat::transition(ctx, actor, event)
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::combat::transition)
     }
 }
 
@@ -323,7 +309,7 @@ impl CharacterKit for Kit {
         super::awakenings::crit_bonus(ctx)
     }
     fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::crit_rate_bonus(ctx)
+        super::cyclone::crit(ctx)
     }
     fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::defense_ignore(ctx)

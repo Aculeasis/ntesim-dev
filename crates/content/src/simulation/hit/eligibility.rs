@@ -122,25 +122,26 @@ pub(super) fn prepare(
             crate::registry::validate_unmodeled_scorch_dot_delivery(source_config, source_actor)?;
         }
     }
-    let speculative_buffs =
-        if atk_rate.numerator != 0 && crate::registry::has_before_hit(&actor_config.character_id) {
-            let mut hit_context = crate::runtime_api::HitContext {
-                config: actor_config,
-                actor_index,
-                ability_id,
-                damage_effect_id,
-                world_time_us: state.mode_clock.relative_us(),
+    let speculative_buffs = if atk_rate.numerator != 0
+        && let Some(before_hit) = crate::registry::before_hit_handler(&actor_config.character_id)
+    {
+        let mut hit_context = crate::runtime_api::HitContext {
+            config: actor_config,
+            actor_index,
+            ability_id,
+            damage_effect_id,
+            world_time_us: state.mode_clock.relative_us(),
 
-                target_index,
-                buffs: Cow::Borrowed(&state.buffs),
-            };
-            crate::registry::before_hit(&mut hit_context)?;
-            match hit_context.buffs {
-                Cow::Borrowed(_) => None,
-                Cow::Owned(buffs) => Some(buffs),
-            }
-        } else {
-            None
+            target_index,
+            buffs: Cow::Borrowed(&state.buffs),
         };
+        before_hit(&mut hit_context)?;
+        match hit_context.buffs {
+            Cow::Borrowed(_) => None,
+            Cow::Owned(buffs) => Some(buffs),
+        }
+    } else {
+        None
+    };
     Ok(speculative_buffs)
 }

@@ -18,19 +18,7 @@ import type {
 import type { ActorDamageReceipt, HpCostReceipt, StructuralHpChange } from './vitals';
 import type { SwitchOrigin } from './effect-origin';
 export type { SwitchOrigin } from './effect-origin';
-import type {
-  DummyCombatEvent,
-  EnergyChange,
-  EnergyFanout,
-  EnergyFanoutRecipient,
-  EnergyGrant,
-  EnergySource,
-  EnergySpend,
-  OrdinaryHitEnergyBasis,
-  ResourceDepositReceipt,
-  TraceEvent,
-  TraceEventPayload,
-} from './trace';
+import type { ResourceDepositReceipt, TraceEvent } from './trace';
 export type {
   DummyCombatEvent,
   EnergyChange,

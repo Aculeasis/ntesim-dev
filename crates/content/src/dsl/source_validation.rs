@@ -151,7 +151,7 @@ fn branch_inputs(
     Ok(())
 }
 
-pub(super) fn validate(
+pub(crate) fn validate_rotation(
     config: &super::configuration::CompiledConfiguration,
 ) -> Result<(), Diagnostic> {
     validate_block(

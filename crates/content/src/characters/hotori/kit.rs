@@ -177,16 +177,8 @@ impl FieldPolicy for Kit {
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&super::SUPPORT)
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event_index: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::timepiece::interrupt(ctx, owner, event_index)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::timepiece::interrupt)
     }
 }
 
@@ -243,7 +235,7 @@ impl CharacterKit for Kit {
         ctx: &DamageContext<'_>,
         bonus: HitModifiers,
     ) -> Result<HitModifiers, String> {
-        super::damage_bonus(ctx, bonus)
+        super::awakenings::damage_bonus(ctx, bonus)
     }
     fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::defense_ignore(ctx)

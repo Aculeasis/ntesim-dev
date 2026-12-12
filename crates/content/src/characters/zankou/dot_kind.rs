@@ -38,7 +38,7 @@ impl DotKind {
     }
     pub(crate) fn trains(
         self,
-        state: &mut super::awakenings::State,
+        state: &mut super::state::State,
     ) -> &mut std::collections::BTreeMap<usize, super::vile_ash::VileAshTrain> {
         match self {
             Self::Heartwrench => &mut state.heartwrench_trains,

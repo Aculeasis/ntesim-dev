@@ -95,8 +95,6 @@ pub(super) use damage::{
     cached_reaction_metadata, element_resistance, fraction_greater, reaction_metadata,
     settle_damage,
 };
-#[allow(unused_imports)]
-pub(crate) use hexed::STATUS_TAG as HEXED_STATUS_TAG;
 pub(super) use hexed::on_hp_damage as hexed_on_hp_damage;
 pub(super) use nova::{apply as apply_nova, end as end_nova, settle as settle_nova};
 pub(crate) use remora::STATUS_TAG as REMORA_STATUS_TAG;

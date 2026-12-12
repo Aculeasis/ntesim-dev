@@ -19,7 +19,7 @@ pub(super) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
             event.actor_index,
             event.timestamp_us,
         )? {
-            crate::registry::validate_interrupt(request, config)?;
+            crate::registry::interrupt_handler(config)?;
         }
         if let Some(pressure) = event.armor_damage {
             if !crate::registry::lookup_kit(&config.character_id)
@@ -51,7 +51,8 @@ pub(super) fn settle(
     {
         return Ok(ctx.state.record_detail.then_some(receipt));
     }
-    let receipt = crate::registry::interrupt_actor(ctx, actor_index, event_index)?;
+    let handler = crate::registry::interrupt_handler(&ctx.request.actors[actor_index])?;
+    let receipt = handler(ctx, actor_index, event_index)?;
     if let Some(command) = receipt.interrupted_command_index {
         super::pause::cancel_cinematic(ctx.state, ctx.queue, actor_index, Some(command))?;
     }

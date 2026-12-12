@@ -539,7 +539,6 @@ fn finish_admission(
                 state,
                 cmd.actor_idx,
                 command_index,
-                &cmd.ability_id,
                 &metadata.action,
                 ctx.trace,
                 ctx.queue,

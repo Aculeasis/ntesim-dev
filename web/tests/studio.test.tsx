@@ -21,7 +21,7 @@ import { highlightTokens } from '../src/features/editor/highlight';
 import { textareaRange } from '../src/components/ui/textareaRange';
 import { CATALOG } from '../src/domain/catalog';
 import { ARTWORK } from '../src/domain/artwork';
-import { compileNte, getPresetSource, engine } from './native-compiler';
+import { getPresetSource, engine } from './native-compiler';
 import { normalizeSource } from '../src/infrastructure/storage/config';
 import { checkStudioReportRoundtrip } from './report-import-cases.mjs';
 import { checkReplayPanels } from './render-helpers';

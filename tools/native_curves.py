@@ -2,11 +2,6 @@
 from fractions import Fraction
 
 
-def fraction(value):
-    value = Fraction(value)
-    return {"numerator": value.numerator, "denominator": value.denominator}
-
-
 def curve_at(curve, coordinate):
     mode = curve["InterpMode"].split("::")[-1]
     if mode not in ("RCIM_Linear", "RCIM_Constant"):

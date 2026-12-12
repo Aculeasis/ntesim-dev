@@ -20,43 +20,21 @@ pub(crate) fn parry_actor(
         .parry_actor(ctx, actor, event)
 }
 
-pub(crate) fn validate_combat_transition(
-    _request: &GameScenarioRequest,
+pub(crate) fn combat_transition_handler(
     config: &GameActorConfig,
-) -> Result<(), String> {
+) -> Result<crate::registry::traits::CombatTransitionHandler, String> {
     lookup_kit(&config.character_id)
-        .filter(|kit| kit.supports_combat_transition())
-        .map(|_| ())
+        .and_then(|kit| kit.combat_transition_handler())
         .ok_or_else(|| "unsupported parry/combat-transition owner".into())
 }
 
-pub(crate) fn combat_transition(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    actor: usize,
-    event: usize,
-) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-    lookup_kit(&ctx.request.actors[actor].character_id)
-        .ok_or("unsupported parry/combat-transition owner")?
-        .combat_transition(ctx, actor, event)
-}
-
-pub(crate) fn validate_interrupt(
-    request: &GameScenarioRequest,
+pub(crate) fn interrupt_handler(
     config: &GameActorConfig,
-) -> Result<(), String> {
+) -> Result<crate::registry::traits::InterruptHandler, String> {
     lookup_kit(&config.character_id)
         .ok_or("unsupported interruption owner")?
-        .validate_interrupt(request)
-}
-
-pub(crate) fn interrupt_actor(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    actor_index: usize,
-    event_index: usize,
-) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-    lookup_kit(&ctx.request.actors[actor_index].character_id)
-        .ok_or("unsupported interruption owner")?
-        .interrupt(ctx, actor_index, event_index)
+        .interrupt_handler()
+        .ok_or_else(|| "unsupported owner interruption model".into())
 }
 
 pub(crate) fn requires_stamina_for_critical_dodge(config: &GameActorConfig) -> bool {
@@ -96,16 +74,6 @@ pub(crate) struct RecordedAdmission<'a> {
     pub(crate) scaling_stat: crate::simulation::NativeScalingStat,
     pub(crate) hit_delay_us: u64,
     pub(crate) metadata: &'a crate::simulation::metadata::ActionPacketMetadata,
-}
-
-pub(crate) fn observe_recorded_admission(
-    request: &GameScenarioRequest,
-    state: &mut crate::simulation::state::GameSimulatorState,
-    trace: &mut crate::simulation::GameTrace,
-    origin: crate::simulation::admission::AdmissionOrigin,
-    admission: RecordedAdmission<'_>,
-) -> Result<(), String> {
-    crate::characters::hotori::replay::observe_admission(request, state, trace, origin, admission)
 }
 
 pub(crate) fn resource_admission_failure(
@@ -234,12 +202,10 @@ pub(crate) fn packet_cycle_grant(
         .transpose()
 }
 
-pub(crate) fn has_before_hit(character_id: &str) -> bool {
-    lookup_kit(character_id).is_some_and(|kit| kit.has_before_hit())
-}
-
-pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
-    lookup_kit(&ctx.config.character_id).map_or(Ok(()), |kit| kit.before_hit(ctx))
+pub(crate) fn before_hit_handler(
+    character_id: &str,
+) -> Option<crate::registry::traits::BeforeHitHandler> {
+    lookup_kit(character_id)?.before_hit_handler()
 }
 
 pub(crate) fn recipient_modifiers(
@@ -291,4 +257,14 @@ pub(crate) fn on_zero_periodic_delivery(
     lookup_kit(&ctx.request.actors[actor_index].character_id).map_or(Ok(()), |kit| {
         kit.on_zero_periodic_delivery(ctx, actor_index, target_index, effect_id)
     })
+}
+
+pub(crate) fn observe_recorded_admission(
+    request: &GameScenarioRequest,
+    state: &mut crate::simulation::state::GameSimulatorState,
+    trace: &mut crate::simulation::GameTrace,
+    origin: crate::simulation::admission::AdmissionOrigin,
+    admission: RecordedAdmission<'_>,
+) -> Result<(), String> {
+    crate::characters::hotori::replay::observe_admission(request, state, trace, origin, admission)
 }

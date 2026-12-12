@@ -57,12 +57,6 @@
   flex: none;
 }
 
-.tooltip-cell {
-  width: 0 !important;
-  height: 0 !important;
-  padding: 0;
-}
-
 .hint {
   position: relative;
 }

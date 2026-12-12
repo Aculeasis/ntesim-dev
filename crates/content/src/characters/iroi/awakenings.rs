@@ -28,6 +28,7 @@ pub(crate) struct State {
     pub(crate) bud_copy_ids: std::collections::VecDeque<u64>,
 }
 
+/// The team-wide R6 Crit DMG buff includes Iroi. The default packet bonus avoids double counting.
 pub(crate) fn initialize_team_effect(
     config: &crate::simulation::GameActorConfig,
     actor_index: usize,
@@ -154,14 +155,6 @@ pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, 
             return ExactFraction::new(count * 5, 100);
         }
     }
-    ExactFraction::new(0, 1)
-}
-
-/// Iroi resonance_6's 25% Crit DMG is team-wide per frozen text and is granted by
-/// initialize_team_effect as a TeamAll buff that also covers Iroi herself. The per-packet
-/// registry hook returns zero so her own packets do not double-count the aura; the
-/// registry arm stays as a no-op.
-pub(crate) fn crit_bonus(_ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
     ExactFraction::new(0, 1)
 }
 

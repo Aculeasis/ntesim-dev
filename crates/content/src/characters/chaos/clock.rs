@@ -395,10 +395,6 @@ pub(crate) fn interrupt(
     Ok(receipt)
 }
 
-pub(crate) fn validate_interrupt(_request: &GameScenarioRequest) -> Result<(), String> {
-    Ok(())
-}
-
 impl Clock {
     pub(crate) fn global_freeze(
         &mut self,

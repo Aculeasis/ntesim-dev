@@ -3,7 +3,7 @@ use crate::runtime_api::{
     ActorHitContext, CastContext, DamageContext, HitModifiers, RecipientContext,
 };
 use crate::simulation::state::ActorRuntime;
-use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
+use crate::simulation::{GameActorConfig, GameScenarioRequest};
 
 pub(crate) struct Kit;
 
@@ -204,9 +204,6 @@ impl FieldPolicy for Kit {
     fn parry_input(&self) -> Option<crate::characters::parry_inputs::Input> {
         Some(crate::characters::parry_inputs::Input::Dodge)
     }
-    fn supports_combat_transition(&self) -> bool {
-        true
-    }
     fn parry_actor(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -215,13 +212,10 @@ impl FieldPolicy for Kit {
     ) -> Result<crate::simulation::GameActorParryReceipt, String> {
         super::combat::parry(ctx, actor, event)
     }
-    fn combat_transition(
+    fn combat_transition_handler(
         &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-        super::combat::transition(ctx, actor, event)
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::combat::transition)
     }
 }
 
@@ -288,9 +282,6 @@ impl CharacterKit for Kit {
         bonus: HitModifiers,
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
-    }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::defense_ignore(ctx)
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         super::buff_duration(&config.awakening, ability)

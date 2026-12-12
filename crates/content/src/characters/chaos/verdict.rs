@@ -77,7 +77,6 @@ pub(crate) fn validate_hold(
 }
 
 pub(crate) fn replacement(
-    request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: GameHoldInput,
     now: u64,
@@ -85,7 +84,7 @@ pub(crate) fn replacement(
     if input.duration_us == 0 {
         return Ok(None);
     }
-    let combo = super::cancel::combo(request, actor, now, input.duration_us)?;
+    let combo = super::clock::cancel::combo(actor, now, input.duration_us)?;
     let lead = if combo.is_some() {
         0
     } else {
@@ -135,8 +134,7 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         transformed,
         coordinate,
     });
-    let lead = if super::cancel::combo(ctx.request, ctx.actor, ctx.time_us, input.duration_us)?
-        .is_some()
+    let lead = if super::clock::cancel::combo(ctx.actor, ctx.time_us, input.duration_us)?.is_some()
     {
         0
     } else {
@@ -301,7 +299,6 @@ fn launch(ctx: &mut CallbackContext<'_>, owner: usize, pending: Pending) -> Resu
 }
 
 pub(crate) fn recovery_override(
-    request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: crate::simulation::GameHoldInput,
     now: u64,
@@ -309,5 +306,5 @@ pub(crate) fn recovery_override(
     if input.duration_us == 0 {
         return Ok(None);
     }
-    super::cancel::combo(request, actor, now, input.duration_us)
+    super::clock::cancel::combo(actor, now, input.duration_us)
 }

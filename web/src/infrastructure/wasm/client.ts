@@ -7,7 +7,6 @@ import type {
   SourceTrialUpdate,
 } from '../../domain/contracts/source';
 import type { CompiledSourceProgram } from '../../domain/contracts/script';
-import type { ActorProjectionRequest, ActorProjection } from '../../domain/contracts/build';
 import type {
   NtesimWasm as Runtime,
   NtesimVersionInfo,
@@ -78,9 +77,6 @@ export class NtesimWasm {
   }
   buildStartedAt(): string {
     return this.runtime.buildStartedAt();
-  }
-  projectActor(request: ActorProjectionRequest): ActorProjection {
-    return this.invoke<ActorProjection>('actor_projection', request).data;
   }
   compileSource(
     source: string,

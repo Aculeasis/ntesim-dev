@@ -1,12 +1,15 @@
 use crate::simulation::ExactFraction;
 
-#[allow(dead_code)]
+pub(super) const A2_HEAL_RATIO: ExactFraction = ExactFraction {
+    numerator: 6,
+    denominator: 5,
+};
+
 pub(crate) enum HealKind {
     Skill,
     Burst,
     BurstPeriodic,
     Qte,
-    A2,
 }
 
 struct Healing {
@@ -101,9 +104,6 @@ const HEALING: [Healing; 13] = [
 ];
 
 pub(crate) fn heal_ratio(kind: HealKind, coordinate: u32) -> Result<ExactFraction, String> {
-    if matches!(kind, HealKind::A2) {
-        return ExactFraction::new(1200, 1000);
-    }
     let row = coordinate
         .checked_sub(1)
         .and_then(|index| HEALING.get(index as usize))
@@ -113,7 +113,6 @@ pub(crate) fn heal_ratio(kind: HealKind, coordinate: u32) -> Result<ExactFractio
         HealKind::Burst => row.burst_milli,
         HealKind::BurstPeriodic => row.burst_periodic_milli,
         HealKind::Qte => row.qte_milli,
-        HealKind::A2 => unreachable!(),
     };
     ExactFraction::new(u128::from(milli), 1000)
 }
@@ -124,6 +123,7 @@ mod tests {
 
     #[test]
     fn healing_parameters_preserve_native_units_and_supported_levels() {
+        assert_eq!(A2_HEAL_RATIO, ExactFraction::new(1200, 1000).unwrap());
         for (level, skill_num, burst_num, period_num, qte_num) in [
             (1, 943, 1413, 314, 600),
             (8, 1616, 2422, 538, 1029),
@@ -145,10 +145,6 @@ mod tests {
             assert_eq!(
                 heal_ratio(HealKind::Qte, level).unwrap(),
                 ExactFraction::new(qte_num, 1000).unwrap()
-            );
-            assert_eq!(
-                heal_ratio(HealKind::A2, level).unwrap(),
-                ExactFraction::new(1200, 1000).unwrap()
             );
         }
         for level in [0, 14, u32::MAX] {

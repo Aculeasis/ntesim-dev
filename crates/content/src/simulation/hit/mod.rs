@@ -10,12 +10,7 @@ mod scaling;
 pub(crate) use calculation::PreparedDamageBonuses;
 pub(in crate::simulation) use calculation::live_buff_stats;
 
-pub(crate) fn effective_def(
-    actor_config: &crate::simulation::GameActorConfig,
-    buff_stats: &impl crate::runtime_api::BuffStatsView,
-) -> Result<ExactFraction, String> {
-    calculation::effective_def(actor_config, buff_stats)
-}
+pub(crate) use scaling::effective_def;
 
 #[derive(Clone, Copy)]
 pub(super) struct HitIdentity {

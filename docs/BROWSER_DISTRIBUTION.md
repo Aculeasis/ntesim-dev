@@ -15,9 +15,10 @@ python tools/browser_distribution.py build --output target/distribution/studio.z
 python tools/browser_distribution.py verify target/distribution/studio.zip --current
 ```
 
-Destinations must be new; `--offline` on build requires cached Cargo inputs.
-Verification requires installed Chrome and Playwright with
-`NTESIM_PLAYWRIGHT_MODULE` set to its absolute `index.mjs`.
+Use `python tools/browser_distribution.py build --release --output target/distribution/studio-release.zip --offline` for explicit release preparation. This rebuilds WASM and runs `teams --fresh` for every selectable script. The ordinary build above ships the committed [Team list](DEVELOPMENT.md#studio-team-list-generation). Publication requires separate authorization.
+
+Destinations must be new. `--offline` on build requires cached Cargo inputs.
+Verification uses the [browser prerequisites](BROWSER_PERFORMANCE.md#reproduce), including Playwright and its configured browser channel.
 Local build/stage/verification descendants inherit the shared four-CPU limit. Only
 trusted local artifacts are executed; hashes are integrity, not authentication.
 
@@ -26,10 +27,10 @@ Every production build stages complete notices before constructing its offline
 inventory. `build-info.json` records engine/source identities, Cargo/npm lock
 hashes, Rust/Node/generator versions, WASM hash and runtime dependency closures.
 Its `studio_build` field binds the same HEAD/ref links and UTC build-start instant
-as the header; see [build identity](DEVELOPMENT.md#studio-build-identity).
+as the header; see [build identity](#studio-build-identity).
 Cargo resolves normal/build dependencies from `ntesim-wasm` for
 `wasm32-unknown-unknown`; npm traverses only the installed locked runtime closure
-(React, React DOM, Scheduler). Missing attribution, versions or license texts
+from [the web manifest](../web/package.json), including report capture and compression. Missing attribution, versions or license texts
 reject the build. Development/build dependencies are not shipped runtime code.
 The pinned Rust standard-library copyright document and MIT/Apache/LLVM texts
 cover linked standard-library components; PCG retains its license and notice.
@@ -40,6 +41,23 @@ before extraction. `--current` rejects changed source or locks. Fixed archive
 timestamps/order/modes give equal archives for equal payloads; cross-machine
 compiler/path byte equality is not promised. Engine identities include raw line
 endings; replay retains each actual identity.
+
+## Studio build identity
+
+The header links to the public repository and the build's source. Ordinary local
+builds and development-server sessions identify checked-out HEAD. Main shows its
+short hash, another branch shows `branch/hash`, and detached checkouts show only
+the hash even when a local tag points there. Dirty builds retain that HEAD label;
+it identifies the last committed base, while engine/input fingerprints still bind
+the actual simulator sources. Only validated explicit deployment tags replace
+the hash. Ref links use the commit tree or the exact tag namespace.
+
+The Studio shows the build-start UTC instant embedded in the loaded WASM. It
+uses the Vite build's instant from `build-info.json` while WASM is unavailable.
+Browser release preparation passes a shared instant to both builds. Each viewer
+sees `dd.mm.yy · hh:mm` in their current time zone, including daylight-saving and
+date boundaries. Reloads retain the served build's instant. The semantic `time`
+element retains UTC.
 
 ## Artifact review and usage
 

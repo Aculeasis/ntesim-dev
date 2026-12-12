@@ -176,7 +176,7 @@ impl FieldPolicy for Kit {
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
     ) -> Result<(), String> {
-        super::skill::on_field_entry(ctx, actor)
+        super::on_the_line::on_field_entry(ctx, actor)
     }
     fn on_field_exit(
         &self,
@@ -228,7 +228,7 @@ impl CharacterKit for Kit {
         super::skill::on_cast(ctx)
     }
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-        super::skill::on_hit(ctx)
+        super::clock::on_hit(ctx)
     }
     fn damage_bonus(
         &self,

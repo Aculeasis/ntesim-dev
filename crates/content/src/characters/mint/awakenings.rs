@@ -9,7 +9,6 @@ const ATTENDANCE_ATK: ExactFraction = ExactFraction {
     denominator: 20,
 };
 
-#[allow(dead_code)]
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,

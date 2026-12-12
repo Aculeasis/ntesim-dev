@@ -266,7 +266,7 @@ Initial warning-free **GA_Shinku_UltraSkill_Rage_Pre:K2_CanActivateAbility** (`#
 The limit carrier (`#/1`) is HasDuration **7**, AggregateByTarget, cap **4**, NeverRefresh/NeverReset, with server/standalone requirement. The separate Bean (`#/2`) is HasDuration **100**, cap **3**, DeadRemove=true, and requests **Buff_Shinku_UltraRage** on FINISH. Do not merge the two counters or infer three pre-action hits from their caps: native grant/stack conventions, whether deliberate removal delivers FINISH, clocks, refresh and already queued attack cleanup remain open. 
 ### Damage-trigger caller joins
 
-The [shared actor-table investigation](../../shared/action-timing.md#damage-trigger-actor-configuration-recovered-october-18) joins the saved ability/projectile subobject to its **DamageTriggerActorDataTable** row and its actual effect container. Below, tuple order is **(DelaySpawnTime, DelayTriggerTime, Period, duration, MaxTriggerCount, TriggerOnSpawn)**. These are serialized scheduler inputs, not measured hit times/counts. source ordinals below refer to the saved original bundle objects. Control/support effects are discussed separately from the damage projection.
+Read the configuration tuples using the [shared field order and scheduler limits](../../shared/action-timing.md#damage-trigger-actor-configuration-recovered-october-18).
 
 | Caller subobject / event suffix | DamageTriggerConfigID | Configuration tuple | Selected damage effect class(es) |
 | --- | --- | --- | --- |

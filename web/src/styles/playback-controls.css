@@ -47,16 +47,3 @@
   background: transparent;
   border: 0;
 }
-
-.replay-overview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  font: 11px var(--mono);
-  color: var(--muted);
-  padding: 12px 15px;
-  border: 1px solid var(--border);
-  background: #352d3b;
-  border-radius: 5px;
-  margin-bottom: 14px;
-}

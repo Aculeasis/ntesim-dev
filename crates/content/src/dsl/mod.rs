@@ -25,6 +25,7 @@ pub mod source;
 #[cfg(test)]
 mod source_tests;
 mod source_validation;
+pub(crate) use source_validation::validate_rotation;
 mod symbols;
 pub mod target;
 pub mod validation;

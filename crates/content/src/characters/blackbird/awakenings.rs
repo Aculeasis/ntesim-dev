@@ -1,7 +1,6 @@
 use super::parameters::PARAMETERS;
 use crate::runtime_api::DamageContext;
 use crate::runtime_api::{HitModifiers, RecipientContext};
-use crate::simulation::ExactFraction;
 
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
@@ -36,13 +35,6 @@ pub(crate) fn damage_bonus(
     }
 
     Ok(dmg_bonus)
-}
-
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1042" {
-        return ExactFraction::new(0, 1);
-    }
-    ExactFraction::new(0, 1)
 }
 
 pub(crate) fn recipient_modifiers(

@@ -7,11 +7,16 @@ pub(crate) use incoming::*;
 pub(crate) use inputs::*;
 pub(crate) use reactions::*;
 
+/// The selected probability can differ from the checked source sentinel.
+pub(crate) use crate::characters::chiz::pressed::fixed_crit_encoding;
+pub(crate) use crate::characters::hathor::gaze::contact as observe_dummy_contact;
+pub(crate) use crate::characters::hathor::gaze::observe as observe_dummy_combat;
+
 use super::lookup_kit;
 use super::traits::CharacterKit;
 use crate::runtime_api::{
-    ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitContext,
-    HitModifiers, RecipientContext,
+    ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitModifiers,
+    RecipientContext,
 };
 use crate::simulation::metadata::{ActionCategory, ActionPacketMetadata, PacketMetadata};
 use crate::simulation::state::{ActorRuntime, GameSimulatorState};
@@ -112,10 +117,6 @@ pub(crate) fn entry_action(
     })
 }
 
-pub(crate) fn fixed_crit_encoding(effect: &str) -> Option<(ExactFraction, ExactFraction)> {
-    crate::characters::packet_semantics::fixed_crit_encoding(effect)
-}
-
 pub(crate) fn initialize_actor(
     config: &GameActorConfig,
     actor: &mut crate::simulation::state::ActorRuntime,
@@ -130,7 +131,7 @@ pub(crate) fn initialize_team_effect(
     request: &crate::simulation::GameScenarioRequest,
 ) -> Result<(), String> {
     crate::characters::zankou::passives::initialize_team(config, actor_index, buffs, request)?;
-    crate::characters::zankou::skill::initialize_team_effect(config, actor_index, buffs)?;
+    crate::characters::zankou::modifiers::initialize(config, actor_index, buffs)?;
     crate::characters::adler::righteous_heart::initialize_team(
         config,
         actor_index,
@@ -138,14 +139,6 @@ pub(crate) fn initialize_team_effect(
         request,
     )?;
     crate::characters::iroi::awakenings::initialize_team_effect(config, actor_index, buffs)
-}
-pub(crate) fn observe_team_direct_hit(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    actor: usize,
-    target: usize,
-    metadata: &crate::simulation::metadata::ActionPacketMetadata,
-) -> Result<(), String> {
-    crate::characters::haniel::hootie::observe(ctx, actor, target, metadata)
 }
 
 pub(crate) fn observe_party_hit(
@@ -306,16 +299,12 @@ pub(crate) fn initialize_combat(
     }
     Ok(())
 }
-pub(crate) fn observe_dummy_combat(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    event_index: usize,
-) -> Result<(), String> {
-    crate::characters::hathor::gaze::observe(ctx, event_index)
-}
 
-pub(crate) fn observe_dummy_contact(
+pub(crate) fn observe_team_direct_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    actor: usize,
     target: usize,
+    metadata: &crate::simulation::metadata::ActionPacketMetadata,
 ) -> Result<(), String> {
-    crate::characters::hathor::gaze::contact(ctx, target)
+    crate::characters::haniel::hootie::observe(ctx, actor, target, metadata)
 }

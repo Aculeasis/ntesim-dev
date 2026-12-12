@@ -1,5 +1,4 @@
-//! Native live-program compilation. Studio's scheduled export remains separate
-//! until the Phase 4 consumer migration.
+//! Native live-program compilation for the CLI and Studio.
 use super::{compiler::SourceRequest, inspection::PartyInspection, validation::Diagnostic};
 use crate::simulation::{GameScenarioRequest, PreparedSourceScenario};
 use serde::{Deserialize, Serialize};
@@ -77,10 +76,4 @@ pub fn prepare_response(
             None,
         ),
     }
-}
-
-pub(crate) fn validate_rotation(
-    config: &super::configuration::CompiledConfiguration,
-) -> Result<(), Diagnostic> {
-    super::source_validation::validate(config)
 }

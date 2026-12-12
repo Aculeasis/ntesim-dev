@@ -66,20 +66,3 @@ export class Localization {
 }
 
 export const english = new Localization('en');
-
-// Engine reports and imported names are data, never HTML.
-export function escapeHtml(value: unknown) {
-  return String(value ?? '').replace(
-    /[&<>"']/g,
-    (char) =>
-      (
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        }) as Record<string, string>
-      )[char],
-  );
-}

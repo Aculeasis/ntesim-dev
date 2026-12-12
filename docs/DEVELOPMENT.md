@@ -1,6 +1,6 @@
 # Development guide
 
-[OpenSpec](../openspec/README.md) owns accepted behavior and selected changes. [Runbook](RUNBOOK.md) owns executable commands; architecture and mechanics references retain implementation rationale and evidence. Code and current checks establish executable capability.
+Use this guide to choose a workflow, extend an owner and [select checks](#choosing-checks). The [Runbook](RUNBOOK.md) covers product commands and checkpoint operation. The [capability index](../openspec/README.md) links accepted behavior.
 
 ## OpenSpec workflow
 
@@ -61,14 +61,14 @@ with the owner and reuse the calculation. Document a genuinely different
 rule and its distinguishing input in the owning reference and test.
 
 For packet Cycle, run `git grep -n -E 'packet_cycle_grant|grants_packet_cycle|cycle_add' crates/content/src`.
-[Dispatch](../crates/content/src/registry/dispatch.rs) performs the frozen
+[Dispatch](../crates/content/src/registry/dispatch/combat.rs) performs the frozen
 lookup and checked conversion once. In [Adler's kit](../crates/content/src/characters/adler/kit.rs),
 `CharacterKit::grants_packet_cycle` uses the ordinary [trait default](../crates/content/src/registry/traits.rs).
 [Blackbird](../crates/content/src/characters/blackbird/kit.rs) excludes foreign effects before lookup. [Linko](../crates/content/src/characters/linko/kit.rs) also needs
 the packet group and delegates to its synced state rule. A newly registered
 kit is eligible by default. The packet still needs a native grant and
 must pass the delivery and group checks in the [Cycle ledger](../crates/content/src/simulation/cycle.rs).
-The lookup in `characters/packet_semantics.rs` classifies summon tags only.
+The separate Exe lookup in [packet semantics](../crates/content/src/characters/packet_semantics.rs) classifies summon tags.
 Override eligibility if a kit needs a restriction. Check `python tools/cargo.py test -p ntesim-content --locked --offline -- blackbird_cycle`
 for an independent example of exact grants, primary groups and caps.
 
@@ -81,16 +81,19 @@ Record source facts, reasoned model hypotheses, applicability limits and indepen
 
 ## Adding a mechanic
 
-1. Identify its owner, scenario closure and direct/indirect DPS relevance under the [scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary). Reuse cheap full behavior; record scoped simplifications/omissions of costly irrelevant detail. Review applicable constants, combat descriptions and references. For uncertain rules, choose a defensible explicit model hypothesis with rationale/checks; retain unsupported branches.
-2. Bind typed values, units and conditions in data or the reviewed content contract. Describe the modeling choices in the owning mechanics card. Ordinary content work needs no separate report assumption entry. Keep source receipts and frozen bytes. Declare research overrides explicitly.
-   Reuse the domain's existing receipt and adapter table when only owner IDs or constants differ. Ordinary hit energy uses `OrdinaryHitEnergyBasis` and `hit_basis`; add owners to the energy table and independent cases to `simulation/tests/ordinary_hit_energy.rs`, not new owner-specific basis types or copied suites. Receipts use only `hit_basis`; obsolete owner-specific input fields are rejected.
+Follow [the content examples](ARCHITECTURE.md#content-ownership) for input, interruption, timing and equipment registrations. Find the [owning reference](mechanics/README.md) before extending a rule.
 
-   If a character's unique resource replaces Ultimate Energy, as with Hotori and Shinku, use the same Energy gauge, `.energy` query and `start_energy` input. The character starts at their own cap unless the script overrides it. Keep native names and special rules in the character implementation and its mechanics reference.
-   Native weapon projection uses the adapter table in `build/gear.rs` for both native compilation and Studio, and the shared compile, unit-conversion and receipt helpers in `build/weapon_projection.rs`. Add owner projection and validation under `weapons/<owner>/` or `sets/<owner>/`; `gear/validation.rs` routes proc variants but owns no item IDs or item-specific constraints. Keep character primary-packet routing in `registry/`.
-   Research constructors resolve admitted primary packets through that registry; historical preview effects can be child packets and cannot define executable input identity. Bind research critical eligibility to the admitted effects and supply any required typed inputs. Integration examples must either finish scheduled effects or explicitly expect a horizon cutoff. Test unsupported outcomes separately from successful execution.
-3. Add shared reusable behavior to core, character/weapon/set transitions to their owner in content, and orchestration to research. Do not add source-site brands or another preview default.
-4. Connect admission, packet delivery, callbacks, resources/clocks and final receipts in the actual gameplay path. A synthetic service alone does not complete the mechanic.
-5. Check formula values against independent calculations or compatible damage spreadsheets; verify causal logic, invalid inputs and native replay. Keep assumptions/unsupported branches visible. Update the owning card and follow the [delivery rules](../AGENTS.md#checks-and-delivery). Use the affected-boundary checks below.
+1. Check direct and indirect DPS relevance under the [scope policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary). Record uncertain behavior, assumptions, unsupported cases and independent evidence in the owning mechanics card.
+2. Bind typed values, exact units and conditions in data or content. Preserve the underlying sources. Declare research overrides explicitly.
+3. Put shared services in core, kit and equipment rules in content, and experiment orchestration in research. Connect admission, delivery, callbacks, resources and clocks through to a real gameplay receipt.
+4. Check values against independent calculations and test causal order, invalid inputs and native replay. Finish scheduled effects in examples or assert the horizon cutoff explicitly. Follow the [delivery rules](../AGENTS.md#checks-and-delivery).
+
+| Extension | Existing path and check |
+| --- | --- |
+| Ordinary hit energy | Extend `OrdinaryHitEnergyBasis` bindings via `hit_basis` and add independent cases to [ordinary hit energy](../crates/content/src/simulation/tests/ordinary_hit_energy.rs). |
+| Replacement Ultimate resource | Follow Hotori and Shinku. Use the existing Energy gauge, `.energy` query and `start_energy` input. Default to the owner's cap and keep special behavior with the kit. |
+| Weapon projection | Register the owner in [gear](../crates/content/src/build/gear.rs) for both native and Studio. Reuse [conversion and receipt helpers](../crates/content/src/build/weapon_projection.rs). Follow [Dotted Horizon](mechanics/weapons/dotted-horizon/passive.md) from [projection](../crates/content/src/weapons/dotted_horizon/projection.rs) to [runtime](../crates/content/src/weapons/dotted_horizon/mod.rs). Run `python tools/cargo.py test -p ntesim-content --locked --offline -- dotted_horizon` for [all five projected refinements](../crates/content/src/build/tests/registered_weapon_adapters.rs) and [T1/T5 combat cases](../crates/content/src/simulation/tests/dotted_horizon.rs). Extend combat coverage for any distinct intermediate behavior. |
+| Research inputs | Resolve admitted primary packets through the registry and bind critical eligibility to those effects. A preview may identify a child packet. Test unsupported outcomes separately. |
 
 ## Test scope
 
@@ -149,26 +152,6 @@ The Cargo helper fingerprints manifests, lock/toolchain, runtime Rust sources an
 
 ## Local configuration
 
-### Studio build identity
-
-The header links to the public repository and the build's source. Ordinary local
-builds and development-server sessions identify checked-out HEAD: main shows its
-short hash, another branch shows `branch/hash`, and detached checkouts show only
-the hash even when a local tag points there. Dirty builds retain that HEAD label;
-it identifies the last committed base, while engine/input fingerprints still bind
-the actual simulator sources. Only validated explicit deployment tags replace
-the hash. Ref links use the commit tree or the exact tag namespace.
-
-The Studio shows the build-start UTC instant embedded in the loaded WASM. It
-uses the Vite build's instant from `build-info.json` while WASM is unavailable.
-Browser release preparation passes a shared instant to both builds. Each viewer
-sees `dd.mm.yy · hh:mm` in their current time zone, including daylight-saving and
-date boundaries. Reloads retain the served build's instant. The semantic `time`
-element retains UTC.
-See [browser distribution](BROWSER_DISTRIBUTION.md) for deployment preparation.
-
-### Machine-specific settings
-
 The optional ignored `.local/` directory owns machine-specific configuration.
 Agents read `.local/AGENTS.md` as a supplement to the shared root guide when it
 exists. Keep only local differences there. Shared setup and checks require no
@@ -178,68 +161,6 @@ Keep private permission rules under `.local/` or in the agent's user configurati
 If a sandbox prevents a documented command, obtain a narrowly scoped local grant
 for that machine; do not commit its absolute paths or another user's approval.
 The normal formatter entry point is `node tools/web.mjs format`.
-
-### Studio language help
-
-Edit [the DSL reference](NTE_DSL.md) to update Studio help. Vite parses it during development and production builds. Use document anchors for cross-references and relative links to selectable Studio scripts for examples. The build resolves those filenames through [the preset catalog](../presets/studio/index.json) and checks link targets. Changing the reference selects browser checks at checkpoint.
-
-### Studio Team list generation
-
-Studio preset definitions are maintained in `presets/studio/index.json` and its
-referenced `.nte` script files. The derived browser bundle
-`web/src/generated/script-presets.json` is a disposable artifact ignored by Git;
-supported Studio build, development and web validation commands prepare it
-automatically from maintained sources whenever it is absent or stale. Editing
-presets requires updating only the manifest or `.nte` files; regenerating the
-bundle leaves the Git worktree free of generated preset changes.
-
-The selectable scripts in `presets/studio/index.json` also populate Team list.
-The preset bundle is synchronized automatically before Team catalog validation.
-The team display projection and mean DPS in `web/src/generated/team-list.json`
-are computed ahead of time by the shared Rust engine through the current WASM
-trial-session API:
-
-```powershell
-python tools/cargo.py build -p ntesim-wasm --release --target wasm32-unknown-unknown --locked --offline
-python tools/check.py -- node tools/web.mjs teams
-python tools/check.py -- node tools/web.mjs teams-check
-python tools/check.py -- node tools/web.mjs build
-```
-
-Studio loads the current preset text and shows the DPS from the last refresh.
-After editing a rotation or the engine, leave `team-list.json` as it is until
-you want new DPS values. If selectable preset IDs, labels or their order change,
-run `teams` to synchronize the catalog rows with the menu.
-
-An explicit refresh requires a current WASM build. The saved hashes identify
-the script, engine source, WASM binary and generator used for the calculation.
-The generator reuses results in `cache/studio-teams/` when the inputs match
-and calculates the rest. Format the generator before explicit refresh.
-
-For explicit release preparation, build with `python tools/browser_distribution.py build
---release --output target/ntesim-browser-release.zip --offline`. This explicit
-release preparation builds current WASM and runs `teams --fresh` for every
-delivered selectable script before packaging. Failed or incomplete new results
-remain unavailable. An ordinary local distribution build omits `--release` and
-does not recalculate the catalog. GitHub Pages deployment uses this ordinary build
-and ships the committed Team list without recalculating DPS. Packaging does not authorize publication.
-
-Generation processes one scenario at a time under the four-CPU wrapper and
-reuses matching results in `cache/studio-teams/`. Add `--fresh` to the `teams`
-command to calculate every entry without reading that cache. Raw calculation
-outcomes remain in `cache/`; only deterministic display fields are bundled.
-Rust computes the mean with the script's authored iterations, seed sequence,
-crit mode, targets and stop/duration conditions. The catalog and `teams` output
-round the mean to the nearest integer. Curated teams share
-1,000 iterations, 120 relative seconds and the documented
-[comparison profile](../presets/studio/teams.md), including fifteen useful console
-substat lines per character. Nanally Blossom is the default Studio script.
-S5 and older partial examples are retained outside the list for regression
-coverage. The list retains the scenario conditions and ranks teams by the
-precomputed scenario DPS. The owning mechanics references explain the modeled
-behavior. JSON run reports retain packet evidence and causal execution receipts.
-Failed or incomplete
-calculations remain loadable with unavailable DPS and a reason.
 
 Pass external paths and secrets through environment variables. For a reusable
 local file, create `.local/.env` with plain `KEY=VALUE` lines and run:
@@ -265,130 +186,41 @@ also fail. Diagnostics report locations/categories, never matched values. These
 checks are a regression boundary, not a guarantee against every kind of personal
 data; preserve required public third-party attribution and review the diff.
 
-## Opt-in throughput measurements
+## Studio Team list generation
 
-Primary Damage is the checked integer sum of each settled hit's existing
-half-up rounded damage. It includes overkill; applied HP loss is separately
-capped by remaining target HP. Two hits of 100.4 count as 200 Damage, two hits
-of 100.5 count as 202, and a 100 hit against 30 HP counts as 100 Damage,
-30 HP loss and 70 overkill. Team, actor, source, target and time-bin summaries
-use this same basis. DPS divides that total by the selected positive elapsed
-duration and can remain fractional. Detailed hit diagnostics retain the raw
-exact formula values; JSON preserves exact wide integer totals as `N/1` and
-contribution CSV emits their decimal integer. There is no statistics-mode toggle.
+Edit the [manifest](../presets/studio/index.json) or its scripts. The web launcher synchronizes the ignored `script-presets.json` before builds, development and validation. Studio loads current source and shows the last saved mean DPS from [team-list.json](../web/src/generated/team-list.json). Refresh the catalog when selectable IDs, labels or order change, or when new results are wanted. Ordinary checks validate its structure.
 
-`tools/throughput.py` measures the prepared live source executor and the Rust
-Studio collector. It is an explicit development experiment, outside checkpoint
-and Team list calculation. Run from any working directory using the checkout's
-script path; relative source/output arguments resolve against that checkout.
-Outputs must stay in `cache/`; Cargo outputs stay in `target/`.
+For a refresh, format any generator edits and build current WASM.
 
 ```powershell
-python tools/throughput.py native --build --output cache/exact-throughput/native --count 1000 --repetitions 3
-python tools/throughput.py wasm --build --output cache/exact-throughput/wasm --count 1000 --repetitions 3
-python tools/throughput.py chunks --output cache/exact-throughput/chunks-4 --workers 4 --count 1000 --repetitions 3
-python tools/throughput.py workers --output cache/exact-throughput/pool-4 --workers 4 --count 1000 --repetitions 3
+python tools/cargo.py build -p ntesim-wasm --release --target wasm32-unknown-unknown --locked --offline
+python tools/check.py -- node tools/web.mjs teams
+python tools/check.py -- node tools/web.mjs teams-check
+python tools/check.py -- node tools/web.mjs build
 ```
 
-`chunks` uses one, two or four compute Workers plus a dedicated aggregator,
-identical chunk APIs and explicit per-instance warmup. `workers` uses the actual
-Studio controller and interprets `--workers` as total pool size; its parallel
-path reserves one for aggregation. A two-Worker production pool therefore has
-one compute Worker. The single-Worker production path uses the session API.
-Keep these distinct when comparing scaling. All processes/threads share the
-normal four-logical-CPU cap; run only one measurement or validator at a time.
+[The generator](../tools/studio_teams.mts) processes one scenario at a time. It reuses calculations under `cache/studio-teams/` when script, engine source, WASM and generator hashes match. Add `--fresh` to `teams` to bypass reuse. Rust uses the authored seed sequence, iteration count, crit mode, targets and stop conditions. The catalog displays the rounded mean or an unavailable reason for an incomplete calculation. See the [comparison profile](../presets/studio/teams.md) for curated settings.
 
-After the compute phase, `chunks` transfers binary observation blocks to the
-aggregator in authored offset order and takes the final Rust snapshot.
-The raw repetition keeps those blocks in `observation_chunks`, with each
-block's `start_offset`, `count` and `bytes_base64`. The cost of encoding
-the raw blocks is recorded in `observation_archive_ms` outside
-`execution_ms` and `aggregate_ms`.
+[Release preparation](BROWSER_DISTRIBUTION.md#build-and-exercise) refreshes every selectable script with `--release`. Ordinary ZIP and Pages builds ship the committed catalog.
 
-Native `--diagnostics --build` enables phase/count and allocation measurements
-through a non-default development feature. Compare headline timings without
-that flag. `--oracle` separately retains detailed per-seed mechanics hashes and
-independent sums of rounded hit receipts; its detailed execution/serialization
-cost is outside the throughput comparison. Ordinary CLI/WASM/Studio builds do
-not select the benchmark target or diagnostics feature.
+## Opt-in throughput measurements
 
-For alternating historical/current measurements, retain the release benchmark
-binary and complete `wasm-bindgen/` directory under `cache/`, with a manifest
-containing `engine_source_sha256`, `damage_total_policy`, and a `files` object
-mapping archive-relative paths to SHA256. Pass its path with `--reference`.
-The driver verifies every archived file, binds the manifest hash, and checks
-the executed engine identity. This development-only boundary cannot build or
-select diagnostics/profiling artifacts; current application import contracts
-are unchanged. Preserve old receipts and create new output directories for
-reruns rather than changing the historical policy labels. Running `chunks`
-against a reference requires WASM bindings that support the binary
-observation protocol.
-
-`--profile profiling --build` inherits release optimization, one
-codegen unit and abort behavior while retaining symbols. Native outputs go to
-`target/profiling/`; WASM and glue go to
-`target/wasm32-unknown-unknown/profiling/` and
-`target/wasm-bindgen-profiling/`. Ordinary generated glue is separate. The
-profiling WASM preserves debug information through the same available optimizer.
-
-Portable release measurements use level 3 with LTO disabled. Native PGO is a local
-experiment with the pinned `llvm-tools-preview` component. Build the
-`ntesim-throughput` target in separate target directories with the encoded
-Rust flags `-C profile-generate=<absolute training directory>` and
-`-C profile-use=<absolute merged profile>`, respectively. Use the same source
-snapshot and release settings for both builds. Train the first executable
-with the benchmark inputs and merge its `.profraw` files using the pinned
-`llvm-profdata merge -o <merged profile> <raw profiles>`. Record the flags,
-input identities, profile hashes and uninstrumented output identity. Pass
-encoded flags only to the individual build process. The pinned
-`wasm32-unknown-unknown` target lacks `profiler_builtins` for PGO.
-
-Receipts bind runtime/source/artifact/tool identities, versions, affinity,
-requested work, raw repetitions, process CPU, peak residency and timing
-boundaries. Raw results retain observations/samples and aggregates. Report
-execution, collection, first sample, initialization, transport/decoding and
-aggregation separately, with median and spread. Process resource totals also
-include raw receipt output; native observation-oracle work is untimed explicitly.
-An incomplete or stale run leaves a failed receipt. See
-[browser performance](BROWSER_PERFORMANCE.md) for production browser measurements.
-
-`chunks --chunk-size 25|50|100` selects a fixed chunk size for the matched
-compute experiment. `--shared-aggregator` reuses one compute Worker for the
-final collector pass. This harness measures compute occupancy and collector
-cost separately. The production controller commits observations during execution.
-
-The native benchmark and source Worker share the typed batch outcome and Studio
-collector. Compact execution validates hit parentage, the input-time partition,
-elapsed clock totals and energy reconciliation while aggregating observations.
-The first report and explicit replay sample retain detailed frames. Failed
-batch seeds are executed again for a detailed diagnostic. Compare the compact
-and detailed observations with `--oracle` on the native benchmark and use raw
-receipt performance phases only within the corresponding detail level.
+Use [the throughput procedure](THROUGHPUT.md) for changes to prepared execution, collection or Worker scheduling. Choose the native, WASM or Worker measurement that exercises the affected boundary. Keep these experiments separate from checkpoint and Team list generation.
 
 ## Choosing checks
 
 Run the focused existing owner/crate/transport check while implementing. Finish edits and review before `python tools/checkpoint.py run`; checkpoint selects formatting, Clippy, affected native tests, tooling and document checks and reuses valid successes. Fix failures with focused checks, then rerun the stable-tree checkpoint. Source/report/adapter changes select current native/WASM builds and bounded `wasm-smoke`; web and JavaScript tooling changes retain full Worker/replay/aggregation and native/WASM transport checks. Ordinary native mechanics changes do not force a WASM build or DPS refresh.
 
-Maintained `presets/research/` CSV/conditions changes select affected Rust consumers, native/WASM rebuilds and minimal Worker smoke. Crate-local test fixtures, shared examples and Studio scripts also select dependent Rust tests, including the WASM crate's native tests. Editing a test fixture alone does not require rebuilding the browser binary. Changes to the parity verifier or its input producer select current binaries, regenerate the batch input and compare the shared reports.
+Maintained `presets/research/` CSV/conditions changes select affected Rust consumers, native/WASM rebuilds and minimal Worker smoke. Crate-local test fixtures such as the [shared research inputs](../crates/research/tests/fixtures/README.md), shared examples and Studio scripts also select dependent Rust tests, including the WASM crate's native tests. Editing a test fixture alone does not require rebuilding the browser binary. Changes to the parity verifier or its input producer select current binaries, regenerate the batch input and compare the shared reports.
 
 After the native build, checkpoint runs `validate-script` on added or edited gameplay `.nte` files in `examples/` and `presets/`. Changes to production Rust files in `crates/content/src/dsl/` and `run --full` select the complete gameplay script set. This checks compilation without running trials or refreshing Team list DPS. The `examples/synthetic-*.nte` files use the [synthetic rotation language](../openspec/specs/synthetic-rotations/reference.md).
 
 Core mechanics and independent numeric/causal expectations belong in Rust. Remove duplicate tests and obsolete verifiers; consolidate related cases in existing boundaries. Keep distinct transport, replay, package and UI checks where those risks exist. Local Team list validation is structural and never performs full DPS recalculation. Explicit refresh and release preparation own calculation freshness.
 
-The baseline validates privacy, Markdown links/anchors and JSON/TOML syntax. OpenSpec changes run strict active and archived validation. Tooling changes run isolated Python files sharing four logical CPUs. Rust source changes run the Python module-boundary checks through the focused architecture test file or through the full Python suite when selected. Quality uses `python tools/cargo.py fmt --all -- --check` and `python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D warnings`; Java/PMD and quality baselines are retired.
+The baseline validates privacy, Markdown links/anchors and JSON/TOML syntax. OpenSpec changes run strict active and archived validation. Tooling changes run isolated Python files sharing four logical CPUs. Rust source changes run the Python module-boundary checks through the focused architecture test file or through the full Python suite when selected. Quality uses `python tools/cargo.py fmt --all -- --check` and `python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D warnings`.
 
 Use `python tools/checkpoint.py run --wasm-smoke` at native integration milestones. `run --full` selects default-feature workspace tests, native/WASM parity, Node Workers and web regression checks. For feature-gated throughput cases use `python tools/cargo.py test --workspace --all-features --locked --offline`. The [Pages workflow](../.github/workflows/deploy-pages.yml) prepares and builds the browser package. Run local verification before publishing.
 
 To exercise production Studio in Chrome, run `node tools/web.mjs verify-trials --browser` with the [browser prerequisites](BROWSER_PERFORMANCE.md#reproduce). To verify the actual release archives, run the [native](NATIVE_DISTRIBUTION.md) and [Studio](BROWSER_DISTRIBUTION.md#build-and-exercise) distribution checks against the built ZIPs. These commands can be included in the checkpoint with [`--extra-checks`](RUNBOOK.md#agent-checkpoints).
 
-Successful checks and builds are cached individually under `cache/checkpoint/successes.json`, binding dependency bytes, modes, commands, environment, executables and consumed artifacts. Rust package tests track individual upstream dependency closures, skipping unchanged passing packages when downstream crates or unrelated tests are edited. Each build records the hashes of its own outputs after success. Reuse requires those outputs to remain present and unchanged, along with the build inputs and the workspace sources used for the embedded engine identity.
-
-Failures are never cached. Static, privacy and unknown checks run fresh. A receipt binds the complete unchanged worktree and HEAD. Partial staging or edits during checks fail. `run --fresh` forces selected checks to run again. Never edit receipts/cache records to claim success. Read `cache/checkpoint/timings.json` for scope, elapsed times and reuse markers, separating build costs from test execution.
-
-Checkpoint uses stable `TEMP`/`TMP` under `cache/tmp` and Windows `LOCALAPPDATA` under `cache/checkpoint/localappdata` in execution and environment keys. Cache keys ignore Codex invocation identifiers, shell nesting and rotating ports on the managed loopback proxy. Children still receive the original proxy settings. Compiler flags and explicit Cargo proxy settings remain part of the key.
-
 All validators and children share at most four logical CPUs. Run one validator at a time. Ordinary success is silent. Failures identify bounded diagnostics and full logs under `cache/tool-logs/`. Use `--verbose` for debugging.
-
-Add a genuinely independent check with `run --extra-checks cache/checkpoint/extra-checks.json`, an array of literal argument arrays executed without a shell. Reuse existing owner checks; do not add a verifier framework or copied suites. CLI exit 0 means the operation succeeded, not that incomplete research became strict gameplay acceptance.
-
-New acquisition uses explicit roots/permissions. Only reviewed repository tools run; no game code or untrusted downloaded scripts. Runtime and ordinary tests need no installed game or historical raw package. [Runbook](RUNBOOK.md) owns concrete commands.

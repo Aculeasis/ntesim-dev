@@ -113,7 +113,7 @@ impl PreparedSourceScenario {
         {
             #[cfg(feature = "performance-diagnostics")]
             let _span = crate::performance::Span::new("source.rotation_validation");
-            crate::dsl::source::validate_rotation(&config)?;
+            crate::dsl::validate_rotation(&config)?;
         }
         let mut request = scenario_request(&config);
         request.absolute_limit_us = limits.max_horizon_us;

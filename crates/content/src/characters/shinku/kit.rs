@@ -291,9 +291,6 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn crit_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::crit_bonus(ctx)
-    }
     fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::crit_rate_bonus(ctx)
     }

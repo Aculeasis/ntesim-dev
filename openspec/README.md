@@ -6,15 +6,7 @@ Tracked changes keep their proposal, design, specification deltas and verifiable
 
 ## Working with changes
 
-```powershell
-python tools/openspec.py setup
-python tools/openspec.py list
-python tools/openspec.py view
-python tools/openspec.py status --change CHANGE
-python tools/openspec.py validate --all --strict --no-interactive --concurrency 4
-```
-
-`view` is the terminal dashboard of changes and tasks. It does not calculate product readiness or certify simulation accuracy. [Development workflow](../docs/DEVELOPMENT.md#openspec-workflow) owns selection, generated Codex skills, checks and archive.
+Use `python tools/openspec.py view` for current tasks. Follow the [development workflow](../docs/DEVELOPMENT.md#openspec-workflow) for setup, selection, validation and archiving.
 
 ## Capabilities
 

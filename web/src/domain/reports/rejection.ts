@@ -1,10 +1,6 @@
 import type { ScenarioRequest } from '../contracts/scenario';
 import type { ScenarioReport } from '../contracts/report';
-import { english } from '../localization';
 import { exactFraction, expectedActionTime } from './validation-support';
-import { fraction } from './statistics';
-
-export class TrialHaltError extends Error {}
 
 export function validateRejectedAction(request: ScenarioRequest, report: ScenarioReport) {
   const rejected = report.rejected_action;
@@ -91,49 +87,4 @@ export function validateRejectedAction(request: ScenarioRequest, report: Scenari
     default:
       throw new Error('Unknown rejected action reason.');
   }
-}
-
-export function rejectedActionMessage(request: ScenarioRequest, report: ScenarioReport) {
-  const rejected = report.rejected_action;
-  if (!rejected) return report.halt_diagnostic || 'Execution verification failed.';
-  const command = request.actions[rejected.command_index];
-  const actor = request.actors.find((actor) => actor.slot === rejected.actor_index);
-  if (!command || !actor) throw new Error('Invalid rejected action identity.');
-  const input =
-    command.kind === 'invoke_ability'
-      ? english.skill(command.ability_id)
-      : command.kind === 'player_input'
-        ? command.input
-        : command.kind === 'set_menacing_gaze' || command.kind === 'set_cycle_energy'
-          ? command.kind
-          : 'Swap';
-  const reason = rejected.reason;
-  let detail: string;
-  switch (reason.kind) {
-    case 'stamina':
-      detail = `needs ${fraction(reason.required)} combat stamina; has ${fraction(reason.available)}`;
-      break;
-    case 'energy':
-      detail = `needs ${reason.required} energy; has ${reason.available}`;
-      break;
-    case 'recovery':
-      detail = `actor recovery ends at ${reason.until_us / 1e6}s`;
-      break;
-    case 'cooldown':
-      detail = `cooldown ends at ${reason.until_us / 1e6}s`;
-      break;
-    case 'actor_not_active':
-      detail = `${english.character(request.actors[reason.active_actor_index].character_id)} is on field`;
-      break;
-    case 'time_reversal':
-      detail = `input precedes the actor's last action at ${reason.last_us / 1e6}s`;
-      break;
-    case 'timing_overflow':
-      detail = 'action timing exceeds the supported range';
-      break;
-    case 'other':
-      detail = reason.message;
-      break;
-  }
-  return `${english.character(actor.character_id)} ${input} blocked at ${rejected.time_us / 1e6}s: ${detail}.`;
 }

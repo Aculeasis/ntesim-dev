@@ -90,31 +90,33 @@ impl ActionPolicy for Kit {
     }
     fn held_normal(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         _command: usize,
-        actor: &ActorRuntime,
+        _actor: &ActorRuntime,
         _input: crate::simulation::GameHoldInput,
-        now: u64,
+        _now: u64,
     ) -> Result<Option<crate::runtime_api::NormalActionOverride>, String> {
-        super::held::replacement(request, actor, now)
+        Ok(Some(super::held::replacement()))
     }
     fn held_recovery(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &ActorRuntime,
         _ability: &str,
         _input: crate::simulation::GameHoldInput,
         now: u64,
     ) -> Result<Option<u64>, String> {
-        Ok(super::held::recovery(request, actor, now))
+        Ok(super::clock::normal_jump_gate(actor, now))
     }
     fn held_input_window(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &ActorRuntime,
         now: u64,
     ) -> Option<Result<u64, String>> {
-        Some(super::held::input_window(request, actor, now))
+        Some(Ok(
+            super::clock::normal_jump_gate(actor, now).unwrap_or(actor.locked_until_us)
+        ))
     }
     fn committed_input(
         &self,
@@ -147,16 +149,8 @@ impl FieldPolicy for Kit {
         Ok(super::phantom::select(request, state, old, new)?
             .map(crate::runtime_api::OwnerEntryAction::Attack))
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::cancel::interrupt(ctx, owner, event)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::cancel::interrupt)
     }
     fn leave_actor(
         &self,

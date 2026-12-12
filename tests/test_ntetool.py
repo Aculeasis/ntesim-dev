@@ -75,18 +75,18 @@ class NtetoolTests(unittest.TestCase):
     def test_nonempty_suite_propagates_runner_result(self):
         kit = Path("verify_mint_kit.py")
         weapon = Path("verify_weapon_groups.py")
-        with (
-            patch.object(ntetool, "discover_kits", return_value={"mint": kit}),
-            patch.object(ntetool, "discover_weapons", return_value={"groups": weapon, "weapon_groups": weapon}),
-        ):
+        with patch.object(ntetool, "discover_verifiers", return_value=[kit, weapon]):
             for cmd, path, passed, expected in (
                 (("verify", "kit", "--all"), kit, True, 0),
                 (("verify-weapon", "--all"), weapon, False, 1),
+                (("verify", "weapon", "groups"), weapon, True, 0),
+                (("verify-kit", "mint"), kit, False, 1),
+                (("verify", "--filter", "weapon_groups"), weapon, True, 0),
             ):
                 with self.subTest(cmd=cmd), patch.object(ntetool, "run_single") as runner:
                     runner.return_value = (path, passed, 0.01, "")
                     status, stdout, stderr = invoke(*cmd)
-                    runner.assert_called_once_with(path, False)
+                    runner.assert_called_once_with(path)
                     self.assertEqual(status, expected)
                     self.assertIn("[PASS]" if passed else "[FAIL]", stdout)
                     self.assertEqual(stderr, "")
@@ -96,7 +96,7 @@ class NtetoolTests(unittest.TestCase):
         self.assertEqual(ntetool.categorize(Path("verify_bit_game_sources.py")), "sources")
         self.assertEqual(ntetool.categorize(Path("verify_s1_fixture.py")), "scenarios")
         self.assertEqual(ntetool.categorize(Path("verify_weapon_cli.py")), "mechanics")
-        self.assertEqual(ntetool.categorize(Path("verify_far_side_moon.py")), "mechanics")
+        self.assertEqual(ntetool.categorize(Path("verify_gear_stats.py")), "mechanics")
         self.assertEqual(ntetool.categorize(Path("verify_lifecycle_cli.py")), "runtime")
 
     def test_check_file_syntax_valid_and_invalid(self):

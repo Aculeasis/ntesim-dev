@@ -145,11 +145,6 @@
     font-size: 10px;
     padding: 8px 10px;
   }
-  .replay-overview {
-    gap: 10px 15px;
-    font-size: 10px;
-    padding: 10px;
-  }
   .replay-controls label {
     font-size: 10px;
   }
@@ -168,13 +163,6 @@
   }
   .replay-actor-body {
     padding: 10px;
-  }
-  .rotation-heading {
-    gap: 8px;
-    align-items: flex-start;
-  }
-  .rotation-heading span {
-    font-size: 9px;
   }
   .rotation-row,
   .rotation-axis {

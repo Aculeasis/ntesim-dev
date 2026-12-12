@@ -112,14 +112,3 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
     };
     Some(PacketSemantics { tags })
 }
-
-/// An owner may identify a source sentinel whose selected meaning differs
-/// from the generic probability model. The raw value remains checked.
-pub(crate) fn fixed_crit_encoding(
-    effect: &str,
-) -> Option<(
-    crate::simulation::ExactFraction,
-    crate::simulation::ExactFraction,
-)> {
-    crate::characters::chiz::pressed::fixed_crit_encoding(effect)
-}

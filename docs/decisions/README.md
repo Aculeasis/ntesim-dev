@@ -1,6 +1,6 @@
 # Architectural decision records
 
-These records explain why significant choices were made, what they cost and when to reconsider them. [Requirements](../../openspec/specs/product-scope/reference.md) own product scope; [architecture](../ARCHITECTURE.md), [web architecture](../WEB_ARCHITECTURE.md) and linked contracts own current boundaries. Code and tests define executable capability; A decision record is neither a second specification nor evidence of completed implementation.
+Decisions explain trade-offs and when to reconsider them. Check the [accepted requirements](../../openspec/README.md), [Rust architecture](../ARCHITECTURE.md) and [Studio architecture](../WEB_ARCHITECTURE.md) for current behavior and ownership.
 
 ## Find the relevant decision
 
@@ -26,11 +26,9 @@ Read the applicable row before changing its boundary or technology. Follow only 
 | [0020: Source replay checkpoints](0020-source-replay-checkpoints.md) | Native cancellation, checkpoint boundaries and continuation | Verified deterministic prefix reconstruction preserves the complete scheduler without serializing observation frames as combat state |
 | [0021: Browser trial prefix reconstruction](0021-browser-trial-prefix-resume.md) | Browser Stop/resume and retained trial batches | Reproduce delivered seeds in Rust before continuing in a fresh Worker; retain executed-source identity |
 
-Records explain retained architecture choices. OpenSpec capabilities own accepted behavior and change design.md files explain proposed changes. Keep durable ADR rationale linked rather than copying it into requirements.
-
 ## Use and revise
 
-Distinguish three things while reasoning: the product requirement to preserve, the architectural mechanism selected to meet it, and a transitional implementation limit. For example, consistent native/browser combat semantics is a requirement, one Rust engine is a chosen mechanism, and browser compile-time rotation expansion is a migration limit. A current workaround is not automatically an architectural commitment.
+Separate durable requirements from the chosen mechanism and any temporary limitations. For example, native and browser combat must agree. Sharing one Rust engine is the architectural decision. Check the current compiler path in the Studio guide before relying on older implementation notes.
 
 For a proposed architectural change, state the relevant decision and original reason, the assumption that changed (or new evidence that outweighs it), alternatives and the new trade-off. A reconsideration condition starts analysis; it neither authorizes an unrelated scope change nor automatically requires asking the user. Follow the current human instructions and normal task authorization.
 

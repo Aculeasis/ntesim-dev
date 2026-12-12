@@ -115,16 +115,8 @@ impl FieldPolicy for Kit {
         }
         Ok(())
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::interrupt(ctx, owner, event)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::interrupt)
     }
     fn entry_action(
         &self,
@@ -146,16 +138,10 @@ impl FieldPolicy for Kit {
         }
         Ok(None)
     }
-    fn supports_combat_transition(&self) -> bool {
-        true
-    }
-    fn combat_transition(
+    fn combat_transition_handler(
         &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-        super::effects::transition(ctx, actor, event)
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::effects::transition)
     }
 }
 

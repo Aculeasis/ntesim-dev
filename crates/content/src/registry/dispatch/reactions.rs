@@ -1,3 +1,16 @@
+pub(crate) use crate::characters::blackbird::stain::policy as stain_enhancement;
+pub(crate) use crate::characters::chaos::remora::has_listener as has_remora_listener;
+pub(crate) use crate::characters::chaos::remora::removed as on_remora_removed;
+pub(crate) use crate::characters::chaos::remora::validate as validate_remora_extensions;
+pub(crate) use crate::characters::chiz::passives::charge_bonus as charge_reaction_bonus;
+pub(crate) use crate::characters::edgar::effects::charge as charge_reaction_override;
+pub(crate) use crate::characters::hathor::remora::policy as remora_enhancement;
+pub(crate) use crate::characters::jiuyuan::pact::on_pistil_hit as on_blossom_pistil_hit;
+pub(crate) use crate::characters::shinku::passive::on_charge_reaction;
+pub(crate) use crate::characters::zankou::scorch::dot_eligible as scorch_dot_eligible;
+pub(crate) use crate::characters::zankou::scorch::policy as scorch_enhancement;
+pub(crate) use crate::characters::zero::callback::on_charge_grant;
+
 use super::*;
 
 pub(crate) fn classify_party_support(
@@ -56,61 +69,6 @@ pub(crate) fn support_charge_actor(
     })
 }
 
-pub(crate) fn scorch_enhancement(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-) -> Result<Option<crate::runtime_api::ScorchEnhancement>, String> {
-    crate::characters::zankou::scorch::policy(request, state)
-}
-
-pub(crate) fn stain_enhancement(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-) -> Result<Option<crate::runtime_api::StainEnhancement>, String> {
-    crate::characters::blackbird::stain::policy(request, state)
-}
-
-pub(crate) fn remora_enhancement(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-) -> Result<Option<crate::runtime_api::RemoraEnhancement>, String> {
-    crate::characters::hathor::remora::policy(request, state)
-}
-
-pub(crate) fn charge_reaction_bonus(request: &GameScenarioRequest) -> Result<u64, String> {
-    crate::characters::chiz::passives::charge_bonus(request)
-}
-
-pub(crate) fn charge_reaction_override(
-    request: &GameScenarioRequest,
-    state: &mut crate::simulation::state::GameSimulatorState,
-) -> Result<Option<u64>, String> {
-    crate::characters::edgar::effects::charge(request, state)
-}
-
-pub(crate) fn on_charge_grant(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    recipient: usize,
-) -> Result<(), String> {
-    crate::characters::zero::callback::on_charge_grant(ctx, recipient)
-}
-
-pub(crate) fn on_charge_reaction(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    recipient: usize,
-    snapshot_command: usize,
-    raw: u64,
-) -> Result<(), String> {
-    crate::characters::shinku::passive::on_charge_reaction(ctx, recipient, snapshot_command, raw)
-}
-
-pub(crate) fn on_active_actor_energy_gain(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    recipient: usize,
-) -> Result<(), String> {
-    crate::characters::elyms::passive::on_active_actor_energy_gain(ctx, recipient)
-}
-
 pub(crate) fn validate_discord_extensions(
     request: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
@@ -137,12 +95,6 @@ pub(crate) fn on_discord(
     Ok(daffodil_broke)
 }
 
-pub(crate) fn validate_remora_extensions(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-) -> Result<(), String> {
-    crate::characters::chaos::remora::validate(request, state)
-}
 pub(crate) fn on_remora_created(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     owner_index: usize,
@@ -171,38 +123,6 @@ pub(crate) fn on_remora_created(
         allow_elyms_retrigger,
     )?;
     Ok(armed)
-}
-pub(crate) fn on_remora_removed(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    target: usize,
-    generation: u64,
-    elapsed: u64,
-    command: usize,
-) -> Result<(), String> {
-    crate::characters::chaos::remora::removed(ctx, target, generation, elapsed, command)
-}
-pub(crate) fn has_remora_listener(
-    state: &crate::simulation::state::GameSimulatorState,
-    target: usize,
-    generation: u64,
-) -> bool {
-    crate::characters::chaos::remora::has_listener(state, target, generation)
-}
-
-pub(crate) fn scorch_dot_eligible(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-    owner_actor_index: usize,
-    damage_effect_id: &str,
-    semantic_tags: &std::collections::BTreeSet<String>,
-) -> bool {
-    crate::characters::zankou::scorch::dot_eligible(
-        request,
-        state,
-        owner_actor_index,
-        damage_effect_id,
-        semantic_tags,
-    )
 }
 
 pub(crate) fn blossom_bud_copy_eligible(request: &crate::simulation::GameScenarioRequest) -> bool {
@@ -302,15 +222,6 @@ pub(crate) struct BlossomBudPolicy {
     pub num_buds: usize,
 }
 
-pub(crate) fn on_blossom_pistil_hit(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    hits: &[crate::simulation::hit_history::SettledHit],
-    hit_index: usize,
-    target_index: usize,
-) -> Result<(), String> {
-    crate::characters::jiuyuan::pact::on_pistil_hit(ctx, hits, hit_index, target_index)
-}
-
 pub(crate) fn blossom_bud_policy(
     state: &crate::simulation::state::GameSimulatorState,
 ) -> BlossomBudPolicy {
@@ -400,4 +311,11 @@ pub(crate) fn dot_spread_donors(
         }
     }
     donors
+}
+
+pub(crate) fn on_active_actor_energy_gain(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    recipient: usize,
+) -> Result<(), String> {
+    crate::characters::elyms::passive::on_active_actor_energy_gain(ctx, recipient)
 }

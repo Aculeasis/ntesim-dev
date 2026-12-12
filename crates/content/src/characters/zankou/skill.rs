@@ -83,14 +83,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn initialize_team_effect(
-    config: &crate::simulation::GameActorConfig,
-    actor_index: usize,
-    buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
-) -> Result<(), String> {
-    super::modifiers::initialize(config, actor_index, buffs)
-}
-
 pub(crate) fn validate_unmodeled_scorch_dot_delivery(
     actor: &crate::simulation::state::ActorRuntime,
 ) -> Result<(), String> {

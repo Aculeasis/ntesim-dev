@@ -1,15 +1,13 @@
 # Documentation map
 
-Start with the selected [OpenSpec change](../openspec/changes/) and [capability index](../openspec/README.md). [AGENTS.md](../AGENTS.md) owns concise contribution rules; [development](DEVELOPMENT.md#openspec-workflow) explains the working loop. Accepted requirements live in OpenSpec, not in a parallel task queue or progress ledger.
+[Getting started](../README.md#getting-started) covers the first native trial and local Studio build. The [capability index](../openspec/README.md) links accepted requirements and their detailed references. Use current tests to check executable coverage.
 
-| Need | Reference |
-| --- | --- |
-| Build, run and check | [Runbook](RUNBOOK.md), [development](DEVELOPMENT.md) |
-| Product and model boundary | [Product scope](../openspec/specs/product-scope/spec.md) and its detailed reference |
-| Architecture | [Rust domains](ARCHITECTURE.md), [web architecture](WEB_ARCHITECTURE.md), [decisions](decisions/README.md) |
-| Character, weapon or set evidence | One relevant [mechanics owner](mechanics/README.md), then necessary shared dependencies |
-| Script authoring | [Syntax reference](NTE_DSL.md), [execution](../openspec/specs/script-execution/spec.md), [inspection](../openspec/specs/script-inspection/spec.md) |
-| Browser and exact transport | [Studio](../openspec/specs/studio-application/spec.md), [WASM transport](../openspec/specs/wasm-transport/spec.md) |
-| Calibration and release | [Calibration](../openspec/specs/calibration/spec.md), [distribution](../openspec/specs/distribution/spec.md) |
-
-Specs state intended accepted behavior. Code and current tests establish executable capability; source facts, hypotheses and applicability limits remain explicit in mechanics references. Read only the relevant sections. Generated receipts and acquisition payloads belong in `cache/`, not a second documentation history.
+| Task | Start here | Follow through |
+| --- | --- | --- |
+| Author or inspect a script | [Language help](NTE_DSL.md) and [Studio presets](../presets/studio/README.md) | [CLI examples](RUNBOOK.md#current-cli-examples) |
+| Add a mechanic | [Scope](../openspec/specs/product-scope/reference.md) and [mechanics evidence](mechanics/README.md) | [Implementation steps](DEVELOPMENT.md#adding-a-mechanic) and [content owners](ARCHITECTURE.md#content-ownership) |
+| Trace a result | [Execution report](../openspec/specs/combat-execution/reference.md#reports-failures-and-horizon) | [Trial collection](ARCHITECTURE.md#research-and-migration) and [Studio replay](WEB_ARCHITECTURE.md#trace-a-report) |
+| Review a design | [Rust boundaries](ARCHITECTURE.md) and [Studio boundaries](WEB_ARCHITECTURE.md) | [Decisions](decisions/README.md) and [gcsim comparison](GCSIM_REFERENCE.md) |
+| Change the project | [Contribution rules](../AGENTS.md) and [workflow](DEVELOPMENT.md#openspec-workflow) | [Check selection](DEVELOPMENT.md#choosing-checks) and [checkpoint commands](RUNBOOK.md#agent-checkpoints) |
+| Reproduce a measurement | [Native calibration](NATIVE_BASELINES.md) and [browser calibration](BROWSER_CALIBRATION.md) | [Engine throughput](THROUGHPUT.md) and [browser performance](BROWSER_PERFORMANCE.md) |
+| Build and verify a ZIP | [Distribution requirements](../openspec/specs/distribution/spec.md) | [Native CLI](NATIVE_DISTRIBUTION.md) or [portable Studio](BROWSER_DISTRIBUTION.md#build-and-exercise) |

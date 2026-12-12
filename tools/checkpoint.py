@@ -259,14 +259,12 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
     browser, wasm = browser_boundaries(changed, full=full, wasm_smoke=wasm_smoke)
     parity = browser or any(name in ("tools/verify_wasm_parity.py", "tools/verification_engine.py") for name in changed)
     wasm = wasm or parity or "tools/wasm_bindings.py" in changed
-    deleted_configs = {name for name in changed if name.startswith("configs/") and not (root / name).exists()}
     tooling = any(name.startswith(("tools/", "tests/", ".codex/", ".githooks/"))
                   or name == ".github/workflows/deploy-pages.yml"
-                  or name in deleted_configs or name in (".gitattributes", ".gitignore") for name in changed)
+                  or name in (".gitattributes", ".gitignore") for name in changed)
     unknown = [name for name in changed if not name.endswith(".md")
                and not name.startswith(("crates/", "data/", "docs/", "openspec/", ".agents/", "examples/", "presets/", "web/", "tools/",
                                         ".cargo/", "tests/", ".codex/", ".githooks/", "reviews/", "research/", "fixtures/", "licenses/"))
-               and name not in deleted_configs
                and name not in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml", ".gitattributes", ".gitignore",
                                 "LICENSE", "NOTICE", ".github/workflows/deploy-pages.yml")]
     if unknown:

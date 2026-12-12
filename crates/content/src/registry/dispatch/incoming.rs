@@ -12,9 +12,6 @@ pub(crate) fn settle_incoming_hp(
     mut ctx: crate::runtime_api::IncomingHpContext<'_>,
     vitals: &mut ntesim_core::state::VitalState,
 ) -> Result<crate::runtime_api::IncomingHpSettlement, String> {
-    if let Some(kit) = lookup_kit(&ctx.request.actors[ctx.actor_index].character_id) {
-        kit.validate_incoming_hp(&ctx)?;
-    }
     if ctx.residual >= ctx.hp_before
         && let Some(kit) = lookup_kit(&ctx.request.actors[ctx.actor_index].character_id)
         && kit.intercept_fatal_hit(&mut ctx, vitals)?

@@ -19,7 +19,6 @@ pub(crate) fn observe_admission(
     state: &mut crate::simulation::state::GameSimulatorState,
     actor_index: usize,
     command_index: usize,
-    ability: &str,
     metadata: &crate::simulation::metadata::ActionMetadata,
     trace: &mut crate::simulation::GameTrace,
     queue: &mut crate::simulation::timer_queue::EventQueue,
@@ -32,11 +31,10 @@ pub(crate) fn observe_admission(
         metadata,
         trace,
     )?;
-    crate::characters::edgar::observe_admission(
+    crate::characters::edgar::effects::observe_support(
         request,
         state,
         actor_index,
-        ability,
         metadata,
         trace,
     )?;
@@ -89,26 +87,6 @@ pub(crate) fn on_target_defeated(
     )
 }
 
-pub(crate) fn on_target_broken(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &mut crate::simulation::state::GameSimulatorState,
-    target_index: usize,
-    trace: &mut crate::simulation::GameTrace,
-) -> Result<(), String> {
-    crate::characters::daffodil::broken::start(request, state, target_index, trace)
-}
-
-pub(crate) fn on_broken_extended(
-    state: &mut crate::simulation::state::GameSimulatorState,
-    target_index: usize,
-    trace: &mut crate::simulation::GameTrace,
-) -> Result<(), String> {
-    crate::characters::daffodil::broken::extend(state, target_index, trace)
-}
-
-pub(crate) fn on_target_recovered(
-    state: &mut crate::simulation::state::GameSimulatorState,
-    target_index: usize,
-) {
-    crate::characters::daffodil::broken::clear(state, target_index);
-}
+pub(crate) use super::daffodil::broken::{
+    clear as on_target_recovered, extend as on_broken_extended, start as on_target_broken,
+};

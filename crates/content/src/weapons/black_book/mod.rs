@@ -57,9 +57,4 @@ pub(crate) fn observe_team_admission(
     Ok(())
 }
 
-pub(crate) fn on_target_break_damage(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    target_index: usize,
-) -> Result<(), String> {
-    arc::on_target_break_damage(ctx, target_index)
-}
+pub(crate) use arc::on_target_break_damage;

@@ -154,16 +154,8 @@ impl FieldPolicy for Kit {
         }
         Ok(())
     }
-    fn validate_interrupt(&self, _req: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::interrupt(ctx, owner, event)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::interrupt)
     }
     fn on_field_entry(
         &self,

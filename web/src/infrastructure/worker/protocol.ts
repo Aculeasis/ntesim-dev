@@ -95,4 +95,3 @@ export interface RunTask {
   onUpdate: (result: TrialResult) => void;
   samples: TrialSample[];
 }
-export type SimulationResult = TrialResult | ScenarioReport;

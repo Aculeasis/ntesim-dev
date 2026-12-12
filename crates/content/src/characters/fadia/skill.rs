@@ -1,5 +1,3 @@
-use crate::runtime_api::CastContext;
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) riposte_ready: bool,
@@ -34,10 +32,6 @@ pub(crate) fn validate_admission(
         return Err("Fadia action requires being in combat".into());
     }
     super::clock::validate_live(state, ability_id, packet_effect, time_us)
-}
-
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    super::clock::cast(ctx)
 }
 
 impl crate::characters::OwnerState for State {

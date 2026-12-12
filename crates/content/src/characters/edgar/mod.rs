@@ -28,17 +28,6 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     }
 }
 
-pub(crate) fn observe_admission(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &mut crate::simulation::state::GameSimulatorState,
-    actor_index: usize,
-    _ability: &str,
-    metadata: &crate::simulation::metadata::ActionMetadata,
-    trace: &mut crate::simulation::GameTrace,
-) -> Result<(), String> {
-    effects::observe_support(request, state, actor_index, metadata, trace)
-}
-
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
 pub(crate) const BURST_CINEMATIC_RELEASE_US: u64 = 3_402_224;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =

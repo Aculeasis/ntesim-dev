@@ -131,4 +131,3 @@ export function createReplay(
   return { request, report, clocks, horizon, events, segments, stateAt };
 }
 export type ReplayModel = ReturnType<typeof createReplay>;
-export type PlaybackState = ReturnType<ReplayModel['stateAt']>;

@@ -1,18 +1,19 @@
 # Architecture
 
-This document owns current structural boundaries. The [decision records](decisions/README.md) preserve reasons, trade-offs, provenance and reconsideration conditions; they do not establish runtime readiness. Relevant records: [Rust and one engine](decisions/0001-rust-product-engine.md), [browser choices](decisions/0002-react-static-browser.md), [domain ownership](decisions/0003-shared-services-and-content-owners.md), [event-driven time](decisions/0004-event-driven-simulation.md), [modeling scope](decisions/0005-dps-modeling-boundary.md) and [rotation language](decisions/0006-sequential-rotation-language.md).
+The [decision records](decisions/README.md) explain the trade-offs behind these boundaries. Follow the [DPS relevance policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary) when choosing what to model.
 
 ## One engine
 
-Changes follow the selected OpenSpec capability and the affected-boundary [check selection](DEVELOPMENT.md#choosing-checks). Native and browser consumers share the Rust engine.
+| Rust entry point | Responsibility |
+| --- | --- |
+| [Contracts](../crates/contracts/src/lib.rs) | Shared types and wire identities |
+| [Core](../crates/core/src/lib.rs) | Clock, event queue, actor, modifier, target and combat services independent of content |
+| [Data](../crates/data/src/lib.rs) | Immutable typed tables, console legality and stat projection |
+| [Content](../crates/content/src/lib.rs) | [Build compilation](../crates/content/src/build/compiler.rs), script execution and owner mechanics over core services |
+| [Research](../crates/research/src/lib.rs) | Trials, comparisons, search, verification and profiling |
+| [CLI](../crates/cli/src/main.rs) and [WASM](../crates/wasm/src/lib.rs) | Native and browser adapters over the same engine |
 
-Rust is the only product engine and owns ALL domain logic: DSL parsing, AST, validation, parameter/stat derivation, calculations, event simulation, timeline management, and result aggregation. Python supplies acquisition, deterministic preparation and independent audits. Frozen partial Python models are evidence, not a second maintained implementation or a reason to preserve obsolete research code. Routine product tests/data audits must work after moving this directory; acquisition takes `--legacy-root` explicitly. The browser/TS layer must not implement a secondary domain engine.
-
-Five layers: contracts/data; event kernel; NTE adapters; rotation/research execution; native CLI and WASM adapters. Scalar asset configurations are declarative data. Model fidelity follows the [DPS relevance policy](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary); use lightweight event/state models when unrelated detail is costly. Complex character transitions are typed Rust adapters; no runtime execution of Unreal bytecode. Numerical reference probes are retained as partial evidence.
-
-The workspace enforces these boundaries with `ntesim-contracts`, `ntesim-core`, `ntesim-data`, `ntesim-content`, and `ntesim-research`. Core owns shared clock, queue, combat, actor, modifier and target services and cannot depend on content or research. Data owns immutable package audits, scalar bindings, console legality and build compilation. Content owns per-character, weapon and set behavior and scenario execution over core services. Research owns published-team comparisons, hypotheses, trials, search, verification and ambient-time profiling. CLI and WASM compose these same crates.
-
-Runtime modules, types, commands and output fields use domain names rather than source-site brands. Historical source locations are isolated in `ntesim-data::package` metadata, with source URLs retained in evidence/comments. The frozen package is not renamed or regenerated. Per-character `preview.rs` files preserve historical manual inputs and never establish executable completeness or strict readiness.
+Python tools prepare inputs and supply independent audits. Keep source URLs in evidence and domain names in runtime interfaces. Character `preview.rs` files retain historical manual inputs. Use the executable roster to determine support.
 
 ## Content ownership
 
@@ -28,9 +29,11 @@ Declare ordinary and critical dodge requirements in `InputBindings::stamina`. [D
 
 For a follow-up gate, trace the outgoing action, next input and owner state through `ActionPolicy::recovery_lock_override`. [Exe's timing](../crates/content/src/characters/exe/timing.rs) supplies the ordinary opening. A dedicated `redirect_deadline` can bind a different opening or explicitly forbid one. [Switch recovery](../crates/content/src/characters/redirect_swap.rs) coordinates this with existing gates. Use the `redirect_swap_source` test filter for input admission. The separate `exe_redirect_cooldown` test checks the event that starts the ability cooldown.
 
+For [interruption](mechanics/shared/action-timing.md#boundary-conditions-and-interruptions), register `FieldPolicy::interrupt_handler` once as in [Baicang](../crates/content/src/characters/baicang/kit.rs). [Validation and delivery](../crates/content/src/simulation/interrupt.rs) use the same registration to find the [owner handler](../crates/content/src/characters/baicang/interrupt.rs). An absent handler leaves interruption unsupported. Check cancellation before and after emission and rejected owners in [the interruption tests](../crates/content/src/simulation/tests/baicang_actions/phase2/interrupt.rs) with `python tools/cargo.py test -p ntesim-content --locked --offline -- phase2::interrupt`. [Chiz](../crates/content/src/characters/chiz/kit.rs) shows the separate combat transition and pre-hit registrations.
+
 Field transitions reset shared input state once. Use `leave_actor` when only the exiting actor and scheduled events change. Party-wide shield transfers run before the incoming owner's entry hook. Party entry observers, equipment switch effects and automatic entry actions retain their causal order. [Iroi](../crates/content/src/characters/iroi/switch.rs) selects ordinary entry, restoration, substitution or rejection. The runtime keeps provisional entry state and queue changes private until admission succeeds. A substitute leaves field control in place.
 
-Equipment owners keep runtime hooks, configuration/deadline validation and native projection together. `gear/validation.rs` routes typed proc variants and checks shared uniqueness. [Deadline validation](../crates/content/src/gear/validation/deadlines.rs) checks cast and delivery bounds. Owner-specific legality stays in the owner. `build/gear.rs` registers native weapon projectors once for both build compilation and Studio catalog generation. Studio obtains character primary packets through the content registry. Keep the explicit causal order of equipment hooks.
+Equipment owners keep runtime hooks, configuration/deadline validation and native projection together. [Gear validation](../crates/content/src/gear/validation.rs) routes typed proc variants and checks shared uniqueness. [Deadline validation](../crates/content/src/gear/validation/deadlines.rs) checks cast and delivery bounds. Owner-specific legality stays in the owner. [Build routing](../crates/content/src/build/gear.rs) registers native weapon projectors once for both build compilation and Studio catalog generation. Studio obtains character primary packets through the content registry. Keep the explicit causal order of equipment hooks.
 
 Native and Studio build projection consume typed static HP contributions from the character and weapon adapters. The build layer combines exact contributions against native base HP and rounds the completed value once. A team-dependent projection uses the authored party when the build request supplies it.
 
@@ -38,7 +41,7 @@ Native and Studio build projection consume typed static HP contributions from th
 
 Split shared services by responsibility, with adjacent tests and narrow facade exports. File size alone is not a reason to invent a new abstraction. New content must have an obvious owner without adding character-specific branches to core. `tests/test_architecture.py` protects Cargo dependency direction, portable core capabilities and source-neutral identifiers. Behavior-preserving migrations must verify full deterministic reports, event order, resource conservation and RNG, plus native/WASM parity when the browser artifact is rebuilt.
 
-Character-specific hit rules dispatch through generic typed registry hooks. Ability provenance, packet legality and equipment effects remain in their content owners; shared hit calculation and settlement do not hardcode character identities.
+Keep ability provenance, packet legality and gear effects in their content owners. Shared hit settlement calls the gear interface even when a single item currently handles an event.
 
 ## Determinism and time
 
@@ -66,7 +69,7 @@ Versioned JSON requests/configuration/results. Stable native IDs plus display al
 
 Rust content owns cast continuation, cancellation, refunds and automatic Support Skills. The live interpreter submits authored inputs through shared admission. Each character supplies its switch, resource and timing gates. See the [combat lifecycle contract](mechanics/shared/actor-lifecycle.md#combat-switching-mechanics).
 
-Rotation language follows [NTE DSL](NTE_DSL.md) and its [execution contract](../openspec/specs/script-execution/reference.md): sequential actions, switches, waits, exact numeric variables/arithmetic, live read-only readiness/resource/state/modifier queries, conditions and bounded loops. User functions, priority lists and raw engine property access are excluded. Rust interprets branches per trial. Native owners define typed hold/target/boolean choices and next-action transition windows; admission separates actor recovery, field control and pending effects. Equipment inputs and scenario delivered damage/critical/parry assumptions retain their authored provenance. The interpreter halts immediately on failed ordinary action admission; only authored waits suspend execution; [executor diagnostics](../openspec/specs/combat-execution/reference.md#waiting-and-idle-diagnostics) own idle/block receipts outside DSL syntax. Studio calls the shared live Rust source executor. No access to future random draws or invented player inputs. Interpreter steps/events have explicit budgets.
+The [language reference](NTE_DSL.md) describes authored inputs. The [execution contract](../openspec/specs/script-execution/reference.md) defines live queries, waits, budgets and admission failures. To investigate a stall, compare [idle and block receipts](../openspec/specs/combat-execution/reference.md#waiting-and-idle-diagnostics) with the actual input sequence.
 
 ## Research and migration
 
@@ -80,8 +83,6 @@ For a new Studio statistic, follow the observation into [Collector](../crates/re
 
 ## Browser boundary
 
-The existing React/TypeScript studio is strictly a presentation and integration layer. It receives user scripts, delegates parsing/validation/execution to Rust via WASM/Worker, and visualizes output (editor diagnostics, catalogs, timelines, charts, and simulation statistics). Keep browser dependencies outside core. Ordinary native mechanics changes use Rust/native checks; source/report/adapter boundary changes and phase exits retain bounded WASM/Worker smoke checks. Full native/WASM parity and actual Worker/replay/aggregation checks return when changing the web layer and for final acceptance.
-
-The studio must not implement or duplicate combat calculations, DSL compilers, or stat evaluators. The source frontend now lives in `content::dsl`; Studio and Worker call its WASM API for compilation, diagnostics and source-preserving option edits. The duplicate TypeScript frontend and combat test suite have been removed. Mechanics references record modeling choices. The engine reports unsupported reached dependencies and execution failures. No simulation service, accounts or server database.
+[Studio](WEB_ARCHITECTURE.md) invokes the Rust source frontend for compilation, diagnostics and source-preserving option edits. Follow a returned report through [Worker transport and replay](WEB_ARCHITECTURE.md#trace-a-report).
 
 When adding a grant source to `GameEnergySource`, update the binary tags in [obs_bin.rs](../crates/wasm/src/obs_bin.rs) as well as the Studio labels. For the compact collector, Worker transfer and focused tests, see [extending energy attribution](../openspec/specs/wasm-transport/reference.md#extending-energy-attribution).

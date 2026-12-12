@@ -136,16 +136,8 @@ impl FieldPolicy for Kit {
         state.riposte_ready_us = None;
         Ok(())
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::interrupt(ctx, owner, event)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::interrupt)
     }
     fn on_party_entry(
         &self,
@@ -171,9 +163,6 @@ impl FieldPolicy for Kit {
             "Haniel parry requires an explicit combat stamina profile for Dodge".into()
         })
     }
-    fn supports_combat_transition(&self) -> bool {
-        true
-    }
     fn parry_actor(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -182,13 +171,10 @@ impl FieldPolicy for Kit {
     ) -> Result<crate::simulation::GameActorParryReceipt, String> {
         super::secondary::parry(ctx, actor, event)
     }
-    fn combat_transition(
+    fn combat_transition_handler(
         &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-        super::stats::transition(ctx, actor, event)
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::stats::transition)
     }
 }
 

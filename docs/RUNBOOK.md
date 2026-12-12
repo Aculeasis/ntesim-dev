@@ -32,9 +32,7 @@ reused. Preparing inputs is not a domain verification receipt; parity itself
 requires completed runs and exact native/WASM reports.
 The structured S3 and S5 inputs are native replays of the corresponding Studio
 scripts with a 20-second horizon and seed zero. Preserve the checked-in UTF-8
-encoding and line endings so the UTF-16 source positions match. After changing
-those inputs, run `python tools/check.py -- node tools/build_studio_scenarios.mjs`
-to regenerate the bundled scenario data from the validated JSON fixtures.
+encoding and line endings so the UTF-16 source positions match. Run `target/debug/ntesim run-game examples/s3-game-scenario.json` to exercise a structured fixture directly after building the CLI.
 
 ## Native source trial
 
@@ -65,7 +63,11 @@ python tools/checkpoint.py install-hook
 
 To change selection, start with `check_plan` and its Rust dependency closure in [checkpoint.py](../tools/checkpoint.py). To change retry behavior, follow `CheckRun.run_packages` and `save_successes`. A successful package can be reused after a later failure. Only `run_checkpoint` can publish the final receipt after comparing the complete input tree and HEAD.
 
-Native mechanics work uses Rust/native checks. Source/report/WASM changes add bounded WASM/Worker smoke checks. Web/JS edits and `run --full` select native/WASM parity and the web regression suite. Chrome acceptance and verification of packaged ZIPs are separate commands. See [check selection](DEVELOPMENT.md#choosing-checks) for their entry points and checkpoint reuse.
+Successful checks and builds are cached individually under `cache/checkpoint/successes.json`, binding dependency bytes, modes, commands, environment, executables and consumed artifacts. Rust package tests track individual upstream dependency closures, skipping unchanged passing packages when downstream crates or unrelated tests are edited. Each build records the hashes of its own outputs after success. Reuse requires those outputs to remain present and unchanged, along with the build inputs and the workspace sources used for the embedded engine identity.
+
+Static, privacy and unknown checks run fresh. A receipt binds the complete worktree and HEAD. Partial staging or edits during checks fail. Never edit receipts or cache records to claim success.
+
+Checkpoint uses stable `TEMP`/`TMP` under `cache/tmp` and Windows `LOCALAPPDATA` under `cache/checkpoint/localappdata` in execution and environment keys. Cache keys ignore Codex invocation identifiers, shell nesting and rotating ports on the managed loopback proxy. Children still receive the original proxy settings. Compiler flags and explicit Cargo proxy settings remain part of the key.
 
 `run` also saves per-command elapsed seconds and exit codes to `cache/checkpoint/timings.json`, including completed checks in a failed batch and `reused: true` for cache hits. Input mutation reports changed paths and retains only independently unchanged successes, but never issues a receipt. This diagnostic file does not authorize a commit; only the unchanged-input receipt does. Compare warm runs separately from first builds after changing compiler profiles, and avoid concurrent measurements when comparing elapsed times.
 
@@ -235,7 +237,7 @@ node tools/web.mjs format-check
 node tools/web.mjs test
 ```
 
-`test` rebuilds production assets when the selection includes offline tests. `dev` serves localhost:5173. Regenerate structured browser scenarios with `python tools/check.py -- node tools/build_studio_scenarios.mjs` after changing their native example inputs.
+`test` rebuilds production assets when the selection includes offline tests. `dev` serves localhost:5173.
 
 The Cargo helper uses the pinned binding generator to produce version-matched glue and declarations in `target/wasm-bindgen/` after every successful WASM build. Studio and Node tests load `target/wasm-bindgen/ntesim_wasm_bg.wasm`. Vite bundles the processed binary and generated glue into `target/web/assets/`. Shared authored transport sources live in `crates/wasm/js/`.
 

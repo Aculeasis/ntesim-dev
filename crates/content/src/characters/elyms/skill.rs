@@ -1,7 +1,7 @@
 //! Elyms Connection Strength, Skill Redirect (`Skill1`/`Skill2`/`Skill3`), QTE, and `Do You Get Deja Vu`.
 use super::parameters::PARAMETERS;
 use crate::callbacks::ContentEvent;
-use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
+use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::rejection::AdmissionFailure;
 use crate::simulation::state::ActorRuntime;
@@ -853,17 +853,9 @@ fn cast_burst(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
     super::clock::on_cast(ctx, kind)
 }
 
-pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    super::clock::on_hit(ctx)
-}
-
 pub(crate) fn on_field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     super::clock::exit(ctx, owner, false)?;
     super::on_the_line::on_field_exit(ctx, owner)
-}
-
-pub(crate) fn on_field_entry(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    super::on_the_line::on_field_entry(ctx, owner)
 }
 
 impl crate::characters::OwnerState for Box<State> {

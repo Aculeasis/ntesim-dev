@@ -1,10 +1,11 @@
-use crate::report_context::constant_report;
+use crate::report_context::with_identity;
 use ntesim_contracts::sha256;
+use ntesim_data::character::released_inventory;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 
 pub(crate) fn composition_enumeration_report(csv_path: Option<&Path>) -> Result<Value, String> {
-    let coverage = ntesim_data::character::released_inventory();
+    let coverage = released_inventory();
     let csv_content = crate::report_context::variants(csv_path)?;
     let report = ntesim_research::composition::enumerate_compositions(&coverage, &csv_content)?;
     let mut value = serde_json::to_value(&report).map_err(|e| e.to_string())?;
@@ -15,7 +16,7 @@ pub(crate) fn composition_enumeration_report(csv_path: Option<&Path>) -> Result<
 }
 
 pub(crate) fn published_acceptance_report(out_dir: Option<&Path>) -> Result<Value, String> {
-    let coverage = ntesim_data::character::released_inventory();
+    let coverage = released_inventory();
     let conditions_bytes = ntesim_data::research_inputs::CONDITIONS_JSON.as_bytes();
     let conditions: Value = serde_json::from_slice(conditions_bytes).map_err(|e| e.to_string())?;
     let variants_csv = ntesim_data::research_inputs::VARIANTS_CSV;
@@ -62,16 +63,17 @@ pub(crate) fn published_finalist_report(
 
     let variants_csv = crate::report_context::variants(variants_csv_path)?;
 
-    constant_report(input, &ntesim_data::team::TABLES, |_tables, coverage| {
-        let limits = ntesim_core::execution::ExecutionLimits::default();
-        let report = ntesim_research::finalists::evaluate_finalist(
-            coverage,
-            &variants_csv,
-            &request,
-            &limits,
-        )?;
-        serde_json::to_value(&report).map_err(|e| e.to_string())
-    })
+    let limits = ntesim_core::execution::ExecutionLimits::default();
+    let report = ntesim_research::finalists::evaluate_finalist(
+        &released_inventory(),
+        &variants_csv,
+        &request,
+        &limits,
+    )?;
+    with_identity(
+        input,
+        serde_json::to_value(&report).map_err(|e| e.to_string())?,
+    )
 }
 
 pub(crate) fn verify_tabular_report(fixture_path: Option<&Path>) -> Result<Value, String> {
@@ -88,15 +90,11 @@ pub(crate) fn verify_tabular_report(fixture_path: Option<&Path>) -> Result<Value
         None => (b"default-tabular-battery".to_vec(), None),
     };
 
-    constant_report(
+    let report =
+        ntesim_research::tabular_verification::run_tabular_verification(custom_cases.as_deref())?;
+    with_identity(
         &fixture_bytes,
-        &ntesim_data::team::TABLES,
-        |_tables, _coverage| {
-            let report = ntesim_research::tabular_verification::run_tabular_verification(
-                custom_cases.as_deref(),
-            )?;
-            serde_json::to_value(&report).map_err(|e| e.to_string())
-        },
+        serde_json::to_value(&report).map_err(|e| e.to_string())?,
     )
 }
 
@@ -156,14 +154,11 @@ pub(crate) fn pilot_report(
         |request, checkpoint| request.resume_checkpoint = Some(checkpoint),
     )?;
 
-    constant_report(
+    let limits = ntesim_core::execution::ExecutionLimits::default();
+    let report = ntesim_research::pilot::run_pilot(&released_inventory(), &request, &limits)?;
+    with_identity(
         &request_bytes,
-        &ntesim_data::team::TABLES,
-        |_tables, coverage| {
-            let limits = ntesim_core::execution::ExecutionLimits::default();
-            let report = ntesim_research::pilot::run_pilot(coverage, &request, &limits)?;
-            serde_json::to_value(&report).map_err(|e| e.to_string())
-        },
+        serde_json::to_value(&report).map_err(|e| e.to_string())?,
     )
 }
 
@@ -188,19 +183,16 @@ pub(crate) fn acceptance_run_report(
         serde_json::from_str(&crate::report_context::conditions(conditions_path)?)
             .map_err(|e| e.to_string())?;
 
-    constant_report(
+    let limits = ntesim_core::execution::ExecutionLimits::default();
+    let report = ntesim_research::acceptance_runner::run_acceptance_pipeline(
+        &released_inventory(),
+        &conditions,
+        &variants_csv,
+        &request,
+        &limits,
+    )?;
+    with_identity(
         &request_bytes,
-        &ntesim_data::team::TABLES,
-        |_tables, coverage| {
-            let limits = ntesim_core::execution::ExecutionLimits::default();
-            let report = ntesim_research::acceptance_runner::run_acceptance_pipeline(
-                coverage,
-                &conditions,
-                &variants_csv,
-                &request,
-                &limits,
-            )?;
-            serde_json::to_value(&report).map_err(|e| e.to_string())
-        },
+        serde_json::to_value(&report).map_err(|e| e.to_string())?,
     )
 }

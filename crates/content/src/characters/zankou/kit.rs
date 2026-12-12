@@ -206,39 +206,13 @@ impl FieldPolicy for Kit {
     ) -> Result<(), String> {
         super::forms::field_exit(ctx, owner, continue_redirect)
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::forms::interrupt)
     }
-    fn interrupt(
+    fn combat_transition_handler(
         &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::forms::interrupt(ctx, owner, event)
-    }
-    fn supports_combat_transition(&self) -> bool {
-        true
-    }
-    fn combat_transition(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-        let zankou = ctx.state.actors[actor].character.zankou_mut()?;
-        zankou.a5_targets.clear();
-        zankou.kindling_stacks = 0;
-        zankou.kindling_active_for_ultra = false;
-        Ok(crate::simulation::GameActorCombatTransitionReceipt {
-            event_index: event,
-            actor_index: actor,
-            time_us: ctx.state.current_time_us,
-            leaving: ctx.request.combat_transition_events[event].leaving,
-            malice_granted: crate::simulation::ExactFraction::new(0, 1)?,
-            leave_grant_due_us: None,
-            resource_deposits: Default::default(),
-        })
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::combat_passives::transition)
     }
     fn supports_armor_pressure(&self) -> bool {
         true

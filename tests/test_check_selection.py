@@ -23,7 +23,7 @@ class CheckSelectionTests(unittest.TestCase):
             ((".github/workflows/deploy-pages.yml",), {"python-tests"}, {"rust-tests", "web-tests"}),
             (("tools/pages_deploy.py",), {"python-tests"}, {"rust-tests", "web-tests"}),
             (("tools/studio_build.py",), {"python-tests", "web-tests", "wasm-build"}, {"rust-tests"}),
-            (("configs/verifier-paths.txt",), {"python-tests"}, {"rust-tests", "wasm-build", "web-tests"}),
+            (("tools/verifier-paths.txt",), {"python-tests"}, {"rust-tests", "wasm-build", "web-tests"}),
             (("crates/research/tests/fixtures/profile-variants.csv",), {"rust-tests"}, {"rust-format", "rust-quality", "wasm-build", "web-tests"}),
             (("presets/research/variants.csv",), {"rust-tests", "native-build", "wasm-build", "wasm-smoke"}, {"web-tests", "native-wasm-parity"}),
             (("crates/content/src/simulation/tests/ordinary_hit_energy.rs",),

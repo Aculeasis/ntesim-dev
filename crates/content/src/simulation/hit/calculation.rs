@@ -11,8 +11,6 @@ pub(super) struct CalculatedHit {
     pub static_mental_bonus: ExactFraction,
 }
 
-pub(crate) use super::scaling::effective_def;
-
 fn critical_parameters(
     ctx: &crate::runtime_api::DamageContext<'_>,
     packet: &crate::simulation::metadata::PacketMetadata,

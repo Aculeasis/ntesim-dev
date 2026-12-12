@@ -362,6 +362,20 @@ pub(crate) trait ActionPolicy {
     }
 }
 
+pub(crate) type InterruptHandler =
+    fn(
+        &mut crate::runtime_api::CallbackContext<'_>,
+        usize,
+        usize,
+    ) -> Result<crate::simulation::GameActorInterruptReceipt, String>;
+pub(crate) type CombatTransitionHandler =
+    fn(
+        &mut crate::runtime_api::CallbackContext<'_>,
+        usize,
+        usize,
+    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String>;
+pub(crate) type BeforeHitHandler = fn(&mut HitContext<'_>) -> Result<(), String>;
+
 pub(crate) trait FieldPolicy {
     fn before_field_entry(
         &self,
@@ -438,16 +452,8 @@ pub(crate) trait FieldPolicy {
     fn on_single_support_contact(&self, _actor: &mut ActorRuntime) -> Result<(), String> {
         Ok(())
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Err("unsupported owner interruption model".into())
-    }
-    fn interrupt(
-        &self,
-        _ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        _actor_index: usize,
-        _event_index: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        Err("unsupported owner interruption model".into())
+    fn interrupt_handler(&self) -> Option<InterruptHandler> {
+        None
     }
     fn on_defeat(&self, _actor: &mut ActorRuntime) {}
     fn parry_input(&self) -> Option<crate::characters::parry_inputs::Input> {
@@ -463,9 +469,6 @@ pub(crate) trait FieldPolicy {
     ) -> Result<(), String> {
         Ok(())
     }
-    fn supports_combat_transition(&self) -> bool {
-        false
-    }
     fn parry_actor(
         &self,
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -474,13 +477,8 @@ pub(crate) trait FieldPolicy {
     ) -> Result<crate::simulation::GameActorParryReceipt, String> {
         Err("unsupported parry/combat-transition owner".into())
     }
-    fn combat_transition(
-        &self,
-        _ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        _actor: usize,
-        _event: usize,
-    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-        Err("unsupported parry/combat-transition owner".into())
+    fn combat_transition_handler(&self) -> Option<CombatTransitionHandler> {
+        None
     }
     fn supports_armor_pressure(&self) -> bool {
         false
@@ -690,12 +688,6 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     ) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }
-    fn validate_incoming_hp(
-        &self,
-        _ctx: &crate::runtime_api::IncomingHpContext<'_>,
-    ) -> Result<(), String> {
-        Ok(())
-    }
     fn shield_break_overflow_effect(
         &self,
         _config: &GameActorConfig,
@@ -784,11 +776,8 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     fn on_hp_loss_hit(&self, _ctx: &mut CastContext<'_>) -> Result<(), String> {
         Ok(())
     }
-    fn has_before_hit(&self) -> bool {
-        false
-    }
-    fn before_hit(&self, _ctx: &mut HitContext<'_>) -> Result<(), String> {
-        Ok(())
+    fn before_hit_handler(&self) -> Option<BeforeHitHandler> {
+        None
     }
     fn recipient_modifiers(
         &self,

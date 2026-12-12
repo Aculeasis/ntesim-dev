@@ -1,6 +1,4 @@
 use super::parameters::PARAMETERS;
-#[allow(unused_imports)]
-pub(crate) use super::state::State;
 use crate::runtime_api::DamageContext;
 use crate::simulation::ExactFraction;
 
@@ -67,7 +65,7 @@ pub(crate) fn damage_bonus(
     Ok(dmg_bonus)
 }
 
-impl crate::characters::OwnerState for State {
+impl crate::characters::OwnerState for super::state::State {
     fn pause_owner_timers(
         &mut self,
         from: u64,

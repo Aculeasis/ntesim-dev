@@ -71,31 +71,31 @@ impl ActionPolicy for Kit {
     }
     fn held_normal(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         _command: usize,
         actor: &ActorRuntime,
         input: crate::simulation::GameHoldInput,
         now: u64,
     ) -> Result<Option<crate::runtime_api::NormalActionOverride>, String> {
-        super::verdict::replacement(request, actor, input, now)
+        super::verdict::replacement(actor, input, now)
     }
     fn held_recovery(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &ActorRuntime,
         _ability: &str,
         input: crate::simulation::GameHoldInput,
         now: u64,
     ) -> Result<Option<u64>, String> {
-        super::verdict::recovery_override(request, actor, input, now)
+        super::verdict::recovery_override(actor, input, now)
     }
     fn held_input_window(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &ActorRuntime,
         now: u64,
     ) -> Option<Result<u64, String>> {
-        Some(super::cancel::input_window(request, actor, now))
+        Some(super::clock::cancel::input_window(actor, now))
     }
     fn committed_input(
         &self,
@@ -144,16 +144,8 @@ impl FieldPolicy for Kit {
                 .map(crate::runtime_api::OwnerEntryAction::Support),
         )
     }
-    fn validate_interrupt(&self, request: &GameScenarioRequest) -> Result<(), String> {
-        super::clock::validate_interrupt(request)
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor_index: usize,
-        event_index: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::interrupt(ctx, actor_index, event_index)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::interrupt)
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         super::form::defeat(actor);
@@ -226,9 +218,6 @@ impl CharacterKit for Kit {
         bonus: HitModifiers,
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
-    }
-    fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::crit_rate_bonus(ctx)
     }
     fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::defense_ignore(ctx)

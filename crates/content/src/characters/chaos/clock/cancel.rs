@@ -257,6 +257,7 @@ fn normal_progress(stage: usize, transformed: bool) -> Result<u64, String> {
     })
 }
 
+/// Earliest source yield for the minimum hold of the native producer.
 pub(crate) fn input_window(actor: &ActorRuntime, now: u64) -> Result<u64, String> {
     let crate::characters::RuntimeState::Chaos(state) = &actor.character else {
         return Err("Chaos hold window requires its native state.".into());

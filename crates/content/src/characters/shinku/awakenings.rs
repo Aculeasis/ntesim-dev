@@ -116,13 +116,6 @@ pub(crate) fn damage_bonus(
     Ok(dmg_bonus)
 }
 
-pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1076" {
-        return ExactFraction::new(0, 1);
-    }
-    ExactFraction::new(0, 1)
-}
-
 /// per 1076AwakenEffect.json / DT_ShinkuEffectFigure.json Shinku_CritUp_L6Ex = 0.10.
 pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1076" {

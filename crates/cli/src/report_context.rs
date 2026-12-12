@@ -1,20 +1,9 @@
 //! Explicit current-content context, independent of external raw packages.
 use ntesim_contracts::sha256;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{fs, path::Path};
 
-pub(crate) fn constant_report(
-    input: &[u8],
-    names: &[&str],
-    compile: impl FnOnce(&BTreeMap<String, Value>, &Value) -> Result<Value, String>,
-) -> Result<Value, String> {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    for name in names {
-        if !tables.contains_key(*name) {
-            return Err(format!("required current typed table unavailable: {name}"));
-        }
-    }
-    let mut report = compile(tables, &ntesim_data::character::released_inventory())?;
+pub(crate) fn with_identity(input: &[u8], mut report: Value) -> Result<Value, String> {
     if !report.is_object() {
         return Err("compiled content report must be an object".into());
     }

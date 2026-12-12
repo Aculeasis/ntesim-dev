@@ -1,7 +1,7 @@
 use crate::registry::traits::{ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy};
-use crate::runtime_api::{ActorHitContext, CastContext, DamageContext, HitContext, HitModifiers};
+use crate::runtime_api::{ActorHitContext, CastContext, DamageContext, HitModifiers};
 use crate::simulation::state::ActorRuntime;
-use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
+use crate::simulation::{GameActorConfig, GameScenarioRequest};
 
 pub(crate) struct Kit;
 
@@ -78,16 +78,8 @@ impl FieldPolicy for Kit {
         super::normal::stop(runtime, queue, owner)?;
         Ok(())
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event_index: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::normal::interrupt(ctx, owner, event_index)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::normal::interrupt)
     }
     fn single_packet_support(&self) -> Option<&'static crate::runtime_api::SinglePacketSupport> {
         Some(&super::SUPPORT)
@@ -150,23 +142,11 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn crit_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::crit_bonus(ctx)
-    }
-    fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::crit_rate_bonus(ctx)
-    }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::defense_ignore(ctx)
-    }
     fn cast_buff_duration(&self, _config: &GameActorConfig, ability: &str) -> Option<u64> {
         super::buff_duration(ability)
     }
-    fn has_before_hit(&self) -> bool {
-        true
-    }
-    fn before_hit(&self, ctx: &mut HitContext<'_>) -> Result<(), String> {
-        super::skill::before_hit(ctx)
+    fn before_hit_handler(&self) -> Option<crate::registry::traits::BeforeHitHandler> {
+        Some(super::skill::before_hit)
     }
     fn on_connected_packet(
         &self,

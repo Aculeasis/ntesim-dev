@@ -9,7 +9,7 @@ import type {
   WorkerResults,
   WorkerPayload,
 } from './protocol';
-import { WorkerPool, defaultWorkerCount } from './pool';
+import { WorkerPool } from './pool';
 import { executeParallelNte } from './parallel';
 export class SourceTrialError extends Error {
   constructor(

@@ -158,16 +158,8 @@ impl FieldPolicy for Kit {
         }
         Ok(())
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::interrupt(ctx, owner, event)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::interrupt)
     }
     fn leave_actor(
         &self,
@@ -189,16 +181,10 @@ impl FieldPolicy for Kit {
         state.riposte_ready = false;
         Ok(())
     }
-    fn supports_combat_transition(&self) -> bool {
-        true
-    }
-    fn combat_transition(
+    fn combat_transition_handler(
         &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-        super::stats::transition(ctx, actor, event)
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::stats::transition)
     }
 }
 
@@ -264,7 +250,7 @@ impl CharacterKit for Kit {
         super::effects::connected(ctx)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        super::skill::on_cast(ctx)
+        super::clock::cast(ctx)
     }
     fn nova_removed(
         &self,

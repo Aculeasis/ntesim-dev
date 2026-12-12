@@ -70,13 +70,6 @@ main {
   color: var(--muted);
 }
 
-.hist-inspector {
-  white-space: pre-line;
-  font: 12px/1.5 var(--mono);
-  color: #e8d2e9;
-  min-height: 36px;
-}
-
 .energy-accounting {
   display: flex;
   gap: 8px;

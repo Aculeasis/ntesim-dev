@@ -224,13 +224,6 @@ pub(super) fn passive_unlocked(
     )? >= breakthrough)
 }
 
-pub(crate) fn skill_coordinate(
-    config: &crate::simulation::GameActorConfig,
-    ability: &str,
-) -> Result<usize, String> {
-    crate::characters::resonance::skill_coordinate(config, ability)
-}
-
 pub(crate) fn schedule_shadow_atk(
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
@@ -267,7 +260,7 @@ fn shadow_packet(
     command_index: usize,
 ) -> Result<crate::simulation::events::HitPacket, String> {
     let config = &request.actors[actor_index];
-    let coordinate = skill_coordinate(config, "GA_Skia_Skill")?;
+    let coordinate = crate::characters::resonance::skill_coordinate(config, "GA_Skia_Skill")?;
     let (atk_rate, scaling_stat) = crate::simulation::inputs::coefficient(
         request,
         config,

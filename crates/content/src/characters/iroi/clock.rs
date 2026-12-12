@@ -10,6 +10,8 @@ use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::BTreeSet;
 pub(crate) mod a2;
 pub(crate) mod burst;
+pub(crate) use events::apply as event;
+
 mod events;
 pub(crate) mod held;
 mod profile;
@@ -501,9 +503,6 @@ pub(crate) fn active_support(
         .as_ref()
         .and_then(|clock| clock.active.as_ref())
         .is_some_and(|action| action.command == command && matches!(action.kind, Kind::Support)))
-}
-pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
-    events::apply(ctx, event)
 }
 
 pub(crate) fn interrupt(

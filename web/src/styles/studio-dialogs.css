@@ -155,15 +155,6 @@ dialog input[type='search'] {
   visibility: visible;
 }
 
-.tool-list {
-  display: grid;
-  gap: 12px;
-}
-
-.tool-list button {
-  text-align: left;
-}
-
 dialog pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

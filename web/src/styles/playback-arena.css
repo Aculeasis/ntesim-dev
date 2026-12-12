@@ -49,16 +49,3 @@
   padding: 14px 0;
   min-height: 42px;
 }
-
-.rotation-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 8px 0 16px;
-  font-size: 12px;
-}
-
-.rotation-heading span {
-  font: 10px var(--mono);
-  color: var(--muted);
-}

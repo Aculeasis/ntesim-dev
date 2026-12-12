@@ -57,8 +57,7 @@ fn def_ignore_grant(
                     duration_us: Some(duration_us),
                     ..Default::default()
                 },
-            )
-            .build(),
+            ),
     )
 }
 
@@ -80,8 +79,7 @@ fn cosmos_pen_grant(
                     duration_us: Some(duration_us),
                     ..Default::default()
                 },
-            )
-            .build(),
+            ),
     )
 }
 

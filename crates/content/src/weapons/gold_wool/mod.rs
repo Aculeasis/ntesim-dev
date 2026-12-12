@@ -26,8 +26,7 @@ fn grant(
             duration_us: Some(duration_us),
             ..Default::default()
         },
-    )
-    .build())
+    ))
 }
 
 pub(crate) fn on_skill_finish(

@@ -8,10 +8,8 @@ distribution/release has its own [artifact workflow](BROWSER_DISTRIBUTION.md).
 
 ## Reproduce
 
-Use installed Playwright and Chrome. Playwright is a development measurement
-dependency, outside the shipped application; the receipt records both versions.
-Set `NTESIM_PLAYWRIGHT_MODULE` in your environment to the installed Playwright
-module's entry point (or use the explicit environment-file runner documented in
+Use installed Chrome and a separate Playwright installation. If needed, install Playwright under the ignored cache with `python tools/check.py -- npm install --prefix cache/browser-tools --ignore-scripts --no-audit --no-fund playwright@1.58.2`. Its entry point is `cache/browser-tools/node_modules/playwright/index.mjs`. The receipt records the actual versions.
+Set `NTESIM_PLAYWRIGHT_MODULE` in your environment to the absolute path of the Playwright entry point (or use the explicit environment-file runner documented in
 [local configuration](DEVELOPMENT.md#local-configuration)). Then build current artifacts:
 
 ```powershell

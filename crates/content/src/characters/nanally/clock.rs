@@ -334,12 +334,6 @@ pub(crate) fn input(
     Ok(())
 }
 
-pub(crate) fn validate_interrupt(
-    _request: &crate::simulation::GameScenarioRequest,
-) -> Result<(), String> {
-    Ok(())
-}
-
 pub(crate) fn interrupt(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     owner: usize,

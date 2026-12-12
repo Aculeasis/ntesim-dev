@@ -37,24 +37,3 @@ pub(crate) fn damage_bonus(
 
     Ok(dmg_bonus)
 }
-
-pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1055" {
-        return ExactFraction::new(0, 1);
-    }
-    ExactFraction::new(0, 1)
-}
-
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1055" {
-        return ExactFraction::new(0, 1);
-    }
-    ExactFraction::new(0, 1)
-}
-
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1055" {
-        return ExactFraction::new(0, 1);
-    }
-    ExactFraction::new(0, 1)
-}

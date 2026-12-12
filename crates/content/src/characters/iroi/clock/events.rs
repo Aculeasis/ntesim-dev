@@ -1,6 +1,6 @@
 //! Montage notifications may be cancelled; born actors own their world ticks.
 use super::*;
-pub(super) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
+pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
     match event {
         Event::A2Creation {
             iroi_idx,

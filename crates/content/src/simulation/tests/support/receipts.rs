@@ -88,14 +88,6 @@ pub(crate) fn action_metadata<'a>(
     &report["metadata_catalog"][id]
 }
 
-#[allow(dead_code)]
-pub(crate) fn entry_has_command(entry: &serde_json::Value, command_index: usize) -> bool {
-    entry["command_indices"]
-        .as_array()
-        .is_some_and(|items| items.iter().any(|item| item == command_index))
-}
-
-#[allow(dead_code)]
 pub(crate) fn final_buffs(report: &serde_json::Value) -> Vec<serde_json::Value> {
     let catalog = report["buff_catalog"].as_array();
     report["final_buff_state"]["instances"]

@@ -144,16 +144,8 @@ impl FieldPolicy for Kit {
     ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
         super::etd::entry_action(request, state, old, new, qualified_support)
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor_index: usize,
-        event_index: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::interrupt::apply(ctx, actor_index, event_index)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::interrupt::apply)
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let crate::characters::RuntimeState::Baicang(state) = &mut actor.character {
@@ -262,14 +254,8 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn crit_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::crit_bonus(ctx)
-    }
     fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::crit_rate_bonus(ctx)
-    }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::defense_ignore(ctx)
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         super::buff_duration(&config.awakening, ability)

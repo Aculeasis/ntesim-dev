@@ -1,7 +1,6 @@
 //! Canonical held Normal and paid Displaced Edge retain the owner montage.
 use super::clock::{self, Kind};
 use crate::runtime_api::NormalActionOverride;
-use crate::simulation::{GameScenarioRequest, state::ActorRuntime};
 
 pub(crate) const PRIMARY: &str = "GE_Player_Daffodill_Branch5_Damage";
 
@@ -27,27 +26,12 @@ pub(crate) fn validate_hold(
     Ok(())
 }
 
-pub(crate) fn replacement(
-    _req: &GameScenarioRequest,
-    _actor: &ActorRuntime,
-    _now: u64,
-) -> Result<Option<NormalActionOverride>, String> {
-    Ok(Some(NormalActionOverride {
+pub(crate) fn replacement() -> NormalActionOverride {
+    NormalActionOverride {
         packet: PRIMARY,
         role: None,
         timing: Some((1_433_323, 104_054)),
-    }))
-}
-pub(crate) fn recovery(_req: &GameScenarioRequest, actor: &ActorRuntime, now: u64) -> Option<u64> {
-    clock::normal_jump_gate(actor, now)
-}
-/// Observe the same combo gate as actual held-Normal admission.
-pub(crate) fn input_window(
-    _req: &GameScenarioRequest,
-    actor: &ActorRuntime,
-    now: u64,
-) -> Result<u64, String> {
-    Ok(clock::normal_jump_gate(actor, now).unwrap_or(actor.locked_until_us))
+    }
 }
 pub(crate) fn selected(ctx: &crate::runtime_api::CastContext<'_>) -> bool {
     ctx.request.hold_inputs.contains_key(&ctx.command_index)

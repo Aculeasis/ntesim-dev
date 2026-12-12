@@ -6,6 +6,8 @@ Goal: accurate NTE team DPS across legal builds and authored rotations, with rep
 
 The pinned architecture reference is `a3b24946babe26eb5b9e9101d0e0a55c20a2ea59`. No upstream engine code was copied or executed. Portable links below identify that exact revision; the ignored checkout is unnecessary for ordinary product development.
 
+The [Studio architecture](WEB_ARCHITECTURE.md) also drew on a separate read-only review of gcsim v2.47.2 (`caf738dc807a646e2eee7e7b572f225dd6deb510`, MIT). The comparison below uses the earlier revision above unless a live link is identified. See `NOTICE` for attribution.
+
 | Upstream component | Observed design | ntesim application |
 | --- | --- | --- |
 | [Core services](https://github.com/genshinsim/gcsim/blob/a3b24946babe26eb5b9e9101d0e0a55c20a2ea59/pkg/core/core.go) | Core owns combat/player/events/status/tasks/constructs, seed and RNG; initializes team and callbacks | Separate shared services from NTE adapters. Rust content binds lifecycle and dispatch to those services |
@@ -20,7 +22,7 @@ The pinned architecture reference is `a3b24946babe26eb5b9e9101d0e0a55c20a2ea59`.
 
 Supplementary user-workflow references: [config/builds](https://docs.gcsim.app/guides/understanding_config_files/), [language reference](https://docs.gcsim.app/reference/config/), [sample/debugging tutorial](https://docs.gcsim.app/guides/building_a_simulation_basic_tutorial/) and [current-state fields](https://docs.gcsim.app/reference/fields/). These live documents may differ from the pinned checkout; they inform product workflow, not frozen NTE game data.
 
-The live source language uses live readiness/resource/modifier/next-normal query conventions and [scenario hurt](https://docs.gcsim.app/reference/config/#set-hurt-generation). [Bennett's current action model](https://github.com/genshinsim/gcsim/blob/main/internal/characters/bennett/skill.go) illustrates transition windows depending on the next requested action. NTE hold parameters use seconds consistently, and boolean critical/parry flags pass explicit assumed-success inputs to NTE owners. Cast continuation/cancellation after switching and automatic eligible Support Skills are NTE combat mechanics implemented in native mechanics. See the [NTE execution contract](../openspec/specs/script-execution/reference.md).
+The live source language uses live readiness/resource/modifier/next-normal query conventions and [scenario hurt](https://docs.gcsim.app/reference/config/#set-hurt-generation). [Bennett's action model on the live main branch](https://github.com/genshinsim/gcsim/blob/main/internal/characters/bennett/skill.go) illustrates transition windows depending on the next requested action. NTE hold parameters use seconds consistently, and boolean critical/parry flags pass explicit assumed-success inputs to NTE owners. Cast continuation/cancellation after switching and automatic eligible Support Skills are NTE combat mechanics implemented in native mechanics. See the [NTE execution contract](../openspec/specs/script-execution/reference.md).
 
 ## Product decisions
 

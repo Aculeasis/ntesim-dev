@@ -143,16 +143,8 @@ impl FieldPolicy for Kit {
             )),
         )
     }
-    fn validate_interrupt(&self, _req: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        owner: usize,
-        event: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::clock::interrupt(ctx, owner, event)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::clock::interrupt)
     }
     fn on_field_entry(
         &self,
@@ -262,9 +254,6 @@ impl CharacterKit for Kit {
         bonus: HitModifiers,
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
-    }
-    fn crit_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::crit_bonus(ctx)
     }
     fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::crit_rate_bonus(ctx)

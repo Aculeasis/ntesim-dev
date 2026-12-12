@@ -16,7 +16,7 @@ pub(super) fn validate(request: &super::GameScenarioRequest) -> Result<(), Strin
             .actors
             .get(event.actor_index)
             .ok_or("combat transition actor index out of bounds")?;
-        crate::registry::validate_combat_transition(request, config)?;
+        crate::registry::combat_transition_handler(config)?;
         let state = in_combat.entry(event.actor_index).or_insert(true);
         if event.leaving != *state {
             return Err(format!(
@@ -34,7 +34,8 @@ pub(super) fn settle(
     event_index: usize,
 ) -> Result<Option<GameActorCombatTransitionReceipt>, String> {
     let actor_index = ctx.request.combat_transition_events[event_index].actor_index;
-    let receipt = crate::registry::combat_transition(ctx, actor_index, event_index)?;
+    let handler = crate::registry::combat_transition_handler(&ctx.request.actors[actor_index])?;
+    let receipt = handler(ctx, actor_index, event_index)?;
     ctx.trace.detail(|| GameEventReceipt {
         time_us: receipt.time_us,
         phase: "ProcCallback".into(),

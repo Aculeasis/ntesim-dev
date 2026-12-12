@@ -125,16 +125,8 @@ impl FieldPolicy for Kit {
         }
         super::combat::halt(runtime, owner, queue, now)
     }
-    fn validate_interrupt(&self, _request: &GameScenarioRequest) -> Result<(), String> {
-        Ok(())
-    }
-    fn interrupt(
-        &self,
-        ctx: &mut crate::runtime_api::CallbackContext<'_>,
-        actor_index: usize,
-        event_index: usize,
-    ) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
-        super::combat::interrupt(ctx, actor_index, event_index)
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::combat::interrupt)
     }
     fn parry_input(&self) -> Option<crate::characters::parry_inputs::Input> {
         Some(crate::characters::parry_inputs::Input::Dodge)

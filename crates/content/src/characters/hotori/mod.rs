@@ -27,13 +27,6 @@ pub(crate) fn initialize(
     Ok(())
 }
 
-pub(crate) fn damage_bonus(
-    ctx: &crate::runtime_api::DamageContext<'_>,
-    bonus: crate::runtime_api::HitModifiers,
-) -> Result<crate::runtime_api::HitModifiers, String> {
-    awakenings::damage_bonus(ctx, bonus)
-}
-
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Jin_QTE",
