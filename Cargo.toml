@@ -26,6 +26,7 @@ clap = { version = "4.6.7", features = ["derive"] }
 
 [profile.dev]
 incremental = true
+lto = "off"
 debug-assertions = true
 overflow-checks = true
 
@@ -49,7 +50,7 @@ opt-level = 1
 
 [profile.release]
 opt-level = 3
-lto = "thin"
+lto = "off"
 codegen-units = 1
 panic = "abort"
 strip = true

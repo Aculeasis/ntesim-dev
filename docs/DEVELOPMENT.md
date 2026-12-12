@@ -121,6 +121,12 @@ limits survive in nested Cargo, staging and Team list processes. Either variable
 alone leaves the local cap enabled. Local validators still share four CPUs and
 run one at a time; the deployment job runs build preparation without validators.
 
+All workspace profiles disable link-time optimization (LTO) for native and WASM builds.
+The dev and release profiles use `lto = "off"` because `false` can still enable
+local ThinLTO. This avoids accumulating pre-LTO bitcode during incremental builds.
+Test inherits dev, and bench and profiling inherit release. The Pages job also
+sets `CARGO_PROFILE_RELEASE_LTO=off` when building a selected revision.
+
 The dev profile enables incremental compilation. The test profile inherits it. Set `CARGO_PROFILE_DEV_INCREMENTAL=false` to opt out when measuring or when incremental compilation is slower on a given filesystem. The first build after switching settings recompiles affected artifacts. The dev profile also optimizes `serde_json` and `sha2` at level 2 and `ntesim-data`, `ntesim-core`, `ntesim-content` and `ntesim-cli` at level 1. Debug assertions and integer overflow checks are enabled.
 
 Verification scripts use `tools/verification_workspace.py` for unique directories under `cache/`. Ordinary `mkdir` retains inherited Windows sandbox ACLs; Python 3.13 `tempfile.TemporaryDirectory` uses mode 0700 and can remove that access. The helper confines creation and cleanup to the workspace cache and changes no existing ACL. Generated verification output is not a tracked development input. WASM parity output defaults to `cache/verification/wasm-parity.json`. See [native checks](RUNBOOK.md#native-checks) for verifier discovery and Rust test selection.
@@ -304,14 +310,14 @@ reruns rather than changing the historical policy labels. Running `chunks`
 against a reference requires WASM bindings that support the binary
 observation protocol.
 
-`--profile profiling --build` inherits release optimization, thin LTO, one
+`--profile profiling --build` inherits release optimization, one
 codegen unit and abort behavior while retaining symbols. Native outputs go to
 `target/profiling/`; WASM and glue go to
 `target/wasm32-unknown-unknown/profiling/` and
 `target/wasm-bindgen-profiling/`. Ordinary generated glue is separate. The
 profiling WASM preserves debug information through the same available optimizer.
 
-Portable release measurements use level 3 and ThinLTO. Native PGO is a local
+Portable release measurements use level 3 with LTO disabled. Native PGO is a local
 experiment with the pinned `llvm-tools-preview` component. Build the
 `ntesim-throughput` target in separate target directories with the encoded
 Rust flags `-C profile-generate=<absolute training directory>` and

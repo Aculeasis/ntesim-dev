@@ -28,6 +28,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     env:
       NTESIM_BUILD_CPUS: all
+      # Keep LTO disabled even when the selected tag has older Cargo profiles.
+      CARGO_PROFILE_RELEASE_LTO: 'off'
       # Install into the same Rustup home that tools/cargo.py checks first.
       RUSTUP_HOME: ${{ github.workspace }}/cache/rustup
     steps:
